@@ -154,7 +154,7 @@ describe("the backends with a shared value-object module import it where it is u
   });
 
   it("node: the consuming aggregate's route module declares the VO schema", async () => {
-    const routes = await emitted("api_node/right-api/payment.routes.ts");
+    const routes = await emitted("api_node/right-api/payment.schemas.ts");
     expect(routes).toContain("CostSchema");
     expect(routes).toMatch(/const CostSchema = z\.object\(/);
   });

@@ -1586,6 +1586,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`withPageUser` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
   },
+  "src/generator/react/page-user.ts#withoutSession": {
+    invariant:
+      "`withoutSession` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
   "src/generator/sql-pg-expr.ts#renderSqlScalarExpr": {
     invariant:
       "Backfill rendering is wrapped in try/catch (and reported by loom.migration-expr-invalid), and the column-default path is gated by sqlLiteralColumnDefault, which admits no this-prop ref. (src/system/migrations-builder.ts:2266-2270, :3291-3295)",
@@ -1737,7 +1741,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/typescript/layout.ts#pathForCategory": {
     invariant:
-      "emit.ts places derived routes through `placeArtifact`, which fills in the api unit from `routesApiOf` (never undefined: the first served api, else the implicit one) for every `http-routes` artifact; only a direct caller that omits it reaches this. (src/platform/hono/shared/emit.ts placeArtifact)",
+      "emit.ts places derived routes through `placeArtifact`, which fills in the api unit from `routesApiOf` (never undefined: the first served api, else the implicit one) for every `aggregate-schemas` artifact; only a direct caller that omits it reaches this. (src/platform/hono/shared/emit.ts placeArtifact)",
   },
   "src/generator/typescript/layout.ts#pathForCategory$2": {
     invariant:

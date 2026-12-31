@@ -65,8 +65,8 @@ export function nodePaths(files: ReadonlyMap<string, string>, legacy: string): s
     return pick((r) => r.split("/").length === 2 && r.endsWith(`/${m1![1]}${m1![2] ?? ""}.ts`));
   const m2 = /^db\/repositories\/(\w+)-repository\.ts$/.exec(rel);
   if (m2) return pick((r) => r.split("/").length === 2 && r.endsWith(`/${m2![1]}.repository.ts`));
-  const m3 = /^http\/(\w+)\.routes\.ts$/.exec(rel);
-  if (m3) return pick((r) => r.split("/").length === 2 && r.endsWith(`/${m3![1]}.routes.ts`));
+  const m3 = /^http\/(\w+\.(?:routes|schemas))\.ts$/.exec(rel);
+  if (m3) return pick((r) => r.split("/").length === 2 && r.endsWith(`/${m3![1]}.ts`));
   const m4 = /^http\/(\w+)-routes\.ts$/.exec(rel);
   if (m4) return one(`${kebab(m4[1]!)}/routes.ts`);
   const m5 = /^http\/([\w-]+)-(dispatch|bus)\.ts$/.exec(rel);

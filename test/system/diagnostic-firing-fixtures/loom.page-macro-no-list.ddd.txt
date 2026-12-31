@@ -1,0 +1,19 @@
+system Shop {
+  subdomain Core {
+    context Ordering has handlers {
+      aggregate Task has crud { title: string }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  ui Web {
+    page Board(id: Task id) {
+      route: "/board/:id"
+      body: QueryView {
+        of: CoreApi.getTaskById(id: id),
+        single: true,
+        data: data => Stack { actions(of: Task, via: [CoreApi], id: id, from: data) }
+      }
+    }
+  }
+}
+language Domain { term Task { plural: Tasks } }

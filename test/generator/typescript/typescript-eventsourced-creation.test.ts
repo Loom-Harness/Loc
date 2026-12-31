@@ -78,7 +78,7 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
 
   it("wires the POST route to the create action's params (not the field set)", async () => {
     const files = await generate();
-    const routes = [...files].find(([k]) => k.endsWith("account.routes.ts"))![1];
+    const routes = [...files].find(([k]) => k.endsWith("account.schemas.ts"))![1];
     const dispatch = [...files].find(([k]) => k.endsWith("/dispatch.ts"))![1];
     // Request schema is the command params: owner only, no balance.
     expect(routes).toContain("const CreateAccountRequest = z.object({");
@@ -122,7 +122,9 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
       "node",
     );
     const routes = [...files]
-      .filter(([k]) => k.endsWith("/dispatch.ts") || k.endsWith("routes.ts"))
+      .filter(
+        ([k]) => k.endsWith("/dispatch.ts") || k.endsWith("routes.ts") || k.endsWith(".schemas.ts"),
+      )
       .map(([, t]) => t)
       .join("\n");
     // No POST create route / request schema when there's no creator.

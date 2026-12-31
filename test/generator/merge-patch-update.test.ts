@@ -114,7 +114,7 @@ describe("merge-patch update — the shared predicate", () => {
 describe("merge-patch update — node (Hono)", () => {
   it("makes every key optional and merges absent keys from the loaded aggregate", async () => {
     const files = await filesFor("node");
-    const routes = fileEndingWith(files, "/memo.routes.ts");
+    const routes = fileEndingWith(files, "/memo.schemas.ts");
     const gates = fileEndingWith(files, "desk/memo.gates.ts");
     const schema = routes.slice(routes.indexOf("const UpdateMemoRequest"));
     expect(schema).toMatch(/title: z\.string\(\)[^\n]*\.optional\(\),/);

@@ -14,7 +14,7 @@
 // validated `0 error(s)`:
 //
 //   node    TS2341  "Property 'isOpen' is private and only accessible within
-//                    class 'Doc'"                        — api/s-api/doc.routes.ts
+//                    class 'Doc'"                        — api/s-api/doc.schemas.ts
 //   dotnet  CS0122  "'Doc.IsOpen()' is inaccessible due to its protection
 //                    level"                              — CanCloseHandler.cs
 //   java            "isOpen() has private access in Doc" — DocService.java

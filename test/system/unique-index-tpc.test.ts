@@ -77,14 +77,12 @@ describe("TPC base `unique (…)` → a per-concrete unique index", () => {
     });
   }
 
-  it("node: each concrete router maps the 23505 to 409", async () => {
+  it("node: the api's router maps the 23505 to 409", async () => {
     const files = await generateSystemFiles(system("node"));
     const answers = [...files.entries()].find(([p]) => p.endsWith("error-answers.ts"))?.[1];
     expect(answers).toContain('sqlState(err) === "23505"');
-    for (const router of ["customer.routes.ts", "supplier.routes.ts"]) {
-      const routes = [...files.entries()].find(([p]) => p.endsWith(router))?.[1];
-      expect(routes, router).toMatch(/app\.onError\(answerErrors\("(Customer|Supplier)"\)\);/);
-    }
+    const routes = [...files.entries()].find(([p]) => p.endsWith("-api/routes.ts"))?.[1];
+    expect(routes).toContain("app.onError(answerErrors());");
     expect(answers).toMatch(/return problem\(409, "Conflict",/);
   });
 
@@ -163,14 +161,12 @@ describe("TPH base `unique (…)` → the concrete's write surface maps the 2350
     expect(createsIndex(files, "suppliers_email_uq")).toEqual([]);
   });
 
-  it("node: each concrete router maps the 23505 to 409", async () => {
+  it("node: the api's router maps the 23505 to 409", async () => {
     const files = await generateSystemFiles(system("node", "sharedTable"));
     const answers = [...files.entries()].find(([p]) => p.endsWith("error-answers.ts"))?.[1];
     expect(answers).toContain('sqlState(err) === "23505"');
-    for (const router of ["customer.routes.ts", "supplier.routes.ts"]) {
-      const routes = [...files.entries()].find(([p]) => p.endsWith(router))?.[1];
-      expect(routes, router).toMatch(/app\.onError\(answerErrors\("(Customer|Supplier)"\)\);/);
-    }
+    const routes = [...files.entries()].find(([p]) => p.endsWith("-api/routes.ts"))?.[1];
+    expect(routes).toContain("app.onError(answerErrors());");
   });
 
   it("elixir: each concrete changeset names the SHARED table's index", async () => {

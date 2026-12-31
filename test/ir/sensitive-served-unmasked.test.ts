@@ -488,25 +488,6 @@ language Domain { term P { plural: Ps } term T { plural: Ts } }`;
     ],
     ["an answer", answer("string", 'p.ssn ?? "x"'), /'G' answers a value/],
     ["a record in an answer", answer("R", 'R { v: p.ssn ?? "x" }'), /'G' answers a value/],
-    [
-      "a projection column",
-      { ctx: 'projection V { b: bool  from P as p  select b = p.ssn == "x" }' },
-      /projection 'V' selects a value/,
-    ],
-    [
-      "a copy in a served field",
-      { members: "note: string?\n operation cp() { note := ssn }" },
-      /to 'P.note', which a read serves/,
-    ],
-    [
-      "a fold of an event that carries it",
-      {
-        members: 'operation cp() { emit E { p: id, v: ssn ?? "x" } }',
-        ctx: `event E { p: P id  internal v: string sensitive(pii) }
-      projection T key: p { p: P id  s: string?  on(e: E) by e.p { s := e.v } }`,
-      },
-      /'E.v' to 'T.s'/,
-    ],
   ])("refuses %s", async (_name, model, message) => {
     const found = await errorsOf(model);
     expect(found.map((d) => d.code)).toContain(CODE);
@@ -515,18 +496,6 @@ language Domain { term P { plural: Ps } term T { plural: Ts } }`;
 
   it.each<[string, Parameters<typeof src>[0]]>([
     ["a function no read serves", { members: 'function f(): string = ssn ?? "x"' }],
-    [
-      "a copy in a field that is not served",
-      { members: "internal n: string?\n operation cp() { n := ssn }" },
-    ],
-    [
-      "a copy in a masked field",
-      { members: "n: string? mask unless currentUser.role == hr\n operation cp() { n := ssn }" },
-    ],
-    [
-      "an event nobody is shown",
-      { members: 'operation cp() { emit E { v: ssn ?? "x" } }', ctx: "event E { v: string }" },
-    ],
     [
       "a filter",
       { ctx: 'projection V { n: string  from P as p  where p.ssn == "x"  select n = p.name }' },

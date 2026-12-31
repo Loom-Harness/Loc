@@ -213,7 +213,7 @@ describe("explicit api handlers — lowering", () => {
     expect(ch.savesAtExit).toEqual([]);
   });
 
-  it("lowers routes onto ApiIR.routes", async () => {
+  it("lowers routes onto ApiIR.schemas", async () => {
     const { model } = await parseString(SYS(`${OK_CMD}\n${OK_QRY}`, OK_ROUTES), {
       validate: false,
     });

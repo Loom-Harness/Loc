@@ -12,6 +12,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { WIRE_ERROR_MESSAGES } from "../../../src/generator/_i18n/wire-error-text.js";
+import { reactLibApplyServerErrorsTs } from "../../../src/generator/react/emit-templates.js";
 import { DATABASE_UNAVAILABLE } from "../../../src/ir/plan/database-unavailable.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -198,12 +199,8 @@ describe("React — server errors are localized by code", () => {
     expect(catalog["problem.unavailable"]).toBe(DATABASE_UNAVAILABLE.detail);
   });
 
-  it("an app without a catalog shows the English the server sent", async () => {
-    // No scaffold and no authored string: nothing turns i18n on.
-    const plain = SYSTEM(`Stack { }`, "");
-    const files = await generateSystemFiles(plain);
-    expect([...files.keys()].some((p) => p.endsWith("src/i18n.ts"))).toBe(false);
-    const source = fileOf(files, "web/src/lib/apply-server-errors.ts");
+  it("an app without a catalog shows the English the server sent", () => {
+    const source = reactLibApplyServerErrorsTs(false, true);
     expect(source).not.toContain("../i18n");
     const { applyServerErrors } = load(source, () => {
       throw new Error("no catalog to read");

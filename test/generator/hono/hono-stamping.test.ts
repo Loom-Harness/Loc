@@ -198,7 +198,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
 
   it("neither the create route nor the update route stamps", async () => {
     const files = await build(SRC);
-    const routes = find(files, /order\.routes\.ts$/);
+    const routes = find(files, /order\.schemas\.ts$/);
     const dispatch = find(files, /\/dispatch\.ts$/);
     for (const src of [routes, dispatch]) {
       expect(src).not.toContain("_stampOnCreate");

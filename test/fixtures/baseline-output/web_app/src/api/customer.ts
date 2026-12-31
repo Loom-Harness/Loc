@@ -14,9 +14,6 @@ export const CreateCustomerRequest = z.object({
 export type CreateCustomerRequest = z.infer<typeof CreateCustomerRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type CreateCustomerFormState = z.input<typeof CreateCustomerRequest>;
-/** Post-parse payload shape (z.output) — money fields are Decimal. */
-export type CreateCustomerPayload = z.output<typeof CreateCustomerRequest>;
-
 export const UpdateCustomerRequest = z.object({
   username: z.string(),
   email: z.string(),
@@ -25,9 +22,6 @@ export const UpdateCustomerRequest = z.object({
 export type UpdateCustomerRequest = z.infer<typeof UpdateCustomerRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type UpdateCustomerFormState = z.input<typeof UpdateCustomerRequest>;
-/** Post-parse payload shape (z.output) — money fields are Decimal. */
-export type UpdateCustomerPayload = z.output<typeof UpdateCustomerRequest>;
-
 export const CustomerListQuery = z.object({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   pageSize: z.coerce.number().int().min(1).max(500).default(20),
@@ -46,8 +40,6 @@ export const CustomerResponse = z.object({
   display: z.string(),
 });
 export type CustomerResponse = z.infer<typeof CustomerResponse>;
-export const CustomerListResponse = z.array(CustomerResponse);
-export type CustomerListResponse = z.infer<typeof CustomerListResponse>;
 export const CustomerPaged = z.object({ items: z.array(CustomerResponse), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() });
 export type CustomerPaged = z.infer<typeof CustomerPaged>;
 
@@ -59,20 +51,6 @@ export function useCustomerList(query: CustomerListQueryInput = {}) {
       const search = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
       const response = await api.get(`/customers${search ? "?" + search : ""}`);
       return CustomerPaged.parse(response);
-    },
-  });
-}
-
-export function useCustomerOptions() {
-  return useQuery({
-    queryKey: ["customers", "options"],
-    queryFn: async () => {
-      const rows: CustomerResponse[] = [];
-      for (let page = 1; ; page++) {
-        const batch = CustomerPaged.parse(await api.get(`/customers?page=${page}&pageSize=500`));
-        rows.push(...batch.items);
-        if (page >= batch.totalPages) return rows;
-      }
     },
   });
 }

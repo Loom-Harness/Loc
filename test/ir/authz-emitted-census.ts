@@ -2242,7 +2242,7 @@ export function maskSweep(
   files: ReadonlyMap<string, string>,
   facts: readonly MaskFact[],
   /** Every aggregate of the model: a file named for a LONGER aggregate name
-   *  (`categoryShare.routes.ts` beside `Category`) belongs to that one. */
+   *  (`categoryShare.schemas.ts` beside `Category`) belongs to that one. */
   aggregates: readonly string[] = [],
 ): MaskSweep {
   const loc = LOCATORS[variant];

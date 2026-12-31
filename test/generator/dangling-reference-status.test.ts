@@ -159,7 +159,7 @@ describe("the still-referenced arm reads a DELETE's foreign-key violation, the d
 
 describe("a reference-free project is byte-identical", () => {
   it("node's onError carries no 23503 arm", async () => {
-    const routes = await file(refFree("node"), "/customer.routes.ts");
+    const routes = await file(refFree("node"), "/customer.schemas.ts");
     const onError = routes.slice(routes.indexOf("app.onError("));
     expect(onError).not.toContain("23503");
   });

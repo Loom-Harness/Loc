@@ -55,7 +55,7 @@ import {
   loweredFind,
   loweredProjectionQuery,
 } from "../types/lowered.js";
-import { aggregateArg } from "../types/projection.js";
+import { selectedValue } from "../types/projection.js";
 import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { caughtRecord } from "../util/caught-record.js";
 import { quantifiedKey } from "../util/home-of.js";
@@ -236,12 +236,12 @@ type Bodies = Pick<BoundedContextIR, "name" | "aggregates"> &
 
 /** What decides the rows of `read`, a read a body of `ctx` makes: the criterion, retrieval or
  *  find it names, and the filters every read of the aggregate runs under. */
-function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
+export function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
   const partsOf = (name: string): string[] => [
     name,
     ...(ctx.aggregates.find((a) => a.name === name)?.parts.map((p) => p.name) ?? []),
   ];
-  const nothing = { tests: [], sorted: [], over: [], whole: [] };
+  const nothing = { picks: [], tests: [], sorted: [], over: [], whole: [] };
   if ("trail" in read) return { ...nothing, owner: read.trail, whole: partsOf(read.trail) };
   if ("workflow" in read) return { ...nothing, owner: read.workflow, whole: [read.workflow] };
   if ("projection" in read) {
@@ -254,7 +254,7 @@ function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
     const tests = [
       ...(filter ? [filter] : []),
       ...(groupBy ?? []),
-      ...(selects ?? []).flatMap(({ expr, aggregate }) => aggregateArg(aggregate) ?? expr),
+      ...(selects ?? []).map(selectedValue),
       ...joins.map((j) => j.idRef),
     ];
     const from = source === undefined ? undefined : rowsRead(ctx, { projection: source });
@@ -264,8 +264,11 @@ function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
       ...joins.map((j) => placed(j.aggregate, j.context)),
     ];
     const filters = over.flatMap((name) => ctx.aggregates.filter((a) => a.name === name));
+    const counts = (selects ?? []).some((s) => s.aggregate !== undefined);
     return {
       owner: own ?? p.name,
+      picks: filter ? [filter] : [],
+      ...(counts ? { counts } : {}),
       tests: [
         ...tests,
         ...filters.flatMap((a) => loweredAggregate(a).contextFilters ?? []),
@@ -293,6 +296,7 @@ function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
   return {
     ...nothing,
     owner: agg.name,
+    picks: tests,
     tests,
     sorted: sort.flatMap((t) => sortedField(agg, t) ?? []),
     over: [agg.name, ...tests.flatMap(asked)],

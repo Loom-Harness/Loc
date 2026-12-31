@@ -146,26 +146,34 @@ the shared units `host/`, `platform/` and `kernel/`.  For a deployable hosting
 ├── platform/                        # problem-details.ts, migrate.ts, schema.ts (outbox, runs, history tables), obs/, auth/, audit/, cache/, resources/, lib/
 ├── kernel/                          # errors.ts, root-level value objects and enums, foreign id brands
 ├── orders/
-│   ├── public.ts                    # the published part: every aggregate's id + the `published` declarations
+│   ├── public.ts                    # the published part: every aggregate's id + the `published` declarations; there only when another context reads it
 │   ├── ids.ts  value-objects.ts  events.ts  schema.ts  repository-ports.ts   # the context's own, re-exporting the others'
 │   ├── order.ts                     # Order class + OrderLine part class(es)
 │   ├── order.test.ts                # vitest from `test "name" { … }` blocks (when present)
 │   ├── order.repository.ts          # findById / getById / save / find* / all()
 │   ├── <workflow>.workflow.ts       # a workflow's bodies: its start, its reactors, its functions
-│   └── dispatch.ts  bus.ts          # the context's handlers, `dispatch<Record>` and `page<Record>`, and its typed bus (when it has any)
+│   └── dispatch.ts                  # the context's handlers, `dispatch<Record>` and `page<Record>` (when it has any)
 ├── products/ …
 ├── sales-api/
-│   ├── order.routes.ts              # OpenAPIHono router with createRoute() + Zod request/response schemas
-│   └── routes.ts                    # the api's explicit `route`s (when it declares any)
-└── catalog-api/product.routes.ts
+│   ├── order.schemas.ts             # Zod request/response schemas of one aggregate
+│   └── routes.ts                    # the api's `route`s, on one OpenAPIHono router
+└── catalog-api/ …                   # an abstract base's paged read is `<base>.routes.ts`
 ```
 
 A route parses its request, calls an entry of the context and answers what it returns;
 generation refuses one that imports a repository or a class of a context.
-A context's per-aggregate route files live in the first served api that exposes
+A context's per-aggregate schema files live in the first served api that exposes
 it; a deployable that serves no api puts them in `api/`.  The routes themselves
 are mounted from each api's `routes.ts`.  The layout is decided in
 one module, `src/generator/typescript/layout.ts`.
+
+Everything the model declares has its file, used or not.  Of the generator's own
+helper files a project holds only those something in it reaches, from its
+`package.json` scripts, its tool configs, its tests and its hand-written files
+(`src/generator/typescript/unreached.ts`).  A project with a hand-written file
+([`extern.md`](extern.md)) also keeps every module such a file may import, used or not,
+unless the module exports nothing.  A generated file you pinned in `.loomignore` is not
+a hand-written file to this step: what only it imports is left out.
 
 - `insert(row)` and `save(row)` — insert the root of a new row, or update that of a
   stored one (a save never inserts), diff-sync each contained collection
@@ -203,7 +211,7 @@ field is **not** persisted as a column on the owner table.
 
 - `app.use("*", cors())` (permissive; pin in `.loomignore` for prod)
 - `app.get("/health", ...)`
-- `app.route("/<plural>", <agg>Routes())`
+- `app.route("/api", <api>Routes())`
 - `app.doc("/openapi.json", { openapi: "3.1.0", … })`
 
 ---
@@ -382,6 +390,14 @@ web_app/
         ├── order.ts                 # OrderListPage / OrderNewPage / OrderDetailPage
         └── product.ts
 ```
+
+With the `shadcn` pack a project holds only what its pages use: an api module has the
+hooks and types a page, a store or a page object reads, `src/lib` the helpers they call,
+and `src/components/ui` the library files they import (`src/generator/react/unused.ts`).
+What the model declares stays, used or not: pages, components, stores, functions and the theme.  A
+hand-written component, frame or function is offered its generated contract alone
+([`extern.md`](extern.md)); a hook only it would call is not there.  With a design pack
+of your own, the files that pack writes all stay.
 
 #### Stores (`store Cart { state … action … }`)
 

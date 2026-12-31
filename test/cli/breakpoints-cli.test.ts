@@ -27,11 +27,12 @@ const DDL = asRoot(`
         }
       }
     }
+    api SalesApi has routes(of: Sales) { }
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable honoApi {
       platform: node  contexts: [Orders]  resources: [ordersState]
-      serves: none
+      serves: SalesApi
 }
   }
 `);
@@ -76,7 +77,7 @@ interface WireRegionLike {
  *  Containment, not mere overlap: a statement line is also overlapped by the
  *  enclosing aggregate's whole-file region, and `translateBreakpoint` drops
  *  those enclosing fallbacks once the line has a region of its own (M-FT.12 —
- *  they answered `order.ts:1` / `order.routes.ts:1`, breakpoints on an import
+ *  they answered `order.ts:1` / `order.schemas.ts:1`, breakpoints on an import
  *  statement). Asking for the overlapping region here picked exactly the
  *  fallback that is no longer offered. */
 function findDddLineAndDomainTarget(needle: string): {
@@ -207,7 +208,7 @@ describe("ddd breakpoints", () => {
     const r = run(["breakpoints", ddd, "--line", String(dddLine), "--out", out]);
     expect(r.status).toBe(0);
     const printed = r.stdout.trim().split("\n").slice(1);
-    expect(printed.some((l) => l.includes("order.routes.ts:"))).toBe(true);
+    expect(printed.some((l) => l.includes("order.schemas.ts:"))).toBe(true);
   });
 
   it("prints file:line:col when the resolved target carries a column (M23)", () => {

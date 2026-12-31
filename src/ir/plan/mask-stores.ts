@@ -54,6 +54,7 @@ import { maskedRefusals } from "./mask-refusals.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import { projectionMaskReads } from "./projection-mask-reads.js";
 import { maskedRowPredicates } from "./row-predicate-masks.js";
+import { untaggedCopies } from "./sensitive-copies.js";
 import { sensitiveValues } from "./sensitive-values.js";
 import { deadLetterEvents } from "./served-rows.js";
 import { recordsRows } from "./snapshot.js";
@@ -349,7 +350,7 @@ export function unservedLineageInputs(
 // ── Migrations ───────────────────────────────────────────────────────────────
 
 /** One value a migration copies from a row into a stored field. */
-interface MigrationCopy {
+export interface MigrationCopy {
   source: string;
   /** Where the row it reads and the field it writes are declared. */
   from: { ctx: BoundedContextIR; owner: string };
@@ -357,12 +358,12 @@ interface MigrationCopy {
   value: ExprIR;
 }
 
-const everyContext = (loom: LoomModel): BoundedContextIR[] => [
+export const everyContext = (loom: LoomModel): BoundedContextIR[] => [
   ...loom.contexts,
   ...loom.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts)),
 ];
 
-function migrationCopiesOf(
+export function migrationCopiesOf(
   loom: LoomModel,
   contexts: readonly BoundedContextIR[],
 ): MigrationCopy[] {
@@ -712,7 +713,10 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   ]) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
-  for (const [e, members] of sensitiveValues(ctx, contextsOf(sys, ctx)).waived) {
+  for (const [e, members] of [
+    ...sensitiveValues(ctx, contextsOf(sys, ctx)).waived,
+    ...untaggedCopies(contextsOf(sys, ctx)).waived,
+  ]) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
   const gates = readGatesOf(contextsOf(sys, ctx), ctx);

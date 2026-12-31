@@ -169,10 +169,7 @@ import {
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
 import { renderGatesModule } from "../../../generator/typescript/gates-builder.js";
-import {
-  nameRepositoryInstances,
-  nameRouteInstances,
-} from "../../../generator/typescript/instance-names.js";
+import { nameRepositoryInstances } from "../../../generator/typescript/instance-names.js";
 import { renderInstanceWire } from "../../../generator/typescript/instance-wire.js";
 import {
   apiFiles,
@@ -227,6 +224,7 @@ import {
 import type { StreamProbes } from "../../../generator/typescript/state-ref-admission.js";
 import { TsOutputMap } from "../../../generator/typescript/ts-output.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { dropUnreached } from "../../../generator/typescript/unreached.js";
 import { tsSentence } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   brokerBoundChannelsCarrying,
@@ -397,7 +395,6 @@ import { renderDatabasesModule } from "./databases-builder.js";
 import { renderEffectKeys } from "./effect-key-builder.js";
 import { raisesNotImplemented, renderErrorAnswers } from "./error-ladder.js";
 import {
-  buildContextBusFile,
   buildContextDispatchFile,
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
@@ -1797,8 +1794,8 @@ export function generateTypeScriptForContexts(
       ]),
     );
   }
-  // The typed command bus: one dispatch module and one bus per hosted context
-  // whose request records have a handler.  Built ahead of the workflows file,
+  // One dispatch module per hosted context whose request records have a
+  // handler.  Built ahead of the workflows file,
   // whose `send` dispatches through these entries.
   // The database a sent record's context keeps its state in, on a deployable
   // with several: a send from a workflow on another database goes there by
@@ -2078,13 +2075,7 @@ export function generateTypeScriptForContexts(
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves
   // to a hosted commandHandler / queryHandler.  A no-op (byte-identical) when
   // the deployable serves no api with explicit routes.
-  for (const { ctx, dispatch } of dispatchFiles) {
-    if (!dispatch) continue;
-    out.set(dispatch.path, dispatch.content);
-    if (dispatch.entries.length === 0) continue;
-    const bus = buildContextBusFile(ctx, dispatch.entries);
-    out.set(bus.path, bus.content);
-  }
+  for (const { dispatch } of dispatchFiles) if (dispatch) out.set(dispatch.path, dispatch.content);
   const servedApis = system.deployable.serves.flatMap(
     (name) => system.sys.apis.find((a) => a.name === name && a.routes.length > 0) ?? [],
   );
@@ -2180,7 +2171,7 @@ export function generateTypeScriptForContexts(
     ? renderByIdCacheModule(system.sys, system.deployable, cachedReads)
     : null;
   if (byIdCacheModule) out.set(BY_ID_CACHE_PATH, byIdCacheModule);
-  // The api unit holding each aggregate's derived routes.
+  // The api unit holding each aggregate's schemas.
   const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
   // A deployable another deployable calls keeps the idempotency-key store.
   const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
@@ -2318,7 +2309,9 @@ export function generateTypeScriptForContexts(
     const artifact: HonoArtifact = {
       ...placed,
       context: placed.context ?? ctxName,
-      ...(placed.category === "http-routes" ? { api: placed.api ?? routesApi(ctxName) } : {}),
+      ...(placed.category === "aggregate-schemas" || placed.category === "base-routes"
+        ? { api: placed.api ?? routesApi(ctxName) }
+        : {}),
     };
     const finalPath = contextLayoutAdapter.pathFor(artifact, emitCtx);
     out.set(finalPath, artifact.content);
@@ -2715,19 +2708,13 @@ export function generateTypeScriptForContexts(
         aggName: agg.name,
         members: portMembersFromSource(repoContent, portRowTypes(agg, ctx)),
       });
-      // Routes file — dispatched through the deployable's resolved style
+      // Schemas file — dispatched through the deployable's resolved style
       // adapter (the layered StyleAdapter by default; size-1 menu, so the
       // same object).
       const style = emitCtx.styleAdapter ?? layeredStyleAdapter;
       const artifacts = style.emitForAggregate?.(agg, emitCtx) ?? [];
       for (const artifact of artifacts) {
-        const routes = artifact as HonoArtifact;
-        placeArtifact(
-          ctx.name,
-          { ...routes, content: nameRouteInstances(routes.content, agg, paramNames) },
-          agg.origin,
-          construct,
-        );
+        placeArtifact(ctx.name, artifact as HonoArtifact, agg.origin, construct);
       }
       const testsFile = renderTestsFile(agg, ctx, testUser);
       if (testsFile) {
@@ -2840,7 +2827,7 @@ export function generateTypeScriptForContexts(
         );
         place(
           ctx.name,
-          "http-routes",
+          "base-routes",
           base.name,
           buildBaseRoutesFile(base, read, ctx),
           base.origin,
@@ -2906,7 +2893,7 @@ export function generateTypeScriptForContexts(
         );
         place(
           ctx.name,
-          "http-routes",
+          "base-routes",
           base.name,
           buildBaseRoutesFile(base, read, ctx),
           base.origin,
@@ -3575,6 +3562,7 @@ export function generateTypeScriptForContexts(
   // (no tsx/tsup loader) can resolve the whole module graph, chaining
   // through the phase-5 `.ts.map` sidecars straight to `.ddd` coordinates.
   // Flag-off keeps today's extensionless (Bundler-style) imports untouched.
+  for (const path of dropUnreached(out)) sourcemap?.drop(path);
   if (chPlan.hasOutbox) out.set(outboxFile("known-texts"), renderKnownTexts(out));
   if (sourcemap) addTsExtensionsForNodeDebug(out);
   return out.assertFinal();

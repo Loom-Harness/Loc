@@ -993,7 +993,7 @@ class Sweep {
       const present = await this.look();
       const absent: Snapshot = new Map(
         [...present].map(([name, rows]) =>
-          bareTable(name) === gated.table ? [name, new Map()] : [name, rows],
+          bareTable(name) === gated.table ? [name, new Map<string, Row>()] : [name, rows],
         ),
       );
       const asks = refused.flatMap((caller) =>

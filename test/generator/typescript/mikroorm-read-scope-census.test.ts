@@ -156,7 +156,7 @@ describe("mikroorm read-scope census — emitted reads", () => {
       // The repositories and the http layer: routes, dispatchers, buses and the
       // host's / platform's route modules.
       if (
-        !/(\.repository|\.routes|\/routes|\/dispatch|\/bus|\/host\/(app|workflows|projections|query-projections|channels|realtime)|\/platform\/(problem-details|inbox-purge))\.ts$/.test(
+        !/(\.repository|\.routes|\/routes|\/dispatch|\/host\/(app|workflows|projections|query-projections|channels|realtime)|\/platform\/(problem-details|inbox-purge))\.ts$/.test(
           p,
         )
       )

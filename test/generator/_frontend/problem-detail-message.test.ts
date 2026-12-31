@@ -40,10 +40,11 @@ import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-/** One aggregate and a static page on the named frontend framework.  The api client
- *  is shell boilerplate — it does not depend on the model — so the smallest
- *  system that mounts a ui is enough. */
+/** One aggregate and a page on the named frontend framework.  React ships the client
+ *  and the form runtime only where a page uses them, so its ui has the scaffolded
+ *  pages; the frozen frontends, which render no such page here, a static one. */
 function systemFor(framework: string, port: number): string {
+  const live = framework === "react";
   return bindUiApis(`
 system Detail {
   subdomain People {
@@ -55,7 +56,7 @@ system Detail {
     }
   }
   api PeopleApi has routes(of: People)
-  ui WebApp {
+  ui WebApp${live ? " has pages(of: [PeopleApi])" : ""} {
     framework: ${framework}
     page Home { route: "/" body: Heading { "People" } }
   }

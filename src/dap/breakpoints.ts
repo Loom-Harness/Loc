@@ -161,7 +161,7 @@ export function translateBreakpoint(
   // A statement line inside an operation overlaps its operation, its
   // aggregate, and every whole-file region those aggregates produced — so
   // `status := Resolved` answered with the real `domain/issue.ts:108:11` plus
-  // `issue.test.ts:1`, `issue.ts:1`, `issue.routes.ts:1`: three file-header
+  // `issue.test.ts:1`, `issue.ts:1`, `issue.schemas.ts:1`: three file-header
   // lines that arm a breakpoint on an import statement.  They are not wrong
   // (the aggregate really did produce those files) and they are not answers
   // to the question asked.  A line that carries no fine region of its own —

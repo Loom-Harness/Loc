@@ -103,7 +103,7 @@ describe("every textual-bool slot uses it — query params and path segments", (
   it("a BODY bool stays the strict, UNCOERCED `z.boolean()` it already was", async () => {
     // The two halves must not converge on the query spelling: JSON carries
     // real booleans, so a body has nothing to parse from text.
-    const routes = await file("/order.routes.ts");
+    const routes = await file("/order.schemas.ts");
     expect(routes).toMatch(/flagged: z\.boolean\(\)/);
   });
 });

@@ -15,7 +15,7 @@
 //       up inside the .NET `lifecycleGate`.)
 //   TS / Python — emit an awaited helper call into a module that never imports
 //       it.  (Verified: the Hono guard emission lands `(await
-//       salesFiles$list("orders/"))` in `http/order.routes.ts`, which imports
+//       salesFiles$list("orders/"))` in `http/order.schemas.ts`, which imports
 //       no resource client → TS2304.)
 //
 // `docs/resources.md` states the rule ("workflows only"); nothing enforced it.

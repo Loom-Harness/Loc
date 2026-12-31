@@ -58,8 +58,8 @@ describe("create gate — non-constructible aggregates emit no create", () => {
     const files = await generated;
     const wire = findFile(files, /shop-api\/routes\.ts$/)!;
     const dispatch = findFile(files, /catalog\/dispatch\.ts$/)!;
-    const product = wire + dispatch + findFile(files, /product\.routes\.ts$/i)!;
-    const ledger = wire + dispatch + (findFile(files, /ledger\.routes\.ts$/i) ?? "");
+    const product = wire + dispatch + findFile(files, /product\.schemas\.ts$/i)!;
+    const ledger = wire + dispatch + (findFile(files, /ledger\.schemas\.ts$/i) ?? "");
     // Product (crud) carries the create surface.
     expect(product).toMatch(/CreateProductRequest/);
     expect(product).toMatch(/newProduct\(/);

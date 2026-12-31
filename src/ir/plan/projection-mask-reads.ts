@@ -11,7 +11,7 @@ import { allMaskPredicates, maskedMembersRead, secretToAll } from "../enrich/mas
 import { projectionReads } from "../enrich/projection-read-masks.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
-import { aggregateArg } from "../types/projection.js";
+import { selectedValue } from "../types/projection.js";
 import { rowReads } from "../util/join-read.js";
 import { fieldMask } from "../util/mask-of.js";
 import { projectionSourceContext } from "../util/projection-source.js";
@@ -40,7 +40,7 @@ function rowExprs(p: ProjectionIR): ExprIR[] | undefined {
   return [
     ...(q.filter ? [q.filter] : []),
     ...(q.groupBy ?? []),
-    ...q.selects.flatMap((s) => [s.expr, aggregateArg(s.aggregate) ?? []].flat()),
+    ...q.selects.map(selectedValue),
     ...q.joins.map((j) => j.idRef),
   ];
 }

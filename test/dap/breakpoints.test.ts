@@ -95,7 +95,7 @@ describe("translateBreakpoint", () => {
     // M-FT.12.  Both regions cover CONFIRM_LINE, but only `confirm`'s span is
     // ON that line — the aggregate's starts three lines earlier and ends two
     // later.  Returning both made `ddd breakpoints` answer a statement line
-    // with the aggregate's whole-file sites (`order.ts:1`, `order.routes.ts:1`
+    // with the aggregate's whole-file sites (`order.ts:1`, `order.schemas.ts:1`
     // in a real map): breakpoints on an import statement, printed alongside
     // the real one.  The enclosing region is kept only where nothing finer
     // exists (see the next test).

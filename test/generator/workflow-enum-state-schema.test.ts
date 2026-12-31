@@ -71,8 +71,13 @@ const system = (framework: string | null, ownedByAggregate: boolean) => `system 
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }
   deployable api { platform: node, contexts: [Claims], resources: [claimsState], port: 3000, serves: none }
-${framework ? `  deployable web${framework} { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp, port: 3001 }` : ""}
+${framework ? `  deployable web${framework} { platform: web${packClause(framework)}, targets: api, ui: WebApp, port: 3001 }` : ""}
 }`;
+
+/** React on `shadcn` ships only what its pages use, and no page here shows the
+ *  workflow: a frozen pack keeps the module under test. */
+const packClause = (framework: string): string =>
+  framework === "react" ? " design: mantine" : designClauseFor(framework);
 
 const FRONTENDS = ["react", "vue", "svelte", "angular"] as const;
 

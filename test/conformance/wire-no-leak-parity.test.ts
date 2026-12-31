@@ -61,7 +61,7 @@ const BACKENDS: Backend[] = [
   {
     // The serializer, and the schema the routes declare.
     platform: "node",
-    files: ["d/orders/order.wire.ts", "d/orders-api/order.routes.ts"],
+    files: ["d/orders/order.wire.ts", "d/orders-api/order.schemas.ts"],
     present: /code/,
   },
   { platform: "python", files: ["d/app/orders_api/orders.py"], present: /code/ },

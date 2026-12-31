@@ -54,7 +54,7 @@ system Acme {
 }
 `;
 
-/** `sales-api/order.routes.ts`, `host/workflows.ts` and the api's routed reads
+/** `sales-api/order.schemas.ts`, `host/workflows.ts` and the api's routed reads
  *  (`sales-api/routes.ts`) from one generation. */
 async function routers(): Promise<{ agg: string; workflows: string; api: string }> {
   const files = await generateSystemFiles(SRC);
@@ -64,7 +64,7 @@ async function routers(): Promise<{ agg: string; workflows: string; api: string 
     return hit as string;
   };
   return {
-    agg: pick("sales-api/order.routes.ts"),
+    agg: pick("sales-api/order.schemas.ts"),
     workflows: pick("host/workflows.ts"),
     api: pick("sales-api/routes.ts"),
   };

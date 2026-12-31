@@ -15,8 +15,13 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { contextsOf } from "../../plan/mask-stores.js";
+import { contextsOf, everyContext } from "../../plan/mask-stores.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
+import {
+  type UntaggedCopy,
+  untaggedCopies,
+  untaggedMigrationCopies,
+} from "../../plan/sensitive-copies.js";
 import {
   type SensitivePath,
   sensitivePathName,
@@ -25,9 +30,11 @@ import {
 import { sensitiveValues } from "../../plan/sensitive-values.js";
 import { type ServedRow, servedRows } from "../../plan/served-rows.js";
 import type {
+  BoundedContextIR,
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
   FieldIR,
+  LoomModel,
   SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
@@ -67,8 +74,8 @@ export function validateSensitiveValues(
   sys: SystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
-  for (const { unit, via, exit, target } of sensitiveValues(ctx, contextsOf(sys, ctx)).found) {
-    const source = `${ctx.name}/${exit === "column" ? "projection/" : ""}${unit}`;
+  for (const { unit, via, exit } of sensitiveValues(ctx, contextsOf(sys, ctx)).found) {
+    const source = `${ctx.name}/${unit}`;
     const refuse = (message: string): void => {
       diags.push({
         severity: "error",
@@ -87,14 +94,64 @@ export function validateSensitiveValues(
       case "echoed":
         refuse(diagMessage("loom.sensitive-served-unmasked#echoed", { unit, via }));
         break;
-      case "column":
-        refuse(diagMessage("loom.sensitive-served-unmasked#column", { unit, via }));
-        break;
-      case "written":
-        refuse(diagMessage("loom.sensitive-served-unmasked#written", { unit, via, target }));
-        break;
     }
   }
+}
+
+/** Refuse each tagged value stored in a field without its tag
+ *  (`src/ir/plan/sensitive-copies.ts`). */
+export function validateSensitiveCopies(
+  contexts: readonly EnrichedBoundedContextIR[],
+  diags: LoomDiagnostic[],
+): void {
+  const served = servedFields(contexts);
+  for (const c of untaggedCopies(contexts).found)
+    refuseCopy(c, `${c.ctx}/${c.unit}`, served, diags);
+}
+
+/** The same for what a `migration` block writes. */
+export function validateSensitiveMigrationCopies(loom: LoomModel, diags: LoomDiagnostic[]): void {
+  const served = servedFields(everyContext(loom));
+  for (const c of untaggedMigrationCopies(loom).found) refuseCopy(c, c.unit, served, diags);
+}
+
+/** The fields a read serves in clear, each with whether it is a projection's column, which
+ *  takes no `mask unless` of its own. */
+function servedFields(contexts: readonly BoundedContextIR[]): ReadonlyMap<FieldIR, boolean> {
+  return new Map(
+    contexts.flatMap((ctx) =>
+      servedRows(ctx, contexts).flatMap((row) =>
+        [...row.fields, ...(row.parts ?? []).flatMap((p) => p.fields)]
+          .filter((f) => !isNeverRead(f) && !fieldMask(f))
+          .map((f) => [f, row.kind === "queryProjection"] as const),
+      ),
+    ),
+  );
+}
+
+function refuseCopy(
+  { unit, via, target, tags, field, counts }: UntaggedCopy,
+  source: string,
+  served: ReadonlyMap<FieldIR, boolean>,
+  diags: LoomDiagnostic[],
+): void {
+  const column = served.get(field);
+  const tag = `sensitive(${tags.join(", ")})`;
+  const untagged = (message: string): void => {
+    diags.push({
+      severity: "error",
+      code: "loom.sensitive-copy-untagged",
+      message,
+      source,
+      origin: field.origin,
+    });
+  };
+  if (counts) untagged(diagMessage("loom.sensitive-copy-untagged#counted", { unit, via, target }));
+  else if (column === undefined)
+    untagged(diagMessage("loom.sensitive-copy-untagged", { unit, via, target, tag }));
+  else if (column)
+    untagged(diagMessage("loom.sensitive-copy-untagged#column", { unit, via, target, tag }));
+  else untagged(diagMessage("loom.sensitive-copy-untagged#served", { unit, via, target, tag }));
 }
 
 /** The refusal of the tagged value at `p`, which `row` serves in clear.  What to

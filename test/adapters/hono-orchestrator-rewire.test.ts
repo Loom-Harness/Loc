@@ -22,6 +22,7 @@ system Sys {
       criterion OrdersByName(name: string) of Order = this.name == name
     }
   }
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {
@@ -29,13 +30,13 @@ system Sys {
     contexts: [Orders]
     resources: [ordersState]
     port: 3000
-    serves: none
+    serves: SalesApi
 }
 }
 `;
 
 describe("F6d — hono orchestrator rewire (system mode)", () => {
-  it("dispatches the routes file through layeredStyleAdapter.emitForAggregate", async () => {
+  it("dispatches the schemas file through layeredStyleAdapter.emitForAggregate", async () => {
     const spy = vi.spyOn(layeredStyleModule.layeredStyleAdapter, "emitForAggregate");
     try {
       const files = await generateSystemFiles(SYSTEM_SRC);
@@ -43,10 +44,8 @@ describe("F6d — hono orchestrator rewire (system mode)", () => {
       const call = spy.mock.calls[0]!;
       const agg = call[0]!;
       expect((agg as { name: string }).name).toBe("Order");
-      // Dispatched output lands in the api unit (here the implicit one: the
-      // deployable serves no declared api).
-      const routesPath = [...files.keys()].find((k) => k.endsWith("/api/order.routes.ts"));
-      expect(routesPath).toBeDefined();
+      // Dispatched output lands in the api unit.
+      expect([...files.keys()]).toContain("api/sales-api/order.schemas.ts");
     } finally {
       spy.mockRestore();
     }
@@ -58,7 +57,7 @@ describe("F6d — hono orchestrator rewire (system mode)", () => {
       await generateSystemFiles(SYSTEM_SRC);
       expect(layoutSpy.mock.calls.length).toBeGreaterThan(0);
       const httpRoutesCalls = layoutSpy.mock.calls.filter(
-        (c) => (c[0] as { category?: string }).category === "http-routes",
+        (c) => (c[0] as { category?: string }).category === "aggregate-schemas",
       );
       expect(httpRoutesCalls.length).toBeGreaterThan(0);
     } finally {

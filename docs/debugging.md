@@ -252,7 +252,7 @@ a valid answer, not a failure).
 statement inside an operation is *also* covered by its aggregate's whole-file
 regions, so the raw fan-out answered `label := note` with the real
 `orders/order.ts:29:18` plus `order.test.ts:1`, `order.ts:1` and
-`order.routes.ts:1` — breakpoint sites on an import statement. Those coarse
+`order.schemas.ts:1` — breakpoint sites on an import statement. Those coarse
 targets are listed only for a line that has no finer mapping (an
 `aggregate Order {` header, a plain property), where they are the answer.
 

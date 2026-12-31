@@ -199,7 +199,7 @@ describe("M-T9.25 — the 7807 arm census", () => {
   //     the aggregate router next door answers 409.
   //
   // Asserted per FILE, and that is the whole point: `toContain` over the joined
-  // output is satisfied by `item.routes.ts` alone, which is why four releases of
+  // output is satisfied by `item.schemas.ts` alone, which is why four releases of
   // ladder work never saw this.  The fixture is built so EVERY conflict rung is
   // live — `optimisticallyConcurrent` (ConcurrencyError), `unique (name)` (SQLSTATE 23505) —
   // and so all four router families are emitted at once.
@@ -252,7 +252,7 @@ system LadderCensus {
       "a/routes.ts",
       "host/workflows.ts",
       "platform/error-answers.ts",
-      "a/item.routes.ts",
+      "a/item.schemas.ts",
       "host/app.ts",
     ]) {
       expect(

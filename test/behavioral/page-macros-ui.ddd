@@ -1,5 +1,6 @@
 // The pages of an unfolded `has pages(…)` follow the model: `estimate`, `marks`,
-// `steps` and `lead` were added after the unfold, and no page was touched.
+// `steps`, `lead` and the operations `plan` and `finish` were added after the unfold, and
+// no page was touched.
 // Booted by `run-ui.mjs` (`textProbe: "page-macros"`).
 system PageMacros {
   subdomain Core {
@@ -19,6 +20,8 @@ system PageMacros {
           steps += Phase { name: name, hours: hours, tags: ["a", "b"] }
           lead := Phase { name: name, hours: hours, tags: ["a", "b"] }
         }
+        operation finish() when not done { done := true }
+        internal operation sweep() { done := true }
       }
     }
   }
@@ -42,14 +45,15 @@ system PageMacros {
         }
       }
     }
-    page Glance(id: Task id) {
-      route: "/glance/:id"
+    page Glance(key: Task id) {
+      route: "/glance/:key"
       body: QueryView {
-        of: CoreApi.getTaskById(id: id),
+        of: CoreApi.getTaskById(id: key),
         single: true,
         data: one => Stack {
           fields(of: Task, from: one, except: [display]),
           Card { Stack { fields(of: Task.Phase, from: one.lead) } },
+          actions(of: Task, via: [CoreApi], id: key, from: one, except: [plan, update]),
           testid: "glance"
         }
       }
@@ -133,18 +137,7 @@ system PageMacros {
             data: data => Stack {
               Card { Stack { fields(of: Task, from: data) } },
               cards(of: Task, from: data),
-              Group {
-                Modal {
-                  OperationForm { CoreApi.updateTask(id: id), testid: "tasks-op-update" },
-                  title: label(Task.update),
-                  trigger: Button {
-                    label(Task.update),
-                    emphasis: "primary",
-                    testid: "tasks-op-update"
-                  }
-                }
-              },
-              DestroyForm { CoreApi.destroyTask(id: id), testid: "tasks-destroy" }
+              actions(of: Task, via: [CoreApi], id: id, from: data)
             }
           },
           testid: "tasks-detail"

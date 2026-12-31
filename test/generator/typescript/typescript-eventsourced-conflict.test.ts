@@ -115,7 +115,7 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
       "platform/error-answers.ts",
     );
     expect(routes).toContain("if (err instanceof ConcurrencyError) {");
-    expect(routes).toContain('event: "conflict", ...named,');
+    expect(routes).toContain('event: "conflict",');
     expect(routes).toContain(
       'return problem(409, "Conflict", err.message, "problem.version-conflict");',
     );

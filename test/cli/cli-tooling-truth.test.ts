@@ -218,7 +218,7 @@ describe("ddd trace / breakpoints — say what resolved", () => {
 
   it("breakpoints on a statement line lists no whole-file `:1` fallbacks", () => {
     // `label := note` is mapped by a real statement region; the enclosing
-    // aggregate ALSO produced order.test.ts / order.routes.ts whole-file
+    // aggregate ALSO produced order.test.ts / order.schemas.ts whole-file
     // regions, which used to be listed as `:1` breakpoint sites.
     const dddLine = TRACE_DDL.slice(0, TRACE_DDL.indexOf("label := note")).split("\n").length;
     const r = run(["breakpoints", ddd, "--line", String(dddLine), "--out", out]);

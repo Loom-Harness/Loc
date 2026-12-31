@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { type Draft, openDraft, type SendWrite, type WriteTarget } from "../platform/draft";
 import { showRefusalToast } from "./refusal-toast";
 
-export { EarlierSave } from "../platform/draft";
 
 export interface Write<I, O> {
   /** A new draft, for a form: from when it opens until it closes. */
@@ -20,9 +19,6 @@ export interface Write<I, O> {
   /** A write is on its way. */
   readonly isPending: boolean;
 }
-
-/** What a write answers. */
-export type WriteAnswer<W> = W extends Write<never, infer O> ? O : never;
 
 /** The write `send` makes.  What it changes is not only its own record, so every
  *  read is refreshed, and the write does not wait for them; one without an answer

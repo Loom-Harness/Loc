@@ -159,7 +159,7 @@ aggregate Order is optimisticallyConcurrent, has crud {
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — z.discriminatedUnion keyed on "type"
+// <api>/order.schemas.ts — z.discriminatedUnion keyed on "type"
 export const stringOrOutOfStock = z.discriminatedUnion("type", [
   z.object({ type: z.literal("string"), value: z.string() }),
   z.object({ type: z.literal("OutOfStock"), sku: z.string() }),
@@ -296,7 +296,7 @@ For the `reserve(): string or OutOfStock` above, the error variant becomes a `40
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — the reserve handler
+// <api>/routes.ts — the reserve handler
 const { row, result } = await reserveOrder(work, aggregate, body.sku);
 await repo.save(row);
 if (result.type === "OutOfStock") {

@@ -94,7 +94,7 @@ const ROWS = [
     // projections, explicit handlers.
     files: [
       "d/freight-api/routes.ts",
-      "d/freight-api/shipment.routes.ts",
+      "d/freight-api/shipment.schemas.ts",
       "d/host/projections.ts",
       "d/host/workflows.ts",
     ],

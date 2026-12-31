@@ -31,6 +31,8 @@ import {
   NOBODY,
   ownerName,
   placedOwner,
+  type ReadCall,
+  type RowsRead,
   revealsToNobody,
 } from "./mask-flow.js";
 import { conjoinPredicates } from "./mask-members.js";
@@ -69,6 +71,12 @@ export interface MaskScopeOptions {
   forOthers?: true;
   hides?: Hides;
   unwaived?: true;
+  /** The fields of every other record the contexts declare hide as an entity's do. */
+  records?: true;
+  keptBy?: BodyScope["keptBy"];
+  valuesOnly?: true;
+  /** What picks the rows of a read a body of a context makes. */
+  rowsRead?: (ctx: BoundedContextIR, read: ReadCall) => RowsRead | undefined;
 }
 
 /** What hides a declared field, whichever record declares it. */
@@ -122,6 +130,10 @@ function responsesOf(ctx: BoundedContextIR): Holder[] {
 const declares = (ctx: BoundedContextIR, name: string): boolean =>
   [...entitiesOf(ctx), ...ctx.valueObjects, ...responsesOf(ctx)].some((h) => h.name === name);
 
+/** Whether `ctx` declares the record `name`. */
+const declaresRecord = (ctx: BoundedContextIR, name: string): boolean =>
+  ctx.payloads.some((p) => p.name === name && p.kind !== "event");
+
 /** The scope of `ctx`'s bodies.  `contexts` are the system's: a query sent to
  *  another one answers a row or a response record of that context, and an `exists`
  *  may read one of its rows.  A name written with its context (`ownerName`) is asked
@@ -151,12 +163,20 @@ export function namesScope(
     fields: w.stateFields ?? [],
   }));
   const hides = opts.hides ?? hiddenByDeclaration;
+  const holds = (c: BoundedContextIR, name: string): boolean =>
+    declares(c, name) || (opts.records === true && declaresRecord(c, name));
   const byName = (hs: readonly Holder[]): ReadonlyMap<string, Holder> =>
     new Map([...hs].reverse().map((h) => [h.name, h] as const));
   const entities: readonly Holder[] = [...ctx.aggregates, ...parts, ...ctx.valueObjects];
   // A field may hold a value object another context declares.
   const valueObjects = [ctx, ...contexts].flatMap((c) => c.valueObjects);
-  const responses = responsesOf(ctx);
+  const described = responsesOf(ctx);
+  const responses: Holder[] = [
+    ...described,
+    ...(opts.records ? ctx.payloads : [])
+      .filter((p) => p.kind !== "event" && !described.some((r) => r.name === p.name))
+      .map((p) => ({ name: p.name, fields: p.fields })),
+  ];
   const written = byName([...entities, ...rows, ...states]);
   // A query answers the present caller with its masks applied.
   const read = byName(
@@ -169,20 +189,25 @@ export function namesScope(
   /** The scopes that ask the other way about `forOthers`. */
   const turned = new Map<string, MaskScope>();
 
-  const unwaived = opts.unwaived ? { unwaived: true as const } : {};
+  const asked = {
+    ...(opts.unwaived ? { unwaived: true as const } : {}),
+    ...(opts.valuesOnly ? { valuesOnly: true as const } : {}),
+  };
   /** The scopes of the other contexts that declare `name`, when `ctx` does not. */
   const elsewhere = (name: string | undefined): readonly MaskScope[] =>
-    name === undefined || written.has(name) || declares(ctx, name)
+    name === undefined || written.has(name) || holds(ctx, name)
       ? []
       : contexts
-          .filter((c) => c.name !== ctx.name && declares(c, name))
+          .filter((c) => c.name !== ctx.name && holds(c, name))
           .map((c) => scopes.get(c.name) ?? namesScope(c, contexts, opts, scopes));
   const entityLabel = (record: Holder, member: string): Label =>
     record.of !== undefined && record.fields.some((f) => f.name === member)
       ? scope.memberLabel(record.of, member)
       : NONE;
   const byBareName: MaskScope = {
-    ...unwaived,
+    ...asked,
+    ...(opts.keptBy ? { keptBy: opts.keptBy } : {}),
+    ...(opts.rowsRead ? { readOf: (read) => opts.rowsRead?.(ctx, read) } : {}),
     fieldOf(owner, field) {
       const own = written.get(owner)?.fields.find((f) => f.name === field);
       const others = elsewhere(owner).flatMap((o) => o.fieldOf(owner, field) ?? []);
@@ -212,7 +237,7 @@ export function namesScope(
                 functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
                 serviceOf: scope.serviceOf,
                 insideOf: scope.insideOf,
-                ...unwaived,
+                ...asked,
               })
             : NONE;
       known.set(key, label);
@@ -346,7 +371,7 @@ export function namesScope(
   // An owner that carries its context is asked there, by its bare name.
   const at = <T>(owner: string, ask: (scope: MaskScope, name: string) => T): T => {
     if (written.has(owner) || read.has(owner)) return ask(byBareName, owner);
-    const home = placedIn(owner, contexts);
+    const home = placedIn(owner, contexts, holds);
     if (!home) return ask(byBareName, bareOwner(owner));
     const { context, name } = home;
     if (context.name === ctx.name) return ask(byBareName, name);
@@ -383,10 +408,11 @@ export function namesScope(
 function placedIn(
   owner: string,
   contexts: readonly BoundedContextIR[],
+  holds = declares,
 ): { context: BoundedContextIR; name: string } | undefined {
   const placed = placedOwner(owner);
   const context = placed && contexts.find((c) => c.name === placed.context);
-  return context && declares(context, placed.name) ? { context, name: placed.name } : undefined;
+  return context && holds(context, placed.name) ? { context, name: placed.name } : undefined;
 }
 
 /** The contexts that declare `owner`: the one it is written with, else `ctx` alone when it

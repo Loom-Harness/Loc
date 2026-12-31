@@ -48,13 +48,13 @@ describe("Hono domain metrics (M-T7.1)", () => {
     expect(metrics).toContain("export function recordDomainFault(kind: string): void {");
   });
 
-  it("records operations + faults at the domain seams in the routes file", async () => {
+  it("records operations + faults at the domain seams and the error answers", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const routes = get(files, "/order.routes.ts");
+    const routes = get(files, "-api/routes.ts");
     const dispatch = get(files, "/dispatch.ts");
     const answers = get(files, "/platform/error-answers.ts");
     // The faults are counted by the error answers the router uses.
-    expect(routes).toContain('app.onError(answerErrors("Order"));');
+    expect(routes).toContain("app.onError(answerErrors());");
     expect(routes).not.toContain("recordDomainOperation");
     // Operation invoked → operation counter (op name), create → op="create".
     expect(get(files, "/order.gates.ts")).toContain('recordDomainOperation("Order", "confirm")');

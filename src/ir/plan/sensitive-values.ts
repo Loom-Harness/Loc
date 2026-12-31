@@ -9,15 +9,13 @@
 // A `mask unless` needs no rule here, since a value computed from the field
 // carries the mask (`mask-flow.ts`), and neither does a `secret`, which nothing
 // may disclose.  Only what is served counts: a predicate may compare the field,
-// and an unserved field, a command, a resource or a port may take its value.
+// and a resource or a port may take its value.  A field that takes it has to
+// declare the tag (`sensitive-copies.ts`), and is then judged as any tagged one.
 //
-// How a value carries the field is the label flow's; the exits are the ones a
-// `secret` is followed to.
+// How a value carries the field is the label flow's.
 
 import { NOBODY } from "../enrich/mask-flow.js";
-import { projectionReads } from "../enrich/projection-read-masks.js";
-import type { BoundedContextIR, ExprIR, FieldIR, ProjectionIR, TypeIR } from "../types/loom-ir.js";
-import { aggregateArg } from "../types/projection.js";
+import type { BoundedContextIR, ExprIR, FieldIR, TypeIR } from "../types/loom-ir.js";
 import { fieldMask } from "../util/mask-of.js";
 import { isNeverRead } from "../util/wire-access.js";
 import { labelledAnswers, servedDerivedFrom } from "./mask-answers.js";
@@ -27,13 +25,11 @@ import { servedRows } from "./served-rows.js";
 
 /** One served value computed from a tagged field no read serves. */
 export interface SensitiveValue {
-  /** The derived member, the body that answers or writes, or the projection. */
+  /** The derived member, or the body that answers. */
   readonly unit: string;
   /** `<Entity>.<member>` of the tagged field. */
   readonly via: string;
-  readonly exit: "derived" | "result" | "echoed" | "column" | "written";
-  /** `written`: the served field that takes the value. */
-  readonly target?: string;
+  readonly exit: "derived" | "result" | "echoed";
 }
 
 const isTagged = (f: FieldIR): boolean => (f.sensitivity?.length ?? 0) > 0;
@@ -78,9 +74,6 @@ export function sensitiveValues(
   const waived = new Map<ExprIR, readonly string[]>();
   const hides = hidesUnserved(contexts);
   if (!hides) return { found: [], waived };
-  const accept = (e: ExprIR, members: Iterable<string>): void => {
-    waived.set(e, [...new Set([...(waived.get(e) ?? []), ...members])]);
-  };
   const scope = maskScope(ctx, contexts, { hides });
   const masks = maskScope(ctx, contexts);
   const found: SensitiveValue[] = [];
@@ -94,40 +87,15 @@ export function sensitiveValues(
     found.push({ unit: `${owner}.${derived}`, via, exit: "derived" });
   }
   for (const { unit, via, exit } of labelledAnswers(ctx, scope)) found.push({ unit, via, exit });
-  for (const p of ctx.projections)
-    for (const via of columnsFrom(p, ctx, contexts, hides, accept))
-      found.push({ unit: p.name, via, exit: "column" });
-
-  const { stores, waived: written } = followedStores(
+  // An `exposed(…)` in a body accepts what the body answers.
+  const { waived: accepted } = followedStores(
     ctx,
     maskScope(ctx, contexts, { forOthers: true, hides }),
   );
-  for (const [e, label] of written) if (label.size > 0) accept(e, label.keys());
-  for (const { store, unit } of stores) {
-    if (store.snapshot || store.field === undefined) continue;
-    const field = scope.fieldOf(store.owner, store.field);
-    // The lineage rule refuses what a served `provenanced` field takes.
-    if (!field || field.provenanced || isNeverRead(field) || fieldMask(field)) continue;
-    if (!servesRow(ctx, contexts, store.owner)) continue;
-    const target = `${store.owner}.${store.field}`;
-    for (const via of store.carried.keys())
-      found.push({ unit: store.at ?? unit, via, exit: "written", target });
-  }
-  const once = new Map(found.map((v) => [`${v.exit} ${v.unit}>${v.target ?? ""}<${v.via}`, v]));
+  for (const [e, label] of accepted) if (label.size > 0) waived.set(e, [...label.keys()]);
+  const once = new Map(found.map((v) => [`${v.exit} ${v.unit}<${v.via}`, v]));
   return { found: [...once.values()], waived };
 }
-
-/** Whether a read or a push shows a row of `owner`. */
-const servesRow = (
-  ctx: BoundedContextIR,
-  contexts: readonly BoundedContextIR[],
-  owner: string,
-): boolean =>
-  [ctx, ...contexts].some((c) =>
-    servedRows(c, contexts).some(
-      (r) => r.name === owner || (r.parts ?? []).some((p) => p.name === owner),
-    ),
-  );
 
 /** Whether a served field holds the value object `name`. */
 const servesValueObject = (
@@ -140,19 +108,3 @@ const servesValueObject = (
       .flatMap((r) => [r, ...(r.parts ?? [])])
       .some((r) => r.fields.some((f) => !isNeverRead(f) && valueObjectOf(f.type) === name)),
   );
-
-/** The tagged fields the columns of the query-time projection `p` are computed
- *  from.  Its `where` and its joins compare them and serve nothing. */
-function columnsFrom(
-  p: ProjectionIR,
-  host: BoundedContextIR,
-  contexts: readonly BoundedContextIR[],
-  hides: Hides,
-  accept: (e: ExprIR, members: Iterable<string>) => void,
-): string[] {
-  const read = projectionReads(p, host, contexts, hides);
-  const found = (p.query?.selects ?? []).flatMap((s) => [
-    ...read(aggregateArg(s.aggregate) ?? s.expr, (e, l) => accept(e, l.keys())).keys(),
-  ]);
-  return [...new Set(found)];
-}

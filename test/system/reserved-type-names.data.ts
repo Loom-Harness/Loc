@@ -172,7 +172,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // the mock's boot.ts types; that unit binds no model name.
     "BootedApp",
     "BrokerUnavailableError",
-    "BusRequest",
     "ByIdCache",
     "CHANNEL_BINDINGS",
     "CHANNEL_ROUTING",
