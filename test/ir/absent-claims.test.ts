@@ -12,6 +12,7 @@ import { holds } from "../../src/conformance/eval.js";
 import { claimAwareView, claimReadingOf } from "../../src/ir/plan/absent-claims.js";
 import type { ExprIR, SystemIR } from "../../src/ir/types/loom-ir.js";
 import { admitsOnlyOnTrue } from "../../src/ir/util/row-scope.js";
+import { declarationExprSlots } from "../_helpers/expr-sites.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
 const string = { kind: "primitive", name: "string" } as const;
@@ -305,9 +306,117 @@ const GRANTS = [
   "policyReadLevels.when",
   "policyWriteGates.gate",
   "query.requires",
+  "rowMasks.seenWhen",
   "requires:expr",
   "writeScopeFilter",
 ];
+
+/** The slots of the IR that decide what a caller gets, each with a declaration that
+ *  holds `e` there as the enriched IR does.  The view must have rewritten `e`. */
+const PREDICATE_SLOTS: Readonly<Record<string, (e: ExprIR) => object>> = {
+  "AggregateIR.contextFilters": (e) => ({ contextFilters: [e] }),
+  "AggregateIR.tenancyFloor": (e) => ({ tenancyFloor: e }),
+  "AggregateIR.writeScopeFilter": (e) => ({ writeScopeFilter: e }),
+  "CriterionIR.body": (e) => ({ name: "Mine", params: [], targetType: string, body: e }),
+  "FieldIR.maskUnless": (e) => ({ name: "pay", maskUnless: e }),
+  "FindIR.filter": (e) => ({ name: "all", filter: e }),
+  "FindIR.requires": (e) => ({ name: "all", requires: e }),
+  "OperationIR.when": (e) => ({ name: "close", when: e }),
+  "PageIR.requires": (e) => ({ name: "Home", requires: e }),
+  "PolicyReadGateIR.gate": (e) => ({ aggregate: "Note", gate: e }),
+  "PolicyReadLevelIR.when": (e) => ({ aggregate: "Note", level: "own", when: e }),
+  "PolicyReadLevelIR.where": (e) => ({ aggregate: "Note", level: "own", where: e }),
+  "PolicyRowRuleIR.where": (e) => ({ aggregate: "Note", access: "read", where: e }),
+  "PolicyShareGateIR.when": (e) => ({ aggregate: "Note", when: e }),
+  "PolicyWriteGateIR.gate": (e) => ({ aggregate: "Note", gate: e }),
+  "PolicyWriteLevelIR.when": (e) => ({ aggregate: "Note", level: "own", when: e }),
+  "PolicyWriteLevelIR.where": (e) => ({ aggregate: "Note", level: "own", where: e }),
+  "ProjectionQueryIR.filter": (e) => ({ query: { filter: e } }),
+  "ProjectionQueryIR.requires": (e) => ({ query: { requires: e } }),
+  "ProjectionQueryIR.rowMasks.seenWhen": (e) => ({
+    query: { rowMasks: [{ field: "pay", seenWhen: e }] },
+  }),
+  "RetrievalIR.where": (e) => ({ name: "Mine", where: e }),
+  "RowScopeSplit.read.floor": (e) => ({ rowScopeSplit: { read: { floor: e, reach: yes } } }),
+  "RowScopeSplit.read.reach": (e) => ({ rowScopeSplit: { read: { floor: yes, reach: e } } }),
+  "RowScopeSplit.write": (e) => ({ rowScopeSplit: { write: e } }),
+  "WireField.maskUnless": (e) => ({ name: "pay", maskUnless: e }),
+  "WorkflowIR.instanceReadGate": (e) => ({ name: "Filing", instanceReadGate: e }),
+};
+
+const VALUE = "a value a body computes, stores, sends or shows";
+const REIFIED = "the arguments of a criterion the slot beside it holds inlined";
+const RULE = "a rule of the domain, which refuses a write whoever sends it";
+const OBSERVED = "decides whether an observer runs, not what a caller gets";
+const MIGRATION = "a migration step, which runs for no caller";
+const ALIAS = "a part of an expression another slot holds";
+
+/** Every other slot that holds an expression, with what it is instead. */
+const NO_PREDICATE: Readonly<Record<string, string>> = {
+  "AggregateIR.contextFilterRefs.args": REIFIED,
+  "BackfillIntentIR.value": MIGRATION,
+  "CallTarget.on": ALIAS,
+  "CommandHandlerIR.returnValue": VALUE,
+  "ComponentIR.body": VALUE,
+  "ContextStampAssignmentIR.value": VALUE,
+  "CreateIR.correlation": VALUE,
+  "CreateIR.returnValue": VALUE,
+  "DerivedIR.expr": VALUE,
+  "ExistsReadIR.args": ALIAS,
+  "FieldIR.default": VALUE,
+  "FindIR.criterionRef.args": REIFIED,
+  "FrameIR.markup": VALUE,
+  "FunctionBodyIR.expr": VALUE,
+  "InvariantIR.expr": RULE,
+  "InvariantIR.guard": RULE,
+  "MenuMetaIR.entries.value": VALUE,
+  "ObserverIR.guard": OBSERVED,
+  "OnIR.correlation": VALUE,
+  "PageIR.body": VALUE,
+  "PageIR.title": VALUE,
+  "ParamIR.default": VALUE,
+  "PartTargetIR.ref": VALUE,
+  "ProjectionAggregateIR.arg": VALUE,
+  "ProjectionFillIntentIR.fill.filter": MIGRATION,
+  "ProjectionFillIntentIR.fill.selects.value": MIGRATION,
+  "ProjectionJoinIR.idRef": VALUE,
+  "ProjectionOnIR.correlation": VALUE,
+  "ProjectionQueryIR.criterionRef.args": REIFIED,
+  "ProjectionQueryIR.groupBy": VALUE,
+  "ProjectionQueryIR.selects.expr": VALUE,
+  "QueryHandlerIR.returnValue": VALUE,
+  "RateLimitIR.key": VALUE,
+  "ReadObserverIR.guard": OBSERVED,
+  "RetrievalIR.criterionRef.args": REIFIED,
+  "SavePreconditionIR.predicate": RULE,
+  "SeedRowIR.fields.value": VALUE,
+  "StateFieldIR.init": VALUE,
+  "SubframeIR.markup": VALUE,
+  "TestStmtIR.expr": VALUE,
+  "UiNotificationIR.toasts": VALUE,
+  "UiReadModelListenerIR.toasts": VALUE,
+};
+
+describe("the slots of the IR", () => {
+  it("are each a predicate the rule reaches, or named as something else", () => {
+    // A slot added to the IR types fails here until it is put in one of the two lists.
+    expect([...Object.keys(PREDICATE_SLOTS), ...Object.keys(NO_PREDICATE)].sort()).toEqual(
+      declarationExprSlots(),
+    );
+  });
+
+  it.each(Object.entries(PREDICATE_SLOTS))("has the rule in %s", (_slot, holding) => {
+    const asked = bin("!=", claim("desk"), text("north"));
+    const held = { ...sys, subdomains: [{ contexts: [holding(asked)] }], uis: [] };
+    const view = claimAwareView(held as unknown as SystemIR);
+    const want = {
+      ...held,
+      subdomains: [{ contexts: [holding(admitsOnlyOnTrue(asked, reading))] }],
+    };
+    expect(admitsOnlyOnTrue(asked, reading)).not.toBe(asked);
+    expect(view).toEqual(want);
+  });
+});
 
 describe("the emitted view", () => {
   it("has the rule in every predicate of the corpus", async () => {

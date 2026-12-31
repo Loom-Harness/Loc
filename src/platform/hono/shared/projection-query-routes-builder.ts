@@ -739,6 +739,8 @@ function emitQueryProjectionRoute(
       ([pred, flag]) => `const ${flag} = currentUser !== null && (${pred});`,
     );
     const selects = (p.query!.selects ?? []).filter((sel) => !sel.aggregate);
+    // A select that names the caller has one; a mask and a file address take nobody too.
+    const named = selects.some((sel) => exprUsesCurrentUser(sel.expr));
     const scope: RowArg[] = [
       ...args,
       ...params
@@ -748,10 +750,14 @@ function emitQueryProjectionRoute(
           type: `${refType(tsNamed(NODE_MODULES.queryProjections, `${T}Args`))}[${JSON.stringify(q.name)}]`,
           value: q.name,
         })),
-      ...(binds.length > 0 ||
-      fieldsLinkFile(p.stateFields, ctx) ||
-      selects.some((sel) => exprUsesCurrentUser(sel.expr))
-        ? [{ name: "currentUser", type: TT.User, value: "currentUser" }]
+      ...(binds.length > 0 || fieldsLinkFile(p.stateFields, ctx) || named
+        ? [
+            {
+              name: "currentUser",
+              type: named ? TT.User : `${TT.User} | null`,
+              value: "currentUser",
+            },
+          ]
         : []),
       ...(served.length > 0 ? [servedRowArg()] : []),
     ];
@@ -833,7 +839,7 @@ function emitQueryProjectionRoute(
         ? ["  { page, pageSize }: { readonly page: number; readonly pageSize: number },"]
         : []),
       `) {`,
-      ...currentUserLine(body, "  "),
+      ...currentUserLine(body, "  ", " ?? null"),
       ...(params.length > 0 ? [`  const { ${params.map((q) => q.name).join(", ")} } = args;`] : []),
       ...(names(body, "db")
         ? [
@@ -1315,7 +1321,7 @@ function emitQueryProjectionRoute(
     } else if (ownRow("r").length > 0) {
       const name = `${N.stem(p.name)}Wire`;
       wire = [
-        `export function ${name}(r: ${rowTypeOf(source, ctx)}${sourceAsksCaller ? `, currentUser: ${TT.User}` : ""}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
+        `export function ${name}(r: ${rowTypeOf(source, ctx)}${sourceAsksCaller ? `, currentUser: ${TT.User} | null` : ""}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
         ...ownRow("r"),
         `  return ${sourceWire("r")};`,
         "}",

@@ -16,7 +16,8 @@
 //
 // The slots are found by the name of the property that holds them, over the
 // whole IR, so a new declaration that reuses one is covered;
-// `test/ir/absent-claims.test.ts` holds the list against the model's bodies.
+// `test/ir/absent-claims.test.ts` holds the list against the model's bodies, and
+// against every slot the IR types declare for an expression.
 //
 // The row condition of a read follows the same rule, as SQL answers it, so a table, a
 // document and a stream answer the same rows.  In a body a compare of two references to
@@ -93,6 +94,7 @@ const PREDICATE_KEYS: ReadonlySet<string> = new Set([
   "gate",
   "when",
   "maskUnless",
+  "seenWhen",
   "instanceReadGate",
   "tenancyFloor",
   "writeScopeFilter",

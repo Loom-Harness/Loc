@@ -3,7 +3,7 @@
 // detection (via emitExpr), navigation, lambda handlers, and aggregate
 // lookups, so they pull the core walk/expr/stmt helpers.
 
-import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { type ExprIR, isPayloadDeclKind, type TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { lowerFirst } from "../../../util/naming.js";
@@ -949,9 +949,9 @@ export function renderQueryView(
           : ctx.listRowAggregates,
         pagedEnvelopeBindings: childPagedEnvelopeBindings,
         wholeListBindings: childWholeListBindings,
-        projectionRows: readsProjectionRows(ofArg, listDetected, ctx)
-          ? new Set([...(ctx.projectionRows ?? []), data.param])
-          : shadow(ctx.projectionRows, data.param),
+        rowsWithoutId: readsRowsWithoutId(ofArg, listDetected, ctx)
+          ? new Set([...(ctx.rowsWithoutId ?? []), data.param])
+          : shadow(ctx.rowsWithoutId, data.param),
         // A non-`single` `data:` param IS a collection, however the target
         // spells the access — but it carries no array `TypeIR` (lowering leaves
         // UI-primitive lambda params at the `string` placeholder), so a
@@ -1016,7 +1016,7 @@ export function renderQueryView(
 }
 
 /** The read answers rows of a projection, by its own name or over a route. */
-function readsProjectionRows(
+function readsRowsWithoutId(
   ofArg: ExprIR,
   detected: DataAccess | null | undefined,
   ctx: WalkContext,
@@ -1027,7 +1027,22 @@ function readsProjectionRows(
   let row = ofArg.pageApiOp.responseType;
   if (row?.kind === "genericInstance") row = row.arg;
   else if (row?.kind === "array") row = row.element;
-  return row?.kind === "entity" && row.declKind === "projection";
+  return rowHasNoId(row, ctx);
+}
+
+/** A row of `type` carries no `id`: a plain value, a projection's row, a workflow's
+ *  instance (keyed by its correlation field), a record that declares none. */
+export function rowHasNoId(type: TypeIR | undefined, ctx: WalkContext): boolean {
+  if (type === undefined) return false;
+  if (type.kind !== "entity") return ["primitive", "valueobject", "enum", "id"].includes(type.kind);
+  if (type.declKind === "projection" || type.declKind === "workflow") return true;
+  if (!isPayloadDeclKind(type.declKind)) return false;
+  const record = ctx.model.answeredRecord?.(type);
+  return (
+    record !== undefined &&
+    record.aggregate === undefined &&
+    !record.fields.some((f) => f.name === "id")
+  );
 }
 
 export function emitUserComponent(

@@ -30,6 +30,7 @@ import type { E2eOperation } from "../plan/e2e-calls.js";
 import { formWriteOf } from "../plan/form-write.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
 import { linkOnlyRoutes } from "../plan/link-tenant.js";
+import { projectionRowMasks } from "../plan/mask-points.js";
 import { membershipRole } from "../plan/membership-role.js";
 import { type OrgSwitchFacts, orgSwitchCallsOf, orgSwitchFacts } from "../plan/org-switch.js";
 import { type StoredParamFacts, storedParamFacts } from "../plan/stored-params.js";
@@ -841,6 +842,8 @@ function buildFrontendContractIn(
     }
     for (const proj of ctx.projections ?? []) {
       if (isMaterializedProjection(proj)) {
+        // The server answers null for a masked field to whoever may not see it.
+        const masked = new Set(projectionRowMasks(proj).map((m) => m.name));
         foldedProjections.push(
           as(
             projectionRule,
@@ -850,7 +853,7 @@ function buildFrontendContractIn(
               fields: (proj.wireShape ?? []).map((f) => ({
                 name: f.name,
                 type: f.type,
-                optional: !!f.optional,
+                optional: !!f.optional || masked.has(f.name),
               })),
             },
             `${at}.projections.${proj.name}`,

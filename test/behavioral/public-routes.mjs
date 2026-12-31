@@ -5,6 +5,8 @@
 //   nobody      no credential: the caller is nobody
 //   member      a verified member is known: the body, the mask, the stamp and the
 //               tenant of a raised event read them
+//   projection  a public projection, folded or read off the rows, answers nobody with
+//               its masked fields empty
 //   not theirs  a verified caller who is no member of the tenant they name, whose
 //               tenant is closed, or who only the registry rung would let in, is
 //               nobody: no role, no tenant, no access record, no write in a tenant
@@ -89,6 +91,26 @@ export async function run() {
       (await hello(ann)) === "200 ann" && (await phone(ann)) === "555", [await hello(ann), await phone(ann)]);
     check("no member: a caller with a valid token and no membership is nobody, on the mask's negative test too",
       (await hello(eve)) === "200 stranger" && (await phone(eve)) === null, [await hello(eve), await phone(eve)]);
+    const see = await send("POST", "/api/notices/" + row + "/see", {}, {});
+    let folded;
+    for (let i = 0; i < 200; i++) {
+      folded = await get("/api/projections/sightings/" + row, ann);
+      if (folded.status === 200) break;
+      await sleep(25);
+    }
+    const foldedList = await get("/api/projections/sightings", {});
+    const foldedRow = await get("/api/projections/sightings/" + row, {});
+    const listed = (r) => (Array.isArray(r.body) ? r.body : (r.body?.items ?? []));
+    check("projection: a folded one answers nobody, its masked field empty, and a member in full",
+      see.status < 300 && folded.body?.seen === 1 &&
+        foldedRow.status === 200 && foldedRow.body.title === "by nobody" && foldedRow.body.seen === null &&
+        foldedList.status === 200 && listed(foldedList)[0]?.seen === null,
+      { see, folded, foldedRow, foldedList });
+    const book = async (headers) => { const r = await get("/api/projections/phone_book", headers); return { status: r.status, row: listed(r)[0], text: r.text }; };
+    const [openBook, annBook] = [await book({}), await book(ann)];
+    check("projection: so does one read off the rows",
+      openBook.status === 200 && openBook.row?.title === "by nobody" && openBook.row?.phone === null && annBook.row?.phone === "555",
+      { openBook, annBook });
     const away = { ...ann, "x-tenant-context": A2 };
     check("tenant header: a member who names a tenant that is not theirs is nobody",
       (await hello(away)) === "200 stranger", await hello(away));

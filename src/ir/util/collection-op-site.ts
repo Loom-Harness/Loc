@@ -30,7 +30,7 @@
 // and untyped bindings; see `isCollectionReceiver`.
 
 import { COPY_WITH, isCollectionOp, LIST_PLUS_ITEM, PART_GET } from "../../util/collection-ops.js";
-import type { ExprIR, TypeIR } from "../types/loom-ir.js";
+import type { ExprIR, PageApiOpIR, TypeIR } from "../types/loom-ir.js";
 
 /** The collection ops the FRONTENDS render — the ops that RESHAPE a collection
  *  (size it, filter it, test it, order it, window it, print it) without
@@ -152,6 +152,16 @@ export function isDescendingSort(e: Extract<ExprIR, { kind: "method-call" }>): b
   return flag?.kind === "literal" && flag.lit === "bool" && flag.value === "true";
 }
 
+/** Does the api read `op` answer one record?  A by-id read does, and an explicit
+ *  route whose handler returns neither a list nor a page. */
+export function answersOneRecord(op: Pick<PageApiOpIR, "kind" | "responseType">): boolean {
+  if (op.kind === "getById") return true;
+  if (op.kind !== "route" || op.responseType === undefined) return false;
+  const t = op.responseType;
+  if (t.kind === "genericInstance" && t.ctor === "paged") return false;
+  return (t.kind === "optional" ? t.inner : t).kind !== "array";
+}
+
 /** The projection a `QueryView`'s `of:` names — the bare `Totals` or the
  *  api-handle spelling `S.Totals` — or undefined when it is anything else. */
 function projectionNamed(of: ExprIR | undefined): string | undefined {
@@ -163,12 +173,14 @@ function projectionNamed(of: ExprIR | undefined): string | undefined {
 /** The `data:` lambda param a `QueryView` binds to a query's ROW SET, or
  *  undefined.
  *
- *  THREE forms bind something that is NOT a row set, and all must decline:
+ *  FOUR forms bind something that is NOT a row set, and all must decline:
  *
  *    • `single: true` binds ONE record.
  *    • `of:` a whole-table projection (`recordProjections`) binds ONE record
  *      too — the read returns a single object, so `t.sum` is a field read on a
  *      declared row field, not the `sum` collection op.
+ *    • `of:` an api call that answers one record (`answersOneRecord`), so
+ *      `SalesApi.getTotals()` reads as the projection does: `t.sum` is its field.
  *    • `paged: true` binds the `Paged<T>` ENVELOPE (`{items, page, pageSize,
  *      total, totalPages}`) — that is the whole point of the explicit flag, so
  *      the scaffold body can read `rows.items` and the pager can read
@@ -183,7 +195,10 @@ export function rowSetLambdaParam(
 ): string | undefined {
   if (e.kind !== "call" || e.name !== "QueryView") return undefined;
   if (isTrue(named(e, "single")) || isTrue(named(e, "paged"))) return undefined;
-  const projection = projectionNamed(named(e, "of"));
+  const of = named(e, "of");
+  if (of?.kind === "call" && of.callKind === "page-api-op" && answersOneRecord(of.pageApiOp))
+    return undefined;
+  const projection = projectionNamed(of);
   if (projection !== undefined && recordProjections?.has(projection)) return undefined;
   const data = named(e, "data");
   return data?.kind === "lambda" ? data.param : undefined;
