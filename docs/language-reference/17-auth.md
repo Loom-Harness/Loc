@@ -1012,6 +1012,8 @@ aggregate Ticket is optimisticallyConcurrent {
 
 Redaction lands at the **response boundary** — every read route and explicit query handler routes the aggregate through a masked serializer — and is **fail-closed**: an unauthenticated request always redacts. Internal audit/provenance snapshots keep the real value.
 
+A page reads a masked field, and a `derived` computed from one, as a value that may be absent, so a call on it needs a null test: `n.code.toUpper()` is refused (`loom.nullable-receiver`), `n.code != null ? n.code.toUpper() : ""` is not. A masked list shows as an empty one in `For`, `Table`, `DataGrid` and `join`, and a masked `bool` as a dash in `n.paid ? "yes" : "no"`.
+
 ::: tabs backend
 == node
 ```ts

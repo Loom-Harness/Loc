@@ -142,7 +142,7 @@ function AddLineDialog({ mutation, id }: { mutation: ReturnType<typeof useAddLin
           name="productId"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Product</FormLabel>
+              <FormLabel>{ t("Orders.Order.addLine.picker.productId", "Product") }</FormLabel>
               <Select onValueChange={field.onChange} value={(field.value as string) ?? ""}>
                 <FormControl>
                   <SelectTrigger data-testid="orders-op-addLine-input-productId">
@@ -168,7 +168,7 @@ function AddLineDialog({ mutation, id }: { mutation: ReturnType<typeof useAddLin
           name="qty"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Qty</FormLabel>
+              <FormLabel>{ t("Orders.Order.addLine.field.qty", "Qty") }</FormLabel>
               <FormControl>
                 <Input
                   type="text"

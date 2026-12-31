@@ -210,6 +210,7 @@ import {
 } from "../generated/ast.js";
 import { isLongLiteral } from "../int-literal.js";
 import { originOf } from "../macro-origin.js";
+import { maskHides } from "../masked-member.js";
 import { isAnyOperation } from "../operation-decl.js";
 import { resolvePageLink } from "../page-link.js";
 import { answeredEntity } from "../response-entity.js";
@@ -2585,7 +2586,7 @@ export class Elaborator {
         if (f) {
           const type = this.propertyType(f, scope);
           const left = shape.of === "payload" && shape.unsent?.has(name);
-          return left ? Ty.opt(type) : type;
+          return left || maskedInPage(shape, ms) ? absentable(type) : type;
         }
         if (shape.of === "payload" && name === "id" && inFrontendDecl(ms)) {
           const entity = answeredEntity(shape.ref);
@@ -2719,9 +2720,13 @@ export class Elaborator {
           // IS its wire carrier — `{ value, lineage }`
           // (`src/util/provenance-carrier.ts`) — which the scaffold detail
           // page reads as `<row>.<field>.value`.
-          return m.provenanced && (inFrontendDecl(ms) || inTestE2e(ms))
-            ? { kind: "generic", ctor: "provenanced", arg: t }
-            : t;
+          const carried: Ty =
+            m.provenanced && (inFrontendDecl(ms) || inTestE2e(ms))
+              ? { kind: "generic", ctor: "provenanced", arg: t }
+              : t;
+          // A page holds a masked field as the api answers it: `null` to a caller
+          // who may not see it.
+          return m.maskUnless && inFrontendDecl(ms) ? absentable(carried) : carried;
         }
         if (isContainment(m)) {
           const part = m.partType?.ref;
@@ -2730,7 +2735,14 @@ export class Elaborator {
           if (m.collection) return Ty.array(t);
           return m.optional ? Ty.opt(t) : t;
         }
-        if (isDerivedProp(m)) return this.resolveType(m.type, scope);
+        if (isDerivedProp(m)) {
+          const t = this.resolveType(m.type, scope);
+          return (isAggregate(target) || isEntityPart(target)) &&
+            inFrontendDecl(ms) &&
+            maskHides(target, name)
+            ? absentable(t)
+            : t;
+        }
         if (isFunctionDecl(m)) {
           if (ms.call) this.synthArgs(ms.args, scope);
           return ms.call ? this.resolveType(m.returnType, scope) : Ty.unknown("no-rule");
@@ -2861,6 +2873,34 @@ interface LValueNode extends AstNode {
   tail: string[];
   call?: boolean;
   args: { name?: string; value: Expression }[];
+}
+
+/** Whether `e` is a page's read of a member that hides behind a mask, and nothing more. */
+export function readsMaskedMember(
+  e: Expression,
+  typing: { synthAt(n: AstNode): Ty | undefined },
+): boolean {
+  if (!isPostfixChain(e)) return false;
+  const last = e.suffixes.at(-1);
+  const holder = typing.synthAt(e.suffixes.at(-2) ?? e.head);
+  const row = holder?.kind === "optional" ? holder.inner : holder;
+  return row?.kind === "record" && isMemberSuffix(last) && maskedInPage(row.shape, last);
+}
+
+/** `t`, which may be absent. */
+const absentable = (t: Ty): Ty => (t.kind === "optional" ? t : Ty.opt(t));
+
+/** Whether a page reads by `ms` a field that the aggregate or part of `shape`
+ *  hides behind a mask, off the row itself or off its response record. */
+export function maskedInPage(shape: RecordShape, ms: MemberSuffix): boolean {
+  if (!inFrontendDecl(ms)) return false;
+  const entity =
+    shape.of === "aggregate" || shape.of === "part"
+      ? shape.ref
+      : shape.of === "payload"
+        ? answeredEntity(shape.ref)
+        : undefined;
+  return entity !== undefined && maskHides(entity, ms.member);
 }
 
 /** True inside a `ui` or a `component` — the frontend subtree, where a field

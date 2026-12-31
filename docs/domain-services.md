@@ -123,6 +123,7 @@ A service call written alone (`Limits.verify(src)`) runs for its
 | A read of `currentUser` / `currentTenant` — a stateless service is never handed the principal; gate in the caller, or pass the value in | `loom.domain-service-no-principal` |
 | Calling a **reading** service from an aggregate op / view body | `loom.domain-service-infra-call-from-aggregate` |
 | A **resource-op** (`files.put(…)`, `mail.send(…)`, …) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |
+| A parameter or return type that is a **row** of another context's aggregate (`of: Customers.Customer`) — take its values, or its id | `loom.domain-service-foreign-aggregate` |
 | Reading a repository of **another context** — the `reading` tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |
 
 Repository **reads** are allowed (they lower to a `repo-read` Call, not a

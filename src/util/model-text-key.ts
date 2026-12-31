@@ -19,6 +19,9 @@
 //              A `precondition` of an aggregate action names the action too:
 //              <Ctx>.<Type>.<action>.rule.<member>, and one of an operation of a
 //              part the part before it.
+//              A `field` or `picker` that is a parameter of an action, and no field
+//              of the type, names the action the same way:
+//              <Ctx>.<Type>.<action>.field.<member>.
 //   message    a declared error's message    humanize(Type)
 //
 // The fixed facet segment keeps a member from ever colliding with another
@@ -56,7 +59,8 @@ export interface ModelTextRef {
   readonly facet: ModelTextFacet;
   readonly member?: string;
   /** The aggregate action a `rule` is a precondition of, or `<Part>.<operation>` for one a
-   *  part declares; `undefined` for a rule of the type itself. */
+   *  part declares; the action a `field` or `picker` is a parameter of; `undefined` for a
+   *  member of the type itself. */
   readonly action?: string;
 }
 
@@ -74,6 +78,9 @@ const MEMBER_FACETS: ReadonlySet<ModelTextFacet> = new Set([
   "value",
   "rule",
 ]);
+
+/** The facets a member of an action (its rule, its parameter) is keyed under. */
+const ACTION_FACETS: ReadonlySet<string> = new Set(["rule", "field", "picker"]);
 
 /** The catalog key of a model fact: `<Ctx>.<Type>[.<action>].<facet>[.<member>]`. */
 export function modelTextKey(ref: ModelTextRef): string {
@@ -150,7 +157,7 @@ export function modelTextRefOfKey(key: string): ModelTextRef {
   const ctx = ns === SYSTEM_TEXT_NS ? undefined : ns;
   if (parts.length > 4) {
     const action = parts.slice(2, -2).join(".");
-    return { ctx, type, facet: "rule", action, member: parts.at(-1)! };
+    return { ctx, type, facet: parts.at(-2) as ModelTextFacet, action, member: parts.at(-1)! };
   }
   if (facet === "name") {
     return { ctx, type, facet: key.endsWith(".one") ? "name.one" : "name.other" };
@@ -165,12 +172,14 @@ export function modelTextDefaultOfKey(key: string): string {
 
 /** True when `key` is a model-identity key (as opposed to a page-scoped
  *  content-hash key or a `chrome.*` key) — i.e. its third segment is a facet, or
- *  names the action of a longer `rule` key. */
+ *  names the action of a longer key. */
 export function isModelTextKey(key: string): boolean {
   const parts = key.split(".");
   if (parts.length < 3) return false;
   const facet = parts[2]!;
-  if (parts.length === 5 || parts.length === 6) return parts.at(-2) === "rule";
+  if (parts.length === 5 || parts.length === 6) {
+    return ACTION_FACETS.has(parts.at(-2)!);
+  }
   if (facet === "name") return parts.length === 4 && (parts[3] === "one" || parts[3] === "other");
   if (facet === "message") return parts.length === 3;
   return MEMBER_FACETS.has(facet as ModelTextFacet) && parts.length === 4;

@@ -22,11 +22,13 @@
 
 import { instanceFieldKind } from "../../ir/plan/instance-view.js";
 import type { ExprIR, TypeIR, UiIR } from "../../ir/types/loom-ir.js";
+import { formOperandOf } from "../../ir/util/api-forms.js";
 import { routedProjectionName } from "../../ir/util/projection-read.js";
 import { enumPool, findValueObjectInScope, type ScopeEnum } from "../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import {
   type ModelTextEntry,
+  type ModelTextRef,
   modelTextDefaultOfKey,
   modelTextEntry,
   modelTextKey,
@@ -297,6 +299,44 @@ export function paramLabelOwner(
   return agg.fields.some((f) => f.name === name) ? agg.name : undefined;
 }
 
+/** What a form input's label is keyed under: the name of a model type that has a
+ *  member of the input's name, or the action the input is a parameter of. */
+export type LabelOwner = string | Omit<ModelTextRef, "facet" | "member">;
+
+/** The context, type and action of the key `owner`'s members are labelled under. */
+function labelOwnerRef(
+  owner: LabelOwner,
+  home: WalkerHome,
+  model: WalkerModel,
+): Omit<ModelTextRef, "facet" | "member"> {
+  return typeof owner === "string" ? model.modelTextType(owner, home) : owner;
+}
+
+/** {@link paramLabelOwner} on the reference frontend and pack: a parameter of `op`
+ *  that sets a field the record leaves out is the field's too, and one that names no
+ *  field is keyed under the operation. */
+export function opParamLabelOwner(
+  agg: { readonly name: string; readonly fields: readonly { readonly name: string }[] },
+  op: { readonly name: string; readonly storedParams?: readonly string[] },
+  name: string,
+  home: WalkerHome,
+  model: WalkerModel,
+): LabelOwner {
+  if (op.storedParams?.includes(name)) return agg.name;
+  return paramLabelOwner(agg, name) ?? { ...model.modelTextType(agg.name, home), action: op.name };
+}
+
+/** The same for an input of the write that goes to an explicit route: the operation id
+ *  stands where a type's name does. */
+export function routedParamLabelOwner(
+  agg: { readonly name: string; readonly fields: readonly { readonly name: string }[] } | undefined,
+  operationId: string,
+  name: string,
+  home: WalkerHome,
+): LabelOwner {
+  return (agg && paramLabelOwner(agg, name)) ?? { ctx: home.name, type: operationId };
+}
+
 /** `EnumBadge` — the value's label lookup wrapped around `valueExpr`, when the
  *  value's enum is known and the site is on; else `valueExpr` unchanged. */
 export function enumBadgeValueExpr(
@@ -381,7 +421,7 @@ export type PickerLabels = "all" | "some";
  *  label, plus — through its type — the labels a nested value object's inputs
  *  and an enum select's options render.  Mirrors `prepareFormFieldVM`. */
 function fieldEntries(
-  owner: string | undefined,
+  owner: LabelOwner | undefined,
   field: { name: string; type: TypeIR },
   home: WalkerHome,
   model: WalkerModel,
@@ -396,7 +436,7 @@ function fieldEntries(
       ? [facet, "field" as const]
       : [facet]) {
       const e = modelTextEntry({
-        ...model.modelTextType(owner, home),
+        ...labelOwnerRef(owner, home, model),
         facet: f,
         member: field.name,
       });
@@ -466,6 +506,29 @@ export function implicitModelTextEntries(
   const out: MessageEntry[] = [];
   const { aggregates, workflows } = model;
   let rendersBadge = false;
+  // The form of an api's write asks for what the call does not give.
+  const writeFormEntries = (operand: NonNullable<ReturnType<typeof formOperandOf>>): void => {
+    const { pageApiOp: api } = operand;
+    const given = new Set(operand.argNames ?? []);
+    if (api.kind === "operation") {
+      const hit = aggregates.get(api.aggregate);
+      const op = hit?.agg.operations.find((o) => o.name === api.verb && o.visibility === "public");
+      if (!hit || !op) return;
+      out.push(opEntry(hit.agg, op.name, hit.home, model));
+      for (const p of op.formParams.filter((x) => !given.has(x.name))) {
+        const owner = opParamLabelOwner(hit.agg, op, p.name, hit.home, model);
+        fieldEntries(owner, p, hit.home, model, out, opts.pickerLabels);
+      }
+      return;
+    }
+    const home = api.sent && model.homes.find((h) => h.name === api.sent?.context);
+    if (!api.sent?.form || !home) return;
+    const agg = aggregates.get(api.sent.form.subjects[0]?.aggregate ?? "")?.agg;
+    for (const p of api.sent.params.filter((x) => !given.has(x.name))) {
+      const owner = routedParamLabelOwner(agg, api.operationId, p.name, home);
+      fieldEntries(owner, p, home, model, out, opts.pickerLabels);
+    }
+  };
   const visit = (body: ExprIR | undefined) =>
     walkExprDeep(body, (e) => {
       if (e.kind !== "call") return;
@@ -474,10 +537,12 @@ export function implicitModelTextEntries(
         if (!hit) return;
         for (const f of model
           .createRequestFields(hit.home, hit.agg)
-          .filter((x) => opts.optionalCreateInputs || !x.optional)) {
+          .filter((x) => opts.optionalCreateInputs || opts.pickerLabels || !x.optional)) {
           fieldEntries(hit.agg.name, f, hit.home, model, out, opts.pickerLabels);
         }
         out.push(opEntry(hit.agg, "create", hit.home, model));
+      } else if (e.name === "OperationForm" && formOperandOf(e)) {
+        writeFormEntries(formOperandOf(e)!);
       } else if (e.name === "OperationForm") {
         const opArg = (e.argNames ?? []).indexOf("op");
         const named = opArg >= 0 ? e.args[opArg] : undefined;
@@ -498,7 +563,16 @@ export function implicitModelTextEntries(
           if (!op) continue;
           out.push(opEntry(agg, opName, home, model));
           for (const p of op.params)
-            fieldEntries(paramLabelOwner(agg, p.name), p, home, model, out, opts.pickerLabels);
+            fieldEntries(
+              opts.pickerLabels
+                ? opParamLabelOwner(agg, op, p.name, home, model)
+                : paramLabelOwner(agg, p.name),
+              p,
+              home,
+              model,
+              out,
+              opts.pickerLabels,
+            );
         }
       } else if (e.name === "WorkflowForm") {
         const hit = workflows.get(namedRef(e, "runs") ?? "");
