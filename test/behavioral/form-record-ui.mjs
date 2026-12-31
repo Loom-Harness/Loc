@@ -81,6 +81,17 @@ export async function formRecordProbe(open, origin) {
     ["anna", "5000.0000", 7, "quiet", "Senior", true],
   );
 
+  await page.goto(`${origin}/held/${ann}`);
+  const held = dialog(page, "held");
+  await held.open();
+  expect("the form beside a `use` handle opens on", await held.values(texts), {
+    name: "anna",
+    salary: "5000.0000",
+    level: "7",
+    memo: "quiet",
+  });
+  await page.goto(`${origin}/desk/${ann}`);
+
   // A number that was cleared is no zero; a text the user saw and cleared is sent.
   await revise.open();
   await revise.input("level").fill("");

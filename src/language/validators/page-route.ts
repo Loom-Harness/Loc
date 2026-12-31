@@ -1,4 +1,4 @@
-// A page has a body, and its route starts with `/`, writes a parameter as
+// A page has a body and a route, which starts with `/`, writes a parameter as
 // `:id`, and has exactly the page's parameters.  The browser router matches the text as it
 // stands, so `"/orders/{id}"` is a page nobody reaches and a parameter without
 // a placeholder is never set.
@@ -28,7 +28,21 @@ function checkPage(page: Page, accept: ValidationAcceptor): void {
       code: "loom.page-missing-body",
     });
   const route = pageRoute(page);
-  if (route === undefined) return;
+  if (route === undefined) {
+    accept(
+      "error",
+      diagMessage("loom.page-missing-route", {
+        page: page.name,
+        params: page.params.map((p) => `/:${p.name}`).join(""),
+      }),
+      {
+        node: page,
+        property: "name",
+        code: "loom.page-missing-route",
+      },
+    );
+    return;
+  }
   const at = { node: page.props.find((p) => p.$type === "RouteProp")! };
   const params = page.params.map((p) => p.name);
   if (!route.startsWith("/") || !route.split("/").every((s) => SEGMENT.test(s))) {

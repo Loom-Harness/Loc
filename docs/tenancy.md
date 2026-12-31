@@ -474,8 +474,9 @@ In a tenant system (one with a `tenancy using` block), each aggregate is one of 
 - **shared data** — every other aggregate. Every tenant reads it.
 
 The tenant fields only ever come from a capability the model names: a context's
-`has multitenancy` or an aggregate's `is tenantOwned`, both unfoldable to the
-`tenant` field, stamp and filter they carry. The diagnostics:
+`has multitenancy`, which unfolds to `is tenantOwned`, or an aggregate's own
+`is tenantOwned`: the `tenant` field, its stamp and its filter. `is tenantOwned`
+itself does not unfold, because Loom knows tenant data by that name. The diagnostics:
 
 | Code | Fires when | Severity |
 |---|---|---|
@@ -507,7 +508,7 @@ reads by it — with no marker of its own. A subtype of a shared base is shared
 unless it carries `tenantOwned` itself.
 
 Nothing is ever injected by the distant `tenancy using` block: the capability the
-context or the aggregate *wrote* carries the fields (unfoldable, reviewable).
+context or the aggregate *wrote* carries the fields.
 
 ## What each backend emits
 

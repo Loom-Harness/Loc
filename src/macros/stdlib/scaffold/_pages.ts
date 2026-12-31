@@ -3,9 +3,9 @@
 // `pages(of:)` and `home` write their pages through these.
 
 import type { AstNode } from "langium";
+import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectSystemMembers } from "../../../language/composed-roots.js";
-import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Api,
   isAggregate,
@@ -68,13 +68,20 @@ import {
 } from "./_body-builders.js";
 import { dashboardFieldsFor, summableFields } from "./_dashboard-shared.js";
 import {
+  hasScaffoldHandler,
+  instanceGetHandlerName,
+  instanceListHandlerName,
   instanceReadTargets,
   isCorrelationCandidate,
+  projectionGetHandlerName,
   queryProjectionReadTargets,
   replacedWrites,
 } from "./_handlers-shared.js";
 import { siteLinks } from "./_links.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
+import { ownCommands } from "./_routed-commands.js";
+
+type MacroWarn = (code: `loom.${string}`, message: string) => void;
 
 /** Group an aggregate's List/New/Detail pages under a per-aggregate `area`
  *  named after its plural (`area Orders { … }` → `src/pages/orders/…`).  The
@@ -88,9 +95,13 @@ export function areaForAggregate(
   agg: Aggregate,
   ui: Ui,
   api: Api,
+  /** Every api the ui's pages call: a command one of them routes to a record is
+   *  offered on the record's page, whichever api the page reads. */
+  apis: readonly Api[],
   facts: MacroFacts | undefined,
+  warn?: MacroWarn,
 ): Area {
-  return area(plural(agg.name), pagesForAggregate(agg, ui, api, facts));
+  return area(plural(agg.name), pagesForAggregate(agg, ui, api, apis, facts, warn));
 }
 
 /** Whether the aggregate's `all` read is the paged `Paged<T>` findAll (M-T2.6)
@@ -149,10 +160,43 @@ function pageKeyType(type: TypeRef, ctx: BoundedContext, facts: MacroFacts | und
     : cloneTypeRef(type);
 }
 
-export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: MacroFacts): Page[] {
+/** Whether the author wrote the New page of `agg`: a page at its address. */
+function writesNewPage(ui: Ui, agg: Aggregate): boolean {
+  const route = `/${routeSegmentFor(agg.name)}/new`;
+  const at = (members: readonly (Ui["members"][number] | Area["members"][number])[]): boolean =>
+    members.some((m) =>
+      isArea(m)
+        ? at(m.members)
+        : isPage(m) && !originOf(m) && m.props.some((p) => isRouteProp(p) && p.value === route),
+    );
+  return at(ui.members);
+}
+
+export function pagesForAggregate(
+  agg: Aggregate,
+  ui: Ui,
+  from: Api,
+  apis: readonly Api[],
+  facts?: MacroFacts,
+  warn?: MacroWarn,
+): Page[] {
   const api = from.name;
   const replaced = replacedWrites(from, agg);
-  const creates = ![...replaced].some(isCreate);
+  const commands = ownCommands(apis, agg, replaced);
+  // The New page sends whatever stands at the create's route.
+  const creates =
+    commands.create !== undefined || (!commands.taken.create && ![...replaced].some(isCreate));
+  const written = !creates && writesNewPage(ui, agg);
+  if (commands.noCreate && !written) {
+    warn?.(
+      "loom.pages-no-new-page",
+      diagMessage("loom.pages-no-new-page", {
+        aggregate: agg.name,
+        path: `/${routeSegmentFor(agg.name)}`,
+        reason: commands.noCreate,
+      }),
+    );
+  }
   const pagedHistory = historyPages(agg, facts?.servedLive);
   const stepHistory = (name: string, op: "+" | "-") => ({
     name,
@@ -181,7 +225,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: Mac
       body: scaffoldList(aggName, list.columns, links, {
         api,
         paged: aggregateHasPagedFindAll(agg),
-        creates,
+        creates: creates || written,
         label: list.label,
       }),
       // The interactive-table sort/page state (M-T1.1):
@@ -208,6 +252,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: Mac
             route: `/${pluralSnake}/new`,
             body: scaffoldNewForm(aggName, links, {
               api,
+              command: commands.create,
               registry: isTenantRegistry(agg),
             }),
             menu: { hidden: boolLit(true) },
@@ -229,6 +274,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: Mac
           api,
           withWrites: true,
           replaced,
+          commands,
           pagedHistory,
         }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },
@@ -274,12 +320,12 @@ export function pagesForWorkflowInstances(
   api: string,
   facts?: MacroFacts,
 ): Page[] {
-  // The pages read the `List<W>Instances` / `Get<W>Instance` that `has handlers`
-  // writes.
+  // The pages read `List<W>Instances` and `Get<W>Instance`.
   const ctx = wf.$container as BoundedContext | undefined;
   const handled =
     ctx !== undefined &&
-    headerCalls(ctx.header).some((c) => c.name === "handlers") &&
+    hasScaffoldHandler(ctx, instanceListHandlerName(wf.name)) &&
+    hasScaffoldHandler(ctx, instanceGetHandlerName(wf.name)) &&
     instanceReadTargets(ctx).some((t) => t.workflow === wf);
   if (!handled) return [];
   // `List<W>Instances` answers a page wherever live targets alone read it.
@@ -400,14 +446,14 @@ function declaredMoneyFields(agg: Aggregate, name: string): string[] {
 }
 
 /** The api operation that reads an aggregate's dashboard projection, when the
- *  context's `has handlers` writes the projection's `Get<P>` read. */
+ *  context has the projection's `Get<P>` read. */
 function projectionRouteFor(
   agg: Aggregate,
   projection: string,
   api: string,
 ): { api: string; operationId: string } | undefined {
   const ctx = agg.$container as BoundedContext | undefined;
-  if (!ctx || !headerCalls(ctx.header).some((c) => c.name === "handlers")) return undefined;
+  if (!ctx || !hasScaffoldHandler(ctx, projectionGetHandlerName(projection))) return undefined;
   const target = queryProjectionReadTargets(ctx).find(
     (t) => t.projection.name === projection && t.shape === "one" && t.params.length === 0,
   );

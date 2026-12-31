@@ -36,6 +36,7 @@ import type {
   StoreIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { authoredOperandOf } from "../../util/api-forms.js";
 import { allHostBodies } from "../../util/bodies.js";
 import { emitsRestCreate } from "../../util/canonical-lifecycle.js";
 import { readableOperations, resolveAggregateRead } from "../../util/page-read.js";
@@ -112,6 +113,47 @@ export interface CallableNames {
   components: ReadonlySet<string>;
   valueObjects: ReadonlySet<string>;
   functions: ReadonlySet<string>;
+}
+
+/** The primitives whose `then:` runs once their write has succeeded. */
+const THEN_PRIMITIVES: ReadonlySet<string> = new Set([
+  "CreateForm",
+  "OperationForm",
+  "DestroyForm",
+  "Action",
+]);
+
+/** `then:` runs one effect.  Any other expression would be evaluated and
+ *  dropped, or does not compile.  A call of an unknown name is
+ *  `loom.unknown-page-element`'s. */
+export function checkThenEffects(
+  host: PageIR | ComponentIR,
+  where: string,
+  names: CallableNames,
+  diags: LoomDiagnostic[],
+): void {
+  const flagged = new Set<string>();
+  for (const root of walkerRenderedExprs(host)) {
+    walkExprDeep(root, (e) => {
+      if (e.kind !== "call" || !THEN_PRIMITIVES.has(e.name) || flagged.has(e.name)) return;
+      const then = namedArg(e, "then");
+      if (!then || then.kind === "action-ref") return;
+      if (then.kind === "call" && then.callKind === "free") {
+        const { name } = then;
+        const known =
+          isWalkerPrimitive(name) || names.components.has(name) || names.valueObjects.has(name);
+        if (VIEW_EFFECT_BUILTINS.has(name) || names.functions.has(name) || !known) return;
+      }
+      flagged.add(e.name);
+      diags.push({
+        severity: "error",
+        code: "loom.page-primitive-arg-invalid",
+        message: diagMessage("loom.page-primitive-arg-invalid#then", { form: e.name }),
+        source: where,
+        origin: host.origin,
+      });
+    });
+  }
 }
 
 /** F4 — reject a render-tree call the walker cannot resolve.  One diagnostic
@@ -458,11 +500,22 @@ export function checkDestroyFormOf(
   for (const root of walkerRenderedExprs(host)) {
     walkExprDeep(root, (e) => {
       if (e.kind !== "call" || e.callKind !== "free" || e.name !== "DestroyForm") return;
+      if (authoredOperandOf(e)) return;
       const names = e.argNames ?? [];
       let of: ExprIR | undefined;
       for (let i = 0; i < e.args.length; i++) if (names[i] === "of") of = e.args[i];
       // `DestroyForm { SalesApi.destroyOrdr(id: id) }` is `loom.api-call-unknown-operation`'s.
       if (of === undefined && (e.args[0]?.kind === "member" || isUnresolvedCall(e.args[0]))) return;
+      // `DestroyForm { SalesApi.killOrder(id: id) }` is `loom.api-call-argument`'s.
+      const operand = e.args.find((_, i) => !names[i]);
+      if (
+        of === undefined &&
+        operand?.kind === "call" &&
+        operand.callKind === "page-api-op" &&
+        operand.pageApiOp.method.toUpperCase() !== "GET"
+      ) {
+        return;
+      }
       if (of === undefined || of.kind !== "ref") {
         const shape = destroyFormOfShape(of);
         push(`shape:${shape}`, {
@@ -527,6 +580,8 @@ export function checkCreateFormOf(
   for (const root of walkerRenderedExprs(host)) {
     walkExprDeep(root, (e) => {
       if (e.kind !== "call" || e.callKind !== "free" || e.name !== "CreateForm") return;
+      // A command of the author's at the create's route needs no create of the aggregate's own.
+      if (authoredOperandOf(e)) return;
       const of = namedArg(e, "of");
       if (of?.kind !== "ref") return;
       const agg = aggByName.get(of.name);

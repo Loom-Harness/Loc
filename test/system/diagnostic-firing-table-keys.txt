@@ -312,6 +312,7 @@ loom.operator-operand-mismatch
 loom.page-form-locals-unsupported
 loom.page-gate-not-client-evaluable
 loom.page-missing-body
+loom.page-missing-route
 loom.page-primitive-extra-children
 loom.page-primitive-unknown-arg
 loom.page-primitive-unknown-arg-value

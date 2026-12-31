@@ -313,13 +313,14 @@ export const messages = {
     `Bind it with 'let' and 'match' that name.`,
   "loom.unhandled-result#form": (p: {
     site: unknown;
+    form: string;
     api: unknown;
     operation: unknown;
     type: unknown;
     errors: unknown;
   }) =>
-    `${p.site}: the OperationForm over '${p.api}.${p.operation}' drops its ${p.errors} case: the write returns '${p.type}'. ` +
-    `Match it in the form: 'onResult: r => match r { <Variant> v => toast(…) }', one arm per variant.`,
+    `${p.site}: the ${p.form} over '${p.api}.${p.operation}' drops its ${p.errors} case: the write returns '${p.type}'. ` +
+    `Match it in ${p.form === "OperationForm" ? "the form" : "an OperationForm, the one form that takes a result"}: 'onResult: r => match r { <Variant> v => toast(…) }', one arm per variant.`,
   "loom.unhandled-result#unread-let": (p: { name: unknown; type: unknown; errors: unknown }) =>
     `'let ${p.name}' holds a '${p.type}' that is never read, so its ${p.errors} case is discarded. ` +
     `Match it, or use it.`,
