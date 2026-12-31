@@ -1670,8 +1670,9 @@ export function renderActionHandlers(
       continue;
     }
     out.push(
-      baseCtx.target.renderNamedHandler?.(action.name, params[0]?.local, bodyStmts, { async: isAsync }) ??
-        `const ${action.name} = ${asyncKw}(${typedParams}) => { ${bodyStmts.join(" ")} };`,
+      baseCtx.target.renderNamedHandler?.(action.name, params[0]?.local, bodyStmts, {
+        async: isAsync,
+      }) ?? `const ${action.name} = ${asyncKw}(${typedParams}) => { ${bodyStmts.join(" ")} };`,
     );
   }
   return out.join("\n");

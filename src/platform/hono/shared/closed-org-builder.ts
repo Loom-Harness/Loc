@@ -25,8 +25,16 @@ export function bindTenantStatesLine(database: string | undefined): string {
 }
 
 /** `host/closed-tenants.ts`: the wrapper every delivery path runs behind.
- *  `events`: the events the deployable dispatches. */
-export function renderClosedOrgDelivery(sys: SystemIR, events: readonly EventIR[]): string {
+ *  `events`: the events the deployable dispatches.  `database` names the
+ *  registry's on a deployable with several: the read runs in the relay's
+ *  transaction where that is on it, and never asks its pool for a second
+ *  connection meanwhile. */
+export function renderClosedOrgDelivery(
+  sys: SystemIR,
+  events: readonly EventIR[],
+  database: string | undefined,
+): string {
+  const registry = database === undefined ? "relay" : `relay.on(${JSON.stringify(database)})`;
   const orgless = JSON.stringify([...orglessEventNames(sys, events)].sort());
   const dispatcher = TT.DomainEventDispatcher;
   const closed = ref(tsNamed(authModule("middleware"), "orgIsClosed"));
@@ -44,7 +52,7 @@ export function renderClosedOrgDelivery(sys: SystemIR, events: readonly EventIR[
     `      // Read off the plain shape: a model may declare no event at all.`,
     `      const { type } = event as { readonly type: string };`,
     `      const org = ORGLESS_EVENTS.has(type) ? null : ((origin as ${TT.EventOrigin} | null)?.tenant ?? null);`,
-    `      if (await (relay === undefined ? ${closed}(org) : relay.run((db) => ${closed}(org, db)))) {`,
+    `      if (await (relay === undefined ? ${closed}(org) : ${registry}.run((db) => ${closed}(org, db)))) {`,
     `        ${renderHonoStoreLogCall("deliveryDropped", 'event_type: type, tenant_context: org, reason: "org_closed"', T.requestLog)}`,
     `        ${T.recordDroppedDelivery}("org_closed");`,
     `        return;`,

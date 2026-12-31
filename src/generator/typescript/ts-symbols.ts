@@ -178,7 +178,6 @@ const TS_SYM = {
   DATABASES: tsNamed(NODE_MODULES.databases, "DATABASES"),
   registerDatabase: tsNamed(NODE_MODULES.databases, "registerDatabase"),
   databaseHandle: tsNamed(NODE_MODULES.databases, "databaseHandle"),
-  ownedBy: tsNamed(NODE_MODULES.databases, "ownedBy"),
   onDatabase: tsNamed(NODE_MODULES.databases, "onDatabase"),
   DatabaseName: tsNamed(NODE_MODULES.databases, "DatabaseName"),
   queryProjectionsRoutes: tsNamed(NODE_MODULES.queryProjections, "queryProjectionsRoutes"),

@@ -9,6 +9,10 @@
 // closing's and not a listener that never fires.  `Notice` is shared data, so a
 // caller of another tenant can read what the listener wrote.
 //
+// `Billing` has a database of its own.  The relay checks the registry inside the
+// transaction it delivers in, so on the registry's database that read must not ask for
+// a second connection: PGlite has one, and a pool can run out.
+//
 // The seeded rows give each scenario a tenant of its own to close.
 system TenantClosed {
   user { id: string  tenantId: Org id  role: string }
@@ -71,8 +75,9 @@ system TenantClosed {
     route POST "/bill-org" send Billing.BillOrg
   }
   storage primary { type: postgres }
+  storage second { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
-  resource billingState { for: Billing, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: second }
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Billing]
