@@ -35,6 +35,14 @@ export function platformSource(platform: string): string {
   return platform === "elixir" ? "elixir design: coreComponents" : platform;
 }
 
+/** A corpus template as the copy that runs on `platform` (a `platform:` clause).  A
+ *  frozen backend refuses `settle` and has no hook for it; its runner waits for the
+ *  listeners after every request instead, so its copy leaves the statement out. */
+export function corpusCopy(template: string, platform: string, clause = platformSource(platform)): string {
+  const source = template.replaceAll("__PLATFORM__", clause);
+  return platform === "node" ? source : source.replace(/^[ \t]*(settle|expect\(settle\)\.toPark\(\))[ \t]*\r?\n/gm, "");
+}
+
 /** The ` design: …` clause a frontend deployable rendering `framework` names (`web` renders React unless its ui names another):
  *  the pack the framework's reference build uses (a theme on Feliz, nothing on
  *  Flutter, which renders no pack). */

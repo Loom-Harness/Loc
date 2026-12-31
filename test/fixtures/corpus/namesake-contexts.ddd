@@ -58,6 +58,7 @@ system NamesakeContexts {
     expect(read.total.currency).toBe("EUR")
     expect(TradeApi.createParcel(order: "00000000-0000-4000-8000-000000000001", kind: paid, total: { cents: 5, currency: "EUR" })).toThrow(422)
     TradeApi.placeOrder(id: bill.id, kind: draft)
+    settle
     let placed = TradeApi.getPlacedOrders(key: bill.id)
     expect(placed.kind).toBe(draft)
     expect(TradeApi.listPlacedOrders().items.length).toBe(1)

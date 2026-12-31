@@ -30,7 +30,7 @@
 // `test/behavioral/wire-differential.mjs` is the thin booted-runner wrapper.
 // ---------------------------------------------------------------------------
 
-import { TEST_RESET_PATH } from "../../src/util/test-reset.js";
+import { TEST_RESET_PATH, TEST_SETTLE_PATH } from "../../src/util/test-reset.js";
 import {
   DEFAULT_NORMALIZE,
   type DivergenceKind,
@@ -217,8 +217,10 @@ export const WIRE_NORMALIZE: NormalizeOpts = {
  * Whether a request is INFRA rather than part of the domain wire contract, and
  * so must not enter the recording at all.
  *
- * Only the dev-only state reset (`src/util/test-reset.ts`) qualifies today.
- * The emitted e2e suite calls it before every test, which would otherwise put
+ * Two test hooks (`src/util/test-reset.ts`) qualify: the state reset, and
+ * `settle`, which a frozen backend has no hook for, so its copy of a fixture
+ * leaves the request out while its golden is the same one.
+ * As to the reset, the emitted e2e suite calls it before every test, which would otherwise put
  * one extra entry in front of every block and shift every `seq` after it — the
  * goldens went `golden 16 ≠ node 17` on all 40-odd cases the moment the reset
  * landed.  Regenerating them to absorb that would have been the wrong fix
@@ -233,7 +235,8 @@ export const WIRE_NORMALIZE: NormalizeOpts = {
  */
 export function isInfraRequest(url: string): boolean {
   try {
-    return new URL(url).pathname === TEST_RESET_PATH;
+    const { pathname } = new URL(url);
+    return pathname === TEST_RESET_PATH || pathname === TEST_SETTLE_PATH;
   } catch {
     // Not a parseable URL — the recorder is best-effort and must never throw;
     // a request it cannot classify is recorded rather than silently dropped.

@@ -5,16 +5,6 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 1,
-      "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
@@ -22,14 +12,14 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 1,
       "method": "POST",
       "path": "/api/workflows/fulfil",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "POST",
       "path": "/api/workflows/fulfil",
       "status": 409,
@@ -43,7 +33,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 3,
       "method": "POST",
       "path": "/api/workflows/kickoff",
       "status": 409,
@@ -57,7 +47,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 4,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -76,7 +66,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 5,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -85,14 +75,14 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 6,
       "method": "POST",
       "path": "/api/workflows/kickoff",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 8,
+      "seq": 7,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -121,26 +111,59 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 8,
       "method": "POST",
-      "path": "/__test/settle",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/notes",
       "status": 200,
       "body": {
-        "parked": [],
-        "settled": true
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "first",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "kickoff",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "sent",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
       }
     },
     {
       "seq": 10,
       "method": "POST",
-      "path": "/api/orders",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
+      "path": "/api/orders/{id}/place",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 11,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -160,95 +183,22 @@
             "id": "<volatile:key>",
             "label": "sent",
             "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "placed",
+            "rowVersion": 1
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 3,
+        "total": 4,
         "totalPages": 1
       }
-    },
-    {
-      "seq": 12,
-      "method": "POST",
-      "path": "/api/orders/{id}/place",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 13,
       "method": "POST",
-      "path": "/api/orders/{id}/place",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 14,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 15,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 16,
-      "method": "GET",
-      "path": "/api/notes",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "label": "first",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "kickoff",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "sent",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "placed",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 4,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 17,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 18,
-      "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
@@ -256,7 +206,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 14,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -290,14 +240,14 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 15,
       "method": "POST",
       "path": "/api/workflows/audit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 21,
+      "seq": 16,
       "method": "POST",
       "path": "/api/workflows/audit",
       "status": 409,
@@ -311,7 +261,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 17,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -350,7 +300,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 18,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -364,7 +314,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 19,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -378,7 +328,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 20,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -392,7 +342,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 21,
       "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 404,
@@ -409,7 +359,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 22,
       "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 404,
@@ -426,7 +376,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 23,
       "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 404,

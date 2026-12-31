@@ -119,6 +119,7 @@ system WorkflowInstanceTenancy {
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
     let q = CoreApi.createQuote(code: "a-1")
     CoreApi.bookQuote(id: q.id, seats: 3)
+    settle
     expect(CoreApi.getQuoteById(id: q.id).code).toBe("a-1")
     expect(CoreApi.listQuotes().total).toBe(1)
     expect(CoreApi.listBookShipmentInstances().items.count()).toBe(1)
@@ -130,10 +131,12 @@ system WorkflowInstanceTenancy {
     let plan = PricingApi.createPlan(code: "basic")
     CoreApi.reserveQuote(id: q.id, plan: plan.id, seats: 2)
     CoreApi.extendQuote(id: q.id, plan: plan.id, seats: 1)
+    settle
     expect(CoreApi.getReservationInstance(id: plan.id).seats).toBe(3)
     expect(CoreApi.getHoldLogInstance(id: plan.id).seats).toBe(2)
 
     PricingApi.publishPlan(id: plan.id)
+    settle
     expect(PricingApi.getPlanById(id: plan.id).seen).toBe(1)
     PricingApi.seePlan(id: plan.id)
     expect(PricingApi.listPlans().items.first().seen).toBe(2)
@@ -160,6 +163,7 @@ system WorkflowInstanceTenancy {
     // The same plan is a second instance for this tenant.
     let g = CoreApi.createQuote(code: "g-1")
     CoreApi.reserveQuote(id: g.id, plan: plan.id, seats: 7)
+    settle
     expect(CoreApi.listReservationInstances().items.count()).toBe(1)
     expect(CoreApi.getReservationInstance(id: plan.id).seats).toBe(7)
     expect(CoreApi.listHoldLogInstances().items.count()).toBe(1)

@@ -226,14 +226,6 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, cal
     ? `\n    if (booted) { const __until = Date.now() + 15000; for (;;) { let __n = 0; for (const __pg of [pglite${extraDbs.map((x) => `, ${x.pg}`).join("")}]) __n += (await __pg.query(${J(`SELECT count(*)::int AS n FROM ${outboxDrain.table} WHERE ${outboxDrain.predicate}`)})).rows[0].n; if (__n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 100)); } }`
     : "";
   const appStop = channelBoot ? `${drain}\n    await booted?.stop();` : "";
-  // The HTTP reply does not wait for listeners; the test language's \`settle\`
-  // is what waits for them.  Until it parses, a deployable whose boot starts
-  // the delivery relay settles after every request: the harness waits
-  // (bounded) until no deliverable row is left, so the next statement reads
-  // what the listeners wrote.
-  const settle = outboxDrain?.settle
-    ? `\n    { const __until = Date.now() + 15000; for (;;) { let __n = 0; for (const __pg of [pglite${extraDbs.map((x) => `, ${x.pg}`).join("")}]) __n += (await __pg.query(${J(`SELECT count(*)::int AS n FROM ${outboxDrain.table} WHERE ${outboxDrain.predicate}`)})).rows[0].n; if (__n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 20)); } }`
-    : "";
   // A deployable that keeps state in several databases gets one PGlite each,
   // migrated with the chains that go in it, and registers each connection
   // (platform/databases.ts) as its boot does; `bootApp` takes the rest.
@@ -302,7 +294,7 @@ export async function run() {
     const r = await app.fetch(new Request(req.url, { method: req.method, headers: req.headers, body: req.body ?? undefined }));
     const headers = {};
     r.headers.forEach((v, k) => { headers[k] = v; });
-    const body = await r.text();${settle}
+    const body = await r.text();
     return { ok: true, response: { status: r.status, statusText: r.statusText, headers, body }, durationMs: 0 };
   });
 
@@ -526,11 +518,7 @@ async function runCase(c) {
     // schema (`<x>Schema.table("…")` over `pgSchema("<schema>")`); the drain
     // queries name it quoted and qualified as the generated SQL does.
     const outboxTable = outboxTableRef(schemaSrc);
-    // A model whose tests write `settle` waits for its listeners itself, so the
-    // harness's wait after each request would hide a broken one.
-    const appPath = join(deplDir, "host", "app.ts");
-    const settlesItself = existsSync(appPath) && readFileSync(appPath, "utf8").includes("/__test/settle");
-    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot && !settlesItself } : null;
+    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE } : null;
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, "bundle.mjs");
     writeFileSync(entry, entrySource({
@@ -545,7 +533,6 @@ async function runCase(c) {
     const out = await runInWorker(bundle, fakes.env);
     normal = {
       results: out.results,
-      waits: !!outboxDrain?.settle,
       loadError: hostsSeveralContexts(deplDir)
         ? await unbundledLoadError(deplDir, join(workDir, "unbundled"))
         : undefined,
@@ -684,9 +671,8 @@ for (const c of corpus) {
   if (normal && comparesFast(c.name)) {
     const fast = await compareFastRun(c, normal);
     for (const p of fast.problems) process.stdout.write(`  ✗ [fast] ${p}\n`);
-    for (const w of fast.waited) process.stdout.write(`  ○ [fast] needs a \`settle\`, which this leg's own wait hides: ${w}\n`);
     for (const r of fast.skips) process.stdout.write(`  ○ [fast] ${r.name}: ${r.reason}\n`);
-    if (fast.problems.length === 0) process.stdout.write(`  ⟐ fast run: same verdicts${fast.waited.length > 0 ? " otherwise" : ""} (${fast.ms} ms)\n`);
+    if (fast.problems.length === 0) process.stdout.write(`  ⟐ fast run: same verdicts (${fast.ms} ms)\n`);
     else fastFailed = 1;
   }
 }
@@ -868,8 +854,7 @@ if (runsCheck("park-stamp")) {
 }
 
 // The built-in DeadLetter aggregate's runtime checks (dead-letters.mjs): a
-// park needs the relay between two requests, which outlasts a
-// `test e2e` block's per-request settle.
+// park here waits out the relay's own backoff, which no `test e2e` block does.
 if (runsCheck("dead-letters")) {
   process.stdout.write("\n▶ dead-letters\n");
   const checks = await runDeadLetterChecks();

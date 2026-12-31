@@ -136,6 +136,7 @@ system ReadAuditTenant {
     ShopApi.packOrder(id: o.id)
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(ShopApi.packOrder(id: o.id)).toThrow(404)
+    settle
     expect(ShopApi.getShipmentInstance(id: o.id)).toThrow(404)
     expect(ShopApi.listShipmentInstances().items.count).toBe(0)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }

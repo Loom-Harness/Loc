@@ -236,12 +236,14 @@ system RowRulesIgnoring {
     let far = ShopApi.createRefund(order: o.id)
     ShopApi.fileRefund(id: far.id)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
+    expect(settle).toPark()
     expect(ShopApi.getOrderById(id: o.id).note).toBe("open")
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
     let near = ShopApi.createRefund(order: o.id)
     expect(ShopApi.knownRefunds().length).toBe(0)
     ShopApi.fileRefund(id: near.id)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
+    settle
     expect(ShopApi.getOrderById(id: o.id).note).toBe("settled")
     expect(ShopApi.knownRefunds().length).toBe(1)
   }

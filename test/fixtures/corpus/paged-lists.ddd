@@ -147,6 +147,7 @@ system PagedLists {
     SalesApi.createOrder(code: "a", total: 30, shop: shop.id)
     SalesApi.createOrder(code: "z", total: 500, shop: shop.id)
 
+    settle
     let ships = SalesApi.shipments()
     expect(ships.page).toBe(1)
     expect(ships.total).toBe(4)

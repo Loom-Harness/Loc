@@ -5,22 +5,12 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 1,
-      "method": "POST",
       "path": "/api/orgs/{id}/soft_delete",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 2,
+      "seq": 1,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 201,
@@ -29,93 +19,67 @@
       }
     },
     {
-      "seq": 3,
-      "method": "POST",
-      "path": "/__test/settle",
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/members/{id}",
       "status": 200,
       "body": {
-        "parked": [
-          {
-            "destination": "People/on/MemberEraseInTenant.People.MemberEraseDue",
-            "error": "Forbidden: the tenant cannot be entered (tenant \"{id}\")",
-            "type": "People.MemberEraseDue"
-          }
-        ],
-        "settled": true
+        "email": null,
+        "id": "<volatile:key>",
+        "invitedAt": null,
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 2,
+        "status": "erased",
+        "tenant": "<uuid>",
+        "user": "fay"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/ops/stuck",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
       }
     },
     {
       "seq": 4,
-      "method": "POST",
-      "path": "/__test/settle",
+      "method": "GET",
+      "path": "/api/members/{id}",
       "status": 200,
       "body": {
-        "parked": [],
-        "settled": true
+        "email": null,
+        "id": "<volatile:key>",
+        "invitedAt": null,
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 2,
+        "status": "erased",
+        "tenant": "<uuid>",
+        "user": "fay"
       }
     },
     {
       "seq": 5,
       "method": "GET",
-      "path": "/api/members/{id}",
+      "path": "/api/ops/stuck",
       "status": 200,
       "body": {
-        "email": null,
-        "id": "<volatile:key>",
-        "invitedAt": null,
-        "name": "",
-        "role": "clerk",
-        "rowVersion": 2,
-        "status": "erased",
-        "tenant": "<uuid>",
-        "user": "fay"
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
       }
     },
     {
       "seq": 6,
-      "method": "GET",
-      "path": "/api/ops/stuck",
-      "status": 200,
-      "body": {
-        "items": [],
-        "page": 1,
-        "pageSize": 20,
-        "total": 0,
-        "totalPages": 0
-      }
-    },
-    {
-      "seq": 7,
-      "method": "GET",
-      "path": "/api/members/{id}",
-      "status": 200,
-      "body": {
-        "email": null,
-        "id": "<volatile:key>",
-        "invitedAt": null,
-        "name": "",
-        "role": "clerk",
-        "rowVersion": 2,
-        "status": "erased",
-        "tenant": "<uuid>",
-        "user": "fay"
-      }
-    },
-    {
-      "seq": 8,
-      "method": "GET",
-      "path": "/api/ops/stuck",
-      "status": 200,
-      "body": {
-        "items": [],
-        "page": 1,
-        "pageSize": 20,
-        "total": 0,
-        "totalPages": 0
-      }
-    },
-    {
-      "seq": 9,
       "method": "PATCH",
       "path": "/api/member_erasures",
       "status": 405,
@@ -129,7 +93,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 7,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -143,7 +107,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 8,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -157,7 +121,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 9,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -171,7 +135,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 10,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -187,7 +151,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 11,
       "method": "POST",
       "path": "/api/orgs/{id}/soft_delete",
       "status": 403,
@@ -201,7 +165,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 12,
       "method": "POST",
       "path": "/api/orgs/{id}/soft_delete",
       "status": 403,
@@ -215,7 +179,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 13,
       "method": "POST",
       "path": "/api/orgs/{id}/soft_delete",
       "status": 403,

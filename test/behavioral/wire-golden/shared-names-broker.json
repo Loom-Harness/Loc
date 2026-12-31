@@ -5,16 +5,6 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 1,
-      "method": "POST",
       "path": "/api/bills",
       "status": 201,
       "body": {
@@ -22,7 +12,7 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 1,
       "method": "POST",
       "path": "/api/deals",
       "status": 201,
@@ -31,34 +21,14 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "POST",
       "path": "/api/bills/{id}/place",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 4,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 5,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 6,
+      "seq": 3,
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
@@ -79,7 +49,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 4,
       "method": "GET",
       "path": "/api/projections/placed_deals",
       "status": 200,
@@ -92,7 +62,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 5,
       "method": "GET",
       "path": "/api/projections/paid/{id}",
       "status": 200,
@@ -103,34 +73,14 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 6,
       "method": "POST",
       "path": "/api/deals/{id}/place",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 11,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 12,
+      "seq": 7,
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
@@ -158,7 +108,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 8,
       "method": "GET",
       "path": "/api/projections/placed_deals/{id}",
       "status": 200,
@@ -168,7 +118,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 9,
       "method": "GET",
       "path": "/api/projections/paid/{id}",
       "status": 200,
@@ -179,7 +129,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 10,
       "method": "GET",
       "path": "/api/projections/paid",
       "status": 200,
@@ -198,7 +148,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 11,
       "method": "GET",
       "path": "/api/workflows/books/instances",
       "status": 200,
@@ -215,7 +165,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 12,
       "method": "GET",
       "path": "/api/workflows/books/instances/{id}",
       "status": 200,
@@ -224,7 +174,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 13,
       "method": "GET",
       "path": "/api/workflows/bill_books/instances",
       "status": 200,
@@ -241,7 +191,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 14,
       "method": "GET",
       "path": "/api/workflows/bill_books/instances/{id}",
       "status": 200,
@@ -250,7 +200,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 15,
       "method": "PATCH",
       "path": "/api/bills",
       "status": 405,
@@ -264,7 +214,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 16,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -278,7 +228,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 17,
       "method": "POST",
       "path": "/api/bills",
       "status": 400,
@@ -292,7 +242,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 18,
       "method": "GET",
       "path": "/api/projections/paid/{id}",
       "status": 404,
@@ -306,7 +256,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 19,
       "method": "GET",
       "path": "/api/projections/placed_deals/{id}",
       "status": 404,
@@ -320,7 +270,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 20,
       "method": "GET",
       "path": "/api/workflows/books/instances/{id}",
       "status": 404,
@@ -334,7 +284,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 21,
       "method": "GET",
       "path": "/api/workflows/bill_books/instances/{id}",
       "status": 404,
@@ -348,7 +298,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 22,
       "method": "POST",
       "path": "/api/bills/{id}/place",
       "status": 404,
@@ -365,7 +315,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 23,
       "method": "POST",
       "path": "/api/bills/{id}/place",
       "status": 404,
@@ -382,7 +332,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 24,
       "method": "POST",
       "path": "/api/bills/{id}/place",
       "status": 404,

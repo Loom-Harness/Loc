@@ -103,8 +103,10 @@ system WorkflowEmitterNames {
     expect(DeskApi.listTags().total).toBe(3)
     expect(DeskApi.listOrders().total).toBe(1)
     DeskApi.pokeOrder(id: o.id)
+    settle
     expect(DeskApi.listSeens().total).toBe(1)
     DeskApi.recheckOrder(id: o.id)
+    settle
     // the `Watch` reactor and both `Bill` handlers; two workflows run in no order of their own
     expect(DeskApi.listSeens(sortKey: "origin", sortDir: "asc").total).toBe(3)
     expect(DeskApi.listSeconds().total).toBe(1)

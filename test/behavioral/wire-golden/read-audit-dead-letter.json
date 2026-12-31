@@ -14,16 +14,6 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 2,
-      "method": "POST",
       "path": "/api/patients",
       "status": 201,
       "body": {
@@ -31,7 +21,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
@@ -40,47 +30,21 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 3,
       "method": "POST",
       "path": "/api/patients/{id}/ring",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 5,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [
-          {
-            "destination": "Wards/create/Bell.Wards.Rung",
-            "error": "send Wards.Answer failed by the test (fail send)",
-            "type": "Wards.Rung"
-          }
-        ],
-        "settled": true
-      }
-    },
-    {
-      "seq": 6,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 7,
+      "seq": 4,
       "method": "POST",
       "path": "/api/patients/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 8,
+      "seq": 5,
       "method": "GET",
       "path": "/api/patients/{id}",
       "status": 200,
@@ -91,7 +55,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 6,
       "method": "GET",
       "path": "/api/patients",
       "status": 200,
@@ -110,14 +74,14 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 7,
       "method": "POST",
       "path": "/api/patients/{id}/hear",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 8,
       "method": "GET",
       "path": "/api/workflows/bell/instances/{id}",
       "status": 404,
@@ -131,7 +95,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 9,
       "method": "GET",
       "path": "/api/workflows/bell/instances",
       "status": 200,
@@ -144,7 +108,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 10,
       "method": "GET",
       "path": "/api/stuck",
       "status": 200,
@@ -175,14 +139,14 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 11,
       "method": "GET",
       "path": "/api/trail",
       "status": 200,
       "body": []
     },
     {
-      "seq": 15,
+      "seq": 12,
       "method": "GET",
       "path": "/api/stuck",
       "status": 200,
@@ -216,7 +180,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 13,
       "method": "GET",
       "path": "/api/trail",
       "status": 200,
@@ -251,7 +215,7 @@
       ]
     },
     {
-      "seq": 17,
+      "seq": 14,
       "method": "GET",
       "path": "/api/dead_letters/wards/{id}",
       "status": 200,
@@ -277,7 +241,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 15,
       "method": "GET",
       "path": "/api/trail",
       "status": 200,
@@ -339,7 +303,7 @@
       ]
     },
     {
-      "seq": 19,
+      "seq": 16,
       "method": "GET",
       "path": "/api/audit_entries/wards",
       "status": 200,
@@ -461,14 +425,14 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 17,
       "method": "DELETE",
       "path": "/api/patients/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 21,
+      "seq": 18,
       "method": "PATCH",
       "path": "/api/patients",
       "status": 405,
@@ -482,7 +446,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 19,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -496,7 +460,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 20,
       "method": "POST",
       "path": "/api/patients",
       "status": 400,
@@ -510,7 +474,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 21,
       "method": "GET",
       "path": "/api/workflows/bell/instances/{id}",
       "status": 404,
@@ -524,7 +488,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 22,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -538,7 +502,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 23,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -548,7 +512,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 24,
       "method": "POST",
       "path": "/api/patients/{id}/update",
       "status": 404,
@@ -565,7 +529,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 25,
       "method": "POST",
       "path": "/api/patients",
       "status": 201,
@@ -574,7 +538,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 26,
       "method": "GET",
       "path": "/api/dead_letters/wards",
       "status": 401,
@@ -588,7 +552,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 27,
       "method": "GET",
       "path": "/api/dead_letters/wards",
       "status": 403,
@@ -602,7 +566,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 28,
       "method": "GET",
       "path": "/api/dead_letters/wards",
       "status": 403,
@@ -616,7 +580,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 29,
       "method": "GET",
       "path": "/api/dead_letters/wards/{id}",
       "status": 401,
@@ -630,7 +594,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 30,
       "method": "GET",
       "path": "/api/dead_letters/wards/{id}",
       "status": 403,
@@ -644,7 +608,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 31,
       "method": "GET",
       "path": "/api/dead_letters/wards/{id}",
       "status": 403,
@@ -658,7 +622,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 32,
       "method": "POST",
       "path": "/api/dead_letters/wards/{id}/retry",
       "status": 401,
@@ -672,7 +636,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 33,
       "method": "POST",
       "path": "/api/dead_letters/wards/{id}/retry",
       "status": 403,
@@ -686,7 +650,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 34,
       "method": "POST",
       "path": "/api/dead_letters/wards/{id}/retry",
       "status": 403,
@@ -700,7 +664,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 35,
       "method": "POST",
       "path": "/api/dead_letters/wards/{id}/discard",
       "status": 401,
@@ -714,7 +678,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 36,
       "method": "POST",
       "path": "/api/dead_letters/wards/{id}/discard",
       "status": 403,
@@ -728,7 +692,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 37,
       "method": "POST",
       "path": "/api/dead_letters/wards/{id}/discard",
       "status": 403,
@@ -742,7 +706,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 38,
       "method": "GET",
       "path": "/api/stuck",
       "status": 401,
@@ -756,7 +720,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 39,
       "method": "GET",
       "path": "/api/stuck",
       "status": 403,
@@ -770,7 +734,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 40,
       "method": "GET",
       "path": "/api/stuck",
       "status": 403,
@@ -784,7 +748,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 41,
       "method": "GET",
       "path": "/api/trail",
       "status": 401,
@@ -798,7 +762,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 42,
       "method": "GET",
       "path": "/api/trail",
       "status": 403,
@@ -812,7 +776,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 43,
       "method": "GET",
       "path": "/api/trail",
       "status": 403,
@@ -826,7 +790,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 44,
       "method": "GET",
       "path": "/api/audit_entries/wards",
       "status": 401,
@@ -840,7 +804,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 45,
       "method": "GET",
       "path": "/api/audit_entries/wards",
       "status": 403,
@@ -854,7 +818,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 46,
       "method": "GET",
       "path": "/api/audit_entries/wards",
       "status": 403,
@@ -868,7 +832,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 47,
       "method": "GET",
       "path": "/api/audit_entries/wards/{id}",
       "status": 401,
@@ -882,7 +846,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 48,
       "method": "GET",
       "path": "/api/audit_entries/wards/{id}",
       "status": 403,
@@ -896,7 +860,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 49,
       "method": "GET",
       "path": "/api/audit_entries/wards/{id}",
       "status": 403,

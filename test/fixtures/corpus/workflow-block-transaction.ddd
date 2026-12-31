@@ -116,6 +116,7 @@ system WorkflowBlockTransaction {
     expect(BankApi.listPairInstances().items.count()).toBe(0)
     expect(BankApi.listEntries().items.length).toBe(0)
     BankApi.startPair(acct: a.id, first: 5, second: 6)
+    settle
     expect(BankApi.getAccountById(id: a.id).bal).toBe(21)
     expect(BankApi.getPairInstance(id: a.id).steps).toBe(2)
     expect(BankApi.listEntries().items.length).toBe(1)

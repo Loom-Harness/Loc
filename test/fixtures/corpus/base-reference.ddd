@@ -201,6 +201,7 @@ system BaseReference {
     CrmApi.hintSlip(id: s.id, firm: firm.id, exact: "00000000-0000-4000-8000-000000000001")
     CrmApi.hintSlip(id: s1.id, firm: p.id, exact: firm.id)
     CrmApi.hintSlip(id: s2.id, firm: firm.id, exact: them.id)
+    expect(settle).toPark()
     expect(CrmApi.getFollowInstance(id: d.id).firm).toBe(firm.id)
     expect(CrmApi.listFollowInstances().total).toBe(1)
     expect(CrmApi.getWatchInstance(id: s.id).firm).toBe(firm.id)

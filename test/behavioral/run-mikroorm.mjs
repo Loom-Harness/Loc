@@ -283,7 +283,6 @@ export async function run() {
     const headers = {};
     r.headers.forEach((v, k) => { headers[k] = v; });
     const body = await r.text();
-    await globalThis.__loomSettle?.();
     return { ok: true, response: { status: r.status, statusText: r.statusText, headers, body } };
   });
   const cases = await loadApiTests({ source: readFileSync(E2E_FILE, "utf8"), compile, dispatch, env: BEARER_ENV });
@@ -421,16 +420,6 @@ async function runCase(c) {
       ),
     );
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
-    // The generated boot starts the outbox relay whenever some listener or
-    // channel owes a delivery (every in-process listener is outbox-delivered
-    // on node), so the generated text — not the model's channels — decides
-    // whether a request settles.
-    globalThis.__loomSettle = !EXTERNAL_BASE && startsOutboxRelay(deplDir)
-      ? async () => {
-          // Each database of the deployable has its own outbox.
-          for (const url of [DATABASE_URL, ...Object.values(extraDbEnv)]) await awaitOutboxDrained(url);
-        }
-      : undefined;
     const { run } = await import(pathToFileURL(bundle).href);
     const api = await run();
     const indexProbe = EXTERNAL_BASE ? [] : await outboxIndexProbe(deplDir);
@@ -448,12 +437,6 @@ async function runCase(c) {
     await fakes?.stop();
     rmSync(genDir, { recursive: true, force: true });
   }
-}
-
-/** The deployable's boot module starts the outbox relay. */
-function startsOutboxRelay(deplDir) {
-  const boot = join(deplDir, "host", "boot.ts");
-  return existsSync(boot) && /\bstartOutboxRelay\(/.test(readFileSync(boot, "utf8"));
 }
 
 /** The relay polls `__outbox` through its pending-row partial index, which
@@ -553,7 +536,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("part-order"))) {
 
 // Reading, retrying and discarding a dead letter (dead-letters-mikroorm.mjs):
 // a row parks only after five failed attempts, which outlasts a `test e2e`
-// block's per-request settle.
+// block.
 let deadLettersBad = false;
 if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   process.stdout.write("\n▶ dead-letters  [mikroorm]\n");

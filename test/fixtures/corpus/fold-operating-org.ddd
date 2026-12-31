@@ -72,12 +72,14 @@ system FoldOperatingTenant {
     let basic = PeopleApi.createPlan(code: "basic")
     PeopleApi.viewPlan(id: basic.id)
     PeopleApi.viewPlan(id: basic.id)
+    settle
     expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(2)
 
     in { tenant: globex }
     expect(PeopleApi.listPlanViews().items.length).toBe(0)
     expect(PeopleApi.getPlanViews(key: basic.id)).toThrow(404)
     PeopleApi.viewPlan(id: basic.id)
+    settle
     expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(1)
     expect(PeopleApi.listPlanViews().items.length).toBe(1)
 

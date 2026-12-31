@@ -117,6 +117,7 @@ system RegistryFounded {
   test e2e "a founded tenant's event carries the owner the create request named" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = PeopleApi.createOrg(name: "Acme", owner: "ann@acme.test")
+    settle
     let found = PeopleApi.listFoundings().items.where(f => f.org == o.id)
     expect(found.first().owner).toBe("ann@acme.test")
   }
@@ -124,6 +125,7 @@ system RegistryFounded {
   test e2e "the founding listener, with no tenant, reads every tenant in the registry" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = PeopleApi.createOrg(name: "Hooli")
+    settle
     let found = PeopleApi.listFoundings().items.where(f => f.org == o.id)
     expect(found.length >= 4).toBe(true)
   }
@@ -131,6 +133,7 @@ system RegistryFounded {
   test e2e "a tenant founded with no owner raises the event with none" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = PeopleApi.createOrg(name: "Solo")
+    settle
     let found = PeopleApi.listFoundings().items.where(f => f.org == o.id)
     expect(found.first().owner).toBe(null)
   }
@@ -179,6 +182,7 @@ system RegistryFounded {
   test e2e "founding a tenant with an owner invites them as its first member in the founder role" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = PeopleApi.createOrg(name: "Umbrella", owner: "fay@umbrella.test")
+    settle
     let sent = PeopleApi.listInviteLogs().items.where(l => l.email == "fay@umbrella.test")
     expect(sent.length).toBe(1)
     expect(sent.first().role).toBe("admin")
@@ -187,6 +191,7 @@ system RegistryFounded {
   test e2e "the founding listener's instances have no tenant and no reader" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = PeopleApi.createOrg(name: "Hidden", owner: "hal@hidden.test")
+    settle
     expect(PeopleApi.listMemberFoundingInstances()).toThrow(403)
     expect(PeopleApi.getMemberFoundingInstance(id: o.id)).toThrow(403)
   }
@@ -195,6 +200,7 @@ system RegistryFounded {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     expect(PeopleApi.createMember(email: "oz@acme.test", role: "owner")).toThrow(422)
     let m = PeopleApi.createMember(email: "amy@acme.test", role: "admin")
+    settle
     expect(PeopleApi.getMemberById(id: m.id).role).toBe("admin")
     expect(PeopleApi.listInviteLogs().items.where(l => l.email == "amy@acme.test").length).toBe(1)
   }
@@ -203,6 +209,7 @@ system RegistryFounded {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let before = PeopleApi.listInviteLogs().items.length
     let o = PeopleApi.createOrg(name: "Quiet")
+    settle
     expect(PeopleApi.listInviteLogs().items.length).toBe(before)
   }
 
@@ -211,6 +218,7 @@ system RegistryFounded {
     let o = PeopleApi.createOrg(name: "Vandelay", owner: "art@vandelay.test")
     as { id: "art", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "art@vandelay.test", emailVerified: true, permissions: [] }
     in { tenant: o }
+    settle
     expect(PeopleApi.getOrgById(id: o.id).name).toBe("Vandelay")
     let mine = PeopleApi.myMemberships()
     expect(mine.length).toBe(1)

@@ -108,6 +108,7 @@ system ObserveCommandSys {
 
     // The operation's event starts a reactor: its write is a command of its own.
     ShopApi.bumpOrder(id: o.id)
+    settle
     let bumped = ShopApi.listTrails().items
     expect(bumped.where(t => t.action == "bump").count).toBe(1)
     let echo = bumped.where(t => t.title == "echo")

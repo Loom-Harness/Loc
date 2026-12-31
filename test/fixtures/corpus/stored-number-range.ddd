@@ -154,13 +154,16 @@ system StoredNumberRange {
   test e2e "a folded projection keeps its last good row" against d {
     let e = PayApi.createEmployee(salary: money("1"), rate: 1)
     PayApi.reportEmployee(id: e.id, by: 3, amount: money("5"), bonus: 1.5)
+    settle
     expect(PayApi.getTotals(key: e.id).bonus).toBe(1.5)
     PayApi.reportEmployee(id: e.id, by: 6, amount: money("2"))
+    settle
     expect(PayApi.getTotals(key: e.id).rate).toBe(2)
     // An absent value clears the column.
     expect(PayApi.getTotals(key: e.id).bonus).toBeNull()
-    // The refused delivery is dead-lettered: one read, since each waits for it.
+    // The refused delivery is dead-lettered.
     PayApi.reportEmployee(id: e.id, by: 0, amount: money("1"))
+    expect(settle).toPark()
     let kept = PayApi.listTotals().items.first()
     expect(kept.rate).toBe(2)
     expect(kept.paid).toBe("7.0000")
