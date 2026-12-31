@@ -474,7 +474,7 @@ async function formWriteUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
-/** `textProbe: "page-macros"` — pages that hold `columns`, `fields` and `cards`, on
+/** `textProbe: "page-macros"` — pages that hold `columns`, `fields`, `cards` and `actions`, on
  *  the built app (`page-macros-ui.mjs`). */
 async function pageMacrosUiProbe(origin) {
   const name = "page-macros probe: an unfolded page shows what the model gained later";

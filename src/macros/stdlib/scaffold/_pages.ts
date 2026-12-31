@@ -268,17 +268,15 @@ export function pagesForAggregate(
       params: [param("id", idRef(of))],
       // `Stack { Breadcrumbs, Heading, QueryView }` — the read view's parts
       // flattened directly into the page Stack (spliced, not nested).  The
-      // per-operation modals are auto-fanned INSIDE the QueryView's `data`
-      // lambda (`withOperations`), so each op form is instance-qualified against
-      // the loaded record and a `this.<field>` param default seeds from it.  The
+      // record's actions stand INSIDE the QueryView's `data` lambda, so each form
+      // is instance-qualified against the loaded record and a `this.<field>`
+      // param default seeds from it.  The
       // outer Stack testid (`<plural>-detail`) anchors the e2e page-objects.
       body: callExpr("Stack", [
         ...scaffoldDetailsParts(agg, links, {
           api,
           of,
-          withWrites: true,
-          replaced,
-          commands,
+          via: apis.map((a) => a.name),
           pagedHistory,
         }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },

@@ -289,9 +289,7 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
     // the finished aggregates.
     for (const { root, doc } of expanded)
       inLanguageOf(projectLanguage(root), () =>
-        expandPageMacros(root, buildInventory(root, shared).Aggregate, (d) =>
-          recordDiagnostic(doc, d),
-        ),
+        expandPageMacros(root, buildInventory(root, shared), (d) => recordDiagnostic(doc, d)),
       );
   });
 }

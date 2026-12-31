@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Aggregate } from "../../src/language/generated/ast.js";
+import type { Aggregate, Api } from "../../src/language/generated/ast.js";
 import { printExpr } from "../../src/language/print/print-expr.js";
-import { nameRefExpr } from "../../src/macros/api/index.js";
+import { callExpr, nameRefExpr } from "../../src/macros/api/index.js";
 import {
   cardEntries,
   columnEntries,
   fieldEntries,
   listShapeForAggregate,
+  offeredActions,
   scaffoldDetails,
   scaffoldHome,
   scaffoldInstanceDetails,
@@ -265,13 +266,31 @@ describe("scaffoldWorkflowForm — workflow command page body", () => {
 describe("scaffoldOperations — per-operation modals", () => {
   const withOps = (members: string) => `
     system S {
-      context C {
-        aggregate Order {
-          reference: string
-          ${members}
+      subdomain Sales {
+        context C has handlers {
+          aggregate Order {
+            reference: string
+            ${members}
+          }
         }
       }
+      api SalesApi has routes(of: Sales)
     }`;
+  /** What `actions(…)` writes on the page of an `order`. */
+  const operationsOf = (model: unknown, order: Aggregate) => {
+    const entries = scaffoldOperations(
+      offeredActions(order, {
+        via: [findNode(model, "Api", api) as Api],
+        id: () => nameRefExpr("id"),
+        record: () => nameRefExpr("data"),
+        list: ["Orders", "List"],
+      }),
+    );
+    return callExpr(
+      "Stack",
+      entries.map((value) => ({ value })),
+    );
+  };
 
   it("emits one Modal per public operation; first trigger is primary", async () => {
     const { model, errors } = await parseString(
@@ -279,7 +298,7 @@ describe("scaffoldOperations — per-operation modals", () => {
     );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
-    const src = printExpr(scaffoldOperations(order, "data", api));
+    const src = printExpr(operationsOf(model, order));
     expect(src).toContain(
       'OperationForm { SalesApi.approveOrder(id: id), testid: "orders-op-approve" },',
     );
@@ -295,10 +314,10 @@ describe("scaffoldOperations — per-operation modals", () => {
     ).toBe("");
   });
 
-  it("skips private operations and yields an empty Group when none are public", async () => {
+  it("skips private operations and writes nothing when none are public", async () => {
     const { model } = await parseString(withPlurals(withOps("private operation recompute() { }")));
     const order = findNode(model, "Aggregate", "Order");
-    expect(printExpr(scaffoldOperations(order, "data", api))).toBe("Group {}");
+    expect(printExpr(operationsOf(model, order))).toBe("Stack {}");
   });
 
   // ── The soft-delete break-out ──────────────────────────────────────────────
@@ -330,7 +349,7 @@ describe("scaffoldOperations — per-operation modals", () => {
       const { model, errors } = await parseString(withPlurals(softDeletable));
       expect(errors).toEqual([]);
       const order = findNode(model, "Aggregate", "Order");
-      const src = flat(printExpr(scaffoldOperations(order, "data", api)));
+      const src = flat(printExpr(operationsOf(model, order)));
       expect(src).toContain(
         'Action { data.softDelete, then: navigate("/orders"), testid: "orders-op-softDelete" }',
       );
@@ -338,7 +357,7 @@ describe("scaffoldOperations — per-operation modals", () => {
       expect(src).not.toContain('testid: "orders-op-softDelete"),\n      title:');
       expect(src).not.toMatch(/OperationForm\(SalesApi\.softDelete/);
       expect(
-        parseRawResult(withPlurals(inPage(printExpr(scaffoldOperations(order, "data", api)))))
+        parseRawResult(withPlurals(inPage(printExpr(operationsOf(model, order)))))
           .parserErrors.map((e) => e.message)
           .join("\n"),
       ).toBe("");
@@ -347,7 +366,7 @@ describe("scaffoldOperations — per-operation modals", () => {
     it("`restore` writes the same field with false, and keeps its modal", async () => {
       const { model } = await parseString(withPlurals(softDeletable));
       const order = findNode(model, "Aggregate", "Order");
-      const src = flat(printExpr(scaffoldOperations(order, "data", api)));
+      const src = flat(printExpr(operationsOf(model, order)));
       expect(src).toContain("OperationForm { SalesApi.restoreOrder(id: id)");
       expect(src).not.toContain("Action { data.restore");
       // …and an ordinary operation is untouched.
@@ -361,7 +380,7 @@ describe("scaffoldOperations — per-operation modals", () => {
         ),
       );
       const order = findNode(model, "Aggregate", "Order");
-      const src = flat(printExpr(scaffoldOperations(order, "data", api)));
+      const src = flat(printExpr(operationsOf(model, order)));
       // It needs its form — an `Action` fires with no arguments.
       expect(src).toContain("OperationForm { SalesApi.purgeOrder(id: id)");
       expect(src).not.toContain("Action { data.purge");

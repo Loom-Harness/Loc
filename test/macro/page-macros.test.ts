@@ -1,5 +1,5 @@
-// `columns`, `fields` and `cards` in a page body: an unfolded page keeps showing
-// what the model declares.
+// `columns`, `fields`, `cards` and `actions` in a page body: an unfolded page keeps
+// showing what the model declares and offering what the api routes.
 //
 // The proof compares generated web projects.  A model whose `has pages(…)` was
 // unfolded and which then gained a field generates the same app as the model that
@@ -251,6 +251,208 @@ describe("a page macro written by hand", () => {
     const field = await renamed("Task.notes", "remarks");
     expect(field).toContain("columns(of: Task, except: [remarks])");
     expect(field).toContain("fields(of: Ordering.Task, from: task.data, except: [remarks])");
+  });
+});
+
+describe("`actions`", () => {
+  /** Two operations, a gate, two the api never serves, and a command of the author's. */
+  const MEMBERS = `${BASE}
+        operation finish(note: string) { done := true }
+        operation close() when not done { done := true }
+        internal operation sweep() { done := true }
+        private operation tidy() { done := true }`;
+  const COMMAND = `command Rename { id: Task id, title: string }
+      commandHandler Rename(cmd: Rename) { let t = Tasks.get(cmd.id)  t.finish("x") }`;
+  const model = (shape: Shape & { command?: boolean } = {}): string => {
+    const source = system({ members: MEMBERS, ...shape });
+    return shape.command
+      ? source
+          .replace("aggregate Task has crud {", `${COMMAND}\n      aggregate Task has crud {`)
+          .replace(
+            "api CoreApi has routes(of: Core)",
+            'api CoreApi has routes(of: Core) { route POST "/tasks/{id}/rename" send Ordering.Rename }',
+          )
+      : source;
+  };
+  const ALL = "actions(of: Task, via: [CoreApi], id: id, from: data)";
+  const board = (args = ""): string => record(ALL.replace(")", `${args})`));
+
+  it("offers an operation, a command and a delete that came after the unfold", async () => {
+    const before = system().replace("has crud {", "has crud(updateOnly: true) {");
+    expect(before).not.toBe(system());
+    const add = (source: string) =>
+      source
+        .replace("has crud(updateOnly: true) {", "has crud {")
+        .replace(
+          "derived display",
+          "operation finish(note: string) { done := true }\n derived display",
+        )
+        .replace("aggregate Task", `${COMMAND}\n aggregate Task`)
+        .replace(
+          "routes(of: Core)",
+          'routes(of: Core) { route POST "/tasks/{id}/rename" send Ordering.Rename }',
+        );
+    const unfolded = await unfold(before, "pages", "Web");
+    expect(unfolded).toContain(ALL);
+    const app = await web(add(unfolded));
+    expect(app).toEqual(await web(add(before)));
+    for (const shown of ["tasks-op-finish", "tasks-op-rename", "tasks-destroy"])
+      expect(app["web/src/pages/tasks/detail.tsx"], shown).toContain(shown);
+  }, 60_000);
+
+  it("drops the button of an operation that becomes `internal` or `private`", async () => {
+    for (const word of ["internal", "private"]) {
+      const hide = (source: string) =>
+        source.replace("operation finish", `${word} operation finish`);
+      const app = await web(hide(await unfold(model(), "pages", "Web")));
+      expect(app, word).toEqual(await web(hide(model())));
+      expect(app["web/src/pages/tasks/detail.tsx"]).not.toContain("tasks-op-finish");
+    }
+  }, 120_000);
+
+  it("unfolds to the buttons and forms, and generates the same app", async () => {
+    const source = model({ ui: board(), command: true });
+    expect(await errorsOf(source)).toEqual([]);
+    const written = await unfold(source, "actions", "Board");
+    for (const part of [
+      "OperationForm { CoreApi.finishTask(id: id)",
+      "not can CoreApi.closeTask(id: id)",
+      "OperationForm { CoreApi.rename(id: id)",
+      'DestroyForm { CoreApi.destroyTask(id: id), testid: "tasks-destroy" }',
+    ])
+      expect(written.replace(/\s+/g, " ")).toContain(part);
+    expect(written).not.toMatch(/sweep(Task)?\(id|tidy(Task)?\(id/);
+    expect(await web(written)).toEqual(await web(source));
+  }, 60_000);
+
+  it("reads the record and the id under the names the page gives them", async () => {
+    const ui = board()
+      .replaceAll("id: id", "id: key")
+      .replace("Board(id:", "Board(key:")
+      .replace("/:id", "/:key")
+      .replaceAll("data", "one")
+      .replace("one: one =>", "data: one =>");
+    const source = model({ ui }).replace("has crud {", "has crud(updateOnly: true), softDelete {");
+    expect(await errorsOf(source)).toEqual([]);
+    const written = await unfold(source, "actions", "Board");
+    expect(written).toContain("CoreApi.finishTask(id: key)");
+    expect(written).toContain("Action { one.softDelete");
+  });
+
+  it("`except:` leaves out an operation, a command and the delete", async () => {
+    const ui = board(", except: [finish, Rename, destroy]");
+    const written = await unfold(model({ ui, command: true }), "actions", "Board");
+    expect(written).toContain("CoreApi.closeTask(id: id)");
+    expect(written).toMatch(/emphasis: "primary",\s+testid: "tasks-op-close"/);
+    expect(written).not.toMatch(/CoreApi\.(finishTask|rename|destroyTask)/);
+  });
+
+  it("follows a rename of the aggregate and of an operation", async () => {
+    const source = model({ ui: board(", except: [finish, Rename]"), command: true });
+    const renamed = async (symbol: string, to: string) => {
+      const r = await rename(source, symbol, to);
+      if (!("edits" in r)) throw new Error(`${symbol}: ${JSON.stringify(r)}`);
+      return apply(source, r.edits);
+    };
+    expect(await renamed("Task", "Chore")).toContain("actions(of: Chore, via: [CoreApi]");
+    expect(await renamed("Task.finish", "complete")).toContain("except: [complete, Rename]");
+  });
+
+  it("asks for a list page only when it offers a delete", async () => {
+    const bare = (args: string) =>
+      model({ ui: board(args) }).replace("has pages(of: [CoreApi]), home", "");
+    expect(await errorsOf(bare(""))).toEqual([
+      expect.stringContaining("loom.page-macro-no-list: `actions(of: Task)` leaves for the list"),
+    ]);
+    expect(await errorsOf(bare(", except: [destroy]"))).toEqual([]);
+    const listed = bare("").replace(
+      "page Board",
+      'page All { route: "/tasks"  body: Text { "all" } }\n page Board',
+    );
+    expect(await errorsOf(listed)).toEqual([]);
+  });
+
+  it.each<[string, string, string]>([
+    [
+      "an internal operation in `except:`",
+      board(", except: [sweep]"),
+      "loom.page-macro-except: `actions(of: Task)` never offers 'sweep', which is internal",
+    ],
+    [
+      "a private operation in `except:`",
+      board(", except: [tidy]"),
+      "loom.page-macro-except: `actions(of: Task)` never offers 'tidy', which is private",
+    ],
+    [
+      "an unknown name in `except:`",
+      board(", except: [finnish]"),
+      "loom.page-macro-except: `actions(of: Task)`: 'Task' has no operation, command or delete 'finnish'",
+    ],
+    [
+      "an `except:` that is no list",
+      board(", except: finish"),
+      "loom.page-macro-argument: `except:` of `actions(…)`",
+    ],
+    [
+      "no `via:`",
+      record("actions(of: Task, id: id, from: data)"),
+      "loom.page-macro-argument: `actions(…)` needs `via:`",
+    ],
+    [
+      "no `id:`",
+      record("actions(of: Task, via: [CoreApi], from: data)"),
+      "loom.page-macro-argument: `actions(…)` needs `id:`",
+    ],
+    [
+      "a `via:` that is no list",
+      record("actions(of: Task, via: CoreApi, id: id, from: data)"),
+      "loom.page-macro-argument: `via:` of",
+    ],
+    [
+      "an empty `via:`",
+      record("actions(of: Task, via: [], id: id, from: data)"),
+      "loom.page-macro-argument: `via:` of",
+    ],
+    [
+      "an unknown api",
+      record("actions(of: Task, via: [CoreApy], id: id, from: data)"),
+      "loom.page-macro-argument: `actions(via: [CoreApy])`",
+    ],
+    [
+      "an unknown `id:`",
+      record("actions(of: Task, via: [CoreApi], id: key, from: data)"),
+      "loom.page-macro-argument: `actions(id: key)`",
+    ],
+    [
+      "an unknown `from:`",
+      record("actions(of: Task, via: [CoreApi], id: id, from: dat)"),
+      "loom.page-macro-argument: `actions(from: dat)`",
+    ],
+    ["a `Group` around it", record(`Group { ${ALL} }`), "loom.page-macro-place: "],
+    [
+      "a component with its name",
+      'component actions() { body: Text { "a" } }',
+      "loom.page-macro-name-taken: ",
+    ],
+  ])("refuses %s, once", async (_what, ui, message) => {
+    expect(await errorsOf(model({ ui }))).toEqual([expect.stringContaining(message)]);
+  });
+
+  it("refuses an entity part, and a delete the page does not offer", async () => {
+    const members = `contains steps: Phase[]\n entity Phase { name: string }\n ${MEMBERS}`;
+    const part = record("actions(of: Phase, via: [CoreApi], id: id, from: data)");
+    expect(await errorsOf(model({ members, ui: part }))).toEqual([
+      expect.stringContaining("loom.page-macro-of-unknown: `actions` offers what an api does"),
+    ]);
+    const kept = model({ ui: board(", except: [destroy]") }).replace(
+      "has crud {",
+      "has crud(updateOnly: true) {",
+    );
+    expect(await errorsOf(kept)).toEqual([
+      expect.stringContaining(
+        "loom.page-macro-except: `actions(of: Task)` does not offer 'destroy'",
+      ),
+    ]);
   });
 });
 

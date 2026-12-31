@@ -22,6 +22,13 @@ const MODEL = `system Shop {
   api SalesApi has routes(of: Core)
   ui WebApp has pages(of: [SalesApi]), home {
     on Sales.ReceiptIssued(e) { }
+    page Glance(id: Item id) {
+      route: "/glance/:id"
+      body: QueryView {
+        of: SalesApi.getItemById(id: id), single: true,
+        data: one => Stack { actions(of: Item, via: [SalesApi], id: id, from: one, except: [waive]) }
+      }
+    }
   }
   subdomain Core {
     permissions { manage }
@@ -183,6 +190,8 @@ describe("rename — from a use site", () => {
     ["a construction key", "Line { qty: qty }", "qty", "count", "{ qty"],
     ["a macro argument", "routes(of: Core)", "Core", "Kernel"],
     ["a macro argument naming an api", "pages(of: [SalesApi])", "SalesApi", "ShopApi", "["],
+    ["the api of a page macro", "via: [SalesApi]", "SalesApi", "ShopApi", "["],
+    ["an operation a page macro leaves out", "except: [waive]", "waive", "forgo", "["],
     ["a traceability ref", "Core.Sales.Item.touch,", "Item", "Product"],
     ["a retrieval", "Item.all(ItemsByTitle)", "ItemsByTitle", "ByTitle"],
   ];
