@@ -146,7 +146,7 @@ the shared units `host/`, `platform/` and `kernel/`.  For a deployable hosting
 ├── platform/                        # problem-details.ts, migrate.ts, schema.ts (outbox, runs, history tables), obs/, auth/, audit/, cache/, resources/, lib/
 ├── kernel/                          # errors.ts, root-level value objects and enums, foreign id brands
 ├── orders/
-│   ├── public.ts                    # the published part: every aggregate's id + the `published` declarations
+│   ├── public.ts                    # the published part: every aggregate's id + the `published` declarations; there only when another context reads it
 │   ├── ids.ts  value-objects.ts  events.ts  schema.ts  repository-ports.ts   # the context's own, re-exporting the others'
 │   ├── order.ts                     # Order class + OrderLine part class(es)
 │   ├── order.test.ts                # vitest from `test "name" { … }` blocks (when present)
@@ -172,7 +172,8 @@ helper files a project holds only those something in it reaches, from its
 `package.json` scripts, its tool configs, its tests and its hand-written files
 (`src/generator/typescript/unreached.ts`).  A project with a hand-written file
 ([`extern.md`](extern.md)) also keeps every module such a file may import, used or not,
-unless the module exports nothing.
+unless the module exports nothing.  A generated file you pinned in `.loomignore` is not
+a hand-written file to this step: what only it imports is left out.
 
 - `insert(row)` and `save(row)` — insert the root of a new row, or update that of a
   stored one (a save never inserts), diff-sync each contained collection
