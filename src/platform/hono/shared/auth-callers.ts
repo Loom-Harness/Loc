@@ -496,7 +496,7 @@ function renderMayRaise(plan: CallersPlan): string[] {
     "",
     "/** May an event of `type` be raised, into the tenant the caller works in, or into",
     " *  `into`, which an operation's own block names?  It goes from the tenant the caller",
-    " *  acts from, however many blocks lie between.  Within one tenant, or from none, yes;",
+    " *  acts from, however many blocks lie between.  A closed tenant takes none.  Within one tenant, or from none, yes;",
     " *  between two while the receiving one holds a partner row naming the sender, as",
     " *  the rows stand in this transaction.  An admitted crossing is audited on the",
     " *  sending side, so the line names the user the event leaves behind. */",
@@ -505,11 +505,15 @@ function renderMayRaise(plan: CallersPlan): string[] {
     '  if (caller.kind === "anonymous") return true;',
     "  const from = beganIn(caller);",
     "  const to = into !== undefined ? String(into) : caller.tenant;",
-    '  if (from === null || from === "" || to === null || to === from) return true;',
+    "  if (to === null) return true;",
     "  const here = to === caller.tenant;",
     ...(plan.closable
-      ? ['  if (!here && (await lookups().stateOf(work, to)) === "closed") return false;']
+      ? [
+          "  // A tenant block has asked already.",
+          '  if (!here && (await lookups().stateOf(work, to)) === "closed") return false;',
+        ]
       : []),
+    '  if (from === null || from === "" || to === from) return true;',
     "  const there = !here",
     '    ? work.as(reactionTo(delivered(null, from, to), "the partner check of an event"))',
     "    : (work as Work<SignedIn>);",
