@@ -1973,11 +1973,21 @@ function tryCollectionOp(expr: ExprIR, ctx: WalkContext): string | undefined {
   if (site === undefined) return undefined;
   return ctx.target.renderCollectionOp({
     op: site.op,
-    recv: emitExpr(site.receiver, ctx),
+    // Items joined to a text show nothing for an absent list, as an absent scalar
+    // does.  A count or a sum of one has no such reading, so it stays as written.
+    recv: site.op === "join" ? emitRows(site.receiver, ctx) : emitExpr(site.receiver, ctx),
     args: site.args.map((a) => emitExpr(a, ctx)),
     receiverType: site.receiverType,
     call: site.call,
   });
+}
+
+/** The list `expr` reads, to be shown item by item: one the record may answer
+ *  without (masked for this caller) reads as empty. */
+export function emitRows(expr: ExprIR, ctx: WalkContext): string {
+  const list = emitExpr(expr, ctx);
+  if (apiReadMemberType(expr, ctx)?.kind !== "optional") return list;
+  return ctx.target.renderMaybeAbsentList?.(list) ?? list;
 }
 
 const EMPTY_ROW_SET: ReadonlySet<string> = new Set<string>();
