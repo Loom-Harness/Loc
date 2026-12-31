@@ -2,7 +2,8 @@
   "title": "an optional field with a default: left out, null and a value, through a generated, an unfolded and a hand-written create",
   "doc": "language",
   "backends": ["node"],
-  "note": "Node only: the frozen factories store the default for an explicit null too.",
+  "note": "Node only: the frozen backends refuse the `settle` of its tests, and their factories store the default for an explicit null too.",
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
   "typing": {
     "ir-differs": {
       "n": 3,
