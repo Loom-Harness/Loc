@@ -24,6 +24,7 @@ import {
   tsRuleParams,
 } from "../../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../../ir/plan/branch-answer.js";
+import { handedOnAsSent } from "../../../../ir/plan/create-omissions.js";
 import { crossTenantWrites } from "../../../../ir/plan/cross-tenant-writes.js";
 import { bodyRaisedFilePaths } from "../../../../ir/plan/file-columns.js";
 import {
@@ -74,6 +75,7 @@ import {
   type RepoHandle,
   readScopeOf,
   renderExprWithParams,
+  SENT_RECORD,
   stemHandle,
 } from "./shared.js";
 
@@ -357,7 +359,15 @@ export function honoWorkflowStmtTarget(
       ];
     },
     factoryLet: (st, indent) => {
-      const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
+      // A field handed on as it was sent keeps "left out" apart from `null`, which
+      // a create field with a default asks for (`createOmissions`).
+      const given = (e: ExprIR): string => {
+        const sent = handedOnAsSent(ctx, e);
+        return sent?.readBeside
+          ? `${SENT_RECORD}.${DOMAIN_NAMES.ts.field(sent.field)}`
+          : renderArg(e);
+      };
+      const rendered = new Map(st.fields.map((f) => [f.name, given(f.value)] as const));
       // `ignoring X`: the values X would have stamped ride beside the create
       // input, under `_imported`.
       const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);

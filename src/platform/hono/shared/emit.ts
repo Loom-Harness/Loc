@@ -14,6 +14,7 @@ import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import type { StateProbe } from "../../../generator/typescript/state-ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
+import { createOmissions } from "../../../ir/plan/create-omissions.js";
 import {
   aggregateCrossOrgEmits,
   hostedPartnerLink,
@@ -1813,12 +1814,18 @@ export function generateTypeScriptForContexts(
     const payload = ctx.payloads.find((p) => p.name === record);
     const returnType = handlerFor(ctx, record)?.returnType;
     const sent = sentHandler(ctx, record);
-    const patched = sent?.kind === "command" ? handlerPatchedFields(ctx, sent.handler) : undefined;
+    const absent =
+      sent?.kind === "command"
+        ? new Set([
+            ...handlerPatchedFields(ctx, sent.handler),
+            ...createOmissions(ctx, sent.handler).fields,
+          ])
+        : undefined;
     sentRecords.set(`${ctx.name}.${record}`, {
       module: dispatchModule(ctx.name),
       fn,
       fields: payload?.fields ?? [],
-      ...(patched?.size ? { patched } : {}),
+      ...(absent?.size ? { mayBeAbsent: absent } : {}),
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
       ...resultInDomain(returnType, answers),

@@ -105,5 +105,5 @@ export type Materialised =
   | {
       kind: "record";
       name: string;
-      fields: { field: string; type: TypeIR; patched?: boolean; default?: ExprIR }[];
+      fields: { field: string; type: TypeIR; mayBeAbsent?: boolean; default?: ExprIR }[];
     };

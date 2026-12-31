@@ -15,6 +15,7 @@ import {
 import { operationsJudgedAtCall } from "../../../ir/plan/called-operations.js";
 import { type CheckedStamp, checkedStamps } from "../../../ir/plan/checked-stamps.js";
 import { createBodyCallsOperation } from "../../../ir/plan/create-body.js";
+import { createKeepsNull } from "../../../ir/plan/create-omissions.js";
 import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
@@ -1336,8 +1337,12 @@ function renderEntity(
     if (createInputNames.has(f.name)) {
       const dflt = factoryDefault(f);
       // `??`, not `||`: a caller passing an explicit `0`/`""`/`false` must keep
-      // it.  Only an absent (or null) value falls through to the default.
-      if (dflt !== undefined) return `input.${f.name} ?? ${dflt}`;
+      // it.  An optional field keeps an explicit `null` too: only one left out
+      // takes the default.
+      if (dflt !== undefined)
+        return createKeepsNull(f)
+          ? `input.${f.name} === undefined ? ${dflt} : input.${f.name}`
+          : `input.${f.name} ?? ${dflt}`;
       return f.optional ? `input.${f.name} ?? null` : `input.${f.name}`;
     }
     // Outside the create input (protected/stamped/token/internal): server-initialised.

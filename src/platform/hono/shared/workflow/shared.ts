@@ -175,6 +175,10 @@ type ReadScope = Pick<
   "readRepoArgs" | "queryMethod" | "mayWrite" | "readOnlyRows"
 >;
 
+/** The record as its caller sent it, where a body reads a field left out as
+ *  `null` and also hands it on as absent. */
+export const SENT_RECORD = "__sent";
+
 export function renderExprWithParams(
   e: ExprIR,
   paramExprs: Map<string, string>,

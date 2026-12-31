@@ -9,6 +9,7 @@ import { STORE_WORK } from "../../../../generator/typescript/open-repository.js"
 import { renderModuleType } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
+import { createOmissions } from "../../../../ir/plan/create-omissions.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import { type BodyGatePlan, bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import {
@@ -48,6 +49,7 @@ import { answerAsksCaller, answeredArm, REFUSED, refusalType } from "../handler-
 import { handlerAnnouncer } from "../handler-history.js";
 import { rowReads } from "../handler-reads.js";
 import { answersReferencedDelete } from "../referenced-delete.js";
+import { SENT_RECORD } from "../workflow/shared.js";
 import {
   bodySends,
   type CountedEntry,
@@ -222,7 +224,7 @@ interface RecordParam {
   readonly fields: readonly {
     readonly field: string;
     readonly type: TypeIR;
-    readonly patched?: boolean;
+    readonly mayBeAbsent?: boolean;
   }[];
 }
 
@@ -242,11 +244,14 @@ function entryFunction(
   const body = rereadIsSystem(dedented);
   const text = body.join("\n");
   const works = readsLocalName(text, WORK) || readsLocalName(text, "currentUser");
-  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderModuleType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
+  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.mayBeAbsent ? "?" : ""}: ${renderModuleType(f.type)}${f.mayBeAbsent ? " | undefined" : ""}`).join("; ")} };`;
   const recordName = DOMAIN_NAMES.ts.binding(param.name);
+  // The creates read the fields as sent; the rest of the body reads one left
+  // out as `null`.
+  const { fields: asSent, readBeside } = createOmissions(ctx, h);
   const params = [
     `${works ? WORK : "_work"}: ${STORE_WORK}`,
-    `${readsLocalName(text, recordName) ? recordName : `_${recordName}`}: ${record}`,
+    `${readBeside ? SENT_RECORD : readsLocalName(text, recordName) ? recordName : `_${recordName}`}: ${record}`,
     ...further,
   ];
   const lines = (database?: string): string[] => {
@@ -255,6 +260,11 @@ function entryFunction(
     return [
       `export async function ${fn}(${[given ? work!.replace(WORK, "__given") : work, ...rest].join(", ")}) {`,
       ...(given ? onDatabaseLine("__given", database, "  ") : []),
+      ...(readBeside
+        ? [
+            `  const ${recordName} = { ...${SENT_RECORD}, ${[...asSent].map((n) => `${DOMAIN_NAMES.ts.field(n)}: ${SENT_RECORD}.${DOMAIN_NAMES.ts.field(n)} ?? null`).join(", ")} };`,
+          ]
+        : []),
       ...callerLine(h, passesOn, body, "  "),
       ...withoutUnread(body),
       `}`,

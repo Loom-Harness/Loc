@@ -8,6 +8,7 @@ import { requestComponentNamer } from "../../../../generator/_openapi/request-co
 import { camelId, DOMAIN_NAMES, opHandler } from "../../../../generator/_symbols/plan.js";
 import { routesModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
+import { createOmissions } from "../../../../ir/plan/create-omissions.js";
 import { commandHandlerKey } from "../../../../ir/plan/effect-key.js";
 import { type HatchHost, handlerHatch } from "../../../../ir/plan/handler-hatch.js";
 import { bodyIsolation, bodyPorts, handlerScope } from "../../../../ir/plan/index.js";
@@ -139,6 +140,7 @@ export function bindRouteRequest(at: {
     component = ref(tsNamed(routesModule(slot.aggregate.name), namedBody));
   }
   const patchedTypes = handlerPatchedTypes(ctx, h);
+  const omissions = createOmissions(ctx, h);
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
@@ -162,8 +164,9 @@ export function bindRouteRequest(at: {
           field: f.name,
           type: typeOfField(f),
           // A field the handler applies as a merge patch may be absent: the
-          // record type says so whichever route (or the bus) builds it.
-          patched: patchedTypes.has(f.name),
+          // record type says so whichever route (or the bus) builds it.  So
+          // may one a create's own default fills.
+          mayBeAbsent: patchedTypes.has(f.name) || omissions.fields.has(f.name),
           default: doorDefaults.get(f.name),
         })),
       });
@@ -413,12 +416,13 @@ export function requestLocals(at: {
       const { type } = slotOf.get(m.name)!;
       out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = ${toDomain(m.name, type)};`);
     } else {
-      // A merge-patch field the body leaves out stays `undefined`: the
-      // handler reads that as "keep the stored value".
+      // A field the body leaves out stays `undefined` where the handler tells
+      // that from `null`: a merge patch keeps the stored value, a create takes
+      // its field's default.
       const fields = m.fields
         .map((f) => {
           const value = toDomain(f.field, f.type);
-          if (f.patched) {
+          if (f.mayBeAbsent) {
             return `${DOMAIN_NAMES.ts.field(f.field)}: ${wireSrc(f.field)} === undefined ? undefined : ${value}`;
           }
           if (f.default && slotOf.get(f.field)!.source !== "path") {
