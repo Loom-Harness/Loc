@@ -49,9 +49,7 @@
       "path": "/api/emps/{id}",
       "status": 200,
       "body": {
-        "base": 100,
         "id": "<volatile:key>",
-        "level": "high",
         "name": "Ada",
         "pay": 100,
         "rowVersion": 3,
@@ -79,9 +77,7 @@
       "body": {
         "items": [
           {
-            "base": 100,
             "id": "<volatile:key>",
-            "level": "high",
             "name": "Ada",
             "pay": 100,
             "rowVersion": 3,
@@ -101,9 +97,7 @@
             "twice": 200
           },
           {
-            "base": 40,
             "id": "<volatile:key>",
-            "level": "low",
             "name": "Bo",
             "pay": 40,
             "rowVersion": 1,
@@ -350,9 +344,7 @@
       "body": {
         "items": [
           {
-            "base": 100,
             "id": "<volatile:key>",
-            "level": "high",
             "name": "Ada",
             "pay": 100,
             "rowVersion": 3,
@@ -372,9 +364,7 @@
             "twice": 200
           },
           {
-            "base": 40,
             "id": "<volatile:key>",
-            "level": "low",
             "name": "Bo",
             "pay": 40,
             "rowVersion": 1,
@@ -410,6 +400,76 @@
     {
       "seq": 22,
       "method": "GET",
+      "path": "/api/seats/{id}",
+      "status": 200,
+      "body": {
+        "badge": {
+          "code": "N1"
+        },
+        "deputy": "<uuid>",
+        "desk": "<uuid>",
+        "id": "<volatile:key>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/seats",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "badge": {
+              "code": "N1"
+            },
+            "deputy": "<uuid>",
+            "desk": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/shifts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "early",
+        "rowVersion": 1,
+        "seat": "<uuid>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/shifts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "early",
+            "rowVersion": 1,
+            "seat": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
       "path": "/api/projections/desk_pay",
       "status": 200,
       "body": {
@@ -430,92 +490,6 @@
         "pageSize": 20,
         "total": 1,
         "totalPages": 1
-      }
-    },
-    {
-      "seq": 23,
-      "method": "POST",
-      "path": "/api/seats/{id}/work",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 24,
-      "method": "GET",
-      "path": "/api/projections/seat_pay",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "either": 100,
-            "fee": 101,
-            "level": "high",
-            "pay": 100,
-            "shown": 100,
-            "stints": 7,
-            "title": "Ada"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 25,
-      "method": "GET",
-      "path": "/api/emps/{id}",
-      "status": 200,
-      "body": {
-        "base": 100,
-        "id": "<volatile:key>",
-        "level": "high",
-        "name": "Ada",
-        "pay": 100,
-        "rowVersion": 3,
-        "slips": [
-          {
-            "cost": 12,
-            "id": "<volatile:key>",
-            "label": "train"
-          },
-          {
-            "cost": 30,
-            "id": "<volatile:key>",
-            "label": "hotel"
-          }
-        ],
-        "team": "core",
-        "twice": 200
-      }
-    },
-    {
-      "seq": 26,
-      "method": "GET",
-      "path": "/api/emps/{id}",
-      "status": 200,
-      "body": {
-        "base": 100,
-        "id": "<volatile:key>",
-        "level": "high",
-        "name": "Ada",
-        "pay": 100,
-        "rowVersion": 3,
-        "slips": [
-          {
-            "cost": 12,
-            "id": "<volatile:key>",
-            "label": "train"
-          },
-          {
-            "cost": 30,
-            "id": "<volatile:key>",
-            "label": "hotel"
-          }
-        ],
-        "team": "core",
-        "twice": 200
       }
     },
     {
@@ -809,85 +783,6 @@
     {
       "seq": 42,
       "method": "GET",
-      "path": "/api/projections/seat_pay",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "either": null,
-            "fee": null,
-            "level": null,
-            "pay": null,
-            "shown": 100,
-            "stints": 7,
-            "title": "Ada"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 43,
-      "method": "GET",
-      "path": "/api/emps/{id}",
-      "status": 200,
-      "body": {
-        "base": null,
-        "id": "<volatile:key>",
-        "level": null,
-        "name": "Ada",
-        "pay": null,
-        "rowVersion": 3,
-        "slips": [
-          {
-            "cost": null,
-            "id": "<volatile:key>",
-            "label": "train"
-          },
-          {
-            "cost": null,
-            "id": "<volatile:key>",
-            "label": "hotel"
-          }
-        ],
-        "team": "core",
-        "twice": null
-      }
-    },
-    {
-      "seq": 44,
-      "method": "GET",
-      "path": "/api/emps/{id}",
-      "status": 200,
-      "body": {
-        "base": null,
-        "id": "<volatile:key>",
-        "level": null,
-        "name": "Ada",
-        "pay": null,
-        "rowVersion": 3,
-        "slips": [
-          {
-            "cost": null,
-            "id": "<volatile:key>",
-            "label": "train"
-          },
-          {
-            "cost": null,
-            "id": "<volatile:key>",
-            "label": "hotel"
-          }
-        ],
-        "team": "core",
-        "twice": null
-      }
-    },
-    {
-      "seq": 45,
-      "method": "GET",
       "path": "/api/reports/pay_page",
       "status": 200,
       "body": {
@@ -916,7 +811,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 43,
       "method": "GET",
       "path": "/api/reports/payroll",
       "status": 200,
@@ -926,7 +821,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 44,
       "method": "GET",
       "path": "/api/reports/payroll",
       "status": 200,
@@ -936,7 +831,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 45,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 403,
@@ -950,7 +845,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 46,
       "method": "GET",
       "path": "/api/projections/well_paid?min=50",
       "status": 403,
@@ -964,7 +859,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 47,
       "method": "GET",
       "path": "/api/reports/well_paid?min=50",
       "status": 403,
@@ -978,7 +873,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 48,
       "method": "PATCH",
       "path": "/api/emps",
       "status": 405,
@@ -992,7 +887,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 49,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1006,7 +901,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 50,
       "method": "POST",
       "path": "/api/emps",
       "status": 400,
@@ -1020,7 +915,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 51,
       "method": "GET",
       "path": "/api/projections/starts/{id}",
       "status": 404,
@@ -1034,7 +929,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 52,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -1048,7 +943,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 53,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1058,28 +953,7 @@
       }
     },
     {
-      "seq": 57,
-      "method": "POST",
-      "path": "/api/seats/{id}/work",
-      "status": 422,
-      "body": {
-        "code": "problem.field-invalid",
-        "detail": "One or more fields are invalid.",
-        "errors": [
-          {
-            "code": "field.missing",
-            "message": "pay is required",
-            "pointer": "/pay"
-          }
-        ],
-        "instance": "/api/seats/{id}/work",
-        "status": 422,
-        "title": "Validation failed",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 58,
+      "seq": 54,
       "method": "POST",
       "path": "/api/emps",
       "status": 201,
@@ -1088,7 +962,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 55,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 401,
@@ -1102,7 +976,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 56,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 403,
@@ -1116,7 +990,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 57,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 403,
@@ -1130,7 +1004,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 58,
       "method": "GET",
       "path": "/api/projections/well_paid?min=1",
       "status": 401,
@@ -1144,7 +1018,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 59,
       "method": "GET",
       "path": "/api/projections/well_paid?min=1",
       "status": 403,
@@ -1158,7 +1032,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 60,
       "method": "GET",
       "path": "/api/projections/well_paid?min=1",
       "status": 403,
@@ -1172,7 +1046,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 61,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 401,
@@ -1186,7 +1060,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 62,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 403,
@@ -1200,7 +1074,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 63,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 403,
