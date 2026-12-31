@@ -23,7 +23,7 @@ system RowRulesIgnoring {
     tenancy using Org
     context Directory has handlers {
       aggregate Org is optimisticallyConcurrent has crud { name: string }
-      aggregate Pass is tenantOwned, optimisticallyConcurrent has crud { topic: string  link: string = "" }
+      aggregate Pass is tenantOwned, optimisticallyConcurrent has crud { topic: string  link: string = ""  until: datetime? }
       // Shared data.  The filter names no caller, but its `exists` sees the passes of
       // the caller's own tenant alone, so each read depends on who asks.
       aggregate Doc is optimisticallyConcurrent has crud {
@@ -35,6 +35,12 @@ system RowRulesIgnoring {
       query DocsOnward { }
       queryHandler DocsOnward(q: DocsOnward): Doc[] {
         let xs = Doc.all(Onward())
+        return xs
+      }
+      criterion Lapsed(day: datetime) of Doc = exists Pass as p where p.topic == this.title and p.until < day - days(30)
+      query DocsLapsed { day: datetime }
+      queryHandler DocsLapsed(q: DocsLapsed): Doc[] {
+        let xs = Doc.all(Lapsed(q.day))
         return xs
       }
       // The same name for the row here and in the filter this `exists` brings along.
@@ -124,6 +130,7 @@ system RowRulesIgnoring {
     route GET "/orders/of/{tenant}" send Sales.ListOrdersOf
     route GET "/orders/of/{tenant}/or/{text}" send Sales.ListOrdersOfOr
     route GET "/docs/onward" send Directory.DocsOnward
+    route GET "/docs/lapsed" send Directory.DocsLapsed
     route GET "/passes/shown" send Directory.PassesShown
     route GET "/orders/anywhere" send Sales.OrdersAnywhere
     route GET "/orders/unfiltered" send Sales.OrdersUnfiltered
@@ -203,6 +210,9 @@ system RowRulesIgnoring {
     expect(ShopApi.docsOnward().length).toBe(1)
     expect(ShopApi.passesShown().length).toBe(0)
     ShopApi.createPass(topic: "home", link: "start")
+    ShopApi.createPass(topic: "start", until: "2026-01-01T00:00:00Z")
+    expect(ShopApi.docsLapsed(day: "2026-01-20T00:00:00Z").length).toBe(0)
+    expect(ShopApi.docsLapsed(day: "2026-02-15T00:00:00Z").length).toBe(1)
     expect(ShopApi.passesShown().length).toBe(1)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "buyer" }
     expect(ShopApi.passesShown().length).toBe(0)

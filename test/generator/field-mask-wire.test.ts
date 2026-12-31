@@ -101,7 +101,7 @@ describe("mask unless — node wire serializer", () => {
 describe("mask unless — node response schema", () => {
   it("admits the redacted null as `.nullish()`, so the field is not in the OpenAPI required set", async () => {
     const files = await generateSystemFiles(SERVED);
-    const routes = [...files.entries()].find(([p]) => p.endsWith("/p.routes.ts"))?.[1];
+    const routes = [...files.entries()].find(([p]) => p.endsWith("/p.schemas.ts"))?.[1];
     expect(routes).toBeDefined();
     // Every backend leaves a nullable response property out of `required`; a
     // `.nullable()` (present-but-null) spelling would keep it required on node.

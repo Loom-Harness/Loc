@@ -16,7 +16,7 @@
 //   kernel/     domain base types: errors, the event base and dispatcher, the
 //               root-level value objects and enums, foreign id brands
 //   <context>/  the context's aggregates, ids, value objects, events,
-//               repositories, schema, command bus — flat feature files, with
+//               repositories, schema, dispatch — flat feature files, with
 //               `public.ts` naming its published part
 //   <api>/      every route of one served api
 //   migrations/ the migration chains (`contexts/<Context>/`,
@@ -238,7 +238,6 @@ export const contextFiles = (context: string) => {
     historyStore: `${dir}/history${STORE_SUFFIX}`,
     readPort: `${dir}/read-port${STORE_SUFFIX}`,
     dispatch: `${dir}/dispatch.ts`,
-    bus: `${dir}/bus.ts`,
   };
 };
 
@@ -273,7 +272,6 @@ export const contextModules = (context: string) => {
     readScopes: mod(f.readScopes),
     readPort: mod(f.readPort),
     dispatch: mod(f.dispatch),
-    bus: mod(f.bus),
   };
 };
 
@@ -282,8 +280,11 @@ export const apiFiles = (api: string) => {
   const dir = unitFolder(api);
   return {
     dir,
-    /** The routes derived for one aggregate of a context the api exposes. */
-    aggregateRoutes: (a: string) => `${dir}/${lowerFirst(a)}.routes.ts`,
+    /** The request and response schemas of one aggregate, which the api's
+     *  written routes name. */
+    aggregateSchemas: (a: string) => `${dir}/${lowerFirst(a)}.schemas.ts`,
+    /** The paged read of one abstract base of a context the api exposes. */
+    baseRoutes: (a: string) => `${dir}/${lowerFirst(a)}.routes.ts`,
     /** The api's explicit `route`s. */
     routes: `${dir}/routes.ts`,
   };
@@ -292,7 +293,8 @@ export const apiFiles = (api: string) => {
 export const apiModules = (api: string) => {
   const f = apiFiles(api);
   return {
-    aggregateRoutes: (a: string) => mod(f.aggregateRoutes(a)),
+    aggregateSchemas: (a: string) => mod(f.aggregateSchemas(a)),
+    baseRoutes: (a: string) => mod(f.baseRoutes(a)),
     routes: mod(f.routes),
   };
 };
@@ -321,7 +323,8 @@ export type HonoArtifactCategory =
   | "base-query"
   | "event-stream-wire"
   | "aggregate-gates"
-  | "http-routes";
+  | "aggregate-schemas"
+  | "base-routes";
 
 /** An artifact placed per aggregate: its context, and for its routes the api
  *  unit that serves them. */
@@ -357,10 +360,15 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.eventStreamWire(a.aggregateName);
     case "aggregate-gates":
       return ctx.aggregateGates(a.aggregateName);
-    case "http-routes":
+    case "aggregate-schemas":
+    case "base-routes": {
       if (!a.api)
-        throw new Error(`context layout: routes of '${a.aggregateName}' have no api unit`);
-      return apiFiles(a.api).aggregateRoutes(a.aggregateName);
+        throw new Error(`context layout: ${a.category} of '${a.aggregateName}' has no api unit`);
+      const api = apiFiles(a.api);
+      return a.category === "base-routes"
+        ? api.baseRoutes(a.aggregateName)
+        : api.aggregateSchemas(a.aggregateName);
+    }
     default: {
       const unknown: never = a.category;
       throw new Error(`context layout: artifact '${a.name}' has an unknown category '${unknown}'.`);
@@ -400,8 +408,8 @@ export const contextLayoutAdapter = {
 //       helpers of every resource kept in one type of storage share a module,
 //       `platform/resources/<storage type>`; `storageOf` answers the type.  A
 //       name no resource has stops generation: no import is written for it.
-//   `~@history-store/<Context>`, `~@dispatch/<Context>`, `~@bus/<Context>`
-//       a context's history store, command dispatch and bus.
+//   `~@history-store/<Context>`, `~@dispatch/<Context>`
+//       a context's history store and command dispatch.
 // ---------------------------------------------------------------------------
 
 export type ModelBarrel =
@@ -444,9 +452,11 @@ export const historyQueryModule = (name: string): string => `~@history-query/${n
 export const baseQueryModule = (name: string): string => `~@base-query/${name}`;
 /** The virtual module of aggregate `name`'s event-stream serializer. */
 export const eventStreamWireModule = (name: string): string => `~@event-stream-wire/${name}`;
-/** The virtual module of aggregate `name`'s derived routes, in the api unit
- *  that serves its context. */
-export const routesModule = (name: string): string => `~@routes/${name}`;
+/** The virtual module of aggregate `name`'s request and response schemas, in
+ *  the api unit that serves its context. */
+export const schemasModule = (name: string): string => `~@schemas/${name}`;
+/** The virtual module of abstract base `name`'s paged read, in the same unit. */
+export const baseRoutesModule = (name: string): string => `~@base-routes/${name}`;
 /** The virtual module of `context`'s extern handler implementation `slug`. */
 export const handlerImplModule = (context: string, slug: string): string =>
   `~@handler-impl/${context}/${slug}`;
@@ -467,11 +477,9 @@ export const resourceClientModule = (name: string): string => `~@resource/${name
 export const historyStoreModule = (context: string): string => `~@history-store/${context}`;
 /** The virtual module of `context`'s command dispatch. */
 export const dispatchModule = (context: string): string => `~@dispatch/${context}`;
-/** The virtual module of `context`'s command bus. */
-export const busModule = (context: string): string => `~@bus/${context}`;
 
 const HELD_MODULE = new RegExp(
-  `~@(?:aggregate(?:-base|-extern|-wire|-gates)?|repository|routes|history-(?:wire|query)|event-stream-wire)/(?:${BUILTIN_AGGREGATES.filter(
+  `~@(?:aggregate(?:-base|-extern|-wire|-gates)?|repository|schemas|history-(?:wire|query)|event-stream-wire)/(?:${BUILTIN_AGGREGATES.filter(
     (b) => b.perContext,
   )
     .map((b) => b.name)
@@ -516,7 +524,7 @@ export function nodeModuleResolver(
     name: string;
     aggregates: readonly { name: string; parts: readonly { name: string }[] }[];
   }[],
-  /** The api unit serving a context's derived routes. */
+  /** The api unit serving a context's schemas. */
   routesApi: (context: string) => string = () => IMPLICIT_API,
   /** The storage type a resource is kept in, which names its client module. */
   storageOf: (resource: string) => string | undefined = () => undefined,
@@ -556,9 +564,13 @@ export function nodeModuleResolver(
     if (!m) return module;
     const [, kind, name] = m;
     switch (kind) {
-      case "routes": {
+      case "schemas": {
         const h = held(name!, fromFile);
-        return apiModules(routesApi(h.context)).aggregateRoutes(h.name);
+        return apiModules(routesApi(h.context)).aggregateSchemas(h.name);
+      }
+      case "base-routes": {
+        const h = held(name!, fromFile);
+        return apiModules(routesApi(h.context)).baseRoutes(h.name);
       }
       case "resource": {
         const type = storageOf(name!);
@@ -590,8 +602,6 @@ export function nodeModuleResolver(
         return mod(contextFiles(name!).historyStore);
       case "dispatch":
         return contextModules(name!).dispatch;
-      case "bus":
-        return contextModules(name!).bus;
     }
     const file = BARREL_FILE[kind as ModelBarrel];
     if (file === undefined) throw new Error(`context layout: unknown module '${module}'`);

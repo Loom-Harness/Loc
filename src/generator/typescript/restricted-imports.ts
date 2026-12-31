@@ -62,13 +62,15 @@ const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
 const SHARED_UNITS: ReadonlySet<string> = new Set(["host", "platform", "kernel", "migrations"]);
 
-/** An api unit's modules: they hold HTTP code, and no context folder has one. */
-const isRoutesFile = (path: string): boolean => /(^|\/)(?:[^/]+\.)?routes(?:\.ts)?$/.test(path);
+/** An api unit's modules, its routes and its request and response schemas: they
+ *  hold HTTP code, and no context folder has one. */
+const isApiUnitFile = (path: string): boolean =>
+  /(^|\/)(?:(?:[^/]+\.)?routes|[^/]+\.schemas)(?:\.ts)?$/.test(path);
 
 /** What a context lets an api unit read: its entries, its records, its published names,
  *  and its serializers, the form in which it lets a value out. */
 const ENTRY_POINT =
-  /^(?:public|ids|events|dispatch|bus|value-objects|record-wires)$|\.(?:query|wire|workflow)$/;
+  /^(?:public|ids|events|dispatch|value-objects|record-wires)$|\.(?:query|wire|workflow)$/;
 
 /** Whether `module` is inside a context, and no entry to it. */
 function insideContext(module: string): boolean {
@@ -77,7 +79,7 @@ function insideContext(module: string): boolean {
   if (file === "") return false;
   if (SHARED_UNITS.has(unit!))
     return unit === "host" && /^(?:schema|entities|repository-ports|read-scopes)$/.test(file);
-  return !ENTRY_POINT.test(file) && !isRoutesFile(module);
+  return !ENTRY_POINT.test(file) && !isApiUnitFile(module);
 }
 
 /** What only a workflow's body reaches: the repositories, commands and services of a
@@ -418,7 +420,7 @@ export const MODULE_BOUNDS: readonly ModuleBound[] = [
   {
     // A route that opened a repository would read past the gates and masks its context's
     // entry applies.
-    binds: isRoutesFile,
+    binds: isApiUnitFile,
     from: insideContext,
     why: "a route reaches a context through its entries (`dispatch.ts`, `*.query.ts`, `*.workflow.ts`), never its repositories or classes",
   },

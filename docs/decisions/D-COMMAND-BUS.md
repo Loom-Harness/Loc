@@ -17,11 +17,17 @@ candidate so the validator refuses none and several, and `busEntries` lists a
 context's dispatched records in declaration order.  A handler of the other
 kind is not a candidate.
 
-Each backend renders the bus generated and statically typed, in its own idiom
-(`src/generator/_workflow/command-bus.ts`): a mapping from each record to its
-handler that the generated project's compiler checks.  A record with no
-handler fails to compile; no backend looks a handler up by name or reflection
-at run time.  Every handler takes `(record, ctx)`: `ctx` is one parameter on
+Each backend renders the dispatch generated and statically typed, in its own
+idiom, so the generated project's compiler checks it; no backend looks a
+handler up by name or reflection at run time.  A frozen backend also emits one
+bus over a context's records (`src/generator/_workflow/command-bus.ts`).  Node
+emits none: a sender imports the `dispatch<Record>` it calls, and a function
+nothing calls checks nothing.
+
+A record nothing catches is a contract record and legal.  Sending it is refused
+in the model, from a route (`loom.route-send-handler`) and from a workflow's
+`create` or `on` (`loom.workflow-send-handler`); a timer reaches a workflow
+through its event, so its sends stand in those two.  Every handler takes `(record, ctx)`: `ctx` is one parameter on
 all five backends, carrying the principal and the transaction handle, and
 later work widens `ctx`, never a handler signature.
 
@@ -40,11 +46,12 @@ workflow create, a record with no handler, one with two, and a handler of the
 wrong kind.  The `command-bus` rule of
 `test/system/workflow-plan-census.test.ts` fails when a backend picks a handler
 out of a context's handler list itself; each backend's remaining lookup is a
-deferred waiver that the route-`send` change deletes.  Node's bus
-(`http/<context>-bus.ts`) maps each record to its `dispatch<Record>` through a
-tagged union, a per-record result type and an exhaustive `switch` with a `never`
-check; deleting a case fails the generated project's `tsc` (`corpus-tsc-build` over
-`send-routes`).  Python's (`app/application/<context>_bus.py`) overloads `send` per
+deferred waiver that the route-`send` change deletes.  On node every route and
+workflow that sends a record imports its `dispatch<Record>` from
+`<context>/dispatch.ts`; deleting the function fails the generated project's
+`tsc` at each sender (`corpus-tsc-build`), and
+`test/generator/node-command-bus.test.ts` holds that an uncaught record is
+refused from each place a workflow sends.  Python's (`app/application/<context>_bus.py`) overloads `send` per
 record, matches each record's class and ends in `assert_never`; deleting a case
 fails `mypy --strict` (`corpus-python-build` over `send-routes`).  Java's request records implement a sealed
 `<Context>Request`, and `<Context>Bus.send` is a pattern `switch` over it plus one

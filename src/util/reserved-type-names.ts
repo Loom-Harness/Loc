@@ -129,10 +129,7 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   {
     name: "Bus",
     category: "generated",
-    bindings: [
-      contextModule("Bus", "bus.ts"),
-      n("elixir", "the generated context bus module <App>.<Context>.Bus"),
-    ],
+    bindings: [n("elixir", "the generated context bus module <App>.<Context>.Bus")],
   },
   {
     name: "Create",

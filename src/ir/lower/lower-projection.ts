@@ -274,10 +274,13 @@ function wholeTableAggregation(expr: ExprIR): ProjectionAggregateIR | undefined 
     return expr.name === "count" ? { op: "count" } : undefined;
   }
   if (expr.kind === "call" && expr.callKind === "free" && AGGREGATE_OPS.has(expr.name)) {
-    const arg = expr.args[0];
+    const [written] = expr.args;
     // `count` takes no column; the others need exactly one.
     if (expr.name === "count") return expr.args.length === 0 ? { op: "count" } : undefined;
-    if (!arg || expr.args.length !== 1) return undefined;
+    if (!written || expr.args.length !== 1) return undefined;
+    // Parentheses, those of `exposed(…)` among them, leave the column what it is.
+    let arg = written;
+    while (arg.kind === "paren") arg = arg.inner;
     return { op: expr.name as Exclude<ProjectionAggregateOp, "count">, arg };
   }
   return undefined;

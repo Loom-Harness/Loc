@@ -64,15 +64,15 @@ const BACKENDS: Backend[] = [
     platform: "node",
     requests: [
       {
-        file: "d/a/order.routes.ts",
+        file: "d/a/order.schemas.ts",
         extract: /const CreateOrderRequest = z\.object\(\{[^}]*\}\)/,
       },
       {
-        file: "d/a/order.routes.ts",
+        file: "d/a/order.schemas.ts",
         extract: /const UpdateOrderRequest = z\.object\(\{[^}]*\}\)/,
       },
     ],
-    response: "d/a/order.routes.ts",
+    response: "d/a/order.schemas.ts",
   },
   {
     platform: "python",

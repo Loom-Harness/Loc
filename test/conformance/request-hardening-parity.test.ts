@@ -77,7 +77,7 @@ async function fileMatching(re: RegExp): Promise<string> {
 
 describe("request hardening — reference fields are uuid-validated (F2/F3)", () => {
   it("node: the request body's reference field is the shared UuidString", async () => {
-    const routes = await fileMatching(/shipment\.routes\.ts$/);
+    const routes = await fileMatching(/shipment\.schemas\.ts$/);
     expect(routes).toMatch(/const CreateShipmentRequest = z\.object\(\{\s*orderRef: UuidString/);
     // Regression guard for the exact defect: a bare z.string() on the REQUEST
     // side.  (The RESPONSE DTO keeps `orderRef: z.string()` — the constraint is

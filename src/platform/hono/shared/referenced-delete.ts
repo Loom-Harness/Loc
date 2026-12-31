@@ -37,13 +37,11 @@ export function answersReferencedDelete<Tg extends WorkflowStmtTarget>(target: T
 }
 
 /** A router's `onError` arm answering `ReferencedInUseError` with the plan's
- *  refusal, through the router's `problem(status, title, detail, code)`.
- *  `named` is the log line's `aggregate: …, ` prefix, empty when the router
- *  serves several aggregates. */
-export function referencedDeleteArmLines(answer: ReferencedDeleteAnswer, named = ""): string[] {
+ *  refusal, through the router's `problem(status, title, detail, code)`. */
+export function referencedDeleteArmLines(answer: ReferencedDeleteAnswer): string[] {
   return [
     `    if (err instanceof ${T.ReferencedInUseError}) {`,
-    `      ${renderHonoLogCall("disallowed", `${named}message: err.message, status: ${answer.status}`)}`,
+    `      ${renderHonoLogCall("disallowed", `message: err.message, status: ${answer.status}`)}`,
     `      ${T.recordDomainFault}("disallowed");`,
     `      return problem(${answer.status}, ${JSON.stringify(answer.title)}, err.message, ${JSON.stringify(answer.code)});`,
     `    }`,

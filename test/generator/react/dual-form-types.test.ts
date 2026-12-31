@@ -39,20 +39,14 @@ const SRC = `
 `;
 
 describe("dual FormState/Payload types — transform-bearing actions only", () => {
-  it("a money-bearing create + operation gain z.input/z.output aliases", async () => {
+  it("a money-bearing create + operation gain the z.input alias their forms use", async () => {
     const files = await generateSystemFiles(SRC);
     const order = files.get("web/src/api/order.ts")!;
     expect(order).toContain(
       "export type CreateOrderFormState = z.input<typeof CreateOrderRequest>;",
     );
     expect(order).toContain(
-      "export type CreateOrderPayload = z.output<typeof CreateOrderRequest>;",
-    );
-    expect(order).toContain(
       "export type DiscountOrderFormState = z.input<typeof DiscountOrderRequest>;",
-    );
-    expect(order).toContain(
-      "export type DiscountOrderPayload = z.output<typeof DiscountOrderRequest>;",
     );
   });
 

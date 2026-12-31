@@ -648,7 +648,7 @@ A constant default is also the column's database default, and it stays there per
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — default lands on the zod input schema
+// <api>/order.schemas.ts — default lands on the zod input schema
 const CreateOrderRequest = z.object({
   reference: z.string(),
   note: z.string().default("pending"),
@@ -750,7 +750,7 @@ contact: { city: root.contact.city }
 |---|---|---|
 | The field itself | in no response | in no response |
 | A value computed from it (a `derived`, a projection column, a handler's answer) | served like any other value, unless the field is `sensitive(…)` ([below](#a-value-computed-from-a-sensitive-field)) | refused (`loom.mask-flow`) unless it is written `exposed(…)` |
-| A copy in another field, an event, a `resource`, a port or a `send` | allowed; of a `sensitive(…)` field, only where no read serves the copy or a mask covers it | only into another `secret` field; otherwise `exposed(…)` |
+| A copy in another field, an event, a `resource`, a port or a `send` | allowed; a field that takes a `sensitive(…)` value declares [the same tag](#the-tag-follows-a-copied-value) | only into another `secret` field; otherwise `exposed(…)` |
 | A read that filters by it | allowed | refused unless the predicate is written `exposed(…)`, since the answer tells whether a guess is right; a sort by it is always refused |
 | `unique (…)` over it | allowed | allowed: a create that is refused for a taken value answers a guess, the one place a secret does so without `exposed(…)` |
 | The lineage of a served `provenanced` field | refused | refused |
@@ -1168,7 +1168,7 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 The clause does not say whose data the field is. A disclosure entry names the row, the fields served and the reader ([`observe onDisclose`](11-capabilities-filters-stamps.md#observe-onread--ondisclose--what-an-answer-serves)); on a contained part the row is its aggregate's, on an event the aggregate that raised it. `of` after the tags is a syntax error (`loom.removed-sensitive-of`).
 
-Each tag is a category the field's subdomain declares in its `sensitivity { … }` catalogue (`loom.sensitive-tag-unknown`), and a tagged field a read serves also says who reads it — `mask unless`, `internal` or `secret` (`loom.sensitive-served-unmasked`; [Auth](17-auth.md#sensitive--field-tagging)). The tags belong to the field, not to its type: an expression that reads the field has the field's plain type.
+Each tag is a category the field's subdomain declares in its `sensitivity { … }` catalogue (`loom.sensitive-tag-unknown`), and a tagged field a read serves also says who reads it — `mask unless`, `internal` or `secret` (`loom.sensitive-served-unmasked`; [Auth](17-auth.md#sensitive--field-tagging)). The tags belong to the field, not to its type: an expression that reads the field has the field's plain type, and a field that stores the value [declares the tag again](#the-tag-follows-a-copied-value).
 
 ```ddd
 subdomain Sales {
@@ -1245,7 +1245,49 @@ aggregate Donor is optimisticallyConcurrent {
 last4: currentUser !== null && (currentUser.role === "medic") ? patient.last4 : null,
 ```
 
-The rule covers a `derived`, what a handler, workflow or operation answers, a projection column, and a copy in a field that a read serves. A comparison counts, since `ssn == guess` answers a guess. A filter may compare the field, and an `internal` field, an event no caller is shown, a `resource`, a port or a `send` may take its value. `exposed(…)` accepts one exit and warns on every build.
+The rule covers a `derived` and what a handler, workflow or operation answers. A comparison counts, since `ssn == guess` answers a guess. A filter may compare the field. `exposed(…)` accepts one exit and warns on every build.
+
+### The tag follows a copied value
+
+A field that takes a tagged value, or one computed from it, declares the same tag, or the copy is refused (`loom.sensitive-copy-untagged`). The message names the tag to add:
+
+```ddd
+aggregate Patient is optimisticallyConcurrent {
+  name: string
+  internal ssn: string sensitive(pii)
+  internal note: string? sensitive(pii)            // without the tag, `file` is refused
+  operation file() { note := `SSN {ssn}` }
+}
+```
+
+| | |
+|---|---|
+| Which fields | those of an aggregate, a part, an event and workflow state, and a projection's columns. A value object's tagged field keeps the tag wherever the value object goes |
+| What carries the value | a `let`, a function, a domain service, an operation, and the fields of a command into the body that handles it, in another context too |
+| Another kind of tag | does not count: a `pii` value needs `pii`. A field with values of two kinds declares both |
+| What leaves the app (a `resource`, a port, a call to another api) | not refused |
+| What a client sends | carries a tag only where the command's field declares one |
+
+Only what is written counts. A comparison and a choice between two values are computed from the field; a write that merely stands under a test of it is not, and neither is what stands beside it in a row found by it:
+
+```ddd
+matches := ssn == given                            // `matches` needs `sensitive(pii)`: it answers the comparison
+kind := ssn == "" ? 0 : 1                          // so does `kind`: the value is chosen by the field
+if ssn == given { status := Verified }             // `status` does not: `Verified` is not computed from it
+```
+
+The answer of a search is computed from what it searches by. A `count`, an `any`, a `sum`, an `exists` or a test for null over rows found by comparing the field needs the tag, wherever the rows are: a list, the parts of an aggregate, a repository read, the rows of a projection. Storing or sending the list itself counts too. The other fields of a row that was found do not, and a read may filter by the field:
+
+```ddd
+hits := lines.where(l => l.code == given).count    // `hits` needs the tag of `code`
+title := lines.where(l => l.code == given).first().title   // `title` does not
+```
+
+A `secret` and a masked field are followed more strictly: there the test tells of the value as well ([Auth](17-auth.md#mask-unless--field-read-redaction)).
+
+A target with the tag is a tagged field like any other: if a read serves it, it says who reads it. `exposed(…)` around the value accepts one store and warns on every build; in an aggregation it goes around the column, `total = sum(exposed(e.salary))`.
+<!-- gate: `test/ir/sensitive-copies.test.ts` -->
+
 <!-- gate: `test/ir/sensitive-served-unmasked.test.ts` -->
 
 `sensitive(...)` itself redacts the debug form; what reaches the API wire is decided by the access modifier or `mask unless <currentUser predicate>` ([Auth](17-auth.md)). A user-written `derived inspect = …` is rendered verbatim, which opts out of the redaction.

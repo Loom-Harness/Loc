@@ -1,5 +1,5 @@
 // The browser half of `page-macros-ui.ddd`: pages written out by an unfold show
-// what the model gained later, and an `except:` keeps its field out.
+// and offer what the model gained later, and an `except:` keeps its entry out.
 
 /** Returns the reasons the probe failed, empty when it passed. */
 export async function pageMacrosProbe(browser, origin) {
@@ -50,5 +50,33 @@ export async function pageMacrosProbe(browser, origin) {
   await at("glance").getByText("tiles").waitFor({ timeout: 10_000 });
   expect("the title on the glance", await at("tasks-detail-title").innerText(), "roof");
   expect("the display on the glance", await at("tasks-detail-display").count(), 0);
+
+  // What may be done with a record: the operations that came later, on the unfolded
+  // page and on the one written by hand.
+  const offered = async () => {
+    await at("tasks-op-finish").waitFor({ timeout: 10_000 });
+    const ids = await page.locator("button[data-testid^=tasks-op-]").evaluateAll((all) =>
+      all.map((b) => b.dataset.testid),
+    );
+    return [...ids, ...((await at("tasks-destroy").count()) ? ["tasks-destroy"] : [])];
+  };
+  expect("the actions of the glance", await offered(), ["tasks-op-finish", "tasks-destroy"]);
+  expect("a finished task offers `finish`", await at("tasks-op-finish").isDisabled(), true);
+  const open = await (await post("/tasks", { ...task, title: "door", done: false })).json();
+  await page.goto(`${origin}/tasks/${open.id}`);
+  expect("the actions of the record", await offered(), [
+    "tasks-op-plan",
+    "tasks-op-finish",
+    "tasks-op-update",
+    "tasks-destroy",
+  ]);
+  await page.locator("[data-testid=tasks-op-finish]:enabled").click({ timeout: 10_000 });
+  await at("tasks-op-finish-submit").click();
+  await at("tasks-detail-done").getByText("Yes").waitFor({ timeout: 10_000 });
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`${origin}/glance/${open.id}`);
+  await at("tasks-destroy").click({ timeout: 10_000 });
+  await page.waitForURL(`${origin}/tasks`, { timeout: 10_000 });
+  expect("the deleted task", (await page.request.get(`${origin}/api/tasks/${open.id}`)).status(), 404);
   return why;
 }

@@ -142,7 +142,7 @@ const pageMacrosIn = (model: AstNode, host: AstNode, macro: string): PageMacroSi
   );
 
 /** Unfold a `has <macro>(...)` item on host `on` into its expanded source —
- *  or every `columns(…)`, `fields(…)` or `cards(…)` in the page bodies of `on` —
+ *  or every `columns(…)`, `fields(…)`, `cards(…)` or `actions(…)` in the page bodies of `on` —
  *  returns the edits (the `unfold-macro` refactor), not applied.  Host symbol
  *  unresolved → `not-found`; no such macro on it → `not-found` with the macros
  *  it does carry; un-unfoldable (unknown / kind-mismatch, or refused with the reason) → `cannot-unfold`. */

@@ -1,14 +1,12 @@
 // The `app.onError` of a Hono router that serves domain routes: the one ladder
 // that maps every domain fault to its RFC 7807 answer, logs it at its catalog
 // level and counts it in `domain_faults_total`.  The project holds it once, in
-// `platform/error-answers.ts`; a router serving one aggregate's derived routes
-// and a router serving an api's explicit routes both use it, so a fault answers,
-// logs and counts alike wherever it is raised.
+// `platform/error-answers.ts`, so a fault answers, logs and counts alike in every
+// api's router.
 //
 // Arms are gated on what the deployable's aggregates can raise: a model with no
 // `unique` key has no unique-violation arm, one with no versioned aggregate no
-// conflict arm.  The log lines name the aggregate only when the router serves
-// exactly one.
+// conflict arm.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
@@ -64,11 +62,11 @@ export interface ErrorLadderScope {
 }
 
 /** The 429 arm: `Retry-After` carries the seconds left in the window. */
-export function rateLimitArmLines(named: string): string[] {
+export function rateLimitArmLines(): string[] {
   const error = ref(tsNamed(NODE_MODULES.rateLimitStore, "RateLimitedError"));
   return [
     `    if (err instanceof ${error}) {`,
-    `      ${renderHonoLogCall("disallowed", `${named}message: err.message, status: ${RATE_LIMITED_STATUS}`)}`,
+    `      ${renderHonoLogCall("disallowed", `message: err.message, status: ${RATE_LIMITED_STATUS}`)}`,
     `      c.header("retry-after", String(err.retryAfter));`,
     `      return problem(${RATE_LIMITED_STATUS}, ${JSON.stringify(reasonPhrase(RATE_LIMITED_STATUS))}, err.message, ${JSON.stringify(RATE_LIMITED_PROBLEM_CODE)});`,
     `    }`,
@@ -90,17 +88,15 @@ export function raisesNotImplemented(
   );
 }
 
-/** A router's use of the ladder.  `aggregate` is the one aggregate the router is
- *  for, named in each fault's log line; absent when it serves several. */
-export const errorLadderUse = (aggregate?: string): string =>
-  `  app.onError(${ref(tsNamed(NODE_MODULES.errorAnswers, "answerErrors"))}(${aggregate ? JSON.stringify(aggregate) : ""}));`;
+/** A router's use of the ladder. */
+export const errorLadderUse = (): string =>
+  `  app.onError(${ref(tsNamed(NODE_MODULES.errorAnswers, "answerErrors"))}());`;
 
 /** `platform/error-answers.ts` — the ladder itself. */
 export function renderErrorAnswers(scope: ErrorLadderScope): string {
   const { contexts } = scope;
   const aggregates = contexts.flatMap((c) => c.aggregates);
   const structuralMap: StructuralStatuses = contexts[0]?.structuralErrorStatuses;
-  const named = "...named, ";
   // A route may append to a stream or start a workflow, whose saves refuse a reference too.
   const hasDangling =
     writesCanTripDanglingReference(contexts) || recordsCanRefuseReference(contexts);
@@ -145,9 +141,8 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
     `import type { Context } from "hono";`,
     "",
     "/** The `app.onError` of a router: every error a route raises, as its problem",
-    " *  document, log line and fault count.  `aggregate` is named in the log line. */",
-    "export function answerErrors(aggregate?: string): (err: Error, c: Context) => Response {",
-    "  const named = aggregate === undefined ? {} : { aggregate };",
+    " *  document, log line and fault count. */",
+    "export function answerErrors(): (err: Error, c: Context) => Response {",
     "  return (err, c) => {",
   );
   lines.push(...databaseArmLines());
@@ -157,7 +152,7 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
   );
   lines.push(`    if (err instanceof ${T.ForbiddenError}) {`);
   lines.push(
-    `      ${renderHonoLogCall("forbidden", `${named}message: err.message, status: ${forbiddenStatus}`)}`,
+    `      ${renderHonoLogCall("forbidden", `message: err.message, status: ${forbiddenStatus}`)}`,
   );
   lines.push(`      ${T.recordDomainFault}("forbidden");`);
   // `err.detail`, not `err.message`: the log line keeps the gate's source
@@ -168,7 +163,7 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
   lines.push(`    }`);
   lines.push(`    if (err instanceof ${T.DisallowedError}) {`);
   lines.push(
-    `      ${renderHonoLogCall("disallowed", `${named}message: err.message, status: ${disallowedStatus}`)}`,
+    `      ${renderHonoLogCall("disallowed", `message: err.message, status: ${disallowedStatus}`)}`,
   );
   lines.push(`      ${T.recordDomainFault}("disallowed");`);
   lines.push(
@@ -177,7 +172,7 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
   lines.push(`    }`);
   lines.push(`    if (err instanceof ${T.DomainError}) {`);
   lines.push(
-    `      ${renderHonoLogCall("domainError", `${named}message: err.message, status: ${domainStatus}`)}`,
+    `      ${renderHonoLogCall("domainError", `message: err.message, status: ${domainStatus}`)}`,
   );
   lines.push(`      ${T.recordDomainFault}("domain_error");`);
   lines.push(
@@ -185,7 +180,7 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
   );
   lines.push(`    }`);
   lines.push(`    if (err instanceof ${T.AggregateNotFoundError}) {`);
-  lines.push(`      ${renderHonoLogCall("notFound", `${named}status: ${notFoundStatus}`)}`);
+  lines.push(`      ${renderHonoLogCall("notFound", `status: ${notFoundStatus}`)}`);
   lines.push(`      ${T.recordDomainFault}("not_found");`);
   lines.push(
     `      return problem(${notFoundStatus}, ${JSON.stringify(wireTitle("not-found", structuralMap))}, err.message, ${JSON.stringify(wireCode("not-found"))});`,
@@ -193,8 +188,8 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
   lines.push(`    }`);
   // A handler's delete hit a row another row still names: the request door's
   // still-referenced refusal, answered as the derived destroy route answers it.
-  if (scope.referencedDelete) lines.push(...referencedDeleteArmLines(referenced, named));
-  if (scope.rateLimited) lines.push(...rateLimitArmLines(named));
+  if (scope.referencedDelete) lines.push(...referencedDeleteArmLines(referenced));
+  if (scope.rateLimited) lines.push(...rateLimitArmLines());
   // A foreign_key_violation reaching the shared handler is a DANGLING
   // reference: a well-formed id for a row that is not there, refused on
   // semantic grounds as the domain floor.  The still-referenced DELETE trips
@@ -203,7 +198,7 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
   if (hasDangling) {
     lines.push(`    if (${pgCode(PG_FOREIGN_KEY_VIOLATION)}) {`);
     lines.push(
-      `      ${renderHonoLogCall("domainError", `${named}message: ${JSON.stringify(wireFixedDetail("dangling-reference"))}, status: ${domainStatus}`)}`,
+      `      ${renderHonoLogCall("domainError", `message: ${JSON.stringify(wireFixedDetail("dangling-reference"))}, status: ${domainStatus}`)}`,
     );
     lines.push(`      ${T.recordDomainFault}("domain_error");`);
     lines.push(
@@ -216,7 +211,7 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
   if (hasUniqueKeys) {
     lines.push(`    if (${pgCode(PG_UNIQUE_VIOLATION)}) {`);
     lines.push(
-      `      ${renderHonoLogCall("disallowed", `${named}message: ${T.violatedConstraint}(err) ?? "unique_violation", status: ${uniquenessStatus}`)}`,
+      `      ${renderHonoLogCall("disallowed", `message: ${T.violatedConstraint}(err) ?? "unique_violation", status: ${uniquenessStatus}`)}`,
     );
     lines.push(`      ${T.recordDomainFault}("disallowed");`);
     lines.push(
@@ -230,7 +225,7 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
   if (canConflict) {
     lines.push(`    if (err instanceof ${T.ConcurrencyError}) {`);
     lines.push(
-      `      ${renderHonoLogCall("conflict", `${named}message: err.message, status: ${concurrencyStatus}`)}`,
+      `      ${renderHonoLogCall("conflict", `message: err.message, status: ${concurrencyStatus}`)}`,
     );
     lines.push(`      ${T.recordDomainFault}("conflict");`);
     lines.push(
@@ -270,7 +265,7 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
     `      return problem(${internal}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );
   lines.push(`    }`);
-  lines.push(...indexRowTooLargeArm(named));
+  lines.push(...indexRowTooLargeArm());
   // A fault the framework raised itself (a malformed JSON body at 400) is a
   // client fault, not a server one.
   lines.push(`    if (err instanceof ${T.HTTPException}) {`);

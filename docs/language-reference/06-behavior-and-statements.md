@@ -287,7 +287,7 @@ aggregate Order is optimisticallyConcurrent {
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — inside the POST /{id}/add_line handler
+// <api>/routes.ts — inside the POST /{id}/add_line handler
 const aggregate = await repo.getById(Ids.OrderId(id));
 if (!(body.isStaff)) throw new ForbiddenError("Forbidden: isStaff");
 aggregate.addLine(body.price, body.isStaff);
@@ -389,7 +389,7 @@ operation confirm() when status == Requested { status := Confirmed }
 ```
 
 ```ts
-// <api>/appointment.routes.ts
+// <api>/routes.ts
 request: {
   params: z.object({ id: UuidString }),
   body: { content: { "application/json": { schema: ConfirmAppointmentRequest } }, required: false },
@@ -410,7 +410,7 @@ A `when`-gated operation gets a free, side-effect-free companion route returning
 For `operation confirm() when status == Status.Draft`:
 
 ```ts
-// <api>/order.routes.ts — auto-emitted alongside the confirm route
+// <api>/routes.ts — auto-emitted alongside the confirm route
 serve(app,
   createRoute({
     method: "get",
@@ -915,7 +915,7 @@ aggregate Appointment is optimisticallyConcurrent {
 ::: tabs backend
 == node
 ```ts
-// <api>/appointment.routes.ts + domain/appointment.ts
+// <api>/appointment.schemas.ts + domain/appointment.ts
 const CreateAppointmentRequest = z.object({
   doctor: UuidString,
   minutes: z.number().int()…,
@@ -977,7 +977,7 @@ aggregate Wallet is optimisticallyConcurrent {
 static create(input: { name: string; balance: number }): Wallet {
   return new Wallet({ id: Ids.newWalletId(), name: input.name, balance: input.balance, version: 1 });
 }
-// <api>/wallet.routes.ts — POST / (operationId createWallet) …
+// <api>/routes.ts — POST / (operationId createWallet) …
 const created = await newWallet(work, { name: body.name, balance: body.balance });
 await repo.insert(created);
 return c.json({ id: created.id as string }, 201);

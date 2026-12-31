@@ -48,10 +48,12 @@ describe("node context layout — placement", () => {
   });
 
   it("places an aggregate's routes in the api unit that serves them, and refuses none", () => {
-    expect(p({ category: "http-routes", aggregateName: "Order", api: "SalesApi" })).toBe(
-      "sales-api/order.routes.ts",
+    expect(p({ category: "aggregate-schemas", aggregateName: "Order", api: "SalesApi" })).toBe(
+      "sales-api/order.schemas.ts",
     );
-    expect(() => p({ category: "http-routes", aggregateName: "Order" })).toThrow(/no api unit/);
+    expect(() => p({ category: "aggregate-schemas", aggregateName: "Order" })).toThrow(
+      /no api unit/,
+    );
   });
 
   it("keeps the shared units beside the context folders", () => {
@@ -85,7 +87,7 @@ describe("node context layout — virtual modules", () => {
   it("reads a model barrel from the importing file's own context, else the host's", () => {
     expect(resolve("~@ids", "orders/order.ts")).toBe("~/orders/ids");
     expect(resolve("~@schema", "products/product.repository.ts")).toBe("~/products/schema");
-    expect(resolve("~@ids", "sales-api/order.routes.ts")).toBe("~/host/ids");
+    expect(resolve("~@ids", "sales-api/order.schemas.ts")).toBe("~/host/ids");
     expect(resolve("~@events", "host/workflows.ts")).toBe("~/host/events");
     expect(resolve("~@ids", "kernel/value-objects.ts")).toBe("~/kernel/ids");
   });
@@ -95,7 +97,7 @@ describe("node context layout — virtual modules", () => {
     expect(resolve("~@repository/Product", "orders/order.repository.ts")).toBe(
       "~/products/product.repository",
     );
-    expect(resolve("~@routes/Order", "host/app.ts")).toBe("~/sales-api/order.routes");
+    expect(resolve("~@schemas/Order", "host/app.ts")).toBe("~/sales-api/order.schemas");
     expect(resolve("~@dispatch/Orders", "sales-api/routes.ts")).toBe("~/orders/dispatch");
   });
 

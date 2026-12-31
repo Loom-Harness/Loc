@@ -36,7 +36,7 @@
 //
 // 200-body typing: every answer declares the schema of its type (`answerZod`).  An
 // aggregate or part is its `<Entity>Response`, imported from the aggregate's own
-// routes file (registered there once, so the spec keeps one `$ref`).
+// schemas file (registered there once, so the spec keeps one `$ref`).
 // ---------------------------------------------------------------------------
 
 import {
@@ -83,10 +83,7 @@ import {
 import type { SentRecord } from "./workflow-send-builder.js";
 
 export type { DispatchBlock } from "./explicit-handlers/dispatch.js";
-export {
-  buildContextBusFile,
-  buildContextDispatchFile,
-} from "./explicit-handlers/dispatch-files.js";
+export { buildContextDispatchFile } from "./explicit-handlers/dispatch-files.js";
 export { emitExternHandlerImpls } from "./explicit-handlers/extern-files.js";
 export { pathParamZod } from "./explicit-handlers/request.js";
 export { routedProblemResponseLines } from "./explicit-handlers/responses.js";

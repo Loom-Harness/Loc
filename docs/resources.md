@@ -682,7 +682,7 @@ The node read, for `Item is tenantOwned` and a `cost` masked unless
 `currentUser.role == manager`:
 
 ```ts
-// <api>/item.routes.ts — GET /{id}
+// <api>/routes.ts — GET /{id}
 const cacheScope = JSON.stringify([userOf(this.#work.caller).operatingTenant, userOf(this.#work.caller).role]);
 const cached = await itemCache.read(id, cacheScope);
 if (cached) {

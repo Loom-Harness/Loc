@@ -2,19 +2,6 @@
 import { t } from "../i18n";
 import { classifySubmitFailure } from "./apply-server-errors";
 
-/** The HTTP status a failed call carries; none when it got no answer. */
-function statusOf(error: unknown): number | undefined {
-  const status = error && typeof error === "object" ? (error as { status?: unknown }).status : undefined;
-  return typeof status === "number" && status !== 0 ? status : undefined;
-}
-
-/** The server did not do its part: no answer at all, or a 5xx, its own or a
- *  proxy's.  A 4xx is an answer about the request. */
-export function isServerFailure(error: unknown): boolean {
-  const status = statusOf(error);
-  return status === undefined || status >= 500;
-}
-
 /** The sentence for a failed read: a refused submit's, by the same rule. */
 function readFailureText(error: unknown): string {
   const failure = classifySubmitFailure(error);

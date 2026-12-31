@@ -21,15 +21,7 @@ const FIXTURE = `
       }
     }
     api OpsApi has routes(of: Ops)
-    ui WebApp {
-      page List {
-        route: "/widgets"
-        body: Stack {
-          Heading { "Widgets" },
-          Text { OpsApi.listWidgets().isLoading }
-        }
-      }
-    }
+    ui WebApp has pages(of: [OpsApi]) { }
     storage loomDb { type: postgres }
     resource opsState { for: Ops, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Ops], resources: [opsState], serves: OpsApi, port: 3000 }

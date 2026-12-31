@@ -111,7 +111,7 @@ const BODY = { title: "Ship it", code: "ABC", status: "Open" };
 describe("wire null-guard invariants treat an omitted optional as absent", () => {
   it("the emitted create schema ACCEPTS a body with the optional key omitted", async () => {
     const schema = loadSchema(
-      await file("node_api/tracking-api/task.routes.ts"),
+      await file("node_api/tracking-api/task.schemas.ts"),
       "CreateTaskRequest",
     );
     const parsed = schema.safeParse(BODY);
@@ -121,7 +121,7 @@ describe("wire null-guard invariants treat an omitted optional as absent", () =>
 
   it("…and an explicit null, which is the same value in the DSL", async () => {
     const schema = loadSchema(
-      await file("node_api/tracking-api/task.routes.ts"),
+      await file("node_api/tracking-api/task.schemas.ts"),
       "CreateTaskRequest",
     );
     expect(schema.safeParse({ ...BODY, estimate: null }).success).toBe(true);
@@ -129,7 +129,7 @@ describe("wire null-guard invariants treat an omitted optional as absent", () =>
 
   it("…while a PRESENT value still has to satisfy the guarded half", async () => {
     const schema = loadSchema(
-      await file("node_api/tracking-api/task.routes.ts"),
+      await file("node_api/tracking-api/task.schemas.ts"),
       "CreateTaskRequest",
     );
     const bad = schema.safeParse({ ...BODY, estimate: -1 });
@@ -139,7 +139,7 @@ describe("wire null-guard invariants treat an omitted optional as absent", () =>
   });
 
   it("renders the null comparison LOOSE and every other comparison strict", async () => {
-    const routes = await file("node_api/tracking-api/task.routes.ts");
+    const routes = await file("node_api/tracking-api/task.schemas.ts");
     expect(routes).toContain("data.estimate == null");
     expect(routes).not.toContain("data.estimate === null");
     // The enum comparison in the same invariant keeps strict equality — the
@@ -157,7 +157,7 @@ describe("wire null-guard invariants treat an omitted optional as absent", () =>
 describe("every native-chain constraint denies with a human message", () => {
   it("a code-point length range names the field and its bounds", async () => {
     const schema = loadSchema(
-      await file("node_api/tracking-api/task.routes.ts"),
+      await file("node_api/tracking-api/task.schemas.ts"),
       "CreateTaskRequest",
     );
     const bad = schema.safeParse({ ...BODY, code: "A" });

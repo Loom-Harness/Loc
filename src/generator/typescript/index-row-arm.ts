@@ -5,12 +5,12 @@ import { T } from "./ts-symbols.js";
 /** A text too long for a unique or plain index is refused by Postgres with
  *  `program_limit_exceeded` (54000): an index row has a size limit.  It is the
  *  caller's value, so the answer is a 422 and not a 500. */
-export function indexRowTooLargeArm(named: string): string[] {
+export function indexRowTooLargeArm(): string[] {
   const status = wireStatus("field-invalid");
   const detail = "A value is too long for a unique or indexed field.";
   return [
     `    if (${T.sqlState}(err) === "54000") {`,
-    `      ${renderHonoLogCall("domainError", `${named}message: err.message, status: ${status}`)}`,
+    `      ${renderHonoLogCall("domainError", `message: err.message, status: ${status}`)}`,
     `      return ${T.answerProblem}(c, ${status}, ${T.frameworkProblemFields}(${status}, ${JSON.stringify(detail)}), { "x-request-id": traceId });`,
     "    }",
   ];

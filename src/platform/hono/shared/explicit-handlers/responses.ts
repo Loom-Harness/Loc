@@ -11,11 +11,16 @@ import {
   unionMemberObjects,
   unionMembers,
 } from "../../../../generator/_payload/union-wire.js";
-import { routesModule } from "../../../../generator/typescript/layout.js";
+import { baseRoutesModule, schemasModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { eventStreamUnionAggregate } from "../../../../ir/plan/event-stream.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
-import type { EnrichedBoundedContextIR, RouteIR, TypeIR } from "../../../../ir/types/loom-ir.js";
+import type {
+  AggregateIR,
+  EnrichedBoundedContextIR,
+  RouteIR,
+  TypeIR,
+} from "../../../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../../../ir/types/wire-types.js";
 import { normalizeHandlerReturn } from "../../../../ir/util/handler-contracts.js";
 import { eventStreamReadStmt } from "../../../../ir/util/paged-run.js";
@@ -79,18 +84,23 @@ const ownerOf = (entity: string, ctx: EnrichedBoundedContextIR) =>
   ctx.aggregates.find((a) => a.name === entity) ??
   ctx.aggregates.find((a) => a.parts.some((p) => p.name === entity));
 
-/** `<Entity>Response`, from the aggregate routes file that declares it. */
+/** The module that declares the response schemas of `owner`: its schemas file,
+ *  or for an abstract base the file of its paged read. */
+const declaringModule = (owner: AggregateIR): string =>
+  (owner.isAbstract ? baseRoutesModule : schemasModule)(owner.name);
+
+/** `<Entity>Response`, from the file that declares it. */
 export const entityResponseRef =
   (ctx: EnrichedBoundedContextIR): EntitySchemaName =>
   (entity) => {
     const owner = ownerOf(entity, ctx);
     if (!owner) throw new UndeclaredNameError("routes.ts", `${entity}Response`, entity);
-    return ref(tsNamed(routesModule(owner.name), `${entity}Response`));
+    return ref(tsNamed(declaringModule(owner), `${entity}Response`));
   };
 
 /** The aggregate that owns the entity a response-side type carries, through
  *  nullables, collections and provenance carriers. */
-function carriedOwner(t: TypeIR, ctx: EnrichedBoundedContextIR): { name: string } | undefined {
+function carriedOwner(t: TypeIR, ctx: EnrichedBoundedContextIR): AggregateIR | undefined {
   const info = wireTypeInfo(t, "response");
   if (info.isNullable) return carriedOwner(peelNullable(t), ctx);
   if (info.isCollection) return carriedOwner(peelCollection(t), ctx);
@@ -150,7 +160,7 @@ function eventStreamPage(
 
 /** The `<Carrier>Paged` schema of a paged handler whose carrier is an aggregate
  *  or part entity: a reference to it, and its declaration where the api file
- *  has to write it.  The aggregate routes file exports it when a derived paged
+ *  has to write it.  The schemas file exports it when a derived paged
  *  find answers the same carrier.  An event stream's page is over the stream's
  *  tagged union, and a history page names the audit module's. */
 export function pagedSchema(
@@ -167,7 +177,7 @@ export function pagedSchema(
       r.aggregateName === owner.name &&
       r.finds.some((f) => !f.synthesized && pagedReturn(f.returnType)?.name === paged.name),
   );
-  if (exported) return { schema: ref(tsNamed(routesModule(owner.name), paged.name)) };
+  if (exported) return { schema: ref(tsNamed(declaringModule(owner), paged.name)) };
   const items = zodForResponse(paged.arg, false, entityResponseRef(ctx));
   return {
     schema: ref(tsLocal(paged.name)),

@@ -285,7 +285,7 @@ function tsStmtTarget(
 
     requires: (s) =>
       // Authorization gate — surfaces as 403 via the route-level
-      // ForbiddenError catch in the per-aggregate routes file.
+      // ForbiddenError arm of `platform/error-answers.ts`.
       `${INDENT}if (${tsNot(rx(s.expr))}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${s.source}`)});`,
 
     let: (s) =>

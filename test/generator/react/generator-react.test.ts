@@ -106,7 +106,7 @@ describe("react generator", () => {
     expect(orderApi).toMatch(/OrderResponse = z\.object/);
     expect(orderApi).toMatch(/customerId: z\.string\(\)/);
     expect(orderApi).toMatch(/lines: z\.array\(OrderLineResponse\)/);
-    expect(orderApi).toMatch(/OrderListResponse = z\.array\(OrderResponse\)/);
+    expect(orderApi).toMatch(/OrderPaged = z\.object\(\{ items: z\.array\(OrderResponse\)/);
   });
 
   it("react-hook-form wires to mutations and surfaces notifications", async () => {

@@ -419,13 +419,7 @@ const ROWS: readonly Row[] = [
   {
     undo: "a module that is no store imports the tables",
     on: "node",
-    edits: [
-      {
-        file: "d/sales/bus.ts",
-        from: "import type { StoreCaller }",
-        to: 'import { orders as rows } from "./schema";\nimport type { StoreCaller }',
-      },
-    ],
+    edits: [imports('import { orders as rows } from "./schema";')],
     refusedBy: ["generator"],
   },
   // Scopes.

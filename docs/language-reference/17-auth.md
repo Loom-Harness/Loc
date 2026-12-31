@@ -306,7 +306,7 @@ The transitive closure is precomputed at lowering (`impliedBy` on the permission
 ::: tabs backend
 == node
 ```ts
-// <api>/ticket.routes.ts — the gate written as `contains(permissions.ticketsReassign)`
+// <api>/routes.ts — the gate written as `contains(permissions.ticketsReassign)`
 if (!((currentUser.permissions).includes("support.ticketsReassign")
    || (currentUser.permissions).includes("support.ticketsAdmin")))
   throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.ticketsReassign)");
@@ -341,7 +341,7 @@ subdomain Sales {
 }
 ```
 ```ts
-// node — d/<api>/customer.routes.ts
+// node — d/<api>/routes.ts
 if (!(((currentUser.permissions).includes("ops.cancel") || (currentUser.permissions).includes("ops.admin")))) throw new ForbiddenError(…);
 ```
 
@@ -408,7 +408,7 @@ The gate is **not domain logic and is not emitted into the aggregate**: the lead
 ::: tabs backend
 == node
 ```ts
-// <api>/ticket.routes.ts — post-load, pre-call; note the gate is here, not in <context>/ticket.ts
+// <api>/routes.ts — post-load, pre-call; note the gate is here, not in <context>/ticket.ts
 const currentUser = c.get("currentUser") as User;
 const aggregate = await repo.getById(Ids.TicketId(id));
 if (!(currentUser.role === "agent" || (currentUser.permissions).includes("support.ticketsClose")
@@ -425,7 +425,7 @@ public close(): void {
 }
 ```
 ```ts
-// <api>/ticket.routes.ts — the shared catch
+// platform/error-answers.ts — the shared catch
 if (err instanceof ForbiddenError) return problem(403, "Forbidden", err.detail, "problem.forbidden");  // err.detail is "Forbidden"
 if (err instanceof DomainError)    return problem(422, "Unprocessable Entity", err.message);
 ```
@@ -474,7 +474,7 @@ end
 **Read-side gates are `currentUser`-only.** An aggregate's policy read gate, a `projection`'s gate and a workflow's header gate all run *before* any row is loaded, so referencing an aggregate field is a compile error — `loom.policy-read-gate-not-current-user`, `loom.projection-gate-not-current-user`, `loom.workflow-gate-not-current-user` respectively (each names the offending reference and points at the alternative). The policy read gate (see [below](#read--who-may-read-an-aggregate)) emits an in-handler 403 at the top of every read route of its aggregate:
 
 ```ts
-// <api>/ticket.routes.ts — GET /open, under `policy { read Ticket requires currentUser.role == agent }`
+// <api>/routes.ts — GET /open, under `policy { read Ticket requires currentUser.role == agent }`
 if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: find open");
 const result = await repo.open();
 ```
@@ -702,7 +702,7 @@ policy { allow share on Category when currentUser.role == manager }
 ```ts
 // <ctx>/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
 or(eq(schema.categories.tenant, userOf(this.#work.caller).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenant, schema.categories.tenant)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, userOf(this.#work.caller).id), eq(schema.categoryShares.tenant, userOf(this.#work.caller).operatingTenant)))), /* CategoryShare's own read scope */)})`)
-// <api>/categoryShare.routes.ts — the share gate, then write access to the row
+// <api>/routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
 if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category and x.tenant == organizationContext.org");
 ```
@@ -965,7 +965,7 @@ policy {
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — GET /orders/{id}
+// <api>/routes.ts — GET /orders/{id}
 if (!(currentUser.role === "clerk")) throw new ForbiddenError("Forbidden: find byId");
 ```
 == dotnet
@@ -1023,7 +1023,7 @@ export function ticketWire(ticket: ReadOnlyTicket, currentUser: User | null) {
 }
 ```
 ```ts
-// <api>/ticket.routes.ts — every read route projects through it
+// <api>/routes.ts — every read route projects through it
 const viewer = c.get("currentUser") ?? null;
 return answer(c, wireList(result.map((r) => ticketWire(r, viewer))), 200);
 ```
@@ -1069,7 +1069,7 @@ async mine(currentUser: User): Promise<Ticket[]> {
 }
 ```
 ```ts
-// <api>/ticket.routes.ts — the route threads the verified principal in
+// <api>/routes.ts — the route threads the verified principal in
 const currentUser = c.get("currentUser") as User;
 const result = await repo.mine(currentUser);
 ```
@@ -1334,7 +1334,7 @@ A shared event is raised only by its timer, a shared aggregate (an operation, or
 
 ## `sensitive(...)` — field tagging
 
-A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audit` by convention — any identifier that is not a keyword; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. A served value computed from an `internal` tagged field is refused too, unless a mask covers it ([domain modeling](03-domain-modeling.md#a-value-computed-from-a-sensitive-field)). Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. It does not say whose data the field is ([domain modeling](03-domain-modeling.md#sensitive)). A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
+A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audit` by convention — any identifier that is not a keyword; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. A served value computed from an `internal` tagged field is refused too, unless a mask covers it ([domain modeling](03-domain-modeling.md#a-value-computed-from-a-sensitive-field)). The tag follows a copied value: a field that takes a tagged value, or one computed from it, declares the same tag (`loom.sensitive-copy-untagged`; [domain modeling](03-domain-modeling.md#the-tag-follows-a-copied-value)). Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. It does not say whose data the field is ([domain modeling](03-domain-modeling.md#sensitive)). A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
 
 The rule covers every row a caller can be shown, not only an aggregate's:
 
@@ -1343,7 +1343,7 @@ The rule covers every row a caller can be shown, not only an aggregate's:
 | an aggregate, a contained part, a folded projection | `mask unless …`, `internal` or `secret` |
 | an event that is pushed to browsers, read from its stream, or read as a dead letter | `internal`: folds, reactions and other deployables still get the field, and all three leave it out. `mask unless …` shows it to the callers it admits in the stream and in a dead letter, never in a push. An event none of the three shows needs nothing |
 | a workflow's state | `internal` or `secret`: its reads apply no mask |
-| a query-time projection | nothing on the column: read it through a `join` of an aggregate that masks the field, or leave it out |
+| a query-time projection | the tag on the column, and `mask unless …` on the field it reads: the column is redacted with it. A column read from a field with no mask is left out |
 | a record or value object a handler, a workflow or an operation answers with | nothing: a record takes no `mask unless`, `internal` or `secret`, and a gate on the handler does not count as one. Leave the field out, or answer the aggregate that masks it |
 
 ```ddd

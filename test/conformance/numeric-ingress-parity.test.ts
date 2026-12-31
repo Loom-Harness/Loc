@@ -116,11 +116,11 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
     // Scoped to the ROUTE file: the schema module always defines moneySchema,
     // so an unscoped search stays green with every request field widened to a
     // bare z.string().
-    { why: "request money fields use it", shape: /price: moneySchema,/, file: /\.routes\.ts$/ },
+    { why: "request money fields use it", shape: /price: moneySchema,/, file: /\.schemas\.ts$/ },
     {
       why: "operation money params use it",
       shape: /newPrice: moneySchema,/,
-      file: /\.routes\.ts$/,
+      file: /\.schemas\.ts$/,
     },
     {
       why: "routed single-row read money params use it",
@@ -256,17 +256,17 @@ const FRACTIONAL_INT: Record<Platform, Seam[]> = {
     {
       why: "int request fields are z.number().int()",
       shape: /qty: z\.number\(\)\.int\(\)/,
-      file: /\.routes\.ts$/,
+      file: /\.schemas\.ts$/,
     },
     {
       why: "int operation params too",
       shape: /newQty: z\.number\(\)\.int\(\)/,
-      file: /\.routes\.ts$/,
+      file: /\.schemas\.ts$/,
     },
     {
       why: "a long is digits, read into a bigint",
       shape: /sold: longSchema/,
-      file: /\.routes\.ts$/,
+      file: /\.schemas\.ts$/,
     },
   ],
   dotnet: [
@@ -446,7 +446,7 @@ const INT32_OVERFLOW: Record<Platform, Seam[]> = {
       why: "the int32 pair carries the range sentence",
       shape:
         /qty: z\.number\(\)\.int\(\)\.min\(-2147483648, "Integer out of range"\)\.max\(2147483647, "Integer out of range"\)/,
-      file: /\.routes\.ts$/,
+      file: /\.schemas\.ts$/,
     },
   ],
   dotnet: [

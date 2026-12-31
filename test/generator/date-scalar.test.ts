@@ -72,7 +72,7 @@ describe("date scalar — per-backend representation", () => {
       expect(fileMatching(files, /clinic\/schema\.ts$/)).toContain(
         'date: date("date", { mode: "string" }).notNull()',
       );
-      expect(fileMatching(files, /patient\.routes\.ts$/)).toContain("date: z.string().date()");
+      expect(fileMatching(files, /patient\.schemas\.ts$/)).toContain("date: z.string().date()");
       expect(fileMatching(files, /clinic\/patient\.ts$/)).toContain("private _date: string;");
       expect(fileMatching(files, /contexts\/.*_initial\.sql$/)).toContain('"date" DATE NOT NULL');
     },

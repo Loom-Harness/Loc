@@ -222,7 +222,7 @@ describe.skipIf(!ENABLED)(
           // Sanity: the explicit router imports the response schema cross-file.
           const router = readGen(proj, "sales-api/routes.ts");
           expect(router).toMatch(
-            /import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\/order\.routes";/,
+            /import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\/order\.schemas";/,
           );
           expect(router).toContain("schema: OrderResponse");
           await linkDependencies(proj);
@@ -382,7 +382,7 @@ describe.skipIf(!ENABLED)(
           expect(indexSrc).toContain('app.get("/api/files/:key"');
           // The File field serialises as the fixed FileRef object in the aggregate
           // Response schema, and stores as a JSONB column.
-          const routesSrc = readGen(proj, "attachment.routes.ts");
+          const routesSrc = readGen(proj, "attachment.schemas.ts");
           expect(routesSrc).toContain(
             "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int(), name: z.string().optional() })",
           );

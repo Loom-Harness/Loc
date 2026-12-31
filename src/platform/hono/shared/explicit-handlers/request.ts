@@ -39,7 +39,7 @@ function paramParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
     }
   }
   // An enum segment validates against its members.  Inlined: the `<E>Schema`
-  // const a query enum names lives in the aggregate's own routes file.
+  // const a query enum names lives in the aggregate's own schemas file.
   if (t.kind === "enum") {
     const e = enumPool(ctx).find((x) => x.name === t.name);
     if (e) return `z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}])`;

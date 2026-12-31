@@ -217,9 +217,9 @@ language Domain { term WorkOrder { plural: WorkOrders } }
   it("the conflict detector fires on differing shapes and stays quiet on identical ones", () => {
     // Differing shapes under one name — the defect.
     const conflicts = conflictingPublishedNames([
-      { name: "ScheduleWorkOrderRequest", file: "api/http/workOrder.routes.ts", shape: "{ at }" },
+      { name: "ScheduleWorkOrderRequest", file: "api/http/workOrder.schemas.ts", shape: "{ at }" },
       { name: "ScheduleWorkOrderRequest", file: "api/http/workflows.ts", shape: "{ note }" },
-      { name: "CreateWorkOrderRequest", file: "api/http/workOrder.routes.ts", shape: "{ title }" },
+      { name: "CreateWorkOrderRequest", file: "api/http/workOrder.schemas.ts", shape: "{ title }" },
     ]);
     expect([...conflicts.keys()]).toEqual(["ScheduleWorkOrderRequest"]);
 
@@ -228,8 +228,8 @@ language Domain { term WorkOrder { plural: WorkOrders } }
     // rather than counting registrations.
     expect(
       conflictingPublishedNames([
-        { name: "Money", file: "api/http/order.routes.ts", shape: "{ amount, currency }" },
-        { name: "Money", file: "api/http/product.routes.ts", shape: "{ amount, currency }" },
+        { name: "Money", file: "api/http/order.schemas.ts", shape: "{ amount, currency }" },
+        { name: "Money", file: "api/http/product.schemas.ts", shape: "{ amount, currency }" },
       ]).size,
     ).toBe(0);
   });

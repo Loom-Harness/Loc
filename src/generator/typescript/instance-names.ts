@@ -57,15 +57,6 @@ export function nameRepositoryInstances(
   );
 }
 
-/** The routes module `src` of `agg`, naming the instance an operation loads. */
-export function nameRouteInstances(
-  src: string,
-  agg: AggregateIR,
-  modelNames: ReadonlySet<string>,
-): string {
-  return rename(src, [["aggregate", lowerFirst(agg.name)]], modelNames);
-}
-
 function rename(
   src: string,
   words: readonly (readonly [string, string])[],

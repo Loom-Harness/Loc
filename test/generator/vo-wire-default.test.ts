@@ -34,7 +34,7 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
 
 describe("a value-object field default renders in the WIRE shape", () => {
   it("hono: the zod default is a wire object literal, not a domain instance", async () => {
-    const src = fileEndingWith(await generateCorpusCase(FEATURE, "node"), "invoice.routes.ts");
+    const src = fileEndingWith(await generateCorpusCase(FEATURE, "node"), "invoice.schemas.ts");
     expect(src).toContain('total: CostSchema.default({ amount: 0, currency: "USD" })');
     // This is the one that COMPILES either way — structural typing — so
     // nothing but this assertion stands between it and silent reintroduction.

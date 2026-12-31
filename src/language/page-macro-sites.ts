@@ -15,13 +15,14 @@ import type {
   PostfixChain,
 } from "./generated/ast.js";
 
-export type PageMacroName = "columns" | "fields" | "cards";
+export type PageMacroName = "columns" | "fields" | "cards" | "actions";
 
 /** The elements each page macro may stand in: it writes entries of that element. */
 export const PAGE_MACROS: Readonly<Record<PageMacroName, readonly string[]>> = {
   columns: ["Table", "DataGrid"],
   fields: ["Stack"],
   cards: ["Stack"],
+  actions: ["Stack"],
 };
 
 export const isPageMacroName = (name: string): name is PageMacroName =>
@@ -36,10 +37,11 @@ export interface PageMacroSite {
   /** What `of:` names, and the expression that names it. */
   readonly declaration: Aggregate | EntityPart;
   readonly of: Expression;
-  /** The fields `except:` leaves out, each with the expression that names it. */
+  /** What `except:` leaves out, each with the expression that names it. */
   readonly except: readonly { readonly name: string; readonly at: AstNode }[];
-  /** The record `from:` reads. */
-  readonly from?: Expression;
+  /** The other expressions the call holds: the record `from:` reads, the `id:` and the
+   *  apis of `via:`. */
+  readonly reads: readonly Expression[];
   /** The entries it writes, one level: a macro among them stays a call. */
   readonly write: () => readonly Expression[];
 }
@@ -54,9 +56,10 @@ export function recordPageMacroSite(site: PageMacroSite): void {
 /** The page macros written in the file of `root`. */
 export const pageMacroSites = (root: AstNode): readonly PageMacroSite[] => _sites.get(root) ?? [];
 
-/** Every node of the file as the source spells it: the tree, and the `from:` of each
- *  page macro, which only the call held. */
+/** Every node of the file as the source spells it: the tree, and what each page macro
+ *  reads, which only the call held. */
 export function* writtenNodes(root: AstNode): Generator<AstNode> {
   yield* AstUtils.streamAllContents(root);
-  for (const { from } of pageMacroSites(root)) if (from) yield* AstUtils.streamAst(from);
+  for (const { reads } of pageMacroSites(root))
+    for (const read of reads) yield* AstUtils.streamAst(read);
 }

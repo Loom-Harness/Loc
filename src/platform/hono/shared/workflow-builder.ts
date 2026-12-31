@@ -545,7 +545,7 @@ export function buildWorkflowsFile(
     );
   }
   if (wfReferenced) body.push(...referencedDeleteArmLines(wfReferenced));
-  if (wfRateLimited) body.push(...rateLimitArmLines(""));
+  if (wfRateLimited) body.push(...rateLimitArmLines());
   if (wfNeedsConcurrency) {
     body.push(
       `    if (err instanceof ${T.ConcurrencyError}) return problem(${wfConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
@@ -566,7 +566,7 @@ export function buildWorkflowsFile(
     `    if (err instanceof ${T.ExternHandlerError}) { ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")} return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId }); }`,
   );
   body.push(
-    ...indexRowTooLargeArm(""),
+    ...indexRowTooLargeArm(),
     // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the

@@ -7,6 +7,8 @@ import { AstUtils } from "langium";
 import { headerCalls } from "../../../language/decl-header.js";
 import { type Area, isArea, isPage, type Page } from "../../../language/generated/ast.js";
 import { pageRoute } from "../../../language/page-link.js";
+import { plural } from "../../../util/naming.js";
+import { routeSegmentFor } from "../../../util/storage-names.js";
 import type { Expression, Ui } from "../../api/index.js";
 import { callChain, callExpr, memberAccess, nameRefExpr } from "../../api/index.js";
 
@@ -48,6 +50,17 @@ function landingPage(ui: Ui): readonly string[] | undefined {
     .find((p) => pageRoute(p) === "/");
   if (root) return pathOf(root);
   return writesHome(ui) ? ["Home"] : undefined;
+}
+
+/** The page that lists the aggregate `name`, which a page leaves for once its record is
+ *  gone: `Orders.List`, else the author's page at `/orders`. */
+export function listPageOf(ui: Ui, name: string): readonly string[] | undefined {
+  const pages = AstUtils.streamAllContents(ui).filter(isPage).toArray();
+  const own = `${plural(name)}.List`;
+  const page =
+    pages.find((p) => pathOf(p).join(".") === own) ??
+    pages.find((p) => pageRoute(p) === `/${routeSegmentFor(name)}`);
+  return page && pathOf(page);
 }
 
 /** `has home` writes the landing page and the index of the workflows. */

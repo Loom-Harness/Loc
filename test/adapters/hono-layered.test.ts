@@ -57,7 +57,7 @@ describe("layered StyleAdapter — hono (real)", () => {
     expect(layeredStyleAdapter.emitDi(ctx)).toEqual([]);
   });
 
-  it("emitForAggregate wraps buildRoutesFile and returns one http-routes artifact", async () => {
+  it("emitForAggregate returns the one schemas file, which holds no router", async () => {
     const ctx = await buildCtx();
     const agg = ctx.contexts[0]!.aggregates.find((a) => a.name === "Order")!;
     const artifacts = layeredStyleAdapter.emitForAggregate!(agg, ctx);
@@ -66,17 +66,15 @@ describe("layered StyleAdapter — hono (real)", () => {
       category: string;
       aggregateName: string;
     };
-    expect(a.name).toBe("order.routes.ts");
-    expect(a.category).toBe("http-routes");
+    expect(a.name).toBe("order.schemas.ts");
+    expect(a.category).toBe("aggregate-schemas");
     expect(a.aggregateName).toBe("Order");
-    // Spot-check the produced source — `buildRoutesFile` emits an
-    // OpenAPIHono router.  The aggregate's routes are the api's written ones,
-    // so this router registers none.
-    expect(a.content).toContain("export function orderRoutes(");
-    expect(a.content).not.toContain("operationId:");
+    expect(a.content).toContain("export const OrderResponse = ");
+    // The aggregate's routes are the api's written ones.
+    expect(a.content).not.toMatch(/OpenAPIHono|createRoute\(\{|export function/);
   });
 
-  it("per-op emitEndpoint + emitHandlerOrService throw until F6d decomposes buildRoutesFile", async () => {
+  it("per-op emitEndpoint + emitHandlerOrService throw: node has no per-operation file", async () => {
     const ctx = await buildCtx();
     // The fixture's aggregate has no user-declared op, so synthesise
     // a stand-in OperationIR — these methods throw before reading op

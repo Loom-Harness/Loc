@@ -26,6 +26,7 @@ describe("sensitivePaths", () => {
       "others.phone",
       "others.rank",
       "others.home.street",
+      "score",
       "notes.body",
     ]);
   });

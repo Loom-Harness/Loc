@@ -60,7 +60,7 @@ system PagedShop {
 /** Ordered keys of the Hono `OrderPaged` zod object. */
 async function honoKeys(): Promise<string[]> {
   const files = await generateBackendFiles(CONTEXT, "node");
-  const routes = nodeFile(files, "http/order.routes.ts")!;
+  const routes = nodeFile(files, "http/order.schemas.ts")!;
   const body = routes.match(/export const OrderPaged = z\.object\(\{([^}]*)\}\)/)![1]!;
   return [...body.matchAll(/(\w+):/g)].map((m) => m[1]!);
 }

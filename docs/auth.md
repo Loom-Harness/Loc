@@ -866,7 +866,7 @@ operation cancel(reason: string) requires currentUser.role == manager and reason
 ```
 
 ```ts
-// generated (Hono) — <api>/order.routes.ts, post-load and pre-call
+// generated (Hono) — <api>/routes.ts, post-load and pre-call
 const aggregate = await repo.getById(Ids.OrderId(id));
 if (!(currentUser.role === "manager" && body.reason !== "")) throw new ForbiddenError("Forbidden: currentUser.role == \"manager\" and reason != \"\"");
 aggregate.cancel(body.reason);
@@ -1990,7 +1990,7 @@ aggregate Employee is optimisticallyConcurrent, has crud {
 ```
 
 ```ts
-// generated (Hono) — <api>/employee.routes.ts: gated on the KEY, not its value
+// generated (Hono) — <api>/routes.ts: gated on the KEY, not its value
 if (body.salary !== undefined && !((currentUser.permissions).includes("hr.unmask"))) throw new ForbiddenError("Forbidden: mask unless — only a caller who can read Employee.salary may change it");
 aggregate.update((body.name === undefined ? aggregate.name : body.name), (body.salary === undefined ? aggregate.salary : body.salary));
 ```

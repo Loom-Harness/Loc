@@ -74,7 +74,7 @@ async function file(platform: string, suffix: string): Promise<string> {
 
 describe("node — a declared int carries its int4 bound onto the wire", () => {
   it("the request schema bounds AND publishes int32", async () => {
-    const routes = await file("node", "/order.routes.ts");
+    const routes = await file("node", "/order.schemas.ts");
     expect(routes).toContain(
       `qty: z.number().int().min(${INT32_MIN}, ${RANGE}).max(${INT32_MAX}, ${RANGE}).openapi({ format: "int32" })`,
     );
@@ -101,7 +101,7 @@ describe("node — a declared int carries its int4 bound onto the wire", () => {
   });
 
   it("a `long` is text, and has no int32 bound to state", async () => {
-    const routes = await file("node", "/order.routes.ts");
+    const routes = await file("node", "/order.schemas.ts");
     const big = routes.split("\n").find((l) => l.trim().startsWith("big:"));
     expect(big, "the long field is not emitted").toBeDefined();
     expect(big?.trim()).toBe("big: longSchema,");

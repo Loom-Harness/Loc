@@ -78,6 +78,9 @@ M-T3.8 stays open and commissioned.
 **Now.** A served `sensitive(...)` field must declare `mask unless`, `internal`
 or `secret`; one that declares none is refused with
 `loom.sensitive-served-unmasked` (ruling 241). The tag's own consequence stays
-the redacted `inspect` described here.
+the redacted `inspect` described here. The tag follows a copied value: a field
+that stores a tagged value, or one computed from it, declares the same tag, or
+the model is refused with `loom.sensitive-copy-untagged`. The tag stays a fact of
+the field; the check follows the value through the bodies that store it.
 
-**Enforced by:** `test/ir/sensitive-served-unmasked.test.ts`, `test/language/validation/sensitivity-warnings.test.ts`
+**Enforced by:** `test/ir/sensitive-copies.test.ts`, `test/ir/sensitive-served-unmasked.test.ts`, `test/language/validation/sensitivity-warnings.test.ts`

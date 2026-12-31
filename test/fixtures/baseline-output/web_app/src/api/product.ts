@@ -18,9 +18,6 @@ export const CreateProductRequest = z.object({
 export type CreateProductRequest = z.infer<typeof CreateProductRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type CreateProductFormState = z.input<typeof CreateProductRequest>;
-/** Post-parse payload shape (z.output) — money fields are Decimal. */
-export type CreateProductPayload = z.output<typeof CreateProductRequest>;
-
 export const UpdateProductRequest = z.object({
   sku: z.string(),
   price: MoneySchema,
@@ -28,9 +25,6 @@ export const UpdateProductRequest = z.object({
 export type UpdateProductRequest = z.infer<typeof UpdateProductRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type UpdateProductFormState = z.input<typeof UpdateProductRequest>;
-/** Post-parse payload shape (z.output) — money fields are Decimal. */
-export type UpdateProductPayload = z.output<typeof UpdateProductRequest>;
-
 export const ProductListQuery = z.object({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   pageSize: z.coerce.number().int().min(1).max(500).default(20),
@@ -48,8 +42,6 @@ export const ProductResponse = z.object({
   display: z.string(),
 });
 export type ProductResponse = z.infer<typeof ProductResponse>;
-export const ProductListResponse = z.array(ProductResponse);
-export type ProductListResponse = z.infer<typeof ProductListResponse>;
 export const ProductPaged = z.object({ items: z.array(ProductResponse), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() });
 export type ProductPaged = z.infer<typeof ProductPaged>;
 

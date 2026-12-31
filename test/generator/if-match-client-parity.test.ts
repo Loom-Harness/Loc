@@ -139,9 +139,10 @@ describe("If-Match: the generated client sends the precondition it promises", ()
     // An unquoted `If-Match: 3` is not an entity-tag, and java parses the quoted
     // form precisely because this is what the client sends — the two halves have
     // to agree on one spelling.
-    const files = await generateSystemFiles(withPlurals(model("react")));
+    const files = await generateSystemFiles(withPlurals(model("vue")));
     const client = [...files].find(([p]) => /src\/api\/client\.ts$/.test(p))![1];
-    // `ifMatch` lives in the shared client for every frontend, versioned or not.
+    // `ifMatch` lives in the shared client whole.  React ships it only where a page
+    // calls it: its saves quote the version in `platform/draft.ts`.
     expect(client).toMatch(/export const ifMatch = \(/);
     expect(client, "the entity-tag must be QUOTED (RFC 9110 §8.8.3)").toMatch(
       /\{ "If-Match": `"\$\{version\}"` \}/,

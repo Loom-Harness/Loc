@@ -165,7 +165,7 @@ export function resourceOpSitePolicy(site: string): ResourceOpSitePolicy {
 // this one.)".  That deferral is settled here, empirically: a `create { requires
 // salesFiles.list("x").count == 0 }` CRASHES the .NET generator inside
 // `lifecycleGate`, and on Hono emits `(await salesFiles$list("x"))` into
-// `http/<agg>.routes.ts`, a file that imports no resource client → TS2304.  A
+// `<agg>.gates.ts`, a file that imports no resource client → TS2304.  A
 // guard is rendered in a route/authz position, which is exactly where no
 // resource client is in scope.  So guards are gated too — and the walk gets
 // them for free, since a lifecycle `requires` is a statement in the

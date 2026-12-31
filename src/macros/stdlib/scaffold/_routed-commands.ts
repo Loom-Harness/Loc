@@ -140,11 +140,13 @@ const changes = ({ route, record }: RoutedCommand, agg: Aggregate): boolean =>
       f.type.base.target.ref === agg,
   );
 
-/** Every command of the author's own `api` routes to a `commandHandler`. */
+/** Every command of the author's own that a route of theirs in `api` sends to a
+ *  `commandHandler`.  A route `has routes(of:)` wrote sends the aggregate's own request,
+ *  also where the author holds its record (`has handlers`, unfolded). */
 function authoredCommands(api: Api): readonly RoutedCommand[] {
   const contexts = apiContexts(api);
   return (api.routes ?? []).flatMap((route) => {
-    if (route.method.toUpperCase() === "GET") return [];
+    if (route.method.toUpperCase() === "GET" || originOf(route) !== undefined) return [];
     const ctx = contexts.find((c) => c.name === route.sends?.context.$refText);
     const name = route.sends?.record;
     const record = ctx?.members.find(
@@ -160,7 +162,8 @@ function authoredCommands(api: Api): readonly RoutedCommand[] {
 const answersError = ({ handler }: RoutedCommand): boolean =>
   (handler.returnType?.alternatives.length ?? 0) > 0;
 
-const destroyRecordName = (agg: Aggregate): string => upperFirst(camelId(opDestroy(agg.name)));
+export const destroyRecordName = (agg: Aggregate): string =>
+  upperFirst(camelId(opDestroy(agg.name)));
 
 /** Why a page's form cannot send the command, or undefined when it can: its
  *  fields all come from the path, the query string or a JSON body, and it

@@ -141,6 +141,8 @@ import { validateSendAnswers } from "./checks/send-answer-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
   validateSensitiveCommandResults,
+  validateSensitiveCopies,
+  validateSensitiveMigrationCopies,
   validateSensitiveServed,
   validateSensitiveValues,
   validateSensitivityCatalogue,
@@ -745,6 +747,7 @@ function validateLoomModelIn(
   validateRowRuledEvents(loom, diags);
   validateProjectionFills(loom, diags);
   validateMigrationMasks(loom, diags);
+  validateSensitiveMigrationCopies(loom, diags);
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).
@@ -754,6 +757,12 @@ function validateLoomModelIn(
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).
   validateSensitiveServed(loom, diags);
+  for (const sys of loom.systems)
+    validateSensitiveCopies(
+      sys.subdomains.flatMap((sd) => sd.contexts),
+      diags,
+    );
+  for (const ctx of loom.contexts) validateSensitiveCopies([ctx], diags);
   validateValueObjectAccess(loom, diags);
   validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
