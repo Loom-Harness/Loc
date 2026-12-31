@@ -31,8 +31,10 @@ import {
   isMemberSuffix,
   isNameRef,
   isPage,
+  isParameter,
   isPostfixChain,
   isProperty,
+  isStateField,
   isTernaryExpr,
   isUiFunction,
   type Model,
@@ -219,36 +221,53 @@ function replaceNode(node: AstNode, by: Expression): void {
   _setContainer(by, at, key, index);
 }
 
-/** Whether the record `from` reads may not be there: an optional part
- *  (`data.lead` of `contains lead: Phase?`) or an optional parameter of the component,
- *  where nothing around the call has asked already (`data.lead != null ? … : …`). */
+/** Whether the record `from` reads may not be there: something on its path is optional
+ *  (`data.lead` and `data.lead.site` of `contains lead: Phase?`, a parameter or a state
+ *  field of an optional type), and nothing around the call has asked for it already
+ *  (`data.lead != null ? … : …`). */
 function mayBeAbsent(from: Expression, declaration: Declaration): boolean {
-  if (!isOptionalRead(from, declaration)) return false;
-  const asked = `${printExpr(from)} != null`;
+  const optional = optionalReads(from, declaration);
+  if (optional.length === 0) return false;
+  const asked: string[] = [];
   let child: AstNode = from;
   for (let node = child.$container; node; child = node, node = node.$container) {
     const cond = isTernaryExpr(node) && node.thenExpr === child ? node.cond : undefined;
     const arm = isMatchArm(node) && node.value === child ? node.cond : undefined;
     const test = cond ?? arm;
-    if (test && printExpr(test).split(" and ").includes(asked)) return false;
+    if (!test) continue;
+    for (const term of printExpr(test).split(" and "))
+      if (term.endsWith(" != null")) asked.push(term.slice(0, -" != null".length));
   }
-  return true;
+  // What is there has everything on the way to it.
+  return optional.some((read) => !asked.some((a) => a === read || a.startsWith(`${read}.`)));
 }
 
-function isOptionalRead(from: Expression, declaration: Declaration): boolean {
-  if (isNameRef(from)) {
-    const component = AstUtils.getContainerOfType(from, isComponent);
-    return component?.params.some((p) => p.name === from.name && p.type.optional) === true;
-  }
-  const last = isPostfixChain(from) ? from.suffixes.at(-1) : undefined;
+/** The parts of the path `from` spells that may be absent, each as it is read. */
+function optionalReads(from: Expression, declaration: Declaration): string[] {
+  const [head, ...members] = writtenPath(from)?.split(".") ?? [];
+  if (head === undefined) return [];
+  const scope =
+    AstUtils.getContainerOfType(from, isComponent) ?? AstUtils.getContainerOfType(from, isPage);
+  const declared = scope
+    ? AstUtils.streamAllContents(scope).some(
+        (n) => (isParameter(n) || isStateField(n)) && n.name === head && !!n.type.optional,
+      )
+    : false;
   const owner = isEntityPart(declaration) ? declaration.$container : undefined;
-  if (!last || !isMemberSuffix(last) || !owner || !isAggregate(owner)) return false;
-  return [owner, ...owner.members.filter(isEntityPart)].some((holder) =>
-    holder.members.some((m) => {
-      if (isContainment(m)) return m.name === last.member && !!m.optional && !m.collection;
-      return isProperty(m) && m.name === last.member && !!m.type.optional && !m.type.array;
-    }),
-  );
+  const holders = owner && isAggregate(owner) ? [owner, ...owner.members.filter(isEntityPart)] : [];
+  const optionalMember = (name: string): boolean =>
+    holders.some((holder) =>
+      holder.members.some(
+        (m) =>
+          (isContainment(m) && m.name === name && !!m.optional && !m.collection) ||
+          (isProperty(m) && m.name === name && !!m.type.optional && !m.type.array),
+      ),
+    );
+  const read = (upTo: number): string => [head, ...members.slice(0, upTo)].join(".");
+  return [
+    ...(declared ? [read(0)] : []),
+    ...members.flatMap((name, i) => (optionalMember(name) ? [read(i + 1)] : [])),
+  ];
 }
 
 /** Replace `entry` of `element` by one entry per value. */
