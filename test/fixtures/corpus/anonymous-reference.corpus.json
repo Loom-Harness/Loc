@@ -3,6 +3,60 @@
   "doc": "auth",
   "backends": ["node"],
   "note": "Node only: the frozen backends do not render the foreign-id check.",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#6860, #6377",
+        "expect": "fail",
+        "tests": {
+          "a signed-in caller names a row they may read, and no other": "expected the call to reject, but it resolved",
+          "a reference named by a visitor — unauthenticated": "expected 422, got 401",
+          "a reference named by a visitor — authenticated-but-unauthorized": "expected 422, got 201",
+          "a reference named by a visitor — authorized": "expected 422, got 201"
+        },
+        "reason": "frozen target: a foreign id is stored unchecked, so a refused save answers 201, and a `requires true` route signs the caller in"
+      },
+      "dapper": {
+        "issue": "#6860, #6377",
+        "expect": "fail",
+        "tests": {
+          "a signed-in caller names a row they may read, and no other": "expected the call to reject, but it resolved",
+          "a reference named by a visitor — unauthenticated": "expected 422, got 401",
+          "a reference named by a visitor — authenticated-but-unauthorized": "expected 422, got 201",
+          "a reference named by a visitor — authorized": "expected 422, got 201"
+        },
+        "reason": "frozen target: a foreign id is stored unchecked, so a refused save answers 201, and a `requires true` route signs the caller in"
+      },
+      "java": {
+        "issue": "#6860, #6377",
+        "expect": "fail",
+        "tests": {
+          "a signed-in caller names a row they may read, and no other": "expected the call to reject, but it resolved",
+          "a reference named by a visitor — unauthenticated": "expected 422, got 401",
+          "a reference named by a visitor — authenticated-but-unauthorized": "expected 422, got 201",
+          "a reference named by a visitor — authorized": "expected 422, got 201"
+        },
+        "reason": "frozen target: a foreign id is stored unchecked, so a refused save answers 201, and a `requires true` route signs the caller in"
+      },
+      "python": {
+        "issue": "#6860, #6377",
+        "expect": "fail",
+        "tests": {
+          "a signed-in caller names a row they may read, and no other": "expected the call to reject, but it resolved",
+          "a reference named by a visitor — unauthenticated": "expected 422, got 401",
+          "a reference named by a visitor — authenticated-but-unauthorized": "expected 422, got 201",
+          "a reference named by a visitor — authorized": "expected 422, got 201"
+        },
+        "reason": "frozen target: a foreign id is stored unchecked, so a refused save answers 201, and a `requires true` route signs the caller in"
+      },
+      "elixir": {
+        "issue": "#6947",
+        "expect": "error",
+        "match": "mix compile --warnings-as-errors",
+        "reason": "frozen target: where every gate is `requires true`, the clause of `ensure/2` that refuses is never used, so the project does not compile and the leg never reaches the foreign-id check (#6860)"
+      }
+    }
+  },
   "authzLadder": {
     "//": "The visitor half no `test e2e` can pose.  `createRequest` is `requires true`, so nobody signs in for it; each identity names a Doc that is not there, and nobody may be told more than that.",
     "seed": { "path": "/api/docs", "body": { "title": "ladder" } },
