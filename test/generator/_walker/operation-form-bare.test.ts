@@ -21,7 +21,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** The api's operation (no record in scope) vs `<inst>.<op>` (a QueryView data lambda). */
 const SHAPES = {
-  byName: `OperationForm { OpsApi.activateItem }`,
+  byName: `OperationForm { OpsApi.activateItem(id: id) }`,
   byInstance: `QueryView { of: OpsApi.getItemById(id: id), single: true, data: row => OperationForm { row.activate } }`,
 } as const;
 
@@ -64,10 +64,12 @@ async function detailPage(body: string): Promise<string> {
 const DIALOG_CALL = /<ActivateItemDialog mutation=\{ activate \} id=\{[^}]*\} \/>/g;
 
 describe("react — bare OperationForm", () => {
-  it.each(Object.entries(SHAPES))("binds the route id (%s shape)", async (_shape, body) => {
+  it.each([
+    ["the id the call gives", SHAPES.byName, 'id ?? ""'],
+    ["the shown record's id", SHAPES.byInstance, 'item.data?.id ?? ""'],
+  ])("writes to the record it names: %s", async (_shape, body, id) => {
     const src = await detailPage(body);
-    // The dialog writes to the route's record …
-    expect(src).toMatch(/<ActivateItemDialog [^>]*id=\{ id \?\? "" \}/);
+    expect(src).toContain(`<ActivateItemDialog mutation={ activate } id={ ${id} }`);
     // … and the shell actually binds `id`.  Without `usesRouteId` this is the
     // TS2304: the page reads a name nothing declares.
     expect(src, "no route-id binding for the op form's id").toMatch(
@@ -87,7 +89,7 @@ describe("react — bare OperationForm", () => {
 
 it("a Modal-wrapped op form still renders ONE trigger — its authored label", async () => {
   const src = await detailPage(
-    `Modal { trigger: Button { "Turn on" }, OperationForm { OpsApi.activateItem } }`,
+    `Modal { trigger: Button { "Turn on" }, OperationForm { OpsApi.activateItem(id: id) } }`,
   );
   // `emitModal` walks the child for its recorded state and DISCARDS the markup,
   // rendering its own trigger; the child's default trigger must not survive

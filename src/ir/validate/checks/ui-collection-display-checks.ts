@@ -49,7 +49,7 @@ import {
   walkStmtExprsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { namedArg, walkerRenderedExprs } from "./ui-checks-shared.js";
+import { isUnresolvedCall, namedArg, walkerRenderedExprs } from "./ui-checks-shared.js";
 
 // -------------------------------------------------------------------------
 // F3 — `loom.frontend-collection-op-unsupported` (M-T1.3 Defect A).
@@ -439,14 +439,14 @@ export function checkOperationFormShape(
       const byName = named("of")?.kind === "ref" && named("op")?.kind === "ref";
       const byRecord = target?.kind === "member" && target.receiver.kind === "ref";
       const byApi = isWriteOperand(target);
-      if (byName || byRecord || byApi) return;
+      if (byName || byRecord || byApi || isUnresolvedCall(target)) return;
       diags.push({
         severity: "error",
         code: "loom.page-primitive-arg-invalid",
         message: diagMessage("loom.page-primitive-arg-invalid", {
           name: e.name,
           expected:
-            "`of: <Aggregate>, op: <operation>`, `<record>.<operation>` or a write of an api, `<Api>.<operation>`",
+            "`of: <Aggregate>, op: <operation>`, `<record>.<operation>` or a write of an api, `<Api>.<operation>(id: id)`",
         }),
         source: where,
         origin: e.origin ?? host.origin,

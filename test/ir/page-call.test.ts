@@ -219,7 +219,65 @@ language Domain { term Order { plural: Orders } }
       .map((d) => d.code);
 
   it("takes the operation by name", async () => {
-    expect(await problems("Stack { OperationForm { SalesApi.shipOrder } }")).toEqual([]);
+    expect(await problems("Stack { OperationForm { SalesApi.shipOrder(id: id) } }")).toEqual([]);
+  });
+
+  it("refuses an aggregate's operation that names no record", async () => {
+    expect(await problems("Stack { OperationForm { SalesApi.shipOrder } }")).toEqual([
+      "loom.api-call-argument",
+    ]);
+  });
+
+  it("refuses a destroy that names no record, and takes one that does", async () => {
+    expect(await problems("Stack { DestroyForm { SalesApi.destroyOrder } }")).toEqual([
+      "loom.api-call-argument",
+    ]);
+    expect(await problems("Stack { DestroyForm { SalesApi.destroyOrder(id: id) } }")).toEqual([]);
+  });
+
+  it.each([
+    [
+      "names the form that was written",
+      "OperationForm { SalesApi.destroyOrder }",
+      /`OperationForm \{ SalesApi\.destroyOrder\(id: id\) \}` for the record at the page's `:id`/,
+    ],
+    [
+      "says once that an id has no name",
+      "DestroyForm { SalesApi.destroyOrder(id) }",
+      /with a positional argument/,
+    ],
+  ])("%s", async (_, body, text) => {
+    const found = validateLoomModel(await lowered(form(`Stack { ${body} }`)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(text);
+  });
+
+  it("tells a component to take the id as a parameter", async () => {
+    const component = (params: string, id: string) =>
+      form(
+        "QueryView { of: SalesApi.getOrderById(id: id), single: true, data: o => Text { o.status } }",
+      ).replace(
+        "    page Board",
+        `    component Tools(${params}) { body: DestroyForm { SalesApi.destroyOrder${id} } }\n    page Board`,
+      );
+    const errors = async (src: string) =>
+      validateLoomModel(await lowered(src))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.message);
+    const found = await errors(component("note: string", ""));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("an `id: Order id` the component takes as a parameter");
+    expect(await errors(component("id: Order id", "(id: id)"))).toEqual([]);
+  });
+
+  it("refuses the page's id on a page whose route has none", async () => {
+    const src = form("Stack { OperationForm { SalesApi.shipOrder(id: id) } }")
+      .replace("page Board(id: Order id)", "page Board")
+      .replace('"/board/:id"', '"/board"');
+    const found = validateLoomModel(await lowered(src)).filter((d) => d.severity === "error");
+    expect(found.map((d) => d.code)).toEqual(["loom.op-form-needs-route-id"]);
   });
 
   it("refuses the same name anywhere else", async () => {
@@ -324,7 +382,7 @@ language Domain { term Order { plural: Orders } }
   it("takes a toast for the success and the error variant", async () => {
     expect(
       await problems(
-        'SalesApi.shipOrder, onResult: r => match r { Order o => toast("Shipped"), Rejected e => toast(e.reason) }',
+        'SalesApi.shipOrder(id: id), onResult: r => match r { Order o => toast("Shipped"), Rejected e => toast(e.reason) }',
       ),
     ).toEqual([]);
   });
@@ -332,7 +390,7 @@ language Domain { term Order { plural: Orders } }
   it("refuses a toast that reads a page state", async () => {
     // The arm runs inside the form's dialog, a component of its own.
     const src = form(
-      "SalesApi.shipOrder, onResult: r => match r { Order o => toast(who), Rejected e => toast(e.reason) }",
+      "SalesApi.shipOrder(id: id), onResult: r => match r { Order o => toast(who), Rejected e => toast(e.reason) }",
     ).replace('route: "/board/:id"', 'route: "/board/:id"\n      state { who: string = "me" }');
     const found = validateLoomModel(await lowered(src))
       .filter((d) => d.severity === "error")
@@ -342,13 +400,15 @@ language Domain { term Order { plural: Orders } }
 
   it("refuses an arm that is not a form effect", async () => {
     const found = await problems(
-      "SalesApi.shipOrder, onResult: r => match r { Order o => 1, Rejected e => toast(e.reason) }",
+      "SalesApi.shipOrder(id: id), onResult: r => match r { Order o => 1, Rejected e => toast(e.reason) }",
     );
     expect(found.join("\n")).toMatch(/loom\.api-call-argument: .*neither/);
   });
 
   it("warns, and does not refuse, when no arm answers the error variant", async () => {
-    const src = form('SalesApi.shipOrder, onResult: r => match r { Order o => toast("Shipped") }');
+    const src = form(
+      'SalesApi.shipOrder(id: id), onResult: r => match r { Order o => toast("Shipped") }',
+    );
     const found = validateLoomModel(await lowered(src)).filter(
       (d) => d.code === "loom.match-non-exhaustive",
     );
@@ -356,7 +416,7 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("refuses a form over a T-or-E write that leaves the result unmatched", async () => {
-    const found = await problems("SalesApi.shipOrder");
+    const found = await problems("SalesApi.shipOrder(id: id)");
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/^loom\.unhandled-result: .*drops its Rejected case/);
     // The aggregate-shaped form is refused on the reference pair, not for its result.

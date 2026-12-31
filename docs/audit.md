@@ -80,12 +80,12 @@ context Billing has handlers, multitenancy {
 ```
 
 ```ts
-await runInOrg(cmd.org, { site: "Billing:1190" }, async (currentUser) => {
-  void currentUser;
-  recordOverride();
-  const reminder = Reminder.create({ invoice: "x", note: cmd.note });
-  await reminders.save(reminder);
-}, tx);
+await inTenant(work, cmd.org, { site: "Billing:1190" }, async (work) => {
+  const reminders = new ReminderRepository(work);
+  await recordOverride(work);
+  const reminder = await newReminder(work, { invoice: "x", note: cmd.note });
+  await reminders.insert(reminder);
+});
 ```
 
 - The entry belongs to the tenant entered, so that tenant's auditor reads it.

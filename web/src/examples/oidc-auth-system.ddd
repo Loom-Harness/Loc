@@ -51,9 +51,9 @@ system Desk {
     context Notes has handlers, multitenancy {
       aggregate Note is optimisticallyConcurrent {
         body: string check noteBodyIsRequired: body.trim().length > 0
-        open: bool = true
+        protected open: bool = true
 
-        create(body: string) { body := body }
+        create(body: string) { }
         operation update(body: string) { patch(body) }
         destroy {}
 

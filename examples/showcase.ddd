@@ -641,7 +641,7 @@ system DevPlatform {
                 Heading { "Edit build", level: 2 },
                 Text { id },
                 Modal {
-                    OperationForm { DeliveryApi.updateBuild, testid: "builds-update" },
+                    OperationForm { DeliveryApi.updateBuild(id: id), testid: "builds-update" },
                     title: "Update build",
                     trigger: Button { "Update" }
                 },
@@ -774,7 +774,7 @@ system DevPlatform {
                 },
                 MultilineField { "Notes", bind: notes },
                 SelectField { "Visibility", bind: vis, options: ["Private", "Public"] },
-                DestroyForm { ProjectsApi.destroyProject },
+                DestroyForm { ProjectsApi.destroyProject(id: id) },
                 WorkflowForm { ProjectsApi.startRegisterProject },
                 QueryView {
                     of: ProjectsApi.getProjectById(id: id),

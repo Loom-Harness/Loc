@@ -224,7 +224,7 @@ function formOperations(agg: Aggregate, replaced: ReadonlySet<AstNode>): Operati
 
 /** `scaffoldOperations` — scaffolds the Detail page's operation surface:
  *  `Group(Modal × N)`, one Modal per public operation, each holding an
- *  `OperationForm(<Api>.<operation>)` and triggered by a button (the
+ *  `OperationForm { <Api>.<operation>(id: id) }` and triggered by a button (the
  *  first operation's button is primary, the rest secondary).  No public
  *  operations ⇒ an empty `Group()`.
  *  public = the aggregate's served operations (`isServedOperation`) that the api routes.
@@ -241,7 +241,7 @@ export function scaffoldOperations(
   /** The loaded record's binding in the Detail QueryView's `data` lambda. */
   record: string,
   /** The api the page writes through (`pages(of: [SalesApi])`): each form names
-   *  the api's operation (`OperationForm { SalesApi.shipOrder }`). */
+   *  the api's operation on the page's record (`OperationForm { SalesApi.shipOrder(id: id) }`). */
   api: string,
   /** Writes the api routes to a record of the author's: they get no form. */
   replaced: ReadonlySet<AstNode> = new Set(),
@@ -251,7 +251,12 @@ export function scaffoldOperations(
   if (publicOps.length === 0) return callExpr("Group", []);
   const opForm = (op: Operation): Expression =>
     callExpr("OperationForm", [
-      { value: memberAccess(nameRefExpr(api), apiCallName(agg, op)) },
+      {
+        value: memberAccess(nameRefExpr(api), apiCallName(agg, op), {
+          call: true,
+          namedArgs: [{ name: "id", value: nameRefExpr("id") }],
+        }),
+      },
       ...resultArms(op),
       { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
     ]);
@@ -915,7 +920,12 @@ export function scaffoldDetailsParts(
   if (opts.withWrites && destroys && !softDeletes(agg))
     dataExtras.push(
       callExpr("DestroyForm", [
-        { value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name))) },
+        {
+          value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name)), {
+            call: true,
+            namedArgs: [{ name: "id", value: nameRefExpr("id") }],
+          }),
+        },
         { name: "testid", value: stringLit(`${slug}-destroy`) },
       ]),
     );

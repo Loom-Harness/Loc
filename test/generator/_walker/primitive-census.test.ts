@@ -210,10 +210,13 @@ const PROBES: Readonly<Record<string, Probe>> = {
   CreateForm: { body: `CreateForm { ShopApi.createCustomer }` },
   OperationForm: {
     route: "/p/operationform/:id",
-    body: `OperationForm { ShopApi.renameCustomer }`,
+    body: `OperationForm { ShopApi.renameCustomer(id: id) }`,
   },
   WorkflowForm: { body: `WorkflowForm { ShopApi.startSignup }` },
-  DestroyForm: { route: "/p/destroyform/:id", body: `DestroyForm { ShopApi.destroyCustomer }` },
+  DestroyForm: {
+    route: "/p/destroyform/:id",
+    body: `DestroyForm { ShopApi.destroyCustomer(id: id) }`,
+  },
   // The reference pair renders a ROW-scoped Action — the shape an author reaches
   // for first (a button per table row); that each row's button mutates ITS row
   // is pinned by `row-scoped-action.test.ts`.  A frozen frontend reads no rows

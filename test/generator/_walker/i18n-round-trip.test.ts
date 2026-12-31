@@ -280,9 +280,9 @@ const ADMIN_PAGE = `page ProductAdmin(id: Product id) {
         Modal {
           trigger: Button { "SlotModalTrigger", testid: "products-op-retire" },
           title: "SlotModalTriggerTitle",
-          OperationForm { ShopApi.retireProduct }
+          OperationForm { ShopApi.retireProduct(id: id) }
         },
-        DestroyForm { ShopApi.destroyProduct }
+        DestroyForm { ShopApi.destroyProduct(id: id) }
       }
     }`;
 

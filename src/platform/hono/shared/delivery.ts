@@ -1,12 +1,12 @@
 // `platform/delivery.ts`: where the events of a `work` go, over the app's dispatcher.
 // The durable ones are written in the transaction that raised them; every event is
-// handed on in the frame of the tenant it was raised in.
+// handed on with its origin, and one for another tenant logs in a frame of its own.
 
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { authModule, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { lines } from "../../../util/code-builder.js";
-import type { WorkPlan } from "./ambient-work.js";
+import type { WorkPlan } from "./work-files.js";
 
 export function renderDelivery(plan: WorkPlan): string {
   return `${lines(
@@ -19,19 +19,6 @@ export function renderDelivery(plan: WorkPlan): string {
     "  dispatch(event: E, origin: unknown): Promise<void>;",
     "  recordDurable?(events: readonly E[], tx: unknown, origin: unknown): Promise<E[]>;",
     "}",
-    "",
-    ...(plan.signIn
-      ? [
-          "/** Run `body` in the frame of `origin`: the ambient one when it is in the same",
-          " *  tenant, so what a request causes stays in the request's log. */",
-          "function within<T>(origin: unknown, body: () => Promise<T>): Promise<T> {",
-          `  const raisedIn = origin as ${TT.EventOrigin} | null;`,
-          `  const here = ${T.currentEventOrigin}()?.tenant ?? null;`,
-          "  if (raisedIn === null || (raisedIn.tenant ?? null) === here) return body();",
-          `  return ${T.runAsEventOrigin}(raisedIn, body);`,
-          "}",
-        ]
-      : ["const within = <T>(_origin: unknown, body: () => Promise<T>): Promise<T> => body();"]),
     "",
     "export function deliveryOf<E extends { readonly type: string }>(events: Dispatcher<E>): Delivery {",
     "  return {",
@@ -51,11 +38,15 @@ export function renderDelivery(plan: WorkPlan): string {
     "      return rest;",
     "    },",
     "    // Logged in the frame that raised it, whichever tenant it is for.",
-    "    deliver({ event, origin, on }) {",
+    `    deliver({ event, origin, on${plan.signIn ? ", crosses" : ""} }) {`,
     `      if (on) ${renderHonoStoreLogCall("eventDispatched", "event_type: event.type, aggregate: on.aggregate, id: on.id", T.requestLog)}`,
-    "      return within(origin, () =>",
-    "        events.dispatch(event as E, origin),",
-    "      );",
+    ...(plan.signIn
+      ? [
+          "      const dispatched = () => events.dispatch(event as E, origin);",
+          "      // In one tenant, what a request causes stays in the request's log.",
+          `      return crosses ? ${T.runInOwnContext}((origin as ${TT.EventOrigin}).causedBy, dispatched) : dispatched();`,
+        ]
+      : ["      return events.dispatch(event as E, origin);"]),
     "    },",
     "    // The dispatcher decides itself which listener's failure to log.",
     "    failed(_raised, error) {",

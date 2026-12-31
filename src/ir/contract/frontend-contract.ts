@@ -27,7 +27,7 @@ import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { awaitedWriteOf } from "../plan/awaited-result.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import type { E2eOperation } from "../plan/e2e-calls.js";
-import { formWriteOf, takesPageId } from "../plan/form-write.js";
+import { formWriteOf } from "../plan/form-write.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
 import { linkOnlyRoutes } from "../plan/link-tenant.js";
 import { membershipRole } from "../plan/membership-role.js";
@@ -378,9 +378,8 @@ function markAwaitedWrites(
   }
 }
 
-/** The same for the write a form sends, with what the form does with its fields,
- *  and the page's `:id` given where the call leaves it to the page.  An
- *  operation the aggregate's module has a hook for is read off that module. */
+/** The same for the write a form sends, with what the form does with its fields.
+ *  An operation the aggregate's module has a hook for is read off that module. */
 function markFormWrites(sys: EnrichedSystemIR, hosts: readonly { readonly body?: ExprIR }[]): void {
   for (const { body } of hosts) {
     if (!body) continue;
@@ -389,10 +388,6 @@ function markFormWrites(sys: EnrichedSystemIR, hosts: readonly { readonly body?:
       if (!call || call.pageApiOp.kind === "operation") return;
       const form = formWriteOf(sys, call.pageApiOp);
       if (!form) return;
-      if (takesPageId(sys, call)) {
-        call.args = [{ kind: "id" }];
-        call.argNames = ["id"];
-      }
       markSent(
         sys,
         call.pageApiOp,

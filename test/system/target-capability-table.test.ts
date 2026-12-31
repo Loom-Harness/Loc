@@ -236,7 +236,7 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     ownedWitness(fw, {
       aggBody: `operation activate() { }`,
       pageExtra: `state { showModal: bool = false }`,
-      body: `Tabs { Tab { "Ops", Modal { open: showModal, title: "Activate", OperationForm { SalesApi.activateCustomer } } } }`,
+      body: `Tabs { Tab { "Ops", Modal { open: showModal, title: "Activate", OperationForm { SalesApi.activateCustomer(id: id) } } } }`,
     }),
   "decl:extern-component@ui": (fw) =>
     ownedWitness(fw, {

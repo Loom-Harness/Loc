@@ -8,7 +8,6 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { lowerFirst } from "../../../util/naming.js";
 import {
   camelId,
   listCallName,
@@ -24,7 +23,6 @@ import {
 } from "../../../util/walker-primitive-names.js";
 import { emitsRestDestroy } from "../../enrich/wire-projection.js";
 import { createRequestRecord } from "../../plan/create-request.js";
-import { formWriteOf, takesPageId } from "../../plan/form-write.js";
 import { internalActionOf } from "../../plan/internal-command.js";
 import type {
   ActionIR,
@@ -32,12 +30,10 @@ import type {
   ComponentIR,
   ExprIR,
   FindIR,
-  PageApiOpIR,
   PageIR,
   PayloadIR,
   StmtIR,
   StoreIR,
-  SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import { allHostBodies } from "../../util/bodies.js";
@@ -52,7 +48,12 @@ import {
   walkStmtExprsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { namedArg, VIEW_EFFECT_BUILTINS, walkerRenderedExprs } from "./ui-checks-shared.js";
+import {
+  isUnresolvedCall,
+  namedArg,
+  VIEW_EFFECT_BUILTINS,
+  walkerRenderedExprs,
+} from "./ui-checks-shared.js";
 
 // -------------------------------------------------------------------------
 // `loom.instance-effect-needs-route-id` (M-T6.17) — a page action whose body
@@ -317,22 +318,11 @@ export function checkSubPrimitivePlacement(
 //
 // Scope is the BY-NAME shape only (`of:` + `op:` named args).  The instance
 // spelling (`OperationForm { row.rename }`) carries its own record and is
-// fine.  A `component` has no route at all: `checkComponentRecordId` below.
+// fine.  A form that is given the page's `id` is `checkRouteIdRead`'s, below.
 // -------------------------------------------------------------------------
 
-/** The aggregate whose record the write `op` names. */
-const recordOf = (
-  sys: Pick<SystemIR, "subdomains" | "apis">,
-  op: PageApiOpIR,
-): string | undefined => op.aggregate || formWriteOf(sys, op)?.subjects[0]?.aggregate;
-
 /** Reject a by-name `OperationForm` on a route with no `:id` to target. */
-
-export function checkOpFormRouteId(
-  page: PageIR,
-  sys: Pick<SystemIR, "subdomains" | "apis">,
-  diags: LoomDiagnostic[],
-): void {
+export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void {
   if (pageRouteHasParam(page.route)) return;
   const flagged = new Set<string>();
   for (const root of walkerRenderedExprs(page)) {
@@ -345,15 +335,8 @@ export function checkOpFormRouteId(
       };
       const of = named("of");
       const op = named("op");
-      // `OperationForm { <Api>.<operation> }` names the operation the same way.
-      const operand = e.args.find((_, i) => !names[i]);
-      const apiOp =
-        operand?.kind === "call" && operand.callKind === "page-api-op" && takesPageId(sys, operand)
-          ? operand.pageApiOp
-          : undefined;
-      if (!apiOp && (of === undefined || op === undefined)) return;
-      const aggName = apiOp ? recordOf(sys, apiOp) : of?.kind === "ref" ? of.name : undefined;
-      const opName = apiOp ? apiOp.verb : op?.kind === "ref" ? op.name : undefined;
+      const aggName = of?.kind === "ref" ? of.name : undefined;
+      const opName = op?.kind === "ref" ? op.name : undefined;
       if (aggName === undefined || opName === undefined) return;
       const key = `${aggName}.${opName}`;
       if (flagged.has(key)) return;
@@ -374,53 +357,38 @@ export function checkOpFormRouteId(
   }
 }
 
-/** Reject a component body that reads the page's route `id`, itself or through a
- *  form that names an api write and no record: only a page binds that `id`, so
- *  the component does not compile.  A parameter named `id` supplies it. */
-export function checkComponentRecordId(
-  comp: ComponentIR,
-  sys: Pick<SystemIR, "subdomains" | "apis">,
+/** Reject a page or component that reads the route's `id` and has none: a component has no route, and a page binds only
+ *  the placeholders its route names.  A parameter named `id` supplies it. */
+export function checkRouteIdRead(
+  host: PageIR | ComponentIR,
+  where: string,
   diags: LoomDiagnostic[],
 ): void {
-  if (comp.params.some((p) => p.name === "id")) return;
-  const flagged = new Set<string>();
-  const flag = (what: string, agg?: string, instead?: string): void => {
-    if (flagged.has(what)) return;
-    flagged.add(what);
-    diags.push({
-      severity: "error",
-      code: "loom.op-form-needs-route-id",
-      message: diagMessage("loom.op-form-needs-route-id#component", {
-        name: comp.name,
-        what,
-        agg: agg ?? "<Aggregate>",
-        instead,
-      }),
-      source: `component '${comp.name}'`,
-      origin: comp.origin,
-    });
-  };
+  const page = "route" in host ? host : undefined;
+  if (page && (page.route ?? "/").split("/").includes(":id")) return;
+  if (host.params.some((p) => p.name === "id")) return;
+  let reads = false;
   const visit = (e: ExprIR): void => {
-    if (e.kind === "id") flag("id");
+    if (e.kind === "id") reads = true;
     if (e.kind === "action-ref") for (const a of e.callArgs ?? []) walkExprDeep(a, visit);
-    if (e.kind !== "call" || e.callKind !== "free") return;
-    if (e.name !== "OperationForm" && e.name !== "DestroyForm") return;
-    const operand = e.args.find((_, i) => !e.argNames?.[i]);
-    if (operand?.kind !== "call" || operand.callKind !== "page-api-op") return;
-    if (e.name === "OperationForm" ? !takesPageId(sys, operand) : !operand.pageApiOp.bare) return;
-    const { apiName, verb } = operand.pageApiOp;
-    const aggregate = recordOf(sys, operand.pageApiOp) ?? "";
-    const record = comp.params.find((p) => p.type.kind === "entity" && p.type.name === aggregate);
-    flag(
-      `${e.name} { ${apiName}.${operand.name} }`,
-      aggregate,
-      e.name === "OperationForm" ? `${record?.name ?? lowerFirst(aggregate)}.${verb}` : undefined,
-    );
   };
-  allHostBodies(comp, (b) => {
+  allHostBodies(host, (b) => {
     if (b.form === "expr") walkExprDeep(b.expr, visit);
     else if (b.form === "stmts")
       for (const s of b.stmts) walkStmtDeep(s, (x) => walkStmtExprsDeep(x, visit));
+  });
+  if (!reads) return;
+  diags.push({
+    severity: "error",
+    code: "loom.op-form-needs-route-id",
+    message: page
+      ? diagMessage("loom.op-form-needs-route-id#page", {
+          name: page.name,
+          route: page.route ?? "/",
+        })
+      : diagMessage("loom.op-form-needs-route-id#component", { name: host.name }),
+    source: where,
+    origin: host.origin,
   });
 }
 
@@ -493,8 +461,8 @@ export function checkDestroyFormOf(
       const names = e.argNames ?? [];
       let of: ExprIR | undefined;
       for (let i = 0; i < e.args.length; i++) if (names[i] === "of") of = e.args[i];
-      // `DestroyForm { SalesApi.destroyOrdr }` is `loom.api-call-unknown-operation`'s.
-      if (of === undefined && e.args[0]?.kind === "member") return;
+      // `DestroyForm { SalesApi.destroyOrdr(id: id) }` is `loom.api-call-unknown-operation`'s.
+      if (of === undefined && (e.args[0]?.kind === "member" || isUnresolvedCall(e.args[0]))) return;
       if (of === undefined || of.kind !== "ref") {
         const shape = destroyFormOfShape(of);
         push(`shape:${shape}`, {
@@ -1194,7 +1162,7 @@ function formSpelling(
   if (e.name === "DestroyForm" && agg && names.aggNames.has(agg)) {
     return {
       spelling: `DestroyForm { of: ${agg} }`,
-      form: `DestroyForm { SalesApi.${camelId(opDestroy(agg))} }`,
+      form: `DestroyForm { SalesApi.${camelId(opDestroy(agg))}(id: id) }`,
     };
   }
   if (e.name === "OperationForm") {
@@ -1202,7 +1170,7 @@ function formSpelling(
     if (agg && op) {
       return {
         spelling: `OperationForm { of: ${agg}, op: ${op} }`,
-        form: `OperationForm { SalesApi.${operationCall(agg, op, names)} }`,
+        form: `OperationForm { SalesApi.${operationCall(agg, op, names)}(id: id) }`,
       };
     }
   }

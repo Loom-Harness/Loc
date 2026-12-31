@@ -24,16 +24,22 @@ system OrderingSystem {
   subdomain Ordering {
     context Ordering has handlers {
 
-      aggregate Order is optimisticallyConcurrent, has crud {
+      // Only the operations change the numbers, so an order writes its own create
+      // and operations instead of `has crud`.
+      aggregate Order is optimisticallyConcurrent {
         reference: string check referenceIsRequired: reference.trim().length > 0
-        quantity: int check quantityCannotBeNegative: quantity >= 0
-        unitPrice: int check unitPriceCannotBeNegative: unitPrice >= 0
-        discount: int check discountCannotBeNegative: discount >= 0
+        protected quantity: int = 0 check quantityCannotBeNegative: quantity >= 0
+        protected unitPrice: int = 0 check unitPriceCannotBeNegative: unitPrice >= 0
+        protected discount: int = 0 check discountCannotBeNegative: discount >= 0
 
         // Two operations write `total`, so a capture yields two
         // distinct rule snapshots — one per write-site.
-        total: int provenanced
+        protected total: int provenanced = 0
 
+        create(reference: string) { }
+
+        // The price is a parameter on purpose: a salesperson agrees it with the
+        // customer, so no catalog holds it.  The same goes for the discount.
         operation reprice(qty: int, price: int) {
           precondition newQuantityMustBePositive: qty > 0
           precondition newPriceCannotBeNegative: price >= 0

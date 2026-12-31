@@ -171,7 +171,7 @@ system ReactCompileUi {
         Text { t.n, testid: "more-count" },
         Button { "Add", onClick: add, testid: "more-add" },
         Action { t.more, testid: "more-action" },
-        Modal { trigger: Button { "Ask" }, OperationForm { SalesApi.moreTask } }
+        Modal { trigger: Button { "Ask" }, OperationForm { SalesApi.moreTask(id: id) } }
       } }
     }
     page Search {
@@ -204,7 +204,7 @@ system ReactCompileUi {
     }
     // A component's forms act on the record whose `id` it is given.
     component TaskTools(id: Task id) {
-      body: Stack { OperationForm { SalesApi.attachTask }, DestroyForm { SalesApi.destroyTask } }
+      body: Stack { OperationForm { SalesApi.attachTask(id: id) }, DestroyForm { SalesApi.destroyTask(id: id) } }
     }
     page Tools(id: Task id) { route: "/tools/:id"  body: QueryView { of: SalesApi.getTaskById(id: id), single: true, data: t => TaskTools { id: t.id } } }
     component Total(price: money, count: int) {

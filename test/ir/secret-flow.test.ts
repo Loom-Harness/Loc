@@ -37,7 +37,7 @@ const model = (context: string, members = "", beside = "") => `system S {
   adapter TestGate for Work.Gate
   deployable d { platform: node contexts: [Work] resources: [state] adapters: [TestGate] serves: WorkApi port: 4000 auth: required }
 }
-language L { term Acct { plural: Accts } term Note { plural: Notes } term Pin { plural: Pins } term Slip { plural: Slips } term Pact { plural: Pacts } }
+language L { term Acct { plural: Accts } term Note { plural: Notes } term Pin { plural: Pins } term Slip { plural: Slips } term Pact { plural: Pacts } term Link { plural: Links } term Chain { plural: Chains } term Leaf { plural: Leaves } term Tag { plural: Tags } }
 ${beside}`;
 
 async function diagnostics(context: string, members?: string, beside?: string) {
@@ -177,6 +177,49 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
     expect(hits.map((d) => d.code)).toEqual(["loom.mask-flow"]);
     expect(hits[0]!.message).toContain("`secret`");
     expect(new Set(await codes(accepted))).toEqual(new Set(["loom.mask-exposed"]));
+  });
+
+  const LINK = `aggregate Link has crud { owner: Acct id  backup: Acct id? }
+    aggregate Chain has crud { link: Link id }
+    abstract aggregate Base { title: string  secret mark: string }
+    aggregate Leaf extends Base has crud { size: int }
+    aggregate Tag has crud { leaf: Leaf id  base: Base id }`;
+  const MEMBERS = `function read(): string = hash
+      secret next: Acct id?`;
+  const OWNER = "from Link as l  join Acct as a on l.owner";
+  it.each([
+    ["a field", "string", OWNER, "a.hash"],
+    [
+      "one behind an optional key",
+      "string?",
+      "from Link as l  join Acct as a on l.backup",
+      "a.hash",
+    ],
+    ["a comparison", "bool", OWNER, 'a.hash == "x"'],
+    ["a choice", "string", OWNER, 'a.hash == "x" ? "y" : "n"'],
+    ["a `function`", "string", OWNER, "a.read()"],
+    ["the inside of a value object", "string", OWNER, "a.key.raw"],
+    ["a part's field", "int", OWNER, 'a.pins.where(p => p.code == "x").count'],
+    [
+      "a second join",
+      "string",
+      "from Chain as c  join Link as l on c.link  join Acct as a on l.owner",
+      "a.hash",
+    ],
+    ["a subtype", "string", "from Tag as t  join Leaf as a on t.leaf", "a.mark"],
+    ["an abstract base", "string", "from Tag as t  join Base as a on t.base", "a.mark"],
+    ["a key that is one", "string?", `${OWNER}  join Acct as n on a.next`, "n.name"],
+  ])("a projection's column that reads %s off a joined row", async (_, type, rows, value) => {
+    const reads = (v: string) => `${LINK}  projection R { h: ${type}  ${rows}  select h = ${v} }`;
+    const hits = await diagnostics(reads(value), MEMBERS);
+    expect(new Set(hits.map((d) => d.code))).toEqual(new Set(["loom.mask-flow"]));
+    expect(hits[0]!.message).toContain("projection 'R' reads the `secret`");
+  });
+
+  it("a joined column written `exposed(…)` is accepted, and one that reads none needs nothing", async () => {
+    const column = (v: string) => `${LINK}  projection R { h: string  ${OWNER}  select h = ${v} }`;
+    expect(await codes(column("exposed(a.hash)"))).toEqual(["loom.mask-exposed"]);
+    expect(await codes(column("a.name"))).toEqual([]);
   });
 
   it("an event, a workflow's state and a projection's column keep one only as `secret`", async () => {

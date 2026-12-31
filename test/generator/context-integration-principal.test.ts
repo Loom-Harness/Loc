@@ -50,27 +50,24 @@ const get = (files: Map<string, string>, suffix: string): string => {
 };
 
 describe("context integration tests bind a principal", () => {
-  it("node: runAsUser over the test principal; actAsUser at an `as` line", async () => {
+  // String tier, the claims a test is run for: `gated.ddd` and `blocks.ddd` of
+  // `scripts/context-integration-e2e.sh` run what follows from them.
+  it("node: a test names its user, and an `as` line goes on as another", async () => {
     const files = await generateSystemFiles(src("node"));
     const t = get(files, "test/c.integration.test.ts");
+    const claims = (org: string, role: string) =>
+      `{ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("${org}"), roles: ["${role}"] }`;
     expect(t).toContain(
-      `import {\n  actAsUser,\n  runAsUser,\n} from "../platform/auth/middleware";`,
+      `isolated(${claims("00000000-0000-0000-0000-000000000001", "roles")}, async () => {`,
     );
     expect(t).toContain(
-      `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-0000-0000-000000000001"), roles: ["roles"] }, async () => {`,
+      `isolated(${claims("00000000-0000-4000-8000-0000000000a1", "agent")}, async () => {`,
     );
     expect(t).toContain(
-      `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000a1"), roles: ["agent"] }, async () => {`,
-    );
-    expect(t).toContain(
-      `await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-000000000107"), roles: ["roles"] });`,
+      `actOn(actingAs(work, ${claims("00000000-0000-4000-8000-000000000107", "roles")}));`,
     );
     // The read asserted null is still a nullable read.
     expect(t).toContain(`const r = (await repos.note.findById(n.id))!;`);
-    // The seam the test binds through is the one the middleware builds from.
-    const mw = get(files, "auth/middleware.ts");
-    expect(mw).toContain("export async function runAsUser<T>(claims: UserClaims");
-    expect(mw).toContain("export async function actAsUser(claims: UserClaims)");
   });
 
   it("without auth no principal is bound (the test is unchanged)", async () => {
@@ -90,7 +87,7 @@ system P {
   deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000 }
 }`);
     const t = get(files, "test/c.integration.test.ts");
-    expect(t).not.toContain("runAsUser");
+    expect(t).not.toContain("actingAs");
     expect(t).toContain(`it("a note reads back", () =>\n    isolated(async () => {`);
   });
 });

@@ -34,15 +34,19 @@ subdomain Sales {
     }
 
     // The aggregate tree: a SalesOrder owns its SalesOrderLine parts.
-    aggregate SalesOrder is optimisticallyConcurrent, has crud {
+    // An order has a lifecycle, so it writes its own create and operations
+    // instead of `has crud`.
+    aggregate SalesOrder is optimisticallyConcurrent {
       reference: string
       customerId: Customer id
-      status: SalesOrderStatus = Draft
+      protected status: SalesOrderStatus = Draft
       priority: Priority = Normal
       stamped placedAt: datetime
       stamp onCreate { placedAt := now() }
       shipTo: Address
       contains lines: SalesOrderLine[]
+
+      create(reference: string, customerId: Customer id, priority: Priority, shipTo: Address) { }
 
       derived lineCount: int = lines.count
       derived subtotal: money = lines.sum(l => l.lineTotal)
@@ -53,6 +57,8 @@ subdomain Sales {
 
       function isMutable(): bool = status == Draft
 
+      // The unit price is a parameter on purpose: a salesperson agrees it with the
+      // customer, and the catalog holds what a product costs us, not what it sells for.
       operation addLine(productRef: string, description: string, unitPrice: Money, qty: int) {
         precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
         precondition quantityMustBePositive: qty > 0
@@ -96,7 +102,6 @@ subdomain Sales {
         let order = SalesOrder.create(
           reference: "SO-TEST-1",
           customerId: "00000000-0000-0000-0000-000000000001",
-          status: Draft,
           priority: Normal,
           shipTo: { line1: "1 Test St", city: "Testville", region: "TS", postalCode: "00001", country: US }
         )
@@ -110,7 +115,6 @@ subdomain Sales {
         let order = SalesOrder.create(
           reference: "SO-TEST-2",
           customerId: "00000000-0000-0000-0000-000000000001",
-          status: Draft,
           priority: Normal,
           shipTo: { line1: "1 Test St", city: "Testville", region: "TS", postalCode: "00001", country: US }
         )
@@ -120,13 +124,17 @@ subdomain Sales {
       }
     }
 
-    aggregate Quote is optimisticallyConcurrent, has crud {
+    // A quote has a lifecycle, so it writes its own create and operations
+    // instead of `has crud`.
+    aggregate Quote is optimisticallyConcurrent {
       reference: string
       customerId: Customer id
-      status: QuoteStatus = Draft
+      protected status: QuoteStatus = Draft
       amount: Money
       probability: Percentage
       validUntil: datetime
+
+      create(reference: string, customerId: Customer id, amount: Money, probability: Percentage, validUntil: datetime) { }
       invariant referenceIsRequired: reference.length > 0
       derived display: string = reference
 
@@ -138,6 +146,7 @@ subdomain Sales {
         precondition quoteMustBeSent: status == Sent
         status := Accepted
       }
+      operation expire() when status == Sent { status := Expired }
     }
 
     // ── Criterion — named, reusable predicates (Specification Pattern).
@@ -156,9 +165,9 @@ subdomain Sales {
     criterion SalesOrdersByCustomer(customerId: Customer id) of SalesOrder = this.customerId == customerId
     criterion QuotesByCustomer(customerId: Customer id) of Quote = this.customerId == customerId
 
-    command StartOrder { reference: string  customerId: Customer id  status: SalesOrderStatus  shipTo: Address }
+    command StartOrder { reference: string  customerId: Customer id  shipTo: Address }
     commandHandler StartOrderHandler(cmd: StartOrder): SalesOrder id {
-      let o = SalesOrder.create(reference: cmd.reference, customerId: cmd.customerId, status: cmd.status, shipTo: cmd.shipTo)
+      let o = SalesOrder.create(reference: cmd.reference, customerId: cmd.customerId, shipTo: cmd.shipTo)
       return o.id
     }
     command AddOrderLine { id: SalesOrder id  productRef: string  description: string  unitPrice: Money  qty: int }
@@ -172,7 +181,8 @@ subdomain Sales {
       o.confirm()
     }
 
-    // ── Transactional workflow: create + confirm an order atomically.
+    // ── Transactional workflow: create + confirm an order atomically, at the
+    // price the salesperson agreed (see `addLine`).
     // If `confirm`'s precondition throws, the whole creation rolls back.
     workflow placeOrder transactional: default {
       create(
@@ -184,7 +194,7 @@ subdomain Sales {
         shipTo: Address
       ) {
         precondition quantityMustBePositive: qty > 0
-        let order: SalesOrder id = send StartOrder { reference: reference, customerId: customerId, status: Draft, shipTo: shipTo }
+        let order: SalesOrder id = send StartOrder { reference: reference, customerId: customerId, shipTo: shipTo }
         send AddOrderLine { id: order, productRef: productRef, description: "Ordered item", unitPrice: unitPrice, qty: qty }
         send ConfirmOrder { id: order }
       }
