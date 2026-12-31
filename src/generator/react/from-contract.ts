@@ -147,7 +147,7 @@ import {
 } from "./org-switch.js";
 import { PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX } from "./page-per-path.js";
 import { keptStores, renderOwnStores, withPageUser } from "./page-user.js";
-import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
+import { deriveExtraRoutesFromUi, emitPagesForUi, mountsInShellSlot } from "./pages-emitter.js";
 import { publicPagesAuthGateTsx } from "./public-pages.js";
 import { oneHopRef, R, tSlot } from "./react-symbols.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
@@ -445,6 +445,7 @@ function reactProject(
     spellPath: kebabFile,
     rowLink: "href",
     fillsOptional: livePack,
+    ownRoutes: true,
   });
   for (const [path, content] of pageObjects) out.set(path, content);
 
@@ -789,101 +790,39 @@ function reactProject(
     ),
   ];
 
-  // App.tsx's per-aggregate / -workflow route block emits
-  // imports for scaffold-derived page files (`./pages/<plural>/list`,
-  // etc.).  Those files exist only when the ui declared `scaffold:`
-  // covering the target — explicit-page-only uis (no scaffold) would
-  // otherwise produce dangling imports and duplicate identifiers
-  // alongside the explicit-page extraRoutes.  Filter the lists down to
-  // the targets that the ui actually scaffolded.
-  const kindOf = (p: (typeof ui.pages)[number]) => classifyPage(p, pageCtx);
-  const scaffoldedAggregates = aggregates.filter((agg) =>
-    ui.pages.some((p) => {
-      const k = kindOf(p);
-      return k.kind === "aggregate-list" && k.aggregateName === agg.name;
-    }),
-  );
-  const scaffoldedWorkflows = workflows.filter((wf) =>
-    ui.pages.some((p) => {
-      const k = kindOf(p);
-      return k.kind === "workflow-form" && k.workflowName === wf.name;
-    }),
-  );
-  // Observable workflows (workflow-instance-visibility.md) — those whose
-  // scaffold produced read-only instance pages.  A superset of the form set in
-  // one direction (an event-triggered-only saga has instance pages but no
-  // form), so it's derived independently.
-  const observableWorkflows = workflows.filter((wf) =>
-    ui.pages.some((p) => {
-      const k = kindOf(p);
-      return k.kind === "workflow-instances-list" && k.workflowName === wf.name;
-    }),
-  );
-
-  // Whether the scaffold expander synthesised a `Home` page (only
-  // happens when the ui declared at least one scaffold).
-  const hasScaffoldHome = ui.pages.some((p) => kindOf(p).kind === "home");
-  // Same for the `WorkflowsIndex` singleton index page:
-  // it is only synthesised by the scaffold macro, so an explicit-page
-  // ui with a workflow page but no scaffold has none.  The App shell
-  // must then skip the `/workflows` index import+route or
-  // it dangles against a missing `./pages/workflows/index` module (TS2307) —
-  // the per-workflow pages still mount.
-  const hasWorkflowsIndex = ui.pages.some((p) => kindOf(p).kind === "workflows-index");
-
   // The ui's own custom pages are MERGED into the default Aggregates / Workflows
-  // grouping.  `sidebarOverride` is `undefined` only when nothing is
-  // derivable; the AppShell preparer then falls back to its own default shape.
-  const sidebarOverride = deriveSidebarFromUi(
-    ui,
-    pageCtx,
-    authUi,
-    defaultNavSections(
-      scaffoldedAggregates,
-      scaffoldedWorkflows,
-      ui.pages,
+  // grouping.
+  const visitors = reach?.frames.has("") ?? false;
+  const sidebar =
+    deriveSidebarFromUi(
+      ui,
+      pageCtx,
       authUi,
-      reach?.frames.has("") ?? false,
-    ),
-    { nameLabelKeys: true, visitors: reach?.frames.has("") ?? false },
-  );
+      defaultNavSections(aggregates, workflows, ui.pages, pageCtx, authUi, visitors),
+      { nameLabelKeys: true, visitors },
+    ) ?? [];
 
-  const hasNew = (aggregate: string): boolean =>
-    ui.pages.some((p) => {
-      const k = kindOf(p);
-      return k.kind === "aggregate-new" && k.aggregateName === aggregate;
-    });
   out.set(
     "src/App.tsx",
     renderAppShell(
-      scaffoldedAggregates.map((a) => ({ name: a.name, hasNew: hasNew(a.name) })),
-      scaffoldedWorkflows,
+      aggregates,
+      workflows,
       host.system,
-      sidebarOverride,
+      sidebar,
       extraRoutes,
       pack,
-      hasScaffoldHome,
       outOfShellRoutes,
       namedLayouts,
       layoutImports,
-      observableWorkflows,
       hasRealtimeHandlers,
-      hasWorkflowsIndex,
       authUi,
       i18nEnabled,
-      // Where each conventional page ACTUALLY landed.  The shell's
-      // per-aggregate / -workflow loops must NOT rebuild
-      // `./pages/<plural>/list` by convention: that diverges from
-      // `page.emitPath` the moment the author re-declares a scaffold page
-      // inside an `area { … }`, and the shell then imports the scaffolded
-      // module while the author's page becomes a silently unreachable file.
-      buildPageModuleIndex(ui, pageCtx),
-      // The ui's pages, so a DEFAULT sidebar entry inherits the `requires`
-      // gate of the page it links to (M-T3.15-C3): a scaffolded List page
-      // clones the `find all … requires` gate that guards the very read it
-      // makes, so an ungated default entry advertised a route the backend
-      // refuses.
-      ui.pages,
+      // The conventional pages the shell mounts, each with the module it was
+      // emitted at (`page.emitPath`): the shell imports no page by convention.
+      buildPageModuleIndex(
+        { ...ui, pages: ui.pages.filter((p) => mountsInShellSlot(ui, p, pageCtx)) },
+        pageCtx,
+      ),
       localeSwitchable,
       uiFrame && {
         jsx: uiFrame.jsx,

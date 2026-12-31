@@ -107,6 +107,7 @@ import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from 
 import type {
   MacroDefinition,
   MacroFacts,
+  MacroTarget,
   OriginToken,
   ParamSpec,
   ParamType,
@@ -129,6 +130,7 @@ import {
 import { binaryExpr, stringLit } from "./api/ui-factories.js";
 import { expandPageMacros } from "./page-macros.js";
 import { builtinCapabilities } from "./prelude.js";
+import { registerReexpansion } from "./reexpand.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
@@ -268,6 +270,7 @@ export function asBefore<T>(call: MacroCall, body: () => T): T {
 }
 
 export function registerMacroExpander(shared: LangiumSharedServices): void {
+  registerReexpansion(shared);
   // Ensure stdlib is registered before the first document is built.
   shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, async (docs) => {
     const late: (() => void)[] = [];
@@ -278,6 +281,8 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
       // in the dictionary of the document's own project.
       if (!root || _expandedRoots.has(root)) continue;
       _expandedRoots.add(root);
+      // What the document's former AST reported, where no validation drained it.
+      _diagnosticsByDoc.delete(doc);
       expanded.push({ root, doc });
       const finish = inLanguageOf(projectLanguage(root), () => expandModel(root, doc, shared));
       late.push(() => inLanguageOf(projectLanguage(root), finish));
@@ -523,7 +528,7 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
           : undefined;
     if (!kind) continue;
     for (const call of headerCalls(hostHeader(node))) {
-      if (isLateCall(call)) expandOneCall(call, node as never, kind, doc, inv, buildRef);
+      if (isLateCall(call, kind)) expandOneCall(call, node as never, kind, doc, inv, buildRef);
     }
     // A recovered AST (the document has a syntax error) can lack a member's
     // type, so no contract is derived from it; the syntax error is reported.
@@ -591,10 +596,12 @@ function entriesBinding(
   });
 }
 
-/** True iff the call names a registered `late` macro (see
- * `MacroDefinition.late`) — deferred to the expander's second sweep. */
-function isLateCall(call: MacroCall): boolean {
-  return !!call.name && lookupMacro(call.name)?.late === true;
+/** True iff the call names a `late` macro of its host's kind (see
+ * `MacroDefinition.late`) — deferred to the expander's second sweep.  One of another
+ * kind stays in the first sweep, which refuses it: the second visits no aggregate. */
+function isLateCall(call: MacroCall, hostKind: MacroTarget): boolean {
+  const macro = call.name ? lookupMacro(call.name, hostKind) : undefined;
+  return macro?.late === true && macro.target === hostKind;
 }
 
 /** An event's header takes `is` items only, each naming a declared capability.
@@ -651,7 +658,7 @@ function expandHost(
   const counter = (c: MacroCall) =>
     kind === "aggregate" && c === lastCapability && c.name === OPTIMISTIC_CONCURRENCY;
   for (const { call } of inSourceOrder) {
-    if (isLateCall(call) || counter(call)) continue;
+    if (isLateCall(call, kind) || counter(call)) continue;
     expandOneCall(call, host, kind, doc, inv, buildRef);
   }
   // A `tenancy using` entry binding this aggregate applies its binding's macro

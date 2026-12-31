@@ -61,6 +61,22 @@ describe("Action operation parameters (F1)", () => {
     );
     expect(errs).toEqual([]);
   });
+
+  it("rejects a write on a record parameter that may hold none, also inside a null check", async () => {
+    const code = "loom.page-record-optional";
+    const system = actionSys("operation confirm() { }  operation rename(n: string) { }");
+    const withBody = (type: string, body: string): string =>
+      system
+        .replace("order: Order)", `order: ${type})`)
+        .replace("Toolbar { Action { order.confirm } }", body);
+    const guarded = 'Stack { order != null ? Stack { Action { order.confirm } } : Text { "-" } }';
+    for (const body of [guarded, "Toolbar { OperationForm { order.rename } }"]) {
+      const errs = await errorsWithCode(withBody("Order?", body), code);
+      expect(errs, body).toHaveLength(1);
+      expect(errs[0]).toContain("order: Order`");
+      expect(await errorsWithCode(withBody("Order", body), code), body).toEqual([]);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

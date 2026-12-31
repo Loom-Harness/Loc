@@ -76,7 +76,16 @@ describe("macro expansion is idempotent across LSP rebuilds", () => {
     };
     const ast = (rel: string): object | undefined =>
       doc(rel)?.parseResult.value as object | undefined;
-    return { write, remove, shape, ast };
+    /** Every member the document's own ui reads, as one text. */
+    const text = (rel: string): string => {
+      const root = doc(rel)?.parseResult.value as Model;
+      return [...AstUtils.streamAllContents(root)]
+        .flatMap((n) => (n.$type === "MemberSuffix" ? [(n as { member?: string }).member] : []))
+        .join(" ");
+    };
+    const errors = (rel: string): string[] =>
+      (doc(rel)?.diagnostics ?? []).filter((d) => d.severity === 1).map((d) => d.message);
+    return { write, remove, shape, ast, text, errors };
   }
 
   const SALES = `subdomain Sales {
@@ -121,19 +130,41 @@ ui Web has pages(of: [SalesApi]) { }
       await write("sales.ddd", `${SALES}\n// touch ${i}\n`);
     }
 
-    // Record WHICH rebuild shape this Langium version produces, so the test
-    // stays honest about what it proved. Measured on Langium 4: the host's AST
-    // object is REPLACED (a re-parse), which is why #22's doubling does not
-    // reproduce today. Should a future Langium reuse the AST here, this
-    // assertion becomes the live guard rather than a forward one — and the
-    // message below says which regime it failed in.
-    const reused = ast("main.ddd") === beforeAst;
+    // Compared by identity here: a matcher would walk both trees to print them.
+    expect(ast("main.ddd") === beforeAst, "the host kept the AST of its first expansion").toBe(
+      false,
+    );
     expect(
       shape("main.ddd"),
-      `the macro host's expansion changed when only a SIBLING file was edited ` +
-        `(host AST ${reused ? "REUSED — the #22 regime" : "re-parsed"}): the ` +
-        "expander re-ran over members it had already spliced (M-T5.16 (c))",
+      "the macro host's expansion changed when only a SIBLING file was edited",
     ).toEqual(first);
+  });
+
+  it("the pages follow a field added in, and a file taken out of, the files they read", async () => {
+    const { write, remove, text, errors } = harness();
+    // `orders.ddd` is imported by the api's file, not by the ui's own.
+    await write("orders.ddd", SALES.slice(0, SALES.indexOf("api ")));
+    await write("api.ddd", `import "./orders.ddd"\napi SalesApi has routes(of: Sales)`);
+    await write(
+      "main.ddd",
+      `import "./api.ddd"\nsystem S { }\nui Web has pages(of: [SalesApi]) { }`,
+    );
+    expect(text("main.ddd")).toContain("qty");
+    expect(text("main.ddd")).not.toContain("priority");
+
+    const more = SALES.slice(0, SALES.indexOf("api ")).replace(
+      "qty: int",
+      "qty: int  priority: int",
+    );
+    await write("orders.ddd", more);
+    expect(text("main.ddd")).toContain("priority");
+    expect(errors("main.ddd")).toEqual([]);
+
+    await remove("orders.ddd");
+    expect(text("main.ddd")).not.toContain("priority");
+    await write("orders.ddd", more);
+    expect(text("main.ddd")).toContain("priority");
+    expect(errors("main.ddd")).toEqual([]);
   });
 
   it("removing and restoring the sibling leaves one expansion, not two", async () => {

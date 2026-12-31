@@ -141,6 +141,25 @@ export async function plainPageProbe(browser, origin) {
   await page.locator('button[type="submit"]').click();
   await page.locator("[data-sonner-toast]").getByText("Done", { exact: true }).waitFor({ timeout: 10_000 }).catch(() => why.push("a finished workflow form does not say 'Done'"));
 
+  // --- Pages ----------------------------------------------------------------
+  const crate = await page.request.post(`${origin}/api/crates`, {
+    data: { title: "Box", sealed: true, tags: ["red", "tall"], marks: [7, 9] },
+  });
+  holds(crate.status() === 201, `a crate is not created: ${crate.status()}`);
+  const { id } = await crate.json();
+  await page.goto(`${origin}/`);
+  await page.getByTestId("nav-crates").click();
+  await page.getByText("stock-body").waitFor({ timeout: 10_000 }).catch(() => why.push("the menu does not open the author's List page"));
+  holds(new URL(page.url()).pathname === "/stock", `the author's List page stands at ${page.url()}`);
+  await page.goto(`${origin}/crates`);
+  await page.getByText("404").or(page.getByText("not found", { exact: false })).first().waitFor({ timeout: 10_000 }).catch(() => why.push("a route no page declares answers"));
+  await page.goto(`${origin}/stock/${id}/open`);
+  await page.getByTestId("seal").waitFor({ timeout: 10_000 }).catch(() => why.push("the author's Detail page is not at its route"));
+  holds((await page.getByTestId("seal").innerText()) === "is sealed", "a card does not show the element its conditional chose");
+  holds((await page.getByTestId("crates-detail-tags").innerText()).includes("red, tall"), "a provenanced string list does not show its values");
+  const marks = await page.getByTestId("crates-detail-marks").locator("tbody tr").allInnerTexts();
+  holds(marks.join() === "7,9", `a provenanced number list shows ${JSON.stringify(marks)}`);
+
   if (process.env.LOOM_PROBE_SHOTS) {
     for (const [name, size] of Object.entries({ desk: DESK, phone: PHONE })) {
       await page.setViewportSize(size);

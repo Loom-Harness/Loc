@@ -11,9 +11,10 @@
 // ---------------------------------------------------------------------------
 
 import type { AggregateIR, PageIR } from "../../../../ir/types/loom-ir.js";
-import { humanize, kebabFile, plural, snake } from "../../../../util/naming.js";
+import { classifyPage, type PageNameCtx, pageSlotKey } from "../../../../ir/util/page-kind.js";
+import { humanize, plural, snake } from "../../../../util/naming.js";
 import { routeSegmentFor } from "../../../../util/storage-names.js";
-import { requiresJsField } from "../../../_frontend/menu-emitter.js";
+import { isNavigable, requiresJsField } from "../../../_frontend/menu-emitter.js";
 import { jsxNavLabels, withNavLabelTokens } from "../../../_frontend/nav-labels.js";
 import {
   jsxChromeAttr as shellChromeAttr,
@@ -52,76 +53,63 @@ export interface ExtraPageRoute {
  *  and the two sidebar paths cannot disagree about link visibility. */
 /** An aggregate the app shell routes: its name, and whether the ui has its
  *  `New` page. */
-export interface AppShellAggregate {
-  name: string;
-  hasNew: boolean;
-}
-
+/** The sidebar's links to the generated pages: each aggregate's List page, then the
+ *  workflows' index and forms, each at the route the page declares. */
 export function defaultNavSections(
   aggregates: readonly Pick<AggregateIR, "name">[],
   workflows: readonly { readonly name: string }[],
-  uiPages: readonly PageIR[] = [],
+  uiPages: readonly PageIR[],
+  nameCtx: PageNameCtx,
   authUi = false,
   visitors = false,
 ): NavSectionVM[] {
-  /** The `requiresJs` a default nav entry inherits from the page it links to.
-   *  Same derivation `navEntryForLink` uses for menu-declared links. */
-  const gateForRoute = (route: string): string | undefined => {
-    const page = uiPages.find((p) => p.route === route);
-    return page ? requiresJsField(page, authUi, visitors).requiresJs : undefined;
-  };
-  const sections: NavSectionVM[] = [];
-  sections.push({
-    label: "Aggregates",
-    entries: aggregates.map((a) => {
-      const slug = routeSegmentFor(a.name);
-      const requiresJs = gateForRoute(`/${slug}`);
-      const entry: NavEntryVM = {
-        to: `/${slug}`,
-        label: humanize(plural(a.name)),
-        testId: `nav-${slug}`,
-        activeArgs: JSON.stringify(`/${slug}`),
-        ...(requiresJs ? { requiresJs } : {}),
-      };
-      return entry;
-    }),
-  });
-  if (workflows.length > 0) {
-    const entries: NavEntryVM[] = [];
-    // Index link first, exact-match so /workflows/<slug> children
-    // don't shadow the parent.
-    const indexGate = gateForRoute("/workflows");
-    entries.push({
-      to: "/workflows",
-      label: "All workflows",
-      testId: "nav-workflows",
-      activeArgs: `"/workflows", { exact: true }`,
-      ...(indexGate ? { requiresJs: indexGate } : {}),
-    });
-    for (const wf of workflows) {
-      const slug = snake(wf.name);
-      const wfGate = gateForRoute(`/workflows/${slug}`);
-      entries.push({
-        to: `/workflows/${slug}`,
-        label: humanize(wf.name),
-        testId: `nav-workflow-${slug}`,
-        activeArgs: JSON.stringify(`/workflows/${slug}`),
-        ...(wfGate ? { requiresJs: wfGate } : {}),
-      });
-    }
-    sections.push({ label: "Workflows", entries });
+  const bySlot = new Map<string, PageIR>();
+  for (const page of uiPages) {
+    const slot = pageSlotKey(classifyPage(page, nameCtx));
+    if (slot !== undefined && !bySlot.has(slot) && isNavigable(page)) bySlot.set(slot, page);
   }
-  return sections;
+  /** The link to the page filling `slot`, or none where no page a menu can open
+   *  does.  It inherits the page's gate. */
+  const link = (slot: string, label: string, testId: string, exact = false): NavEntryVM[] => {
+    const page = bySlot.get(slot);
+    if (!page?.route) return [];
+    const { requiresJs } = requiresJsField(page, authUi, visitors);
+    return [
+      {
+        to: page.route,
+        label,
+        testId,
+        activeArgs: `${JSON.stringify(page.route)}${exact ? ", { exact: true }" : ""}`,
+        ...(requiresJs ? { requiresJs } : {}),
+      },
+    ];
+  };
+  return [
+    {
+      label: "Aggregates",
+      entries: aggregates.flatMap(({ name }) =>
+        link(`agg:${name}:list`, humanize(plural(name)), `nav-${routeSegmentFor(name)}`),
+      ),
+    },
+    {
+      label: "Workflows",
+      entries: [
+        // Exact-match, so a `/workflows/<slug>` child does not light its parent.
+        ...link("workflows-index", "All workflows", "nav-workflows", true),
+        ...workflows.flatMap(({ name }) =>
+          link(`wf:${name}:form`, humanize(name), `nav-workflow-${snake(name)}`),
+        ),
+      ],
+    },
+  ].filter((section) => section.entries.length > 0);
 }
 
 export function prepareAppShellVM(
-  aggregates: readonly AppShellAggregate[],
+  aggregates: readonly { readonly name: string }[],
   workflows: readonly { readonly name: string }[],
   systemName: string,
-  /** The caller derives `navSections` (via `deriveSidebarFromUi`) and passes
-   *  them here.  When undefined the default hardcoded grouping (Aggregates /
-   *  Workflows) is used. */
-  sidebarOverride?: NavSectionVM[],
+  /** The sidebar's sections (`deriveSidebarFromUi`). */
+  sidebar: NavSectionVM[],
   /** Explicit pages with non-conventional names emit
    *  at `src/pages/<name-snake>.tsx`.  The caller hands their
    *  import + route shape so App.tsx can import & route them
@@ -129,11 +117,6 @@ export function prepareAppShellVM(
    *  Routes are appended after the per-aggregate / -workflow
    *  block so React Router matches conventional first. */
   extraRoutes?: ExtraPageRoute[],
-  /** Whether the ui's scaffold expander produced a synthesised
-   *  `Home` page.  When false the import is skipped to avoid a
-   *  dangling reference (explicit-page-only uis emit no Home file).
-   *  Default true is the safe assumption for callers without a ui. */
-  hasScaffoldHome: boolean = true,
   /** Pages under `frame: none` — mounted OUTSIDE the
    *  AppShell chrome as sibling routes to the layout-route.
    *  Imports go into the shared `imports` channel so each component
@@ -160,19 +143,6 @@ export function prepareAppShellVM(
   /** Extra imports the frame JSX needs; the preparer appends them to the shared
    *  `imports` list. */
   layoutImports?: ReadonlyArray<{ specifier: string; from: string }>,
-  /** Observable workflows (workflow-instance-visibility.md) — those whose
-   *  scaffold synthesised read-only instance pages.  Each gets a list route
-   *  (`/workflows/<slug>/instances`) + a detail route
-   *  (`/workflows/<slug>/instances/:id`).  Distinct from `workflows` (the
-   *  form set): an event-triggered-only saga appears here but not there. */
-  observableWorkflows: readonly { readonly name: string }[] = [],
-  /** Whether a scaffold-synthesised `WorkflowsIndex` page (origin
-   *  `workflows-index`) exists.  When false — an explicit workflow page
-   *  with no scaffold — the `/workflows` index import+route is skipped to
-   *  avoid a dangling `./pages/workflows/index` reference; the per-workflow
-   *  pages still mount.  Mirrors `hasScaffoldHome`.  Default true is the
-   *  safe assumption for callers without a ui. */
-  hasWorkflowsIndex: boolean = true,
   /** Whether the deployable is `auth: ui` — the verified session user is
    *  available client-side.  Surfaced verbatim on the VM as `authUi` so the
    *  App-shell template can bind `currentUser = useSession().user` and wrap
@@ -188,22 +158,11 @@ export function prepareAppShellVM(
    *  when false every chrome token is the raw source string — byte-identical to
    *  the pre-i18n shell (M-T1.11, pack-chrome). */
   i18nEnabled: boolean = false,
-  /** Conventional-slot → module specifier, built from the ui's ACTUAL pages
-   *  (`buildPageModuleIndex`).  The per-aggregate / per-workflow loops below
-   *  reconstructed their imports by convention (`./pages/<plural>/list`) while
-   *  the page emitter wrote each file at `page.emitPath` — so a scaffold page
-   *  the author re-declared inside an `area { … }` landed at
-   *  `src/pages/sales/orders/list.tsx` and this shell went on importing the
-   *  scaffolded module: the author's page became a dead file, silently, with
-   *  no tsc error.  Consulting the index first makes the router import what
-   *  was actually emitted; the conventional string stays as the fallback for
-   *  callers with no ui. */
+  /** Conventional slot (`pageSlotKey`) → module specifier of the page the shell
+   *  mounts there.  A slot without an entry has no page, or one that is mounted
+   *  elsewhere at the route it declares, so the shell neither imports nor routes
+   *  it. */
   pageModules: ReadonlyMap<string, string> = new Map(),
-  /** The ui's ACTUAL pages, so a DEFAULT (non-menu-derived) sidebar entry can
-   *  pick up the `requires` gate of the page it links to.  Resolved by route,
-   *  which is what the entry carries.  Empty for callers with no ui — every
-   *  entry then stays ungated, byte-identical. */
-  uiPages: readonly PageIR[] = [],
   /** Two or more locales ship (the source plus a translated catalog): the header
    *  carries the `LocaleSwitcher`, and the root component subscribes to the
    *  locale store so every `t()` / formatter call beneath it re-renders on a
@@ -212,13 +171,7 @@ export function prepareAppShellVM(
   /** Pages mounted inside an area's `subframe:` layout routes: the route tree is
    *  pre-rendered (`subframeRoutesJsx`), the shell only imports their modules. */
   subframedRoutes: readonly ExtraPageRoute[] = [],
-  /** A public page renders in the generated shell, so nobody may be signed in. */
-  shellVisitors = false,
 ): AppShellVM {
-  /** Where the page filling `slot` actually landed, else the conventional
-   *  path. */
-  const moduleFor = (slot: string, conventional: string): string =>
-    pageModules.get(slot) ?? kebabFile(conventional);
   const imports: ImportVM[] = [];
   /** Routed page components.  Each becomes a `React.lazy(() => import(...))`
    *  binding rather than a static import, so the bundler splits every page
@@ -237,70 +190,34 @@ export function prepareAppShellVM(
     imports.push({ specifier: "{ LocaleSwitcher, useLocale }", from: "./lib/locale-switcher" });
   }
 
-  // Home page — generator-synthesised landing, mounted at "/".
-  // Skipped when an explicit `page` already claims route "/" (the
-  // user's page wins; no synthesised Home file is emitted either,
-  // so referencing one here would dangle), OR when the ui declared
-  // no scaffold so the scaffold expander never synthesised Home.
-  const userHasRootRoute = extraRoutes?.some((r) => r.route === "/") ?? false;
-  if (!userHasRootRoute && hasScaffoldHome) {
-    lazyPage("Home", moduleFor("home", "./pages/home"));
-    routes.push({ path: "/", elementJsx: `<${pageRef("Home")} />` });
+  const mount = (slot: string, component: string, path: string): void => {
+    const module = pageModules.get(slot);
+    if (module === undefined) return;
+    lazyPage(component, module);
+    routes.push({ path, elementJsx: `<${pageRef(component)} />` });
+  };
+
+  // An author's page at "/" wins over the generated Home.
+  if (!extraRoutes?.some((r) => r.route === "/")) mount("home", "Home", "/");
+
+  for (const { name } of aggregates) {
+    const slug = routeSegmentFor(name);
+    const cap = upperFirst(name);
+    mount(`agg:${name}:list`, `${cap}List`, `/${slug}`);
+    mount(`agg:${name}:new`, `${cap}New`, `/${slug}/new`);
+    mount(`agg:${name}:detail`, `${cap}Detail`, `/${slug}/:id`);
   }
 
-  // Per-aggregate pages.
-  for (const agg of aggregates) {
-    const slug = routeSegmentFor(agg.name);
-    const cap = upperFirst(agg.name);
-    // A ui has no `New` page for an aggregate no api creates, nor for one whose
-    // create the author's own command replaces (its form opens from the list).
-    const { hasNew } = agg;
-    lazyPage(`${cap}List`, moduleFor(`agg:${agg.name}:list`, `./pages/${slug}/list`));
-    if (hasNew) lazyPage(`${cap}New`, moduleFor(`agg:${agg.name}:new`, `./pages/${slug}/new`));
-    lazyPage(`${cap}Detail`, moduleFor(`agg:${agg.name}:detail`, `./pages/${slug}/detail`));
-    routes.push({ path: `/${slug}`, elementJsx: `<${pageRef(`${cap}List`)} />` });
-    if (hasNew) routes.push({ path: `/${slug}/new`, elementJsx: `<${pageRef(`${cap}New`)} />` });
-    routes.push({ path: `/${slug}/:id`, elementJsx: `<${pageRef(`${cap}Detail`)} />` });
-  }
+  mount("workflows-index", "WorkflowsIndex", "/workflows");
+  for (const { name } of workflows)
+    mount(`wf:${name}:form`, `${upperFirst(name)}WorkflowPage`, `/workflows/${snake(name)}`);
 
-  // Per-workflow pages — index (only when the scaffold synthesised one)
-  // + per-workflow form.
-  if (workflows.length > 0) {
-    if (hasWorkflowsIndex) {
-      lazyPage("WorkflowsIndex", moduleFor("workflows-index", "./pages/workflows/index"));
-      routes.push({ path: "/workflows", elementJsx: `<${pageRef("WorkflowsIndex")} />` });
-    }
-    for (const wf of workflows) {
-      const slug = snake(wf.name);
-      const cap = `${upperFirst(wf.name)}WorkflowPage`;
-      lazyPage(cap, moduleFor(`wf:${wf.name}:form`, `./pages/workflows/${slug}`));
-      routes.push({ path: `/workflows/${slug}`, elementJsx: `<${pageRef(cap)} />` });
-    }
-  }
-
-  // Per-observable-workflow instance pages (workflow-instance-visibility.md):
-  // read-only list + detail over a saga's correlation-state rows.  Default
-  // imports (local name = component) keep the page-name → module mapping; an
-  // event-triggered-only saga is routed here even with no form page above.
-  for (const wf of observableWorkflows) {
-    const slug = snake(wf.name);
-    const cap = upperFirst(wf.name);
-    lazyPage(
-      `${cap}InstancesList`,
-      moduleFor(`wf:${wf.name}:instances`, `./pages/workflows/${slug}/instances`),
-    );
-    lazyPage(
-      `${cap}InstanceDetail`,
-      moduleFor(`wf:${wf.name}:instance-detail`, `./pages/workflows/${slug}/instance_detail`),
-    );
-    routes.push({
-      path: `/workflows/${slug}/instances`,
-      elementJsx: `<${pageRef(`${cap}InstancesList`)} />`,
-    });
-    routes.push({
-      path: `/workflows/${slug}/instances/:id`,
-      elementJsx: `<${pageRef(`${cap}InstanceDetail`)} />`,
-    });
+  // Read-only list and detail over a saga's correlation-state rows; one that only
+  // events start has them without a form page above.
+  for (const { name } of workflows) {
+    const base = `/workflows/${snake(name)}/instances`;
+    mount(`wf:${name}:instances`, `${upperFirst(name)}InstancesList`, base);
+    mount(`wf:${name}:instance-detail`, `${upperFirst(name)}InstanceDetail`, `${base}/:id`);
   }
 
   // Explicit pages with non-conventional names.
@@ -331,10 +248,6 @@ export function prepareAppShellVM(
       elementJsx: `<${pageRef(extra.componentName)} />`,
     });
   }
-
-  // Sidebar nav sections.  Each construct kind contributes at most
-  // one section, omitted entirely when its entry list is empty.
-  const navSections = defaultNavSections(aggregates, workflows, uiPages, authUi, shellVisitors);
 
   // Flatten the pre-walked area-frame VMs into the AppShellVM channel + extend
   // the import list.  Routes inside an area frame are routed via
@@ -380,7 +293,7 @@ export function prepareAppShellVM(
   // and for the DEFAULT aggregate/workflow sidebar, whose labels the emitter
   // derives and no translator ever sees — the token is the Handlebars-escaped
   // raw string, i.e. byte-identical to the `{{label}}` it replaces (A13b).
-  const finalNavSections = sidebarOverride ?? navSections;
+  const finalNavSections = sidebar;
   const navSectionsVM = withNavLabelTokens(
     finalNavSections,
     i18nEnabled ? jsxNavLabels(R.t) : undefined,

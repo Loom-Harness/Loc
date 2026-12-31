@@ -443,6 +443,15 @@ export const messages = {
     `Page '${p.name}' reads \`id\`, and its route "${p.route}" has no \`:id\`.  Give the route one ` +
     `(\`page ${p.name}(id: <Aggregate> id) { route: "/…/:id" … }\`), or name a record the page has ` +
     `read (\`row.id\`).`,
+  "loom.page-record-optional": (p: {
+    primitive: unknown;
+    name: unknown;
+    operation: unknown;
+    type: unknown;
+  }) =>
+    `\`${p.primitive} { ${p.name}.${p.operation} }\` needs a record, and '${p.name}: ${p.type}?' may ` +
+    `hold none. Declare the parameter as \`${p.name}: ${p.type}\`, and ask for null where the ` +
+    `component is used: \`x != null ? <Component> { ${p.name}: x } : …\`.`,
   "loom.op-form-needs-route-id": (p: {
     name: unknown;
     route: unknown;

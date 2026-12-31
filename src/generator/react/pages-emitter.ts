@@ -31,10 +31,11 @@ import {
   subframesOfPage,
 } from "../../ir/plan/page-frame.js";
 import type { VisitorReach } from "../../ir/plan/public-pages.js";
-import type { ComponentIR, ParamIR, UiFunctionIR, UiIR } from "../../ir/types/loom-ir.js";
+import type { ComponentIR, PageIR, ParamIR, UiFunctionIR, UiIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
   classifyPage,
+  conventionalRoute,
   type PageNameCtx,
   pageConstructId,
   pageEmitName,
@@ -147,7 +148,18 @@ export function hostKey(host: SubframedRoutes["host"]): string {
   return host.kind === "areaFrame" ? `area:${host.key}` : host.kind;
 }
 
-/** Collect the AppShell `extraRoutes` for non-conventional explicit pages,
+/** Whether the App shell's per-aggregate / per-workflow loop mounts `page`: it fills
+ *  a conventional slot at that slot's route, inside the shell itself.  Any other page
+ *  is mounted by `deriveExtraRoutesFromUi`, at the route and in the frame it declares. */
+export function mountsInShellSlot(ui: UiIR, page: PageIR, nameCtx: PageNameCtx): boolean {
+  const route = conventionalRoute(classifyPage(page, nameCtx));
+  if (route === undefined || page.route !== route) return false;
+  const frame = frameOfPage(ui, page);
+  if (frame && (frame.area.length > 0 || frameForm(frame) === "none")) return false;
+  return subframesOfPage(ui, page).length === 0;
+}
+
+/** Collect the AppShell `extraRoutes` for the pages no conventional slot mounts,
  *  partitioned by the frame that wraps them.  Channels:
  *    - `inShell`: no nearer frame — mounted inside the AppShell layout-route
  *      alongside conventional scaffold routes.
@@ -183,7 +195,7 @@ export function deriveExtraRoutesFromUi(
   for (const c of ui.components) userComponents.set(c.name, c.params);
   for (const page of ui.pages) {
     if (!page.route) continue;
-    if (classifyPage(page, nameCtx).kind !== "custom") continue;
+    if (mountsInShellSlot(ui, page, nameCtx)) continue;
     if (page.body) {
       const route: import("./templating/preparers/app-shell.js").ExtraPageRoute = {
         // Both halves come from the page's emit identity, NOT from `page.name`.

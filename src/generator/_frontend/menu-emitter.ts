@@ -132,7 +132,7 @@ const UNSECTIONED_LABEL = "Pages";
 
 /** Whether a page can carry a sidebar link at all: it must have a
  *  parameterless route to navigate to. */
-function isNavigable(p: PageIR): boolean {
+export function isNavigable(p: PageIR): boolean {
   const route = p.route;
   return !!route && !route.includes(":");
 }

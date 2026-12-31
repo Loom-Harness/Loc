@@ -12,6 +12,11 @@
 //
 // Words: a generated form names what its button does, and says of a picker with
 // nothing chosen that it is required.
+//
+// Pages: a page of the author's named as a generated one (`List` in `area Crates`)
+// stands at the route it declares, and the app imports no page the ui has not.  A
+// conditional first in a `Card` is its content, not its title.  A `provenanced` list
+// shows its values.  The tables live in the database's `public` schema.
 // React with the `shadcn` pack only: a frozen target keeps what it rendered.
 system PlainPageUi {
   subdomain Catalog {
@@ -19,6 +24,12 @@ system PlainPageUi {
       aggregate Item has crud {
         title: string
         derived display: string = title
+      }
+      aggregate Crate has crud {
+        title: string
+        sealed: bool
+        tags: string[] provenanced
+        marks: int[] provenanced
       }
       workflow HoldItem {
         create(item: Item id, guest: string) {
@@ -29,7 +40,7 @@ system PlainPageUi {
   }
   api ShopApi has routes(of: Catalog)
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, schema: "public" }
 
   ui Web {
     page Cards {
@@ -61,6 +72,23 @@ system PlainPageUi {
         },
         Toolbar { Heading { "Title side", level: 2, testid: "split-1" }, Button { "New", onClick: go, testid: "split-2" }, testid: "split" },
         Button { "Alone", onClick: go, testid: "stack-button" }
+      }
+    }
+    // The roles and the area of the generated pages, at routes of their own.
+    area Crates {
+      page List { route: "/stock" title: "Stock" body: Text { "stock-body" } }
+      page Detail(id: Crate id) {
+        route: "/stock/:id/open"
+        title: "Crate"
+        body: QueryView {
+          of: ShopApi.getCrateById(id: id),
+          single: true,
+          data: crate => Stack {
+            Card { crate.sealed ? Stack { Text { "is sealed" } } : Text { "is open" }, testid: "seal" },
+            Card { Stack { fields(of: Crate, from: crate) } },
+            cards(of: Crate, from: crate)
+          }
+        }
       }
     }
     page Hold {
@@ -124,4 +152,5 @@ system PlainPageUi {
 
 language Domain {
   term Item { plural: Items }
+  term Crate { plural: Crates }
 }

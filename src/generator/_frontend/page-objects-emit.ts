@@ -17,7 +17,7 @@
 import { createdIdOf } from "../../ir/plan/created-id.js";
 import type { ComponentIR, PageApiOpIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import { authoredOperandOf } from "../../ir/util/api-forms.js";
-import { classifyPage, type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";
+import { classifyPage, type PageKind, type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
@@ -31,7 +31,7 @@ import {
   field,
 } from "./aggregate-model.js";
 import { pageFileBase } from "./page-identity.js";
-import { buildPageObjectModule, type SelectStyle } from "./page-objects-builder.js";
+import { buildPageObjectModule, type PageObjectRoutes, type SelectStyle } from "./page-objects-builder.js";
 import { buildWalkerPageObject } from "./walker-page-objects.js";
 import {
   buildWorkflowPageObject,
@@ -79,6 +79,9 @@ export interface PageObjectEmitOptions {
   rowLink?: "test-id" | "href";
   /** See `buildPageObjectModule`. */
   fillsOptional?: boolean;
+  /** The host's router mounts a page named as a generated one at the route it
+   *  declares.  React does; a frozen host's stays at the generated route. */
+  ownRoutes?: boolean;
 }
 
 /** `agg` with the create its New page sends, when that is the author's command
@@ -104,6 +107,21 @@ function withAuthoredCreate(
     restCreate: true,
     authoredCreate: `${upperFirst(form.operationId)}Request`,
     createFields: ctx.walkerModel.requestFields(home, sent.form.record).map(field),
+  };
+}
+
+/** The routes the ui's List / New / Detail pages of `aggregate` declare. */
+function routesOf(aggregate: string, ui: UiIR, pageNames: PageNameCtx): PageObjectRoutes {
+  const routeOf = (kind: PageKind["kind"]): string | undefined =>
+    ui.pages.find((p) => {
+      const k = classifyPage(p, pageNames);
+      return k.kind === kind && "aggregateName" in k && k.aggregateName === aggregate;
+    })?.route;
+  const detail = routeOf("aggregate-detail");
+  return {
+    list: routeOf("aggregate-list"),
+    new: routeOf("aggregate-new"),
+    detail: detail?.includes(":id") ? detail : undefined,
   };
 }
 
@@ -143,6 +161,7 @@ export function emitPageObjectsForUi(
             selectStyle,
             options.rowLink,
             options.fillsOptional,
+            options.ownRoutes ? routesOf(model.name, ui, pageCtx) : undefined,
           ),
         );
         break;

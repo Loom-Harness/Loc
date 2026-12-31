@@ -20,6 +20,14 @@ import { unwrapOpt } from "./form-helpers.js";
 // returns `OrderResponse["status"]`.
 // ---------------------------------------------------------------------------
 
+/** Where an aggregate's generated-by-name pages stand. */
+export interface PageObjectRoutes {
+  readonly list?: string;
+  readonly new?: string;
+  /** A route with an `:id`. */
+  readonly detail?: string;
+}
+
 export function buildPageObjectModule(
   agg: FrontendAggregate,
   /** Project-relative root of the generated api modules, as seen
@@ -33,8 +41,14 @@ export function buildPageObjectModule(
   /** `create` also fills the optional fields the test gives.  A frozen target's
    *  page object fills the required ones. */
   fillsOptional = false,
+  /** The routes the ui's own List / New / Detail pages declare; a page left out
+   *  stands at the generated route. */
+  routes: PageObjectRoutes = {},
 ): string {
   const slug = routeSegmentFor(agg.name);
+  const detailRoute = routes.detail ?? `/${slug}/:id`;
+  /** The Detail page's path for the id the emitted expression `id` holds. */
+  const detailPath = (id: string): string => detailRoute.replace(":id", `\${${id}}`);
   const aggCap = upperFirst(agg.name);
   // The New page (and its list "New" button + create() navigation) exists
   // only when the aggregate exposes a REST create surface — the SAME
@@ -66,7 +80,7 @@ export function buildPageObjectModule(
   // List page
   // ---------------------------------------------------------------------
   lines.push(`export class ${aggCap}ListPage {`);
-  lines.push(`  static readonly url = "/${slug}";`);
+  lines.push(`  static readonly url = ${JSON.stringify(routes.list ?? `/${slug}`)};`);
   // Explicit field declaration + constructor assignment, not a
   // parameter property — see emit/value-objects.ts's renderValueObject.
   lines.push(`  readonly page: Page;`);
@@ -94,10 +108,10 @@ export function buildPageObjectModule(
   lines.push(`  async open(id: string): Promise<${aggCap}DetailPage> {`);
   lines.push(
     rowLink === "href"
-      ? `    await this.row(id).locator(\`a[href$="/${slug}/\${id}"]\`).first().click();`
+      ? `    await this.row(id).locator(\`a[href$="${detailPath("id")}"]\`).first().click();`
       : `    await this.page.getByTestId(\`${slug}-row-\${id}-link\`).click();`,
   );
-  lines.push(`    await this.page.waitForURL(new RegExp(\`/${slug}/\${id}$\`));`);
+  lines.push(`    await this.page.waitForURL(new RegExp(\`${detailPath("id")}$\`));`);
   lines.push(`    return new ${aggCap}DetailPage(this.page, id);`);
   lines.push(`  }`);
   lines.push("");
@@ -112,7 +126,7 @@ export function buildPageObjectModule(
   // ---------------------------------------------------------------------
   if (restCreate) {
     lines.push(`export class ${aggCap}NewPage {`);
-    lines.push(`  static readonly url = "/${slug}/new";`);
+    lines.push(`  static readonly url = ${JSON.stringify(routes.new ?? `/${slug}/new`)};`);
     // Explicit field declaration + constructor assignment, not a
     // parameter property — see emit/value-objects.ts's renderValueObject.
     lines.push(`  readonly page: Page;`);
@@ -171,7 +185,7 @@ export function buildPageObjectModule(
   lines.push(`  }`);
   lines.push("");
   lines.push(`  async goto(): Promise<this> {`);
-  lines.push(`    await this.page.goto(\`/${slug}/\${this.id}\`);`);
+  lines.push(`    await this.page.goto(\`${detailPath("this.id")}\`);`);
   lines.push(`    await this.page.getByTestId("${slug}-detail").waitFor();`);
   lines.push(`    return this;`);
   lines.push(`  }`);

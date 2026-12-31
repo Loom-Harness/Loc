@@ -78,6 +78,19 @@ async function unfold(
   return applyEdits(source, edits);
 }
 
+/** A system that generates, whose one context holds `members`. */
+const generatable = (members: string): string => `system Shop {
+  subdomain Core { context Sales has handlers {${members}
+  } }
+  capability replaceable { replacedBy: Self id? }
+  api CoreApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Sales], resources: [salesState], serves: CoreApi, port: 3000 }
+}
+language Domain { term Order { plural: Orders } }
+`;
+
 describe("unfold code action", () => {
   // NOTE: `softDeletable` is a capability, which unfolds (or refuses to) as
   // `Unfold capability '<name>'`; `softDelete` (the operations) is a macro and
@@ -302,6 +315,23 @@ language Domain { term Order { plural: Orders } }
     expect(unfolded.match(/filter not this\.archived/g)).toHaveLength(2);
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
+  });
+
+  it("names in the written create a settable field a later capability adds", async () => {
+    const source = generatable(`
+      aggregate Order has crud is replaceable { subject: string }`);
+    const unfolded = await unfold(source, "crud");
+    expect(unfolded).toMatch(/create\(subject: string, replacedBy: Order id\?\)/);
+    // `update` never took the field, and does not once it is written out.
+    expect(unfolded).toMatch(/operation update\(subject: string\)/);
+    const createRequest = async (text: string): Promise<unknown> => {
+      const files = await generateSystemFiles(text);
+      const contract = JSON.parse(files.get("contracts/api.openapi.json")!);
+      return contract.components.schemas.CreateOrderRequest;
+    };
+    const before = await createRequest(source);
+    expect(Object.keys((before as { properties: object }).properties)).toContain("replacedBy");
+    expect(await createRequest(unfolded)).toEqual(before);
   });
 
   it("refuses a capability that an `ignoring` clause names (the tag would be lost)", async () => {

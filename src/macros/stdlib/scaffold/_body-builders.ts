@@ -1123,37 +1123,18 @@ function shownEntries(
     }
     const vo = valueObjectTarget(f.type);
     if (vo) {
-      for (const leaf of valueObjectRows(() => memberAccess(record(), name), humanize(name), vo))
-        row(name, leaf.value);
+      const [first, ...rest] = valueObjectRows(fieldRead(f, record), humanize(name), vo);
+      if (first)
+        row(
+          name,
+          reshown(first.value, (v) => withLineage(f, v, record, slug)),
+        );
+      for (const leaf of rest) row(name, leaf.value);
       continue;
     }
     const kind = kindForType(f.type, true)!; // non-array, VO handled above ⇒ always a cell
-    // A `provenanced` field ships as the `Provenanced<T>` wire carrier
-    // (M-T6.12), so the FIGURE is `<record>.<field>.value` — reading
-    // `<record>.<field>` would render the whole `{ value, lineage }` object.
-    // The cell's own type is still the carried one, so the typed formatting
-    // (money / datetime / …) applies to the value, as before.
-    const cellAccess = f.provenanced
-      ? () => memberAccess(memberAccess(record(), name), PROVENANCE_VALUE_FIELD)
-      : () => memberAccess(record(), name);
-    const cell = typedCell(cellAccess, kind);
-    // A `provenanced` field pairs its value with a "?" disclosure over the
-    // value's lineage: `Group(value, ProvenanceInfo)` so the figure and its
-    // "why" sit side by side.  ProvenanceInfo reads the carrier's `lineage`
-    // half off the same field — every frontend carries it now that the lineage
-    // is part of `wireShape` rather than a per-frontend opt-in append.
-    const valueCell = f.provenanced
-      ? callExpr("Group", [
-          { value: cell },
-          {
-            value: callExpr("ProvenanceInfo", [
-              { name: "of", value: record() },
-              { name: "field", value: stringLit(name) },
-              { name: "testid", value: stringLit(`${slug}-detail-${name}-prov`) },
-            ]),
-          },
-        ])
-      : cell;
+    const cell = typedCell(fieldRead(f, record), kind);
+    const valueCell = withLineage(f, cell, record, slug);
     row(
       name,
       callExpr("KeyValueRow", [
@@ -1207,7 +1188,7 @@ function collectionDetail(
   absent: boolean,
 ): { row?: Expression; card?: Expression } | undefined {
   const name = String(f.name);
-  const items = (): Expression => memberAccess(record(), name);
+  const items = fieldRead(f, record);
   const element = { ...f.type, array: false } as TypeRef;
   const vo = valueObjectTarget(element);
   const kind = vo ? null : kindForType(element, false);
@@ -1217,7 +1198,7 @@ function collectionDetail(
     return {
       row: callExpr("KeyValueRow", [
         { value: labelOf(aggName, name) },
-        { value: joinedText(items, !!f.type.optional) },
+        { value: withLineage(f, joinedText(items, !!f.type.optional), record, slug) },
         { name: "testid", value: stringLit(`${slug}-detail-${name}`) },
       ]),
     };
@@ -1232,18 +1213,57 @@ function collectionDetail(
   ]);
   return {
     card: callExpr("Card", [
-      { value: callExpr("Stack", [{ value: heading }, { value: table }]) },
+      {
+        value: callExpr("Stack", [
+          { value: withLineage(f, heading, record, slug) },
+          { value: table },
+        ]),
+      },
       { name: "testid", value: stringLit(`${slug}-detail-${snake(name)}`) },
     ]),
   };
 }
 
+/** `shown`, and beside it, for a `provenanced` field, the "?" disclosure over the
+ *  lineage its wire carrier holds. */
+function withLineage(
+  f: Property,
+  shown: Expression,
+  record: () => Expression,
+  slug: string,
+): Expression {
+  if (!f.provenanced) return shown;
+  const name = String(f.name);
+  return callExpr("Group", [
+    { value: shown },
+    {
+      value: callExpr("ProvenanceInfo", [
+        { name: "of", value: record() },
+        { name: "field", value: stringLit(name) },
+        { name: "testid", value: stringLit(`${slug}-detail-${name}-prov`) },
+      ]),
+    },
+  ]);
+}
+
 /** The line `row` of a record that may be absent. */
 function guardedLine(row: Expression, record: () => Expression): Expression {
+  return reshown(row, (value) => present(record, true, value));
+}
+
+/** The `KeyValueRow` `row` with its value shown as `show` makes it. */
+function reshown(row: Expression, show: (value: Expression) => Expression): Expression {
   const value = (row as BuilderCall).entries.filter((e) => e.name === undefined)[1]!;
-  value.value = present(record, true, value.value);
+  value.value = show(value.value);
   _setContainer(value.value, value, "value");
   return row;
+}
+
+/** Reads `f`'s value off the `holder` record.  A `provenanced` field's wire is the
+ *  carrier `{ value, lineage }`, so its value is one member further. */
+function fieldRead(f: Property, holder: () => Expression): () => Expression {
+  const member = (): Expression => memberAccess(holder(), String(f.name));
+  return f.provenanced ? () => memberAccess(member(), PROVENANCE_VALUE_FIELD) : member;
 }
 
 /** `shown`, or "—" where the optional value `read` names is absent. */
@@ -1394,13 +1414,13 @@ function partColumns(part: EntityPart, around: readonly EntityPart[] = []): Part
       out.push({
         field: name,
         label: labelOf(part.name, name),
-        cell: (row) => listCell(() => memberAccess(row(), name), p.type),
+        cell: (row) => listCell(fieldRead(p, row), p.type),
       });
       continue;
     }
     const vo = valueObjectTarget(p.type);
     if (vo) {
-      for (const col of valueObjectColumns((row) => memberAccess(row(), name), humanize(name), vo))
+      for (const col of valueObjectColumns((row) => fieldRead(p, row)(), humanize(name), vo))
         out.push({ ...col, field: name });
       continue;
     }

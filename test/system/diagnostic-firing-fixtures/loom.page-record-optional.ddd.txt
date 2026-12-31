@@ -1,0 +1,14 @@
+version 0
+system Shop {
+  subdomain Core { context Ordering has handlers { aggregate Task has crud(updateOnly: true), softDelete { title: string  create(title: string) { title := title } } } }
+  api CoreApi has routes(of: Core)
+  ui Web has pages(of: [CoreApi]) {
+    component Bar(t: Task?) { body: Stack { t != null ? Stack { Action { t.softDelete } } : Text { "-" } } }
+    page T(id: Task id) { route: "/t/:id" body: QueryView { of: CoreApi.getTaskById(id: id), single: true, data: d => Bar { t: d } } }
+  }
+  storage primary { type: postgres }
+  resource workState { for: Ordering, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Ordering], resources: [workState], serves: CoreApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: Web { CoreApi: api }, port: 3001, design: shadcn }
+}
+language Domain { term Task { plural: Tasks } }
