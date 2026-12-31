@@ -1,7 +1,8 @@
 // Two backends whose contexts each have a durable channel, so each owns the
 // built-in `DeadLetter`, read by one React frontend of the first backend.  A
 // frontend reads its `targets:` backend only, so its dead-letter client
-// declares every request, query and hook once.
+// declares every request, query and hook once.  A page reads the letters, because a
+// React app ships only the clients its pages use.
 system SharedBuiltinNames {
   subdomain Warehousing {
     context Stock has handlers {
@@ -31,6 +32,10 @@ system SharedBuiltinNames {
     page Home {
       route: "/"
       body: QueryView { of: SalesApi.listCarts(), data: rows => Text { "carts" } }
+    }
+    page Letters {
+      route: "/letters"
+      body: QueryView { of: SalesApi.listOrderingDeadLetters(), data: rows => Text { "letters" } }
     }
   }
 
