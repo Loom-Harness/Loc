@@ -8,7 +8,14 @@ import { polymorphicReadGates, polymorphicReadOperations } from "../../src/ir/pl
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 
-const source = (platform: string, api = "has routes(of: Core)", layout = ""): string => `
+const source = (
+  platform: string,
+  {
+    api = "has routes(of: Core)",
+    layout = "",
+    rest = "",
+  }: { api?: string; layout?: string; rest?: string } = {},
+): string => `
 system R {
   roles { clerk }
   user { id: string  role: string }
@@ -26,6 +33,7 @@ system R {
   storage pg { type: postgres }
   resource st { for: Crm, kind: state, use: pg${layout} }
   deployable d { platform: ${platform}, contexts: [Crm], resources: [st], serves: A, port: 3000, auth: required }
+  ${rest}
 }
 `;
 
@@ -49,24 +57,26 @@ describe("the reads of a base in the middle of a shared table", () => {
     ]);
   });
 
-  it("is refused on a frozen backend that routes it, and only there", async () => {
-    expect(await refusals(source("node"))).toEqual([]);
-    for (const platform of ["dotnet", "java", "python"]) {
-      const found = await refusals(source(platform));
-      expect(found, platform).toHaveLength(1);
-      expect(found[0]).toContain("'Crm.Company'");
-      expect(
-        await refusals(source(platform, `{ route GET "/firm" send Crm.ListFirm }`)),
-        platform,
-      ).toEqual([]);
-      expect(
-        await refusals(source(platform, `{ route GET "/company" send Crm.ListCompany }`)),
-        platform,
-      ).toHaveLength(1);
-      // Each concrete has its own table, and the frozen backends read the base from them.
-      expect(
-        await refusals(source(platform, undefined, ", inheritanceUsing: { Party: ownTable }")),
-      ).toEqual([]);
+  it("is refused on a frozen backend where something asks for it", async () => {
+    const test = (call: string): string => `test e2e "t" against d { let x = A.${call} }`;
+    const written = (record: string): string =>
+      `{ route GET "/${record.slice(4).toLowerCase()}" send Crm.${record} }`;
+    for (const asks of [
+      { api: written("ListCompany") },
+      { rest: test("listCompany()") },
+      { rest: test('getCompanyById(id: "00000000-0000-4000-8000-000000000001")') },
+    ]) {
+      expect(await refusals(source("node", asks))).toEqual([]);
+      for (const platform of ["dotnet", "java", "python"])
+        expect(await refusals(source(platform, asks)), platform).toHaveLength(1);
     }
+    for (const fine of [
+      {},
+      { api: written("ListFirm") },
+      { rest: test("listParty()") },
+      // Each concrete has its own table, and the frozen backends read the base from them.
+      { rest: test("listCompany()"), layout: ", inheritanceUsing: { Party: ownTable }" },
+    ])
+      expect(await refusals(source("java", fine))).toEqual([]);
   });
 });

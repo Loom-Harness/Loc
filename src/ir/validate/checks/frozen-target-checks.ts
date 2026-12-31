@@ -42,7 +42,7 @@ import { isChangeAudited } from "../../plan/change-audit.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
-import { derivedSurfaceOf } from "../../plan/derived-surface.js";
+import { e2eCallsIn } from "../../plan/e2e-calls.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
@@ -86,7 +86,7 @@ import {
   referencePath,
   scopedReferences,
 } from "../../plan/ref-scope.js";
-import { routedPolymorphicRead } from "../../plan/repo-polymorphic.js";
+import { polymorphicReadOperations } from "../../plan/repo-polymorphic.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -1378,6 +1378,47 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "read:middleBase@api": {
+    label: "a read of a base in the middle of a `sharedTable` hierarchy",
+    // A frozen target derives the routes `routes(of:)` writes and derives none for such a
+    // base, so what asks for one is refused: a written route, a test's call, a page's.
+    backend: (ctx, sys, d) => {
+      const served = sys.apis.filter((api) => d.serves.includes(api.name));
+      const reads = new Set(
+        ctx.aggregates
+          .filter((a) => isMiddleTphBase(a, ctx.aggregates))
+          .flatMap((a) => polymorphicReadOperations(a, ctx).map((op) => op.callName ?? op.id)),
+      );
+      if (reads.size === 0) return [];
+      const asks = (c: { api: string; operation: string }): boolean =>
+        served.some((api) => api.name === c.api) && reads.has(c.operation);
+      return [
+        ...served.flatMap((api) =>
+          api.routes
+            .filter((r) => routeContext(r) === ctx.name && middleBaseReadBy(r, ctx) !== undefined)
+            .map((r) => ({
+              what: `route '${r.method} ${r.path}' of api '${api.name}'`,
+              source: api.name,
+              origin: r.origin,
+            })),
+        ),
+        ...sys.e2eTests
+          .filter((t) => t.deployableName === d.name && e2eCallsIn(t.statements, served).some(asks))
+          .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+        ...sys.deployables
+          .filter((f) => f.name === d.name || f.targetName === d.name)
+          .flatMap((f) => mountedUis(sys, f))
+          .flatMap(({ ui }) =>
+            pageCallsOf(ui, sys)
+              .filter(asks)
+              .map((c) => ({
+                what: `ui '${ui.name}' (${c.site}, \`${c.api}.${c.operation}\`)`,
+                source: ui.name,
+              })),
+          ),
+      ];
+    },
+  },
   "read:pagedHistory@queryHandler": {
     label: "a paged history read (a queryHandler returning `AuditEntry paged`)",
     backend: (ctx) =>
@@ -1541,28 +1582,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               origin: a.origin,
             })),
         ),
-  },
-  "route:middleBaseRead@api": {
-    label: "a route to a base in the middle of a `sharedTable` hierarchy",
-    // A frozen target derives the routes `routes(of:)` writes, so serving the api of the
-    // context is routing every base of it.
-    backend: (ctx, sys, d) => {
-      const all = derivedSurfaceOf(d, sys, ctx.name).mounted;
-      const read = new Set(
-        sys.apis
-          .filter((api) => d.serves.includes(api.name))
-          .flatMap((api) => api.routes.filter((r) => routeContext(r) === ctx.name))
-          .map((r) => middleBaseReadBy(r, ctx)?.name),
-      );
-      return ctx.aggregates
-        .filter((a) => isMiddleTphBase(a, ctx.aggregates))
-        .filter((a) => (all || read.has(a.name)) && routedPolymorphicRead(a, ctx) !== undefined)
-        .map((a) => ({
-          what: `the reads of '${ctx.name}.${a.name}' (\`extends ${a.extendsAggregate}\`)`,
-          source: `${ctx.name}/${a.name}`,
-          origin: a.origin,
-        }));
-    },
   },
   "registry:closable@deployable": {
     label: "a `softDeletable` tenant registry (closing a tenant)",

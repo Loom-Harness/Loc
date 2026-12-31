@@ -254,6 +254,9 @@ const SORTED = [
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   "read:membershipRole@principal",
+  /** A read of a base in the middle of a `sharedTable` hierarchy, from a written route,
+   *  a test or a page (`baseReadFor`, `src/ir/enrich/read-scope.ts`). */
+  "read:middleBase@api",
   /** A queryHandler that returns `AuditEntry paged` over `X.history(id)`: one
    *  row's audit trail, a page at a time (`pagedRowRead`,
    *  `src/ir/util/paged-run.ts`). */
@@ -298,9 +301,6 @@ const SORTED = [
   /** An `X id` inside a value object an aggregate or part stores, whose target
    *  is scoped by tenant: the save checks the row it names. */
   "ref:valueObject@aggregate",
-  /** A route to the reads of a base in the middle of a `sharedTable` hierarchy
-   *  (`baseReadFor`, `src/ir/enrich/read-scope.ts`). */
-  "route:middleBaseRead@api",
   /** A `softDeletable` tenant registry: its soft-deleted row is a closed tenant,
    *  refused on every entry and dropped by delivery (`closableRegistry`,
    *  `src/ir/plan/closed-tenant.ts`). */

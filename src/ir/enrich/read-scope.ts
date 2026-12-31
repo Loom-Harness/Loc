@@ -472,7 +472,7 @@ export function polymorphicReadFor(
  *  merge of the concretes below it, each under its own whole `scope` (its `kind`
  *  included), so it states no restriction of its own.  The table has one identity, so
  *  the middle base is read by id as its root is.  A frozen backend has no reader for it
- *  (`route:middleBaseRead@api`). */
+ *  (`read:middleBase@api`). */
 export function baseReadFor(
   base: AggregateIR,
   pool: AggPool,

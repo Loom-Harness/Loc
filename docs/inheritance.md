@@ -149,7 +149,8 @@ unioned or merged in the global order.
 A base in the middle of a shared table (`abstract aggregate Company extends Party`) is
 read as the rows of the concretes below it (`baseReadFor`): each concrete's own read
 applies its whole scope, `kind` included, and the reader merges them. A frozen backend
-has no reader for it and refuses an api that routes it (`loom.target-frozen-unsupported`).
+has no reader for it: it derives no route, and a written one, or a test or page that
+calls one, is refused (`loom.target-frozen-unsupported`).
 
 ```ddd
 abstract aggregate Party { name: string }
