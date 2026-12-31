@@ -33,7 +33,7 @@ function checkPage(page: Page, accept: ValidationAcceptor): void {
       "error",
       diagMessage("loom.page-missing-route", {
         page: page.name,
-        params: page.params.map((p) => p.name),
+        params: page.params.map((p) => `/:${p.name}`).join(""),
       }),
       {
         node: page,

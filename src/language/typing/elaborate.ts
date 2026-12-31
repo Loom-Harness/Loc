@@ -1648,8 +1648,10 @@ export class Elaborator {
   }
 
   /** `<Agg>Response` as the aggregate it reads: the record leaves the row's
-   *  `id` out. */
+   *  `id` out.  So does each row of a page or a list of them. */
   private responseRow(t: Ty): Ty {
+    if (t.kind === "generic") return { ...t, arg: this.responseRow(t.arg) };
+    if (t.kind === "array") return Ty.array(this.responseRow(t.element));
     if (t.kind === "union") return { ...t, variants: t.variants.map((v) => this.responseRow(v)) };
     if (t.kind !== "record" || t.shape.of !== "payload") return t;
     const { ref } = t.shape;
