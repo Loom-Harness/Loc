@@ -46,6 +46,31 @@ system FormWrite {
         operation decide(status: OrderStatus, note: string) { status := status  note := note }
       }
 
+      // A create that may be refused.
+      error UnknownCode { code: string }
+      error ManyFaults { errors: string[] }
+      error NoSeat { }
+      aggregate Ticket has crud { label: string  note: string?  seats: int? = 7 }
+      command IssueTicket { label: string, note: string?, seats: int? = 7 }
+      commandHandler IssueTicket(cmd: IssueTicket): Ticket id or UnknownCode or ManyFaults or NoSeat {
+        if cmd.label == "bad" { fail UnknownCode { code: cmd.label } }
+        if cmd.label == "many" { fail ManyFaults { errors: ["a", "b"] } }
+        if cmd.label == "seat" { fail NoSeat { } }
+        let t = Ticket.create(label: cmd.label, note: cmd.note, seats: cmd.seats)
+        return t.id
+      }
+
+      // Every kind of input that could send a value nobody gave.
+      valueObject Cell { grade: OrderStatus?  count: int?  hold: bool?  need: OrderStatus }
+      valueObject Slip { count: int = 4  due: bool = true }
+      aggregate Sheet has crud {
+        label: string
+        operation mark(
+          grade: OrderStatus?, hold: bool?, count: int?, due: date?, note: string?,
+          cell: Cell?, cells: Cell[], slips: Slip[], need: OrderStatus
+        ) { label := note ?? "marked" }
+      }
+
       // The author's commands take the routes of its create and its destroy.
       aggregate Tray has crud { label: string }
       command PlaceTray { label: string }
@@ -171,6 +196,9 @@ system FormWrite {
     route POST "/orders/{id}/add_order_line" send Ordering.AddOrderLine
     route POST "/orders/import" send Ordering.ImportOrder
     route POST "/trays" send Ordering.PlaceTray
+    route POST "/tickets" send Ordering.IssueTicket
+    httpStatus ManyFaults -> 422
+    httpStatus NoSeat -> 401
     route DELETE "/trays/{id}" send Ordering.ScrapTray
     route GET "/crates" send Dock.ListCrates
     route GET "/crates/{id}" send Dock.GetCrateById
@@ -241,6 +269,8 @@ language Domain {
   term Depot { plural: Depots }
   term Locker { plural: Lockers }
   term Order { plural: Orders }
+  term Sheet { plural: Sheets }
+  term Ticket { plural: Tickets }
   term Pallet { plural: Pallets }
   term Tray { plural: Trays }
   term Product { plural: Products }

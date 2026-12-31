@@ -195,6 +195,7 @@ export function chromeMessage(name: string): string {
     CHROME_MESSAGES[chromeKey(name)] ??
     PROVENANCE_CHROME[chromeKey(name)] ??
     FALLBACK_LABEL_CHROME[chromeKey(name)] ??
+    FLAG_CHOICE_CHROME[chromeKey(name)] ??
     sentenceChromeMessage(name);
   if (message === undefined) throw new Error(`i18n-chrome: unknown chrome string "${name}"`);
   return sourceText(chromeKey(name), message);
@@ -808,6 +809,12 @@ export const EARLIER_SAVE_CHROME: Record<string, string> = {
   [chromeKey("earlierOpen")]: "Open",
 };
 
+/** The answers an optional flag's input offers beside "—". */
+const FLAG_CHOICE_CHROME: Record<string, string> = {
+  [chromeKey("yes")]: "Yes",
+  [chromeKey("no")]: "No",
+};
+
 /** What a form says beside an input whose stored value it cannot show. */
 export const UNSEEN_VALUE_CHROME: Record<string, string> = {
   [chromeKey("unseenValue")]:
@@ -1015,7 +1022,8 @@ export function chromeMergedWhenEnabled(
       const key = errorVariantCode(e.context, e.name);
       out[key] = modelTextDefaultOfKey(key);
     }
-  if (scope?.drafts) Object.assign(out, EARLIER_SAVE_CHROME, UNSEEN_VALUE_CHROME);
+  if (scope?.drafts)
+    Object.assign(out, EARLIER_SAVE_CHROME, UNSEEN_VALUE_CHROME, FLAG_CHOICE_CHROME);
   if (ui && uiCalls(ui, (c) => c.name === "ProvenanceInfo")) Object.assign(out, PROVENANCE_CHROME);
   const namesFiles = (c: ExprIR & { kind: "call" }): boolean =>
     c.name === "InstanceView" || (c.name === "FileLink" && !c.argNames?.includes("label"));

@@ -17,6 +17,8 @@ them until the write has its answer.
 - A send while one runs is that send.
 - After a lost answer the same values repeat the request under its key. Other
   values repeat the OLD request first, and are sent only if the server refuses it.
+  An `error` the model declares is an answer, whatever its status (500 where no
+  `httpStatus` names one): the command saved nothing, and the next submit is a new write.
 - After an earlier save went through, the new values are not sent: the user is told,
   and sends them on purpose. In a `match await` no arm runs for that, `else` neither;
   the statements after it do. The draft's version moves on by the one save it made,

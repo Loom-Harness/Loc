@@ -163,8 +163,8 @@ A command you wrote at the route of the create or the destroy stands in that wri
 does, so unfolding `has handlers` and changing a handler leaves the pages as they were:
 
 - `POST /orders`: the New page's form sends it (`CreateForm { SalesApi.placeOrder }`) and opens the new record when
-  the command answers its id, else the list. One that answers `T or E` stands there as an `OperationForm` with a toast
-  per answer.
+  the command answers its id, alone or as `Order id or E`; else the list. A refusal (`E`) shows at the form, which
+  keeps what was typed.
 - `DELETE /orders/{id}`: the record's page has it. `DestroyOrder` with only an `id` keeps the delete button
   (`DestroyForm`); any other command opens its form, which then returns to the list
   (`then: navigate(Orders.List())`).

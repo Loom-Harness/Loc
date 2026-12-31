@@ -6,10 +6,12 @@
 // never off the handler's body, so a handler that does more than one thing has
 // the same form as one that does not.
 
+import { variantTag } from "../stdlib/unions.js";
 import type {
   ExprIR,
   PageApiFormSubject,
   PageApiOpIR,
+  PageApiSent,
   SystemIR,
   TypeIR,
   UiIR,
@@ -63,6 +65,25 @@ export function formWriteOf(
   };
 }
 
+/** How a create's answer names the record it created. */
+export interface CreatedId {
+  /** The variant that carries the id, when the write answers `T or E`. */
+  readonly tag?: string;
+}
+
+/** The id of the new `aggregate` in what its create answers: `X id`, alone or as
+ *  the one success of `X id or E`; undefined when the answer names no record. */
+export function createdIdOf(
+  sent: Pick<PageApiSent, "answer" | "idObject">,
+  aggregate: string,
+): CreatedId | undefined {
+  const names = (t: TypeIR | undefined): boolean => t?.kind === "id" && t.targetName === aggregate;
+  if (sent.answer?.kind !== "union") return sent.idObject && names(sent.answer) ? {} : undefined;
+  const successes = sent.answer.variants.filter((v) => !isErrorVariant(v));
+  const [id] = successes;
+  return id && successes.length === 1 && names(id) ? { tag: variantTag(id) } : undefined;
+}
+
 /** Whether the write a form sends answers nothing, so its `onResult:` matches
  *  the outcome (`Ok`). */
 export function formAnswersNothing(
@@ -74,7 +95,8 @@ export function formAnswersNothing(
 }
 
 /** One form of an api's write whose write answers `T or E` and that
- *  carries no `onResult:`: the error variants would be dropped. */
+ *  carries no `onResult:`: the error variants would be dropped.  A `CreateForm`
+ *  drops none: it shows the refusal and keeps what was typed. */
 export interface UnmatchedFormSite {
   readonly site: string;
   readonly form: string;
@@ -95,7 +117,7 @@ export function unmatchedApiFormsOf(
   const scan = (site: string, body: ExprIR | undefined): void => {
     if (!body) return;
     walkExprDeep(body, (e) => {
-      if (e.kind !== "call" || !formOperandOf(e)) return;
+      if (e.kind !== "call" || e.name === "CreateForm" || !formOperandOf(e)) return;
       if ((e.argNames?.indexOf("onResult") ?? -1) >= 0) return;
       const op = formOperandOf(e)!.pageApiOp;
       if (op.bare !== true) return;

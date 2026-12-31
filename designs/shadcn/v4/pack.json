@@ -38,6 +38,7 @@
     "field-input-decimal": "field-input-decimal.hbs",
     "field-input-money": "field-input-money.hbs",
     "field-input-bool": "field-input-bool.hbs",
+    "field-input-bool-select": "field-input-bool-select.hbs",
     "field-input-date": "field-input-date.hbs",
     "field-input-json": "field-input-json.hbs",
     "field-input-datetime": "field-input-datetime.hbs",
@@ -391,6 +392,16 @@
       }
     ],
     "field-input-id-select": [
+      {
+        "from": "@/components/ui/select",
+        "named": ["Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
+      }
+    ],
+    "field-input-bool-select": [
       {
         "from": "@/components/ui/select",
         "named": ["Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue"]
