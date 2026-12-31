@@ -64,10 +64,12 @@ async function detailPage(body: string): Promise<string> {
 const DIALOG_CALL = /<ActivateItemDialog mutation=\{ activate \} id=\{[^}]*\} \/>/g;
 
 describe("react — bare OperationForm", () => {
-  it.each(Object.entries(SHAPES))("binds the route id (%s shape)", async (_shape, body) => {
+  it.each([
+    ["the id the call gives", SHAPES.byName, 'id ?? ""'],
+    ["the shown record's id", SHAPES.byInstance, 'item.data?.id ?? ""'],
+  ])("writes to the record it names: %s", async (_shape, body, id) => {
     const src = await detailPage(body);
-    // The dialog writes to the route's record …
-    expect(src).toMatch(/<ActivateItemDialog [^>]*id=\{ id \?\? "" \}/);
+    expect(src).toContain(`<ActivateItemDialog mutation={ activate } id={ ${id} }`);
     // … and the shell actually binds `id`.  Without `usesRouteId` this is the
     // TS2304: the page reads a name nothing declares.
     expect(src, "no route-id binding for the op form's id").toMatch(
