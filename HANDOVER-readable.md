@@ -6,7 +6,7 @@ Goal: node + React (`shadcn`), before v1. No change of behaviour or of the publi
 - #7753 is done and on `main` with train 7 (#9304).
 - **#9315**, branch `claude/condition-negation`: how a condition's text is read for its parentheses. Goes in first.
 - **Points 6 to 11: PR #9310**, branch `claude/readable-a`, on #9315.
-- **Point 2: PR #9311**, branch `claude/readable-b`, on #9310. **Not finished.** Its body, under "Open", says what is left: scripts in `test/behavioral` that import helpers the app no longer ships. Decide first how such a script gets a helper, then run `test/system`, the frozen-output locks and the boots, and each script that imports from `platform/`.
+- **Point 2: PR #9311**, branch `claude/readable-b`, on #9310. **Not finished.** Its body, under "Open", says what is left: scripts in `test/behavioral` that import helpers the app no longer ships. Decided: a script that imports helpers directly gets an app generated with every helper, through a test-only option of the generator call, not a CLI flag. Whatever boots an app as a user would keeps the pruned output. Then run `test/system`, the frozen-output locks and the boots, and each script that imports from `platform/`.
 - Start point 3 when #9311 is done, on top of it: both change `platform/`.
 - Accepted changes of an answer in #9310, all in the workflow routes: log lines and fault counts, 501 for an `extern` operation nobody wrote yet, and the message code of a failed save precondition in an app with several contexts.
 - Bugs filed: #9297, #9302 (node apps that do not type-check, with or without this work).
