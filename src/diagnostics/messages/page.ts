@@ -52,6 +52,8 @@ export const messages = {
   }) => `\`${p.macro}(${p.argument}: ${p.name})\`: nothing here is called '${p.name}'.`,
   "loom.page-macro-argument#actions-needs": (p: { name: string }) =>
     `\`actions(…)\` needs \`${p.name}:\`: \`actions(of: Order, via: [SalesApi], id: id, from: data)\`.`,
+  "loom.page-macro-argument#id-of-record": (p: { id: string; from: string; own: string }) =>
+    `\`actions(id: ${p.id}, from: ${p.from})\`: '${p.from}' is given here, so nothing says that '${p.id}' is its id, and its forms would open empty. Write \`id: ${p.own}\`.`,
   "loom.page-macro-argument#via": `\`via:\` of \`actions(…)\` is a list of apis: \`via: [SalesApi]\`.`,
   "loom.page-macro-argument#via-unknown": (p: { name: string; suggestion: string | undefined }) =>
     `\`actions(via: [${p.name}])\`: there is no api '${p.name}'.${didYouMean(p.suggestion)}`,

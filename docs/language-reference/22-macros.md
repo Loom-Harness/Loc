@@ -321,7 +321,7 @@ DestroyForm { CoreApi.destroyTask(id: id), testid: "tasks-destroy" }
 |---|---|
 | `of:` | the aggregate |
 | `via:` | the apis the writes go through, as a list. Each goes through the first that routes it, and one that none routes is not offered |
-| `id:` | the record's id, as the page has it when it opens: its parameter. `data.id` comes too late there for the question whether a gated operation is allowed. A component that is given the record writes `id: t.id`, and its forms then open on the record's values |
+| `id:` | the record's id, as the page has it when it opens: its parameter. `data.id` comes too late there for the question whether a gated operation is allowed. A component that is given the record writes `id: t.id`, so that its forms open on the record's values; another id is refused there |
 | `from:` | the record, which a soft delete reads |
 | `except:` | operations and commands by name, and `destroy`. Naming one that is not offered is an error, also one that is `internal` or `private`: a page never offers those |
 

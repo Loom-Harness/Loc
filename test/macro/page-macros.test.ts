@@ -495,9 +495,28 @@ describe("`actions`", () => {
     expect(await errorsOf(model({ ui }))).toEqual([expect.stringContaining(message)]);
   });
 
+  it("opens its forms on the record a component is given, and refuses another id there", async () => {
+    const bar = (id: string) =>
+      model({
+        ui: `component Bar(t: Task, k: Task id) { body: Stack { actions(of: Task, via: [CoreApi], id: ${id}, from: t) } }
+    page Glance(id: Task id) {
+      route: "/glance/:id"
+      body: QueryView { of: CoreApi.getTaskById(id: id), single: true, data: d => Bar { t: d, k: d.id } }
+    }`,
+      });
+    expect(await errorsOf(bar("k"))).toEqual([
+      expect.stringContaining("loom.page-macro-argument: `actions(id: k, from: t)`: 't' is given"),
+    ]);
+    expect(await errorsOf(bar("t.id"))).toEqual([]);
+    const app = await web(bar("t.id"));
+    const component = Object.entries(app).find(([path]) => path.endsWith("components/Bar.tsx"));
+    // Wiring no booted fixture reaches: the prop is what fills the form.
+    expect(component?.[1]).toMatch(/<UpdateTaskDialog [^>]*record=\{/);
+  }, 60_000);
+
   it("refuses a component that is in no ui, once", async () => {
     const source = `${model()}
-component Bar(t: Task, k: Task id) { body: Stack { actions(of: Task, via: [CoreApi], id: k, from: t) } }`;
+component Bar(t: Task, k: Task id) { body: Stack { actions(of: Task, via: [CoreApi], id: t.id, from: t) } }`;
     expect(await errorsOf(source)).toEqual([
       expect.stringContaining("loom.page-macro-place: `actions(…)` calls the apis of a ui"),
     ]);
