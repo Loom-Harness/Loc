@@ -246,7 +246,7 @@ page OrderList { route: "/orders"  body: scaffoldList { of: Order } }
 
 What such a body leaves to the model is its lists of fields and of actions, through the macros `columns(of: Order)`,
 `fields(of: Order, from: data)`, `cards(of: Order, from: data)` and
-`actions(of: Order, via: [SalesApi], id: id, from: data)`
+`actions(of: Order, via: [SalesApi], id: id, from: data)`; a frame leaves its links to `menu()`
 ([22-macros.md](language-reference/22-macros.md#columns-fields-and-cards--inside-a-page-body)).
 
 To embed a list in a larger custom body, compose `QueryView` + `Table` directly

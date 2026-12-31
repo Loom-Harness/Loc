@@ -13,9 +13,10 @@ import type {
   EntityPart,
   Expression,
   PostfixChain,
+  Workflow,
 } from "./generated/ast.js";
 
-export type PageMacroName = "columns" | "fields" | "cards" | "actions";
+export type PageMacroName = "columns" | "fields" | "cards" | "actions" | "menu";
 
 /** The elements each page macro may stand in: it writes entries of that element. */
 export const PAGE_MACROS: Readonly<Record<PageMacroName, readonly string[]>> = {
@@ -23,6 +24,7 @@ export const PAGE_MACROS: Readonly<Record<PageMacroName, readonly string[]>> = {
   fields: ["Stack"],
   cards: ["Stack"],
   actions: ["Stack"],
+  menu: ["Nav"],
 };
 
 export const isPageMacroName = (name: string): name is PageMacroName =>
@@ -34,10 +36,13 @@ export interface PageMacroSite {
   readonly call: PostfixChain;
   /** The element whose entries it writes. */
   readonly element: BuilderCall;
-  /** What `of:` names, and the expression that names it. */
-  readonly declaration: Aggregate | EntityPart;
-  readonly of: Expression;
-  /** What `except:` leaves out, each with the expression that names it. */
+  /** What `of:` names, and the expression that names it; `menu` reads the ui around it. */
+  readonly of?: {
+    readonly declaration: Aggregate | EntityPart | Workflow;
+    readonly at: Expression;
+  };
+  /** What `except:` leaves out (for `menu` the dotted path of a page), each with the
+   *  expression that names it. */
   readonly except: readonly { readonly name: string; readonly at: AstNode }[];
   /** The other expressions the call holds: the record `from:` reads, the `id:` and the
    *  apis of `via:`. */

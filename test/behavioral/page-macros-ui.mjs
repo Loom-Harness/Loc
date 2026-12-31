@@ -15,6 +15,14 @@ export async function pageMacrosProbe(browser, origin) {
   const task = { title: "roof", done: true, pin: "77", estimate: 5, marks: [3, 4] };
   const { id } = await (await post("/tasks", task)).json();
 
+  // The menu links the pages written by hand, and none that takes a parameter.
+  await page.goto(`${origin}/`);
+  await at("nav-board").waitFor({ timeout: 10_000 });
+  const links = await at("nav-sidebar").locator("a").evaluateAll((all) =>
+    all.map((a) => `${a.innerText.trim()} ${a.getAttribute("href")}`),
+  );
+  expect("the links of the menu", links, ["Tasks /tasks", "Board /board"]);
+
   // The list and the record, each with what came after the unfold.
   await page.goto(`${origin}/tasks`);
   await at(`tasks-row-${id}`).waitFor({ timeout: 10_000 });

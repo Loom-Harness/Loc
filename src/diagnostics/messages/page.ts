@@ -35,6 +35,8 @@ export const messages = {
     `\`${p.macro}(…)\` writes entries of ${p.elements}, so it stands directly among them. Move it there.`,
   "loom.page-macro-place#no-ui":
     "`actions(…)` calls the apis of a ui, and this component is in none. Declare the component inside the ui that uses it.",
+  "loom.page-macro-place#menu-no-ui":
+    "`menu()` links the pages of a ui, and this component is in none. Declare the component inside the ui whose menu it shows.",
   "loom.page-macro-argument": (p: { macro: unknown; takes: unknown; name: unknown }) =>
     `\`${p.macro}(…)\` has no argument \`${p.name}:\`. It takes ${p.takes}.`,
   "loom.page-macro-argument#unnamed": (p: { macro: unknown; takes: unknown }) =>
@@ -58,10 +60,15 @@ export const messages = {
   "loom.page-macro-argument#via-unknown": (p: { name: string; suggestion: string | undefined }) =>
     `\`actions(via: [${p.name}])\`: there is no api '${p.name}'.${didYouMean(p.suggestion)}`,
   "loom.page-macro-argument#except-actions": `\`except:\` of \`actions(…)\` is a list of operations, commands and \`destroy\`: \`except: [archive, destroy]\`.`,
+  "loom.page-macro-argument#except-menu": `\`except:\` of \`menu(…)\` is a list of pages: \`except: [Orders.List, About]\`.`,
   "loom.page-macro-argument#except": (p: { macro: string }) =>
     `\`except:\` of \`${p.macro}(…)\` is a list of field names: \`except: [notes, source]\`.`,
   "loom.page-macro-of-unknown": (p: { macro: unknown; name: unknown }) =>
     `\`${p.macro}(of: ${p.name})\`: there is no aggregate or entity part '${p.name}'.`,
+  "loom.page-macro-of-unknown#columns": (p: { name: string }) =>
+    `\`columns(of: ${p.name})\`: there is no aggregate, workflow or entity part '${p.name}'.`,
+  "loom.page-macro-of-unknown#no-instances": (p: { name: string }) =>
+    `\`columns(of: ${p.name})\` shows the instances of a workflow, and '${p.name}' keeps none: it needs exactly one state field that is an id, such as \`order: Order id\`.`,
   "loom.page-macro-of-unknown#no-name": (p: { macro: unknown }) =>
     `\`of:\` of \`${p.macro}(…)\` names an aggregate or an entity part: \`of: Order\`.`,
   "loom.page-macro-of-unknown#cards-of-part": (p: { name: string }) =>
@@ -82,6 +89,10 @@ export const messages = {
     `\`actions(of: ${p.of})\` never offers '${p.name}', which is ${p.word}. Delete it from \`except:\`.`,
   "loom.page-macro-except#no-action": (p: { of: string; name: string }) =>
     `\`actions(of: ${p.of})\` does not offer '${p.name}' anyway, so leaving it out changes nothing. Delete it from \`except:\`.`,
+  "loom.page-macro-except#unknown-page": (p: { name: string; suggestion: string | undefined }) =>
+    `\`menu(except: [${p.name}])\`: this ui has no page '${p.name}'.${didYouMean(p.suggestion)}`,
+  "loom.page-macro-except#no-link": (p: { name: string }) =>
+    `\`menu()\` does not link '${p.name}' anyway: it leaves out the landing page, a page that takes parameters or has no route of its own, the New and Detail pages of an aggregate, and a page whose name something else in the ui has. Delete it from \`except:\`.`,
   "loom.page-macro-except#unknown": (p: {
     macro: string;
     of: string;

@@ -35,12 +35,14 @@ import type {
   Workflow,
 } from "../../../language/generated/ast.js";
 import {
+  isAggregate,
   isDestroy,
   isEntityPart,
   isEnumDecl,
   isOperation,
   isPayloadDecl,
   isValueObject,
+  isWorkflow,
 } from "../../../language/generated/ast.js";
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
 import { isServedOperation } from "../../../language/served-operation.js";
@@ -710,14 +712,16 @@ export function scaffoldWorkflowsIndex(
 
 /** `scaffoldInstanceList` — scaffolds an observable workflow's running-instances
  *  list page body.  The correlation
- *  column links to the instance detail (an `Anchor`, not an `IdLink`), the rest
- *  dispatch by type; `rowTestid` keys on the correlation field.  A `paged` read
+ *  column links to the instance detail (an `Anchor`, not an `IdLink`), the rest are
+ *  `columns(of: …)`; `rowTestid` keys on the correlation field.  A `paged` read
  *  is shown a page at a time, by the page's `pageNum` state. */
 export function scaffoldInstanceList(
   wf: Workflow,
   links: SiteLinks,
   api: string,
   paged = false,
+  /** How the page names the workflow (`Sales.Checkout` where two contexts have one). */
+  of = wf.name,
 ): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
@@ -725,38 +729,34 @@ export function scaffoldInstanceList(
   const corr = workflowCorrelation(wf);
   const corrName = corr ? String(corr.name) : "";
 
-  const cols: Array<{ name?: string; value: Expression }> = [];
-  for (const p of workflowInstanceProperties(wf)) {
-    const name = String(p.name);
-    if (corr && p.name === corr.name) {
-      cols.push({
-        value: callExpr("Column", [
-          { value: labelOf(wf.name, name) },
-          {
-            value: lambda(
-              "i",
-              callExpr("Anchor", [
-                { value: memberAccess(nameRefExpr("i"), name) },
-                links.to(
-                  [`${upperFirst(wf.name)}InstanceDetail`],
-                  [memberAccess(nameRefExpr("i"), name)],
-                ),
-              ]),
-            ),
-          },
-        ]),
-      });
-      continue;
-    }
-    const kind = columnKindForType(p.type);
-    if (!kind) continue; // skip value-objects / arrays
-    cols.push({
-      value: callExpr("Column", [
-        { value: labelOf(wf.name, name) },
-        { value: lambda("i", columnAccessor(name, kind, "i", !!p.provenanced)) },
-      ]),
-    });
-  }
+  // The link column, then what `columns` writes of the other fields ({@link columnEntries}).
+  const cols: Array<{ name?: string; value: Expression }> = corr
+    ? [
+        {
+          value: callExpr("Column", [
+            { value: labelOf(wf.name, corrName) },
+            {
+              value: lambda(
+                "i",
+                callExpr("Anchor", [
+                  { value: memberAccess(nameRefExpr("i"), corrName) },
+                  links.to(
+                    [`${upperFirst(wf.name)}InstanceDetail`],
+                    [memberAccess(nameRefExpr("i"), corrName)],
+                  ),
+                ]),
+              ),
+            },
+          ]),
+        },
+        {
+          value: callExpr("columns", [
+            { name: "of", value: nameRefExpr(of) },
+            { name: "except", value: listLit([nameRefExpr(corrName)]) },
+          ]),
+        },
+      ]
+    : [];
 
   const table = callExpr("Table", [
     ...cols,
@@ -1578,6 +1578,9 @@ function valueObjectTarget(type: TypeRef): ValueObject | undefined {
   return ref?.$type === "ValueObject" ? ref : undefined;
 }
 
+/** Whether `wf` keeps instances a page can show. */
+export const keepsInstances = (wf: Workflow): boolean => workflowCorrelation(wf) !== undefined;
+
 /** A workflow's correlation field — the single id-shaped state property — or
  *  `undefined` when absent/ambiguous (no persisted instance, matching the
  *  enrichment gate). */
@@ -1994,9 +1997,17 @@ export function listReadGateForAggregate(agg: Aggregate): Expression | undefined
  *  `except:` (`listShapeForAggregate`).  `sorts`: the table holds a sort, which every column that can be
  *  sorted joins; where the server sorts (`serverPaged`) those are its whitelist. */
 export function columnEntries(
-  of: Aggregate | EntityPart,
+  of: Aggregate | EntityPart | Workflow,
   table: { readonly sorts: boolean; readonly serverPaged: boolean },
 ): MacroEntry[] {
+  if (isWorkflow(of))
+    return columnsFromProperties(workflowInstanceProperties(of)).map((c) => ({
+      field: c.name,
+      value: callExpr("Column", [
+        { value: labelOf(of.name, c.name) },
+        { value: lambda("i", columnAccessor(c.name, c.kind, "i", c.provenanced)) },
+      ]),
+    }));
   if (isEntityPart(of))
     return partColumns(of).map((col) => ({ field: col.field!, value: columnOf(col) }));
   return listShapeForAggregate(of).columns.map((c) => ({
@@ -2045,13 +2056,13 @@ export function cardEntries(
 /** What `of` has under `name`: nothing, a member no response carries, or one a page
  *  may show. */
 export function shownStateOf(
-  of: Aggregate | EntityPart,
+  of: Aggregate | EntityPart | Workflow,
   name: string,
 ): "unknown" | "hidden" | "visible" {
-  const props = isEntityPart(of) ? propertiesOf(of.members) : declaredProperties(of);
+  const props = isAggregate(of) ? declaredProperties(of) : propertiesOf(of.members);
   const prop = props.find((p) => String(p.name) === name);
   if (prop) return isNeverRead(prop.access) ? "hidden" : "visible";
-  const others = [...(isEntityPart(of) ? [] : derivedPropsOf(of)), ...of.members];
+  const others = [...(isAggregate(of) ? derivedPropsOf(of) : []), ...of.members];
   return others.some(
     (m) =>
       (m.$type === "DerivedProp" || m.$type === "Containment") &&

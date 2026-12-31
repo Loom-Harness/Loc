@@ -201,9 +201,9 @@ export interface MacroFacts {
   registries?: readonly BoundDecl[];
   /** The project's api declarations, in declaration order. */
   apis?: readonly Api[];
-  /** Whether several contexts declare an aggregate of this name, so that outside them
-   *  it is written with its context. */
-  sharedName?: (aggregate: string) => boolean;
+  /** Whether several contexts declare an aggregate or a workflow of this name, so that
+   *  outside them it is written with its context. */
+  sharedName?: (name: string) => boolean;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these

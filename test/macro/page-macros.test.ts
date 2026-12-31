@@ -1,5 +1,6 @@
-// `columns`, `fields`, `cards` and `actions` in a page body: an unfolded page keeps
-// showing what the model declares and offering what the api routes.
+// `columns`, `fields`, `cards` and `actions` in a page body, and `menu` in a frame: an
+// unfolded page keeps showing what the model declares and offering what the api routes,
+// and an unfolded frame keeps linking every page.
 //
 // The proof compares generated web projects.  A model whose `has pages(…)` was
 // unfolded and which then gained a field generates the same app as the model that
@@ -537,6 +538,205 @@ component Bar(t: Task, k: Task id) { body: Stack { actions(of: Task, via: [CoreA
         "loom.page-macro-except: `actions(of: Task)` does not offer 'destroy'",
       ),
     ]);
+  });
+});
+
+describe("`menu`", () => {
+  const ABOUT = `page About { route: "/about" title: "About us" body: Text { "a" } }`;
+  const MORE = `
+    area Reports { page Weekly { route: "/reports/weekly" body: Text { "w" } } }
+    page Lookup(id: Task id) { route: "/lookup/:id" body: Text { "l" } }`;
+  const framed = (menu: string, ui = ABOUT + MORE): string =>
+    system({ ui: `${ui} frame: Frame { nav: Nav { ${menu} } }` });
+  /** What the first `menu(…)` of the ui unfolds to, on one line. */
+  const written = async (source: string): Promise<string> =>
+    (await unfold(source, "menu", "Web")).split("nav: Nav {")[1]!.replace(/\s+/g, " ");
+
+  it("links a page that came after the unfold, hand-written or of a new aggregate", async () => {
+    const add = (source: string) =>
+      source
+        .replace(ABOUT, ABOUT + MORE)
+        .replace(
+          "aggregate Task",
+          "aggregate Memo has crud { text: string }\n      aggregate Task",
+        );
+    const unfolded = await unfold(system({ ui: ABOUT }), "pages", "Web");
+    expect(unfolded).toContain('nav: Nav { menu(), testid: "nav-sidebar" }');
+    const kept = await web(add(system({ ui: ABOUT })));
+    expect(kept["web/src/App.tsx"]).toContain('to="/reports/weekly"');
+    // The new aggregate has no page in the unfolded ui, so only the pages are compared there.
+    const pagesOnly = (source: string) => source.replace(ABOUT, ABOUT + MORE);
+    expect(await web(pagesOnly(unfolded))).toEqual(await web(pagesOnly(system({ ui: ABOUT }))));
+    expect(kept["web/src/App.tsx"]).toContain('data-testid="nav-memos"');
+  }, 60_000);
+
+  it("unfolds to a section per context and one for the other pages, and to the same app", async () => {
+    const source = framed("menu()");
+    const text = await unfold(source, "menu", "Web");
+    expect(text.split("nav: Nav {")[1]!.replace(/\s+/g, " ")).toContain(
+      'NavSection { "Ordering", NavLink { Tasks.List(), label: plural(Task), testid: "nav-tasks" } }, ' +
+        'NavSection { "Pages", NavLink { About(), testid: "nav-about" }, ' +
+        'NavLink { Reports.Weekly(), label: "Weekly", testid: "nav-reports_weekly" } }',
+    );
+    expect(await web(text)).toEqual(await web(source));
+  }, 60_000);
+
+  it("`except:` takes the dotted name of a page, and an empty section goes", async () => {
+    const text = await written(framed("menu(except: [Tasks.List, Reports.Weekly])"));
+    expect(text).toMatch(
+      /^ NavSection \{ "Pages", NavLink \{ About\(\), testid: "nav-about" \} \} \}/,
+    );
+  });
+
+  it("stands beside links written by hand", async () => {
+    const source = framed('NavLink { About(), label: "First" }, menu(except: [About])');
+    const app = (await web(source))["web/src/App.tsx"]!;
+    expect(app.split('to="/about"')).toHaveLength(2);
+  }, 60_000);
+
+  it("heads an aggregate by the context its list reads, where two contexts have the name", async () => {
+    const more = `context Notes has handlers { aggregate Memo has crud { text: string } }
+    context Money has handlers { aggregate Bill has crud { sum: int } }`;
+    const source = system({ more, ui: "frame: Frame { nav: Nav { menu() } }" })
+      .replace(
+        "subdomain Core {",
+        "subdomain Side { context Archive has handlers { aggregate Task has crud { old: string } } }\n  subdomain Core {",
+      )
+      .replace("api CoreApi", "api SideApi has routes(of: Side)\n  api CoreApi")
+      .replace("term Memo", "term Bill { plural: Bills }  term Memo");
+    const menu = await written(source);
+    expect(menu).toContain('NavSection { "Ordering", NavLink { Tasks.List()');
+    expect(menu).not.toContain("Archive");
+  });
+
+  it.each<[string, string, string]>([
+    [
+      "an unknown page",
+      "menu(except: [Tasks.Lst])",
+      "loom.page-macro-except: `menu(except: [Tasks.Lst])`: this ui has no page 'Tasks.Lst'. Did you mean 'Tasks.List'?",
+    ],
+    ["a page it never links", "menu(except: [Lookup])", "loom.page-macro-except: "],
+    ["the New page of an aggregate", "menu(except: [Tasks.New])", "loom.page-macro-except: "],
+    ["the landing page", "menu(except: [Home])", "loom.page-macro-except: "],
+    ["an `except:` that is no list", "menu(except: About)", "loom.page-macro-argument: "],
+    ["an `of:`", "menu(of: Task)", "loom.page-macro-argument: "],
+    ["a place in a `NavSection`", 'NavSection { "All", menu() }', "loom.page-macro-place: "],
+  ])("refuses %s, once", async (_what, menu, error) => {
+    expect(await errorsOf(framed(menu))).toEqual([expect.stringContaining(error)]);
+  });
+
+  it("refuses a component that is in no ui, once", async () => {
+    const source = `${system()}\ncomponent Side() { body: Nav { menu() } }`;
+    expect(await errorsOf(source)).toEqual([
+      expect.stringContaining("loom.page-macro-place: `menu()`"),
+    ]);
+  });
+});
+
+describe("`columns` over a workflow", () => {
+  const FLOW = `context Shipping has handlers {
+      aggregate Parcel has crud { code: string }
+      workflow Delivery {
+        parcel: Parcel id
+        state: string
+        secret pin: string?
+        since: datetime?
+        create(parcel: Parcel id) by parcel { state := "new" }
+      }
+    }`;
+  const flow = (ui = "", body = FLOW): string =>
+    system({ ui })
+      .replace("contexts: [Ordering]", "contexts: [Ordering, Shipping]")
+      .replace("resources: [workState]", "resources: [workState, shipState]")
+      .replace(
+        "storage primary { type: postgres }",
+        "storage primary { type: postgres }\n  resource shipState { for: Shipping, kind: state, use: primary }",
+      )
+      .replace("  }\n  api CoreApi", `    ${body}\n  }\n  api CoreApi`)
+      .replace("term Memo", "term Parcel { plural: Parcels }  term Memo");
+  const LIST = "web/src/pages/workflows/delivery/instances.tsx";
+  const board = (columns: string): string =>
+    `page Board { route: "/board" body: QueryView { of: CoreApi.listDeliveryInstances(page: 1, pageSize: 10), paged: true,
+        data: rows => Table { ${columns}, rows: rows.items } } }`;
+
+  it("shows a state field added after the unfold", async () => {
+    const add = (source: string) =>
+      source.replace("since: datetime?", "since: datetime?  tries: int");
+    const unfolded = await unfold(flow(), "pages", "Web");
+    expect(unfolded).toContain("columns(of: Delivery, except: [parcel])");
+    const app = await web(add(unfolded));
+    expect(app).toEqual(await web(add(flow())));
+    expect(app[LIST]).toContain("tries");
+  }, 60_000);
+
+  it("unfolds to the columns of the state fields an instance answers", async () => {
+    const text = (await unfold(flow(board("columns(of: Delivery)")), "columns", "Board")).replace(
+      /\s+/g,
+      " ",
+    );
+    expect(text).toContain(
+      "Column { label(Delivery.parcel), i => IdLink { i.parcel, of: Parcel } }, " +
+        "Column { label(Delivery.state), i => Text { i.state } }, " +
+        "Column { label(Delivery.since), i => DateDisplay { i.since } }, rows: rows.items",
+    );
+  });
+
+  it("follows a rename of the workflow and of a state field", async () => {
+    const source = flow(board("columns(of: Delivery, except: [since])"));
+    const to = async (on: string, name: string) => {
+      const r = await rename(source, on, name);
+      if (!("edits" in r)) throw new Error(JSON.stringify(r));
+      return apply(source, r.edits);
+    };
+    expect(await to("Delivery.since", "began")).toContain("except: [began]");
+    expect(await to("Delivery", "Transit")).toContain("columns(of: Transit,");
+  });
+
+  it.each<[string, string, string]>([
+    [
+      "a secret field in `except:`",
+      "columns(of: Delivery, except: [pin])",
+      "loom.page-macro-except",
+    ],
+    [
+      "an unknown field in `except:`",
+      "columns(of: Delivery, except: [stat])",
+      "loom.page-macro-except",
+    ],
+    ["an unknown name", "columns(of: Delivry)", "loom.page-macro-of-unknown"],
+  ])("refuses %s, once", async (_what, columns, code) => {
+    expect(await errorsOf(flow(board(columns)))).toEqual([expect.stringContaining(`${code}: `)]);
+  });
+
+  it("refuses a workflow that keeps no instances, and `fields` of any", async () => {
+    const plain = FLOW.replace(
+      "workflow Delivery",
+      "workflow Sweep { create() { } }\n      workflow Delivery",
+    );
+    expect(await errorsOf(flow(board("columns(of: Sweep)"), plain))).toEqual([
+      expect.stringContaining("'Sweep' keeps none"),
+    ]);
+    const fields = board('Column { "a", i => Stack { fields(of: Delivery, from: i) } }');
+    expect(await errorsOf(flow(fields))).toEqual([
+      expect.stringContaining("loom.page-macro-of-unknown: "),
+    ]);
+  });
+
+  it("asks for the context where an aggregate elsewhere has the workflow's name", async () => {
+    const clash = (columns: string) =>
+      flow(board(columns)).replace(
+        "context Shipping",
+        "context Post { aggregate Delivery { note: string } }\n    context Shipping",
+      );
+    const ambiguous = (await errorsOf(clash("columns(of: Delivery)"))).filter((e) =>
+      e.includes("Post.Delivery"),
+    );
+    expect(ambiguous).toEqual([
+      expect.stringMatching(/^loom.ambiguous-name: .*`Post.Delivery` or `Shipping.Delivery`/),
+    ]);
+    expect(await unfold(clash("columns(of: Shipping.Delivery)"), "columns", "Board")).toContain(
+      "i.since",
+    );
   });
 });
 
