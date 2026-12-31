@@ -52,6 +52,7 @@ import { anchors as requirements } from "./code-docs/requirements.js";
 import { anchors as roles } from "./code-docs/roles.js";
 import { anchors as routes } from "./code-docs/routes.js";
 import { anchors as sensitivity } from "./code-docs/sensitivity.js";
+import { anchors as sharing } from "./code-docs/sharing.js";
 import { anchors as snapshot } from "./code-docs/snapshot.js";
 import { anchors as stamp } from "./code-docs/stamp.js";
 import { anchors as store } from "./code-docs/store.js";
@@ -116,6 +117,7 @@ export const CODE_DOCS_FAMILIES = {
   mask,
   migration,
   sensitivity,
+  sharing,
   snapshot,
   stamp,
   store,
@@ -177,6 +179,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...mask,
   ...migration,
   ...sensitivity,
+  ...sharing,
   ...snapshot,
   ...stamp,
   ...store,

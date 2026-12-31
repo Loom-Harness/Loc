@@ -75,6 +75,7 @@ import * as requirements from "./messages/requirements.js";
 import * as roles from "./messages/roles.js";
 import * as routes from "./messages/routes.js";
 import * as sensitivity from "./messages/sensitivity.js";
+import * as sharing from "./messages/sharing.js";
 import * as snapshot from "./messages/snapshot.js";
 import * as stamp from "./messages/stamp.js";
 import * as store from "./messages/store.js";
@@ -123,6 +124,7 @@ export const MESSAGE_FAMILIES = {
   mask,
   migration,
   sensitivity,
+  sharing,
   snapshot,
   stamp,
   store,
@@ -173,6 +175,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...mask.messages,
   ...migration.messages,
   ...sensitivity.messages,
+  ...sharing.messages,
   ...snapshot.messages,
   ...stamp.messages,
   ...store.messages,
