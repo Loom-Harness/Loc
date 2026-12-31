@@ -42,7 +42,7 @@ import { isChangeAudited } from "../../plan/change-audit.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
-import { e2eCallsIn } from "../../plan/e2e-calls.js";
+import { e2eTestsCalling } from "../../plan/e2e-calls.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
@@ -1398,9 +1398,10 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               origin: r.origin,
             })),
         ),
-        ...sys.e2eTests
-          .filter((t) => t.deployableName === d.name && e2eCallsIn(t.statements, served).some(asks))
-          .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+        ...e2eTestsCalling(sys, d, served, asks).map((t) => ({
+          what: `test e2e '${t.name}'`,
+          source: `${sys.name}/${t.name}`,
+        })),
         ...sys.deployables
           .filter((f) => f.name === d.name || f.targetName === d.name)
           .flatMap((f) => mountedUis(sys, f))
