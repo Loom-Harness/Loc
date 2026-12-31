@@ -860,6 +860,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a rewrite that binds a route gate to an operation call — `this`, the id, a field and a parameter — and recurses into every other kind through `mapExprChildren`, which is exhaustive and never-checked — no child is skipped",
   },
+  "src/ir/util/join-read.ts#rowsIn": {
+    standing:
+      "names the kinds whose value is itself a gathered row (`this`, a join's alias, a choice between them); any other kind is not a row, and `rowReads` then descends into it through `walkExprChildren`, so no child is skipped",
+  },
   "src/ir/util/param-term.ts#hasParamTerm": {
     standing:
       "walks predicate positions only (`&&`, `||`, `!`, parens, an `exists` body): an operand of a comparison must not be visited, since the `d` of `this.open == d` is not a condition of its own; any other kind is a leaf `isParamTerm` already answered",
