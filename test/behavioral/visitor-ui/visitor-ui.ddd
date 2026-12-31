@@ -63,7 +63,7 @@ system VisitorUi {
         empty: Text { "No such task", testid: "task-empty" },
         data: t => Stack {
           Heading { t.title, testid: "task-title" },
-          DestroyForm { WorkApi.destroyTask }
+          DestroyForm { WorkApi.destroyTask(id: id) }
         }
       }
     }

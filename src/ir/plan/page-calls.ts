@@ -39,6 +39,8 @@ export interface PageApiCall {
   /** The operation is named as the operand of an `OperationForm` (`OperationForm { Api.op(id: id) }`),
    *  not called: it takes no arguments of its own. */
   readonly formOperand?: boolean;
+  /** The form that names it. */
+  readonly form?: string;
   /** The operand of an `OperationForm` names a read, called or not. */
   readonly formRead?: true;
   /** The call names an explicit route as the `href:` of an `Anchor`. */
@@ -84,7 +86,7 @@ function scanPageCalls(
     site: string,
     host: Pick<UiIR["pages"][number], "state" | "derived" | "actions" | "body" | "title">,
   ): void => {
-    const formOperands = new Set<ExprIR>();
+    const formOperands = new Map<ExprIR, string>();
     const formReads = new Set<ExprIR>();
     const unrouted = new Set<ExprIR>();
     const linkOperands = new Set<ExprIR>();
@@ -130,7 +132,7 @@ function scanPageCalls(
         e.name === "OperationForm"
           ? first.pageApiOp.method.toUpperCase() !== "GET"
           : formTarget(e.name, first.pageApiOp) !== undefined;
-      if (fits) formOperands.add(first);
+      if (fits) formOperands.set(first, e.name);
       else if (e.name === "OperationForm") formReads.add(first);
     };
     const matched = new Set<ExprIR>();
@@ -149,6 +151,7 @@ function scanPageCalls(
           operation: e.pageApiOp.operationId,
           resolved: e,
           ...(e.pageApiOp.bare ? { formOperand: formOperands.has(e) } : {}),
+          ...(formOperands.has(e) ? { form: formOperands.get(e)! } : {}),
           ...(formReads.has(e) ? { formRead: true as const } : {}),
           ...(e.pageApiOp.kind === "route" ? { linkOperand: linkOperands.has(e) } : {}),
           ...(matched.has(e) ? { matched: true as const } : {}),

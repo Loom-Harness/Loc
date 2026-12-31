@@ -157,6 +157,18 @@ system FormWrite {
         OperationForm { OrderingApi.addOrderLine(id: id, qty: 100), testid: "too-many" }
       }
     }
+    // The page's own `id` is another product than the one it shows.
+    page Swap(id: Product id, other: Product id) {
+      route: "/swap/:id/:other"
+      body: QueryView {
+        of: OrderingApi.getProductById(id: other),
+        single: true,
+        data: p => Stack {
+          OperationForm { p.update, testid: "swap-update" },
+          DestroyForm { OrderingApi.destroyProduct(id: p.id), testid: "swap-destroy" }
+        }
+      }
+    }
   }
 
   storage primary { type: postgres }

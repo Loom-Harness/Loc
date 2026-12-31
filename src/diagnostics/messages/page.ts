@@ -391,18 +391,13 @@ export const messages = {
     `\`${p.name}\`'s \`style:\` takes an OBJECT LITERAL of CSS declarations ` +
     `(\`style: { padding: "1rem" }\`).  Any other expression is dropped during lowering, so ` +
     `the styling silently never reaches the rendered element on any frontend.`,
-  "loom.op-form-needs-route-id#component": (p: { name: string; what: string; agg: string }) =>
-    `Component '${p.name}' reads the route's \`id\`${p.what === "id" ? "" : ` (\`${p.what}\`)`}, and a component has ` +
-    `no route of its own to take it from.  Take its id: \`component ${p.name}(id: ${p.agg} id)\`.`,
-  "loom.op-form-needs-route-id#page": (p: {
-    name: string;
-    route: string;
-    what: string;
-    agg: string;
-  }) =>
-    `Page '${p.name}' reads the route's \`id\`${p.what === "id" ? "" : ` (\`${p.what}\`)`}, and its route ` +
-    `"${p.route}" has no \`:id\`.  Give the route one (\`page ${p.name}(id: ${p.agg} id) { route: "/…/:id" … }\`), ` +
-    `or name a record the page has read (\`row.id\`).`,
+  "loom.op-form-needs-route-id#component": (p: { name: string }) =>
+    `Component '${p.name}' reads \`id\`, and a component has no route of its own to take it from.  ` +
+    `Take the record's id as a parameter: \`component ${p.name}(id: <Aggregate> id)\`.`,
+  "loom.op-form-needs-route-id#page": (p: { name: string; route: string }) =>
+    `Page '${p.name}' reads \`id\`, and its route "${p.route}" has no \`:id\`.  Give the route one ` +
+    `(\`page ${p.name}(id: <Aggregate> id) { route: "/…/:id" … }\`), or name a record the page has ` +
+    `read (\`row.id\`).`,
   "loom.op-form-needs-route-id": (p: {
     name: unknown;
     route: unknown;

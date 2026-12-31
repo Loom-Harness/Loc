@@ -214,7 +214,7 @@ policy { read Ticket requires currentUser.role == agent }
   operation instead.
 
   ```ddd
-  DestroyForm { SalesApi.destroyOrder, testid: "orders-destroy" }
+  DestroyForm { SalesApi.destroyOrder(id: id), testid: "orders-destroy" }
   ```
   ```tsx
   <Button onClick={() => { if (window.confirm(…)) void deleteOrder.mutateAsync(id ?? "")…; }} data-testid="orders-destroy">Delete Order</Button>

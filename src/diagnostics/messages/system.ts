@@ -121,6 +121,19 @@ export const messages = {
     arg: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that operation.`,
+  "loom.api-call-argument#form-record": (p: {
+    site: unknown;
+    form: string;
+    call: string;
+    inComponent: boolean;
+    aggregate: string;
+  }) =>
+    `${p.site}: \`${p.form} { ${p.call} }\` does not say which record it is for. Name it: ` +
+    `\`${p.form} { ${p.call}(id: id) }\` for ` +
+    (p.inComponent
+      ? `an \`id: ${p.aggregate} id\` the component takes as a parameter`
+      : "the record at the page's `:id`") +
+    `, or \`id: row.id\` for one ${p.inComponent ? "it holds" : "the page has read"}.`,
   "loom.api-call-argument#row": (p: {
     site: unknown;
     api: unknown;
