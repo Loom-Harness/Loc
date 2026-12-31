@@ -149,7 +149,7 @@ system StorefrontSystem {
 
         function isMutable(): bool = status == Draft
 
-        // Only the workflows below call this: a customer must not choose the price.
+        // Only `AddProduct` and `checkout` below call this: a customer must not choose the price.
         internal operation addLine(productId: Product id, unitPrice: Money, qty: int) {
           precondition onlyDraftOrdersCanTakeNewLines: isMutable()
           precondition quantityMustBePositive: qty > 0
@@ -215,11 +215,11 @@ system StorefrontSystem {
       }
 
       // Reads the price from the product and stores a copy on the line.
-      workflow addProduct {
-        create(orderId: Order id, productId: Product id, qty: int) {
-          let product = Product.get(productId)
-          send AddLine { id: orderId, productId: productId, unitPrice: product.price, qty: qty }
-        }
+      command AddProduct { id: Order id, productId: Product id, qty: int }
+      commandHandler AddProduct(cmd: AddProduct) {
+        let product = Product.get(cmd.productId)
+        let order = Order.get(cmd.id)
+        order.addLine(cmd.productId, product.price, cmd.qty)
       }
 
       // The saga: create + confirm the order AND debit the wallet in
@@ -246,6 +246,7 @@ system StorefrontSystem {
   // A criterion has no route of its own: the two owner-scoped reads the e2e
   // drives are routed queryHandlers over them.
   api StorefrontApi has routes(of: Storefront), getRoute(of: ByEmail) {
+    route POST "/orders/{id}/add_product" send Storefront.AddProduct
     route GET "/wallets/by_owner/{owner}" send Storefront.ListWalletsByOwner
     route GET "/wallets/open_by_owner/{owner}" send Storefront.ListWalletsOpenByOwner
   }
@@ -364,7 +365,7 @@ system StorefrontSystem {
     // Order: created, lined, confirmed and shipped through the api.  The line
     // keeps a copy of the product's price.
     let ord = StorefrontApi.createOrder(customerId: cust.id, placedAt: "2024-01-01T00:00:00Z")
-    StorefrontApi.startAddProduct(orderId: ord.id, productId: prod.id, qty: 2)
+    StorefrontApi.addProduct(id: ord.id, productId: prod.id, qty: 2)
     StorefrontApi.confirmOrder(id: ord.id)
     let readOrd = StorefrontApi.getOrderById(id: ord.id)
     expect(readOrd.status).toBe(Confirmed)
@@ -474,6 +475,5 @@ language Domain {
   term Wallet { plural: Wallets }
   term Order { plural: Orders }
   term OrderLine { plural: OrderLines }
-  term addProduct { plural: addProducts }
   term checkout { plural: checkouts }
 }
