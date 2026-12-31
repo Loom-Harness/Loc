@@ -562,6 +562,7 @@ system DevPlatform {
         // Table / Column / IdLink / EnumBadge / DateDisplay.
         page ProjectList {
             route: "/projects"
+            use projects = ProjectsApi.listProjects()
             title: "Projects"
             requires currentUser.role == admin
             state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
@@ -572,6 +573,7 @@ system DevPlatform {
                 },
                 Toolbar {
                     Heading { "Projects", level: 2 },
+                    Text { `{projects.data.total} projects`, testid: "projects-total" },
                     Button { "New project", to: ProjectNew(), testid: "projects-create" }
                 },
                 QueryView {
