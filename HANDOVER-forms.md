@@ -1,39 +1,39 @@
-# Handover: #9073, forms over any routed write (FORMS-4 to the next worker)
+# Handover: forms and page macros (FORMS-5 to the next worker)
 
 | What | Branch | State |
 |---|---|---|
-| The scaffold offers the author's commands: **#9202** (draft) | `claude/9073-scaffold-commands` (e65850ad) | reviewed at c56305ce: FIX FIRST. Findings 2 to 5 are fixed in e65850ad and need a short re-check. Points 1 to 3 below are open |
-| Quickstart, README, sales, storefront-system: **#9254** (draft, `Fixes #9073`) | `claude/9073-models-command` | holds #9202 and main. Not reviewed |
+| Unset form fields (#9252), `CreateForm` for a create that answers `T or E`: **#9258** (draft) | `claude/9252-forms-unset` (cf62792b) | reviewed: LAND. Its browser proofs ran before the last merge of main, `form-write-ui` after it |
+| Page macros `columns`, `fields`, `cards` (#9163, first part): **#9264** (draft) | `claude/9163-body-macros` (4003dafa) | reviewed: LAND at 632de23b. 4003dafa adds the reviewer's three leftovers, not re-reviewed; its test results are in the PR body |
 
-Both stay drafts. #9202 leaves in one train with #9235 (UNFOLD, session_01EvP37J4bkKQqTgYE641BqP, for #9204), which is stacked on it: tell UNFOLD when the head moves.
+Both stay drafts and leave in a train (TRAIN-2). Both touch `test/system/frozen-output/*.lock.json`: after a conflict there, take main's files and rewrite them with `LOOM_FROZEN_OUTPUT_UPDATE=1 npx vitest run test/system/frozen-output-lock-`, once `npx tsc -b` has run. Reviewer of both: session_01EvP37GisZso2sySu3JET9e.
 
-Next: points 2 and 3 below, then one re-check by the same reviewer (session_01EvP37G4XEdvYfysA2AohUd) of findings 1 to 3 and the new `CreateForm`.
+## Next, in this order
+1. **#9270**: an explicit null and a default. A hand-written command drops the default when the form sends null. Taken out of #9258; the acceptance is on the issue.
+2. **`actions` and `handlers(of:)` of #9163.** A plan of at most 20 lines to the coordinator first, no code before the answer. `menu` and `stats` come after. The levels between `pages` and a finished page: not at all.
 
-## Open points of #9202
-1. **An operation with a two-word name** (`closeNow`), unfolded: the button loses its `can closeNow` probe, moves behind the one-word ones, and its text key changes. #9204 keeps the short name of an unfolded handler (`_operation-names.ts`), the likely cause; not checked. The coordinator agreed that it stays with UNFOLD. The unfold test wants multi-word operations, a `when`, two languages, and the button order compared.
-2. **A create that answers `T or E`** stands on the New page as an `OperationForm` behind a button. **Decided: `CreateForm` takes it**, with the refusal inline at the form, and success opens the new record. What it needs:
-   - `authoredCreateOf` (`_walker/authored-create.ts`): `answersId` also for a union whose success variant is the id, and the form must read the id out of the tagged answer (it went to `/orders/[object Object]`);
-   - `unmatchedApiFormsOf` (`src/ir/plan/form-write.ts`) leaves `CreateForm` alone;
-   - `scaffoldNewForm` drops its `answersError` branch, and `OfferedWrite.creates` goes;
-   - its test in `pages-of-api.test.ts` ("opens a create that answers an error …") and `docs/scaffold-macros.md` change with it.
-   The reviewer saw the refusal shown in the form with the input kept.
-3. **An untouched optional enum in an operation dialog sends its first value** (#9252, older, writes wrong data). Decided: fixed as a commit of its own.
+## Rulings that hold
+- The spelling is a plain call inside the page body. An unfolded page keeps following the model; unfold opens one level.
+- `columns` leaves nothing out by itself. `pages` names in `except:` what the label column shows already, the audit bookkeeping, and the columns past the sixth.
+- An `except:` that has no effect is an error. A hidden field named there is allowed, so that hiding a field later does not break the page.
+- Hidden fields follow the page rules, with a test per kind of field.
 
 ## Where things are
-- `RouteOperation.creates` / `.destroys` (`src/ir/util/route-operations.ts`): read off the method, the path and the fields, never the handler's body. `formTarget` and `authoredOperandOf` (`api-forms.ts`) read them.
-- `authoredCreateOf`, `bindDestroyWrite` (`_walker/data-access.ts`): what the two forms send in place of the aggregate's own write.
-- `writeLocal` (`_walker/primitives/forms.ts`): the one place a form's hook gets its name on the page.
-- `ownCommands` (`_routed-commands.ts`): which command goes where, and why a create has no form.
+- `src/language/page-macro-sites.ts`: which calls are page macros. `src/macros/page-macros.ts`: what they become. The lists of columns and fields come from `_body-builders.ts` (`columnEntries`, `fieldEntries`, `cardEntries`), which `pages` uses too.
+- `expandPageMacros` runs last in the expander. `unfoldPageMacro` is in `src/language/lsp/unfold-macro.ts`.
+- `form-helpers.ts` (`initialValueTs`, `memberSeedTs`): the value a field starts with. `createdIdOf` (`src/ir/plan/form-write.ts`): the id in the answer of a create.
+- `isDeclaredError` (`kit/react/src/platform/draft.ts`): a declared error is an answer, whatever its status; the draft is not kept as unclear.
+
+## Filed on the way
+#9261 (a field added in another file reaches a page only when the page's own file is edited), #9262, #9263, #9265, #9266, #9267, #9270.
 
 ## Not covered
-- Given values on a `CreateForm` are refused, as before.
-- A command at the create's route is not checked in the browser against the aggregate's invariants.
-- The docker legs were not run, nor signed-in users in a browser.
-- A label no translator can reach is #9049 (BUGS-9 has it).
+- The whole fast suite and the docker legs ran on neither branch; the train runs them.
+- The new page macros are not checked in a browser for a signed-in user.
 
 ## Running things here
-- The whole fast suite takes about three hours on this machine, and a shell job is stopped after two. Run it in parts, and write down which files have reported.
-- Vitest beside a `git push` (typecheck and censuses) can run out of memory: a lost worker shows only as `Errors 1 error`, and the totals do not add up.
-- Censuses that bit: `form-spec-rederive-census`, `walker-core-framework-census`, `import-predicate-census`, `ir-types-budget` (lists in `test/system/ir-types-optional/`), `frontend-contract-census`, `typing-differential` (an entry per fixture).
-- Browser proof: `(cd test/behavioral && npm ci)` once, then `node run-ui.mjs form-write-ui`, about a minute. It typechecks the app too.
-- Mutations: one backup file per mutation. Two runs that shared one wrote a file over another.
+- Vitest reads `src/` live: do not edit a tree while its suite runs. Use a second worktree.
+- `bin/cli.js` and `run-ui.mjs` run the compiled `out/`: `npx tsc -b` first.
+- Three vitest runs with `--maxWorkers=1` are what this machine takes. More, or a `git push` beside them, can end in a lost worker (`Errors 1 error`).
+- Browser proof: `(cd test/behavioral && npm ci)` once, then `node run-ui.mjs page-macros-ui` or `form-write-ui`, about a minute. It typechecks the app too.
+- Mutations: copy the file aside, never `git checkout`.
+- `typing-differential` needs an entry per new fixture and runs for more than ten minutes.
