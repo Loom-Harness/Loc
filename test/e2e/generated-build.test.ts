@@ -1172,7 +1172,10 @@ describe.skipIf(!ENABLED)(
       compileCase(`node: the app of ${path.basename(model)} type-checks`, async () => {
         const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-node-app-"));
         try {
-          await sh(`node ${cli} generate system ${model} -o ${outDir}`, { cwd: repoRoot });
+          await sh(
+            `node ${cli} scaffold ${model} -o ${outDir} && node ${cli} generate system ${model} -o ${outDir}`,
+            { cwd: repoRoot },
+          );
           const apps = fs
             .readdirSync(outDir)
             .map((dir) => path.join(outDir, dir))
