@@ -47,6 +47,7 @@ import {
 import { uniqueOracles } from "../../plan/mask-unique.js";
 import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
 import { maskedRowPredicates } from "../../plan/row-predicate-masks.js";
+import { untaggedMigrationCopies } from "../../plan/sensitive-copies.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -98,7 +99,16 @@ const hidesAField = (ctx: BoundedContextIR): boolean =>
 export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[]): void {
   const copies = migrationCopies(loom);
   for (const leak of copies.stores) diags.push(storeRefused(leak, leak.unit));
-  reportExposures(copies.exposures, diags);
+  // An `exposed(…)` may accept a mask, a tag or both.
+  const tags = untaggedMigrationCopies(loom).exposures;
+  const by = new Map(tags.map((e) => [e.origin, e] as const));
+  reportExposures(
+    copies.exposures.map((e) => ({
+      ...e,
+      waives: [...new Set([...e.waives, ...(by.get(e.origin)?.waives ?? [])])],
+    })),
+    diags,
+  );
 }
 
 export function validateMaskSinks(

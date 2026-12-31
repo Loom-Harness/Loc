@@ -1,0 +1,263 @@
+// `loom.sensitive-copy-untagged` — the tag follows a copied value: a field that
+// takes a `sensitive(…)` value, or one computed from it, declares the tag
+// (docs/language-reference/03-domain-modeling.md, "A value computed from a
+// sensitive field").
+
+import { describe, expect, it } from "vitest";
+import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../src/ir/lower/lower.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { parseString } from "../_helpers/parse.js";
+
+const CODE = "loom.sensitive-copy-untagged";
+
+interface Model {
+  members?: string;
+  ctx?: string;
+  other?: string;
+  route?: string;
+  after?: string;
+}
+
+const src = ({ members, ctx, other, route, after }: Model): string => `
+system S {
+  roles { hr }
+  user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D {
+    sensitivity { pii, phi }
+    context C has handlers {
+      published valueObject Plain { t: string }
+      published valueObject Tagged { t: string sensitive(pii)  derived short: string = t }
+      aggregate P is optimisticallyConcurrent has crud {
+        name: string
+        internal ssn: string? sensitive(pii)
+        ${members ?? ""}
+      }
+      aggregate O is optimisticallyConcurrent has crud {
+        label: string
+        p: P id?
+        operation put(v: string) { label := v }
+      }
+      ${ctx ?? ""}
+    }
+    context Far has handlers {
+      aggregate Copy is optimisticallyConcurrent has crud { label: string }
+      ${other ?? ""}
+    }
+  }
+  api A has routes(of: D) { ${route ?? ""} }
+  storage pg { type: postgres }
+  resource c { for: C, kind: state, use: pg }
+  resource f { for: Far, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C, Far], resources: [c, f], serves: A, port: 3000, auth: required }
+}
+language Domain {
+  term P { plural: Ps }  term O { plural: Os }  term T { plural: Ts }  term W { plural: Ws }
+  term Copy { plural: Copies }
+}
+${after ?? ""}`;
+
+async function judged(m: Model) {
+  const { model, errors } = await parseString(src(m));
+  if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
+  return validateLoomModel(enrichLoomModel(lowerModel(model)));
+}
+const copies = async (m: Model): Promise<string[]> =>
+  (await judged(m)).filter((d) => d.code === CODE).map((d) => d.message);
+
+/** An operation that stores `value` in a field `n` of type `type`. */
+const store = (value: string, type = "string?", more = ""): Model => ({
+  members: `internal n: ${type}${type.endsWith("?") ? "" : type === "bool" ? " = false" : ' = "a"'}
+        ${more}
+        operation cp() { n := ${value} }`,
+});
+const POST = { route: 'route POST "/g" send C.G' };
+
+describe(CODE, () => {
+  it.each<[string, Model, string]>([
+    ["an assignment", store("ssn"), "Write `internal n: string? sensitive(pii)`"],
+    ["a comparison", store('ssn == "x"', "bool"), "Write `internal n: bool sensitive(pii)`"],
+    [
+      "a branch it decides",
+      { members: 'internal n: bool = false\n operation cp() { if ssn == "x" { n := true } }' },
+      "'P.n'",
+    ],
+    [
+      "a `let` and a function",
+      {
+        members: `internal n: string?
+        function f(x: string): string = x + "a"
+        operation cp() { let a = ssn ?? ""  n := f(a) }`,
+      },
+      "'P.n'",
+    ],
+    [
+      "the parameter of a private operation",
+      {
+        members: `internal n: string?
+        private operation put(v: string) { n := v }
+        operation cp() { put(ssn ?? "") }`,
+      },
+      "'P.n'",
+    ],
+    ["another kind of tag", store("ssn", "string? sensitive(phi)"), "sensitive(phi, pii)"],
+    [
+      "a list",
+      { members: 'internal xs: string[] = []\n operation cp() { xs += ssn ?? "" }' },
+      "'P.xs'",
+    ],
+    [
+      "a contained part",
+      {
+        members: `contains lines: Line[]
+        entity Line { t: string }
+        operation cp() { lines += Line { t: ssn ?? "" } }`,
+      },
+      "Write `t: string sensitive(pii)`",
+    ],
+    ["a value object without the tag", store('Plain { t: ssn ?? "" }', "Plain?"), "'P.n'"],
+    [
+      "a field read out of a value object",
+      store("c.short", "string?", 'internal c: Tagged = Tagged { t: "a" }'),
+      "'Tagged.t'",
+    ],
+    [
+      "an event field",
+      { members: 'operation cp() { emit E { v: ssn ?? "" } }', ctx: "event E { v: string }" },
+      "'E.v'",
+    ],
+    [
+      "a folded projection",
+      {
+        members: 'operation cp() { emit E { p: id, v: ssn ?? "" } }',
+        ctx: `event E { p: P id  internal v: string sensitive(pii) }
+      projection T key: p { p: P id  internal s: string?  on(e: E) by e.p { s := e.v } }`,
+      },
+      "from the `sensitive` field 'E.v' in 'T.s'",
+    ],
+    [
+      "workflow state",
+      {
+        members: 'operation cp() { emit E { p: id, v: ssn ?? "" } }',
+        ctx: `event E { p: P id  internal v: string sensitive(pii) }
+      workflow W { p: P id  internal s: string?  create(e: E) by e.p { s := e.v } }`,
+      },
+      "'W.s'",
+    ],
+    ["a stamp", { members: "internal n: string?\n stamp onUpdate { n := ssn }" }, "'P.n'"],
+    [
+      "a projection column",
+      { ctx: "projection V { s: string?  from P as p  select s = p.ssn }" },
+      "from the `sensitive` field 'P.ssn' in 'V.s'",
+    ],
+    [
+      "a projection column read through a join",
+      { ctx: "projection V { s: string?  from O as o join P as p on o.p select s = p.ssn }" },
+      "from the `sensitive` field 'P.ssn' in 'V.s'",
+    ],
+    [
+      "a new row",
+      {
+        ctx: `command G { p: P id }
+      commandHandler G(q: G): O id { let p = P.get(q.p)  let o = O.create(label: p.ssn ?? "")  return o.id }`,
+        ...POST,
+      },
+      "'O.label'",
+    ],
+    [
+      "a command's own tagged field",
+      {
+        ctx: `command G { o: O id  v: string sensitive(pii) }
+      commandHandler G(c: G) { let o = O.get(c.o)  o.put(c.v) }`,
+        ...POST,
+      },
+      "'G.v'",
+    ],
+    [
+      "a command another context handles, two sends away",
+      {
+        members: 'operation cp() { emit E { p: id, v: ssn ?? "" } }',
+        ctx: `event E { p: P id  internal v: string sensitive(pii) }
+      workflow W { p: P id  create(e: E) by e.p { send Far.Put { v: e.v } } }`,
+        other: `published command Put { v: string }
+      commandHandler Put(c: Put): Copy id { let o = Copy.create(label: c.v)  return o.id }`,
+      },
+      "'Copy.label'",
+    ],
+    [
+      "a migration",
+      { members: "internal n: string?", after: 'migration "m" { C.P.n := ssn }' },
+      "'migration/m' stores",
+    ],
+  ])("refuses %s", async (_name, model, says) => {
+    expect((await copies(model)).join("\n")).toContain(says);
+  });
+
+  it.each<[string, Model]>([
+    ["a target with the tag", store("ssn", "string? sensitive(pii)")],
+    ["a value object whose field has the tag", store('Tagged { t: ssn ?? "" }', "Tagged?")],
+    ["a value object copied whole", store("c", "Tagged?", "internal c: Tagged?")],
+    ["a value it was not computed from", store("name")],
+    ["what a client sends", { members: "operation reg(v: string) { ssn := v  name := v }" }],
+    [
+      "a count of parts that hold one",
+      {
+        members: `contains lines: Line[]
+        entity Line { internal t: string? sensitive(pii) }
+        internal n: int = 0
+        operation cp() { n := lines.count }`,
+      },
+    ],
+    [
+      "the audit trail, which holds the row as it was",
+      { ctx: "aggregate T is changeAudited has crud { internal s: string? sensitive(pii) }" },
+    ],
+  ])("accepts %s", async (_name, model) => {
+    expect(await copies(model)).toEqual([]);
+  });
+
+  it("accepts one store written `exposed(…)`, with a warning", async () => {
+    const ds = await judged(store("exposed(ssn)"));
+    expect(ds.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
+    expect(ds.map((d) => d.code)).toContain("loom.mask-exposed");
+  });
+
+  it("names both ways out: the tag on the target, and `exposed(…)`", async () => {
+    const [message] = await copies(store("ssn"));
+    expect(message).toContain("internal n: string? sensitive(pii)");
+    expect(message).toContain("`exposed(…)`");
+  });
+
+  it.each<[string, Model, string]>([
+    ["an `exposed(…)` that accepts nothing", store("exposed(name)"), "loom.mask-exposed-nothing"],
+    [
+      "a served `provenanced` field, whose lineage lists the input",
+      {
+        members: `n: string? provenanced
+        operation cp() { n := exposed(ssn) }`,
+      },
+      "loom.mask-flow",
+    ],
+  ])("still refuses %s", async (_name, model, code) => {
+    const errors = (await judged(model)).filter((d) => d.severity === "error");
+    expect(errors.map((d) => d.code)).toContain(code);
+  });
+
+  it("a target with the tag falls under the served rules", async () => {
+    const codes = (
+      await judged({ members: "n: string? sensitive(pii)\n operation cp() { n := ssn }" })
+    )
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code);
+    expect(codes).toEqual(["loom.sensitive-served-unmasked"]);
+  });
+
+  it("a tagged column of a masked source field is redacted, and accepted", async () => {
+    const ds = await judged({
+      members: "dob: string? sensitive(pii) mask unless currentUser.role == hr",
+      ctx: "projection V { s: string? sensitive(pii)  from P as p  select s = p.dob }",
+    });
+    expect(ds.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
+  });
+});

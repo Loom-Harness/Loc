@@ -47,7 +47,7 @@ export const messages = {
     tags: unknown;
   }) =>
     `projection '${p.row}' column '${p.field}' is declared \`sensitive(${p.tags})\` and is answered in clear.  ` +
-    `Leave it out, or read it through a \`join\` of an aggregate whose field carries \`mask unless\`, which the read then applies.`,
+    `Leave it out, or write \`mask unless <condition on currentUser>\` on the field it reads, which the column then follows.`,
   "loom.sensitive-served-unmasked#value-object": (p: {
     row: unknown;
     field: unknown;
@@ -69,12 +69,13 @@ export const messages = {
   "loom.sensitive-served-unmasked#echoed": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' passes a value computed from the \`sensitive\` field '${p.via}' to an operation or a value object whose rule names it in the \`params\` of its refusal, so a refused call answers it.  ` +
     `Check the value before the call.`,
-  "loom.sensitive-served-unmasked#column": (p: { unit: unknown; via: unknown }) =>
-    `projection '${p.unit}' selects a value computed from the \`sensitive\` field '${p.via}', which no read serves.  ` +
-    `Write \`mask unless <condition on currentUser>\` on '${p.via}' in place of \`internal\`, which the column then follows, or leave it out.  ` +
-    `\`exposed(…)\` accepts it.`,
-  "loom.sensitive-served-unmasked#written": (p: { unit: unknown; via: unknown; target: unknown }) =>
-    `'${p.unit}' writes a value computed from the \`sensitive\` field '${p.via}' to '${p.target}', which a read serves in clear.  ` +
-    `Add \`mask unless <condition on currentUser>\` to '${p.target}', or mark it \`internal\` / \`secret\` so it is never served.  ` +
-    `\`exposed(…)\` accepts this one write.`,
+  // A tagged value stored in a field without its tag.
+  "loom.sensitive-copy-untagged": (p: {
+    unit: unknown;
+    via: unknown;
+    target: unknown;
+    fix: unknown;
+  }) =>
+    `'${p.unit}' stores a value computed from the \`sensitive\` field '${p.via}' in '${p.target}', which does not declare its tag.  ` +
+    `Write \`${p.fix}\`.  \`exposed(…)\` around the value accepts this one store.`,
 } satisfies Record<string, MessageEntry>;

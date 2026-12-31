@@ -79,8 +79,8 @@ system ReadAuditSys {
 
       projection VisitCard {
         ward: string
-        patientName: string?
-        relativeName: string?
+        patientName: string? sensitive(pii)
+        relativeName: string? sensitive(pii)
         from Visit as v
         join Patient as p on v.patient
         join Patient as q on v.relative
@@ -129,7 +129,7 @@ system ReadAuditSys {
 
       projection VisitNotes {
         ward: string
-        notes: string?
+        notes: string? sensitive(phi)
         from Visit as v
         select ward = v.ward, notes = v.notes
       }

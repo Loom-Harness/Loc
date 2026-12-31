@@ -88,6 +88,9 @@ function columns(
   return p.stateFields.map((f) => {
     const selects = (q.selects ?? []).filter((s) => s.field === f.name);
     const own = { ...p, query: { ...q, selects, joins: [] } };
+    // A column computed from a masked member of the source it is read from is redacted too.
+    const redacted = q.rowMasks?.find((m) => m.field === f.name)?.seenWhen;
+    if (redacted) return { ...f, maskUnless: redacted };
     const mask = joins
       .flatMap((s) => {
         const read = joinedMembers(own, s.alias ?? "");

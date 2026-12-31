@@ -1,0 +1,14 @@
+// `note` takes a value tagged `pii` and does not declare the tag.
+system S {
+  subdomain M {
+    sensitivity { pii }
+    context C {
+      aggregate Person {
+        internal ssn: string? sensitive(pii)
+        internal note: string?
+        operation file() { note := ssn }
+      }
+    }
+  }
+}
+language Domain { term Person { plural: People } }

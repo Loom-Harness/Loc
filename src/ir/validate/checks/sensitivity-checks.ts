@@ -18,6 +18,11 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { contextsOf } from "../../plan/mask-stores.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
 import {
+  type UntaggedCopy,
+  untaggedCopies,
+  untaggedMigrationCopies,
+} from "../../plan/sensitive-copies.js";
+import {
   type SensitivePath,
   sensitivePathName,
   sensitivePaths,
@@ -28,10 +33,12 @@ import type {
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
   FieldIR,
+  LoomModel,
   SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import { fieldMask } from "../../util/mask-of.js";
+import { typeLabel } from "../../util/type-label.js";
 import { isNeverRead } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -67,8 +74,8 @@ export function validateSensitiveValues(
   sys: SystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
-  for (const { unit, via, exit, target } of sensitiveValues(ctx, contextsOf(sys, ctx)).found) {
-    const source = `${ctx.name}/${exit === "column" ? "projection/" : ""}${unit}`;
+  for (const { unit, via, exit } of sensitiveValues(ctx, contextsOf(sys, ctx)).found) {
+    const source = `${ctx.name}/${unit}`;
     const refuse = (message: string): void => {
       diags.push({
         severity: "error",
@@ -87,14 +94,39 @@ export function validateSensitiveValues(
       case "echoed":
         refuse(diagMessage("loom.sensitive-served-unmasked#echoed", { unit, via }));
         break;
-      case "column":
-        refuse(diagMessage("loom.sensitive-served-unmasked#column", { unit, via }));
-        break;
-      case "written":
-        refuse(diagMessage("loom.sensitive-served-unmasked#written", { unit, via, target }));
-        break;
     }
   }
+}
+
+/** Refuse each tagged value stored in a field without its tag
+ *  (`src/ir/plan/sensitive-copies.ts`). */
+export function validateSensitiveCopies(
+  contexts: readonly EnrichedBoundedContextIR[],
+  diags: LoomDiagnostic[],
+): void {
+  for (const c of untaggedCopies(contexts).found) diags.push(untagged(c, `${c.ctx}/${c.unit}`));
+}
+
+/** The same for what a `migration` block writes. */
+export function validateSensitiveMigrationCopies(loom: LoomModel, diags: LoomDiagnostic[]): void {
+  for (const c of untaggedMigrationCopies(loom).found) diags.push(untagged(c, c.unit));
+}
+
+function untagged(
+  { unit, via, target, tags, field }: UntaggedCopy,
+  source: string,
+): LoomDiagnostic {
+  const access =
+    field.access === undefined || field.access === "editable" ? "" : `${field.access} `;
+  const type = `${typeLabel(field.type)}${field.optional && field.type.kind !== "optional" ? "?" : ""}`;
+  const fix = `${access}${field.name}: ${type} sensitive(${tags.join(", ")})`;
+  return {
+    severity: "error",
+    code: "loom.sensitive-copy-untagged",
+    message: diagMessage("loom.sensitive-copy-untagged", { unit, via, target, fix }),
+    source,
+    origin: field.origin,
+  };
 }
 
 /** The refusal of the tagged value at `p`, which `row` serves in clear.  What to

@@ -43,6 +43,7 @@ import type {
   DomainServiceOperationIR,
   EntityDeclKind,
   ExprIR,
+  FieldIR,
   FunctionIR,
   IfLetOp,
   OperationIR,
@@ -135,6 +136,9 @@ export interface BodyScope extends FlowScope {
   destroyOf?: (owner: string) => OperationIR | undefined;
   serviceOf: (service: string, op: string) => DomainServiceOperationIR | undefined;
   valueObjectOf: (name: string) => ValueObjectIR | undefined;
+  /** Whether a field of a value object keeps what `l` names wherever the value object
+   *  goes, as a `secret` one does. */
+  keptBy?: (field: FieldIR, l: Label) => boolean;
   workflowFunctionOf: (workflow: string, name: string) => FunctionIR | undefined;
   /** Every hidden member inside `owner`, for an exit that takes it whole. */
   contentOf: (owner: string) => Label;
@@ -201,6 +205,8 @@ export interface MaskStore {
   at?: string;
   /** What the value was computed from. */
   carried: Label;
+  /** For a `send`, the context whose record it is. */
+  context?: string;
   /** The value is a whole row, `snapshot(row)`. */
   snapshot?: true;
   /** For an assignment, the hidden values among its recorded inputs
@@ -1336,8 +1342,13 @@ function flowOf(e: ExprIR, f: Frame): Flow {
             return mixed(args);
           }
           // A value object's `secret` field hides what is put into it.
-          const hides = (name: string): boolean =>
-            !f.raw && vo?.fields.find((x) => x.name === name)?.access === "secret";
+          const hides = (name: string, a: Flow): boolean => {
+            const field = f.raw ? undefined : vo?.fields.find((x) => x.name === name);
+            return (
+              field !== undefined &&
+              (field.access === "secret" || f.body?.keptBy?.(field, readWhole(a)) === true)
+            );
+          };
           return {
             own: NONE,
             fields: new Map(
@@ -1345,7 +1356,9 @@ function flowOf(e: ExprIR, f: Frame): Flow {
                 (a, i) =>
                   [
                     names[i]!,
-                    hides(names[i]!) ? withInside(CLEAN, { own: NONE, inside: readWhole(a) }) : a,
+                    hides(names[i]!, a)
+                      ? withInside(CLEAN, { own: NONE, inside: readWhole(a) })
+                      : a,
                   ] as const,
               ),
             ),
@@ -1948,9 +1961,10 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
       }
       case "send": {
         const fields = new Map<string, Flow>();
-        if (s.fields.length === 0) store(f, { exit: "send", owner: s.record }, CLEAN);
+        const { context } = s;
+        if (s.fields.length === 0) store(f, { exit: "send", owner: s.record, context }, CLEAN);
         for (const x of s.fields) {
-          const to = { exit: "send", owner: s.record, field: x.name } as const;
+          const to = { exit: "send", owner: s.record, context, field: x.name } as const;
           const v = flowOf(x.value, f);
           store(f, to, v, x.value);
           fields.set(x.name, v);
@@ -2316,6 +2330,19 @@ export function followStores(
   if ("expr" in body) return whole(flowOf(body.expr, f));
   const after = afterWorkflow(body.workflow, f);
   return body.answers ? whole(flowOf(body.answers, after)) : NONE;
+}
+
+/** `followStores` for the handler of a record that was sent, each of whose fields
+ *  arrives with the label `arrives` gives it. */
+export function followSent(
+  unit: AnsweringUnit,
+  arrives: ReadonlyMap<string, Label>,
+  scope: BodyScope,
+  sinks: MaskSinks,
+): void {
+  const fields = new Map([...arrives].map(([name, own]) => [name, { own }] as const));
+  const params = (unit.params ?? []).map((p) => [p.name, received(p, fields)] as const);
+  unitFlow(unit, { ...storing(scope, undefined, sinks), locals: new Map(params) });
 }
 
 /** `followStores` for the fold of one event, each of whose fields arrives with
