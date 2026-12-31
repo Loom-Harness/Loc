@@ -197,9 +197,9 @@ describe("react generator", () => {
     expect(orderPo).toMatch(/export class OrderDetailPage/);
     // Typed input contract.
     expect(orderPo).toMatch(/Partial<CreateOrderRequest>/);
-    expect(orderPo).toMatch(/AddLineRequest/);
+    expect(orderPo).toMatch(/AddLineFormState/);
     // One method per public op.
-    expect(orderPo).toMatch(/async addLine\(input: AddLineRequest\)/);
+    expect(orderPo).toMatch(/async addLine\(input: AddLineFormState\)/);
     expect(orderPo).toMatch(/async confirm\(\): Promise<this>/);
     // Locator helper for the contained collection's rows (assert via
     // toHaveCount).
@@ -685,8 +685,8 @@ describe("react generator", () => {
       const files = await buildFiles("examples/acme.ddd");
       const po = files.get("web_app/e2e/pages/workflows/place-order.ts")!;
       expect(po).toMatch(/export class PlaceOrderWorkflowPage/);
-      // Typed `fill` accepting Partial<PlaceOrderRequest>.
-      expect(po).toMatch(/async fill\(input: Partial<PlaceOrderRequest>\): Promise<this>/);
+      // Typed `fill` accepting Partial<PlaceOrderFormState>.
+      expect(po).toMatch(/async fill\(input: Partial<PlaceOrderFormState>\): Promise<this>/);
       // Drives inputs via the same testid prefix the form page uses.
       expect(po).toMatch(/workflow-place_order-input-customerId/);
       expect(po).toMatch(/workflow-place_order-input-productId/);
@@ -694,7 +694,7 @@ describe("react generator", () => {
       // Submit waits for navigation back to /workflows.
       expect(po).toMatch(/this\.page\.waitForURL\(\/\\\/workflows\$\/\)/);
       // Convenience `run` wraps goto + fill + submit.
-      expect(po).toMatch(/async run\(input: PlaceOrderRequest\): Promise<void>/);
+      expect(po).toMatch(/async run\(input: PlaceOrderFormState\): Promise<void>/);
     });
 
     it("UI spec lowers ui.workflows.<name>(...) to the generated page object's run()", async () => {

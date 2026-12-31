@@ -47,6 +47,7 @@ import {
   requiresSignIn,
 } from "./entry-surface.js";
 import { observersOf } from "./observers.js";
+import { projectionReadTargets } from "./route-scope.js";
 import { type ReadBypass, rowScopeRestrictions } from "./row-scope.js";
 import { serverDefaultedFields } from "./server-default.js";
 import { workflowBodyReads } from "./tenant-scope.js";
@@ -64,11 +65,18 @@ class RouteReads {
     private readonly knowsCallers: boolean,
   ) {}
 
-  /** Needs a caller, for itself or for the rows an `exists` in it looks at. */
-  private asks(e: ExprIR | undefined): boolean {
-    return needsCaller(e, this.ctx, (name) =>
-      this.sys.subdomains.flatMap((sd) => sd.contexts).find((c) => c.name === name),
-    );
+  /** Needs a caller, for itself or for the rows an `exists` in it looks at.
+   *  `home` is the context `e` is written in. */
+  private asks(e: ExprIR | undefined, home: BoundedContextIR = this.ctx): boolean {
+    return needsCaller(e, home, (name) => this.contextNamed(name));
+  }
+
+  private contexts(): BoundedContextIR[] {
+    return this.sys.subdomains.flatMap((sd) => sd.contexts);
+  }
+
+  private contextNamed(name: string): BoundedContextIR | undefined {
+    return this.contexts().find((c) => c.name === name);
   }
 
   private note(site: string): void {
@@ -86,14 +94,15 @@ class RouteReads {
   }
 
   /** The row filters one read of `name` applies.  A tenant-owned aggregate is
-   *  `loom.anonymous-route-tenant-data`'s. */
-  rowFilters(name: string, ignoring?: ReadBypass): void {
-    const agg = this.aggregate(name);
+   *  `loom.anonymous-route-tenant-data`'s.  `home` is the context that declares
+   *  the aggregate: a projection may read and join another one's. */
+  rowFilters(name: string, ignoring?: ReadBypass, home: BoundedContextIR = this.ctx): void {
+    const agg = home.aggregates.find((a) => a.name === name);
     if (!agg || (this.sys.tenancy && isTenantData(agg))) return;
-    const scope = rowScopeRestrictions(agg, this.ctx.aggregates, { ignoring });
+    const scope = rowScopeRestrictions(agg, home.aggregates, { ignoring });
     const own = [...scope.restrictions, ...scope.subtypeRestrictions.map((g) => g.restriction)];
     for (const r of own) {
-      if (this.asks(r.predicate)) this.note(`the row filter on '${name}'`);
+      if (this.asks(r.predicate, home)) this.note(`the row filter on '${name}'`);
     }
   }
 
@@ -172,7 +181,13 @@ class RouteReads {
     this.observers(agg, "delete");
   }
 
+  /** A read of `p`: its query, and the row filters of what it reads and joins. */
   projection(p: ProjectionIR): void {
+    for (const t of projectionReadTargets(p, this.ctx, this.contexts())) {
+      if (t.kind === "aggregate") {
+        this.rowFilters(t.aggregate, p.query, this.contextNamed(t.context));
+      }
+    }
     const q = p.query;
     if (!q) return;
     const exprs = [
@@ -341,9 +356,6 @@ class RouteReads {
       const p = this.ctx.projections?.find((x) => x.name === projection);
       if (p) {
         this.projection(p);
-        for (const t of e.rowScopes) {
-          if ("aggregate" in t) this.rowFilters(t.aggregate, p.query);
-        }
       }
     }
   }

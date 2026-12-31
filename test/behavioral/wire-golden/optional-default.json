@@ -692,23 +692,80 @@
     {
       "seq": 53,
       "method": "POST",
-      "path": "/api/ask",
-      "status": 204,
-      "body": ""
+      "path": "/api/hand",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
     },
     {
       "seq": 54,
-      "method": "POST",
-      "path": "/__test/settle",
+      "method": "GET",
+      "path": "/api/shelves/{id}",
       "status": 200,
       "body": {
-        "parked": [],
-        "settled": true
+        "id": "<volatile:key>",
+        "label": "hand out",
+        "slots": 7
       }
     },
     {
       "seq": 55,
       "method": "POST",
+      "path": "/api/hand",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/shelves/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "hand none",
+        "slots": null
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/hand",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/shelves/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "hand three",
+        "slots": 3
+      }
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/hand",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/hand",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "POST",
       "path": "/__test/settle",
       "status": 200,
       "body": {
@@ -717,9 +774,36 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 61,
+      "method": "POST",
+      "path": "/api/ask",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 62,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 64,
       "method": "GET",
-      "path": "/api/shelves",
+      "path": "/api/shelves?pageSize=100",
       "status": 200,
       "body": {
         "items": [
@@ -810,18 +894,162 @@
           },
           {
             "id": "<volatile:key>",
+            "label": "hand out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "hand none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "hand three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
             "label": "asked",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "by hand",
             "slots": 7
           }
         ],
         "page": 1,
-        "pageSize": 20,
-        "total": 18,
+        "pageSize": 100,
+        "total": 22,
         "totalPages": 1
       }
     },
     {
-      "seq": 57,
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/shelves?pageSize=100",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "hand out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "hand none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "hand three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "by hand",
+            "slots": 7
+          }
+        ],
+        "page": 1,
+        "pageSize": 100,
+        "total": 22,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 66,
       "method": "PATCH",
       "path": "/api/shelves",
       "status": 405,
@@ -835,7 +1063,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 67,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -849,7 +1077,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 68,
       "method": "POST",
       "path": "/api/shelves",
       "status": 400,

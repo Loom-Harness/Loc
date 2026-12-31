@@ -33,7 +33,7 @@ import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { WORK } from "../body-frame.js";
 import { answerEmptyLine, answeredId, answerLines, answerSchema } from "../handler-answer.js";
 import { refusalLine } from "../problem-responses.js";
-import { answerZod } from "./answer-schema.js";
+import { absentComponent, answerZod } from "./answer-schema.js";
 import { type DispatchBlock, dispatchFunction, dispatchRef, entryArg } from "./dispatch.js";
 import type { Materialised } from "./request.js";
 import {
@@ -120,7 +120,8 @@ function resultSchema(h: Handler, t: TypeIR, ctx: EnrichedBoundedContextIR): str
   const row = ref(
     tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(read.workflowName)),
   );
-  return read.read.op === "all" ? `z.array(${row})` : row;
+  if (read.read.op === "all") return `z.array(${row})`;
+  return t.kind === "optional" ? absentComponent(row) : row;
 }
 
 /** The route's exit for a serialized value. */
