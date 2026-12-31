@@ -6,6 +6,7 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import { quickfix, unfoldMacro } from "../../src/api/refactor.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { inAnyOrder } from "../_helpers/written-handlers.js";
 
 const ALL = ["Task", "Memo", "Ship", "TaskTotals", "MemoTotals", "AuditEntry"];
 const calls = (names: readonly string[]): string =>
@@ -56,13 +57,7 @@ async function unfold(source: string, macro: string): Promise<string> {
   return TextDocument.applyEdits(TextDocument.create("m.ddd", "ddd", 0, source), [...r.edits]);
 }
 
-/** The generated files, each as its words: an unfold may write in another order. */
-async function app(source: string): Promise<Record<string, string>> {
-  const files = await generateSystemFiles(source);
-  return Object.fromEntries(
-    [...files].map(([path, text]) => [path, (text.match(/\w+/g) ?? []).sort().join(" ")]),
-  );
-}
+const app = async (source: string) => inAnyOrder(await generateSystemFiles(source));
 
 const errorsOf = async (source: string): Promise<string[]> =>
   (await parseString(source)).diagnostics

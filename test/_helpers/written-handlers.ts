@@ -14,3 +14,10 @@ export async function withWrittenHandlers(source: string, context: string): Prom
   }
   return text;
 }
+
+/** Each generated file as its words, sorted: an unfold writes at the end of the body, so
+ *  the same declarations can stand in another order. */
+export const inAnyOrder = (files: ReadonlyMap<string, string>): Record<string, string> =>
+  Object.fromEntries(
+    [...files].map(([path, text]) => [path, (text.match(/\w+/g) ?? []).sort().join(" ")]),
+  );
