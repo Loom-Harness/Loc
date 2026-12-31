@@ -52,6 +52,7 @@ import {
   externTsxUserFile,
 } from "../_frontend/extern-shim.js";
 import { pageEmitPath, pageModuleSpecifier } from "../_frontend/page-identity.js";
+import { pageRoutesOf } from "../_frontend/workflow-landing.js";
 import type { WorkflowPageObjectResolver } from "../_frontend/workflow-page-object.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
@@ -151,9 +152,17 @@ export function hostKey(host: SubframedRoutes["host"]): string {
 /** Whether the App shell's per-aggregate / per-workflow loop mounts `page`: it fills
  *  a conventional slot at that slot's route, inside the shell itself.  Any other page
  *  is mounted by `deriveExtraRoutesFromUi`, at the route and in the frame it declares. */
-export function mountsInShellSlot(ui: UiIR, page: PageIR, nameCtx: PageNameCtx): boolean {
+export function mountsInShellSlot(
+  ui: UiIR,
+  page: PageIR,
+  nameCtx: PageNameCtx,
+  /** A frozen pack mounts such a page at the slot's route whatever it declares. */
+  live: boolean,
+): boolean {
   const route = conventionalRoute(classifyPage(page, nameCtx));
-  if (route === undefined || page.route !== route) return false;
+  if (route === undefined) return false;
+  if (!live) return true;
+  if (page.route !== route) return false;
   const frame = frameOfPage(ui, page);
   if (frame && (frame.area.length > 0 || frameForm(frame) === "none")) return false;
   return subframesOfPage(ui, page).length === 0;
@@ -170,6 +179,7 @@ export function deriveExtraRoutesFromUi(
   ui: UiIR,
   topLevelComponents: readonly ComponentIR[] = [],
   nameCtx: PageNameCtx = { aggregateNames: [], workflowNames: [] },
+  live = true,
 ): {
   inShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[];
   outOfShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[];
@@ -195,7 +205,7 @@ export function deriveExtraRoutesFromUi(
   for (const c of ui.components) userComponents.set(c.name, c.params);
   for (const page of ui.pages) {
     if (!page.route) continue;
-    if (mountsInShellSlot(ui, page, nameCtx)) continue;
+    if (mountsInShellSlot(ui, page, nameCtx, live)) continue;
     if (page.body) {
       const route: import("./templating/preparers/app-shell.js").ExtraPageRoute = {
         // Both halves come from the page's emit identity, NOT from `page.name`.
@@ -251,14 +261,7 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
   for (const c of ui.components) userComponents.set(c.name, c.params);
   // Page name → declared route, so an `Action`'s `then: navigate(<Page>)`
   // targets the page's real path (only routable pages are included).
-  const pageRoutes = new Map<string, string>();
-  for (const page of ui.pages) {
-    if (!page.route) continue;
-    pageRoutes.set(page.name, page.route);
-    // Also under the route: generated pages of several areas share a name
-    // (`Detail`), and a form asks whether a route exists.
-    pageRoutes.set(page.route, page.route);
-  }
+  const pageRoutes = pageRoutesOf(ui, pageCtx);
   // Menu links to a gated page render behind that page's gate.
   const navGates = navLinkGates(ui, ctx.authUi ?? false);
   // Extern frontend functions (extern-function-hook-escape-hatch.md §3):

@@ -73,7 +73,7 @@ describe("Action operation parameters (F1)", () => {
     for (const body of [guarded, "Toolbar { OperationForm { order.rename } }"]) {
       const errs = await errorsWithCode(withBody("Order?", body), code);
       expect(errs, body).toHaveLength(1);
-      expect(errs[0]).toContain("order: Order`");
+      expect(errs[0]).toContain("component C(order: Order)");
       expect(await errorsWithCode(withBody("Order", body), code), body).toEqual([]);
     }
   });

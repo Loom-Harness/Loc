@@ -160,6 +160,11 @@ export async function plainPageProbe(browser, origin) {
   const marks = await page.getByTestId("crates-detail-marks").locator("tbody tr").allInnerTexts();
   holds(marks.join() === "7,9", `a provenanced number list shows ${JSON.stringify(marks)}`);
 
+  const label = await page.request.post(`${origin}/api/labels`, { data: { name: "Fragile", crate: id } });
+  await page.goto(`${origin}/label/${(await label.json()).id}`);
+  await page.locator(`a[href$="/stock/${id}/open"]`).click({ timeout: 10_000 }).catch(() => why.push("a reference does not link to the Detail page at its own route"));
+  await page.getByTestId("seal").waitFor({ timeout: 10_000 }).catch(() => why.push("a reference does not open the record's page"));
+
   if (process.env.LOOM_PROBE_SHOTS) {
     for (const [name, size] of Object.entries({ desk: DESK, phone: PHONE })) {
       await page.setViewportSize(size);

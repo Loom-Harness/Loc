@@ -130,7 +130,7 @@ function routesOf(aggregate: string, ui: UiIR, pageNames: PageNameCtx): PageObje
   return {
     list: routeOf("aggregate-list"),
     new: routeOf("aggregate-new"),
-    detail: detail?.includes(":id") ? detail : undefined,
+    detail: detail?.split(":").length === 2 ? detail : undefined,
   };
 }
 
@@ -182,7 +182,13 @@ export function emitPageObjectsForUi(
         if (!wf) break;
         out.set(
           spellPath(`e2e/pages/workflows/${snake(wf.name)}.ts`),
-          buildWorkflowPageObject(wf, undefined, selectStyle, options.fillsOptional),
+          buildWorkflowPageObject(
+            wf,
+            undefined,
+            selectStyle,
+            options.fillsOptional,
+            options.ownRoutes ? page.route : undefined,
+          ),
         );
         break;
       }

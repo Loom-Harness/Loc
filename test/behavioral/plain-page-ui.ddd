@@ -14,7 +14,7 @@
 // nothing chosen that it is required.
 //
 // Pages: a page of the author's named as a generated one (`List` in `area Crates`)
-// stands at the route it declares, and the app imports no page the ui has not.  A
+// stands at the route it declares, a reference to its record links there, and the app imports no page the ui has not.  A
 // conditional first in a `Card` is its content, not its title.  A `provenanced` list
 // shows its values.  The tables live in the database's `public` schema.
 // React with the `shadcn` pack only: a frozen target keeps what it rendered.
@@ -28,9 +28,11 @@ system PlainPageUi {
       aggregate Crate has crud {
         title: string
         sealed: bool
+        derived display: string = title
         tags: string[] provenanced
         marks: int[] provenanced
       }
+      aggregate Label has crud { name: string  crate: Crate id }
       workflow HoldItem {
         create(item: Item id, guest: string) {
           let found = Item.get(item)
@@ -72,6 +74,15 @@ system PlainPageUi {
         },
         Toolbar { Heading { "Title side", level: 2, testid: "split-1" }, Button { "New", onClick: go, testid: "split-2" }, testid: "split" },
         Button { "Alone", onClick: go, testid: "stack-button" }
+      }
+    }
+    page LabelView(id: Label id) {
+      route: "/label/:id"
+      title: "Label"
+      body: QueryView {
+        of: ShopApi.getLabelById(id: id),
+        single: true,
+        data: found => Card { Stack { fields(of: Label, from: found) } }
       }
     }
     // The roles and the area of the generated pages, at routes of their own.
@@ -153,4 +164,5 @@ system PlainPageUi {
 language Domain {
   term Item { plural: Items }
   term Crate { plural: Crates }
+  term Label { plural: Labels }
 }

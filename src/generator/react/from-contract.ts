@@ -93,6 +93,7 @@ import { brandTokens, prepareThemeFonts, withFontImports } from "../_frontend/th
 import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
 import { contractUsesMoney, contractUsesProvenance } from "../_frontend/usage-flags.js";
 import { emitJsValueEqualsHelpers } from "../_frontend/value-equals.js";
+import { pageRoutesOf } from "../_frontend/workflow-landing.js";
 import { workflowPageObjectsOfContract } from "../_frontend/workflow-page-object.js";
 import {
   buildWorkflowsApiModule,
@@ -389,9 +390,7 @@ function reactProject(
     workflowPageObject: workflowPageObjectsOfContract(
       contract,
       contextNames,
-      livePack
-        ? new Map(ui.pages.flatMap((p) => (p.route ? [[p.name, p.route] as const] : [])))
-        : undefined,
+      livePack ? pageRoutesOf(ui, pageCtx) : undefined,
     ),
     pack,
     topLevelComponents: contractUi.components,
@@ -444,7 +443,7 @@ function reactProject(
     spellPath: kebabFile,
     rowLink: "href",
     fillsOptional: livePack,
-    ownRoutes: true,
+    ownRoutes: livePack,
   });
   for (const [path, content] of pageObjects) out.set(path, content);
 
@@ -722,7 +721,7 @@ function reactProject(
   // `prepareAppShellVM`.  Pages under `frame: none` go to a
   // separate `outOfShell` channel that mounts as sibling routes
   // outside the AppShell chrome.
-  const extraRouteSplit = deriveExtraRoutesFromUi(ui, contractUi.components, pageCtx);
+  const extraRouteSplit = deriveExtraRoutesFromUi(ui, contractUi.components, pageCtx, livePack);
   const extraRoutes = extraRouteSplit.inShell;
   const outOfShellRoutes = extraRouteSplit.outOfShell;
   // Menu links to a gated page render behind that page's gate.
@@ -797,7 +796,7 @@ function reactProject(
       ui,
       pageCtx,
       authUi,
-      defaultNavSections(aggregates, workflows, ui.pages, pageCtx, authUi, visitors),
+      defaultNavSections(aggregates, workflows, ui.pages, pageCtx, livePack, authUi, visitors),
       { nameLabelKeys: true, visitors },
     ) ??
     // A frozen pack keeps its heading over an empty menu.
@@ -821,7 +820,7 @@ function reactProject(
       // The conventional pages the shell mounts, each with the module it was
       // emitted at (`page.emitPath`): the shell imports no page by convention.
       buildPageModuleIndex(
-        { ...ui, pages: ui.pages.filter((p) => mountsInShellSlot(ui, p, pageCtx)) },
+        { ...ui, pages: ui.pages.filter((p) => mountsInShellSlot(ui, p, pageCtx, livePack)) },
         pageCtx,
       ),
       localeSwitchable,

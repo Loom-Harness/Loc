@@ -1,1 +1,1 @@
-<RouterLink to={`{{{pathPrefix}}}${ {{{idExpr}}} }`}{{{testidAttr}}}>{{{refOpen}}}<IdValue id={ {{{idExpr}}} } />{{{refClose}}}</RouterLink>
+{{#if unlinked}}<span{{{testidAttr}}}>{{{refOpen}}}<IdValue id={ {{{idExpr}}} } />{{{refClose}}}</span>{{else}}<RouterLink to={`{{{pathPrefix}}}${ {{{idExpr}}} }{{{pathSuffix}}}`}{{{testidAttr}}}>{{{refOpen}}}<IdValue id={ {{{idExpr}}} } />{{{refClose}}}</RouterLink>{{/if}}

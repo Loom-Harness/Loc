@@ -11,7 +11,12 @@
 // ---------------------------------------------------------------------------
 
 import type { AggregateIR, PageIR } from "../../../../ir/types/loom-ir.js";
-import { classifyPage, type PageNameCtx, pageSlotKey } from "../../../../ir/util/page-kind.js";
+import {
+  classifyPage,
+  conventionalRoute,
+  type PageNameCtx,
+  pageSlotKey,
+} from "../../../../ir/util/page-kind.js";
 import { humanize, plural, snake } from "../../../../util/naming.js";
 import { routeSegmentFor } from "../../../../util/storage-names.js";
 import { isNavigable, requiresJsField } from "../../../_frontend/menu-emitter.js";
@@ -60,26 +65,31 @@ export function defaultNavSections(
   workflows: readonly { readonly name: string }[],
   uiPages: readonly PageIR[],
   nameCtx: PageNameCtx,
+  /** A frozen pack links the generated route whatever the page declares, and the
+   *  workflows' index beside any workflow form. */
+  live: boolean,
   authUi = false,
   visitors = false,
 ): NavSectionVM[] {
   const bySlot = new Map<string, PageIR>();
   for (const page of uiPages) {
     const slot = pageSlotKey(classifyPage(page, nameCtx));
-    if (slot !== undefined && !bySlot.has(slot) && isNavigable(page)) bySlot.set(slot, page);
+    if (slot !== undefined && !bySlot.has(slot) && (!live || isNavigable(page)))
+      bySlot.set(slot, page);
   }
   /** The link to the page filling `slot`, or none where no page a menu can open
    *  does.  It inherits the page's gate. */
   const link = (slot: string, label: string, testId: string, exact = false): NavEntryVM[] => {
     const page = bySlot.get(slot);
     if (!page?.route) return [];
+    const to = live ? page.route : conventionalRoute(classifyPage(page, nameCtx))!;
     const { requiresJs } = requiresJsField(page, authUi, visitors);
     return [
       {
-        to: page.route,
+        to,
         label,
         testId,
-        activeArgs: `${JSON.stringify(page.route)}${exact ? ", { exact: true }" : ""}`,
+        activeArgs: `${JSON.stringify(to)}${exact ? ", { exact: true }" : ""}`,
         ...(requiresJs ? { requiresJs } : {}),
       },
     ];

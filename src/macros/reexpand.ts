@@ -6,13 +6,14 @@
 // so what the macros wrote would go on showing the files as they were.  Each such
 // document is parsed again here, and the expander writes into the new root.
 
-import { DocumentState, type LangiumDocument, type Mutable, type URI } from "langium";
+import { Cancellation, DocumentState, type LangiumDocument, type Mutable, type URI } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { composedFor } from "../language/composed-roots.js";
 import type { Model } from "../language/generated/ast.js";
 
 export function registerReexpansion(shared: LangiumSharedServices): void {
-  const { DocumentBuilder, IndexManager, LangiumDocuments } = shared.workspace;
+  const { DocumentBuilder, IndexManager, LangiumDocuments, LangiumDocumentFactory } =
+    shared.workspace;
   /** The files each document's macros read at its last expansion.  A file deleted
    *  since is no longer in the closure `composedFor` answers. */
   const readFrom = new WeakMap<LangiumDocument, ReadonlySet<string>>();
@@ -23,26 +24,41 @@ export function registerReexpansion(shared: LangiumSharedServices): void {
     for (const doc of docs) readFrom.set(doc, new Set(closureOf(doc)));
   });
 
-  DocumentBuilder.onUpdate((changed: URI[], deleted: URI[]) => {
-    // `build` announces the documents it is given as well; it starts from their
-    // parsed state and builds no other, so nothing else may be reset for it.
-    const edited = new Set([
-      ...changed
-        .filter((uri) => LangiumDocuments.getDocument(uri)?.state === DocumentState.Changed)
-        .map(String),
-      ...deleted.map(String),
-    ]);
+  /** The text of each document that its last error-free parse read. */
+  const readText = new WeakMap<LangiumDocument, string>();
+  const parsesCleanly = (doc: LangiumDocument): boolean =>
+    doc.parseResult.lexerErrors.length === 0 && doc.parseResult.parserErrors.length === 0;
+  DocumentBuilder.onBuildPhase(DocumentState.Parsed, (docs) => {
+    for (const doc of docs) if (parsesCleanly(doc)) readText.set(doc, doc.textDocument.getText());
+  });
+
+  DocumentBuilder.onUpdate(async (changed: URI[], deleted: URI[]) => {
+    const edited = new Set(deleted.map(String));
+    for (const uri of changed) {
+      const doc = LangiumDocuments.getDocument(uri);
+      // `build` announces the documents it is given as well; it starts from their
+      // parsed state and builds no other, so nothing else may be reset for it.
+      if (doc?.state !== DocumentState.Changed) continue;
+      // Parsed here, ahead of the build's own parse phase, which then has nothing to
+      // do: a half-typed declaration has no type to expand from, so what read the file
+      // keeps what it read until the file parses again.
+      await LangiumDocumentFactory.update(doc, Cancellation.CancellationToken.None);
+      if (parsesCleanly(doc) && readText.get(doc) !== doc.textDocument.getText())
+        edited.add(uri.toString());
+    }
     if (edited.size === 0) return;
-    const others = LangiumDocuments.all.filter((d) => !edited.has(d.uri.toString())).toArray();
-    const stale = others.filter(
+    const documents = LangiumDocuments.all.toArray();
+    // A document announced as changed whose own text is as it was belongs here too: it
+    // kept its AST.
+    const stale = documents.filter(
       (doc) =>
-        doc.state !== DocumentState.Changed &&
+        !edited.has(doc.uri.toString()) &&
         [...closureOf(doc), ...(readFrom.get(doc) ?? [])].some((uri) => edited.has(uri)),
     );
     if (stale.length === 0) return;
     const reparsed = new Set(stale.map((d) => d.uri.toString()));
     // A document that refers into a reparsed one holds nodes of its former AST.
-    for (const doc of others)
+    for (const doc of documents)
       if (!reparsed.has(doc.uri.toString()) && IndexManager.isAffected(doc, reparsed))
         DocumentBuilder.resetToState(doc, DocumentState.ComputedScopes);
     for (const doc of stale) {

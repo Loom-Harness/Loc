@@ -5,6 +5,7 @@ import { routeSegmentFor } from "../../util/storage-names.js";
 import { finalizeTsModule, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import type { FrontendAggregate } from "./aggregate-model.js";
 import { unwrapOpt } from "./form-helpers.js";
+import { atRecord } from "./workflow-landing.js";
 // ---------------------------------------------------------------------------
 // Page-object builder — emits Playwright page-object classes per
 // aggregate keyed off the data-testids sprinkled by pages-emitter.ts.
@@ -24,7 +25,7 @@ import { unwrapOpt } from "./form-helpers.js";
 export interface PageObjectRoutes {
   readonly list?: string;
   readonly new?: string;
-  /** A route with an `:id`. */
+  /** A route with one slot, the record's id. */
   readonly detail?: string;
 }
 
@@ -48,7 +49,7 @@ export function buildPageObjectModule(
   const slug = routeSegmentFor(agg.name);
   const detailRoute = routes.detail ?? `/${slug}/:id`;
   /** The Detail page's path for the id the emitted expression `id` holds. */
-  const detailPath = (id: string): string => detailRoute.replace(":id", `\${${id}}`);
+  const detailPath = (id: string): string => atRecord(detailRoute, `\${${id}}`);
   const aggCap = upperFirst(agg.name);
   // The New page (and its list "New" button + create() navigation) exists
   // only when the aggregate exposes a REST create surface — the SAME

@@ -57,6 +57,11 @@ describe("macro expansion is idempotent across LSP rebuilds", () => {
       shared.workspace.LangiumDocuments.addDocument(doc);
       await shared.workspace.DocumentBuilder.update([uri(rel)], []);
     };
+    /** Several files announced in one update. */
+    const update = async (files: Record<string, string>): Promise<void> => {
+      for (const [rel, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, rel), text);
+      await shared.workspace.DocumentBuilder.update(Object.keys(files).map(uri), []);
+    };
     const remove = async (rel: string): Promise<void> => {
       fs.rmSync(path.join(dir, rel));
       await shared.workspace.DocumentBuilder.update([], [uri(rel)]);
@@ -86,7 +91,7 @@ describe("macro expansion is idempotent across LSP rebuilds", () => {
     };
     const errors = (rel: string): string[] =>
       (doc(rel)?.diagnostics ?? []).filter((d) => d.severity === 1).map(diagText);
-    return { write, remove, shape, ast, text, errors };
+    return { write, update, remove, shape, ast, text, errors };
   }
 
   const SALES = `subdomain Sales {
@@ -165,6 +170,30 @@ ui Web has pages(of: [SalesApi]) { }
     expect(text("main.ddd")).not.toContain("priority");
     await write("orders.ddd", more);
     expect(text("main.ddd")).toContain("priority");
+    expect(errors("main.ddd")).toEqual([]);
+  });
+
+  it("a half-typed field keeps the pages as they were, without an error of theirs", async () => {
+    const { write, text, errors } = harness();
+    await write("sales.ddd", SALES);
+    await write("main.ddd", HOST);
+    const typed = (field: string): string => SALES.replace("qty: int", `qty: int  ${field}`);
+    await write("sales.ddd", typed("priority: "));
+    expect(errors("sales.ddd")).not.toEqual([]);
+    expect(errors("main.ddd")).toEqual([]);
+    expect(text("main.ddd")).toContain("qty");
+    await write("sales.ddd", typed("priority: int"));
+    expect(text("main.ddd")).toContain("priority");
+    expect(errors("main.ddd")).toEqual([]);
+  });
+
+  it("the pages follow when their own file is announced as changed too", async () => {
+    const { write, update, text, errors } = harness();
+    await write("sales.ddd", SALES);
+    await write("main.ddd", HOST);
+    await update({ "sales.ddd": SALES.replace("qty: int", "amount: int"), "main.ddd": HOST });
+    expect(text("main.ddd")).toContain("amount");
+    expect(text("main.ddd")).not.toContain("qty");
     expect(errors("main.ddd")).toEqual([]);
   });
 
