@@ -311,10 +311,7 @@ const DRIZZLE_BUILDERS = [
   "customType",
 ] as const;
 
-const SCHEMA_MODULE_NAMES: ReadonlySet<string> = new Set([
-  ...DRIZZLE_BUILDERS,
-  "sql",
-]);
+const SCHEMA_MODULE_NAMES: ReadonlySet<string> = new Set([...DRIZZLE_BUILDERS, "sql"]);
 
 /** The constant a context's `schema.ts` declares for the table of `owner` (an
  *  aggregate, part, workflow or projection), which every query reads as
