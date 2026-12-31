@@ -48,6 +48,7 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   keep: "work",
   kept: "work",
   onUndone: "work",
+  keptBelow: "work",
   keepLoaded: "work",
   keepSaved: "work",
   updateKept: "work",

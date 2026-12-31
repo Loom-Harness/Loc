@@ -19,10 +19,12 @@ import { type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import { domainClassType } from "./render-module-expr.js";
 import {
   contextFilterPredicate,
+  drizzlePartsReadMethod,
   findByIdMethod,
   findManyByIdsMethod,
   findQueryMethod,
   kindPredicate,
+  partsBelowFunction,
   reifiableCriterion,
   renderCriterionFn,
   repoTableName,
@@ -156,6 +158,7 @@ export function buildRepositoryFile(
     // (the generated TypeScript must stay erasable) and emit/value-objects.ts's renderValueObject.
     ...workMember(database),
     "",
+    ...drizzlePartsReadMethod(agg, ctx),
     findByIdM,
     "",
     getByIdM,
@@ -185,7 +188,7 @@ export function buildRepositoryFile(
   // outside the class but render the same Drizzle operators, so they are part
   // of "what this file spells".
   const admissionHelper = refAdmissionHelper(agg, ctx, foreign);
-  const rowsBelow = drizzleRowsBelow(agg, ctx);
+  const rowsBelow = [...drizzleRowsBelow(agg, ctx), ...partsBelowFunction(agg, ctx, true)];
   const renderedBody = [...criterionFns, ...admissionHelper, ...rowsBelow, bodyStr].join("\n");
   const usesTx = renderedBody.includes(TX);
   return lines(
