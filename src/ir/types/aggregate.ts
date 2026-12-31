@@ -11,6 +11,7 @@ import type {
   OperationIR,
   UniqueKeyIR,
 } from "./members.js";
+import type { OriginRef } from "./origin.js";
 import type { StmtIR } from "./stmt.js";
 import type { SensitivityTags, Sourced } from "./types.js";
 
@@ -270,6 +271,8 @@ export interface ContextStampAssignmentIR {
    *  spliced it from a `capability`), else undefined.  What an `ignoring` on a
    *  create resolves against. */
   capability?: string;
+  /** Where the assignment is written, for a diagnostic. */
+  origin?: OriginRef;
 }
 
 /** The clauses every test block may carry, declared once.  Both are
