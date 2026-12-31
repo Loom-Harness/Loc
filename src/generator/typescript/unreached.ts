@@ -1,4 +1,5 @@
 import { containsHatchTag } from "../../util/hatch.js";
+import { resourceFile } from "./layout.js";
 import type { TsOutputMap } from "./ts-output.js";
 
 // ---------------------------------------------------------------------------
@@ -21,19 +22,25 @@ import type { TsOutputMap } from "./ts-output.js";
 
 /** The modules a hand-written file may import (docs/extern.md, docs/resources.md). */
 const FOR_HAND_WRITTEN =
-  /^(?:kernel\/errors|platform\/(?:work|fetch-outside|auth\/(?:callers|user-types|verifier)|resources\/[^/]+)|(?!host\/|platform\/|kernel\/)[^/]+\/(?:ids|events|value-objects|services|repository-ports|record-types|[^/]+\.(?:gates|base)|[^/.]+))\.ts$/;
+  /^(?:kernel\/errors|platform\/(?:work|fetch-outside|auth\/(?:callers|user-types|verifier)|resources\/[^/]+)|(?!host\/|platform\/|kernel\/)[^/]+\/(?:ids|events|value-objects|services|repository-ports|record-types|[^/]+\.(?:gates|base)|[^/.]+-handler-contract))\.ts$/;
 
 export const offeredToHandWritten = (path: string): boolean => FOR_HAND_WRITTEN.test(path);
+
+/** The folder of the resource clients. */
+const RESOURCES = resourceFile("").slice(0, -".ts".length);
 
 const CONTEXT_DECLARATIONS =
   /^(?!host\/|platform\/|kernel\/)[^/]+\/(?:services|value-objects)\.ts$/;
 
-/** Whether the module at `path` holds a declaration of the model, and is not
- *  empty or a re-export of another's. */
+/** Whether a module exports a name of its own: it is not empty, and not only a
+ *  re-export of others. */
+const exportsName = (text: string): boolean => /^export (?!\*|\{\})/m.test(text);
+
+/** Whether the module at `path` holds a declaration of the model. */
 const declaresModel = (path: string, text: string): boolean =>
   path.endsWith(".repository.ts") ||
-  path.startsWith("platform/resources/") ||
-  (CONTEXT_DECLARATIONS.test(path) && /^export (?!\*|\{\})/m.test(text));
+  path.startsWith(RESOURCES) ||
+  (CONTEXT_DECLARATIONS.test(path) && exportsName(text));
 
 const IMPORT = /\b(?:from|import)\s*\(?\s*"(\.[^"]*)"/g;
 const NAMED_FILE = /[\w./-]+\.ts\b/g;
@@ -64,7 +71,7 @@ export function unreachedModules(files: ReadonlyMap<string, string>): string[] {
         p.endsWith(".test.ts") ||
         declaresModel(p, files.get(p)!) ||
         containsHatchTag(files.get(p)!) ||
-        (handWritten && offeredToHandWritten(p)),
+        (handWritten && offeredToHandWritten(p) && exportsName(files.get(p)!)),
     ),
   ]);
   // A set visits what is added to it while it is walked.

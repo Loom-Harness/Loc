@@ -12,9 +12,6 @@ export const PlaceOrderRequest = z.object({
 export type PlaceOrderRequest = z.infer<typeof PlaceOrderRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type PlaceOrderFormState = z.input<typeof PlaceOrderRequest>;
-/** Post-parse payload shape (z.output) — money fields are Decimal. */
-export type PlaceOrderPayload = z.output<typeof PlaceOrderRequest>;
-
 export function usePlaceOrderWorkflow() {
   return useWrite(async (_to, input: PlaceOrderRequest, headers) => {
     await api.post(`/workflows/place_order`, input, headers);

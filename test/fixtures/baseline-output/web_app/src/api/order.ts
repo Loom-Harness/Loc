@@ -25,8 +25,6 @@ export const AddLineRequest = z.object({
 export type AddLineRequest = z.infer<typeof AddLineRequest>;
 /** Pre-parse form shape (z.input) — money fields are decimal strings. */
 export type AddLineFormState = z.input<typeof AddLineRequest>;
-/** Post-parse payload shape (z.output) — money fields are Decimal. */
-export type AddLinePayload = z.output<typeof AddLineRequest>;
 export const ConfirmOrderRequest = z.object({
 });
 export type ConfirmOrderRequest = z.infer<typeof ConfirmOrderRequest>;
@@ -55,8 +53,6 @@ export const OrderResponse = z.object({
   lines: z.array(OrderLineResponse),
 });
 export type OrderResponse = z.infer<typeof OrderResponse>;
-export const OrderListResponse = z.array(OrderResponse);
-export type OrderListResponse = z.infer<typeof OrderListResponse>;
 export const OrderPaged = z.object({ items: z.array(OrderResponse), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() });
 export type OrderPaged = z.infer<typeof OrderPaged>;
 
@@ -68,20 +64,6 @@ export function useOrderList(query: OrderListQueryInput = {}) {
       const search = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
       const response = await api.get(`/orders${search ? "?" + search : ""}`);
       return OrderPaged.parse(response);
-    },
-  });
-}
-
-export function useOrderOptions() {
-  return useQuery({
-    queryKey: ["orders", "options"],
-    queryFn: async () => {
-      const rows: OrderResponse[] = [];
-      for (let page = 1; ; page++) {
-        const batch = OrderPaged.parse(await api.get(`/orders?page=${page}&pageSize=500`));
-        rows.push(...batch.items);
-        if (page >= batch.totalPages) return rows;
-      }
     },
   });
 }

@@ -75,8 +75,8 @@ describe("an event-only saga gets no frontend command call helper", () => {
       expect(mod).toMatch(/CmdRequest/);
       expect(mod).not.toMatch(SAGA_POST);
       expect(mod).not.toMatch(/ReplicatePoliciesRequest|useReplicatePoliciesWorkflow/);
-      // The saga is observable — its instance reads stay.
-      expect(mod).toContain("/workflows/replicate_policies/instances");
+      // The saga is observable — its instance reads stay (React's are the api's own).
+      expect(webText(files)).toContain("/workflows/replicate_policies/instances");
       expect(webText(files)).not.toMatch(SAGA_POST);
     });
 
@@ -85,7 +85,7 @@ describe("an event-only saga gets no frontend command call helper", () => {
       const mod = files.get(fe.path) ?? "";
       expect(mod).not.toMatch(SAGA_POST);
       expect(mod).not.toMatch(/useMutation|createMutation|injectMutation/);
-      expect(mod).toContain("/workflows/replicate_policies/instances");
+      expect(webText(files)).toContain("/workflows/replicate_policies/instances");
     });
   }
 

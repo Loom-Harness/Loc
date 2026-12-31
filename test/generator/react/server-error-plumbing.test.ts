@@ -19,7 +19,7 @@ const SRC = `
 system Acme {
   subdomain People {
     context P has handlers {
-      aggregate Engineer is optimisticallyConcurrent {
+      aggregate Engineer is optimisticallyConcurrent, has crud {
         handle: string
         check handle.length > 0
       }

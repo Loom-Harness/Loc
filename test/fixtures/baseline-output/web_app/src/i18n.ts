@@ -14,8 +14,7 @@ import {
   tagIndex,
 } from "./i18n.params";
 
-export type { LocaleInfo } from "./i18n.params";
-export { LOCALES, LOCALE_COOKIE, LOCALE_STORAGE_KEY, SOURCE_LOCALE };
+export { LOCALES };
 
 /** The first candidate that names a shipped locale, trying each candidate as the
  *  exact tag and then as its base language; undefined when none does. */
@@ -177,37 +176,6 @@ export function t(key: string, defaultMessage: string, values?: Values): string 
   const message = catalogs[current]?.[key] ?? defaultMessage;
   if (values === undefined) return message;
   return formatterFor(current, message).format(formatValues(message, values)) as string;
-}
-
-/** The emphasis tags a rich-text message may carry, and the element each becomes. */
-const RICH_TAGS: Record<string, string> = { b: "strong", i: "em", code: "code" };
-
-/** Translate a RICH-TEXT message — one sentence whose emphasis is carried as
- *  `<b>` / `<i>` / `<code>` tags, so a locale can reorder the parts — and
- *  return it as HTML.  The tags become private marker characters before the ICU
- *  step (so they never reach the formatter, and a hole VALUE can never forge
- *  one), every other character is HTML-escaped, then the markers become
- *  `<strong>` / `<em>` / `<code>`.  Only those three elements can appear. */
-export function tRich(key: string, defaultMessage: string, values?: Values): string {
-  const message = (catalogs[current]?.[key] ?? defaultMessage).replace(
-    /<(\/?)(b|i|code)>/g,
-    "\uE000$1$2\uE001",
-  );
-  let text = message;
-  if (values !== undefined) {
-    const safe: Values = {};
-    for (const [k, v] of Object.entries(values)) {
-      safe[k] = typeof v === "string" ? v.replace(/[\uE000\uE001]/g, "") : v;
-    }
-    text = formatterFor(current, message).format(formatValues(message, safe)) as string;
-  }
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-    .replace(/\uE000(\/?)(b|i|code)\uE001/g, (_m, close: string, tag: string) => `<${close}${RICH_TAGS[tag]}>`);
 }
 
 applyTitle();

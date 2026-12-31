@@ -77,7 +77,7 @@ const STARTERS = [
 
 describe("frontend read hooks target a served route", () => {
   for (const { framework, design } of STARTERS) {
-    it(`ddd new crud starter (${framework}): every hook GET is served, incl. TasksInProject`, async () => {
+    it(`ddd new crud starter (${framework}): every hook GET is served, and a find no page reads has none on React`, async () => {
       const src = renderStarter({
         name: "myApp",
         template: "crud",
@@ -90,7 +90,9 @@ describe("frontend read hooks target a served route", () => {
       const hooks = hookGets(files, "web_app");
       // Vacuity guard: the scan reached the modules and found the paged read.
       expect(hooks.length).toBeGreaterThan(3);
-      expect(hooks).toContain("/api/tasks/projections/tasks_in_project");
+      // No page of the starter reads that find, and React ships no hook without a reader.
+      const find = "/api/tasks/projections/tasks_in_project";
+      expect(hooks.includes(find)).toBe(framework !== "react");
       expect(hooks.filter((h) => !served.has(h))).toEqual([]);
     });
   }
@@ -113,7 +115,14 @@ system P {
 }`;
 
   it("pagedHandler + pagedRoute: the paged hook calls the projections route", async () => {
-    const src = FIXTURE(", pagedRoute(of: MyThings)");
+    // On a frozen frontend, which ships the hook with no page to read it.
+    const src = FIXTURE(", pagedRoute(of: MyThings)")
+      .replace(
+        "ui WebApp has pages(of: [PApi]), home { }",
+        'ui WebApp { framework: vue  page Home { route: "/" body: Text { "x" } } }',
+      )
+      .replace("design: shadcn", "design: vuetify")
+      .replace("ui: WebApp { PApi: api }", "ui: WebApp");
     const files = await generateSystemFiles(withPlurals(src));
     const hooks = hookGets(files, "web");
     expect(hooks).toContain("/api/things/projections/my_things");

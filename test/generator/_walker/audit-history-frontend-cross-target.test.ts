@@ -99,9 +99,8 @@ const HISTORY_MARKERS = [
   "History is not yet supported on",
 ];
 
-describe("api client — `history(id)` on the four JS-family frontends", () => {
+describe("api client — `history(id)` on the frozen JS-family frontends", () => {
   it.each([
-    ["react", "export function useHistoryOrder(id: string | undefined) {"],
     ["vue", "export function useHistoryOrder(id: string | undefined) {"],
     // svelte-query v6 takes thunks, matching this module's own `use<Agg>ById`.
     ["svelte", "export function useHistoryOrder(id: () => string | undefined) {"],
@@ -115,11 +114,12 @@ describe("api client — `history(id)` on the four JS-family frontends", () => {
     expect(out).toMatch(/\/orders\/\$\{pathSegment\(id\(?\)?\)\}\/history/);
   });
 
-  it("react: the page calls the hook the route module exports", async () => {
+  it("react: the page calls the hook the route module exports, the one history hook", async () => {
     // The page names the api's operation; the module's export and the page's
     // import are two spellings of one name, so both are read here.
     const files = await generateSystemFiles(auditSystem("react", true));
     expect(files.get("web/src/api/routes.ts")).toContain("export function useGetOrderHistory(id:");
+    expect(allFiles(files)).not.toContain("useHistoryOrder");
     const detail = files.get("web/src/pages/orders/detail.tsx");
     expect(detail).toContain('import { useGetOrderHistory } from "../../api/routes";');
     expect(detail).toContain("const getOrderHistory = useGetOrderHistory(id, historyPage, 20);");
@@ -134,7 +134,6 @@ describe("api client — `history(id)` on the four JS-family frontends", () => {
     // `changes` is `json[]` on the wire (TypeIR has no nested-record leaf); the
     // client narrows the ELEMENT so `__c.field` typechecks in the Timeline.
     expect(out).toContain("  changes: z.array(AuditFieldChange),");
-    expect(out).toContain("export const AuditEntryListResponse = z.array(AuditEntry);");
   });
 });
 
@@ -194,7 +193,6 @@ describe("non-audited aggregate — nothing new reaches its frontend", () => {
 
   it("react: the audit trail moves its client, its Detail page and the catalogue, and no other file", async () => {
     expect(await frontendDiffPaths("react")).toEqual([
-      "web/src/api/auditEntry.ts",
       "web/src/api/order.ts",
       "web/src/api/routes.ts",
       "web/src/locales/en.json",

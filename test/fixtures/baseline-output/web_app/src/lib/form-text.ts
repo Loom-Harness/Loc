@@ -55,12 +55,6 @@ function refused(refusal: FormTextRefusal, text: string): FormTextOutcome {
   return { ok: false, refusal: { ...refusal, params: { ...refusal.params, value: text } } };
 }
 
-/** The text an input shows for a held value: a number or a `Decimal` spelled
- *  out, a blank for an absent one. */
-export function formTextOf(v: unknown): string {
-  return v === null || v === undefined ? "" : String(v);
-}
-
 /** Refuse a text in its field: the refusal's catalog code rides the issue. */
 export function refuseFormText(ctx: z.RefinementCtx, refusal: FormTextRefusal): never {
   ctx.addIssue({
@@ -78,35 +72,5 @@ export function formNumber(kind: Exclude<FormTextKind, "money">): z.ZodType<numb
   return held.transform((v, ctx): number => {
     const parsed = parseFormText(kind, v, false);
     return parsed.ok ? (parsed.value as number) : refuseFormText(ctx, parsed.refusal);
-  });
-}
-
-/** An optional number field: a blank is `null`, a key the form does not
- *  carry stays absent. */
-export function formNumberOpt(
-  kind: Exclude<FormTextKind, "money">,
-): z.ZodType<number | null | undefined, string | number | null | undefined> {
-  return z
-    .union([held, z.null()])
-    .transform((v, ctx): number | null => {
-      const parsed = parseFormText(kind, v, true);
-      return parsed.ok ? (parsed.value as number | null) : refuseFormText(ctx, parsed.refusal);
-    })
-    .optional();
-}
-
-/** A list of numbers typed as comma-separated text: each item parsed by the
- *  rule, and the list refused at its own field when one item does not parse. */
-export function formNumberList(
-  kind: Exclude<FormTextKind, "money">,
-): z.ZodType<number[], (string | number)[]> {
-  return z.array(held).transform((items, ctx): number[] => {
-    const parsedItems: number[] = [];
-    for (const item of items) {
-      const parsed = parseFormText(kind, item, false);
-      if (!parsed.ok) return refuseFormText(ctx, parsed.refusal);
-      parsedItems.push(parsed.value as number);
-    }
-    return parsedItems;
   });
 }

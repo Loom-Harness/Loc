@@ -1,5 +1,4 @@
 // Auto-generated.  Do not edit by hand.
-import { t } from "../i18n";
 import { getLocale } from "../i18n";
 //
 // shadcn-flavoured runtime formatting helpers.  Same exported
@@ -69,26 +68,6 @@ export function DateTimeValue({ iso, "data-testid": testid }: { iso: string | nu
   );
 }
 
-/** Boolean value as Yes / No, dimmed when false. */
-export function BoolValue({ value }: { value: boolean | null | undefined }) {
-  if (isEmpty(value)) return <EmptyValue />;
-  return value
-    ? <span className="font-medium">{t("pack.shadcn.boolTrue.dudzcg", "Yes")}</span>
-    : <span className="text-muted-foreground">{t("pack.shadcn.boolFalse.r5wqai", "No")}</span>;
-}
-
-/** Locale-aware numeric value. */
-export function NumberValue({ value, decimals = 0 }: { value: number | string | null | undefined; decimals?: number }) {
-  if (isEmpty(value)) return <EmptyValue />;
-  const number = typeof value === "number" ? value : Number(value);
-  if (Number.isNaN(number)) return <span>{String(value)}</span>;
-  const formatter = new Intl.NumberFormat(getLocale(), {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: Math.max(decimals, 2),
-  });
-  return <span className="tabular-nums">{formatter.format(number)}</span>;
-}
-
 /** Money value, rendered VERBATIM: the wire's own digits,
  *  locale-neutral — no Number() coercion, no locale grouping, no
  *  currency symbol, no re-scaling.  `currency` prefixes the CODE the
@@ -98,12 +77,6 @@ export function NumberValue({ value, decimals = 0 }: { value: number | string | 
 export function MoneyValue({ value, currency, decimals, localized, "data-testid": testid }: { value: number | string | { toString(): string } | null | undefined; currency?: string; decimals?: number; localized?: boolean; "data-testid"?: string }) {
   if (isEmpty(value)) return <EmptyValue data-testid={testid} />;
   return <span className="tabular-nums" data-testid={testid}>{moneyText(value as number | string | { toString(): string }, currency, decimals, localized, localized ? getLocale() : undefined)}</span>;
-}
-
-/** Generic value display with empty-state handling. */
-export function PlainValue({ value }: { value: unknown }) {
-  if (isEmpty(value)) return <EmptyValue />;
-  return <span>{String(value)}</span>;
 }
 
 /** Two-column key/value row for detail cards. */

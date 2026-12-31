@@ -400,7 +400,7 @@ describe("React app — one locale for text, formatting and the API", () => {
       const src = system(UI).replace("design: mantine", `design: ${design}`);
       const files = await generateSystemFiles(src, { translations: catalogsFor("de") });
       expect(file(files, "src/App.tsx")).toContain("<LocaleSwitcher />");
-      expect(file(files, "src/lib/format.tsx")).toContain("getLocale()");
+      expect(file(files, "src/i18n.ts")).toContain("export function getLocale()");
     });
   }
 });

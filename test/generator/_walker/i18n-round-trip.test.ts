@@ -624,7 +624,12 @@ function roundTrip(files: ReadonlyMap<string, string>, t: FrontendTarget): Round
   );
   const tree = consumptionTree(files, t);
   const text = [...tree.values()].join("\n");
-  const dead = Object.keys(catalog).filter((k) => !quoted(k).test(text));
+  // The system catalog holds every text of the pack.  The React app's own leaves out
+  // those only an unused helper shows, so a key it does hold has to be read.
+  const own = isReferencePair(t)
+    ? (JSON.parse([...files].find(([p]) => p.endsWith("/src/locales/en.json"))![1]) as object)
+    : catalog;
+  const dead = Object.keys(catalog).filter((k) => k in own && !quoted(k).test(text));
   const raw: RoundTrip["raw"] = [];
   const missing: string[] = [];
   const esc = (v: string): string => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

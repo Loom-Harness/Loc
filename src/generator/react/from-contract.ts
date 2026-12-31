@@ -146,7 +146,7 @@ import {
   withTenantHeaders,
 } from "./org-switch.js";
 import { PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX } from "./page-per-path.js";
-import { keptStores, renderOwnStores, withPageUser } from "./page-user.js";
+import { keptStores, renderOwnStores, withoutSession, withPageUser } from "./page-user.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { publicPagesAuthGateTsx } from "./public-pages.js";
 import { oneHopRef, R, tSlot } from "./react-symbols.js";
@@ -166,6 +166,7 @@ import {
   reactRefusalToast,
   uiUsesToastEffect,
 } from "./toast-runtime.js";
+import { dropUnused } from "./unused.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 import { DRAFT_PARAMS_PATH, draftParamsTs, WRITE_PATH, WRITE_TS } from "./write-runtime.js";
 
@@ -552,7 +553,7 @@ function reactProject(
   // A frozen pack keeps the client it was frozen with.
   const kitSource = kitFile("react", "src/api/client.ts");
   const keyed = livePack ? withAttemptKeys(kitSource, routeWrites.some(needsSend)) : kitSource;
-  const kitClient = livePack && authUi ? withPageUser(keyed) : keyed;
+  const kitClient = !livePack ? keyed : authUi ? withPageUser(keyed) : withoutSession(keyed);
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
@@ -1053,15 +1054,27 @@ function reactProject(
     out.replace("src/lib/form-text.ts", formTextModuleTs("zod", "digits", livePack));
     out.replace("src/main.tsx", `import "./lib/long";\n${out.get("src/main.tsx")}`);
   }
-  emitShellFiles(pack, out, {
+  const packFiles = new Map<string, string>();
+  emitShellFiles(pack, packFiles, {
     brand: brandTokens(host.theme),
     fontFamily: host.theme?.fontFamily,
   });
-  emitShellGlobs(pack, out);
+  emitShellGlobs(pack, packFiles);
+  for (const [path, content] of packFiles) out.set(path, content);
 
   // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
   emitJsValueEqualsHelpers(out, "__valueEquals__0");
+
+  if (livePack) {
+    // The theme the model declares, and what the author's own pack writes.
+    const kept = parseBuiltinDesignRef(design) === null ? [...packFiles.keys()] : [];
+    if (host.theme || kept.length > 0) kept.push("src/theme.ts");
+    // The host of an embedded app takes no browser tests, so nothing they name counts.
+    if (options.pathPrefix)
+      for (const p of [...out.keys()]) if (p.startsWith("e2e/")) out.delete(p);
+    dropUnused(out, new Set(kept));
+  }
 
   if (pack.references) assertImportsResolve(new Map(out));
 

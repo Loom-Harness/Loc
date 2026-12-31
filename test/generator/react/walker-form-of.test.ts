@@ -295,6 +295,10 @@ describe("CreateForm renders the create-input contract, not raw fields", () => {
             route: "/orders/new"
             body:  CreateForm { MApi.createOrder }
           }
+          page OrderDetail(id: Order id) {
+            route: "/orders/:id"
+            body: QueryView { of: MApi.getOrderById(id: id), single: true, data: o => Text { o.customerId } }
+          }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }

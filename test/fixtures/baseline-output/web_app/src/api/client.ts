@@ -96,58 +96,9 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
 // shared in-flight promise coalesces concurrent 401s into ONE refresh; the
 // refresh POST goes through rawFetch directly so it can never recurse, and the
 // retry runs at most once — a still-401 (no/spent refresh token) surfaces the
-// original error, so the guard falls back to the login handshake.
-let refreshInFlight: Promise<boolean> | null = null;
-
 // Tabs share the cookies, and a refresh token is good for one exchange: a tab
 // waits for another's renewal, then renews with the token that one left.  A
-// browser offers locks on https and localhost only.
-function oneTabAtATime(renew: () => Promise<unknown>): Promise<unknown> {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  return locks ? locks.request("session-refresh", renew) : renew();
-}
-
-const endListeners = new Set<() => void>();
-
-/** Call `listener` when the session is over: a request was refused and the
- *  session could not be renewed.  Returns the unsubscribe function. */
-export function onSessionEnd(listener: () => void): () => void {
-  endListeners.add(listener);
-  return () => endListeners.delete(listener);
-}
-
-function refreshSession(): Promise<boolean> {
-  if (!refreshInFlight) {
-    refreshInFlight = oneTabAtATime(() => rawFetch("/auth/refresh", { method: "POST" }))
-      .then(() => true)
-      .catch((err: unknown) => {
-        // A failed connection says nothing about the session.
-        if (err instanceof ApiError && err.status === 401) for (const l of endListeners) l();
-        return false;
-      })
-      .finally(() => {
-        refreshInFlight = null;
-      });
-  }
-  return refreshInFlight;
-}
-
-async function requestWithRefresh(path: string, init?: RequestInit): Promise<unknown> {
-  try {
-    return await rawFetch(path, init);
-  } catch (err) {
-    if (
-      err instanceof ApiError &&
-      err.status === 401 &&
-      path !== "/auth/refresh" &&
-      (await refreshSession())
-    ) {
-      return rawFetch(path, init);
-    }
-    throw err;
-  }
-}
-const request = HAS_AUTH_UI ? requestWithRefresh : rawFetch;
+const request = rawFetch;
 
 const fileTooLarge = (detail: string): ApiError =>
   new ApiError(413, detail, { status: 413, code: "problem.content-too-large", detail });
@@ -222,27 +173,6 @@ export const pathSegment = (value: string | number | undefined): string =>
 // The wire shape a `File` field / FileUpload primitive round-trips (the
 // object-store reference the upload endpoint returns).
 export type FileRef = { url: string; key: string; contentType: string; size: number; name?: string | undefined };
-
-/**
- * The `If-Match` optimistic-concurrency precondition for a record the client
- * has already read (RFC 9110 §13.1.1).
- *
- * A `versioned` aggregate's update is guarded server-side on the version the
- * CLIENT expected -- think-time CAS, which is what catches the lost update
- * where two people open the same record and both save.  With no header the
- * server falls back to the version it just loaded itself, so the guard still
- * runs but can only catch an interleave INSIDE the request: the user's stale
- * read passes silently and overwrites.  That is the failure this header
- * exists to prevent, so the generated hooks send it.
- *
- * The value is a strong entity-tag -- QUOTED, per RFC 9110 §8.8.3, and byte
- * -identical to the `ETag` the read answered with.  `undefined` (the record
- * was never read into the cache) sends no header.
- */
-export const ifMatch = (
-  version: number | undefined,
-): Record<string, string> | undefined =>
-  version === undefined ? undefined : { "If-Match": `"${version}"` };
 
 export const api = {
   get: (path: string) => request(path, { method: "GET" }),
