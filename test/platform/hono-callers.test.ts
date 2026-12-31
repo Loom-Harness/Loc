@@ -24,9 +24,13 @@ afterAll(() => {
 });
 
 /** The node project of a corpus fixture, with the caller module beside it, as a
- *  deployable of the contexts `hosted` gets it. */
-async function project(fixture: string, hosted?: string[]): Promise<Map<string, string>> {
-  const source = readFileSync(join("test/fixtures/corpus", `${fixture}.ddd`), "utf8");
+ *  deployable of the contexts `hosted` gets it.  `edit` changes the model first. */
+async function project(
+  fixture: string,
+  hosted?: string[],
+  edit = (model: string): string => model,
+): Promise<Map<string, string>> {
+  const source = edit(readFileSync(join("test/fixtures/corpus", `${fixture}.ddd`), "utf8"));
   const { files, loom } = await generateSystemFilesAndLoom(
     source.replaceAll("__PLATFORM__", "node"),
   );
@@ -907,6 +911,39 @@ describe("what blocks look up", () => {
         ],
       ]
     `);
+  });
+
+  it("is whether the tenant an operation names is closed, wherever it is sent from", async () => {
+    // No corpus model has both partners and tenants that can be closed.
+    const m = await load(
+      await project("tenant-links", undefined, (model) =>
+        model
+          .replace("aggregate Org is ", "aggregate Org is softDeletable, ")
+          .replace(/(Org \{ id: .*?) \}/g, "$1, isDeleted: false }"),
+      ),
+    );
+    const told = (caller: Loaded, blocks: readonly Block[], closed?: string) =>
+      asks(
+        m,
+        { partners: { globex: "acme" }, ...(closed ? { closed } : {}) },
+        caller,
+        blocks,
+        (w) => m.mayRaise(w, "Paid", "globex"),
+      );
+    const tick = m.reactionTo(null, "tick");
+    for (const [caller, blocks] of [
+      [m.callerOf(claims), []],
+      [m.callerOf(claims), [{ in: "initech" }]],
+      [tick, []],
+      [tick, [{ in: "acme" }]],
+    ] as const) {
+      expect((await told(caller, blocks)).at(-1)).toBe(true);
+      expect(await told(caller, blocks, "globex")).toEqual([
+        ...blocks.map((b) => `state of ${b.in}`),
+        "state of globex",
+        false,
+      ]);
+    }
   });
 
   it("is the partner row for an event that crosses", async () => {

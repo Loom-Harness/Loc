@@ -1663,7 +1663,8 @@ passes only while the two are partners: `x` holds a partner row naming the sendi
 as the rows stand inside the emitting transaction. Otherwise it is refused (403) and the
 body's work rolls back. An entry that began in no tenant (a timer tick, a reaction to a
 shared event) sends from no tenant, so nothing is checked, also as a service principal; no
-person goes along then, except into the tenant they worked in. A tenancy with no
+person goes along then, except into the tenant they worked in. A closed tenant takes no
+event, wherever it is sent from. A tenancy with no
 `partnership using` entry has no partner rows, so there such an emit is an error
 (`loom.cross-tenant-emit-unpartnered`).
 
