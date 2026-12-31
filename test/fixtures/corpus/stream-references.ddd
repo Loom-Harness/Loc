@@ -30,7 +30,12 @@ system StreamReferences {
       aggregate Deal persistedAs: eventLog is tenantOwned {
         n: int
         lead: Party id?
-        create open(party: Party id) { emit Opened { deal: id, party: party } }
+        after: Deal id?
+        // A new row may name itself.
+        create open(party: Party id) {
+          emit Opened { deal: id, party: party }
+          emit Followed { deal: id, after: id }
+        }
         operation assign(lead: Party id) { emit Assigned { deal: id, lead: lead } }
         operation invite(guests: Party id[]) { emit Invited { deal: id, guests: guests } }
         operation agree(terms: Terms) { emit Agreed { deal: id, terms: terms } }
@@ -41,7 +46,7 @@ system StreamReferences {
         apply(e: Assigned) { n := n + 1  lead := e.lead }
         apply(e: Invited) { n := n + 1 }
         apply(e: Agreed) { n := n + 1 }
-        apply(e: Followed) { n := n + 1 }
+        apply(e: Followed) { after := e.after }
         apply(e: Attached) { n := n + 1 }
         apply(e: Cited) { n := n + 1 }
       }
@@ -106,10 +111,11 @@ system StreamReferences {
     CrmApi.agreeDeal(id: d.id, terms: { guarantor: null, note: "none" })
     CrmApi.agreeDeal(id: d.id, terms: { guarantor: mine.id, note: "ok" })
     CrmApi.followDeal(id: d.id, after: first.id)
+    expect(CrmApi.getDealById(id: d.id).after).toBe(first.id)
     CrmApi.followDeal(id: d.id, after: d.id)
     CrmApi.attachDeal(id: d.id, paper: paper.id)
     CrmApi.citeDeal(id: d.id, source: { paper: theirPaper.id })
-    expect(CrmApi.getDealById(id: d.id).n).toBe(9)
+    expect(CrmApi.getDealById(id: d.id).n).toBe(7)
     expect(CrmApi.getDealById(id: d.id).lead).toBe(mine.id)
   }
 

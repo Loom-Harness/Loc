@@ -58,7 +58,7 @@ system R {
 
 const REFUSED = /cannot check at write time/;
 
-async function found(shape: Shape): Promise<{ code: string; message: string }[]> {
+async function found(shape: Shape): Promise<{ code: string | undefined; message: string }[]> {
   return validateLoomModel(await buildLoomModel(source(shape)))
     .filter((d) => REFUSED.test(d.message) || d.code === "loom.tenancy-ref-unresolvable")
     .map((d) => ({ code: d.code, message: d.message }));

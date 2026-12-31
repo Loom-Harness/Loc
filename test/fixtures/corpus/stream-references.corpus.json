@@ -20,5 +20,12 @@
         "reason": "MikroORM refuses a tenant-owned event stream: its event store applies no tenant filter"
       }
     }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }
