@@ -70,7 +70,7 @@ const isApiUnitFile = (path: string): boolean =>
 /** What a context lets an api unit read: its entries, its records, its published names,
  *  and its serializers, the form in which it lets a value out. */
 const ENTRY_POINT =
-  /^(?:public|ids|events|dispatch|bus|value-objects|record-wires)$|\.(?:query|wire|workflow)$/;
+  /^(?:public|ids|events|dispatch|value-objects|record-wires)$|\.(?:query|wire|workflow)$/;
 
 /** Whether `module` is inside a context, and no entry to it. */
 function insideContext(module: string): boolean {

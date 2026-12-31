@@ -1,15 +1,16 @@
 // Gate for D-COMMAND-BUS (docs/decisions).
-// Node's typed command bus: every record the plan dispatches (`busEntries`)
-// has a `dispatch<Record>` in its context's dispatch module, routed or not,
-// and the bus maps each record to its dispatch through a tagged union, one
-// overload per record and an exhaustive `switch` whose `never` check fails the
-// generated project's `tsc` when a record has no case.  These assertions are
-// for wiring no booted tier observes (the bus has no caller yet) and for
-// absence (no string-keyed lookup); the `tsc` proof is the corpus-tsc leg over
-// `send-routes`.
+// On node a record's sender imports its `dispatch<Record>` from the context's
+// dispatch module: every record the plan dispatches (`busEntries`) has one,
+// routed or not, and there is no second way to it.  A record nothing catches is
+// refused in the model wherever a `send` of it can stand, and a dispatch
+// function that is not there fails the generated project's `tsc` at its sender.
 
 import { describe, expect, it } from "vitest";
+import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../src/ir/lower/lower.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { parseString } from "../_helpers/parse.js";
 
 const SOURCE = `system Shop {
   subdomain Sales {
@@ -67,23 +68,41 @@ describe("node command bus", () => {
     expect(routes).not.toContain("dispatchUnrouted");
   });
 
-  it("maps every record to its dispatch by an exhaustive tagged switch", async () => {
-    const bus = await file(/\/ordering\/bus\.ts$/);
-    for (const record of ["ShipOrder", "Unrouted", "GetOrderCarrier"]) {
-      expect(bus).toContain(`{ type: "${record}"; record: ${record} }`);
-      expect(bus).toContain(`case "${record}":`);
-      expect(bus).toContain(
-        `return (await dispatch${record}(work, bus.record)) as BusResults[R["type"]];`,
-      );
-      expect(bus).toContain(`${record}: Awaited<ReturnType<typeof dispatch${record}>>;`);
-    }
-    expect(bus).toContain('Promise<BusResults[R["type"]]>');
-    expect(bus).toContain("const tag = bus.type;");
-    expect(bus).toContain("const unreachable: never = tag;");
+  it("is the dispatch functions alone: no context has a bus module", async () => {
+    const paths = [...(await generateSystemFiles(SOURCE)).keys()];
+    expect(paths.filter((p) => /(^|\/)bus\.ts$/.test(p))).toEqual([]);
   });
 
-  it("looks nothing up by name", async () => {
-    const bus = await file(/\/ordering\/bus\.ts$/);
-    expect(bus).not.toMatch(/new Map|Record<string|\[\s*request\.type\s*\]/);
+  // A timer raises an event, so its send stands in an `on` or a `create(e: …)`.
+  const SENDERS: [string, string][] = [
+    ["a command's create", "create(cmd: Begin) { send Orphan { note: cmd.note } }"],
+    ["an event's create", "create(e: Ticked) by e.of { send Orphan { note: e.note } }"],
+    ["a reaction", "on(e: Ticked) { send Orphan { note: e.note } }"],
+  ];
+  const sender = (body: string, catcher = "") => `system S {
+  subdomain M {
+    context C has handlers {
+      aggregate Log { note: string  create(note: string) { note := note } }
+      event Ticked { of: Log id, note: string }
+      command Begin { note: string }
+      command Orphan { note: string }
+      ${catcher}
+      workflow Run {${body.includes(" by ") ? " of: Log id" : ""}
+        ${body}
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], resources: [st], port: 4000, serves: none }
+}`;
+  const codesOf = async (src: string) =>
+    validateLoomModel(enrichLoomModel(lowerModel((await parseString(src)).model)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code);
+
+  it.each(SENDERS)("refuses %s that sends a record nothing catches", async (_name, body) => {
+    expect(await codesOf(sender(body))).toEqual(["loom.workflow-send-handler"]);
+    expect(await codesOf(sender(body, "commandHandler Catch(cmd: Orphan) { }"))).toEqual([]);
   });
 });

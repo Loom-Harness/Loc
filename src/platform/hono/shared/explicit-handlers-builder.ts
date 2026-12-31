@@ -83,10 +83,7 @@ import {
 import type { SentRecord } from "./workflow-send-builder.js";
 
 export type { DispatchBlock } from "./explicit-handlers/dispatch.js";
-export {
-  buildContextBusFile,
-  buildContextDispatchFile,
-} from "./explicit-handlers/dispatch-files.js";
+export { buildContextDispatchFile } from "./explicit-handlers/dispatch-files.js";
 export { emitExternHandlerImpls } from "./explicit-handlers/extern-files.js";
 export { pathParamZod } from "./explicit-handlers/request.js";
 export { routedProblemResponseLines } from "./explicit-handlers/responses.js";
