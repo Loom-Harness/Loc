@@ -1,4 +1,5 @@
 import { containsHatchTag } from "../../util/hatch.js";
+import { resourceFile } from "./layout.js";
 import type { TsOutputMap } from "./ts-output.js";
 
 // ---------------------------------------------------------------------------
@@ -25,6 +26,9 @@ const FOR_HAND_WRITTEN =
 
 export const offeredToHandWritten = (path: string): boolean => FOR_HAND_WRITTEN.test(path);
 
+/** The folder of the resource clients. */
+const RESOURCES = resourceFile("").slice(0, -".ts".length);
+
 const CONTEXT_DECLARATIONS =
   /^(?!host\/|platform\/|kernel\/)[^/]+\/(?:services|value-objects)\.ts$/;
 
@@ -35,7 +39,7 @@ const exportsName = (text: string): boolean => /^export (?!\*|\{\})/m.test(text)
 /** Whether the module at `path` holds a declaration of the model. */
 const declaresModel = (path: string, text: string): boolean =>
   path.endsWith(".repository.ts") ||
-  path.startsWith("platform/resources/") ||
+  path.startsWith(RESOURCES) ||
   (CONTEXT_DECLARATIONS.test(path) && exportsName(text));
 
 const IMPORT = /\b(?:from|import)\s*\(?\s*"(\.[^"]*)"/g;
