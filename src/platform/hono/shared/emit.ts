@@ -14,7 +14,7 @@ import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import type { StateProbe } from "../../../generator/typescript/state-ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
-import { createOmissions } from "../../../ir/plan/create-omissions.js";
+import { createOmissions, recordOmissions } from "../../../ir/plan/create-omissions.js";
 import {
   aggregateCrossOrgEmits,
   hostedPartnerLink,
@@ -219,6 +219,7 @@ import { buildEventSourcedRepositoryFile } from "../../../generator/typescript/r
 import {
   aggregateHasStreamScope,
   hostContexts,
+  hostedContext,
 } from "../../../generator/typescript/repository-find-predicate.js";
 import {
   portMembersFromSource,
@@ -1818,7 +1819,7 @@ export function generateTypeScriptForContexts(
       sent?.kind === "command"
         ? new Set([
             ...handlerPatchedFields(ctx, sent.handler),
-            ...createOmissions(ctx, sent.handler).fields,
+            ...createOmissions(ctx, sent.handler, hostedContext).fields,
           ])
         : undefined;
     sentRecords.set(`${ctx.name}.${record}`, {
@@ -1850,10 +1851,12 @@ export function generateTypeScriptForContexts(
   for (const start of workflowStarts) {
     const ctx = contexts.find((c) => c.name === start.context)!;
     const answer = startAnswer(start);
+    const absent = recordOmissions(ctx, start.record, hostedContext).fields;
     sentRecords.set(`${start.context}.${start.record}`, {
       module: workflowModule(start.context, start.workflow.name),
       fn: `dispatch${start.record}`,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
+      ...(absent.size > 0 ? { mayBeAbsent: absent } : {}),
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...(waitsOutside(start.body, ctx) ? { waits: true } : {}),
       ...databaseOfRecord(start.context),

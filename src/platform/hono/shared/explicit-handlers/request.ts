@@ -101,7 +101,7 @@ export function pageControlZod(name: string): string {
 /** One handler param as the route builds it: a record param is an object
  *  literal of its field slots, every other param one wire-coerced local. */
 export type Materialised =
-  | { kind: "scalar"; name: string }
+  | { kind: "scalar"; name: string; mayBeAbsent?: boolean }
   | {
       kind: "record";
       name: string;

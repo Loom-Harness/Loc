@@ -1,15 +1,16 @@
 // The request fields whose absence a create decides.
 //
 // An optional aggregate field with a default takes the default when the create
-// is not given it, and `null` when it is given `null`.  A command field that a
-// handler hands straight on (`Hand.create(n: cmd.n)`) therefore reaches the
-// factory in three states: left out, `null`, or a value.  A command field with
-// a default of its own is never left out: the record fills it.
+// is not given it, and `null` when it is given `null`.  A request field that a
+// body hands straight on (`Hand.create(n: cmd.n)`) therefore reaches the factory
+// in three states: left out, `null`, or a value.  So does one handed on through a
+// `send` whose handler hands it on in turn.  A field with a default of its own is
+// never left out: the request fills it.
 //
-// Everything else in the body reads a left-out optional field as `null`.
+// Everything else in the body reads a left-out optional field as `null`, and an
+// event has no field left out.
 
 import type {
-  AggregateIR,
   BoundedContextIR,
   CommandHandlerIR,
   ExprIR,
@@ -20,8 +21,10 @@ import type {
 import { requestRecordFor } from "../util/handler-contracts.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { handlerPatchedFields } from "./request-slot.js";
+import { sentHandler } from "./route-handler.js";
+import { startHandler, workflowStartFor } from "./workflow-start.js";
 
-const nullable = (f: Pick<FieldIR, "type" | "optional">): boolean =>
+const nullable = (f: Pick<FieldIR, "type"> & { readonly optional?: boolean }): boolean =>
   f.optional === true || f.type.kind === "optional";
 
 /** A create keeps an explicit `null` for `f` apart from leaving `f` out. */
@@ -29,94 +32,113 @@ export function createKeepsNull(f: FieldIR): boolean {
   return f.default !== undefined && nullable(f);
 }
 
+/** The body a request runs: a handler's, or a workflow start's. */
+export type RequestBody = Pick<
+  CommandHandlerIR | QueryHandlerIR,
+  "params" | "statements" | "returnValue" | "rateLimit"
+> & { readonly extern?: boolean };
+
 export interface CreateOmissions {
-  /** The command fields the body hands on as they came, absence included. */
+  /** The request fields the body hands on as they came, absence included: those of
+   *  its one record parameter, or the parameters that are the fields themselves. */
   readonly fields: ReadonlySet<string>;
+  /** The parameter that holds the record, where there is one. */
+  readonly whole?: string;
+  /** Each value the body hands on that way, and its field. */
+  readonly handed: ReadonlyMap<ExprIR, string>;
   /** The body reads one of them elsewhere too, or the whole record. */
   readonly readBeside: boolean;
 }
 
-const NONE: CreateOmissions = { fields: new Set(), readBeside: false };
+const NONE: CreateOmissions = { fields: new Set(), handed: new Map(), readBeside: false };
 
-type Create = Extract<WorkflowStmtIR, { kind: "factory-let" }>;
-
-/** The fields of `param` that `st` hands to a create field of its own default. */
-function handedOn(
-  aggregates: readonly AggregateIR[],
-  st: Create,
-  param: string,
-): { field: string; arg: ExprIR }[] {
-  const agg = aggregates.find((a) => a.name === st.aggName);
-  return st.fields.flatMap(({ name, value }) => {
-    const target = agg?.fields.find((f) => f.name === name);
-    return target &&
-      createKeepsNull(target) &&
-      value.kind === "member" &&
-      value.receiver.kind === "ref" &&
-      value.receiver.refKind === "param" &&
-      value.receiver.name === param
-      ? [{ field: value.member, arg: value }]
-      : [];
-  });
-}
+const unwrapped = (e: ExprIR): ExprIR => (e.kind === "paren" ? unwrapped(e.inner) : e);
 
 export function createOmissions(
   ctx: BoundedContextIR,
-  handler: CommandHandlerIR | QueryHandlerIR,
+  body: RequestBody,
+  /** The context a `send` names. */
+  named: (context: string) => BoundedContextIR | undefined,
+  /** The records whose body is being asked, for a send that comes round. */
+  asking: ReadonlySet<string> = new Set(),
 ): CreateOmissions {
-  const [param] = handler.params;
-  if (handler.extern || !param || handler.params.length !== 1) return NONE;
-  const record = requestRecordFor(param.type, ctx);
-  if (record?.kind !== "command") return NONE;
-  // A field the handler also applies as a merge patch is already kept absent.
-  const patched = handlerPatchedFields(ctx, handler);
-  const mayBeLeftOut = new Set(
-    record.fields
+  if (body.extern) return NONE;
+  const [only] = body.params;
+  const record = body.params.length === 1 && only ? requestRecordFor(only.type, ctx) : undefined;
+  if (record && record.kind !== "command") return NONE;
+  const whole = record ? only!.name : undefined;
+  // A field the body also applies as a merge patch is already kept absent.
+  const patched = handlerPatchedFields(ctx, body);
+  const optional = new Set(
+    (record?.fields ?? body.params)
       .filter((f) => nullable(f) && f.default === undefined && !patched.has(f.name))
       .map((f) => f.name),
   );
-  const fields = new Set<string>();
-  const handed = new Set<ExprIR>();
-  for (const root of handler.statements)
+  if (optional.size === 0) return NONE;
+
+  /** The request field `e` is, unchanged. */
+  const fieldOf = (e: ExprIR): string | undefined => {
+    const own = unwrapped(e);
+    if (whole === undefined)
+      return own.kind === "ref" && own.refKind === "param" ? own.name : undefined;
+    return own.kind === "member" &&
+      own.receiver.kind === "ref" &&
+      own.receiver.refKind === "param" &&
+      own.receiver.name === whole
+      ? own.member
+      : undefined;
+  };
+  /** The fields of what `st` builds that tell left out from `null`. */
+  const tellsApart = (st: WorkflowStmtIR): ((field: string) => boolean) | undefined => {
+    if (st.kind === "factory-let") {
+      const agg = ctx.aggregates.find((a) => a.name === st.aggName);
+      return (field) => agg?.fields.some((f) => f.name === field && createKeepsNull(f)) ?? false;
+    }
+    if (st.kind !== "send") return undefined;
+    const { fields } = recordOmissions(named(st.context) ?? ctx, st.record, named, asking);
+    return (field) => fields.has(field);
+  };
+
+  const handed = new Map<ExprIR, string>();
+  for (const root of body.statements)
     walkWorkflowStmtsDeep(root, (st) => {
-      if (st.kind !== "factory-let") return;
-      for (const { field, arg } of handedOn(ctx.aggregates, st, param.name)) {
-        if (!mayBeLeftOut.has(field)) continue;
-        fields.add(field);
-        handed.add(arg);
+      if (st.kind !== "factory-let" && st.kind !== "send") return;
+      const apart = tellsApart(st);
+      for (const { name, value } of st.fields) {
+        const field = fieldOf(value);
+        if (field !== undefined && optional.has(field) && apart?.(name)) handed.set(value, field);
       }
     });
-  if (fields.size === 0) return NONE;
+  if (handed.size === 0) return NONE;
+  const fields = new Set(handed.values());
+
+  const asSent = new Set([...handed.keys()].map(unwrapped));
+  const receivers = new Set<ExprIR>();
   let readBeside = false;
-  const fieldReads = new Set<ExprIR>();
   const read = (e: ExprIR): void => {
-    if (e.kind === "member" && e.receiver.kind === "ref" && e.receiver.name === param.name) {
-      fieldReads.add(e.receiver);
-      if (fields.has(e.member) && !handed.has(e)) readBeside = true;
-    } else if (e.kind === "ref" && e.refKind === "param" && e.name === param.name) {
-      if (!fieldReads.has(e)) readBeside = true;
-    }
+    if (e.kind === "member" && e.receiver.kind === "ref" && fieldOf(e) !== undefined)
+      receivers.add(e.receiver);
+    const field = e.kind === "paren" ? undefined : fieldOf(e);
+    if (field !== undefined) readBeside ||= fields.has(field) && !asSent.has(e);
+    else if (e.kind === "ref" && e.refKind === "param" && e.name === whole)
+      readBeside ||= !receivers.has(e);
   };
-  for (const root of handler.statements) walkWorkflowStmtExprsDeep(root, read);
-  walkExprDeep(handler.returnValue, read);
-  walkExprDeep(handler.rateLimit?.key, read);
-  return { fields, readBeside };
+  for (const root of body.statements) walkWorkflowStmtExprsDeep(root, read);
+  walkExprDeep(body.returnValue, read);
+  walkExprDeep(body.rateLimit?.key, read);
+  return { fields, ...(whole === undefined ? {} : { whole }), handed, readBeside };
 }
 
-/** The omissions a create argument belongs to: `value` is `cmd.<field>` of the
- *  one handler its command has, handed on as it came. */
-export function handedOnAsSent(
+/** {@link createOmissions} of the body a `send` of `record` runs in `ctx`. */
+export function recordOmissions(
   ctx: BoundedContextIR,
-  value: ExprIR,
-): { field: string; readBeside: boolean } | undefined {
-  if (value.kind !== "member" || value.receiver.kind !== "ref") return undefined;
-  if (value.receiver.refKind !== "param" || value.receiverType.kind !== "entity") return undefined;
-  const record = value.receiverType.name;
-  const handler = ctx.commandHandlers?.find((h) => {
-    const t = h.params[0]?.type;
-    return t?.kind === "entity" && t.name === record;
-  });
-  if (!handler) return undefined;
-  const { fields, readBeside } = createOmissions(ctx, handler);
-  return fields.has(value.member) ? { field: value.member, readBeside } : undefined;
+  record: string,
+  named: (context: string) => BoundedContextIR | undefined,
+  asking: ReadonlySet<string> = new Set(),
+): CreateOmissions {
+  const key = `${ctx.name}.${record}`;
+  if (asking.has(key)) return NONE;
+  const start = workflowStartFor(ctx, record);
+  const body = start ? startHandler(start) : sentHandler(ctx, record)?.handler;
+  return body ? createOmissions(ctx, body, named, new Set([...asking, key])) : NONE;
 }

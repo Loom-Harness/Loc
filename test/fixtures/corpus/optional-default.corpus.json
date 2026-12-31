@@ -5,7 +5,7 @@
   "note": "Node only: the frozen factories store the default for an explicit null too.",
   "typing": {
     "ir-differs": {
-      "n": 2,
+      "n": 3,
       "why": "a bare `null` compared with an optional field (`cmd.slots == null`): the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
   }

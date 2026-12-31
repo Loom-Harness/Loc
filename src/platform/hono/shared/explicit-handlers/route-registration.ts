@@ -8,7 +8,6 @@ import { requestComponentNamer } from "../../../../generator/_openapi/request-co
 import { camelId, DOMAIN_NAMES, opHandler } from "../../../../generator/_symbols/plan.js";
 import { routesModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
-import { createOmissions } from "../../../../ir/plan/create-omissions.js";
 import { commandHandlerKey } from "../../../../ir/plan/effect-key.js";
 import { type HatchHost, handlerHatch } from "../../../../ir/plan/handler-hatch.js";
 import { bodyIsolation, bodyPorts, handlerScope } from "../../../../ir/plan/index.js";
@@ -45,7 +44,7 @@ import {
   wireKey,
 } from "./request.js";
 import { type RouteAnswers, routeResponses } from "./route-answers.js";
-import { type Handler, handlerEntryKey } from "./shared.js";
+import { type Handler, handlerEntryKey, omissionsOf } from "./shared.js";
 
 /** One wire slot of a route: a scalar param, or a field of a request record.
  *  `wire` is the name its binding gives it (`routedWireName`), else its own.
@@ -140,7 +139,7 @@ export function bindRouteRequest(at: {
     component = ref(tsNamed(routesModule(slot.aggregate.name), namedBody));
   }
   const patchedTypes = handlerPatchedTypes(ctx, h);
-  const omissions = createOmissions(ctx, h);
+  const omissions = omissionsOf(h, ctx);
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
@@ -172,7 +171,11 @@ export function bindRouteRequest(at: {
       });
     } else {
       addSlot(p.name, p.type);
-      materialised.push({ kind: "scalar", name: p.name });
+      materialised.push({
+        kind: "scalar",
+        name: p.name,
+        mayBeAbsent: omissions.fields.has(p.name),
+      });
     }
   }
   const controls = writtenPageControls(h, ctx);
@@ -414,7 +417,11 @@ export function requestLocals(at: {
   for (const m of materialised) {
     if (m.kind === "scalar") {
       const { type } = slotOf.get(m.name)!;
-      out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = ${toDomain(m.name, type)};`);
+      const value = toDomain(m.name, type);
+      const read = m.mayBeAbsent
+        ? `${wireSrc(m.name)} === undefined ? undefined : ${value}`
+        : value;
+      out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = ${read};`);
     } else {
       // A field the body leaves out stays `undefined` where the handler tells
       // that from `null`: a merge patch keeps the stored value, a create takes

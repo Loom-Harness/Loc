@@ -288,7 +288,7 @@
     {
       "seq": 26,
       "method": "POST",
-      "path": "/api/ask",
+      "path": "/api/workflows/ordering",
       "status": 204,
       "body": ""
     },
@@ -314,6 +314,410 @@
     },
     {
       "seq": 29,
+      "method": "POST",
+      "path": "/api/workflows/ordering",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/workflows/ordering",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/workflows/asking",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/workflows/asking",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/workflows/asking",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/workflows/noting",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/workflows/noting",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/shelves?pageSize=100",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted none",
+            "slots": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 100,
+        "total": 17,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/entries?pageSize=100",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "put out"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "put none"
+          },
+          {
+            "empty": false,
+            "id": "<volatile:key>",
+            "label": "put three"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "ordered out"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "ordered none"
+          },
+          {
+            "empty": false,
+            "id": "<volatile:key>",
+            "label": "ordered three"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "asked out"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "asked none"
+          },
+          {
+            "empty": false,
+            "id": "<volatile:key>",
+            "label": "asked three"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "noted out seen"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "noted out"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "noted none seen"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "noted none"
+          }
+        ],
+        "page": 1,
+        "pageSize": 100,
+        "total": 13,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
+      "path": "/api/ask",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 56,
       "method": "GET",
       "path": "/api/shelves",
       "status": 200,
@@ -366,18 +770,58 @@
           },
           {
             "id": "<volatile:key>",
+            "label": "ordered out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
             "label": "asked",
             "slots": 7
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 10,
+        "total": 18,
         "totalPages": 1
       }
     },
     {
-      "seq": 30,
+      "seq": 57,
       "method": "PATCH",
       "path": "/api/shelves",
       "status": 405,
@@ -391,7 +835,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 58,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -405,7 +849,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 59,
       "method": "POST",
       "path": "/api/shelves",
       "status": 400,

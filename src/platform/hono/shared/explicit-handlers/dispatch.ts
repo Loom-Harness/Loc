@@ -9,7 +9,6 @@ import { STORE_WORK } from "../../../../generator/typescript/open-repository.js"
 import { renderModuleType } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
-import { createOmissions } from "../../../../ir/plan/create-omissions.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import { type BodyGatePlan, bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import {
@@ -66,7 +65,14 @@ import {
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { maskBind } from "./responses.js";
-import { answersPage, callerLine, type Handler, handlerEntry } from "./shared.js";
+import {
+  answersPage,
+  callerLine,
+  type Handler,
+  handlerEntry,
+  omissionsOf,
+  sentValues,
+} from "./shared.js";
 
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
@@ -248,7 +254,7 @@ function entryFunction(
   const recordName = DOMAIN_NAMES.ts.binding(param.name);
   // The creates read the fields as sent; the rest of the body reads one left
   // out as `null`.
-  const { fields: asSent, readBeside } = createOmissions(ctx, h);
+  const { fields: asSent, readBeside } = omissionsOf(h, ctx);
   const params = [
     `${works ? WORK : "_work"}: ${STORE_WORK}`,
     `${readBeside ? SENT_RECORD : readsLocalName(text, recordName) ? recordName : `_${recordName}`}: ${record}`,
@@ -370,6 +376,7 @@ export function entryHandlerBody(
           answer,
           undefined,
           acts,
+          sentValues(h, ctx),
         ),
       ),
     ),

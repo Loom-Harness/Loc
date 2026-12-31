@@ -25,6 +25,7 @@ import {
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
+import type { CreateOmissions } from "../../../ir/plan/create-omissions.js";
 import { DELIVERY_ENVELOPE, type DeliveryRow } from "../../../ir/plan/delivery.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
@@ -107,6 +108,7 @@ import {
   emitWorkflowFnHelpers,
   emitWorkflowRoute,
   emitWorkflowStart,
+  startOmissions,
   startTakesRecord,
   type WorkflowRouteInput,
 } from "./workflow/route.js";
@@ -177,12 +179,18 @@ export interface WorkflowFiles {
 
 /** The TypeScript type of the record a start takes, each payload record and union spelled
  *  as its fields: node declares no type for them. */
-const startRecordTs = (fields: readonly StartField[], ctx: EnrichedBoundedContextIR): string =>
+const startRecordTs = (
+  fields: readonly StartField[],
+  ctx: EnrichedBoundedContextIR,
+  /** The start tells one of these left out from `null`. */
+  { fields: mayBeAbsent }: CreateOmissions,
+): string =>
   `{ ${fields
     .map((f) => {
       const type: TypeIR =
         f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
-      return `${f.name}: ${structuralResultTs(type, ctx)}`;
+      const ts = structuralResultTs(type, ctx);
+      return mayBeAbsent.has(f.name) ? `${f.name}?: ${ts} | undefined` : `${f.name}: ${ts}`;
     })
     .join("; ")} }`;
 interface StartField {
@@ -370,7 +378,7 @@ export function buildWorkflowsFile(
         durable,
         dispatch: {
           fn: sent.fn,
-          recordTs: startRecordTs(sent.fields, ctx),
+          recordTs: startRecordTs(sent.fields, ctx, startOmissions(start.body, ctx)),
           ...(startTakesRecord(start) ? { whole: start.create.params[0]!.name } : {}),
           answer: startAnswer(start),
         },
@@ -396,7 +404,11 @@ export function buildWorkflowsFile(
       ctx,
       dispatch: {
         fn,
-        recordTs: startRecordTs(workflowStartRecord(wf, ctx)?.record.fields ?? wf.params, ctx),
+        recordTs: startRecordTs(
+          workflowStartRecord(wf, ctx)?.record.fields ?? wf.params,
+          ctx,
+          startOmissions(wf, ctx),
+        ),
         ...(workflowStartRecord(wf, ctx) ? { whole: wf.params[0]!.name } : {}),
         answer: result ? { kind: "result", type: result.type } : { kind: "none" },
         ownRoute: true,

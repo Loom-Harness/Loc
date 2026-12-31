@@ -258,7 +258,7 @@ export function handlerPatchedTypes(
  *  operation when the body left them out. */
 export function handlerPatchedFields(
   ctx: BoundedContextIR,
-  handler: CommandHandlerIR | QueryHandlerIR,
+  handler: Pick<CommandHandlerIR | QueryHandlerIR, "statements"> & { readonly extern?: unknown },
 ): ReadonlySet<string> {
   const out = new Set<string>();
   if (handler.extern) return out;

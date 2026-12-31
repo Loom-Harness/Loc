@@ -188,6 +188,10 @@ export function hostContexts(contexts: readonly EnrichedBoundedContextIR[]): voi
   hosted = new Map(contexts.map((c) => [c.name, c] as const));
 }
 
+/** The hosted context `name`. */
+export const hostedContext = (name: string): EnrichedBoundedContextIR | undefined =>
+  hosted.get(name);
+
 /** The other hosted contexts whose query-time projections may read an aggregate
  *  of context `home`. */
 export function hostedContextsBeside(home: string): readonly EnrichedBoundedContextIR[] {

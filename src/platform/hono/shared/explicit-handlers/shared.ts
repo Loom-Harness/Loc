@@ -9,16 +9,24 @@ import {
   contextFiles,
   handlerImplModule,
 } from "../../../../generator/typescript/layout.js";
+import { hostedContext } from "../../../../generator/typescript/repository-find-predicate.js";
 import { admitsAnonymous } from "../../../../ir/plan/anonymous-gates.js";
 import type { CachedHandlerRead } from "../../../../ir/plan/cache.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
+import {
+  type CreateOmissions,
+  createOmissions,
+  type RequestBody,
+} from "../../../../ir/plan/create-omissions.js";
 import type { EntryKind } from "../../../../ir/plan/entry-surface.js";
 import type { BodyEntry } from "../../../../ir/plan/gate-ladder.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import type {
+  BoundedContextIR,
   CommandHandlerIR,
   DeployableIR,
   EnrichedBoundedContextIR,
+  ExprIR,
   QueryHandlerIR,
   SystemIR,
 } from "../../../../ir/types/loom-ir.js";
@@ -26,8 +34,19 @@ import { commandedOperation, handlerAction } from "../../../../ir/util/handler-a
 import { handlesVisitors } from "../../../../ir/util/principal-presence.js";
 import { snake } from "../../../../util/naming.js";
 import { currentUserLine, names, WORK } from "../body-frame.js";
+import { asSentFrom, SENT_RECORD } from "../workflow/shared.js";
 
 export type Handler = CommandHandlerIR | QueryHandlerIR;
+
+/** The request fields a body hands on as they came (`createOmissions`). */
+export const omissionsOf = (h: RequestBody, ctx: BoundedContextIR): CreateOmissions =>
+  createOmissions(ctx, h, hostedContext);
+
+/** What a handler's body reads them from, where its `cmd` has `null` for one left out. */
+export const sentValues = (h: Handler, ctx: BoundedContextIR): ReadonlyMap<ExprIR, string> => {
+  const omissions = omissionsOf(h, ctx);
+  return omissions.readBeside ? asSentFrom(omissions, SENT_RECORD) : new Map();
+};
 
 /** The type a body's `currentUser` is bound as.  Wherever nobody may be signed in,
  *  behind `requires true` or in a body that tests it (`handlesVisitors`), nobody
