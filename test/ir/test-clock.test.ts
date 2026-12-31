@@ -73,7 +73,7 @@ describe("advance: where it is written", () => {
 
 describe("advance: what a model carries", () => {
   // Absence and verbatim shipping: nothing a booted tier can observe.
-  it("emits the clock only when a test moves time, byte for byte from the kit", async () => {
+  it("emits the clock only when a test moves time, each line from the kit", async () => {
     const still = await generateSystemFiles(
       sys({ e2e: `  test e2e "t" against d { let n = A.createNote(text: "a") }` }),
     );
@@ -81,8 +81,10 @@ describe("advance: what a model carries", () => {
     expect([...still.keys()].filter((k) => k.endsWith("test-clock.ts"))).toEqual([]);
     expect(all).not.toContain("/__test/clock");
     const moving = await generateSystemFiles(sys({ e2e: E2E }));
-    expect(moving.get("d/platform/test-clock.ts")).toBe(
-      readFileSync(join(__dirname, "../../kit/node/platform/test-clock.ts"), "utf8"),
-    );
+    // The app holds the declarations it reads.
+    const kit = readFileSync(join(__dirname, "../../kit/node/platform/test-clock.ts"), "utf8");
+    const shipped = moving.get("d/platform/test-clock.ts")!;
+    expect(shipped).toMatch(/^export /m);
+    expect(shipped.split("\n").filter((l) => !kit.split("\n").includes(l))).toEqual([]);
   });
 });
