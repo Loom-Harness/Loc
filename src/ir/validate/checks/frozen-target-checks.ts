@@ -42,7 +42,7 @@ import { isChangeAudited } from "../../plan/change-audit.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
-import { e2eCallsIn } from "../../plan/e2e-calls.js";
+import { e2eTestsCalling } from "../../plan/e2e-calls.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
@@ -87,7 +87,7 @@ import {
   referencePath,
   scopedReferences,
 } from "../../plan/ref-scope.js";
-import { polymorphicReadOperations } from "../../plan/repo-polymorphic.js";
+import { middleBaseReadNames } from "../../plan/repo-polymorphic.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -124,7 +124,6 @@ import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { eventHomes, eventKey, eventsByKey } from "../../util/event-key.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
-import { isMiddleTphBase } from "../../util/inheritance.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
@@ -1392,11 +1391,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     // base, so what asks for one is refused: a written route, a test's call, a page's.
     backend: (ctx, sys, d) => {
       const served = sys.apis.filter((api) => d.serves.includes(api.name));
-      const reads = new Set(
-        ctx.aggregates
-          .filter((a) => isMiddleTphBase(a, ctx.aggregates))
-          .flatMap((a) => polymorphicReadOperations(a, ctx).map((op) => op.callName ?? op.id)),
-      );
+      const reads = middleBaseReadNames(ctx);
       if (reads.size === 0) return [];
       const asks = (c: { api: string; operation: string }): boolean =>
         served.some((api) => api.name === c.api) && reads.has(c.operation);
@@ -1410,9 +1405,10 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               origin: r.origin,
             })),
         ),
-        ...sys.e2eTests
-          .filter((t) => t.deployableName === d.name && e2eCallsIn(t.statements, served).some(asks))
-          .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+        ...e2eTestsCalling(sys, d, served, asks).map((t) => ({
+          what: `test e2e '${t.name}'`,
+          source: `${sys.name}/${t.name}`,
+        })),
         ...sys.deployables
           .filter((f) => f.name === d.name || f.targetName === d.name)
           .flatMap((f) => mountedUis(sys, f))
