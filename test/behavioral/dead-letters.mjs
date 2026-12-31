@@ -25,6 +25,9 @@
 //               original origin, and it leaves the list  → the retry effect
 //   discard     a discarded row is gone and its listener never ran
 //                                                        → the discard effect
+//   retention   with DEAD_LETTER_RETENTION_DAYS the relay deletes the older
+//               letters and says how many of which event; without it none goes
+//                                                        → `expireLetters`
 //   no write    with no `write DeadLetter` line, retry and discard are 403 even
 //               for a permitted reader                   → refused until gated
 //
@@ -60,6 +63,7 @@ import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 import { createInProcessDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
 import { startOutboxRelay } from ${J(join(deplDir, "host/outbox.ts"))};
+import { baseLogger } from ${J(join(deplDir, "platform/obs/log.ts"))};
 
 const ACME = "00000000-0000-4000-8000-0000000000a1";
 const GLOBEX = "00000000-0000-4000-8000-0000000000b1";
@@ -233,6 +237,39 @@ export async function run() {
       all.status === 200 && all.body.retried === 1 && all.body.more === false &&
         twice.body.retried === 0 && (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 1,
       { all, twice });
+
+    // retention
+    const orders = [];
+    for (let i = 0; i < 2; i++) {
+      const closed = (await ok(clerk, "POST", "/api/gates", { open: false, passed: 0 })).id;
+      const o = (await ok(clerk, "POST", "/api/orders", { gate: closed })).id;
+      await ok(clerk, "POST", "/api/orders/" + o + "/place", {});
+      orders.push(o);
+    }
+    await until(async () => (await parkedCount()) === 2);
+    await q("update d.__outbox set dead_at = now() - interval '3 days' where payload->>'order' = '" + orders[0] + "'");
+    const parkedOrders = async () => (await q("select payload->>'order' as o from d.__outbox where dead_at is not null")).map((r) => r.o);
+    const purging = async (days) => {
+      stop();
+      if (days === undefined) delete process.env.DEAD_LETTER_RETENTION_DAYS;
+      else process.env.DEAD_LETTER_RETENTION_DAYS = days;
+      stop = startOutboxRelay(db, (work) => createInProcessDispatcher(work), { intervalMs: 5, maxAttempts: 5, purgeMs: 20 });
+      await sleep(1500);
+      return parkedOrders();
+    };
+    const unset = await purging(undefined);
+    const logged = [];
+    const warn = baseLogger.warn;
+    baseLogger.warn = (line) => logged.push(line);
+    const kept = await purging("4");
+    const quiet = logged.length;
+    const left = await purging("2");
+    baseLogger.warn = warn;
+    delete process.env.DEAD_LETTER_RETENTION_DAYS;
+    check("retention: a letter stays without DEAD_LETTER_RETENTION_DAYS and until its age, then goes with one log line",
+      unset.length === 2 && kept.length === 2 && quiet === 0 && left.length === 1 && left[0] === orders[1] &&
+        JSON.stringify(logged) === JSON.stringify([{ event: "dead_letters_expired", count: 1, events: { "Orders.OrderPlaced": 1 } }]),
+      { unset, kept, left, logged });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

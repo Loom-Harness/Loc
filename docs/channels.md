@@ -542,15 +542,21 @@ the poll and the claim are the per-event ones, and node's own numbers are those
   delivery loses its open connection five times counts as failed.
 - **Dead letters.** A failed delivery increments `attempts`. On the 5th
   failure (on `platform: node` see [above](#retries-on-node)) the relay sets `dead_at = now()`. The row then leaves the poll and is
-  never retried or purged. Each row going dead logs one `event_dead_lettered`
+  never retried. Each row going dead logs one `event_dead_lettered`
   warning (`id`, `type`, `attempts`, `error`).
 - **Retention.** Every 5 minutes the relay deletes dispatched rows whose
   `dispatched_at` is older than `OUTBOX_RETENTION_DAYS` days (default `7`;
   a missing, non-numeric or non-positive value uses the default). The raw-SQL
   and Ecto/SQLAlchemy relays (.NET Dapper, Java, Elixir, Python) delete at most
   1000 rows per pass; the ORM relays (Node, .NET EF) delete every expired row in
-  one statement. Dead rows have no `dispatched_at`, so retention never touches
+  one statement. Dead rows have no `dispatched_at`, so this retention never touches
   them.
+- **Dead-letter retention.** Dead rows stay for ever, unless a `platform: node` deployment
+  sets `DEAD_LETTER_RETENTION_DAYS`. The relay then deletes, in the same 5-minute step, every
+  row that has been dead for more days than that, whatever its event or tenant, and logs one
+  `dead_letters_expired` warning: `count`, and `events`, the number of each event. As after a
+  `discard()`, the later rows of the same key go out then. A missing, non-numeric or
+  non-positive value keeps every letter.
 
 On `platform: node` a context's dead letters are the parked deliveries of its own events
 and those its own listeners were owed, whichever context declares the event: the built-in
