@@ -32,8 +32,9 @@ aggregate's; for a reaction, whose event may name a row deleted since, a missing
 row is admitted and only a row of another tenant is refused. A target the
 deployable does not host gets the same diagnostic as an aggregate's reference. An
 event-sourced aggregate is checked by the events it stores, whether or not a state
-field keeps the reference; a frozen backend refuses one it would have to probe, in a workflow's state or a folded
-row too.
+field keeps the reference. An id counts as held when any event of the stream named that
+target by it, whichever field did. A frozen backend refuses a stored event, a
+workflow's state or a folded row that it would have to probe.
 
 **Value objects.** A reference inside a value object a record stores is a
 reference of that record, checked by the same rules wherever the value object
