@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. And a byte-identical refactor: a part is recognized by its parentName, since a part may hold operations; the output lock passes unchanged. Comments only: they spell a field with its access word in front, as the language does (#8913).",
-  "reviewUntil": "2027-01-28",
-  "hash": "004ef1b4151a90adac6c94597f23cbc35bb3897f03af5dfaa74133e545468743"
+  "why": "the field word 'managed' is 'protected' or 'stamped'; both read as it did",
+  "reviewUntil": "2027-01-29",
+  "hash": "3343f4ad4e3c84fc8c834ba8c09c635968c838116dfdd4e71b60058782dc9f3a"
 }

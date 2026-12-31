@@ -112,7 +112,7 @@ describe("loom.mask-value-object-field", () => {
     const built = await refusals({
       modifier: "secret",
       body: `valueObject Seal { note: string  internal ref: string }
-             aggregate Box has crud { managed seal: Seal? }`,
+             aggregate Box has crud { protected seal: Seal? }`,
     });
     expect(built).toEqual([]);
   });
@@ -158,7 +158,7 @@ describe("a value object's hidden fields in what is generated", () => {
     const files = await generateSystemFiles(
       SYS({
         body: `valueObject Seal { note: string  internal ref: string }
-               aggregate Box has crud { managed seal: Seal? }`,
+               aggregate Box has crud { protected seal: Seal? }`,
       }),
     );
     const doc = JSON.parse(files.get("contracts/d.openapi.json")!);

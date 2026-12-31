@@ -10,6 +10,7 @@ import { existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, basename, relative, resolve, posix } from 'node:path';
 import { marked } from 'marked';
+import { strayTabMarkers } from './tab-blocks.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = dirname(HERE);
@@ -287,9 +288,13 @@ ${TAB_SCRIPT}
 `;
 
 
+// `<file>:<line>: <why>` of every `:::` line that opens or closes no tab block.
+const strayMarkers = [];
+
 async function renderMdFile(srcPath, depth) {
   const src = await readFile(srcPath, 'utf8');
   const rel = relative(HERE, srcPath);
+  for (const m of strayTabMarkers(src)) strayMarkers.push(`${rel}:${m}`);
   const title = extractTitle(src, basename(srcPath, '.md'));
   renderingSrc = srcPath;
   headingIds = new Map();
@@ -384,6 +389,12 @@ async function main() {
 
   await copyFile(join(HERE, '_template/style.css'), join(OUT, 'style.css'));
   console.log('copied    style.css');
+
+  if (strayMarkers.length > 0) {
+    console.error(`\n${strayMarkers.length} stray ':::' line(s) in the docs:`);
+    for (const m of strayMarkers) console.error(`  ${m}`);
+    process.exitCode = 1;
+  }
 
   const broken = await checkSiteLinks(OUT);
   if (broken.length > 0) {

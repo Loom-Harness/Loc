@@ -45,6 +45,8 @@ describe("runtime kit census", () => {
       if (f === "platform/fetch-outside.ts") continue;
       // The comparison of a save with the stored rows ships with every project; checked below.
       if (f === "platform/changes.ts") continue;
+      // So do the kept rows with a project that stores parts or lists; checked below.
+      if (f === "platform/kept-rows.ts") continue;
       // The test clock ships with a model whose tests move time; its
       // verbatim-copy check is in test/ir/test-clock.test.ts.
       if (f === "platform/test-clock.ts") continue;
@@ -110,7 +112,7 @@ describe("runtime kit census", () => {
 
   it("the answer door and the store vocabulary ship verbatim", async () => {
     const files = await generateSystemFiles(`system S {
-  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string  contains parts: P[]  entity P { n: int } } } }
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
@@ -149,6 +151,9 @@ describe("runtime kit census", () => {
     );
     expect(files.get("d/platform/changes.ts")).toBe(
       readFileSync(join(root, "platform/changes.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/kept-rows.ts")).toBe(
+      readFileSync(join(root, "platform/kept-rows.ts"), "utf8"),
     );
     expect(files.get("d/platform/batch.ts")).toBe(
       readFileSync(join(root, "platform/batch.ts"), "utf8"),

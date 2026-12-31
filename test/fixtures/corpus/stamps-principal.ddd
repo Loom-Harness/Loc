@@ -28,7 +28,7 @@ system StampsPrincipal {
   user { id: string  role: string }
   auth { provider: keycloak  enforcement: opt }
   capability owned {
-    createdAt: datetime  createdBy: string
+    stamped createdAt: datetime  stamped createdBy: string
     stamp onCreate {
       createdAt := now()
       createdBy := currentUser.id
@@ -39,7 +39,7 @@ system StampsPrincipal {
       stamp onCreate { ownerRole := currentUser.role }
       aggregate Ticket is owned, optimisticallyConcurrent has crud {
         title: string
-        managed ownerRole: string
+        stamped ownerRole: string
       }
     }
     // Its own context, so `Desk`'s context-wide stamp does not reach it.

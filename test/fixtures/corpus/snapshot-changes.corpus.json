@@ -1,5 +1,5 @@
 {
-  "title": "`snapshot(x)` / `changes(a, b)`: a snapshot is the response record without managed and token rows; a first snapshot lists every member",
+  "title": "`snapshot(x)` / `changes(a, b)`: a snapshot is the response record without stamped and token rows; a first snapshot lists every member",
   "doc": "language",
   "backends": [
     "node"

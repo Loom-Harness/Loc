@@ -14,7 +14,7 @@
 // A renamed part or owner renames the table or the key, and holds the same rows.
 
 import { CLAUSE_COLUMN } from "../ir/plan/part-keys.js";
-import type { SchemaSnapshot, TableShape } from "../ir/types/migrations-ir.js";
+import type { IndexShape, SchemaSnapshot, TableShape } from "../ir/types/migrations-ir.js";
 
 /** A declared rename of a clause: the owner key of its rows, and both names.  The table and
  *  the key are the ones after this generation. */
@@ -217,4 +217,53 @@ export function containmentPlan(
     }
   }
   return plan;
+}
+
+/** The clause names a `contained_as IN (…)` predicate lists. */
+const listed = (predicate: string | undefined): string[] =>
+  [...(predicate ?? "").matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1]!.replaceAll("''", "'"));
+
+/** The clauses of one owner that may hold several stored parts and take at most one now. */
+export interface MadeSingle {
+  /** By their names in the model now; empty where no stored row is in the way. */
+  readonly now: readonly string[];
+  /** By the names the rows are stored under. */
+  readonly stored: readonly string[];
+}
+
+/** What a new unique index over an owner key says about the parts stored before it, or
+ *  undefined for an index over anything else.  `was` and `now` are one table, `ownerKey` the
+ *  index's owner column as stored. */
+export function clausesMadeSingle(
+  index: IndexShape,
+  was: TableShape,
+  now: TableShape | undefined,
+  ownerKey: string,
+): MadeSingle | undefined {
+  const [column, clause, ...rest] = index.columns;
+  const owner = now?.containedBy?.find((o) => o.column === column);
+  if (!owner || rest.length > 0 || (clause !== undefined && clause !== CLAUSE_COLUMN))
+    return undefined;
+  const single = clause === undefined ? owner.clauses : listed(index.predicate);
+  // A table recorded without its clauses may hold several parts under any of them.
+  const stored = was.containedBy?.find((o) => o.column === ownerKey)?.clauses;
+  if (!stored) return { now: single, stored: single };
+  const one = was.indexes.find((i) => i.unique && i.columns[0] === ownerKey);
+  const singleBefore = one ? (one.columns.length === 1 ? stored : listed(one.predicate)) : [];
+  const lists = stored.filter((c) => !singleBefore.includes(c));
+  // A clause that is gone may be a new one under its old name.
+  const gone = lists.filter((c) => !owner.clauses.includes(c));
+  const kept = single.filter((c) => lists.includes(c));
+  const added = gone.length > 0 ? single.filter((c) => !stored.includes(c)) : [];
+  return { now: [...kept, ...added], stored: [...kept, ...(added.length > 0 ? gone : [])] };
+}
+
+/** A `sql before` statement that keeps one part of each owner, the one with the lowest id,
+ *  under each of the stored `clauses`. */
+export function keepOnePart(was: TableShape, ownerKey: string, clauses: readonly string[]): string {
+  const table = was.schema ? `${was.schema}.${was.name}` : was.name;
+  const named = has(was, CLAUSE_COLUMN)
+    ? ` AND p.${CLAUSE_COLUMN} IN (${clauses.map(literal).join(", ")}) AND kept.${CLAUSE_COLUMN} = p.${CLAUSE_COLUMN}`
+    : "";
+  return `DELETE FROM ${table} p USING ${table} kept WHERE kept.${ownerKey} = p.${ownerKey} AND kept.id < p.id${named}`;
 }

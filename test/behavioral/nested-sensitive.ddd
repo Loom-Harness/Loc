@@ -41,7 +41,7 @@ system NestedSensitive {
       // A visitor may write one and not read it.
       aggregate Signup {
         email: string
-        managed riskScore: int = 0
+        protected riskScore: int = 0
         create(email: string) requires true
       }
       channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }

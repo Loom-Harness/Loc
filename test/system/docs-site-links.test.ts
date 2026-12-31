@@ -12,6 +12,7 @@ import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { strayTabMarkers } from "../../docs/tab-blocks.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 
@@ -48,4 +49,19 @@ describe("docs site", () => {
     expect(duplicated).toEqual([]);
     expect(numbered).toBeGreaterThan(0);
   }, 120_000);
+
+  it("refuses a tab block closed by anything but `::: end`", () => {
+    const block = (close: string) => `::: tabs backend\n== node\ntext\n${close}\nafter`;
+    expect(strayTabMarkers(block("::: end"))).toEqual([]);
+    expect(strayTabMarkers(`\`\`\`text\n${block(":::")}\n\`\`\``)).toEqual([]);
+    expect(strayTabMarkers(block(":::"))).toEqual([
+      "4: ':::' is no tab marker; a tab block closes with '::: end'",
+      "1: '::: tabs' has no '::: end'",
+    ]);
+    expect(strayTabMarkers(`${block(":::")}\n${block("::: end")}`)).toEqual([
+      "4: ':::' is no tab marker; a tab block closes with '::: end'",
+      "1: '::: tabs' has no '::: end' before the next '::: tabs'",
+    ]);
+    expect(strayTabMarkers("text\n::: end")).toEqual(["2: '::: end' closes no '::: tabs'"]);
+  });
 });

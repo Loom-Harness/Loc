@@ -102,24 +102,21 @@ system Acme {
   subdomain Sales {
     context Orders has handlers {
 
-      enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+      enum OrderStatus { Draft, Confirmed }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
       aggregate Order is optimisticallyConcurrent {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
-        status: OrderStatus = Draft
+        protected status: OrderStatus = Draft
         placedAt: datetime
         contains lines: OrderLine[]
 
-        // Only `confirm` moves the status, so an order writes its own create and
-        // update, which leave it out, instead of `has crud`.
-        create(customerId: string, placedAt: datetime) {
-          customerId := customerId
-          placedAt := placedAt
-        }
-        operation update(customerId: string, placedAt: datetime) { patch(customerId, placedAt) }
-        destroy {}
+        // An order has a lifecycle, so it writes its own create and operations
+        // instead of `has crud`.
+        create(customerId: string, placedAt: datetime) { }
+
+        derived display: string = customerId
 
         derived total: Money =
           Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
@@ -135,7 +132,8 @@ system Acme {
           emit OrderConfirmed { order: id, at: now() }
         }
 
-        operation addLine(productId: Products.Product id, qty: int, price: Money) {
+        // Only `addProduct` below calls this: a customer must not choose the price.
+        internal operation addLine(productId: Products.Product id, qty: int, price: Money) {
           precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
           precondition quantityMustBePositive: qty > 0
           lines += OrderLine { productId: productId, quantity: qty, unitPrice: price }
@@ -151,6 +149,13 @@ system Acme {
         }
       }
 
+      // Reads the price from the catalog and stores a copy on the line.
+      workflow addProduct {
+        create(order: Order id, product: Products.Product id, qty: int) {
+          let price = send Products.PriceOf { product: product }
+          send AddLine { id: order, productId: product, qty: qty, price: price }
+        }
+      }
     }
   }
 
@@ -161,6 +166,10 @@ system Acme {
         price: Money
         derived display: string = sku
       }
+
+      // The current price, for another context to ask.
+      published query PriceOf { product: Product id }
+      queryHandler PriceOf(q: PriceOf): Money { return Product.get(q.product).price }
     }
   }
 
@@ -187,7 +196,7 @@ system Acme {
   test e2e "create and confirm an order" against api {
     let prod = CatalogApi.createProduct(sku: "W-1", price: { amount: money("5.0"), currency: USD })
     let ord  = SalesApi.createOrder(customerId: "c-1", placedAt: "2024-01-01T00:00:00Z")
-    SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: USD })
+    SalesApi.startAddProduct(order: ord.id, product: prod.id, qty: 3)
     SalesApi.confirmOrder(id: ord.id)
     let read = SalesApi.getOrderById(id: ord.id)
     expect(read.status).toBe(Confirmed)

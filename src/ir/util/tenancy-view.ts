@@ -166,6 +166,7 @@ function viewOf(sys: DeclaredSystemIR, tenancy: TenancyIR | undefined): SystemIR
     ...sys,
     tenancies: tenancy ? [tenancy] : [],
     tenancy,
+    unjoined: [...contexts].filter((n) => tenancyOfContext(sys, n) === undefined),
     ...(sys.user ? { user: tenancy ? { ...user, registry: tenancy.registryName } : user } : {}),
     subdomains,
     apis,

@@ -18,7 +18,7 @@
 // The same swallow reached two clause families, not one — the fix and this
 // test cover all of them:
 //
-//   • `FieldAccess`  — `immutable` / `internal` / `managed` / `secret` / `token`
+//   • `FieldAccess`  — `immutable` / `internal` / `protected` / `secret` / `stamped` / `token`
 //   • `TypeRef`      — `or` / `paged`
 //
 // Closed in the LEXER (`soft-keyword-colon-guard.ts`), because the decision

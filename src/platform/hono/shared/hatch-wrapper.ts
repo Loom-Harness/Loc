@@ -15,6 +15,7 @@ import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { authModule, resourceModule } from "../../../generator/typescript/layout.js";
 import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
+import { raisableCall, raisableType } from "../../../generator/typescript/raisable.js";
 import {
   handedRepoRef,
   repoPortRef,
@@ -286,7 +287,7 @@ function callLines(
       ? [
           `${pad}    emit: (event) => {`,
           `${pad}      ${T.mayRaiseOn}(${WORK});`,
-          `${pad}      workflowEvents.push(event);`,
+          `${pad}      workflowEvents.push(${raisableCall(hatch.owner, hatch.ctx.raisable, "event")});`,
           `${pad}    },`,
         ]
       : []),
@@ -346,7 +347,7 @@ export function renderHatchContract(
     repos.length > 0
       ? `  repositories: { ${repos.join("; ")} };`
       : `  repositories: Record<string, never>;`,
-    ...(hatch.ctx.emit ? [`  emit(event: ${TT.Events}.DomainEvent): void;`] : []),
+    ...(hatch.ctx.emit ? [`  emit(event: ${raisableType(hatch.ctx.raisable)}): void;`] : []),
     ...(hasUser ? [`  currentUser?: ${refType(tsNamed(authModule("user-types"), "User"))};`] : []),
     ...portLines(hatch, ctx),
     `}`,

@@ -103,7 +103,7 @@ export async function run(url) {
     const chain = (work) => {
       const inner = projectionTee(work, createInProcessDispatcher(work));
       return {
-        dispatch: async (event) => {
+        dispatch: async (event, origin) => {
           const destination = event.__destination;
           busy.set(destination, (busy.get(destination) ?? 0) + 1);
           most.set(destination, Math.max(most.get(destination) ?? 0, busy.get(destination)));
@@ -115,7 +115,7 @@ export async function run(url) {
               failedOnce = true;
               throw new Error("the first try fails");
             }
-            await inner.dispatch(event);
+            await inner.dispatch(event, origin);
           } finally {
             busy.set(destination, busy.get(destination) - 1);
           }

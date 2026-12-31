@@ -29,9 +29,9 @@ system PS {
       stamp onUpdate { updatedAt := now() }
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        createdAt: datetime
-        updatedAt: datetime
-        createdBy: guid
+        stamped createdAt: datetime
+        stamped updatedAt: datetime?
+        stamped createdBy: guid
       }
     }
   }
@@ -53,7 +53,7 @@ describe(".NET lifecycle stamping (AuditableInterceptor)", () => {
     expect(entity).not.toMatch(/IAuditable/);
     // Stamped fields are `private set` — EF writes them via metadata.
     expect(entity).toMatch(/public DateTime CreatedAt \{ get; private set; \}/);
-    expect(entity).toMatch(/public DateTime UpdatedAt \{ get; private set; \}/);
+    expect(entity).toMatch(/public DateTime\? UpdatedAt \{ get; private set; \}/);
     expect(entity).toMatch(/public Guid CreatedBy \{ get; private set; \}/);
     expect(entity).not.toMatch(/CreatedAt \{ get; internal set; \}/);
     // A non-stamped field keeps its private setter too.

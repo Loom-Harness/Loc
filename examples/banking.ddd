@@ -23,25 +23,22 @@ context Banking has handlers {
     invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
   }
 
-  // An account has a lifecycle, so it lists its operations itself: `has crud`
-  // would add an `update` that sets the balance and the status directly.
+  // An account has a lifecycle, so it writes its own create and operations
+  // instead of `has crud`.
   aggregate Account is optimisticallyConcurrent {
     holder: Customer id
-    status: AccountStatus = Open
+    protected status: AccountStatus = Open
     balance: Money
     openedAt: datetime
-    closedAt: datetime?
+    protected closedAt: datetime?
     contains transactions: AccountTransaction[]
 
     function isMutable(): bool = status == Open
 
     derived transactionCount: int = transactions.count
 
-    create(holder: Customer id, balance: Money, openedAt: datetime) {
-      holder := holder
-      balance := balance
-      openedAt := openedAt
-    }
+    // `balance` is the opening balance; after that only the operations move it.
+    create(holder: Customer id, balance: Money, openedAt: datetime) { }
 
     invariant balanceCannotBeNegative: balance.amount >= 0
     invariant everyTransactionAmountMustBePositive: transactions.all(t => t.amount.amount > 0)

@@ -1404,7 +1404,7 @@ export function completeTenantField(
   tenancy: TenancyDecl | undefined,
 ): void {
   if (!isProperty(member) || member.name !== TENANT_FIELD) return;
-  if (isBoundDecl(host, boundDecl(tenancy, "membership"))) member.access = "managed";
+  if (isBoundDecl(host, boundDecl(tenancy, "membership"))) member.access = "stamped";
   const registry = boundDecl(tenancy, "registry");
   if (!registry) return;
   const type = idRef(spelledAt(host, registry));

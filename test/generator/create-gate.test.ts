@@ -15,7 +15,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 // `Product` is crud (constructible).  `Ledger` is non-constructible
 // under the Stage-4 invariant gate: its invariant (`balance >= 0`)
-// references a `managed` field that isn't in the create input, so it can't
+// references a `protected` field that isn't in the create input, so it can't
 // be satisfied by a plain create — Ledger is built only via its `adjust`
 // operation.  (A required, undefaulted field alone no longer blocks a
 // create; that field would just become a required create param.)
@@ -29,7 +29,7 @@ system Demo {
       }
 
       aggregate Ledger is optimisticallyConcurrent {
-        managed balance: decimal
+        protected balance: decimal
         invariant balance >= 0
         operation adjust(delta: decimal) { balance := balance + delta }
       }

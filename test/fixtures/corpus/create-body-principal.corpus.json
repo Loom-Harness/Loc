@@ -1,5 +1,5 @@
 {
-  "title": "a `create` body writes the caller, the clock, a managed, a masked and a provenanced field",
+  "title": "a `create` body writes the caller, the clock, a protected, a masked and a provenanced field",
   "doc": "auth",
   "backends": [
     "node"

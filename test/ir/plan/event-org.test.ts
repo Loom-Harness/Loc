@@ -9,6 +9,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { orglessTenantRefs, sharedContexts } from "../../../src/ir/plan/event-org.js";
 import { eventOrg } from "../../../src/ir/util/tenant-stance.js";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { renderSystemOpenApi } from "../../../src/system/openapi.js";
 import { parseString } from "../../_helpers/parse.js";
 import { theSystem } from "../../_helpers/system-view.js";
@@ -110,6 +111,39 @@ describe("tenant-less references into tenant data", () => {
       { owner: "Plan", ownerKind: "aggregate", field: "origin.invoice", target: "Invoice" },
       { owner: "PlanRepriced", ownerKind: "event", field: "cause", target: "Invoice" },
     ]);
+  });
+
+  it("finds the id of a shared base whose subtypes are tenant data", async () => {
+    const based = (cust: string) =>
+      SRC.replace(
+        /context Catalog\b[^{]*\{/,
+        (open) => `${open}
+          abstract aggregate Party is optimisticallyConcurrent { n: string }
+          abstract aggregate Mid extends Party${cust} { m: string }
+          aggregate Cust extends Mid { v: int }
+          aggregate Shared is optimisticallyConcurrent { p: Party id }
+          event Seen { who: Party id }`,
+      );
+    const found = async (src: string) => {
+      const { loom, sys, ctx } = await load(src);
+      const refs = orglessTenantRefs(sys, ctx("Catalog")).filter((r) => r.target === "Party");
+      const said = validateLoomModel(loom)
+        .filter((d) => d.message.includes("references 'Party'"))
+        .map((d) => `${d.code} ${d.source}`);
+      return { refs, said };
+    };
+    const at = { target: "Party", subtypes: ["Cust"] };
+    expect(await found(based(" is tenantOwned"))).toEqual({
+      refs: [
+        { owner: "Shared", ownerKind: "aggregate", field: "p", ...at },
+        { owner: "Seen", ownerKind: "event", field: "who", ...at },
+      ],
+      said: [
+        "loom.tenancy-tenantless-ref Catalog/Shared",
+        "loom.tenancy-tenantless-ref Catalog/Seen",
+      ],
+    });
+    expect(await found(based(""))).toEqual({ refs: [], said: [] });
   });
 
   it("tenant data may reference tenant data", async () => {

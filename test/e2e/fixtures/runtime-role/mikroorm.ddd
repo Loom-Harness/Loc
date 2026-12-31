@@ -1,0 +1,17 @@
+// The two-role start on `persistence: mikroorm`: the owner creates an append-only
+// table, the seed marker and the cron mark, and the app's own role works with them.
+system Role {
+  subdomain D { context C has handlers {
+    event Tick { at: datetime }
+    aggregate Entry is appendOnly { memo: string  create(memo: string) { } }
+    aggregate Note is optimisticallyConcurrent has crud { text: string }
+    seed default { Note { text: "seeded" } }
+    workflow W { on(t: Tick) { send CreateNote { text: "tick" } } }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node { persistence: mikroorm }, contexts: [C], resources: [st], serves: A, port: 4000 }
+  timerSource beat { for: Tick, cron: "* * * * *" }
+}
+language Domain { term Entry { plural: Entries }  term Note { plural: Notes }  term W { plural: Ws } }

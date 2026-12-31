@@ -1,0 +1,11 @@
+system S {
+  subdomain Sales { context Ordering has handlers {
+    enum OrderStatus { Draft, Placed, Cancelled }
+    aggregate Order is optimisticallyConcurrent {
+      customer: string
+      status: OrderStatus = Draft
+      create(customer: string) { customer := customer }
+      operation place() when status == Draft { status := Placed }
+    }
+  } }
+}

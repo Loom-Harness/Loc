@@ -1065,7 +1065,7 @@ export function renderJavaEntity(
             };`;
           }),
           // Server-seeded literal defaults (RS-11): fields outside the create-
-          // input set (`token`/`managed`/`internal`) whose default is a
+          // input set (`token`/`protected`/`stamped`/`internal`) whose default is a
           // construction-time constant — the `versioned` capability's
           // `token version: int = 1` is the canonical case.  Setting it here (a
           // non-"unsaved" value) makes Hibernate keep it as the seed and INSERT
@@ -1099,7 +1099,7 @@ export function renderJavaEntity(
                     : [`        ${instance}.${DOMAIN_NAMES.java.binding(f.name)} = ${v};`];
                 })
             : []),
-          // A server-owned field with no default (`managed openedAt: datetime`)
+          // A server-owned field with no default (`protected openedAt: datetime`)
           // takes the shared language-defined seed — the value node and python
           // name too.  Left unassigned it went into its NOT NULL column as NULL
           // (500), for every type Java has no primitive zero for.

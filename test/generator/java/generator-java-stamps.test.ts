@@ -74,7 +74,10 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
       "stamp onCreate { createdAt := now()  updatedAt := now() }",
       "stamp onCreate { createdAt := now()  updatedAt := now()  createdBy := currentUser }",
     )
-      .replace("createdAt: datetime", "createdAt: datetime\n        createdBy: guid")
+      .replace(
+        "stamped createdAt: datetime",
+        "stamped createdAt: datetime\n        stamped createdBy: guid",
+      )
       .replace("system ST {", "system ST {\n  user { id: guid  name: string }");
     const loom = await buildLoomModel(principal);
     const errors = validateLoomModel(loom).filter(

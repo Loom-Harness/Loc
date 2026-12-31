@@ -17,16 +17,16 @@ system Shop {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, attributed has crud {
         code: string
-        managed placed: int = 0
+        protected placed: int = 0
         internal cost: int = 0
         secret pin: string
-        managed margin: int = 0 mask unless currentUser.role == agent
+        protected margin: int = 0 mask unless currentUser.role == agent
         derived twice: int = margin * 2
         operation close() { code := "closed" }
       }
       aggregate Signup {
         email: string
-        managed score: int = 0
+        protected score: int = 0
         create(email: string) requires true
       }
       ${policy}

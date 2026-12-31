@@ -15,7 +15,6 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { projectNodes } from "../composed-roots.js";
 import {
   type BoundedContext,
-  type Deployable,
   isAggregate,
   isBoundedContext,
   isBuilderCall,
@@ -37,7 +36,7 @@ import {
   type Ui,
   type ValueObject,
 } from "../generated/ast.js";
-import { uiHosts } from "../ui-hosts.js";
+import { backendOf, uiHosts } from "../ui-hosts.js";
 import { contextValueObjects, inFrontendDecl } from "../ui-value-object.js";
 import { isRenamed } from "./foreign-names.js";
 import { modelContents } from "./model-contents.js";
@@ -52,9 +51,6 @@ const isUiType = (n: AstNode): n is AstNode & { name: string } =>
 
 const homeOf = (n: AstNode): BoundedContext | undefined =>
   AstUtils.getContainerOfType(n, isBoundedContext);
-
-/** The backend a deployable's frontend is generated against: the one it targets, else itself. */
-const backendOf = (d: Deployable): Deployable => d.targets?.ref ?? d;
 
 export function checkUiForeignTypes(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model))

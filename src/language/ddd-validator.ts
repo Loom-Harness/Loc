@@ -101,6 +101,7 @@ import {
   checkMatcherArgTypes,
   checkMatcherArity,
   checkMatchesCalls,
+  checkMigrationOwnerNames,
   checkMigrations,
   checkModelText,
   checkNullableReceivers,
@@ -136,6 +137,7 @@ import {
   checkSelfType,
   checkSlotMemberAccess,
   checkSlotTypePosition,
+  checkStampedFields,
   checkStampFields,
   checkStatementPlacement,
   checkStorageType,
@@ -343,7 +345,7 @@ export class DddValidator {
     guard("builder-call-type", model, () => checkBuilderCallType(model, accept, this.services));
     guard("construction-fields", model, () => checkConstructionFields(model, accept));
     // `Agg.create(…)` factory: reject argument names that are not on the
-    // aggregate's create-input contract (server-owned `managed`/`token`/`internal`
+    // aggregate's create-input contract (server-owned `protected`/`stamped`/`token`/`internal`
     // fields, or typos) — they compile the .ddd but fail the emitted project's tsc.
     guard("factory-create-fields", model, () => checkFactoryCreateFields(model, accept));
     // …and the VALUE-type twin: an argument that binds a valid create-input
@@ -355,6 +357,7 @@ export class DddValidator {
     guard("value-object-cycles", model, () => checkValueObjectCycles(model, accept));
     guard("primitive-targets", model, () => checkPrimitiveTargets(model, accept));
     guard("immutable-fields", model, () => checkImmutableFields(model, accept));
+    guard("stamped-fields", model, () => checkStampedFields(model, accept));
     guard("stamp-fields", model, () => checkStampFields(model, accept));
     guard("value-sites", model, () => checkValueSites(model, accept));
     // A save-time precondition is a predicate on every aggregate it reaches.
@@ -584,6 +587,7 @@ export class DddValidator {
     // Row 510: a declaration of another context is named `Context.Name`.
     guard("claim-type-names", model, () => checkClaimTypeNames(model, accept));
     guard("ui-id-names", model, () => checkUiIdNames(model, accept));
+    guard("migration-owner-names", model, () => checkMigrationOwnerNames(model, accept));
     guard("exists-names", model, () => checkExistsNames(model, accept));
     guard("foreign-names", model, () => checkForeignNames(model, accept));
     guard("ui-foreign-types", model, () => checkUiForeignTypes(model, accept));

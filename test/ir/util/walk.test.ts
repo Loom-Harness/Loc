@@ -120,7 +120,7 @@ function exprCases(): Record<ExprIR["kind"], () => ExprCase> {
     new: () => {
       const v = sent();
       return {
-        node: { kind: "new", partName: "P", fields: [{ name: "a", value: v }] },
+        node: { kind: "new", partName: "P", fields: [{ name: "a", value: v, defaulted: false }] },
         exprChildren: [v],
         stmtChildren: [],
       };

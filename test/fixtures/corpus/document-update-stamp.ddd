@@ -7,9 +7,9 @@ system DocumentUpdateStamp {
     context Cms has handlers {
       aggregate Page is optimisticallyConcurrent, has crud {
         title: string
-        edits: int = 0
-        origin: string = "none"
-        stamp onCreate { origin := "creator" }
+        stamped edits: int
+        stamped origin: string
+        stamp onCreate { origin := "creator"  edits := 0 }
         stamp onUpdate { edits := edits + 1 }
       }
     }

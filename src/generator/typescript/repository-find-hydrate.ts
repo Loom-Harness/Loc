@@ -29,6 +29,7 @@ import { storedEventField } from "../../util/builtin-aggregates.js";
 import { nestedKey } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
+import { keepLoadedLine, keepsRowsBelow } from "./child-rows.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { markLoaded } from "./marked-rows.js";
 import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
@@ -43,11 +44,32 @@ import { T } from "./ts-symbols.js";
 const storedEntry = (name: string): string =>
   storedLocal(name) === name ? name : `${name}: ${storedLocal(name)}`;
 
-export function hydrateRootExpr(
+export const hydrateRootExpr = (
   agg: EnrichedAggregateIR,
   rowVar: string,
   ctx: BoundedContextIR,
-): string {
+): string => markLoaded(agg, ctx, rehydratedRoot(agg, rowVar, ctx));
+
+/** Binds the aggregate a by-id load answers to `loaded`.  Where the load keeps the rows below
+ *  the root for the save, they are listed first: a body that has changed the row already is
+ *  answered its changed copy, and those rows are not stored yet. */
+export function loadedRootLines(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  at: { readonly indent: string; readonly row: string; readonly work: string },
+): string[] {
+  const { indent, row, work } = at;
+  if (!keepsRowsBelow(agg)) return [`${indent}const loaded = ${hydrateRootExpr(agg, row, ctx)};`];
+  const read = "__read__0";
+  return [
+    `${indent}const ${read} = ${rehydratedRoot(agg, row, ctx)};`,
+    keepLoadedLine(agg, ctx, { indent, work, xmin: `${row}.xmin`, read }),
+    `${indent}const loaded = ${markLoaded(agg, ctx, read)};`,
+  ];
+}
+
+/** The aggregate its rows make, as the database holds it. */
+function rehydratedRoot(agg: EnrichedAggregateIR, rowVar: string, ctx: BoundedContextIR): string {
   // A TPH concrete reads from the shared table, where its own (non-base)
   // columns are nullable (only this `kind`'s rows populate them). The `kind`
   // filter on every read guarantees they're present, so assert non-null on
@@ -72,7 +94,7 @@ export function hydrateRootExpr(
   for (const c of agg.contains) {
     fields.push(storedEntry(c.name));
   }
-  return markLoaded(agg, ctx, `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`);
+  return `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`;
 }
 
 /** Construct one value object from a child-collection row.  Each VO field

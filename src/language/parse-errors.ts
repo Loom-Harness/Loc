@@ -358,6 +358,9 @@ export function refineParseErrorOffset(
   return best;
 }
 
+/** The text up to a value inside `enum X { … `. */
+const ENUM_VALUES_BEFORE = /\benum\s+[A-Za-z_]\w*\s*\{[^{}]*$/;
+
 /**
  * A keyword written as a DECLARATION NAME — `event: string` in an aggregate
  * body.  Where the member alternation has no `ID` arm left to try (the body's
@@ -371,7 +374,8 @@ export function refineParseErrorOffset(
  * The source shape settles both: a word-shaped keyword immediately followed by
  * `:` (not `:=` / `::`) is a name the author was declaring.  So when the
  * failure sits ON such a word, or on the `:` right after one, report the word
- * as a keyword and say how to get past it.  Only for a word that really is
+ * as a keyword and say how to get past it.  An enum value has no `:`; there the
+ * open `enum X {` before the word settles it.  Only for a word that really is
  * refused as a field name (`isFieldNameKeyword`) — `Note title: string` is a
  * missing `{`, not a reserved `title`.  `undefined` for every other failure,
  * so the message is only ever replaced, never invented.
@@ -392,15 +396,21 @@ export function reservedDeclarationName(
     offset = before.index;
   } else {
     if (!isKeywordToken(token.tokenType) || !isWordLike(token.image)) return undefined;
-    if (!/^\s*:(?![:=])/.test(text.slice(token.startOffset + token.image.length))) return undefined;
+    const before = text.slice(0, token.startOffset);
+    const typed = /^\s*:(?![:=])/.test(text.slice(token.startOffset + token.image.length));
+    const enumValue = ENUM_VALUES_BEFORE.test(before);
+    if (!typed && !enumValue) return undefined;
     // A mismatch against anything but the body's closing `}` is a real syntax
     // error the keyword merely happens to follow: `timerSource T for: Tick`
     // is a missing `{`, and chevrotain's "Expecting token of type '{'" is
     // exactly right there.  Only the block-exit mismatch is the
     // "declared a field named after a keyword" shape.
+    // A parameter list exits the same way, on its `)`.
+    const parameter = typed && /[(,]\s*$/.test(before);
     if (
       err.name === "MismatchedTokenException" &&
-      !err.message.startsWith("Expecting token of type '}'")
+      !err.message.startsWith("Expecting token of type '}'") &&
+      !(parameter && err.message.startsWith("Expecting token of type ')'"))
     ) {
       return undefined;
     }

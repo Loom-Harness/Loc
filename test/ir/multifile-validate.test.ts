@@ -136,6 +136,46 @@ describe("workspace-uniqueness validation (multi-file)", () => {
     ).toBe(true);
   });
 
+  // `Kind` in Billing is the root's whichever comes first, so the refusal of
+  // Sales's declaration is what the author reads, not a type error in Billing.
+  describe("a context enum or value object over a root one is the only error", () => {
+    const contexts = (own: string) => `
+      system Shop { subdomain S {
+        context Billing has handlers { aggregate Bill has crud { kind: Kind } }
+        context Sales has handlers { ${own} aggregate Deal has crud { kind: Kind } }
+      } }`;
+    const cases = [
+      ["enum", "enum Kind { a, b }", "enum Kind { a, sale }", "loom.enum-shadows-root"],
+      [
+        "value object",
+        "valueObject Kind { a: int }",
+        "valueObject Kind { z: int }",
+        "loom.valueobject-shadows-root",
+      ],
+    ] as const;
+    for (const [kind, root, own, code] of cases) {
+      const layouts: Record<string, Record<string, string>> = {
+        "root first": { "main.ddd": `${root}\n${contexts(own)}` },
+        "root last": { "main.ddd": `${contexts(own)}\n${root}` },
+        "root imported": {
+          "main.ddd": `import "./shared.ddd"\n${contexts(own)}`,
+          "shared.ddd": root,
+        },
+      };
+      for (const [layout, files] of Object.entries(layouts))
+        it(`${kind}, ${layout}`, async () => {
+          writeProject(tmp, files);
+          const main = path.join(tmp, "main.ddd");
+          const services = createDddServices(NodeFileSystem);
+          const { all } = await loadProject(URI.file(main), services.shared);
+          const ast = all.flatMap((d) => d.diagnostics ?? []).filter((d) => d.severity === 1);
+          expect(ast.map((d) => d.message)).toEqual([]);
+          const errors = (await validateProject(main)).filter((d) => d.severity === "error");
+          expect(errors.map((d) => d.code)).toEqual([code]);
+        });
+    }
+  });
+
   it("accepts a clean multi-file project", async () => {
     writeProject(tmp, {
       "main.ddd": `

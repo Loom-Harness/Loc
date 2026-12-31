@@ -33,10 +33,18 @@
 subdomain Billing {
 context Billing has handlers {
 
-  aggregate Invoice is optimisticallyConcurrent, has crud {
+  // Only the operations change the subtotal, so an invoice writes its own create
+  // and operations instead of `has crud`.
+  aggregate Invoice is optimisticallyConcurrent {
     subtotal: money
     taxRate: decimal check taxRateCannotBeNegative: taxRate >= 0
     surcharge: decimal check surchargeCannotBeNegative: surcharge >= 0
+
+    // A clerk types the subtotal and the discount: this model has no order or
+    // product to read them from.
+    create(subtotal: money, taxRate: decimal, surcharge: decimal) { }
+    operation update(taxRate: decimal, surcharge: decimal) { patch(taxRate, surcharge) }
+    destroy { }
 
     // money × decimal → money (commutative); money ± money → money.
     derived tax:   money = subtotal * taxRate

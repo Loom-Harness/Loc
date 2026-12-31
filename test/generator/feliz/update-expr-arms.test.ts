@@ -144,8 +144,8 @@ describe("feliz update path — `new` (part construction)", () => {
       kind: "new",
       partName: "Line",
       fields: [
-        { name: "qty", value: { kind: "literal", lit: "int", value: "3" } },
-        { name: "label", value: { kind: "literal", lit: "string", value: "a" } },
+        { name: "qty", value: { kind: "literal", lit: "int", value: "3" }, defaulted: false },
+        { name: "label", value: { kind: "literal", lit: "string", value: "a" }, defaulted: false },
       ],
     };
     expect(renderFsExpr(node, { stateNames: new Set(), locals: new Set() })).toBe(

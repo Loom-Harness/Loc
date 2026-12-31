@@ -26,6 +26,7 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { homeOf } from "../util/home-of.js";
+import { concretesOf } from "../util/inheritance.js";
 import { classifyTenantStance, eventOrg, isTenantData } from "../util/tenant-stance.js";
 import { aggregateAt } from "./declaration-home.js";
 
@@ -81,13 +82,17 @@ export interface OrglessTenantRef {
   ownerKind: "aggregate" | "event";
   /** The field path, through value objects (`address.site`). */
   field: string;
-  /** The `tenantOwned` aggregate the field names by id. */
+  /** The aggregate the field names by id. */
   target: string;
+  /** Set when `target` is a shared abstract base: its `tenantOwned` subtypes,
+   *  whose rows the id can name. */
+  subtypes?: readonly string[];
 }
 
 /** Every reference from tenant-less data of `ctx` into tenant data: an `X id`
  *  field (in a list, an optional, a union or a value object) of a `crossTenant`
- *  aggregate or event, where `X` is a `tenantOwned` aggregate of `sys`. */
+ *  aggregate or event, where `X` is a `tenantOwned` aggregate of `sys`, or an
+ *  abstract base of one. */
 export function orglessTenantRefs(
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
   ctx: BoundedContextIR,
@@ -107,9 +112,21 @@ export function orglessTenantRefs(
   ): void => {
     switch (t.kind) {
       case "id": {
-        const agg = aggregateAt({ ...t, name: t.targetName }, at, all)?.agg;
-        if (agg && isTenantData(agg))
+        const found = aggregateAt({ ...t, name: t.targetName }, at, all);
+        if (!found) return;
+        if (isTenantData(found.agg))
           out.push({ owner, ownerKind, field: path, target: t.targetName });
+        else {
+          const rows = concretesOf(found.agg, found.home.aggregates).filter(isTenantData);
+          if (rows.length > 0)
+            out.push({
+              owner,
+              ownerKind,
+              field: path,
+              target: t.targetName,
+              subtypes: rows.map((a) => a.name),
+            });
+        }
         return;
       }
       case "optional":

@@ -9,7 +9,7 @@ import { applyServerErrors } from "../../lib/apply-server-errors";
 import { CURRENCY_VALUES, currencyLabel } from "../../lib/enums";
 import { FormFailure } from "../../lib/form-failure";
 import { KeyValueRow, MoneyValue } from "../../lib/format";
-import { zodResolver } from "../../lib/zod-resolver";
+import { refusingBlanks, zodResolver } from "../../lib/zod-resolver";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,7 +26,7 @@ function UpdateProductDialog({ mutation, id, record }: { mutation: ReturnType<ty
   // What the open dialog sends; there is none while it is closed.
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
   const form = useForm<UpdateProductFormState, unknown, UpdateProductRequest>({
-    resolver: zodResolver(UpdateProductRequest),
+    resolver: refusingBlanks(zodResolver(UpdateProductRequest), ["price.amount"]),
     defaultValues: { sku: record.sku, price: { ...record.price } },
   });
   const setOpen = (opening: boolean) => {

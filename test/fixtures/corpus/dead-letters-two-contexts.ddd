@@ -12,7 +12,7 @@ system DeadLettersTwoContexts {
       channel Bells { carries: Rung  delivery: queue  retention: work }
       aggregate Note has crud {
         text: string
-        managed heard: int = 0
+        protected heard: int = 0
         operation hear(volume: int) { heard := heard + volume }
         operation ring() { emit Rung { row: id, volume: 3 } }
       }
@@ -32,7 +32,7 @@ system DeadLettersTwoContexts {
       channel LeadBus { carries: Opened  delivery: queue  retention: work }
       aggregate Lead has crud {
         text: string
-        managed heard: int = 0
+        protected heard: int = 0
         operation hear(volume: int) { heard := heard + volume }
         operation ring() { emit Opened { row: id, volume: 3 } }
       }

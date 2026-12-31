@@ -100,7 +100,7 @@ function emitDeploymentNumbers(): string[] {
 /** The log line of a failure that is no message's fault: it is tried again. */
 const OUTBOX_RELAY_ERROR_LOG = `${T.baseLogger}.warn({ event: "outbox_relay_error", error: ${T.failureText}(err) });`;
 
-/** `storedEvent(event)`: the durable events whose numbers a row holds in their declared
+/** `storedEvent(event)`: those of `durable` whose numbers a row holds in their declared
  *  size, as a column would.  Undefined when no durable event has one. */
 function storedEventFn(
   durable: ReadonlySet<string>,
@@ -143,8 +143,12 @@ function storedEventFn(
  *  holds, whom it is sent to and what a failure costs it.  A row is one event for one
  *  listener or channel, on either persistence adapter. */
 export function renderOutbox(args: {
-  /** The events recorded (`channelPlan(...).hostedDurable`). */
+  /** The events recorded (`channelPlan(...).outboxEvents`). */
   readonly durable: ReadonlySet<string>;
+  /** Every durable event raised here (`channelPlan(...).hostedDurable`).  One that owes
+   *  no row is held to its declared sizes as a recorded one is, so whether somebody
+   *  listens does not decide what its caller may send. */
+  readonly raised: ReadonlySet<string>;
   /** The deployable signs callers in: a row keeps the origin of its event. */
   readonly carriesOrigin: boolean;
   /** The rows each event writes (`deliveryRows`). */
@@ -178,7 +182,9 @@ export function renderOutbox(args: {
       : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
   // Checked while the write is open, so the caller of an event that cannot be
   // stored is refused.
-  const stored = storedEventFn(durable, contexts);
+  const stored = storedEventFn(new Set([...durable, ...args.raised]), contexts);
+  const unowed = [...args.raised].filter((ev) => !durable.has(ev));
+  const checksUnowed = storedEventFn(new Set(unowed), contexts) !== undefined;
   const event = stored ? "storedEvent(event)" : "event";
   const types = [...durable].sort().map((t) => JSON.stringify(t));
   // A queued event this deployable does not raise durably is still revived.
@@ -251,7 +257,7 @@ export function renderOutbox(args: {
   );
   if (received.length > 0) out.push(...emitReceived(received, carriesOrigin, queued.size > 0), ``);
   out.push(
-    ...emitOutboxDispatcher(),
+    ...emitOutboxDispatcher(checksUnowed),
     ``,
     ...emitRelay(
       carriesOrigin,
@@ -272,7 +278,7 @@ export function renderOutbox(args: {
 
 /** The dispatcher that captures the durable events: the rows they owe are written in
  *  the transaction of the write that raised them, so they commit and roll back with it. */
-function emitOutboxDispatcher(): string[] {
+function emitOutboxDispatcher(checksUnowed: boolean): string[] {
   return [
     `export function createOutboxDispatcher(inner: ${TT.DomainEventDispatcher}): ${TT.DomainEventDispatcher} {`,
     `  return {`,
@@ -283,7 +289,14 @@ function emitOutboxDispatcher(): string[] {
     `    },`,
     `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown, origin: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
     `      await ${store("recordOutbox")}(tx as ${TT.Db}, events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((event) => deliveryRowsOf(event, origin)));`,
-    `      return events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`,
+    `      ${checksUnowed ? "const dispatched =" : "return"} events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`,
+    ...(checksUnowed
+      ? [
+          `      // No row to write, but a number that does not fit is refused all the same.`,
+          `      dispatched.forEach(storedEvent);`,
+          `      return dispatched;`,
+        ]
+      : []),
     `    },`,
     `  };`,
     `}`,

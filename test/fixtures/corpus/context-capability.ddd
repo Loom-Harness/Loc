@@ -3,7 +3,8 @@
 // aggregate may also name one of them itself (`Note is counted`).
 system ContextCapability {
   capability counted {
-    edits: int = 0
+    stamped edits: int
+    stamp onCreate { edits := 0 }
     stamp onUpdate { edits := edits + 1 }
   }
   capability hideable {

@@ -2076,7 +2076,11 @@ class Sweep {
     const s = this.resolve(raw) ?? {};
     if (depth > 6) return null;
     if (s.const !== undefined) return s.const;
-    if (Array.isArray(s.enum)) return s.enum.find((x) => x !== null && x !== "");
+    if (Array.isArray(s.enum)) {
+      // A rule may take only some of the values: a refusal moves on to the next one.
+      const values = s.enum.filter((x) => x !== null && x !== "");
+      return values[(this.shapes.get(`${at.route} ${at.pointer}`) ?? 0) % values.length];
+    }
     if (takesFile(s)) {
       const fields = this.fileFields.get(at.route) ?? new Set<string>();
       this.fileFields.set(at.route, fields.add(at.pointer));

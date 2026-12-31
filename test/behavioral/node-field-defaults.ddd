@@ -10,12 +10,12 @@ system NodeFieldDefaults {
     context Support has handlers {
       aggregate Ticket has crud {
         title: string
-        managed openedAt: datetime? = now()
-        managed dueAt: datetime? = now() + days(7)
-        managed dueOn: datetime = now() + days(7)
-        managed weight: int? = 1 + 2
-        managed by: string? = currentUser.role
-        managed owner: string = currentUser.role
+        protected openedAt: datetime? = now()
+        protected dueAt: datetime? = now() + days(7)
+        protected dueOn: datetime = now() + days(7)
+        protected weight: int? = 1 + 2
+        protected by: string? = currentUser.role
+        protected owner: string = currentUser.role
         seenAt: datetime? = now()
         desk: string = currentUser.role
 

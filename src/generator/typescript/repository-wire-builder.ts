@@ -1,4 +1,5 @@
 import { sizeOf } from "../../ir/enrich/codec.js";
+import { addressTenantField } from "../../ir/plan/file-links.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -124,7 +125,8 @@ export function canonicalIsoExpr(dateExpr: string): string {
 
 /** Who the address of a stored file is written for, where it names a tenant
  *  (`ir/plan/file-links.ts`):
- *   - an expression, the principal the value is answered to, or null;
+ *   - an expression, the principal the value is answered to, or null; for a file on
+ *     a row, followed by the row's tenant (`rowAddressedTo`);
  *   - `ADMITTED_ADDRESS`, nobody: the value keeps the address `admitFiles` wrote.  Only
  *     an event has been through it wherever it was raised; any other value may hold
  *     what a client sent, so nothing but `event-wire.ts` may ask for this. */
@@ -137,9 +139,20 @@ export const fileUrlExpr = (
   ctx: Pick<BoundedContextIR, "linksNameTenant">,
   to: AddressedTo,
 ): string => {
-  if (!ctx.linksNameTenant) return `${T.fileAddress}(${expr}.key)`;
-  return to === ADMITTED_ADDRESS ? `${expr}.url` : `${T.fileAddress}(${expr}.key, ${to})`;
+  if (!ctx.linksNameTenant) return `${T.fileAddress}(${expr})`;
+  return to === ADMITTED_ADDRESS ? `${expr}.url` : `${T.fileAddress}(${expr}, ${to})`;
 };
+
+/** `to`, for the files on the row `row` of `agg`. */
+export function rowAddressedTo(
+  agg: AggregateIR,
+  row: string,
+  ctx: BoundedContextIR,
+  to: string,
+): string {
+  const field = addressTenantField(agg, ctx);
+  return field === undefined ? to : `${to}, ${row}.${N.prop(field)}`;
+}
 
 /** Render one DOMAIN value to its wire form.  Exported because the query-time
  *  projection route emitter must serialise a `select`ed domain value EXACTLY as

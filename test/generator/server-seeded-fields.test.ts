@@ -25,12 +25,12 @@ system Seeds {
     context Desk has handlers {
       aggregate Ticket {
         title: string
-        managed openedAt: datetime
-        managed hits: int
-        managed weight: decimal
-        managed escalated: bool
-        managed note: string
-        managed labels: string[]
+        protected openedAt: datetime
+        protected hits: int
+        protected weight: decimal
+        protected escalated: bool
+        protected note: string
+        protected labels: string[]
         internal seenAt: datetime
         create(title: string) { }
       }
