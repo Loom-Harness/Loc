@@ -62,6 +62,62 @@ function pathsOf(s: StmtIR): (readonly StmtIR[])[] | undefined {
   return s.elseBody || !coversSubject(s) ? [...arms, s.elseBody ?? []] : arms;
 }
 
+/** The parts of `e` that run whenever it does, and the paths of which it takes
+ *  one; undefined where all its children run. */
+function branchesOf(
+  e: ExprIR,
+): { always: readonly ExprIR[]; paths: readonly (readonly ExprIR[])[] } | undefined {
+  switch (e.kind) {
+    case "ternary":
+      return { always: [e.cond], paths: [[e.then], [e.otherwise]] };
+    case "coalesce":
+      return { always: [e.left], paths: [[e.fallback], []] };
+    case "binary":
+      return e.op === "&&" || e.op === "||"
+        ? { always: [e.left], paths: [[e.right], []] }
+        : undefined;
+    case "lambda":
+      // A lambda may run for no element at all.
+      return e.body ? { always: [], paths: [[e.body], []] } : undefined;
+    case "match": {
+      // A condition runs once every earlier one was false.
+      const conds = e.arms.map((a) => a.cond);
+      const paths = e.arms.map((a, i) => [...conds.slice(0, i + 1), a.value]);
+      if (e.arms.length > 0 || e.otherwise) {
+        paths.push([...conds, ...(e.otherwise ? [e.otherwise] : [])]);
+      }
+      return {
+        always: e.subject ? [e.subject] : [],
+        paths: [...paths, ...e.variantArms.map((a) => [a.value])],
+      };
+    }
+    case "literal":
+    case "this":
+    case "id":
+    case "ref":
+    case "action-ref":
+    case "modelText":
+    case "member":
+    case "method-call":
+    case "call":
+    case "new":
+    case "object":
+    case "list":
+    case "authz-filter":
+    case "exists":
+    case "paren":
+    case "unary":
+    case "convert":
+    case "duration":
+    case "i18nFormat":
+      return undefined;
+    default: {
+      const _exhaustive: never = e;
+      return _exhaustive;
+    }
+  }
+}
+
 /** Whether `body` returns anywhere but in its last statement. */
 function answersEarly(body: readonly StmtIR[]): boolean {
   let returns = 0;
@@ -120,13 +176,24 @@ export function createBodyEffect(
     // The whole row, handed on: whoever gets it may read any field.
     if (e.kind === "this") for (const f of open) readEarly.add(f);
     const ownMember = e.kind === "method-call" && e.receiver.kind === "this";
-    walkExprChildren(e, {
-      expr: (c) => {
-        if (!(ownMember && c === e.receiver)) read(c, open);
-      },
-      // A lambda may run for no element at all.
-      stmt: (s) => void run([s], open),
-    });
+    const branches = branchesOf(e);
+    if (branches) {
+      for (const c of branches.always) read(c, open);
+      const after = branches.paths.map((path) => {
+        const left = new Set(open);
+        for (const c of path) read(c, left);
+        return left;
+      });
+      if (after.length > 0) settle(open, new Set(after.flatMap((left) => [...left])));
+    } else {
+      walkExprChildren(e, {
+        expr: (c) => {
+          if (!(ownMember && c === e.receiver)) read(c, open);
+        },
+        // A lambda may run for no element at all.
+        stmt: (s) => void run([s], open),
+      });
+    }
     if (e.kind === "ref" && e.refKind === "this-derived") {
       const derived = agg.derived.find((d) => d.name === e.name);
       if (derived) enter(`derived ${e.name}`, () => read(derived.expr, open));

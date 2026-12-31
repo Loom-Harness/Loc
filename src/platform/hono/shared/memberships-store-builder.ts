@@ -164,7 +164,7 @@ function renderSeatMember(o: MembershipsStoreOptions): string[] {
     "/** Give `user` one active membership in `tenant` with `role`: the write behind",
     " *  the test hook that seats an `as { role: … }` principal. */",
     `export async function seatMember(db: ${TT.Db}, _within: ${TT.SystemScope}, user: string, tenant: string, role: string, email: string | null): Promise<void> {`,
-    `  const conn = ${T.sqlOf}<${handle}>(db)${usingMikro ? ".getConnection()" : ""};`,
+    `  const conn = ${T.sqlOf}<${handle}>(db);`,
     `  const held = ${run(held)};`,
     "  if (held.length > 0) return;",
     `  ${run(insert).replace(/^\((.*)\)(\.rows)? as unknown\[\]$/, "$1")};`,

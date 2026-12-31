@@ -1,0 +1,53 @@
+// `stream-references` with no tenancy: a level rule says who reads a `Party`, and the save
+// of an event-sourced aggregate asks it for each row a new event names.
+system StreamReferencesByLevel {
+  roles { clerk temp }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core {
+    context Crm has handlers {
+      aggregate Party { name: string  create(name: string) { name := name } }
+      event Opened { deal: Deal id  party: Party id }
+      event Invited { deal: Deal id  guests: Party id[] }
+      aggregate Deal persistedAs: eventLog {
+        n: int
+        create open(party: Party id) { emit Opened { deal: id, party: party } }
+        operation invite(guests: Party id[]) { emit Invited { deal: id, guests: guests } }
+        apply(e: Opened) { n := 1 }
+        apply(e: Invited) { n := n + 1 }
+      }
+      policy { allow local on Party when currentUser.role == clerk }
+    }
+  }
+  api CrmApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource crmState { for: Crm, kind: state, use: pg }
+  resource crmLog { for: Crm, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Crm]
+    resources: [crmState, crmLog]
+    serves: CrmApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a stored event names a row its writer may read" against d {
+    as { id: "ann", role: "clerk" }
+    let held = CrmApi.createParty(name: "Held")
+    let next = CrmApi.createParty(name: "Next")
+    expect(CrmApi.openDeal(party: "00000000-0000-4000-8000-000000000001")).toThrow(422)
+    let d = CrmApi.openDeal(party: held.id)
+    CrmApi.inviteDeal(id: d.id, guests: [held.id])
+    as { id: "tim", role: "temp" }
+    expect(CrmApi.openDeal(party: next.id)).toThrow(422)
+    expect(CrmApi.inviteDeal(id: d.id, guests: [held.id, next.id])).toThrow(422)
+    CrmApi.inviteDeal(id: d.id, guests: [held.id])
+    expect(CrmApi.getDealById(id: d.id).n).toBe(3)
+    expect(CrmApi.listDeals().length).toBe(1)
+  }
+}
+language Domain {
+  term Party { plural: Parties }
+  term Deal { plural: Deals }
+}

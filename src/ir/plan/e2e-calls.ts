@@ -18,6 +18,8 @@ import type {
   ExprIR,
   QueryHandlerIR,
   RouteIR,
+  SystemIR,
+  TestE2EIR,
   TestStmtIR,
   TypeIR,
   WorkflowIR,
@@ -76,6 +78,18 @@ export function e2eCallsIn(
     });
   }
   return out;
+}
+
+/** The tests of `d` that make a call `asks` names on one of `apis`. */
+export function e2eTestsCalling(
+  sys: Pick<SystemIR, "e2eTests">,
+  d: Pick<DeployableIR, "name">,
+  apis: readonly Pick<ApiIR, "name">[],
+  asks: (call: E2eCall) => boolean,
+): TestE2EIR[] {
+  return sys.e2eTests.filter(
+    (t) => t.deployableName === d.name && e2eCallsIn(t.statements, apis).some(asks),
+  );
 }
 
 /** The operation `call` names among `operations`. */

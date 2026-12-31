@@ -74,6 +74,11 @@ export function concretesOf(agg: AggregateIR, pool: AggPool): AggregateIR[] {
   return pool.filter((a) => a.extendsAggregate === agg.name).flatMap((a) => concretesOf(a, pool));
 }
 
+/** The concrete aggregates below `baseName`, at any depth, whatever table each is in. */
+export function concretesBelow(baseName: string, pool: AggPool): AggregateIR[] {
+  return pool.filter((a) => !a.isAbstract && descendsFrom(a, baseName, pool));
+}
+
 /** Effective inheritance layout for a participant: its own override wins,
  *  else the root base's, else the `sharedTable` default.  Resolving via the
  *  root (not just the direct base) keeps a multi-level chain's layout coherent
@@ -141,6 +146,16 @@ export function isTphBase(agg: AggregateIR, pool: AggPool): boolean {
     !!agg.isAbstract &&
     effectiveLayout(agg, pool) === "sharedTable" &&
     rootBaseOf(agg, pool) === agg
+  );
+}
+
+/** True when `agg` is an abstract base in the MIDDLE of a TPH hierarchy: its rows are
+ *  some of those in its root's table. */
+export function isMiddleTphBase(agg: AggregateIR, pool: AggPool): boolean {
+  return (
+    !!agg.isAbstract &&
+    effectiveLayout(agg, pool) === "sharedTable" &&
+    rootBaseOf(agg, pool) !== agg
   );
 }
 

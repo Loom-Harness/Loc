@@ -234,6 +234,7 @@ export const messages = {
     dName: unknown;
     target: unknown;
     untenanted: unknown;
+    uncheckedOn: unknown;
   }) =>
     `${p.what}: deployable '${p.dName}' (backend '${p.target}') cannot check at write time ` +
     (p.untenanted
@@ -241,7 +242,11 @@ export const messages = {
       : "that the referenced row belongs to the caller's tenant, so another tenant's id would be stored as given. ") +
     "Persist this aggregate relationally (`persistedAs: state`, `shape: relational`) on its default persistence, " +
     (p.untenanted ? "" : "reference shared data (an aggregate that is not `tenantOwned`), ") +
-    "or declare the reference `unchecked` (`<field>: <Target> id unchecked`) to store the id as given.",
+    (p.uncheckedOn === "field"
+      ? "or declare the reference `unchecked` (`<field>: <Target> id unchecked`) to store the id as given."
+      : p.uncheckedOn === "eventValue"
+        ? "or store the id as given in a value object of the event, whose field is declared `<field>: <Target> id unchecked`."
+        : "or host it on a backend that checks it."),
   "loom.target-unsupported#storage-type-unrealized": (p: {
     what: unknown;
     dName: unknown;

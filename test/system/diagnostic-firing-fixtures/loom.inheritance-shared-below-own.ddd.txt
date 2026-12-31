@@ -1,0 +1,12 @@
+context T {
+  abstract aggregate Party { name: string }
+  aggregate Firm extends Party { vat: string }
+}
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Firm: sharedTable } }
+}
+language Domain {
+  term Party { plural: Parties }
+  term Firm { plural: Firms }
+}

@@ -1,0 +1,2 @@
+d: concurrency on GET /api/deals/{id} :: no sample value for Deal.party
+d: concurrency on POST /api/deals/{id}/invite :: no sample value for Deal.party

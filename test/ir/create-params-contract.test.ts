@@ -175,6 +175,7 @@ describe("a required field only the create body sets", () => {
       private operation fill(c: string) { code := c }
       private operation greet() { who := who + "!" }
       private operation maybe(c: string) { if c == "a" { code := c } }
+      private operation set(): int { code := "s"  return 1 }
       create(who: string, rush: bool, pick: string?) { let fast = rush  let picked = pick  ${body} }`);
 
   it.each([
@@ -189,6 +190,10 @@ describe("a required field only the create body sets", () => {
       `match pick { string p => { code := p }  none => { code := "n" } }`,
     ],
     ["after a call that does not read it", `greet()  code := "a"`],
+    ["in both parts of a ternary", `let n = rush ? set() : set() + 1`],
+    ["in the condition of a ternary", `let n = set() == 1 ? 2 : 3`],
+    ["on the left of an `and`", `if set() == 1 and rush { }`],
+    ["in every arm of a match value", `let n = match { rush => set(), else => set() }`],
   ])("is set %s", async (_at, body) => {
     expect(await codes(over(body))).toEqual([]);
   });
@@ -198,6 +203,11 @@ describe("a required field only the create body sets", () => {
     ["in one branch", `if rush { code := "a" }`],
     ["on some path of an operation it calls", `maybe(who)`],
     ["in one arm", `if rush { code := "a" } else { let x = 1 }`],
+    ["in one part of a ternary", `let n = rush ? 2 : set()`],
+    ["on the right of an `and`", `if rush and set() == 1 { }`],
+    ["on the right of an `or`", `if rush or set() == 1 { }`],
+    ["on the right of a `??`", `let n = pick ?? (set() == 1 ? "a" : "b")`],
+    ["in one arm of a match value", `let n = match { rush => 1, else => set() }`],
   ])("is refused when it is set %s", async (_at, body) => {
     const ds = await codes(over(body));
     expect(ds.map((d) => d.code)).toEqual(["loom.create-param-required-omitted"]);
@@ -274,9 +284,9 @@ describe("a request value the create body replaces", () => {
     expect((await codes(src)).map((d) => d.code)).toEqual(["loom.create-param-required-omitted"]);
   });
 
-  it("a protected field the body never sets starts at its type's value", async () => {
+  it("a protected field with a default may be read before anything sets it", async () => {
     const src = sys(`who: string
-      protected total: int
+      protected total: int = 0
       create(title: string) { let t = title  who := \`n={total}\` }`);
     expect(await codes(src)).toEqual([]);
   });

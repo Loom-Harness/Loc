@@ -4,7 +4,13 @@
   "backends": [
     "node"
   ],
-  "note": "The instance-read tenant floor renders on node; a frozen backend keeps unscoped instance rows.",
+  "note": "Node only: the frozen backends refuse the reference `SeatPlan`'s stream holds (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "apiCaller": {
     "//": "The fixture's subject is the instance rows; the registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
@@ -31,50 +37,6 @@
     "explicitHandler POST /api/quotes/{id}/reserve": "sharedTenancyIdentity",
     "operation POST /api/quotes/{id}/extend": "sharedTenancyIdentity",
     "explicitHandler POST /api/quotes/{id}/extend": "sharedTenancyIdentity"
-  },
-  "behavioural": {
-    "xfail": {
-      "dotnet": {
-        "issue": "#7818",
-        "expect": "fail",
-        "tests": {
-          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
-        },
-        "reason": "frozen target: workflow instance reads apply no tenant floor"
-      },
-      "dapper": {
-        "issue": "#7818",
-        "expect": "fail",
-        "tests": {
-          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
-        },
-        "reason": "frozen target: workflow instance reads apply no tenant floor"
-      },
-      "java": {
-        "issue": "#7818",
-        "expect": "fail",
-        "tests": {
-          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
-        },
-        "reason": "frozen target: workflow instance reads apply no tenant floor"
-      },
-      "python": {
-        "issue": "#7818",
-        "expect": "fail",
-        "tests": {
-          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
-        },
-        "reason": "frozen target: workflow instance reads apply no tenant floor"
-      },
-      "elixir": {
-        "issue": "#7818",
-        "expect": "fail",
-        "tests": {
-          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
-        },
-        "reason": "frozen target: workflow instance reads apply no tenant floor"
-      }
-    }
   },
   "authzLadder": {
     "//": "The shared workflows' instances read the `manage` permission: the visitor (no permission) is refused 403, the holder admitted. The seeded plan is never published, so its by-key read finds no instance.",

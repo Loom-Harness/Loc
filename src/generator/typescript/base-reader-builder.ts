@@ -41,6 +41,7 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
 } from "../../ir/types/loom-ir.js";
+import { isMiddleTphBase } from "../../ir/util/inheritance.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
@@ -309,7 +310,9 @@ export function buildBaseWireFile(
  *  the first `n * pageSize` of each table, so it asks each for its count and those ids,
  *  merges the ids, and loads the rows of the page alone.  A concrete whose restrictions
  *  only run in memory (`inTable` false: a document, an event stream) gives the ids of its
- *  whole read. */
+ *  whole read.
+ *
+ *  A base in the middle of a shared table is read by it too, from the concretes below. */
 export function buildTpcBaseReaderFile(
   base: EnrichedAggregateIR,
   concretes: EnrichedAggregateIR[],
@@ -370,14 +373,19 @@ export function buildTpcBaseReaderFile(
     `    return null;`,
     `  }`,
     "",
-    `  async findAll(): Promise<${domainClassType(base)}[]> {`,
-    `    const results = await Promise.all([`,
-    ...concretes.map((c) => `      this.${repoField(c.name)}.all(),`),
-    `    ]);`,
-    `    const merged: ${domainClassType(base)}[] = results.flat();`,
-    `    return merged.sort((a, b) => ((a.id as string) < (b.id as string) ? -1 : (a.id as string) > (b.id as string) ? 1 : 0));`,
-    `  }`,
-    "",
+    // A concrete of a shared table lists its rows a page at a time only.
+    ...(isMiddleTphBase(base, ctx.aggregates)
+      ? []
+      : [
+          `  async findAll(): Promise<${domainClassType(base)}[]> {`,
+          `    const results = await Promise.all([`,
+          ...concretes.map((c) => `      this.${repoField(c.name)}.all(),`),
+          `    ]);`,
+          `    const merged: ${domainClassType(base)}[] = results.flat();`,
+          `    return merged.sort((a, b) => ((a.id as string) < (b.id as string) ? -1 : (a.id as string) > (b.id as string) ? 1 : 0));`,
+          `  }`,
+          "",
+        ]),
     `  async findPage(page: number, pageSize: number): Promise<{ items: ${domainClassType(base)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
     `    const end = page * pageSize;`,
     `    const found = await Promise.all([`,

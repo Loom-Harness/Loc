@@ -25,8 +25,27 @@ const FIXTURE = fs.readFileSync(
   "utf8",
 );
 
-const on = (platform: string): string =>
-  FIXTURE.replace("platform: node", `platform: ${platformSource(platform)}`);
+/** A frozen backend refuses a stream or a folded row that names another aggregate's row, so
+ *  there `Acct` raises both events of `Totals`; the fold is the same. */
+const frozenOn = (platform: string): string =>
+  (
+    [
+      ["platform: node", `platform: ${platform}`],
+      [/event Opened .*\n/, ""],
+      ["Deposited is tenantOwned { ledger: Ledger id, ", "Deposited is tenantOwned { "],
+      [
+        "operation pay(",
+        "operation deposit(amount: int) { emit Deposited { acct: id, amount: amount } }\n        operation pay(",
+      ],
+      [/ {6}aggregate Ledger [\s\S]*?\n {6}\}\n/, ""],
+      [/ {6}workflow topUp [\s\S]*?\n {6}\}\n/, ""],
+    ] as const
+  ).reduce((text, [from, to]) => {
+    const replaced = text.replace(from, to);
+    if (replaced === text) throw new Error(`the fixture has no '${from}'`);
+    return replaced;
+  }, FIXTURE);
+const on = (platform: string): string => frozenOn(platformSource(platform));
 
 function file(files: Map<string, string>, suffix: string): string {
   const hitPath = dotnetPaths(files, suffix)[0];
@@ -109,9 +128,7 @@ describe("dotnet (EF Core): tenant-scoped fold", async () => {
 });
 
 describe("dotnet (Dapper): tenant-scoped fold", async () => {
-  const files = await generateSystemFiles(
-    FIXTURE.replace("platform: node", "platform: dotnet { persistence: dapper }"),
-  );
+  const files = await generateSystemFiles(frozenOn("dotnet { persistence: dapper }"));
   const ports = file(files, "Infrastructure/Persistence/DapperPersistencePorts.cs");
   const reads = file(files, "Infrastructure/Persistence/MainProjectionReads.cs");
 

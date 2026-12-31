@@ -5,7 +5,8 @@
 //
 //   - closed: on every entry (a request, the live stream, a `with` block) and on
 //     delivery;
-//   - not there, no registry row: on the entry of a `with` block only.  A token may
+//   - not there, no registry row: on the entry of a `with` block, and where an
+//     operation's own block raises an event in the tenant.  A token may
 //     name a tenant the registry never held, and it reads its own empty tenant, but a
 //     block names its tenant in the model's own code, from a value anybody may have
 //     sent.
@@ -31,6 +32,7 @@ import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/l
 import { loweredAggregate } from "../types/lowered.js";
 import { registryOf } from "../util/tenancy-registry.js";
 import { isTenantData } from "../util/tenant-stance.js";
+import { aggregateCrossOrgEmits } from "./cross-org-emit.js";
 import { entersTenant } from "./override-record.js";
 
 /** The flag of a soft-deleted row. */
@@ -85,14 +87,18 @@ export function closableRegistry(
     : { ...registry, closedField: registry.closedField };
 }
 
-/** The contexts among `hostedContextNames` whose bodies enter a tenant. */
+/** The contexts among `hostedContextNames` whose bodies enter a tenant, or whose
+ *  operations raise an event in one. */
 function enteringContexts(
-  sys: Pick<SystemIR, "subdomains">,
+  sys: Pick<SystemIR, "subdomains" | "tenancy">,
   hostedContextNames: readonly string[],
 ): BoundedContextIR[] {
   return sys.subdomains
     .flatMap((sd) => sd.contexts)
-    .filter((c) => hostedContextNames.includes(c.name) && entersTenant(c));
+    .filter((c) => hostedContextNames.includes(c.name))
+    .filter(
+      (c) => entersTenant(c) || c.aggregates.some((a) => aggregateCrossOrgEmits(sys, a).size > 0),
+    );
 }
 
 /** The registry a deployable that hosts it reads: a tenant can be closed, or a

@@ -19,7 +19,7 @@ const model = (context: string, members = "", beside = "") => `system S {
       tries: int
       secret hash: string
       secret old: string
-      internal seed: int
+      internal seed: int = 0
       key: Key
       contains pins: Pin[]
       entity Pin { secret code: string  no: int }
