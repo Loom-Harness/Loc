@@ -17,6 +17,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
+import { readingOnWork } from "../../../generator/typescript/emit/database-handle.js";
 import { authModule, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemSlots } from "../../../ir/plan/principal-copy.js";
@@ -169,10 +170,6 @@ interface Lookup {
 
 const store = (module: string, name: string): string => ref(tsNamed(module, name));
 
-/** Runs `read`, over `db`, on `work`, or on the part of it that is on `database`. */
-const reading = (database: string | undefined, read: string): string =>
-  `work${database === undefined ? "" : `.on(${JSON.stringify(database)})`}.run((db) => ${read})`;
-
 const lookups = (plan: CallersPlan): Lookup[] =>
   [
     {
@@ -180,7 +177,7 @@ const lookups = (plan: CallersPlan): Lookup[] =>
       doc: "The role of `user`'s active membership in the tenant `work` is in, or null.",
       signature: "roleIn(work: Work<SignedIn>, user: string): Promise<string | null>;",
       answer: (on: LookupDatabases) =>
-        `roleIn: async (work, user) => work.caller.tenant === null ? null : ${reading(on.memberships, `${store(NODE_MODULES.membershipStore, "activeRole")}(db, work.caller, user, work.caller.tenant!)`)}`,
+        `roleIn: async (work, user) => work.caller.tenant === null ? null : ${readingOnWork(on.memberships, `${store(NODE_MODULES.membershipStore, "activeRole")}(db, work.caller, user, work.caller.tenant!)`)}`,
     },
     {
       when: plan.asksRegistry,
@@ -188,7 +185,7 @@ const lookups = (plan: CallersPlan): Lookup[] =>
       signature:
         'stateOf(work: Work<Anyone>, org: string): Promise<"open" | "closed" | "unknown">;',
       answer: (on: LookupDatabases) =>
-        `stateOf: (work, org) => ${reading(on.registry, `${T.openOrgs}(db, ${T.systemScope}("may the tenant be entered")).stateOf(org)`)}`,
+        `stateOf: (work, org) => ${readingOnWork(on.registry, `${T.openOrgs}(db, ${T.systemScope}("may the tenant be entered")).stateOf(org)`)}`,
     },
     {
       when: plan.crossTenant,
@@ -196,7 +193,7 @@ const lookups = (plan: CallersPlan): Lookup[] =>
       signature: "isPartner(work: Work<SignedIn>, from: string): Promise<boolean>;",
       answer: (on: LookupDatabases) =>
         plan.keepsPartners
-          ? `isPartner: (work, from) => ${reading(on.partners, `${store(NODE_MODULES.partnerStore, "isPartner")}(db, work.caller, from)`)}`
+          ? `isPartner: (work, from) => ${readingOnWork(on.partners, `${store(NODE_MODULES.partnerStore, "isPartner")}(db, work.caller, from)`)}`
           : "isPartner: async () => false",
     },
     {

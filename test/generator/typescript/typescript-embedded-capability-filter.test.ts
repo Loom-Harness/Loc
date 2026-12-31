@@ -130,12 +130,6 @@ async function principalRepo(): Promise<string> {
 }
 
 describe("node embedded principal (tenancy) capability filter (DEBT-02 Slice A)", () => {
-  it("neither the scope helper nor the repository asks the frame who the caller is", async () => {
-    const files = await generateSystemFiles(withPlurals(PRINCIPAL_SOURCE));
-    expect(nodeFile(files, "api/db/read-scopes.ts")).not.toContain("requireCurrentUser");
-    expect(await principalRepo()).not.toContain("requireCurrentUser");
-  });
-
   it("the principal predicate renders against the caller the read names, inside the helper", async () => {
     const files = await generateSystemFiles(withPlurals(PRINCIPAL_SOURCE));
     expect(scopeFn(files, "orderScope")).toContain(

@@ -152,7 +152,7 @@ export function refAdmissionLines(
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
       ...(kindOnly ? [] : nobodyLines(target, ctx, undefined, OWN_CALLER, "          ")),
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.inArray}(${table}.id, ${fresh}), ${kindOnly ? `${drizzleScopeFn(target)}({ write: true })` : drizzleScopeCall(target, ctx, { by: OWN_CALLER })}));`,
+      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.inArray}(${table}.id, ${fresh}), ${kindOnly ? `${drizzleScopeFn(target)}({ write: true })` : drizzleScopeCall(target, ctx, OWN_CALLER)}));`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
       `      }`,
@@ -176,7 +176,7 @@ export function refAdmissionLines(
     const table = `${T.schema}.${repoTableName(target, producer)}`;
     const scope = hasTenantRegistry(target)
       ? undefined
-      : drizzleScopeCall(target, producer, { by: OWN_CALLER });
+      : drizzleScopeCall(target, producer, OWN_CALLER);
     const where = scope
       ? `${T.and}(${T.inArray}(${table}.id, ${fresh}), ${scope})`
       : `${T.inArray}(${table}.id, ${fresh})`;

@@ -4,14 +4,14 @@
 // every field in one `data` jsonb column, so the predicate can't be a SQL
 // column clause — it's applied in-app over the rehydrated aggregate on every
 // read.  The principal reference can't be a static predicate either, so the
-// repository binds `const currentUser = requireCurrentUser();` (fail-closed —
+// repository binds `const currentUser = userOf(this.#work.caller);` (fail-closed —
 // throws when unauthenticated) and AND-s the principal predicate into each
 // in-app document read.  Previously this combination was GATED by
 // `loom.context-filter-no-principal`; Slice B lifts the gate.
 //
 // Generated via `generate system` (the user block + auth/middleware.ts are
-// system-level); this gate compiles the emitted document repository + the
-// requireCurrentUser import end-to-end.
+// system-level); this gate compiles the emitted document repository
+// end-to-end.
 system DocTenancy {
   user { id: string  tenantId: string }
   auth { provider: keycloak  enforcement: opt }

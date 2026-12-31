@@ -806,7 +806,9 @@ export function drizzleKindPredicate(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
 ): string | null {
-  return drizzleScopeCall(agg, ctx, { write: true });
+  if (!isRuntimeTableBuiltin(agg) && readDiscriminator(drizzleReadScope(agg, ctx)) === undefined)
+    return null;
+  return `${drizzleScopeFn(agg)}({ write: true })`;
 }
 
 // ---------------------------------------------------------------------------
@@ -842,43 +844,42 @@ export const drizzleScopeFn = (agg: { name: string }): string =>
 /** The user a scope helper's body compares with (`read-scopes-builder.ts`). */
 export const SCOPE_USER = "whose(use)";
 
-/** How a site uses the scope helper. */
-export interface DrizzleScopeUse {
-  /** The read's `ignoring` clause. */
-  ignoring?: FilterBypass;
-  /** A write site: the `kind` scope alone, whatever restrictions a read applies. */
-  write?: boolean;
-  /** Whose rows, as an expression: the caller of a repository's `work`.  A
-   *  scope that compares with the user needs one. */
-  by?: string;
-}
-
-/** The call of `agg`'s scope helper for one site, or null when nothing applies
- *  there (no `kind` scope, and every filter dropped by the site's `ignoring`).
- *  Whether a helper EXISTS is decided by {@link aggregateHasReadScope}. */
+/** The call of `agg`'s scope helper for a read by `by`, an expression: the caller of a
+ *  `work`.  Null when nothing applies there (no `kind` scope, and every filter dropped by
+ *  the read's `ignoring`).  A write takes {@link drizzleKindPredicate}; whether a helper
+ *  EXISTS is decided by {@link aggregateHasReadScope}. */
 export function drizzleScopeCall(
   agg: EnrichedAggregateIR,
-  ctx: BoundedContextIR,
-  use: DrizzleScopeUse = {},
+  ctx: EnrichedBoundedContextIR,
+  by: string,
+  ignoring?: FilterBypass,
 ): string | null {
-  const scope = drizzleReadScope(agg, ctx, use.write ? undefined : use.ignoring);
+  const scope = drizzleReadScope(agg, ctx, ignoring);
   const applies =
     isRuntimeTableBuiltin(agg) ||
-    (use.write
-      ? readDiscriminator(scope) !== undefined
-      : scope.restrictions.length > 0 || scope.subtypeRestrictions.length > 0);
+    scope.restrictions.length > 0 ||
+    scope.subtypeRestrictions.length > 0;
   if (!applies) return null;
-  const fn = drizzleScopeFn(agg);
-  if (use.write) return `${fn}({ write: true })`;
-  const asksCaller = [
-    ...scope.restrictions.map((r) => r.predicate),
-    ...scope.subtypeRestrictions.map((g) => g.restriction.predicate),
-  ].some((e) => e !== undefined && exprUsesCurrentUser(e));
-  if (asksCaller && use.by === undefined)
-    throw new Error(`internal: the read scope of '${agg.name}' is opened for no caller`);
+  const { filters, guarded } = drizzleScopeConjuncts(agg, ctx);
+  return scopeCall(drizzleScopeFn(agg), [...filters, ...guarded], by, ignoring);
+}
+
+/** Whether a scope helper of these conjuncts compares with the user.  Read off the helper's
+ *  text, as its type is: an `exists` brings the read scope of its own aggregate along,
+ *  which the predicate does not show, and a read's `ignoring` changes neither. */
+const asksCaller = (conjuncts: readonly DrizzleScopeConjunct[]): boolean =>
+  conjuncts.some((c) => c.expr.includes(SCOPE_USER));
+
+/** `fn(…)` for a read by `by`. */
+function scopeCall(
+  fn: string,
+  conjuncts: readonly DrizzleScopeConjunct[],
+  by: string,
+  ignoring: FilterBypass | undefined,
+): string {
   const args = [
-    ...(hasIgnoring(use.ignoring) ? [`ignoring: ${ignoringArg(use.ignoring)}`] : []),
-    ...(asksCaller ? [`by: ${use.by}`] : []),
+    ...(hasIgnoring(ignoring) ? [`ignoring: ${ignoringArg(ignoring)}`] : []),
+    ...(asksCaller(conjuncts) ? [`by: ${by}`] : []),
   ];
   return args.length > 0 ? `${fn}({ ${args.join(", ")} })` : `${fn}()`;
 }
@@ -1004,19 +1005,14 @@ export function aggregateHasStreamScope(agg: EnrichedAggregateIR, ctx: BoundedCo
  *  the read's `ignoring` drops every restriction (or there is none). */
 export function drizzleStreamScopeCall(
   agg: EnrichedAggregateIR,
-  ctx: BoundedContextIR,
-  ignoring?: FilterBypass,
-  by?: string,
+  ctx: EnrichedBoundedContextIR,
+  ignoring: FilterBypass | undefined,
+  by: string,
 ): string {
   if (!aggregateHasStreamScope(agg, ctx)) return "undefined";
   const kept = streamTenancyFor(agg, ctx.aggregates, { ignoring, split: true })?.restrictions ?? [];
   if (kept.length === 0) return "undefined";
-  const fn = drizzleStreamScopeRef(agg);
-  const args = [
-    ...(hasIgnoring(ignoring) ? [`ignoring: ${ignoringArg(ignoring)}`] : []),
-    ...(by !== undefined ? [`by: ${by}`] : []),
-  ];
-  return args.length > 0 ? `${fn}({ ${args.join(", ")} })` : `${fn}()`;
+  return scopeCall(drizzleStreamScopeRef(agg), drizzleStreamScopeConjuncts(agg, ctx), by, ignoring);
 }
 
 /** The `ignoring` argument a scope helper takes: `"*"`, or the capability list. */
@@ -1204,10 +1200,10 @@ export function repoTableName(agg: EnrichedAggregateIR, ctx: BoundedContextIR): 
 export function contextFilterPredicate(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
-  bypass?: FilterBypass,
-  by?: string,
+  bypass: FilterBypass | undefined,
+  by: string,
 ): string | null {
-  return drizzleScopeCall(agg, ctx, { ignoring: bypass, by });
+  return drizzleScopeCall(agg, ctx, by, bypass);
 }
 
 /** Lower an aggregate's write guard (authorization — the

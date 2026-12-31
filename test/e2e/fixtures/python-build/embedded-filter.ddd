@@ -8,7 +8,7 @@
 //   - a PRINCIPAL filter (`filter this.tenantId == currentUser.tenantId`) →
 //     `require_current_user().tenant_id` (the ambient ContextVar accessor; no
 //     read-method parameter, the SQLAlchemy analogue of node's
-//     `requireCurrentUser()` weave) — `auth: required` emits the accessor.
+//     `userOf(work.caller)` weave) — `auth: required` emits the accessor.
 // Containments still fold to jsonb; the root predicate constrains root rows.
 //
 // Decisive check that the embedded reads + the principal accessor stay ruff-

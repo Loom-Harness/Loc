@@ -158,7 +158,6 @@ describe("direct-table projection — node (Hono/MikroORM)", () => {
     // tenant one off by name.
     expect(f).toContain("await qb.applyFilters({});");
     expect(f).toContain('await qb.applyFilters({ "tenantOwned": false });');
-    expect(f).not.toContain("requireCurrentUser");
     expect(f).not.toContain("qb.where(");
   });
 });

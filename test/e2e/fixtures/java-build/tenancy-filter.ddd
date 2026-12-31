@@ -2,7 +2,7 @@
 // (Spring Boot + JPA/Hibernate) backend.  `filter this.tenantId ==
 // currentUser.tenantId` AND-s a SpEL-principal JPQL clause
 // (`:#{@currentUserAccessor.user()?.tenantId()}`) — the JPA analogue of node's
-// ambient `requireCurrentUser()` — into every read: the scoped
+// `userOf(work.caller)` — into every read: the scoped
 // findAll/findById overrides and each criterion read (the paged
 // `ListByMinBalance` handler's `@Query`).  The non-principal `@SQLRestriction` path is
 // unaffected.  `auth: required` emits the CurrentUserAccessor / UserFilter the

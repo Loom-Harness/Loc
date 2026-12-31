@@ -220,7 +220,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
         `    return (await db.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } }${a.existsOnly ? ", { filters: false }" : ""})) === wanted.size;`,
       ]);
     const table = `${T.schema}.${repoTableName(agg, e.ctx)}`;
-    const scope = a.existsOnly ? undefined : drizzleScopeCall(agg, e.ctx, { by: `${WORK}.caller` });
+    const scope = a.existsOnly ? undefined : drizzleScopeCall(agg, e.ctx, `${WORK}.caller`);
     const among = `${drizzleOp("inArray")}(${table}.id, [...wanted])`;
     return onOwnDatabase(e, [
       `    const found = await db.select({ id: ${table}.id }).from(${table}).where(${scope ? `${T.and}(${among}, ${scope})` : among});`,
