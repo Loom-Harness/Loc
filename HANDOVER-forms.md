@@ -1,47 +1,72 @@
-# Handover: #9073, forms over any routed write
+# Handover: #9073, forms over any routed write (FORMS-3 to the next worker)
 
-**Piece 1: PR #9158** (`claude/9073-form-any-route`, head 889f5a9f2). Reviewed ("LAND" at 202498753); the commits
-after it fix red CI only (a missing `FormMessage` import, two chrome texts, census lists). The coordinator arms it.
-If a shard turns red: fix, push once. `claude/9073-form-unseen` (a compile-time refusal) stays unmerged: decided.
+Piece 1 (#9158) is on main. Three PRs are stacked on it, plus one branch without a PR.
 
-## How piece 1 works
-- `src/ir/util/api-forms.ts`: an `OperationForm`'s api operand is `bare` (named, not sent); args stay on it.
-- `src/ir/plan/form-write.ts` `formWriteOf`: `subjects` (its `id: X id`, else the ids in its path), `stored` (params
-  that change a stored field). `src/ir/plan/stored-params.ts`: the same for a generated operation, plus `keptParams`
-  (what a merge-patch update may leave out). `takesPageId` is the interim silent id.
-- `frontend-contract.ts` `markFormWrites` puts `sent.form` on the contract; adds `id: id` where `takesPageId`.
-- `_walker/primitives/forms.ts` `emitFormOfWrite` -> `pushOperationForm`; `recordOfWrite` finds the record in
-  `ctx.heldRecords`, which `renderQueryView` fills (`controls.ts` `heldRecord`).
-- `_frontend/form-spec.ts` `refusedBlanks`: which blanks are refused; `lib/zod-resolver.ts` `refusingBlanks` and
-  `lib/unseen-value.tsx` in the app (`react/emit-templates.ts`).
-- `_frontend/routes-module.ts`: `<Op>Request` and `useSend<Op>` for hand-written commands.
-- Given values: `unsendableArgument` in `page-call-checks.ts`.
-- Open: #9164 (a `use` handle's record does not prefill). 
+| What | Branch | State |
+|---|---|---|
+| Piece 2, `OperationForm` names its record: **#9186** | `claude/9073-form-names-id` (e89e55ede) | reviewed LAND, CI green, coordinator armed it |
+| `DestroyForm` names its record: **#9197** (draft) | `claude/9073-destroy-names-id` (79164b77b) | reviewed LAND, wording points fixed. Mark it ready once #9186 is on main |
+| Piece 3, the scaffold offers the author's commands: **#9202** (draft) | `claude/9073-scaffold-commands` (db910eefe) | with the forms reviewer. **One change to make, below** |
+| Quickstart, sales, storefront-system on `command AddProduct` | `claude/9073-models-command` | no PR. Sits on #9202 + main + #9185. Open it last, with `Fixes #9073` |
 
-## Piece 2 (not started)
-1. Wait for #9151 (`protected`, `stamped`) before rewriting models. The coordinator's order: session
-   session_01EvP37FcLdwySJ3NZBe7oTq (MODELS) owns `examples/`, `journey/`, `web/src/examples/`, docs chapters and
-   quickstart until it lands. Change the scaffold and fixtures; tell MODELS which shipped model must change.
-2. Scaffold (`src/macros/stdlib/scaffold/_body-builders.ts`) writes `OperationForm { Api.op(id: id) }`.
-3. Delete `takesPageId` and its readers: `markFormWrites`, `checkOpFormRouteId`, `checkComponentRecordId`
-   (`ui-page-structure-checks.ts`), and the default `{ kind: "id" }` in `emitFormOfWrite`. A bare generated operation
-   must then name its id: today kind `operation` has no id input, and with other values given a missing id is already
-   refused (`page-call-checks.ts`, `unasked`); drop its `given.size > 0`.
-4. `.ddd` with the bare form: `grep -rn "OperationForm *{[^}]*Api\."`, plus tests and docs ch. 15/16, `scaffold-macros.md`.
-5. Restate `docs/decisions/D-FORM-BINDS-ACTION.md`: the action's input is the route's record. Its test (#6013): the
-   form's fields are the record's minus the given ones; start from `test/generator/react/form-of-routed-write.test.ts`.
+Each branch holds the commits of the one above it. After a merge: `git rebase --onto origin/main <old base>`.
 
-## Piece 3 (not started)
-Scaffold a routed hand-written command onto X's Detail page by its record's `id: X id` bound to `{id}`; a replaced
-create or destroy keeps its place with its form.
+## The change to make in #9202 (coordinator, 31 December)
+Unfolding `has handlers` must not change the pages. Today a create the author wrote (an unfolded `CreateOrder`
+too) opens from a dialog on the list and the New page goes away. Wanted:
+- The New page always stays, and the list's button goes there, whatever wrote the create.
+- Delete stays on the record's page: the same button and confirm for an unfolded `DestroyOrder`, a dialog
+  (`OperationForm … then: navigate(Orders.List())`, as now) for a command of another name.
+- Proof: generate a model before and after unfolding its handlers; the pages differ in nothing a user sees. Also keep
+  the reviewer's Dock case: one statement more in the create or the destroy, and the pages still build.
+
+What stands in the way: `CreateForm` / `DestroyForm` take only a write of kind `create` / `destroy`, and the kind comes from
+the handler's body (`handlerAction`, `routed-api-operations.ts`). It also decides the route's gates, so leave it alone.
+With one statement more the kind is `route`, the aggregate's api module has no hook for it, and the form is refused.
+
+### A way to do it (worked out, not started)
+1. `RouteOperation` (`src/ir/util/route-operations.ts`), beside `startsWorkflow`: `creates?: <Agg>` for a route in the slot of
+   `createOperation(agg)` whose handler answers that aggregate's id or nothing, and `destroys?: <Agg>` for `Destroy<Agg>` in the
+   destroy's slot with `id` as its only field. Carry both onto `pageApiOp` in `routeOpCall` (`lower-expr.ts`), with a
+   rule in `src/ir/contract/ui-spec.ts`.
+2. `formTarget` (`api-forms.ts`) answers them. `nameFormOperands` marks such an operand `bare`; for a `CreateForm` only with
+   nothing given, or a given value would be dropped without a word.
+3. `page-call-checks.ts`: `sentTo` is `id` for `destroys` too. `checkCreateFormOf` and `checkDestroyFormOf` leave an operand with
+   `creates` / `destroys` alone (the aggregate's own create may be internal).
+4. `lower.ts`: `dropNonConstructibleNewPages` keeps a New page whose form names a resolved write;
+   `stripNonConstructibleListCreate` strips the button only when the ui has no New page.
+5. `frontend-contract.ts` `markFormWrites`: also `CreateForm` / `DestroyForm` over kind `route`.
+6. Emitters (`_walker/primitives/forms.ts`): with `pageApiOp.sent`, take request and hook from `../api/routes`
+   (`<Op>Request`, `useSend<Op>`). `emitFormOfAggregate`: the hook answers the id itself, so `created`, not `created.id`,
+   and the same for `create.earlier.saved`; an unfolded `Create<Agg>` keeps `createRequestFields`, a command of another name
+   uses its own payload. `renderFormOfWiring` (`page-shell.ts`) hardcodes `Create<Agg>Request`, `useCreate<Agg>` and the module.
+   `emitDestroyForm`: check how `click` of a routed write takes the id (an input field, not `to`).
+7. Scaffold: `_pages.ts` writes the New page again. A command that answers `T or E` cannot go through `CreateForm`: use
+   `OperationForm` with arms and `then:`. Drop `opts.create` in `scaffoldList` and `creates` in `OfferedWrite`. `ownCommands`
+   counts a `Destroy<Agg>` as the aggregate's own.
+
+I would let `CreateForm` take **any** command in the create's slot (`CreateForm { SalesApi.placeOrder }`): a page with one button
+that opens a dialog is a poor New page. The coordinator wrote `OperationForm` there; ask.
+
+Tests to change with it: `pages-of-api.test.ts` ("keeps the write's place", "offers the commands over internal writes",
+"offers the same forms …"), `form-write-ui.mjs` (Tray and Crate create from the list today), `docs/scaffold-macros.md`, the
+PR body.
+
+## Afterwards
+- `claude/9073-models-command`: quickstart, README (byte-identical to it), `sales.ddd`, `storefront-system.ddd` with its wire
+  golden, and a new browser case `quickstart-ui`. Passed: `ddd test examples/quickstart.ddd`,
+  `run.mjs storefront-system`, `run-ui.mjs quickstart-ui`, and the 2,744 tests that name these models. Not run: the docker legs.
+- The comment on #6013: `D-FORM-BINDS-ACTION` has its gate with #9186; tick its row.
+- Open: #9164 (a `use` handle's record does not prefill), #9194 (a page without `route:`).
+- A command's button shows for a user its `requires` refuses; the form shows the refusal. Said in #9202.
 
 ## Running things here
-- Browser proof: `(cd test/behavioral && npm ci)` once, then `node run-ui.mjs form-record-ui form-write-ui`. One run at a
-  time: two runs fight over the apt lock.
-- The whole suite runs out of memory here. CI's red list is reliable: read its job logs.
-- Suites that bit, run them before a push: `typing-differential`, `ir-types-budget`, `aggregate-model-equivalence`,
-  `walker-model-equivalence`, `pack-chrome-i18n`, `test/i18n`, `_packs/template-references`, `import-predicate-census`,
-  `form-spec-rederive-census`, `walker-core-framework-census`, `frozen-output-lock-*`, `diagnostic-message-hygiene`,
-  and `LOOM_COMPILE_SWEEP=1 npx vitest run --maxWorkers=3 test/e2e/compile-sweep- -t "React on shadcn"` (4 min).
-- A new page chrome text goes into its table in `i18n-chrome.ts`, with no word hole.
-- After a form change: `node scripts/capture-baseline-fixture.mjs`. Do not edit `src/` during a run.
+- `npx vitest run --reporter=verbose` to a file: the default reporter prints nothing until the end. About 180 files a batch, 4
+  workers; a batch takes 5 to 15 minutes. Do not edit `src/` meanwhile: the CLI refuses a stale build and its tests fail.
+- `git push` runs the census hook and takes about 10 minutes.
+- Browser proof: `(cd test/behavioral && npm ci)` once, then `node run-ui.mjs form-write-ui form-record-ui`, one run at a time.
+- Suites that bite: `typing-differential` (keyed by the text of an inline model, so a changed test model needs a new key),
+  `frozen-target-refusal` (key order), `diagnostic-catalog` (600 lines a family; `system.ts` has 598), `decision-gates`, `ir-types-budget`,
+  `pack-chrome-i18n`, `page-form-unrouted`, `walker-query-view`, `frozen-output-lock-*`, `ddd parse` over every tracked model with a
+  page, and `LOOM_COMPILE_SWEEP=1 npx vitest run --maxWorkers=3 test/e2e/compile-sweep- -t "React on shadcn"` (4 min).
+- After a form change: `node scripts/capture-baseline-fixture.mjs`.
