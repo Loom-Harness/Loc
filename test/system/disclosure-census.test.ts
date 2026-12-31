@@ -14,7 +14,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { copiedDisclosures, entryDisclosures } from "../../src/ir/plan/disclosures.js";
 import { entrySurface } from "../../src/ir/plan/entry-surface.js";
-import { gatheredRead, joinedMembers, maskCovers } from "../../src/ir/plan/gathered-read.js";
+import { gatheredRead, joinedMembers } from "../../src/ir/plan/gathered-read.js";
 import { maskedAnswers } from "../../src/ir/plan/mask-answers.js";
 import {
   allContexts,
@@ -152,10 +152,10 @@ describe("disclosure census", () => {
               if (!host || !p || point.kind !== "projectionJoin") continue;
               for (const s of gatheredRead(p, host, { contexts })) {
                 if (s.role !== "join" || s.aggregate.name !== point.aggregate) continue;
-                const read = joinedMembers(p, s.alias!);
+                const { members: read } = joinedMembers(p, s.alias!);
                 const hidden = s.masks.filter(
                   (m) =>
-                    read.some((r) => maskCovers(m, r)) &&
+                    read.some((r) => r.name === m.name && r.call === (m.call === true)) &&
                     s.aggregate.fields.some((f) => f.name === m.name),
                 );
                 joins += hidden.length;

@@ -235,9 +235,9 @@ describe("a row read as another principal", () => {
 });
 
 describe("a joined aggregate", () => {
-  it("is admitted when its own masked members are read: the join redacts them", async () => {
+  it("nulls a `select` of its own masked members", async () => {
     for (const select of ["e.pay", "e.twice", "e.fee()", "e.costs()"]) {
-      expect(await hits(join(select))).toEqual([]);
+      expect(await row(join(select)), select).toEqual(NULLED);
     }
   });
 
@@ -264,17 +264,21 @@ describe("`exposed(…)` in a projection", () => {
   it.each([
     ["a select", from("exposed(e.pay)")],
     ["an aggregation argument", from("sum(exposed(e.pay))")],
+    ["a field read through a join", join("exposed(e.pay)")],
     ["a part read through a join", join("exposed(e.slips.sum(s => s.cost))")],
   ])("accepts %s, with a warning", async (_, projection) => {
     const found = await hits(projection);
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(/^loom\.mask-exposed (pay|Slip\.cost)$/);
+    expect(found[0]).toMatch(/^loom\.mask-exposed ((Emp\.)?pay|Slip\.cost)$/);
   });
 
-  it.each([
-    ["nothing masked is inside", from("exposed(e.name)", "string")],
-    ["the join redacts the value already", join("exposed(e.pay)")],
-  ])("is refused where %s", async (_, projection) => {
-    expect((await hits(projection)).map((h) => h.trim())).toEqual(["loom.mask-exposed-nothing"]);
+  it("is refused where nothing masked is inside", async () => {
+    for (const projection of [
+      from("exposed(e.name)", "string"),
+      join("exposed(e.name)", "string?"),
+    ]) {
+      const found = (await hits(projection)).map((h) => h.trim());
+      expect(found).toEqual(["loom.mask-exposed-nothing"]);
+    }
   });
 });

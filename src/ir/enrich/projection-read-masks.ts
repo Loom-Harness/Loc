@@ -1,97 +1,85 @@
 // What a query-time projection answers of the masked members it reads
 // (`mask-flow.ts` follows the value):
 //
-//   - a `select` computed from a masked member of the `from` source (an
-//     aggregate, or a folded projection's stored rows), or of a contained part
-//     of a joined aggregate, or read through a join whose key is such a member,
-//     answers null to a caller the mask refuses;
+//   - a `select` computed from a masked member, of the `from` source (an
+//     aggregate, or a folded projection's stored rows), of a joined aggregate or
+//     of a contained part of either, or read through a join whose key is such a
+//     member, answers null to a caller the mask refuses;
 //   - a masked member in the `where` or the `group by` decides which rows come
 //     back, so the caller is refused (403), as on any read
 //     (`applyMaskReadGates`, `mask-gates.ts`).
+//
+// `projectionReads` is the one answer to what a column reads: every member, in
+// any spelling, is looked up by the declaration of the row it is read off, and
+// what is called with a row is entered.  What nothing nulls is refused by the
+// same reading (`src/ir/plan/projection-mask-reads.ts`).
 //
 // The value is nulled while the row is computed, so a query handler that reads
 // the rows (`P.all()`) holds null too.  It is computed for the principal the
 // read runs as: a row read as another principal keeps its labels
 // (`BodyScope.rowOf`).
 
-import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
+import { maskScope } from "../plan/mask-scope.js";
+import type { BoundedContextIR, ExprIR, FieldIR, ProjectionIR } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/projection.js";
-import { homeOf } from "../util/home-of.js";
-import { projectionSourceAggregate, projectionSourceContext } from "../util/projection-source.js";
-import { mapExprChildren, walkExprDeep } from "../util/walk.js";
-import { allMaskPredicates, conjoinPredicates, maskedMembersRead } from "./mask-members.js";
+import { joinedRow } from "../util/join-read.js";
+import { fieldMask } from "../util/mask-of.js";
+import { projectionSourceContext } from "../util/projection-source.js";
+import { walkExprDeep } from "../util/walk.js";
+import {
+  type BodyScope,
+  computedLabel,
+  type HiddenMember,
+  type Label,
+  type MaskSinks,
+} from "./mask-flow.js";
+import { conjoinPredicates } from "./mask-members.js";
 
-export type Source = Parameters<typeof maskedMembersRead>[0];
+/** The members a column of `p` is computed from that `hides` hides, by the name of
+ *  the declaration that holds each. */
+export type ProjectionReads = (e: ExprIR, accept?: MaskSinks["accept"]) => Label;
 
-export const NO_MEMBERS = { fields: [], derived: [], functions: [] };
-
-/** Told what an `exposed(…)` waives. */
-export type Accept = (e: ExprIR, members: Iterable<string>) => void;
-
-/** The labels of `of`, read off the rows of a source: each hidden member with
- *  the predicate that shows it. */
-export const labels = (
-  src: Source,
-  masks: ReadonlyMap<string, ExprIR>,
-  of: readonly ExprIR[],
-  accept?: Accept,
-): Map<string, ExprIR> =>
-  new Map(
-    of.flatMap((e) =>
-      [...maskedMembersRead(src, e, accept && ((x, l) => accept(x, l.keys())), masks)].map(
-        ([key, m]) => [key, m.unless] as const,
-      ),
-    ),
-  );
-
-/** The rows `p` reads.  `row`: the ones whose masks nothing applies before the
- *  projection reads them, which are the `from` source's and the contained parts
- *  of each joined aggregate.  `joined`: the joined aggregates, whose own masks
- *  the join applies. */
-function sourcesOf(
+/** What the expressions of projection `p`, hosted in `host`, a context of `contexts`,
+ *  read. */
+export function projectionReads(
   p: ProjectionIR,
   host: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
-): { row: Source[]; joined: { alias: string; src: Source }[] } {
-  const q = p.query;
-  const out: Source[] = [];
-  const joins: { alias: string; src: Source }[] = [];
-  if (q?.source && q.sourceKind === "projection") {
-    const home = projectionSourceContext(p, host, contexts);
-    const fold = home?.projections.find((x) => x.name === q.source);
-    if (fold) out.push({ ...NO_MEMBERS, fields: fold.stateFields });
-  }
-  const from = projectionSourceAggregate(p, host, contexts);
-  if (from) out.push(from.agg);
-  for (const j of q?.joins ?? []) {
-    const joined = homeOf(j, host, contexts)?.aggregates.find((a) => a.name === j.aggregate);
-    if (!joined) continue;
-    out.push({ ...NO_MEMBERS, parts: joined.parts });
-    joins.push({ alias: j.alias, src: joined });
-  }
-  return { row: out, joined: joins };
-}
-
-/** `e` as the row joined under `alias` reads it: the alias is `this`, and the
- *  source's own row is nothing to it. */
-function onJoined(e: ExprIR, alias: string): ExprIR {
-  if (e.kind === "ref" && e.name === alias) return { kind: "this" };
-  if (e.kind === "this" || (e.kind === "ref" && e.refKind === "this-prop"))
-    return { kind: "literal", lit: "null", value: "null" };
-  return mapExprChildren(e, (c) => onJoined(c, alias));
+  hides: (f: FieldIR) => ExprIR | undefined,
+): ProjectionReads {
+  const own = maskScope(host, contexts, { hides });
+  const source = p.query?.source ?? p.name;
+  const home = projectionSourceContext(p, host, contexts) ?? host;
+  // The rows of the source are named as the context that declares it names them.
+  const from = home.name === host.name ? own : maskScope(home, contexts, { hides });
+  const scope: BodyScope = {
+    ...own,
+    memberLabel: (owner, member) => {
+      if (owner === undefined) return from.memberLabel(source, member);
+      const named = own.memberLabel(owner, member);
+      return owner === source && from !== own
+        ? new Map([...named, ...from.memberLabel(source, member)])
+        : named;
+    },
+    functionOf: (owner, name) =>
+      owner === undefined || (owner === source && from !== own)
+        ? from.functionOf(source, name)
+        : own.functionOf(owner, name),
+    // `memberLabel` answers for a derived member whole.
+    derivedOf: undefined,
+  };
+  return (e, accept) => computedLabel(e, scope, { accept, body: scope });
 }
 
 /** What a caller must satisfy to see projection `p`'s rows as computed. */
 export interface ProjectionReadMasks {
   /** The row fields hidden from a caller the predicate refuses. */
   rowMasks: { field: string; seenWhen: ExprIR }[];
-  /** The ones a joined aggregate's own mask hides. */
-  joinMasks: { field: string; seenWhen: ExprIR }[];
   /** What a caller must satisfy to read the projection at all. */
   gate?: ExprIR;
 }
 
-/** What a mask on a source member makes of projection `p`, hosted in `host`,
+/** What a mask on a member it reads makes of projection `p`, hosted in `host`,
  *  a context of `contexts`. */
 export function projectionReadMasks(
   p: ProjectionIR,
@@ -99,58 +87,32 @@ export function projectionReadMasks(
   contexts: readonly BoundedContextIR[],
 ): ProjectionReadMasks {
   const q = p.query;
-  if (!q?.source) return { rowMasks: [], joinMasks: [] };
-  const read = sourcesOf(p, host, contexts);
-  const sources = read.row.map((src) => ({ src, masks: allMaskPredicates(src) }));
-  const joined = read.joined.map((j) => ({ ...j, masks: allMaskPredicates(j.src) }));
-  if ([...sources, ...joined].every((s) => s.masks.size === 0))
-    return { rowMasks: [], joinMasks: [] };
-  const seenWhen = (
-    of: readonly ExprIR[],
-    held: (at: number, member: string) => boolean,
-  ): ExprIR | undefined =>
-    conjoinPredicates(
-      sources.flatMap((s, i) =>
-        [...labels(s.src, s.masks, of)].flatMap(([m, pred]) => (held(i, m) ? [] : [pred])),
-      ),
-    );
+  if (!q?.source) return { rowMasks: [] };
+  const read = projectionReads(p, host, contexts, fieldMask);
+  const seenWhen = (of: readonly HiddenMember[]): ExprIR | undefined =>
+    conjoinPredicates(of.map((m) => m.unless));
   // A field read through a join shows whether the key names a row, and which.
   const keyOf = new Map(q.joins.map((j) => [j.alias, j.idRef] as const));
   const withKeys = (e: ExprIR, through = new Set<string>()): ExprIR[] => {
     const keys: ExprIR[] = [];
     walkExprDeep(e, (n) => {
-      const key = n.kind === "ref" ? keyOf.get(n.name) : undefined;
-      if (n.kind !== "ref" || !key || through.has(n.name)) return;
-      through.add(n.name);
-      keys.push(...withKeys(key, through));
+      const alias = joinedRow(n, keyOf);
+      if (alias === undefined || through.has(alias)) return;
+      through.add(alias);
+      keys.push(...withKeys(keyOf.get(alias)!, through));
     });
     return [e, ...keys];
   };
-  const reads = q.selects
-    ? q.selects.map((s) => ({
-        field: s.field,
-        of: [aggregateArg(s.aggregate) ?? s.expr].flat().flatMap((e) => withKeys(e)),
-      }))
-    : [];
-  const gating = [...(q.filter ? [q.filter] : []), ...(q.groupBy ?? [])];
-  const gate = seenWhen(gating, () => false);
-  // Whoever passes the gate sees the members it holds the caller to.
-  const gated = sources.map((s) => labels(s.src, s.masks, gating));
-  const rowMasks = reads.flatMap(({ field, of }) => {
-    const pred = seenWhen(of, (at, m) => gated[at]!.has(m));
-    return pred ? [{ field, seenWhen: pred }] : [];
+  const gating = new Map(
+    [...(q.filter ? [q.filter] : []), ...(q.groupBy ?? [])].flatMap((e) => [...read(e)]),
+  );
+  const gate = seenWhen([...gating.values()]);
+  const rowMasks = (q.selects ?? []).flatMap((s) => {
+    const of = [aggregateArg(s.aggregate) ?? s.expr].flatMap((e) => withKeys(e));
+    // Whoever passes the gate sees the members it holds the caller to.
+    const hidden = of.flatMap((e) => [...read(e)].filter(([key]) => !gating.has(key)));
+    const pred = seenWhen(hidden.map(([, m]) => m));
+    return pred ? [{ field: s.field, seenWhen: pred }] : [];
   });
-  const joinMasks = reads.flatMap(({ field, of }) => {
-    const pred = conjoinPredicates(
-      joined.flatMap(({ alias, src, masks }) => [
-        ...labels(
-          src,
-          masks,
-          of.map((e) => onJoined(e, alias)),
-        ).values(),
-      ]),
-    );
-    return pred ? [{ field, seenWhen: pred }] : [];
-  });
-  return { rowMasks, joinMasks, ...(gate ? { gate } : {}) };
+  return { rowMasks, ...(gate ? { gate } : {}) };
 }

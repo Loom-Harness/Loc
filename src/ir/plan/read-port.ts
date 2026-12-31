@@ -5,9 +5,10 @@
 // query and no transaction spans two of them, so a context reaches the rows of
 // a context in another database only through the port generated in that
 // producer's own folder.  The port runs on the producer's database and applies
-// the producer's read contract inside itself (its by-id read gate, its row
-// scope and its masks), so a reader holds no table, scope or repository of the
-// producer and has nothing to forget.
+// the producer's by-id read gate and its row scope inside itself, so a reader
+// holds no table, scope or repository of the producer.  A masked member crosses
+// as it is stored: what the projection computes from one is nulled in its own
+// row, wherever the row it was read off lives (`ProjectionQueryIR.rowMasks`).
 //
 // `readPorts` lists, per producer, exactly the reads some hosted context makes:
 //
@@ -15,8 +16,7 @@
 //     the caller may read (`foreignReferences` → `reach: "port"`), and the save of a
 //     workflow's state or a fold's row asks the same (`stateReferences`);
 //   - `rows`: a projection's `join` reads rows by id.  Each row carries only the
-//     members some join reads, with every masked one withheld from a caller its
-//     mask refuses;
+//     members some join reads, or is the row itself where one is handed on whole;
 //   - `sources`: a projection's `from` aggregates the producer's rows in SQL.
 //     The whole query runs in the port; the reader gets its result.
 //
@@ -39,10 +39,8 @@ import {
   gatheredRead,
   type JoinedMember,
   joinedMembers,
-  maskCovers,
   producerReadContract,
 } from "./gathered-read.js";
-import type { ReadMask } from "./mask-points.js";
 import { contextStateReferences, foreignReferences } from "./ref-scope.js";
 
 /** One aggregate whose ids a save in another database checks. */
@@ -63,11 +61,11 @@ export interface ReadPortAggregate<A extends AggregateIR = AggregateIR> {
 export interface ReadPortRows<A extends AggregateIR = AggregateIR> extends ReadPortAggregate<A> {
   /** The members the joins read, once each. */
   members: JoinedMember[];
+  /** A join hands the row on as a value, so it is answered as it is. */
+  whole: boolean;
   /** The concretes of an abstract base whose rows a reader records: a record
    *  names the one a row is. */
   concretes?: string[];
-  /** The masks over those members. */
-  masks: ReadMask[];
 }
 
 /** The port of one producer context. */
@@ -96,7 +94,10 @@ export function readPorts<C extends BoundedContextIR>(
 ): ReadPort<C>[] {
   const admitted = new Set<string>();
   const rivals = new Set<string>();
-  const joined = new Map<string, { source: GatheredSource; members: JoinedMember[] }[]>();
+  const joined = new Map<
+    string,
+    { source: GatheredSource; members: JoinedMember[]; whole: boolean }[]
+  >();
   const recorded = new Set<string>();
   const sources = new Map<string, ProjectionIR[]>();
   for (const ctx of contexts) {
@@ -120,12 +121,13 @@ export function readPorts<C extends BoundedContextIR>(
         }
         const key = `${source.context}.${source.aggregate.name}`;
         const row = gatheredRecord(p, ctx, contexts)?.sources.find((s) => s.alias === source.alias);
+        const read = joinedMembers(p, source.alias!);
         const members = [
-          ...joinedMembers(p, source.alias!),
+          ...read.members,
           ...(row ? recordMembers(row) : []).map((name) => ({ name, call: false })),
         ];
         if (row && source.aggregate.isAbstract) recorded.add(key);
-        joined.set(key, [...(joined.get(key) ?? []), { source, members }]);
+        joined.set(key, [...(joined.get(key) ?? []), { source, members, whole: read.whole }]);
       }
     }
   }
@@ -157,10 +159,10 @@ export function readPorts<C extends BoundedContextIR>(
           aggregate,
           ...(contract.gate ? { gate: contract.gate } : {}),
           members,
+          whole: reads.some((r) => r.whole),
           ...(recorded.has(`${context.name}.${aggregate.name}`)
             ? { concretes: concretes(aggregate, context).map((c) => c.name) }
             : {}),
-          masks: contract.masks.filter((m) => members.some((r) => maskCovers(m, r))),
         },
       ];
     });
