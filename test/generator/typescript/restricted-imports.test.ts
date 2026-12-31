@@ -80,7 +80,7 @@ describe("the table", () => {
       line: 'import { reactionTo } from "../platform/auth/callers";',
       admits: ["host/scheduler.ts"],
     },
-    "the caller is the `work`'s": {
+    "the frame is the log's": {
       line: 'import { requestContext } from "../platform/obs/als";',
       admits: ["platform/auth/middleware.ts", "platform/obs/command.ts"],
     },
@@ -180,9 +180,7 @@ describe("a module that is handed its caller", () => {
       'import { requestContext } from "~/platform/obs/als";',
       'import { requestContextStore } from "~/platform/obs/als";',
     ])
-      expect(write(file, line), line).toThrow(
-        /the caller is the `work`'s|takes its caller from its `work`/,
-      );
+      expect(write(file, line), line).toThrow(/the caller stands on the `work`/);
   });
 });
 

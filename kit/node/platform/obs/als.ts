@@ -3,10 +3,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { baseLogger, type RequestLogger } from "~/platform/obs/log";
 
-/** The ambient execution context for a single request/flow — the one
- *  AsyncLocalStorage carrier every governance slice reads from
- *  (correlation id, principal, locale, start time, the per-request
- *  logger, and the frame's scope id).  Established at the HTTP edge by
+/** What the log says of a single request/flow: its ids, whose it is, its start time and
+ *  the per-request logger, and the locale it answers in.  Who the caller is stands on the
+ *  `work`, never here.  Established at the HTTP edge by
  *  the request-id middleware; downstream code (repositories, dispatcher,
  *  domain methods when --trace is on) resolves it via `requestContext()`
  *  / `requestLog()` with no Hono context in scope. */
@@ -15,11 +14,7 @@ export interface RequestContext {
    *  header or freshly minted; echoed on the response and bound onto the
    *  request logger as request_id. */
   correlationId: string;
-  /** The verified principal, or null before auth has run (and always null
-   *  when the app has no auth).  `requireCurrentUser()` reads it
-   *  typed. */
-  currentUser: unknown;
-  /** The principal's id, stamped by auth alongside currentUser — null before
+  /** The id of the user the work runs for, for the log.  Stamped by auth — null before
    *  auth has run / when the deployable carries no auth.  The carrier's
    *  who-computed slice that audit / provenance read. */
   actorId: string | null;
@@ -68,7 +63,7 @@ export function traceIds(): { correlationId: string | null; scopeId: string | nu
 
 /** Run `fn` inside a fresh CHILD frame of the current request context: a new
  *  `scopeId` whose `parentId` chains to the caller's `scopeId`, inheriting the
- *  request-stable tier (correlation id, principal, actor id, locale, logger).
+ *  request-stable tier (correlation id, actor id, locale, logger).
  *  A nested unit of work (e.g. a workflow) opens one so the audit / provenance
  *  rows written inside it record their call-structure position — a distinct
  *  scope under the request, not the flat root frame.  Outside any request
@@ -89,7 +84,6 @@ export function runInChildContext<T>(fn: () => Promise<T>): Promise<T> {
 export function runInOwnContext<T>(actorId: string | null, fn: () => Promise<T>): Promise<T> {
   const own: RequestContext = {
     correlationId: randomUUID(),
-    currentUser: null,
     actorId,
     locale: "en",
     startedAt: Date.now(),

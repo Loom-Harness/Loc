@@ -63,7 +63,7 @@ export async function run() {
     /** Run \`fn\` with the caller of a request of \`id\`, in its log frame. */
     const as = (id, tenantId, operatingTenant, command, fn) =>
       requestContextStore.run({
-        correlationId: "req-" + id, currentUser: null,
+        correlationId: "req-" + id,
         actorId: id, locale: "en", startedAt: 0, scopeId: "s-" + id, parentId: null, traceId: "t", spanId: "s", log: baseLogger,
       }, () => runCommand(command, () => fn(callerOf({ id, tenantId, operatingTenant, role: "admin", email: id + "@x.test" }))));
     const accounts = (tx, me) => repository(AccountRepository, { db: tx, caller: me, tenant: "tenant" });

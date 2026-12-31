@@ -278,11 +278,11 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a body with a `with` block runs for another caller",
   },
   {
-    // Who the caller is stands on the `work`.  The frame may name somebody else.
+    // The frame is the log's.  Who the caller is stands on the `work`.
     from: (module) => `~/${module}` === obsModule("als"),
     names: ["requestContext", "requestContextStore"],
     only: ["auth", "obs"],
-    why: "the caller is the `work`'s, not the ambient frame's",
+    why: "the frame is the log's: the caller stands on the `work`",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),

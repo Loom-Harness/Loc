@@ -1,34 +1,4 @@
-# Whose answer is it: the ambient caller run
-
-A request's caller travels on its `work` (`kit/node/platform/work.ts`). The request
-frame (`platform/obs/als.ts`) still holds a principal as well. Code that takes the
-caller from the frame is right only while the two agree.
-
-`run-ambient-caller.mjs` makes them disagree. It generates each corpus case somebody
-signs in to, puts a stranger into the frame at the moment the request's `work` is
-handed to its route (`holdWork`), and runs the case as `run.mjs` does: its
-`test e2e` blocks, the authorization ladder and the wire golden. The stranger is in no
-tenant and has no role, so a reader of the frame refuses, stamps another id, or leaves a
-value out.
-
-```bash
-npx tsc -b && cd test/behavioral
-node run-ambient-caller.mjs                  # every case somebody signs in to
-node run-ambient-caller.mjs mask-rule-params # by name
-```
-
-`ambient-readers.txt` names the cases that answer differently. It is empty and stays
-so: a case that differs fails the run.
-
-What the run cannot see:
-
-- an app nobody signs in to (`not replaced`);
-- the principal of a reaction and of a timer: the generated runtime puts it into the
-  frame itself, after the swap;
-- a reader that needs only to know that somebody is signed in, and a log line;
-- the MikroORM apps.
-
-## Attacks on the unit of work
+# Attacks on the unit of work
 
 What else to try after a change to `work.ts`, `callers.ts` or the entries, and where it
 is checked. A row without a check is run by hand.

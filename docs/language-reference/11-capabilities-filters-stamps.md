@@ -42,13 +42,13 @@ The capability contributes three things to `Order`: the `tenantId` / `createdAt`
 
 ::: tabs backend
 == node
-Drizzle has no global query filter, so the repository builder AND-s the predicate into every root-table read, resolving the principal through the ambient `requireCurrentUser()`:
+Drizzle has no global query filter, so the repository builder AND-s the predicate into every root-table read, resolving the principal from the caller of its `work`:
 ```ts
 // <context>/order.repository.ts
-import { requireCurrentUser } from "../../auth/middleware";
+import { userOf } from "../platform/auth/callers";
 
-const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
-const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().tenantId));            // all()
+const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, userOf(this.#work.caller).tenantId)));          // findById
+const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, userOf(this.#work.caller).tenantId));            // all()
 ```
 == dotnet
 EF Core **named query filters** — one `HasQueryFilter("<Name>", …)` per filter. The name is derived from the column the predicate touches (`tenantId` → `"TenantIdFilter"`), so multiple capability filters are additive and `ignoring` can bypass just one (`IgnoreQueryFilters(["TenantIdFilter"])`). A principal filter is registered on the `DbContext` (it needs the DI-scoped principal); a non-principal one lives in the entity configuration:

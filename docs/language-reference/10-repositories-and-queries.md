@@ -356,7 +356,7 @@ criterion Mine of WorkOrder = this.technicianId == currentUser.technicianId
 ::: tabs backend
 == node
 ```ts
-const mineCriterion = () => (requireCurrentUser().technicianId == null ? isNull(schema.orders.technicianId) : eq(schema.orders.technicianId, requireCurrentUser().technicianId!));
+const mineCriterion = (__caller) => (userOf(__caller).technicianId == null ? isNull(schema.orders.technicianId) : eq(schema.orders.technicianId, userOf(__caller).technicianId!));
 ```
 == elixir
 ```elixir

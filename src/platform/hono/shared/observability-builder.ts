@@ -5,7 +5,7 @@
 //   obs/log.ts        — base pino logger.  Level from `LOG_LEVEL` env
 //                       (default `info`); structured JSON to stdout.
 //   obs/als.ts        — AsyncLocalStorage carrying the ambient
-//                       `RequestContext` (correlation id, principal,
+//                       `RequestContext` (correlation id, actor id,
 //                       locale, start time, scope id, the per-request
 //                       child logger) into every async frame downstream
 //                       of the middleware, so non-HTTP code (repository,

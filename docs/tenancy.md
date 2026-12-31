@@ -243,7 +243,7 @@ aggregate Organization is optimisticallyConcurrent { name: string }   // you wri
 // node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
   const tenantRows = await this.db.select().from(schema.tenants)
-    .where(eq(schema.organizations.id, requireCurrentUser().tenantId));
+    .where(eq(schema.organizations.id, userOf(this.#work.caller).tenantId));
   ...
 }
 ```
@@ -293,7 +293,7 @@ Per-backend registry read scope (each row compile-gated by the corpus legs over
 
 | Backend | Registry read scope | Malformed claim |
 |---|---|---|
-| node (Hono/Drizzle) | `eq(schema.organizations.id, requireCurrentUser().tenantId)` AND-ed into every root read | 401: the token describes no principal |
+| node (Hono/Drizzle) | `eq(schema.organizations.id, userOf(this.#work.caller).tenantId)` AND-ed into every root read | 401: the token describes no principal |
 | .NET (EF Core) | `HasQueryFilter("IdFilter", x => x.Id == __SelfScopeId_Organization_0)`, a hoisted `OrganizationId?` member | `Guid.TryParse(…) ? new OrganizationId(g) : null` → `= NULL` |
 | elixir (Ecto) | `fragment("? = ?", record.id, ^…)` — cast in Elixir, compared on the uuid column so the PK index still serves it | `Ecto.UUID.cast/1` → `nil` → `= NULL` |
 | python (SQLAlchemy) | `OrganizationRow.id == user.guid_claim("tenant_id")`, a `with_loader_criteria` the read-scope hook (`app/host/read_scope.py`) builds from the request principal on every ORM read (`false()` with no principal) | `guid_claim` → `None` → `IS NULL` |
@@ -353,7 +353,7 @@ projection PlatformRevenue {          // every tenant's revenue, to any caller
 
 ```ts
 // the emitted read — no `where`, where the un-bypassed sibling carries
-// `.where(eq(schema.workOrders.tenant, requireCurrentUser().orgId))`
+// `.where(eq(schema.workOrders.tenant, userOf(this.#work.caller).orgId))`
 const [row] = await db.select({ revenue: sum(schema.workOrders.amount) }).from(schema.workOrders);
 ```
 
@@ -637,7 +637,7 @@ producer's gate and read scope inside itself:
 async admitsVault(ids: readonly string[]): Promise<boolean> {
   const wanted = new Set(ids);
   if (wanted.size === 0) return true;
-  if (!(requireCurrentUser().role === "manager")) return false;
+  if (!(userOf(this.#work.caller).role === "manager")) return false;
   const found = await databaseHandle("d_crm").select({ id: schema.vaults.id })
     .from(schema.vaults).where(and(inArray(schema.vaults.id, [...wanted]), vaultScope()));
   return found.length === wanted.size;
@@ -1820,8 +1820,8 @@ policy {
 Generated (node, the registry's read scope):
 
 ```ts
-or(eq(schema.tenants.id, requireCurrentUser().tenantId),
-   ((requireCurrentUser().permissions ?? []).includes("ops.support") ? sql`true` : sql`false`))
+or(eq(schema.tenants.id, userOf(this.#work.caller).tenantId),
+   ((userOf(this.#work.caller).permissions ?? []).includes("ops.support") ? sql`true` : sql`false`))
 ```
 
 The rung is rendered on `platform: node`; the frozen backends refuse it
@@ -1926,14 +1926,14 @@ filter, which `ignoring tenantOwned` drops whole.
 // <ctx>/read-scopes.ts
 export function productScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenant, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenant, schema.products.tenant)), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)), or(eq(schema.categoryShares.tenant, requireCurrentUser().operatingTenant), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)))})`),
+    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenant, userOf(caller).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenant, schema.products.tenant)), eq(schema.categoryShares.grantee, userOf(caller).tenantId)), or(eq(schema.categoryShares.tenant, userOf(caller).operatingTenant), eq(schema.categoryShares.grantee, userOf(caller).tenantId)))})`),
   );
 }
 
 export function noteScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, requireCurrentUser().operatingTenant),
-    or((requireCurrentUser().isSystem === true ? sql`true` : sql`false`), or(or(or((requireCurrentUser().role === "manager" ? sql`true` : sql`false`), (requireCurrentUser().role === "agent" ? sql`true` : sql`false`)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, requireCurrentUser().id))), and((requireCurrentUser().role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
+    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, userOf(caller).operatingTenant),
+    or((userOf(caller).isSystem === true ? sql`true` : sql`false`), or(or(or((userOf(caller).role === "manager" ? sql`true` : sql`false`), (userOf(caller).role === "agent" ? sql`true` : sql`false`)), and((userOf(caller).role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, userOf(caller).id))), and((userOf(caller).role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
   );
 }
 ```
@@ -2188,22 +2188,22 @@ system TenantContext {
 
 ```ts
 // node — auth/middleware.ts (generated)
-async function tenantContextFor(homeTenant: string, requested: string | undefined): Promise<string | null> {
-  if (requested === undefined || requested === "") return homeTenant;
-  if (homeTenant === "") return null;
+async function tenantContextFor(homeTenant: string | null, header: string | undefined, principal: User): Promise<string | null | undefined> {
+  if (header === undefined || header === "") return homeTenant;
+  if (homeTenant === null) return undefined;
+  const requested = readUuid(header);
+  if (requested === null) return undefined;
   if (requested === homeTenant) return requested;
-  return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;
+  return orgRegistry !== null && (await orgRegistry.canRead(principal, requested)) ? requested : undefined;
 }
 // …
-const homeUser: User = { ...claims, operatingTenant: homeTenant };
-const frame = requestContext();
-if (frame) frame.currentUser = homeUser;           // the admission read runs as the caller
-const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext);
-if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);
+const homeUser: User = { ...claims, operatingTenant: homeTenant };   // the admission read runs as the caller
+const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext, homeUser);
+if (operatingTenant === undefined) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);
 const user: User = { ...homeUser, operatingTenant };
 
 // <ctx>/read-scopes.ts — the floor anchors on the operating tenant
-eq(schema.accounts.tenant, requireCurrentUser().operatingTenant)
+eq(schema.accounts.tenant, userOf(this.#work.caller).operatingTenant)
 // db/audit-stamp.ts — so does the stamp
 return { ...row, tenant: currentUser.operatingTenant };
 ```

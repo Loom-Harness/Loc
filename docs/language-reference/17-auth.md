@@ -164,7 +164,7 @@ export const authMiddleware = createMiddleware<{ Variables: { currentUser: User 
   // … verifyUserOrThrow(c.req.raw) → 401 on failure, then c.set("currentUser", user)
 });
 ```
-The verifier is a registry (`platform/auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `host/boot.ts` fills it with the generated OIDC verifier. `requireCurrentUser()` reads the ambient principal from any layer — that is what lets an always-on tenant filter scope a repository read without threading a parameter.
+The verifier is a registry (`platform/auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `host/boot.ts` fills it with the generated OIDC verifier. Below the route the caller stands on the `work` a body runs on (`platform/work.ts`): a repository opened on it scopes its reads and stamps its rows for that caller.
 == dotnet
 ```csharp
 // Auth/UserMiddleware.cs — UseMiddleware<UserMiddleware>() between UseSwagger() and MapControllers()
@@ -579,13 +579,13 @@ Each rule rides the query seams the tenant floor already uses — no new backend
 // <ctx>/read-scopes.ts — `allow local on Ticket`: the floor
 export function ticketScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, requireCurrentUser().tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, userOf(caller).tenantId),
   );
 }
 // `deny on Secret` composes as an always-false predicate beside the floor
 export function secretScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, requireCurrentUser().tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, userOf(caller).tenantId),
     and(isNull(schema.secrets.id), isNotNull(schema.secrets.id)),
   );
 }
@@ -701,7 +701,7 @@ policy { allow share on Category when currentUser.role == manager }
 == node
 ```ts
 // <ctx>/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
-or(eq(schema.categories.tenant, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenant, schema.categories.tenant)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenant, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
+or(eq(schema.categories.tenant, userOf(this.#work.caller).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenant, schema.categories.tenant)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, userOf(this.#work.caller).id), eq(schema.categoryShares.tenant, userOf(this.#work.caller).operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
 if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category and x.tenant == organizationContext.org");

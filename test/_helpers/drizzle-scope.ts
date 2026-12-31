@@ -50,7 +50,7 @@ export function inlineDrizzleScope(files: ReadonlyMap<string, string>, text: str
       return w ? w[1]! : call;
     }
     const by = /\bby: ([\w.#]+)/.exec(arg ?? "")?.[1];
-    const user = by === undefined ? "requireCurrentUser()" : `userOf(${by})`;
+    const user = `userOf(${by ?? "?"})`;
     const terms: string[] = [];
     for (const line of fn.split("\n")) {
       const m = /^ {4}(?:drops\(use, "([^"]+)"\) \? undefined : )?(.+),$/.exec(line);

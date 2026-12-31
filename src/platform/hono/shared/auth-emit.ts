@@ -613,7 +613,9 @@ function renderMiddleware(
       ? "; /** Entered the operating tenant by a crossTenant rule: no membership is needed there. */ accessEntry: boolean"
       : "";
   const idField = actorIdField(user);
-  const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
+  const stampActorId = idField
+    ? `  const frame = ${T.requestContext}();\n  if (frame) frame.actorId = String(user.${idField});`
+    : "";
   // Every tab of a browser shares the session cookie, so a page can outlive the
   // session it was drawn for.  The page names that session's user, and a request
   // under another one is refused before anything of the app runs.
@@ -693,14 +695,12 @@ function linkTenant(c: Context): string | undefined {
   // The operating-scope switch gate runs BEFORE the principal is attached: a
   // refused switch answers 403 before any handler — and no write — runs.  The
   // admission check reads the registry under the HOME principal (the caller's
-  // own read scope), so it is bound to the ambient frame first.
+  // own read scope).
   const buildUser = tenantContext
     ? [
         `const homeTenant: string | null = ${homeTenantExpr};`,
         `  const requestedTenantContext = ${requestedExpr};`,
         `  const homeUser: User = { ${claimsSpread}, operatingTenant: ${asOperating("homeTenant")} };`,
-        `  const frame = ${T.requestContext}();`,
-        "  if (frame) frame.currentUser = homeUser;",
         `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${host ? ", homeUser" : ""}${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
         ...(optional
           ? ["  if (operatingTenant === undefined && open) return asVisitor(c, next);"]
@@ -979,8 +979,6 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {${admitsMember
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
     const member = ${grants?.source === "membership" ? "withRole(user, role)" : "{ ...user, role } as User"};
-    const frame = ${T.requestContext}();
-    if (frame) frame.currentUser = member;
     c.set("currentUser", member);
     await next();
   });
@@ -1018,10 +1016,7 @@ function answersWithoutSignIn(c: Context): boolean {
  *  enter) gets on such a route what they would get without the token. */
 async function asVisitor(c: Context, next: () => Promise<void>): Promise<void> {
   const frame = ${T.requestContext}();
-  if (frame) {
-    frame.currentUser = null;
-    frame.actorId = null;
-  }
+  if (frame) frame.actorId = null;
   await next();
   markAnswerByCaller(c);
 }
@@ -1032,7 +1027,7 @@ function markAnswerByCaller(c: Context): void {
   if (!(c.res.headers.get("vary") ?? "").includes("Authorization")) {
     c.res.headers.append("vary", "Authorization, Cookie");
   }
-  if (${T.requestContext}()?.currentUser != null) c.res.headers.set("cache-control", "private, no-store");
+  if (c.get("currentUser") !== undefined) c.res.headers.set("cache-control", "private, no-store");
 }
 `;
   return `// Auto-generated.
@@ -1123,8 +1118,7 @@ ${
     return unauthorized(c);
   }${sessionUserCheck}
   ${granted(buildUser)}
-  const ctx = ${T.requestContext}();
-  if (ctx) ctx.currentUser = user;${stampActorId}
+${stampActorId}
   c.set("currentUser", user);
   await next();${optional ? "\n  if (open) markAnswerByCaller(c);" : ""}
 });

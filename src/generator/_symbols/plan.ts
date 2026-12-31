@@ -314,7 +314,6 @@ const DRIZZLE_BUILDERS = [
 const SCHEMA_MODULE_NAMES: ReadonlySet<string> = new Set([
   ...DRIZZLE_BUILDERS,
   "sql",
-  "requireCurrentUser",
 ]);
 
 /** The constant a context's `schema.ts` declares for the table of `owner` (an
