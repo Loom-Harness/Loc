@@ -12,5 +12,14 @@
   ],
   "deployables": [
     "shop"
-  ]
+  ],
+  "apiCaller": {
+    "//": "The reactors' instance reads: the fixture's subject is where the reactors write, which the receipts list reads.",
+    "uncalled": {
+      "route:GET /api/workflows/open/instances": "relayTimed",
+      "route:GET /api/workflows/open/instances/{id}": "relayTimed",
+      "route:GET /api/workflows/settle/instances": "relayTimed",
+      "route:GET /api/workflows/settle/instances/{id}": "relayTimed"
+    }
+  }
 }

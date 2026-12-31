@@ -322,7 +322,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("testWork"),
-    names: ["testing", "actingAs", "seated"],
+    names: ["testing", "actingAs", "actingAsMember", "seated"],
     only: ["test"],
     why: "a module takes the `work` of its entry; only a generated test makes its own",
   },

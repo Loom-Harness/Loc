@@ -55,6 +55,15 @@ system BlocksInTests {
         expect(own.count).toBe(1)
         expect(own.first().by).toBe("ann")
       }
+      // The membership of the test above went with its transaction.
+      test "a reaction is refused for a cause that is no member" as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" } {
+        let n = Note.create(text: "hello")
+        expect(n.stamp()).toThrow()
+        let before = Receipt.all()
+        expect(before.count).toBe(0)
+        let gone = Member.all()
+        expect(gone.count).toBe(0)
+      }
       test "a member who comes in later" as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1" } {
         let n = Note.create(text: "hello")
         expect(n.stamp()).toThrow()
@@ -62,6 +71,10 @@ system BlocksInTests {
         n.stamp()
         let found = Note.get(n.id)
         expect(found.text).toBe("stamped")
+        as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+        expect(n.stamp()).toThrow()
+        as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+        n.stamp()
       }
     }
   }

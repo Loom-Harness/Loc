@@ -70,6 +70,15 @@ export function renderTestWork(plan: {
           "  );",
           `  return work.as(${T.callerOf}(${ref(tsNamed(authModule("middleware"), "withRole"))}(${T.principalOf}(claims), role)));`,
           "}",
+          "",
+          "/** `work` for the user of `claims`, with the role they hold in their tenant by now. */",
+          `export async function actingAsMember(work: ${STORE_WORK}, claims: ${Claims}): Promise<${STORE_WORK}> {`,
+          `  const user = ${T.principalOf}(claims);`,
+          `  const role = await work${plan.seats.database === undefined ? "" : `.on(${JSON.stringify(plan.seats.database)})`}.run((db) =>`,
+          `    ${ref(tsNamed(NODE_MODULES.membershipStore, "activeRole"))}(db, ${T.callerOf}(user), claims.id, String(claims.${plan.seats.tenantClaim})),`,
+          "  );",
+          `  return work.as(${T.callerOf}(${ref(tsNamed(authModule("middleware"), "withRole"))}(user, role)));`,
+          "}",
         ]
       : []),
   )}\n`;

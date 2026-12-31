@@ -329,14 +329,15 @@ export async function run() {
     baseLogger.warn = (line) => logged.push(line);
     const unset = await purging(undefined);
     const young = await purging("4");
+    const notDays = await purging("1.5");
     const quiet = logged.length;
     const left = await purging("2");
     baseLogger.warn = warn;
     delete process.env.DEAD_LETTER_RETENTION_DAYS;
     check("retention: a letter stays without DEAD_LETTER_RETENTION_DAYS and until its age, then goes with one log line that counts by event",
-      unset === 4 && young === 4 && quiet === 0 && left === 1 &&
+      unset === 4 && young === 4 && notDays === 4 && quiet === 0 && left === 1 &&
         JSON.stringify(logged) === JSON.stringify([{ event: "dead_letters_expired", count: 3, events: { "Ledger.Posted": 2, "Old.Gone": 1 } }]),
-      { unset, young, left, logged });
+      { unset, young, notDays, left, logged });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

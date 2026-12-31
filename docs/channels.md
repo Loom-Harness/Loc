@@ -555,8 +555,8 @@ the poll and the claim are the per-event ones, and node's own numbers are those
   sets `DEAD_LETTER_RETENTION_DAYS`. The relay then deletes, in the same 5-minute step, every
   row that has been dead for more days than that, whatever its event or tenant, and logs one
   `dead_letters_expired` warning: `count`, and `events`, the number of each event. As after a
-  `discard()`, the later rows of the same key go out then. A missing, non-numeric or
-  non-positive value keeps every letter.
+  `discard()`, the later rows of the same key go out then. Anything but a whole
+  number above 0 keeps every letter.
 
 On `platform: node` a context's dead letters are the parked deliveries of its own events
 and those its own listeners were owed, whichever context declares the event: the built-in

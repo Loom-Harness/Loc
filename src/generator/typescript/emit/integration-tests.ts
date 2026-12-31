@@ -350,7 +350,7 @@ function renderStmt(
       if (!user) return [];
       return [
         seatedLine(s.principal, user, acting) ??
-          `${acting.actOn}(${T.actingAs}(${acting.work}, ${renderPrincipalClaims(s.principal, user, ctx)}));`,
+          `${acting.actOn}(${acting.seats ? `await ${T.actingAsMember}` : T.actingAs}(${acting.work}, ${renderPrincipalClaims(s.principal, user, ctx)}));`,
       ];
     default:
       // let / expression / expect(-throws) are the surviving integration shapes;

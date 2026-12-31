@@ -91,8 +91,9 @@ function emitDeploymentNumbers(): string[] {
     "",
     `/** Days a dead letter is kept, or undefined to keep it for ever. */`,
     `function deadLetterRetentionDays(): number | undefined {`,
-    `  const days = Number.parseInt(process.env.${RUNTIME_ENV.deadLetterRetentionDays} ?? "", 10);`,
-    `  return Number.isFinite(days) && days > 0 ? days : undefined;`,
+    `  const days = process.env.${RUNTIME_ENV.deadLetterRetentionDays} ?? "";`,
+    // It deletes, so nothing but a whole number of days says so.
+    `  return /^\\d+$/.test(days) && Number(days) > 0 ? Number(days) : undefined;`,
     `}`,
     "",
     `/** The tries of a delivery before it parks. */`,
