@@ -122,7 +122,7 @@ describe("python aggregate emission", () => {
         context Ops has handlers {
           aggregate Widget is optimisticallyConcurrent {
             label: string
-            managed createdAt: datetime
+            protected createdAt: datetime
             note: string?
           }
         }
@@ -144,7 +144,7 @@ describe("python aggregate emission", () => {
       '    def create(cls, *, label: str, note: str | None = None) -> "Widget":',
     );
     expect(widget).toContain("            id=new_widget_id(),");
-    // Server-owned managed datetime seeds a UTC stamp.
+    // Server-owned protected datetime seeds a UTC stamp.
     expect(widget).toContain("            created_at=datetime.now(UTC),");
   });
 });

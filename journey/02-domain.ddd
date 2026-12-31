@@ -22,7 +22,8 @@ system Todo {
         priority: Priority
         due: datetime?
         notes: string?
-        managed createdAt: datetime
+        stamped createdAt: datetime
+        stamp onCreate { createdAt := now() }
         completedAt: datetime?
 
         create(title: string, priority: Priority, due: datetime?, notes: string?) {

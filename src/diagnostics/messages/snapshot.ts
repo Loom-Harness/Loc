@@ -15,5 +15,5 @@ export const messages = {
   "loom.snapshot-operand": (p: { call: unknown; takes: unknown }) =>
     `\`${p.call}\` takes ${p.takes}.`,
   "loom.snapshot-no-response": (p: { aggregate: unknown }) =>
-    `A snapshot of '${p.aggregate}' is its read record without the managed and token fields, and '${p.aggregate}' declares no response record, so it has nothing to snapshot. Declare \`response ${p.aggregate}Response\` (or scaffold it with the aggregate's handlers).`,
+    `A snapshot of '${p.aggregate}' is its read record without the stamped and token fields, and '${p.aggregate}' declares no response record, so it has nothing to snapshot. Declare \`response ${p.aggregate}Response\` (or scaffold it with the aggregate's handlers).`,
 } satisfies Record<string, MessageEntry>;

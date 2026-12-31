@@ -27,7 +27,7 @@ const SYS = ({ create, header, platform }: Shape) => `
       context Sales has handlers {
         aggregate Note is ${header ?? "timestamped, attributed, optimisticallyConcurrent has crud"} {
           text: string
-          managed secretly: string = "x"
+          protected secretly: string = "x"
         }
         command Import { text: string, at: datetime, by: string }
         commandHandler ImportHandler(cmd: Import): Note id {

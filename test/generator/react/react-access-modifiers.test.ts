@@ -18,7 +18,7 @@ system Demo {
         handle: string
         immutable slug: string
         secret passwordHash: string
-        managed loginCount: int
+        protected loginCount: int
         token version: int
         internal adminNotes: string
       }
@@ -56,7 +56,7 @@ describe("React generator — field access modifiers", () => {
     expect(respBlock, "internal must not be in response Zod").not.toMatch(/adminNotes/);
   });
 
-  it("CreateAccountRequest Zod includes immutable/secret, excludes managed/token/internal", async () => {
+  it("CreateAccountRequest Zod includes immutable/secret, excludes protected/token/internal", async () => {
     const files = await gen(FIXTURE);
     const apiCode = findFile(files, /web\/.*api.*\/(account|index)\.ts/);
     expect(apiCode).toBeDefined();
@@ -67,7 +67,7 @@ describe("React generator — field access modifiers", () => {
     expect(reqBlock, "handle in Create").toMatch(/handle/);
     expect(reqBlock, "slug (immutable) in Create").toMatch(/slug/);
     expect(reqBlock, "passwordHash (secret) in Create").toMatch(/passwordHash/);
-    expect(reqBlock, "loginCount (managed) NOT in Create").not.toMatch(/loginCount/);
+    expect(reqBlock, "loginCount (protected) NOT in Create").not.toMatch(/loginCount/);
     expect(reqBlock, "version (token) NOT in Create").not.toMatch(/version/);
     expect(reqBlock, "adminNotes (internal) NOT in Create").not.toMatch(/adminNotes/);
   });

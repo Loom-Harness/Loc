@@ -6,6 +6,7 @@
 // duplicating the rules.  See `FieldAccess` in `src/ir/types/loom-ir.ts`
 // for the canonical role semantics this layer implements.
 
+import { isNeverSent, isNeverUpdated, isWrittenBySave } from "../../util/field-access.js";
 import { macroCreateNarrows } from "../../util/principal.js";
 import type { AggregateIR, CreateInputFieldIR, ExprIR, FieldIR, TypeIR } from "../types/loom-ir.js";
 import { isMacroEmitted, macroNameOf } from "../types/origin.js";
@@ -16,16 +17,15 @@ import { forApiRead, type WithAccess } from "../util/wire-access.js";
 export { forApiRead, type WithAccess } from "../util/wire-access.js";
 
 /** Fields clients supply on a **create** request.  Excludes:
- *   - `managed`  — server lifecycle owns the value (audit fields, etc.).
+ *   - `protected` — an operation changes it.
+ *   - `stamped`  — a `stamp` rule sets it (audit fields, etc.).
  *   - `token`    — server-assigned on create (id) or absent (version
  *                  doesn't exist yet); never client-supplied here.
  *   - `internal` — domain-only state.
  * `immutable` is INCLUDED — this is when it's settable.
  * `secret` is INCLUDED — clients supply password hashes / API keys. */
 export function forCreateInput<T extends WithAccess>(items: readonly T[]): T[] {
-  return items.filter(
-    (f) => f.access !== "managed" && f.access !== "token" && f.access !== "internal",
-  );
+  return items.filter((f) => !isNeverSent(f.access));
 }
 
 /** Fields that participate in an **entity-history field diff** (docs/audit.md).
@@ -33,17 +33,17 @@ export function forCreateInput<T extends WithAccess>(items: readonly T[]): T[] {
  * derives the per-field changes from them at READ time.  This is the boundary
  * that decides which keys that derivation may look at.  Excludes:
  *   - `internal` / `secret` — never disclosed on an API read (`forApiRead`).
- *   - `managed`  — server-lifecycle stamps.  `after` is captured POST-save, so
+ *   - `stamped`  — server-lifecycle stamps.  `after` is captured POST-save, so
  *                  `updatedAt` / `updatedBy` differ on EVERY entry; leaving
  *                  them in makes stamp churn most of the timeline and buries
  *                  the change the reader came for.
  *   - `token`    — `id` never changes, and `version` (the `versioned`
  *                  capability's counter) increments on every command, so it is
  *                  stamp churn by another name.
- * What survives is exactly the set a caller can influence — which is what
- * "what changed" means. */
+ * What survives is exactly the set a caller can influence, a `protected` field an
+ * operation moved included — which is what "what changed" means. */
 export function forHistoryDiff<T extends WithAccess>(items: readonly T[]): T[] {
-  return forApiRead(items).filter((f) => f.access !== "managed" && f.access !== "token");
+  return forApiRead(items).filter((f) => !isWrittenBySave(f.access));
 }
 
 /** The fields that make up an aggregate's **create input** — the single
@@ -52,7 +52,7 @@ export function forHistoryDiff<T extends WithAccess>(items: readonly T[]): T[] {
  * create-input contract is defined once rather than re-derived per site.
  *
  * The full client-suppliable set: `forCreateInput` (drops
- * `managed`/`token`/`internal`, keeps `immutable`/`secret`) **including
+ * `protected`/`stamped`/`token`/`internal`, keeps `immutable`/`secret`) **including
  * optional fields**.  For a crud/declared aggregate this is exactly
  * `canonicalCreate.params` — crud builds those params from
  * `writableCreateFields`, the same access matrix `forCreateInput`
@@ -354,20 +354,14 @@ export function emitsRestDestroy(agg: AggregateIR): boolean {
 
 /** Fields clients may modify in an **update** request's editable
  * payload.  Excludes:
- *   - `managed`  — server lifecycle.
+ *   - `protected` / `stamped` — changed by an operation or a `stamp` rule.
  *   - `token`    — sent as precondition (see `updatePreconditions`),
  *                  not as a value to modify.
  *   - `internal` — domain-only.
  *   - `immutable`— frozen after create.
  * Only editable + `secret` remain. */
 export function forUpdateInput<T extends WithAccess>(items: readonly T[]): T[] {
-  return items.filter(
-    (f) =>
-      f.access !== "managed" &&
-      f.access !== "token" &&
-      f.access !== "internal" &&
-      f.access !== "immutable",
-  );
+  return items.filter((f) => !isNeverUpdated(f.access));
 }
 
 /** Tokens that an update request must carry as **preconditions** —

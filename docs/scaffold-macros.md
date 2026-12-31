@@ -681,7 +681,7 @@ aggregate has.  An aggregate without `crud` gets only the read side
 Which fields become parameters is decided per-surface (see the access
 modifier matrix in [`language.md`](language.md)):
 
-- `managed` / `token` / `internal` are dropped from both — they're not
+- `protected` / `stamped` / `token` / `internal` are dropped from both — they're not
   client-supplied.
 - `immutable` is **kept by `create`** (set once, at creation) but
   **dropped from `update`**; no operation may assign it either
@@ -692,14 +692,15 @@ modifier matrix in [`language.md`](language.md)):
   `timestamped`, `isDeleted` from `softDeletable`, …) are excluded
   regardless of access modifier.
 
-`has crud` is for a record without a lifecycle: simple fields that any admitted
-caller may change.  `update` mass-assigns **every** field left after those rules,
-so an aggregate with a guarded transition does not fit: a `requires`-gated
-`approve()` that writes `status` guards only `POST /{id}/approve`, while
+`has crud` is for simple fields that any admitted caller may change.  `update`
+mass-assigns **every** field left after those rules, so a `requires`-gated
+`approve()` that writes a plain `status` guards only `POST /{id}/approve`, while
 `POST /{id}/update {"status":…}` reaches the same column at whatever gate the
-*update* carries.  Such an aggregate writes its own `create`, `update` and
-`destroy`, leaves the field out of them and gives it a default (see [`auth.md`](auth.md) → "Guarded
-state transitions"); the editor's "Unfold" action writes the starting text.
+*update* carries.  Declare such a field `protected` and give it a default: then
+only an operation that assigns it changes it.  Where most fields move by
+operations, leave `has crud` off and write `create` and `update` yourself (see
+[`auth.md`](auth.md) → "Guarded state transitions"); the editor's "Unfold" action
+writes the starting text.
 The same holds for a `when`-gated transition (`operation close() when status ==
 Resolved { status := Closed }`) and for a `precondition` that reads the field it
 assigns (and no operation parameter), directly or through a `function` or

@@ -1,5 +1,5 @@
 // Lifecycle stamps on the VANILLA (plain Ecto/Phoenix, non-Ash) foundation.
-// `is timestamped, attributed` adds the managed `createdAt`/`updatedAt`/`createdBy`/`updatedBy`
+// `is timestamped, attributed` adds the stamped `createdAt`/`updatedAt`/`createdBy`/`updatedBy`
 // audit fields + the onCreate/onUpdate stamps (createdAt/updatedAt := now(),
 // createdBy/updatedBy := currentUser).  The vanilla codegen now APPLIES these:
 // each becomes an `Ecto.Changeset.put_change` pipe line on the changeset right
@@ -11,7 +11,7 @@
 // stamp) and threaded through `create_order`/`update_order` into the repository.
 //
 // The audit `created_at`/`updated_at` become REAL schema fields (so put_change
-// is valid) and the managed `created_by`/`updated_by` are excluded from the
+// is valid) and the stamped `created_by`/`updated_by` are excluded from the
 // changeset cast.  Compiled under `mix compile --warnings-as-errors`.
 system VanillaAudit {
   user { id: guid  name: string }

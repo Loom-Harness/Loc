@@ -7,7 +7,7 @@ system W {
     aggregate Ticket is timestamped, attributed, optimisticallyConcurrent {
       subject: string
       priority: Priority
-      managed dueAt: datetime
+      stamped dueAt: datetime
       function slaHours(): int = match { priority == High => 4, else => 72 }
       stamp onCreate { dueAt := now() + hours(slaHours()) }
       create(subject: string, priority: Priority) requires true { }
@@ -16,14 +16,14 @@ system W {
     policy { read Ticket requires true }
     aggregate Note is optimisticallyConcurrent {
       body: string
-      managed writtenAt: datetime
+      stamped writtenAt: datetime
       stamp onCreate { writtenAt := now() }
     }
     aggregate Tag is optimisticallyConcurrent { label: string }
     aggregate Pin is optimisticallyConcurrent {
       label: string
-      managed touchedAt: datetime
-      stamp onUpdate { touchedAt := now() }
+      stamped touchedAt: datetime
+      stamp onCreate, onUpdate { touchedAt := now() }
     }
     event TicketEscalated { ticket: Ticket id }
     channel Lifecycle { carries: TicketEscalated  delivery: broadcast  retention: ephemeral }

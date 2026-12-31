@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // The language-defined value a SERVER-OWNED field takes when nothing writes it.
+// For a `stamped` field it is a placeholder: the save's `stamp onCreate` replaces it.
 //
-// A `managed` / `internal` field is off the create input, so the create factory
+// A `protected` / `internal` field is off the create input, so the create factory
 // must still name it in its all-fields state literal.  For most scalar types
 // there is an obvious, universally-agreed value to put there — and the question
 // "is there one?" is the whole of `loom.unconstructible-server-field`: a field
@@ -10,14 +11,14 @@
 // created.
 //
 // MEASURED, not assumed.  On `main`, the same model
-// (`managed loginCount: int`, `internal adminNotes: string`,
-// `managed total: money`) emitted:
+// (`protected loginCount: int`, `internal adminNotes: string`,
+// `protected total: money`) emitted:
 //
 //   | field                      | node          | python          | java / dotnet    |
 //   |----------------------------|---------------|-----------------|------------------|
-//   | `managed loginCount: int`  | `0`           | `0`             | unassigned → 0   |
+//   | `protected loginCount: int`  | `0`           | `0`             | unassigned → 0   |
 //   | `internal adminNotes: string` | `""`       | `""`            | unassigned → NULL|
-//   | `managed total: money`     | `null` into a non-nullable `Decimal`       |     |
+//   | `protected total: money`     | `null` into a non-nullable `Decimal`       |     |
 //
 // Two different failures hide in that table.  The `money` row is the real
 // unconstructible one — there is no zero for a `Decimal`, so `null` goes into a
@@ -49,7 +50,7 @@ export type ServerInitSeed = "now" | "zero" | "false" | "empty-string" | "empty-
 export function serverInitSeed(t: TypeIR): ServerInitSeed | null {
   const base = t.kind === "optional" ? t.inner : t;
   // An absent collection is the empty collection — every backend already lands
-  // `[]` there, and `managed party: Pokemon id[]` built up by later operations
+  // `[]` there, and `protected party: Pokemon id[]` built up by later operations
   // is ordinary modelling.
   if (base.kind === "array") return "empty-collection";
   if (base.kind !== "primitive") return null;

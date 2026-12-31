@@ -6,7 +6,7 @@
 // write the `create` and `update` without the field.
 //
 // The negatives are the substance: a hand-written `update` (the remedy actually
-// works), a `managed` field, a field only the update writes, a `precondition`
+// works), a `protected` field, a field only the update writes, a `precondition`
 // over a DIFFERENT field, and a private operation.
 
 import { describe, expect, it } from "vitest";
@@ -62,7 +62,7 @@ describe("loom.update-gate-suggestion", () => {
     expect(d[0]!.severity).toBe("warning");
     expect(d[0]!.message).toContain("Claim.status");
     expect(d[0]!.message).toContain("approve"); // names the gated operation
-    expect(d[0]!.message).toContain("Remove it and write the 'create'"); // names the remedy
+    expect(d[0]!.message).toContain("Write 'protected status: …'"); // names the remedy
     expect(d[0]!.message).not.toContain("immutable");
     expect(d[0]!.source).toBe("Core/Claim");
   });
@@ -272,7 +272,7 @@ describe("loom.update-gate-suggestion — `when`-gated state machine (H-01)", ()
 
   it("asks for a default only where the field has none", async () => {
     const [bare] = await suggestions(helpdesk("status: TicketStatus"));
-    expect(bare!.message).toContain("give 'status' a default");
+    expect(bare!.message).toContain("Give it a default");
     const [seeded] = await suggestions(helpdesk("status: TicketStatus = New"));
     expect(seeded!.message).not.toContain("a default");
   });
@@ -285,8 +285,8 @@ describe("loom.update-gate-suggestion — `when`-gated state machine (H-01)", ()
     expect(d!.message).not.toContain("'update' and 'create', so");
   });
 
-  it("does NOT fire on a `managed` field, which neither input takes", async () => {
-    expect(await suggestions(helpdesk("managed status: TicketStatus = New"))).toEqual([]);
+  it("does NOT fire on a `protected` field, which neither input takes", async () => {
+    expect(await suggestions(helpdesk("protected status: TicketStatus = New"))).toEqual([]);
   });
 
   it("does NOT fire on a field only the generic update writes (`title`), nor on one an ungated operation writes", async () => {

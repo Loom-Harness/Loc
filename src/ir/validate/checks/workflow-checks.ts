@@ -720,11 +720,11 @@ function checkCreateCallContract(
   // A workflow `Agg.create(…)` invokes the canonical create,
   // which is parameterized by the aggregate's *create-input* fields
   // — `forCreateInput` drops the server-populated roles
-  // (`managed`/`token`/`internal`) and the required subset further
+  // (`protected`/`stamped`/`token`/`internal`) and the required subset further
   // drops fields the client may omit (optional, `= default`, bare
   // `bool`).  Validate against that contract, the same set the
   // backends' create-call emitters consume, rather than the raw
-  // field list: a `managed` timestamp is neither required here nor a
+  // field list: a `stamped` timestamp is neither required here nor a
   // legal argument (passing one would fail the backend create-call).
   // The aggregate may have no `create` AT ALL.  An invariant that reaches
   // outside the create input makes it non-constructible (`isConstructible`),

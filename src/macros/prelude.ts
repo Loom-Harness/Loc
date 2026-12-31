@@ -79,12 +79,12 @@ function principalIdRef(): TypeRef {
   return ref;
 }
 
-/** `capability timestamped { createdAt/updatedAt (managed) + onCreate/onUpdate
+/** `capability timestamped { createdAt/updatedAt (stamped) + onCreate/onUpdate
  * stamps }` — when the row was written.  Needs no principal. */
 function buildTimestamped(): Capability {
   return capability("timestamped", [
-    field("createdAt", primType("datetime"), { access: "managed" }),
-    field("updatedAt", primType("datetime"), { access: "managed" }),
+    field("createdAt", primType("datetime"), { access: "stamped" }),
+    field("updatedAt", primType("datetime"), { access: "stamped" }),
     ...contextStamp({
       onCreate: [
         { field: "createdAt", value: nowExpr() },
@@ -95,13 +95,13 @@ function buildTimestamped(): Capability {
   ] as CapabilityMember[]);
 }
 
-/** `capability attributed { createdBy/updatedBy (managed) + onCreate/onUpdate
+/** `capability attributed { createdBy/updatedBy (stamped) + onCreate/onUpdate
  * stamps }` — who wrote the row.  Needs a principal
  * (`loom.stamp-principal-without-auth`). */
 function buildAttributed(): Capability {
   return capability("attributed", [
-    field("createdBy", principalIdRef(), { access: "managed" }),
-    field("updatedBy", principalIdRef(), { access: "managed" }),
+    field("createdBy", principalIdRef(), { access: "stamped" }),
+    field("updatedBy", principalIdRef(), { access: "stamped" }),
     ...contextStamp({
       onCreate: [
         { field: "createdBy", value: nameRef("currentUser") },
@@ -112,14 +112,14 @@ function buildAttributed(): Capability {
   ] as CapabilityMember[]);
 }
 
-/** `capability softDeletable { isDeleted (internal) + deletedAt? (managed) +
+/** `capability softDeletable { isDeleted (internal) + deletedAt? (protected) +
  * filter !this.isDeleted }` — state + query filter, co-located.  The
  * `softDelete()`/`restore()` OPERATIONS stay in the `softDelete` macro (a
  * capability is a pure mixin); compose them: `is softDeletable has softDelete`. */
 function buildSoftDeletable(): Capability {
   return capability("softDeletable", [
     field("isDeleted", primType("bool"), { access: "internal" }),
-    field("deletedAt", primType("datetime", { optional: true }), { access: "managed" }),
+    field("deletedAt", primType("datetime", { optional: true }), { access: "protected" }),
     contextFilter(not(memberAccess(thisRef(), "isDeleted"))),
   ] as CapabilityMember[]);
 }

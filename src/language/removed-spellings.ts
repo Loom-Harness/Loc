@@ -81,6 +81,11 @@ const SPELLINGS: readonly Spelling[] = [
     message: (g) => diagMessage("loom.removed-repository", { name: g.name ?? "" }),
   },
   {
+    code: "loom.removed-managed",
+    pattern: /\b(?<word>managed)\s+(?<field>\w+)\s*:/dg,
+    message: (g) => diagMessage("loom.removed-managed", { field: g.field }),
+  },
+  {
     code: "loom.removed-implements",
     pattern: /\b(?<word>implements)\s+(?<cap>\w+)/dg,
     message: (g) => diagMessage("loom.removed-implements", { cap: g.cap }),

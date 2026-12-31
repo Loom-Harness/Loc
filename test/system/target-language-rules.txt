@@ -187,7 +187,7 @@ loom.return-error @ 06-behavior-and-statements.md#return--the-exception-less-out
 nothing to write @ 14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record <= A webhook's raw body is `application/octet-stream` in the OpenAPI document.
 nothing to write @ 22-macros.md#handler-and-route-macros <= Request and response records come from the context's `handlers` scaffold or are written by hand; nothing adds them to a hosted context out of sight, and the diagnostic for a missing one names the context.
 nothing to write @ 02-systems-and-topology.md#published-declarations <= `published` governs only what one context may use of another: an api routes any record of a context it serves, published or not, provided the record uses only types the wire can carry.
-nothing to write @ 22-macros.md#handler-and-route-macros <= The scaffolded create record carries every client-writable field, defaulted ones optional; managed, internal, token, derived and capability-stamped fields stay out.
+nothing to write @ 22-macros.md#handler-and-route-macros <= The scaffolded create record carries every client-writable field, defaulted ones optional; protected, stamped, internal, token and derived fields stay out.
 run time @ 03-domain-modeling.md#fields-property <= Every backend applies create defaults when the create runs; there is no `prepare` route, and form pre-fill is the ui's job (section 9).
 nothing to write @ 14-apis-storage-resources-channels.md#request-dedupe-idempotency-key <= The request-dedupe table's rows are kept for a retention period and then purged.
 loom.target-frozen-unsupported @ 22-macros.md#handler-and-route-macros <= A frozen target refuses a union result it cannot render.

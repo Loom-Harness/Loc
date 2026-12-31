@@ -212,7 +212,7 @@ const sessionEffectRow = (effect: SessionEffect): PostFreezeRow => ({
 const FROZEN_MEMBER_KEYWORDS: ReadonlySet<string> = new Set(
   (
     "write exists send step undo final published bytes unchecked using is has " +
-    "path form part reply attachment origins"
+    "path form part reply attachment origins protected stamped"
   ).split(" "),
 );
 

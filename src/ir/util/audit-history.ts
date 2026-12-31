@@ -13,7 +13,7 @@
 //
 //   2. `historyDiffFields(payloads, agg)` — WHICH of the aggregate's wire
 //      fields the per-entry diff is computed over: the rows of its declared
-//      `<Agg>Response` record minus the stamp churn (`managed` / `token`
+//      `<Agg>Response` record minus the stamp churn (`stamped` / `token`
 //      rows).  Derived at read time from the two snapshots and never stored (a
 //      stored diff is a cache with no invalidation story).  An aggregate with
 //      no declared record has no read contract, hence no history.
@@ -61,6 +61,7 @@ export {
   AUDIT_HISTORY_FIND,
 } from "../../util/audit-names.js";
 
+import { isWrittenBySave } from "../../util/field-access.js";
 import { type LoweredFindIR, loweredWireField } from "../types/lowered.js";
 import { type MaskedWireField, maskedWireFields, wireMaskable } from "./mask-of.js";
 
@@ -69,7 +70,7 @@ import { type MaskedWireField, maskedWireFields, wireMaskable } from "./mask-of.
 export { auditEntryWireShape, auditFieldChangeWireShape } from "./audit-wire.js";
 
 /** The aggregate wire fields an entry's `changes` list may cover — the rows of
- *  the declared response record minus stamp churn (`managed` / `token`).  A backend derives the diff by
+ *  the declared response record minus stamp churn (`stamped` / `token`).  A backend derives the diff by
  *  comparing these keys across the two snapshots; a key absent here is never
  *  looked at, so a `secret` or `internal` field cannot reach the timeline even
  *  though the snapshot holds it.
@@ -82,7 +83,7 @@ export { auditEntryWireShape, auditFieldChangeWireShape } from "./audit-wire.js"
 export function snapshotFields(payloads: readonly PayloadIR[], agg: AggregateIR): WireField[] {
   if (!declaredResponseFor(payloads, agg)) return [];
   return responseWireFor(payloads, agg)
-    .filter((f) => f.access !== "managed" && f.access !== "token")
+    .filter((f) => !isWrittenBySave(f.access))
     .map((wf) => {
       if (wf.source !== "containment") return wf;
       const part = agg.parts.find((p) => p.name === containedPartName(wf.type));
@@ -132,7 +133,7 @@ export function unmaskedHistoryFields(
 /** True when this aggregate serves a history read: it has at least one audited
  *  command or is change-audited (so rows exist) AND at least one diffable field (so an entry could
  *  say something).  The second half matters — an aggregate whose every field is
- *  `managed`/`secret` would serve a timeline of empty entries, which reads as
+ *  `stamped`/`secret` would serve a timeline of empty entries, which reads as
  *  authoritative while carrying no information. */
 export function aggServesHistory(payloads: readonly PayloadIR[], agg: AggregateIR): boolean {
   return (

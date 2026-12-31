@@ -278,7 +278,7 @@ describe("visibility taint — write sinks", () => {
   // When a gate runs is not to be read off a status without a caller for each case; the
   // booted tier sends them (`test/system/rule-flow.test.ts`).
   it("the gate of a partial update waits for the field only where `patch(…)` alone writes it", async () => {
-    const ifSent = async (rest: string, members = "") => {
+    const ifSent = async (rest: string) => {
       const { agg } = await enriched(`system S {
   roles { hr }
   user { id: string  role: string }
@@ -289,7 +289,6 @@ describe("visibility taint — write sinks", () => {
       create(name: string) { total := 1 }
       private operation settle() { total := 7 }
       operation update(name: string, total: int) { patch(name, total)  ${rest} }
-      ${members}
     }
   } }
   storage db { type: postgres }
@@ -309,8 +308,6 @@ language Domain { term P { plural: Ps } }`);
     expect(await ifSent("total := 7")).toEqual([undefined]);
     expect(await ifSent('if name == "" { total := 7 }')).toEqual([undefined]);
     expect(await ifSent("settle()")).toEqual([undefined]);
-    expect(await ifSent("", "stamp onUpdate { total := 7 }")).toEqual([undefined]);
-    expect(await ifSent("", "stamp onCreate { total := 7 }")).toEqual(["total"]);
   });
 
   // Refused models: nothing is generated that a booted tier could ask.

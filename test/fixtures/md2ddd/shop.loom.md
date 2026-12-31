@@ -39,7 +39,7 @@ An order collects lines and moves through its lifecycle.
 | Access | Field | Type | Default | Description |
 |---|---|---|---|---|
 | | `customerId` | `string` | | Who placed it |
-| `managed` | `status` | `OrderStatus` | `Draft` | Set only by operations |
+| `protected` | `status` | `OrderStatus` | `Draft` | Set only by operations |
 | | `placedAt` | `datetime` | | |
 
 - `contains lines: OrderLine[]` — the lines, saved with the order

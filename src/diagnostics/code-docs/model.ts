@@ -5,8 +5,6 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
-  "loom.stamp-field-missing":
-    "11-capabilities-filters-stamps.md#stamp-oncreateonupdate-----lifecycle-assignments",
   "loom.unconstructible-server-field":
     "03-domain-modeling.md#a-server-owned-field-must-have-a-value",
 
@@ -18,7 +16,7 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
   "loom.aggregate-not-constructible": "03-domain-modeling.md#aggregate",
   "loom.provenanced-part-field": "20-observability-provenance.md#provenanced-fields",
-  "loom.update-gate-suggestion": "03-domain-modeling.md#a-field-that-only-an-operation-moves",
+  "loom.update-gate-suggestion": "03-domain-modeling.md#protected-and-stamped--who-changes-a-field",
   "loom.valueobject-no-required-field": "../migrations.md#how-ir-maps-to-tables",
   "loom.enum-value-never-set": "03-domain-modeling.md#enum",
   "loom.crud-hard-delete":
@@ -54,8 +52,6 @@ export const anchors: Readonly<Record<string, string>> = {
     "08-inheritance-and-polymorphism.md#inheritanceusing---the-storage-strategy",
   "loom.self-outside-capability":
     "11-capabilities-filters-stamps.md#self-id--self-reference-inside-a-capability",
-  "loom.stamp-reads-aggregate-unsupported":
-    "11-capabilities-filters-stamps.md#validator-gated-stamp-cases",
   "loom.create-field-id-target": "04-type-system.md#x-id--cross-aggregate-references",
   "loom.create-name-conflict-workflow": "13-workflows.md#create--starters",
   "loom.create-args": "06-behavior-and-statements.md#create--destroy--lifecycle-actions",

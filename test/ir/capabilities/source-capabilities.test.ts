@@ -69,7 +69,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
       system Demo {
         subdomain M { context C {
           aggregate Doc is optimisticallyConcurrent {
-            createdAt: datetime
+            stamped createdAt: datetime
             subject: string
             stamp onCreate {
               createdAt := now()
@@ -94,7 +94,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
           aggregate Order is optimisticallyConcurrent {
             subject: string
             internal isDeleted: bool
-            managed deletedAt: datetime?
+            protected deletedAt: datetime?
             filter not this.isDeleted
           }
         }}
