@@ -129,7 +129,23 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
 
   // `columns(of: Order, except: [notes])` in a page body
   for (const site of pageMacroSites(root)) {
-    if (site.declaration === target) push(nameIn(site.of.$cstNode));
+    // `Ordering.Task.Phase`: the last name is the declaration's, the ones before it name
+    // what it stands in.
+    const path = site.of.$cstNode
+      ? CstUtils.flattenCst(site.of.$cstNode)
+          .filter((leaf) => leaf.text !== "." && !leaf.hidden)
+          .toArray()
+      : [];
+    path.forEach((leaf, i) => {
+      if (leaf.text !== name) return;
+      const last = i === path.length - 1;
+      if (
+        last
+          ? site.declaration === target
+          : AstUtils.hasContainerOfType(site.declaration, (n) => n === target)
+      )
+        push(leaf);
+    });
     if (memberNamed(site.declaration, name) !== target) continue;
     for (const left of site.except) if (left.name === name) push(left.at.$cstNode);
   }

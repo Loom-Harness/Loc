@@ -14,14 +14,16 @@ system PageMacros {
         marks: int[]
         contains steps: Phase[]
         contains lead: Phase?
-        entity Phase { name: string  hours: int }
+        entity Phase { name: string  hours: int  open: bool = true  tags: string[] }
         operation plan(name: string, hours: int) {
-          steps += Phase { name: name, hours: hours }
-          lead := Phase { name: name, hours: hours }
+          steps += Phase { name: name, hours: hours, tags: ["a", "b"] }
+          lead := Phase { name: name, hours: hours, tags: ["a", "b"] }
         }
       }
     }
   }
+  // An aggregate named like the part of `Task`.
+  subdomain Side { context Notes { aggregate Phase { title: string } } }
   api CoreApi has routes(of: Core)
 
   ui WebApp has home {
@@ -34,7 +36,7 @@ system PageMacros {
         paged: true,
         data: rows => Table {
           Column { "Task", row => Anchor { row.title, to: Glance(row.id) } },
-          columns(of: Task, except: [done]),
+          columns(of: Task, except: [title, done]),
           rows: rows.items,
           testid: "board"
         }
@@ -47,7 +49,7 @@ system PageMacros {
         single: true,
         data: one => Stack {
           fields(of: Task, from: one, except: [display]),
-          Card { Stack { fields(of: Phase, from: one.lead) } },
+          Card { Stack { fields(of: Task.Phase, from: one.lead) } },
           testid: "glance"
         }
       }
@@ -76,7 +78,7 @@ system PageMacros {
                   sortable: true,
                   field: "title"
                 },
-                columns(of: Task),
+                columns(of: Task, except: [title]),
                 rows: rows.items,
                 sortKey: sortKey,
                 sortDir: sortDir,
@@ -169,4 +171,4 @@ system PageMacros {
   deployable web { platform: web, targets: api, ui: WebApp { CoreApi: api }, port: 3001, design: shadcn }
 }
 
-language Domain { term Task { plural: Tasks } }
+language Domain { term Task { plural: Tasks }  term Phase { plural: Phases } }

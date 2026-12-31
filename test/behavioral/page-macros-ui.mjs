@@ -27,10 +27,18 @@ export async function pageMacrosProbe(browser, origin) {
   expect("the card of the parts, before one", await cells("tasks-detail-steps"), []);
   await at("tasks-detail-lead").getByText("—").waitFor({ timeout: 10_000 });
 
+  // A part the task has not: every line says so.
+  await page.goto(`${origin}/glance/${id}`);
+  await at("glance").waitFor({ timeout: 10_000 });
+  const missing = (await at("glance").innerText()).match(/—/g) ?? [];
+  expect("the lines of the missing part", missing.length, 4);
+  await page.goto(`${origin}/tasks/${id}`);
+  await at("tasks-detail-steps").waitFor({ timeout: 10_000 });
+
   expect("the plan answers", (await post(`/tasks/${id}/plan`, { name: "tiles", hours: 8 })).status(), 204);
   await page.reload();
   await at("tasks-detail-lead").getByText("tiles").waitFor({ timeout: 10_000 });
-  expect("the card of the parts", await cells("tasks-detail-steps"), ["tiles", "8"]);
+  expect("the card of the parts", await cells("tasks-detail-steps"), ["tiles", "8", "Yes", "a, b"]);
   const text = await page.locator("body").innerText();
   if (/pin/i.test(text)) why.push("the secret `pin` is on the page");
 

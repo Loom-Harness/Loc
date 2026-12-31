@@ -95,7 +95,7 @@ describe("an unfolded page follows the model", () => {
   it("shows a field, a list and parts added after the unfold", async () => {
     const add = (source: string) => source.replace("derived display", LATER);
     const unfolded = add(await unfold(system(), "pages", "Web"));
-    expect(unfolded).toContain("columns(of: Task)");
+    expect(unfolded).toContain("columns(of: Task, except: [title])");
     const app = await web(unfolded);
     expect(app).toEqual(await web(add(system())));
     expect(app["web/src/pages/tasks/list.tsx"]).toContain("priority");
@@ -105,7 +105,7 @@ describe("an unfolded page follows the model", () => {
     for (const word of ["secret", "internal"]) {
       const hide = (source: string) => source.replace("notes: string?", `${word} notes: string?`);
       const unfolded = await unfold(system(), "pages", "Web");
-      const left = unfolded.replace("columns(of: Task)", "columns(of: Task, except: [notes])");
+      const left = unfolded.replace("except: [title]", "except: [title, notes]");
       expect(left).not.toBe(unfolded);
       const kept = await web(hide(system()));
       expect(await web(hide(unfolded)), word).toEqual(kept);
@@ -153,7 +153,7 @@ describe("`except:`", () => {
   it("names what a wide list leaves out, so nothing past the sixth column vanishes unsaid", async () => {
     const wide = Array.from({ length: 8 }, (_, i) => `f${i}: string`).join("\n        ");
     const written = await unfold(system({ members: `${wide}\n        ${BASE}` }), "pages", "Web");
-    expect(written).toContain("columns(of: Task, except: [f6, f7, notes, done, salary])");
+    expect(written).toContain("columns(of: Task, except: [f6, f7, title, notes, done, salary])");
   });
 });
 
@@ -185,6 +185,33 @@ describe("a page macro written by hand", () => {
     expect(await unfold(sorted, "columns", "Board")).toContain("sortable: true");
   });
 
+  it("says that an optional record is not there, unless the page has asked", async () => {
+    const members = `contains lead: Phase?
+        entity Phase { name: string  done: bool  tags: string[] }
+        ${BASE}`;
+    const lines = async (entries: string) =>
+      unfold(system({ members, ui: record(entries) }), "fields", "Board");
+    const bare = await lines("fields(of: Phase, from: data.lead)");
+    expect(bare.match(/data\.lead != null \?/g)).toHaveLength(3);
+    const asked = await lines(
+      'data.lead != null ? Stack { fields(of: Phase, from: data.lead) } : Text { "none" }',
+    );
+    expect(asked.match(/data\.lead != null \?/g)).toHaveLength(1);
+  });
+
+  it("keeps the comments beside and inside a call that writes nothing", async () => {
+    const written = async (entries: string) => {
+      const out = await unfold(system({ ui: record(entries) }), "cards", "Board");
+      expect(await errorsOf(out), entries).toEqual([]);
+      return out;
+    };
+    const cards = "cards(of: Task, from: data)";
+    expect(await written(`${cards} /* a */, Text { "x" }`)).toContain("/* a */");
+    expect(await written(`cards(of: Task, /* b */ from: data), Text { "x" }`)).toContain("/* b */");
+    await written(`Text { "x" }, ${cards}, ${cards}`);
+    await written(`${cards}, ${cards}, Text { "x" }`);
+  });
+
   it("follows a rename of the aggregate, of a field and of what `from:` reads", async () => {
     const source = system({
       ui: `${table("columns(of: Task, except: [notes])")}
@@ -202,6 +229,7 @@ describe("a page macro written by hand", () => {
     const aggregate = await renamed("Task", "Chore");
     expect(aggregate).toContain("columns(of: Chore, except: [notes])");
     expect(aggregate).toContain("fields(of: Ordering.Chore, from: task.data, except: [notes])");
+    expect(await renamed("Ordering", "Planning")).toContain("fields(of: Planning.Task, from:");
     const field = await renamed("Task.notes", "remarks");
     expect(field).toContain("columns(of: Task, except: [remarks])");
     expect(field).toContain("fields(of: Ordering.Task, from: task.data, except: [remarks])");
@@ -231,9 +259,15 @@ describe("a page macro that cannot stand is refused, once", () => {
     ["an unknown field", table("columns(of: Task, except: [dune])"), "loom.page-macro-except"],
     [
       "a field that is not shown",
-      table("columns(of: Task, except: [title])"),
+      table("columns(of: Task, except: [display])"),
       "loom.page-macro-except",
     ],
+    [
+      "`fields` in a conditional",
+      record('data.done ? fields(of: Task, from: data) : Text { "a" }'),
+      "loom.page-macro-place",
+    ],
+    ["an unknown `from:`", record("cards(of: Task, from: dat)"), "loom.page-macro-argument"],
     ["`columns` in a `Stack`", record("columns(of: Task)"), "loom.page-macro-place"],
     [
       "`fields` in a `Card`",
@@ -258,6 +292,23 @@ describe("a page macro that cannot stand is refused, once", () => {
       system({ ui, more: OTHER }).replace("term Memo", "term Bill { plural: Bills }  term Memo"),
     );
     expect(errors).toEqual([expect.stringContaining(`${code}: `)]);
+  });
+
+  it("writes the part of its own aggregate, not an aggregate of that name elsewhere", async () => {
+    const members = `contains steps: Phase[]
+        entity Phase { name: string  due: string? }
+        ${BASE}`;
+    const more = `context Notes has handlers { aggregate Phase has crud { name: string  weight: int } }
+    context Money has handlers { aggregate Bill has crud { sum: int } }`;
+    const source = system({ members, more }).replace(
+      "term Memo { plural: Memos }",
+      "term Phase { plural: Phases }  term Bill { plural: Bills }",
+    );
+    const cards = await unfold(await unfold(source, "pages", "Web"), "cards", "Tasks.Detail");
+    expect(cards).toContain("columns(of: Task.Phase)");
+    const written = await unfold(cards, "columns", "Tasks.Detail");
+    expect(written).toContain("row.due");
+    expect(written).not.toContain("row.weight");
   });
 
   it("takes a part by its aggregate's name", async () => {

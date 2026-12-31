@@ -43,6 +43,8 @@ export const messages = {
     `\`${p.macro}(…)\` needs \`of:\`, the aggregate or entity part whose fields it shows: \`of: Order\`.`,
   "loom.page-macro-argument#no-from": (p: { macro: unknown }) =>
     `\`${p.macro}(…)\` needs \`from:\`, the record it reads: \`${p.macro}(of: Order, from: data)\`.`,
+  "loom.page-macro-argument#from-unknown": (p: { macro: unknown; name: unknown }) =>
+    `\`${p.macro}(from: ${p.name})\`: nothing here is called '${p.name}'.`,
   "loom.page-macro-argument#except": (p: { macro: string }) =>
     `\`except:\` of \`${p.macro}(…)\` is a list of field names: \`except: [notes, source]\`.`,
   "loom.page-macro-of-unknown": (p: { macro: unknown; name: unknown }) =>

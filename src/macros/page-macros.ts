@@ -9,7 +9,7 @@
 // after its `has pages(…)` is unfolded.  They expand after every header macro,
 // because `pages` writes them.
 
-import { AstUtils } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../diagnostics/messages.js";
 import {
   type Aggregate,
@@ -24,11 +24,16 @@ import {
   isBuilderEntry,
   isCallSuffix,
   isComponent,
+  isContainment,
   isEntityPart,
   isListLit,
+  isMatchArm,
   isMemberSuffix,
   isNameRef,
+  isPage,
   isPostfixChain,
+  isProperty,
+  isTernaryExpr,
   isUiFunction,
   type Model,
   type PostfixChain,
@@ -40,11 +45,12 @@ import {
   type PageMacroName,
   recordPageMacroSite,
 } from "../language/page-macro-sites.js";
+import { printExpr } from "../language/print/print-expr.js";
 import { inFrontendDecl } from "../language/ui-value-object.js";
 import { nearestName } from "../util/edit-distance.js";
 import type { OriginToken } from "./api/define.js";
 import { _setContainer, _withOrigin } from "./api/factories-internals.js";
-import { cloneExpr } from "./api/index.js";
+import { callExpr, cloneExpr, stringLit } from "./api/index.js";
 import {
   cardEntries,
   columnEntries,
@@ -126,7 +132,9 @@ function expandCall(
       }),
       node: call,
     });
+    // The one error is this one: nothing after it judges the call.
     if (entry && element) replaceEntry(element, entry, []);
+    else replaceNode(call, callExpr("Text", [{ value: stringLit("") }]));
     return [];
   }
   const args = readArgs(macro, call, names, record);
@@ -135,14 +143,27 @@ function expandCall(
     return [];
   }
   const { of, from, declaration } = args;
+  const absent = from !== undefined && mayBeAbsent(from, declaration);
   const all = (): readonly MacroEntry[] => {
     if (macro === "columns") return columnEntries(declaration, columnHost(element));
     const read = () => cloneExpr(from!);
     return macro === "fields"
-      ? fieldEntries(declaration, read)
-      : cardEntries(declaration as Aggregate, read, names.spell);
+      ? fieldEntries(declaration, read, absent)
+      : cardEntries(declaration as Aggregate, read, names.spell, absent);
   };
-  const except = checkedExcept(macro, args, all(), record);
+  const written = all();
+  // Nothing written reads `from:`, so nothing after this would judge the name.
+  if (from && written.length === 0 && !namesSomething(from))
+    record({
+      severity: "error",
+      code: "loom.page-macro-argument",
+      message: diagMessage("loom.page-macro-argument#from-unknown", {
+        macro,
+        name: printExpr(from),
+      }),
+      node: at(from, call),
+    });
+  const except = checkedExcept(macro, args, written, record);
   const write = (): Expression[] =>
     all()
       .filter((e) => !except.has(e.field))
@@ -164,6 +185,70 @@ function expandCall(
     callNode: call,
   };
   return _withOrigin(origin, () => replaceEntry(element, entry, write()));
+}
+
+/** Whether the name `from` starts with is one the page, the component or the ui
+ *  around it declares. */
+function namesSomething(from: Expression): boolean {
+  const head = isPostfixChain(from) ? from.head : from;
+  if (!isNameRef(head) || head.name === "currentUser") return true;
+  const scope =
+    AstUtils.getContainerOfType(from, isComponent) ?? AstUtils.getContainerOfType(from, isPage);
+  if (!scope) return true;
+  const names = (n: AstNode): boolean => {
+    const { param, binding, name } = n as { param?: unknown; binding?: unknown; name?: unknown };
+    return (
+      param === head.name ||
+      binding === head.name ||
+      (name === head.name && !USES_A_NAME.has(n.$type))
+    );
+  };
+  return AstUtils.streamAllContents(scope).some(names);
+}
+
+/** Nodes whose `name` uses a declaration. */
+const USES_A_NAME: ReadonlySet<string> = new Set(["NameRef", "CallArg", "BuilderEntry"]);
+
+/** Put `by` in the place of `node`. */
+function replaceNode(node: AstNode, by: Expression): void {
+  const { $container: at, $containerProperty: key, $containerIndex: index } = node;
+  if (!at || !key) return;
+  const slots = at as unknown as Record<string, unknown>;
+  if (index === undefined) slots[key] = by;
+  else (slots[key] as unknown[])[index] = by;
+  _setContainer(by, at, key, index);
+}
+
+/** Whether the record `from` reads may not be there: an optional part
+ *  (`data.lead` of `contains lead: Phase?`) or an optional parameter of the component,
+ *  where nothing around the call has asked already (`data.lead != null ? … : …`). */
+function mayBeAbsent(from: Expression, declaration: Declaration): boolean {
+  if (!isOptionalRead(from, declaration)) return false;
+  const asked = `${printExpr(from)} != null`;
+  let child: AstNode = from;
+  for (let node = child.$container; node; child = node, node = node.$container) {
+    const cond = isTernaryExpr(node) && node.thenExpr === child ? node.cond : undefined;
+    const arm = isMatchArm(node) && node.value === child ? node.cond : undefined;
+    const test = cond ?? arm;
+    if (test && printExpr(test).split(" and ").includes(asked)) return false;
+  }
+  return true;
+}
+
+function isOptionalRead(from: Expression, declaration: Declaration): boolean {
+  if (isNameRef(from)) {
+    const component = AstUtils.getContainerOfType(from, isComponent);
+    return component?.params.some((p) => p.name === from.name && p.type.optional) === true;
+  }
+  const last = isPostfixChain(from) ? from.suffixes.at(-1) : undefined;
+  const owner = isEntityPart(declaration) ? declaration.$container : undefined;
+  if (!last || !isMemberSuffix(last) || !owner || !isAggregate(owner)) return false;
+  return [owner, ...owner.members.filter(isEntityPart)].some((holder) =>
+    holder.members.some((m) => {
+      if (isContainment(m)) return m.name === last.member && !!m.optional && !m.collection;
+      return isProperty(m) && m.name === last.member && !!m.type.optional && !m.type.array;
+    }),
+  );
 }
 
 /** Replace `entry` of `element` by one entry per value. */
@@ -371,7 +456,12 @@ function declarationNames(byName: ReadonlyMap<string, readonly object[]>): Decla
     const outer = around(d);
     const own = outer.at(-1);
     const spellings = [d.name, `${own}.${d.name}`, [...outer, d.name].join(".")];
-    return spellings.find((s) => resolve(s).length === 1) ?? spellings.at(-1)!;
+    return (
+      spellings.find((s) => {
+        const [first, another] = resolve(s);
+        return first === d && !another;
+      }) ?? spellings.at(-1)!
+    );
   };
   return { resolve, spell };
 }

@@ -6,7 +6,7 @@
 // arguments are the fields and parameters of the request it sends.  Rename and
 // find-references read both here, for a page and for a `test e2e` alike.
 
-import { type AstNode, AstUtils, type CstNode, GrammarUtils } from "langium";
+import { type AstNode, type CstNode, GrammarUtils } from "langium";
 import { type GetReadSource, getHandlerName } from "../../macros/stdlib/scaffold/_get-shared.js";
 import {
   canHandlerName,

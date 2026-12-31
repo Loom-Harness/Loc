@@ -259,7 +259,7 @@ A page body takes three small macros, written as plain calls. Each writes entrie
 ```ddd
 Table {
   Column { "Task", row => Anchor { row.display, to: Tasks.Detail(row.id) } },
-  columns(of: Task, except: [notes]),
+  columns(of: Task, except: [title, notes]),
   rows: rows.items
 }
 Stack { fields(of: Task, from: data) }
@@ -283,15 +283,15 @@ Card {
 
 | Macro | Stands in | Writes |
 |---|---|---|
-| `columns(of:, except:)` | `Table`, `DataGrid` | the columns a list of the record shows: its single values, without the ones the label column shows (`derived display` and what it reads), without `updatedAt` / `createdBy` / `updatedBy` of `timestamped` / `attributed`, and without value objects, lists and derived values. They sort when the table has a `sortKey:` |
+| `columns(of:, except:)` | `Table`, `DataGrid` | a column per single value of the record; an aggregate's value objects, lists and derived values have none. They sort when the table has a `sortKey:` |
 | `fields(of:, from:, except:)` | `Stack` | a line per value of the record: single values, the members of a value object, a `string[]`, derived values |
 | `cards(of:, from:, except:)` | `Stack` | a card per part the record contains and per other list |
 
 - Every field a Detail page shows belongs to exactly one of `fields` and `cards`. An entity part has no `cards`: its columns and lines show all of it.
 - A field the api never sends (`secret`, `internal`) is not shown, and one that becomes so later leaves the page by itself.
 - `of:` names an aggregate, or else an entity part. Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
-- `from:` takes any expression that reads the record, an optional one too (`data.lead`).
-- `columns` has no limit of its own. `has pages(…)` shows six columns and names the others: `columns(of: Order, except: [notes, source])`.
+- `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—".
+- `columns` leaves nothing out by itself. What `has pages(…)` does not show in a list it names there: what the label column shows already, the bookkeeping of `timestamped` / `attributed`, and every column past the sixth. A field you delete is an error in the `except:` that names it.
 
 They expand after every `has` macro, since `pages` writes them. The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
 

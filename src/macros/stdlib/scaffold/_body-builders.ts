@@ -19,6 +19,7 @@ import { type AstNode, AstUtils } from "langium";
 import type {
   Aggregate,
   BoundedContext,
+  BuilderCall,
   CommandHandler,
   Containment,
   DerivedProp,
@@ -59,6 +60,7 @@ import {
 import { PRINCIPAL_TYPE_NAME } from "../../../util/principal.js";
 import { PROVENANCE_VALUE_FIELD } from "../../../util/provenance-carrier.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
+import { _setContainer } from "../../api/factories-internals.js";
 import {
   binaryExpr,
   boolLit,
@@ -1093,11 +1095,14 @@ type SpellPart = (part: EntityPart) => string;
 function shownEntries(
   agg: Aggregate,
   record: () => Expression,
-  spell: SpellPart = (part) => part.name,
+  spell: SpellPart,
+  /** The record itself may be absent: each line and card then says so. */
+  absent: boolean,
 ): ShownEntry[] {
   const slug = routeSegmentFor(agg.name);
   const out: ShownEntry[] = [];
-  const row = (field: string, value: Expression) => out.push({ field, place: "fields", value });
+  const row = (field: string, value: Expression) =>
+    out.push({ field, place: "fields", value: absent ? guardedLine(value, record) : value });
   const card = (field: string, value: Expression) => out.push({ field, place: "cards", value });
   for (const f of userFacingProperties(agg)) {
     const name = String(f.name);
@@ -1106,12 +1111,12 @@ function shownEntries(
     const part = entityPartTarget(f.type);
     if (part) {
       const { array, optional } = f.type;
-      const held = { name, collection: !!array, optional: !!optional };
+      const held = { name, collection: !!array, optional: !!optional || absent };
       card(name, relatedCard(agg.name, held, part, record, slug, spell));
       continue;
     }
     if (f.type.array) {
-      const shown = collectionDetail(agg.name, f, record, slug);
+      const shown = collectionDetail(agg.name, f, record, slug, absent);
       if (shown?.row) row(name, shown.row);
       if (shown?.card) card(name, shown.card);
       continue;
@@ -1181,7 +1186,7 @@ function shownEntries(
   for (const c of agg.members.filter((m): m is Containment => m.$type === "Containment")) {
     const part = c.partType.ref;
     if (!part) continue;
-    const held = { name: c.name, collection: !!c.collection, optional: !!c.optional };
+    const held = { name: c.name, collection: !!c.collection, optional: !!c.optional || absent };
     card(c.name, relatedCard(agg.name, held, part, record, slug, spell));
   }
 
@@ -1199,6 +1204,7 @@ function collectionDetail(
   f: Property,
   record: () => Expression,
   slug: string,
+  absent: boolean,
 ): { row?: Expression; card?: Expression } | undefined {
   const name = String(f.name);
   const items = (): Expression => memberAccess(record(), name);
@@ -1219,7 +1225,7 @@ function collectionDetail(
   const columns: PartColumn[] = vo
     ? valueObjectColumns((row) => row(), humanize(name), vo)
     : [{ label: labelOf(aggName, name), cell: (row) => typedCell(row, kind!) }];
-  const table = present(items, !!f.type.optional, tableOf(columns, items()));
+  const table = present(items, !!f.type.optional || absent, tableOf(columns, items()));
   const heading = callExpr("Heading", [
     { value: labelOf(aggName, name) },
     { name: "level", value: intLit(4) },
@@ -1230,6 +1236,14 @@ function collectionDetail(
       { name: "testid", value: stringLit(`${slug}-detail-${snake(name)}`) },
     ]),
   };
+}
+
+/** The line `row` of a record that may be absent. */
+function guardedLine(row: Expression, record: () => Expression): Expression {
+  const value = (row as BuilderCall).entries.filter((e) => e.name === undefined)[1]!;
+  value.value = present(record, true, value.value);
+  _setContainer(value.value, value, "value");
+  return row;
 }
 
 /** `shown`, or "—" where the optional value `read` names is absent. */
@@ -1690,8 +1704,9 @@ export interface ListLabel {
  *  natural one) and the data columns beside it. */
 export interface ListShape {
   label?: ListLabel;
+  /** Every field with a cell, as `columns(of: …)` writes them. */
   columns: ScaffoldColumn[];
-  /** The columns past the {@link MAX_LIST_COLUMNS} a scaffolded list shows. */
+  /** The ones a scaffolded list names in `except:`. */
   leftOut: readonly string[];
 }
 
@@ -1713,13 +1728,19 @@ export function listShapeForAggregate(agg: Aggregate): ListShape {
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
   const stamped = caps.includes("timestamped") || caps.includes("attributed");
   const shown = new Set<string>(label ? [label.name, ...labelReads(agg, label)] : []);
-  const props = userFacingProperties(agg).filter(
-    (p) =>
-      !shown.has(String(p.name)) &&
-      !(stamped && p.access === "stamped" && AUDIT_LIST_HIDDEN.has(String(p.name))),
+  const props = userFacingProperties(agg);
+  const said = new Set(
+    props
+      .filter(
+        (p) =>
+          shown.has(String(p.name)) ||
+          (stamped && p.access === "stamped" && AUDIT_LIST_HIDDEN.has(String(p.name))),
+      )
+      .map((p) => String(p.name)),
   );
   const columns = columnsFromProperties(props);
-  return { label, columns, leftOut: columns.slice(MAX_LIST_COLUMNS).map((c) => c.name) };
+  const listed = new Set(columns.filter((c) => !said.has(c.name)).slice(0, MAX_LIST_COLUMNS));
+  return { label, columns, leftOut: columns.filter((c) => !listed.has(c)).map((c) => c.name) };
 }
 
 function isPlainRequiredString(type: TypeRef): boolean {
@@ -1907,9 +1928,9 @@ export function listReadGateForAggregate(agg: Aggregate): Expression | undefined
   return undefined;
 }
 
-/** What `columns(of: …)` writes: one `Column` per field a list of `of` shows.  An
- *  aggregate's are those of its scaffolded list beside the label column; a part's are
- *  all of its own.  `sorts`: the table holds a sort, which every column that can be
+/** What `columns(of: …)` writes: one `Column` per field of `of` that has a cell.  It
+ *  leaves none out by itself: a scaffolded list names what it does not show in
+ *  `except:` (`listShapeForAggregate`).  `sorts`: the table holds a sort, which every column that can be
  *  sorted joins; where the server sorts (`serverPaged`) those are its whitelist. */
 export function columnEntries(
   of: Aggregate | EntityPart,
@@ -1932,14 +1953,21 @@ export function columnEntries(
   }));
 }
 
-/** What `fields(of: …, from: …)` writes: a `KeyValueRow` per value of the record. */
+/** What `fields(of: …, from: …)` writes: a `KeyValueRow` per value of the record,
+ *  "—" in each where the record may be `absent` and is. */
 export function fieldEntries(
   of: Aggregate | EntityPart,
   record: () => Expression,
+  absent: boolean,
 ): readonly MacroEntry[] {
-  return isEntityPart(of)
-    ? partColumns(of).map((col) => ({ field: col.field!, value: lineOf(col, record) }))
-    : shownEntries(of, record).filter((e) => e.place === "fields");
+  if (!isEntityPart(of))
+    return shownEntries(of, record, (part) => part.name, absent).filter(
+      (e) => e.place === "fields",
+    );
+  return partColumns(of).map((col) => {
+    const line = lineOf(col, record);
+    return { field: col.field!, value: absent ? guardedLine(line, record) : line };
+  });
 }
 
 /** What `cards(of: …, from: …)` writes: a `Card` per part and per list that is no
@@ -1948,8 +1976,9 @@ export function cardEntries(
   of: Aggregate,
   record: () => Expression,
   spell: SpellPart,
+  absent: boolean,
 ): readonly MacroEntry[] {
-  return shownEntries(of, record, spell).filter((e) => e.place === "cards");
+  return shownEntries(of, record, spell, absent).filter((e) => e.place === "cards");
 }
 
 /** What `of` has under `name`: nothing, a member no response carries, or one a page
