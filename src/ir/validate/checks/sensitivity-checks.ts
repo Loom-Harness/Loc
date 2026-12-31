@@ -15,17 +15,20 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { contextsOf } from "../../plan/mask-stores.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
 import {
   type SensitivePath,
   sensitivePathName,
   sensitivePaths,
 } from "../../plan/sensitive-paths.js";
+import { sensitiveValues } from "../../plan/sensitive-values.js";
 import { type ServedRow, servedRows } from "../../plan/served-rows.js";
 import type {
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
   FieldIR,
+  SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import { fieldMask } from "../../util/mask-of.js";
@@ -53,6 +56,43 @@ export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiag
         if (p.readers.some((f) => isNeverRead(f) || fieldMask(f) !== undefined)) continue;
         diags.push(servedInClear(row, p, at));
       }
+    }
+  }
+}
+
+/** Refuse each served value computed from a tagged field that is protected by
+ *  not being served (`src/ir/plan/sensitive-values.ts`). */
+export function validateSensitiveValues(
+  ctx: EnrichedBoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  for (const { unit, via, exit, target } of sensitiveValues(ctx, contextsOf(sys, ctx)).found) {
+    const source = `${ctx.name}/${exit === "column" ? "projection/" : ""}${unit}`;
+    const refuse = (message: string): void => {
+      diags.push({
+        severity: "error",
+        code: "loom.sensitive-served-unmasked",
+        message,
+        source,
+      });
+    };
+    switch (exit) {
+      case "derived":
+        refuse(diagMessage("loom.sensitive-served-unmasked#derived", { unit, via }));
+        break;
+      case "result":
+        refuse(diagMessage("loom.sensitive-served-unmasked#answered", { unit, via }));
+        break;
+      case "echoed":
+        refuse(diagMessage("loom.sensitive-served-unmasked#echoed", { unit, via }));
+        break;
+      case "column":
+        refuse(diagMessage("loom.sensitive-served-unmasked#column", { unit, via }));
+        break;
+      case "written":
+        refuse(diagMessage("loom.sensitive-served-unmasked#written", { unit, via, target }));
+        break;
     }
   }
 }

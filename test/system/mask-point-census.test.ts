@@ -84,6 +84,7 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/ir/plan/promises.ts": "declaration",
   "src/ir/plan/repo-polymorphic.ts": "declaration",
   "src/ir/plan/projection-mask-reads.ts": "flow",
+  "src/ir/plan/sensitive-values.ts": "flow",
   "src/ir/plan/served-rows.ts": "flow",
   "src/ir/util/audit-history.ts": "carries",
   "src/ir/util/bodies.ts": "carries",

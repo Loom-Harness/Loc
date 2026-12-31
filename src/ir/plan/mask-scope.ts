@@ -60,7 +60,7 @@ export interface MaskScope extends BodyScope {
 
 /** What hides a field: the label a value read from it carries, absent when any
  *  reader of its row may read it. */
-type Hides = (f: FieldIR) => ExprIR | undefined;
+export type Hides = (f: FieldIR) => ExprIR | undefined;
 
 /** What hides a declared field, whichever record declares it. */
 const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : fieldMask(f));

@@ -142,6 +142,7 @@ import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
   validateSensitiveCommandResults,
   validateSensitiveServed,
+  validateSensitiveValues,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
 import { validateServicePrincipalGates } from "./checks/service-principal-gate-checks.js";
@@ -711,6 +712,7 @@ function validateLoomModelIn(
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateMaskSinks(c, systemOfContext.get(c), diags);
+    validateSensitiveValues(c, systemOfContext.get(c), diags);
     validateMaskedRefusals(c, systemOfContext.get(c), diags);
     validateMaskedRowPredicates(c, systemOfContext.get(c), diags);
     validateSecretFilters(c, systemOfContext.get(c), diags);
