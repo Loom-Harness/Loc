@@ -496,7 +496,7 @@ export const messages = {
   }) =>
     `\`${p.primitive} { ${p.name}.${p.operation} }\` needs a record, and '${p.name}: ${p.type}?' may ` +
     `hold none. Put it in a component that takes the record (\`component C(${p.name}: ${p.type})\`) and ` +
-    `ask for null where that one is used: \`x != null ? C { ${p.name}: x } : …\`.`,
+    `ask for null where that one is used: \`x != null ? … : …\`, with \`C { ${p.name}: x }\` for the record.`,
   "loom.op-form-needs-route-id": (p: {
     name: unknown;
     route: unknown;
