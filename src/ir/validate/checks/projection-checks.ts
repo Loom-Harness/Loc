@@ -23,6 +23,7 @@ import { nearestName } from "../../../util/edit-distance.js";
 import { foldSplitProblems } from "../../plan/fold-parts.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
+import { serviceOpReadRepos } from "../../plan/service-read-repos.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -51,6 +52,7 @@ import {
   isSummable,
   sameGroupKey,
 } from "../../util/projection-aggregate.js";
+import { sourceMemberChain } from "../../util/projection-column.js";
 import { isQueryStringType } from "../../util/query-string-type.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
@@ -412,9 +414,10 @@ function validateProjectionSource(
  *  query-time / `join` projection is parsed, lowered, and validated here; every
  *  backend emits it (ported PR-C onward).
  *
- *   - `loom.projection-query-and-fold-invalid` — a `from` source AND
- *     `on(e)` folds together (a seed-then-update read model) is a RESERVED
- *     combo (proposal § "Exotic combos are deferred behind gates").
+ *   - `loom.projection-query-and-fold-invalid` — a query clause (`from`,
+ *     `where`, `join`, `group by`, `select`) AND `on(e)` folds together.  A fold
+ *     stores its row and no backend computes a clause over a stored one; a
+ *     `requires` gate is no such clause.
  *   (The per-backend "not yet emitted" gate that once sat beside these was
  *   deleted when every backend ported the query-time projection emitter.)
  */
@@ -425,17 +428,25 @@ function validateQueryComprehension(
 ): void {
   const q = proj.query;
   if (!q) return;
-  if (q.source && proj.handlers.length > 0) {
+  const clauses = [
+    ...(q.source ? [`from ${q.source}`] : []),
+    ...(q.filter ? ["where"] : []),
+    ...(q.joins.length > 0 ? ["join"] : []),
+    ...(q.groupBy?.length ? ["group by"] : []),
+    ...(q.selects?.length ? ["select"] : []),
+  ];
+  if (clauses.length > 0 && proj.handlers.length > 0) {
     diags.push({
       severity: "error",
       code: "loom.projection-query-and-fold-invalid",
       message: diagMessage("loom.projection-query-and-fold-invalid", {
         name: proj.name,
-        source: q.source,
+        clauses: clauses.map((c) => `'${c}'`).join(", "),
       }),
       source: `${ctx.name}/${proj.name}`,
       origin: proj.origin,
     });
+    return;
   }
   // The `where` is a SELECTION position, exactly like a `find … where` and a
   // `retrieval` `where` — so it carries the SAME queryable-subset contract, and
@@ -582,21 +593,14 @@ function validateQueryComprehension(
       // name (`sum(total)`) has no rendering at all and would CRASH codegen
       // with an internal error.  Gate it honestly.
       const arg = aggregateArg(s.aggregate);
-      // The test is `member`, NOT `member on this` — deliberately, and the
-      // difference is not cosmetic.  Every backend's `aggregateColumn` renders
-      // the arg by reading `.member` alone (`${sourceTable}.${arg.member}`),
-      // so `member` is exactly the set they can emit; requiring a `this`
-      // receiver on top of that rejected a shape they render perfectly well.
-      // It regressed `dashboard`: a MACRO-built `sum(o.total)` does not
-      // lower to the same `this`-rooted member a PARSED one does, so every
-      // `has dashboard` context stopped generating — the macro's own
-      // output failed the gate meant to protect it.
-      //
-      // What this still catches is the crash class it was written for: a
-      // computed arg (`sum(o.total + o.tax)` — a `binary`) and a bare
-      // unqualified name (`sum(total)` — a `ref`), both of which threw an
-      // internal error from a model that validated clean.
-      if (arg && arg.kind !== "member") {
+      // The emitters read the argument with `sourceMemberChain`, so this asks the
+      // same question: a chain broken by parentheses (`(o).total`) is a computed
+      // expression too.  A joined row's member is refused by
+      // `loom.projection-groupby-join-invalid`, which says why.
+      if (
+        arg &&
+        (arg.kind !== "member" || (q.joins.length === 0 && sourceMemberChain(arg) === null))
+      ) {
         diags.push({
           severity: "error",
           code: "loom.projection-aggregate-arg-not-columnar",
@@ -659,6 +663,23 @@ function validateQueryComprehension(
           origin: proj.origin,
         });
       }
+      continue;
+    }
+    // A row is built from what the query read, by a function that is handed no
+    // repository, so a service that reads one has no place in it.
+    const reading = readingServiceCall(s.expr, ctx);
+    if (reading) {
+      diags.push({
+        severity: "error",
+        code: "loom.projection-select-reads",
+        message: diagMessage("loom.projection-select-reads", {
+          name: proj.name,
+          field: s.field,
+          call: `${reading.service}.${reading.op}`,
+        }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
       continue;
     }
     // A select-only row takes each field's type from its expression, and
@@ -755,6 +776,21 @@ function validateQueryComprehension(
       origin: proj.origin,
     });
   }
+}
+
+/** The first call in `e` to a domain service operation that reads a repository,
+ *  itself or through another service. */
+function readingServiceCall(
+  e: ExprIR,
+  ctx: BoundedContextIR,
+): { service: string; op: string } | undefined {
+  let found: { service: string; op: string } | undefined;
+  walkExprDeep(e, (n) => {
+    if (found || n.kind !== "call" || n.callKind !== "domain-service" || !n.serviceRef) return;
+    const { service, op } = n.serviceRef;
+    if (serviceOpReadRepos(ctx, service, op).length > 0) found = { service, op };
+  });
+  return found;
 }
 
 /** A required row field cannot hold an aggregate that may have no value: SQL
@@ -864,7 +900,7 @@ function checkAggregateDeclaredType(
  *
  *   - `loom.projection-groupby-source-invalid` — grouping needs a plain
  *     AGGREGATE `from` source (the table the SQL groups over); no source,
- *     a workflow / projection source, or event folds are all rejected.
+ *     or a workflow / projection source, is rejected.
  *   - `loom.projection-groupby-keyed-invalid` — a grouped projection's
  *     rows are the groups, not id-keyed entities; `key:` doesn't apply.
  *   - `loom.projection-groupby-join-invalid` — a `join` is an app-level
@@ -883,6 +919,11 @@ function validateGroupBy(ctx: BoundedContextIR, proj: ProjectionIR, diags: LoomD
   if (!q?.groupBy || q.groupBy.length === 0) return;
   const at = `${ctx.name}/${proj.name}`;
 
+  if (proj.handlers.length > 0) {
+    // A clause beside folds is `loom.projection-query-and-fold-invalid`;
+    // nothing more to say here.
+    return;
+  }
   if (!q.source || q.sourceKind === "workflow" || q.sourceKind === "projection") {
     const why = q.source
       ? `its 'from ${q.source}' source is a ${q.sourceKind}`
@@ -894,11 +935,6 @@ function validateGroupBy(ctx: BoundedContextIR, proj: ProjectionIR, diags: LoomD
       source: at,
       origin: proj.origin,
     });
-    return;
-  }
-  if (proj.handlers.length > 0) {
-    // `from` + folds is already `loom.projection-query-and-fold-invalid`;
-    // nothing more to say here.
     return;
   }
   if (proj.correlationField !== undefined) {

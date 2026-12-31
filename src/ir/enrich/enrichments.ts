@@ -1002,7 +1002,14 @@ export function enrichContext(
     return [...inheritedUniqueKeysFor(base, seen), ...(base.uniqueKeys ?? [])];
   };
   // Filters and capability tags inherit the same way (`inheritBaseCapabilities`).
-  const withInheritance = inheritBaseCapabilities(ctx.aggregates).map((a) => {
+  const services = ctx.domainServices ?? [];
+  const withOuterNames = (a: AggregateIR): AggregateIR => {
+    const ancestors = ancestorsOf(a).map((b) => b.name);
+    if (ancestors.length + services.length === 0) return a;
+    const parts = a.parts.map((p) => ({ ...p, outer: { ancestors: [], services } }));
+    return { ...a, parts, outer: { ancestors, services } };
+  };
+  const withInheritance = inheritBaseCapabilities(ctx.aggregates.map(withOuterNames)).map((a) => {
     if (!a.extendsAggregate) return a;
     const merged = mergedFieldsFor(a, new Set<string>());
     const fieldsChanged = merged !== a.fields;

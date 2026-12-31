@@ -178,11 +178,12 @@ describe("unfold into a single-line body", () => {
     // A capability's mixin fields are one-liners — no blank line wanted.
     const src = `system Demo {
   context Sales {
-    aggregate Order is tenantOwned, optimisticallyConcurrent { subject: string }
+    aggregate Order is flagged, optimisticallyConcurrent { subject: string }
   }
 }
+capability flagged { flag: bool = false }
 `;
-    const text = (await allUnfolds(src, "tenantOwned")).get("Unfold capability 'tenantOwned'")!;
+    const text = (await allUnfolds(src, "flagged")).get("Unfold capability 'flagged'")!;
     expect(text).toMatch(
       /aggregate Order is optimisticallyConcurrent \{\n {6}subject: string\n {6}\w/,
     );

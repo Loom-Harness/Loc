@@ -651,7 +651,11 @@ function singleAggregateOfQuery(ofArg: ExprIR, ctx: WalkContext): string | undef
 }
 
 /** The record a single api read holds, whatever route serves it. */
-function heldRecord(ofArg: ExprIR, access: string, ctx: WalkContext): HeldRecord | undefined {
+export function heldRecord(
+  ofArg: ExprIR,
+  access: string,
+  ctx: WalkContext,
+): HeldRecord | undefined {
   if (ofArg.kind !== "call" || ofArg.callKind !== "page-api-op") return undefined;
   const op = ofArg.pageApiOp;
   const answer =

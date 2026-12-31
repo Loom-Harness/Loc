@@ -68,7 +68,12 @@ import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
-import { operationBaseName } from "./_operation-names.js";
+import {
+  operationBaseName,
+  recordSubject,
+  writesHandlers,
+  writtenNames,
+} from "./_operation-names.js";
 /** The id parameter name a generated handler takes, and the path parameter
  * its route binds: `id`, the spelling the derived surface serves, so a
  * scaffolded route and a frozen backend's derived route declare the same
@@ -226,6 +231,71 @@ function authoredMembers(ctx: BoundedContext): Map<string, ContextMember> {
   return out;
 }
 
+/** Whether `ctx` has the scaffold's handler `name`: `has handlers` writes it, or it
+ *  stands in the source, which is where `unfold` puts it.  Who wrote it changes
+ *  nothing the routes and the pages do. */
+export function hasScaffoldHandler(ctx: BoundedContext, name: string): boolean {
+  return (
+    writesHandlers(ctx) ||
+    (ctx.members ?? []).some((m) => (isCommandHandler(m) || isQueryHandler(m)) && m.name === name)
+  );
+}
+
+/** One of the scaffold's routes that a context without `has handlers` cannot take, as
+ *  the route's record. */
+export interface HandlerMismatch {
+  readonly record: string;
+  readonly message: string;
+}
+
+/** Where the handlers `ctx` has in its source do not answer for the scaffold's routes: a
+ *  record of the route's name that addresses another aggregate, and two handlers that
+ *  could both be the operation's. */
+export function handlerMismatches(ctx: BoundedContext): HandlerMismatch[] {
+  if (writesHandlers(ctx)) return [];
+  const targets = handlerTargets(ctx).filter(targetCarriesId);
+  const addressed = [
+    ...targets.map((t) => ({ record: targetRecordName(t), agg: t.agg })),
+    ...permissionQueryTargets(ctx).map(({ agg, op }) => ({
+      record: canRecordName(operationBaseName(op.name, agg)),
+      agg,
+    })),
+    ...historyReadTargets(ctx).map(({ agg }) => ({
+      record: queryRecordName(historyHandlerName(agg.name)),
+      agg,
+    })),
+    ...eventStreamReadTargets(ctx).map(({ agg }) => ({
+      record: queryRecordName(eventStreamHandlerName(agg.name)),
+      agg,
+    })),
+  ];
+  const out: HandlerMismatch[] = addressed.flatMap(({ record, agg }) => {
+    const subject = recordSubject(ctx, record);
+    if (subject === undefined || subject === agg.name) return [];
+    const message = diagMessage("loom.route-handler-mismatch", {
+      context: ctx.name,
+      record,
+      aggregate: agg.name,
+      subject,
+    });
+    return [{ record, message }];
+  });
+  for (const t of targets) {
+    if (t.kind !== "operation") continue;
+    const names = writtenNames(t.op.name, t.agg);
+    if (names.length < 2) continue;
+    const message = diagMessage("loom.route-handler-mismatch#ambiguous", {
+      context: ctx.name,
+      operation: t.op.name,
+      aggregate: t.agg.name,
+      names: names.map((n) => `'${n}'`).join(" and "),
+      route: `route ${targetMethod(t)} "${targetPath(t)}" send ${ctx.name}.${names[0]}`,
+    });
+    out.push({ record: targetRecordName(t), message });
+  }
+  return out;
+}
+
 /** What kind of declaration a member is, as the author writes it: `command`,
  *  `queryHandler`, `aggregate`, … */
 function declarationKind(m: ContextMember): string {
@@ -255,8 +325,11 @@ function describeTarget(t: HandlerTarget | RequestTarget): string {
  *  request record per target, a `<Agg>Response` per aggregate, the list read
  *  and the permission queries — that an authored declaration already holds.
  *  An authored name never gives way silently: the macro refuses it, so the
- *  author renames one of the two declarations. */
+ *  author renames one of the two declarations.  A context without `has handlers`
+ *  gets nothing generated, so nothing there is contested: a handler of the
+ *  scaffold's name is the one its route reaches. */
 export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict[] {
+  if (!writesHandlers(ctx)) return [];
   const authored = authoredMembers(ctx);
   const out: ScaffoldNameConflict[] = [];
   const seen = new Set<string>();
@@ -644,6 +717,14 @@ export function isErrorVariant(v: TypeRef | TypeAtom, errors: ReadonlySet<string
 export function routeSlotOf(method: string, path: string): string {
   return `${method.toLowerCase()} ${path.replace(/\{\w+\}/g, "{}")}`;
 }
+
+/** The slot the create of `agg` is served at. */
+export const createSlotOf = (agg: Aggregate): string =>
+  routeSlotOf("POST", collectionPath(agg.name));
+
+/** The slot the destroy of `agg` is served at. */
+export const destroySlotOf = (agg: Aggregate): string =>
+  routeSlotOf("DELETE", `${collectionPath(agg.name)}/{${ID_PARAM}}`);
 
 /** The operations, create and destroy of `agg` whose route the author of `api` gave to
  *  a record of their own (D-EXPLICIT-ROUTE-WINS).  The api serves no operation of the

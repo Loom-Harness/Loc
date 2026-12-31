@@ -23,6 +23,7 @@ import {
   isDestroy,
   isIdType,
   isOperation,
+  isPayloadDecl,
   isProperty,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
@@ -55,6 +56,11 @@ function basesOf(agg: Aggregate): Aggregate[] {
   return bases;
 }
 
+function inRequestRecord(node: IdType): boolean {
+  const record = AstUtils.getContainerOfType(node, isPayloadDecl);
+  return record?.kind === "query" || record?.kind === "command";
+}
+
 /** The layout `agg` is stored by: its own, else its root's, else the default.  A layout
  *  written on the root reaches every base and concrete below it (`effectiveLayout`,
  *  `src/ir/util/inheritance.ts`). */
@@ -81,7 +87,9 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
   const idTypes: IdType[] = [];
   for (const node of modelContents(model)) {
     if (isAggregate(node)) aggregates.push(node);
-    else if (isIdType(node)) idTypes.push(node);
+    // A request names the row it means and stores nothing: `query GetCrewById { id: Crew id }`
+    // reads through the base.
+    else if (isIdType(node) && !inRequestRecord(node)) idTypes.push(node);
   }
 
   for (const agg of aggregates) {

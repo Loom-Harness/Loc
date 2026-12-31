@@ -896,7 +896,7 @@ The `tags.contains(t)` filter, run as `Product.all(ProductsTaggedWith(t))` (see 
 ```ts
 // Drizzle: a subquery over the product_tags join table
 async taggedWith(t: Ids.TagId): Promise<Product[]> {
-  const productRows = await this.db.select().from(schema.products).where(inArray(schema.products.id, this.db.select({ id: schema.productTags.productId }).from(schema.productTags).where(eq(schema.productTags.tagId, t))));
+  const productRows = await conn.select().from(schema.products).where(inArray(schema.products.id, conn.select({ id: schema.productTags.productId }).from(schema.productTags).where(eq(schema.productTags.tagId, t))));
   // …hydrate associations, return
 }
 ```

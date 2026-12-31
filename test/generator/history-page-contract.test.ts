@@ -35,7 +35,7 @@ describe("the contract of a paged history", () => {
       return { name, item: nameOf(doc.components.schemas[name].properties.items.items as Ref) };
     };
     expect(page("/api/audit_entries/c")).toEqual({
-      name: "AuditEntryPaged",
+      name: "AuditEntryResponsePaged",
       item: "AuditEntryResponse",
     });
     expect(page("/api/orders/{id}/history")).toEqual({

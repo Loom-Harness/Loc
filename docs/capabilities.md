@@ -429,8 +429,8 @@ Read surfaces (responses, views, detail/list pages) keep the field —
   `db/audit-stamp.ts`, which holds one `stampInsert<Agg>` / `stampUpdate<Agg>`
   pair per stamping aggregate; the repository `save()` wraps its insert row
   and update set in its own aggregate's pair.  A `now()` value renders to
-  `new Date()`; a bare `currentUser` value resolves to the ambient
-  `ctx.actorId`; a value reading the aggregate renders against the domain
+  `new Date()`; a bare `currentUser` value resolves to `by.actorId`,
+  the caller of the `work` that saves; a value reading the aggregate renders against the domain
   instance the save site passes (`aggregate.slaHours()`).
   The save copies the columns it stamped back onto the instance, so a handler
   or audit snapshot reading it sees what the row holds.  A principal-valued
@@ -636,7 +636,11 @@ The two mechanisms split by what they add:
 | Adds | fields, plus `filter` (read path) and `stamp` (save path) contributions | declarations and behaviour: operations, aggregates, events, policies, workflows, pages |
 | Applied with | `is Cap` on an aggregate (or context) | `has Macro(...)` on its target (aggregate, context, ui, api) |
 | Defined in | `capability Name { … }` (`.ddd`), or the prelude | TypeScript via `defineMacro` ([`macro-api.md`](macro-api.md)), or the stdlib |
-| `unfold` shows | the mixed-in fields, filter and stamps | the generated source |
+| `unfold` shows | the mixed-in fields, filter and stamps, except for a capability Loom knows by name | the generated source |
+
+Loom asks for some capabilities by name (`tenantOwned`, `softDeletable`,
+`optimisticallyConcurrent`, `timestamped`, `attributed`, `shareable`). Their members
+written out would mean less, so `unfold` refuses them and says what the name tells.
 
 A `capability` subsumes the field/filter/stamp macros: `timestamped`, `attributed`,
 `softDeletable`, `tenantOwned`, `tenantRegistry` and `optimisticallyConcurrent` are built-in

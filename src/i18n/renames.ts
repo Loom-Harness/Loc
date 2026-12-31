@@ -62,7 +62,8 @@ interface Parsed {
   ctx: string;
   type: string;
   facet: string;
-  /** The aggregate action of a precondition's key (`Order.confirm.rule.x`). */
+  /** The aggregate action of a precondition's or a parameter's key
+   *  (`Order.confirm.rule.x`, `Order.addLine.field.qty`). */
   action?: string;
   /** Everything after `<ctx>.<type>.` (`field.qty`, `name.one`). */
   rest: string;
@@ -72,11 +73,11 @@ interface Parsed {
 
 function parse(key: string): Parsed | undefined {
   if (!isModelTextKey(key)) return undefined;
-  const { action, member } = modelTextRefOfKey(key);
+  const { action, member, facet: of } = modelTextRefOfKey(key);
   const parts = key.split(".");
   if (action !== undefined) {
     const [ctx, type] = parts as [string, string];
-    return { ctx, type, action, facet: "rule", rest: parts.slice(2).join("."), member };
+    return { ctx, type, action, facet: of, rest: parts.slice(2).join("."), member };
   }
   const facet = parts[2] === "name" ? `name.${parts[3]}` : parts[2]!;
   return {

@@ -219,15 +219,16 @@ describe("readPorts", () => {
     expect(port!.admits[0]!.gate).toBeDefined();
     const [rows] = port!.rows;
     expect(rows!.gate).toEqual(port!.admits[0]!.gate);
-    // Only the member the join reads; the unread `email` brings no mask along.
+    // Only the member the join reads.
     expect(rows!.members).toEqual([{ name: "name", call: false }]);
-    expect(rows!.masks).toEqual([]);
+    expect(rows!.whole).toBe(false);
   });
 
   it("reads the joined members off the selects and later joins", async () => {
     const { contexts } = await load();
     const p = ctx(contexts, "Orders").projections.find((x) => x.name === "OrdersWithName")!;
-    expect(joinedMembers(p, "c")).toEqual([{ name: "name", call: false }]);
-    expect(joinedMembers(p, "nobody")).toEqual([]);
+    const read = (alias: string) => joinedMembers(p, alias);
+    expect(read("c")).toEqual({ members: [{ name: "name", call: false }], whole: false });
+    expect(read("nobody")).toEqual({ members: [], whole: false });
   });
 });

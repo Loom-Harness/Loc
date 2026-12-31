@@ -13,39 +13,56 @@ export const FORM_OPERAND_KIND: Readonly<Record<string, "create" | "destroy">> =
   DestroyForm: "destroy",
 };
 
+type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
+
 /** What a form's operand names: the aggregate of a create or destroy, the
- *  workflow a start route runs; undefined when the operation is not the form's. */
-export function formTarget(
-  form: string,
-  op: Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>["pageApiOp"],
-): string | undefined {
+ *  workflow a start route runs; undefined when the operation is not the form's.
+ *  A command of the author's at the create's or the destroy's route is that
+ *  aggregate's, whatever its handler does. */
+export function formTarget(form: string, op: PageApiCallExpr["pageApiOp"]): string | undefined {
   if (form === "WorkflowForm") return op.startsWorkflow;
+  if (form === "CreateForm" && op.creates) return op.creates;
+  if (form === "DestroyForm" && op.destroys) return op.destroys;
   return op.kind === FORM_OPERAND_KIND[form] ? op.aggregate : undefined;
 }
 
-/** The api call an `OperationForm` names as its operand, given values and all. */
-export function formOperandOf(
-  form: ExprIR,
-): Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }> | undefined {
-  return form.kind === "call" && form.name === "OperationForm" ? apiOperandOf(form) : undefined;
+/** The api call a form names as its operand and sends through the routes module:
+ *  an `OperationForm`'s write, or the author's command in a `CreateForm` or a
+ *  `DestroyForm`. */
+export function formOperandOf(form: ExprIR): PageApiCallExpr | undefined {
+  if (form.kind !== "call") return undefined;
+  if (form.name === "OperationForm") return apiOperandOf(form);
+  return FORM_OPERAND_KIND[form.name] ? authoredOperandOf(form) : undefined;
 }
 
-function apiOperandOf(
+/** The author's command a `CreateForm` or a `DestroyForm` sends. */
+export function authoredOperandOf(
   form: Extract<ExprIR, { kind: "call" }>,
-): Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }> | undefined {
+): PageApiCallExpr | undefined {
+  const operand = apiOperandOf(form);
+  return operand?.pageApiOp.kind === "route" && formTarget(form.name, operand.pageApiOp)
+    ? operand
+    : undefined;
+}
+
+function apiOperandOf(form: Extract<ExprIR, { kind: "call" }>): PageApiCallExpr | undefined {
   const operand = form.args.find((_, i) => !form.argNames?.[i]);
   return operand?.kind === "call" && operand.callKind === "page-api-op" ? operand : undefined;
 }
 
-/** Mark the api operand of every `OperationForm` and `DestroyForm` as named, not
- *  sent: the form sends it, with the values the call gives (`OperationForm {
- *  SalesApi.shipOrder(id: id) }`) and the ones it asks for. */
+/** Mark the api operand of a form as named, not sent: the form sends it, with
+ *  the values the call gives (`OperationForm { SalesApi.shipOrder(id: id) }`) and
+ *  the ones it asks for.  A `CreateForm` asks for everything, so a call that gives
+ *  it a value stays a call, which is refused. */
 function nameFormOperands(e: ExprIR): void {
-  if (e.kind !== "call" || (e.name !== "OperationForm" && e.name !== "DestroyForm")) return;
+  if (e.kind !== "call") return;
   const operand = apiOperandOf(e);
-  if (operand && (e.name === "OperationForm" || operand.pageApiOp.kind === "destroy")) {
-    operand.pageApiOp.bare = true;
-  }
+  if (!operand) return;
+  const named =
+    e.name === "OperationForm" ||
+    (e.name === "DestroyForm" && formTarget(e.name, operand.pageApiOp) !== undefined) ||
+    (e.name === "CreateForm" && !!operand.pageApiOp.creates && operand.args.length === 0);
+  if (named) operand.pageApiOp.bare = true;
 }
 
 /** Add `of: <Agg>` (or `runs: <Workflow>`) to every form in `body` whose operand

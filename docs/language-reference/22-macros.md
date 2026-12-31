@@ -199,7 +199,7 @@ The capability's `isDeleted` / `deletedAt` fields and its `not this.isDeleted` r
 == node
 ```ts
 // <context>/order.repository.ts — every read carries the capability filter
-const orderRows = await this.db.select().from(schema.orders)
+const orderRows = await conn.select().from(schema.orders)
   .where(not(eq(schema.orders.isDeleted, true)))
   .orderBy(orderBy).limit(pageSize).offset(offset);
 ```
@@ -246,7 +246,7 @@ ui WebApp has pages(of: [SalesApi]), home { }
 const orders = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
 ```
 
-An api with explicit routes gives only the workflow pages it lists. `home` reads the pages the ui has, so it stays the same when `pages` is unfolded. `has scaffold(…)` is `loom.removed-scaffold`, and its quick fix writes the new line. A frozen ui renders no api call and refuses both macros (`loom.target-frozen-unsupported`).
+An api with explicit routes gives only the workflow pages it lists. A command you route to one record (`route POST "/orders/{id}/add_line" send Orders.AddOrderLine`, with `id: Order id` in the command) gets its form on that record's Detail page; the New page sends the one at the create's route, and the delete's place takes the one at the destroy's ([scaffold-macros.md](../scaffold-macros.md) lists the commands that get no form). An aggregate whose create route only a header or a raw body can feed has no New page, and `loom.pages-no-new-page` warns. `home` reads the pages the ui has, so it stays the same when `pages` is unfolded. `has scaffold(…)` is `loom.removed-scaffold`, and its quick fix writes the new line. A frozen ui renders no api call and refuses both macros (`loom.target-frozen-unsupported`).
 
 The WorkflowsIndex page appears only when the ui has a page that starts a workflow, and Home gets a `Stat` tile per total of each aggregate whose context also carries `dashboard`. An `abstract aggregate` base gets no pages (it owns no table or routes; its concrete subtypes do), and a workflow only an event starts gets no form.
 
@@ -592,7 +592,9 @@ aggregate Product is optimisticallyConcurrent {
 }
 ```
 
-> **Two limits.** Unfold resolves the host kind from the AST node and only handles `aggregate` / `ui` / `context` — the two `api`-target macros (`routes`, `pagedRoute`) offer no code action. And because unfold re-runs `expand` against the **already-expanded** document, a macro that skips work it sees present (`dashboard`'s "this projection already exists" guard) ejects nothing; read its source-equivalent from [`../scaffold-macros.md`](../scaffold-macros.md) instead.
+> **It changes no meaning.** The unfolded source parses, validates and generates the same tree; only the order inside a file can differ, because unfold writes at the end of the body. `routes(of: …)` and the scaffolded pages reach a handler by its name, whoever wrote it. Unfold runs the macro on the project as it was when the macro first ran, so nothing written later changes the result. `attributed` writes the `user { id }` type for `createdBy`. `test/macro/unfold-same-meaning-*.test.ts` holds this for every macro.
+>
+> **Limits.** The `api` macros (`routes`, `pagedRoute`, `getRoute`, `disclosuresRoute`) offer no unfold, and neither does `multitenancy(<Registry>)`, whose registry `is tenantOwned` cannot name. A capability Loom knows by name does not unfold either ([Capabilities](../capabilities.md#relationship-to-macros)). Under `enforcement: denyByDefault` a handler in the source states its own `requires`, so an unfolded `handlers` asks for one on each (`loom.default-deny-ungated`).
 
 ## Cross-references
 

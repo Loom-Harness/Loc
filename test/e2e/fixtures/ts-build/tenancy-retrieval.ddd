@@ -4,10 +4,9 @@
 // `<name>Criterion` predicate fn.  That fn is module-scoped — it has no
 // `currentUser` parameter — so before the fix it emitted an unbound
 // `currentUser` reference and the generated repository failed `tsc`.  Now the
-// fn resolves the principal through the ambient `requireCurrentUser()` accessor
-// (the same one the capability-`filter` query-face uses), so the backend has
-// one principal source and the repository type-checks.  This cell compiles the
-// emitted repository + the requireCurrentUser import under `tsc --noEmit`.
+// fn takes the caller as its last parameter, and the read hands it the
+// repository's own.  This cell compiles the
+// emitted repository under `tsc --noEmit`.
 system Tenancy {
   user { id: guid  tenantId: string }
   auth { provider: keycloak  enforcement: opt }

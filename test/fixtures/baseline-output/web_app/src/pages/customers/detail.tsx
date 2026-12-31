@@ -123,7 +123,7 @@ export default function CustomerDetail() {
   const navigate = useNavigate();
   const customer = useCustomerById(id);
   const deleteCustomer = useDeleteCustomer();
-  const update = useUpdateCustomer();
+  const updateWrite = useUpdateCustomer();
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="customers-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
@@ -159,7 +159,7 @@ export default function CustomerDetail() {
               </div></CardContent>
             </Card>
             <div className="flex flex-row items-center gap-2">
-              <UpdateCustomerDialog mutation={ update } id={ id ?? "" } record={ customer.data! } />
+              <UpdateCustomerDialog mutation={ updateWrite } id={ id ?? "" } record={ customer.data! } />
     
             </div>
             <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) deleteCustomer.click({ id: id ?? "" }, undefined, () => { navigate("/customers"); }); }} disabled={deleteCustomer.isPending} aria-busy={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>

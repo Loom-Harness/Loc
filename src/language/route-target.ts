@@ -44,7 +44,7 @@ export function routeHandlerName(
 
 /** The one handler of `ctx` taking the request record `record` as its only
  *  parameter. */
-function recordHandler(
+export function recordHandler(
   record: string,
   ctx: BoundedContext,
 ): CommandHandler | QueryHandler | undefined {

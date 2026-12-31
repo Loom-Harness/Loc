@@ -59,7 +59,12 @@ import { isListPlusItem } from "../util/collection-op-site.js";
 import { lineageInputs } from "../util/lineage-inputs.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
 import { ruleParamRefs } from "../util/rule-params.js";
-import { walkExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
+import {
+  mapExprChildren,
+  walkExprChildren,
+  walkExprDeep,
+  walkWorkflowStmtsDeep,
+} from "../util/walk.js";
 
 /** One masked member a value was computed from.  What declares it and which member
  *  it is are two values: an event of a shared name is `<Context>.<Event>`, so the
@@ -107,6 +112,7 @@ export interface FlowScope {
    *  the read runs as: hidden from anybody else (a dead letter's `payload`). */
   redactedLabel?: (owner: string, member: string) => Label;
   functionOf: (owner: string | undefined, name: string) => FunctionIR | undefined;
+  serviceOf?: (service: string, op: string) => DomainServiceOperationIR | undefined;
   /** The expression of a `derived` member, read like the body of a function.  Absent
    *  where `memberLabel` answers for a derived member whole. */
   derivedOf?: (owner: string | undefined, member: string) => ExprIR | undefined;
@@ -743,6 +749,34 @@ export function labelOf(
   return whole(flowOf(e, { ...alone(scope), ...sinks }));
 }
 
+/** The label of a value computed from `e` while rows are read: what it carries, and what
+ *  decides that computing it fails, since that fails the read.  `scope` answers for the
+ *  row's own members under no owner; `body` is it, where it enters routed bodies too. */
+export function computedLabel(
+  e: ExprIR,
+  scope: FlowScope,
+  { accept, body }: { accept?: MaskSinks["accept"]; body?: BodyScope } = {},
+): Label {
+  const start: Frame = { ...alone(scope), ...(body ? { body } : {}) };
+  const failing = (of: ExprIR): Label => {
+    let by: Label = NONE;
+    const refuse = (decidedBy: Label): void => {
+      by = union(by, decidedBy);
+    };
+    flowOf(of, { ...start, refuse });
+    return by;
+  };
+  const waived = (x: ExprIR): boolean => x.kind === "paren" && !!x.exposed && !scope.unwaived;
+  const clear = (x: ExprIR): ExprIR =>
+    waived(x) ? { kind: "literal", lit: "null", value: "null" } : mapExprChildren(x, clear);
+  if (accept)
+    walkExprDeep(e, (x) => {
+      if (x.kind === "paren" && waived(x)) accept(x, failing(x.inner));
+    });
+  const sinks = accept ? { sinks: { accept, store: () => {} } } : {};
+  return union(whole(flowOf(e, { ...start, ...sinks })), failing(clear(e)));
+}
+
 /** The gates a caller has passed where every one of `gates` admitted them. */
 export const heldBy = (gates: readonly ExprIR[]): ReadonlySet<string> =>
   new Set(gates.flatMap(conjunctsOf).map(exprKey));
@@ -1321,8 +1355,9 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         }
         case "domain-service": {
           const { service, op: name } = e.serviceRef;
-          const op = f.body?.serviceOf(service, name);
-          if (!op) return mixed(args);
+          const op = (f.body ?? f.scope).serviceOf?.(service, name);
+          // A body nobody can read may answer whatever it is given holds.
+          if (!op) return plus(mixed(args), union(...e.args.map((a) => contentTaken(a, f))));
           const key = `${service}.${name}()`;
           return enter(f, key, undefined, op.params, args, e.argNames, (inner) =>
             blockFlow(op.body, inner),

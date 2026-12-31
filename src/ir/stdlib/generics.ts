@@ -128,7 +128,7 @@ function genericArgName(arg: TypeIR): string {
   switch (arg.kind) {
     case "primitive":
       // The built-in record of a history read shares its name with the built-in
-      // audit store aggregate, whose own page is `AuditEntryPaged`.
+      // audit store aggregate, so its page says which of the two it holds.
       return arg.name === "AuditEntry" ? "AuditEntryHistory" : upperFirst(arg.name);
     case "id":
       return `${upperFirst(idTypeName(arg))}Id`;

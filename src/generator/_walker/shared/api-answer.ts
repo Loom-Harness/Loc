@@ -32,6 +32,7 @@ import { standIn } from "../../../ir/util/stand-in.js";
 import { WALKER_SUB_PRIMITIVES } from "../../../util/walker-primitive-names.js";
 import { noteFailureTest, noteWait } from "../data-access.js";
 import { queryShape } from "../paged-query.js";
+import { readFillingForm } from "../primitives/forms.js";
 import type { WalkContext } from "../walker-core.js";
 import { choosesElements, isElement } from "./cell-body.js";
 import { bindWholeList } from "./whole-list.js";
@@ -47,25 +48,35 @@ export function viewOverAnswer(
   if (ctx.target.framework !== "react") return undefined;
   const { uses, tested } = answerUsesOf(ownValues(expr, ctx), (e) => rendersItself(e, ctx));
   const first = uses.find((u) => !tested.has(readKey(u.read)));
-  if (!first) return undefined;
+  if (!first) {
+    const record = readFillingForm(expr, ctx);
+    return record && { view: viewOf(record, expr, ctx), deferred: false, handle: true };
+  }
   const mine = uses.filter((u) => readKey(u.read) === readKey(first.read));
-  // A `$` cannot stand in a `.ddd` name, so the binding shadows nothing; the
-  // number keeps two answers in one element apart.
-  const param = `$answer${ctx.lambdaParams.size}`;
+  const param = answerParam(ctx);
   const body = replaceNodes(expr, new Set(mine.map((u: AnswerUse) => u.node)), (node) =>
     standIn(param, node),
   );
-  const args: ExprIR[] = [first.read, { kind: "lambda", param, body }];
-  const argNames = ["of", "data"];
-  if (queryShape(first.read, ctx).single) {
-    args.push({ kind: "literal", lit: "bool", value: "true" });
-    argNames.push("single");
-  }
   return {
-    view: { kind: "call", callKind: "free", name: "QueryView", args, argNames },
+    view: viewOf(first.read, body, ctx),
     deferred: mine.some((u) => u.deferred),
     handle: mine.some((u) => u.node !== u.read),
   };
+}
+
+/** The name an element binds the answer to.  A `$` cannot stand in a `.ddd` name, so it
+ *  shadows nothing; the number keeps two answers in one element apart. */
+const answerParam = (ctx: WalkContext): string => `$answer${ctx.lambdaParams.size}`;
+
+/** The `QueryView` that shows `body` over what `read` answers. */
+function viewOf(read: ApiRead, body: ExprIR, ctx: WalkContext): Call {
+  const args: ExprIR[] = [read, { kind: "lambda", param: answerParam(ctx), body }];
+  const argNames = ["of", "data"];
+  if (queryShape(read, ctx).single) {
+    args.push({ kind: "literal", lit: "bool", value: "true" });
+    argNames.push("single");
+  }
+  return { kind: "call", callKind: "free", name: "QueryView", args, argNames };
 }
 
 /** The values `expr` itself renders or tests: what an element is configured

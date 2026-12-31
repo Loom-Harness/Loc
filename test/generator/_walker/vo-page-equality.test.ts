@@ -121,7 +121,8 @@ describe("value-object == in page expressions compares by value", () => {
       expect(page).toMatch(scope);
       // Scalar comparisons and the presence test keep the host operator.
       expect(page).toContain("(row.shipTo.zip === row.billTo.zip)");
-      expect(page).toContain("(row.alt === null)");
+      // React's answer types a field it may leave out as `undefined` too.
+      expect(page).toContain(target === "react" ? "(row.alt == null)" : "(row.alt === null)");
       if (target === "angular") {
         expect(page).toContain(`protected readonly ${helper} = ${helper};`);
       }

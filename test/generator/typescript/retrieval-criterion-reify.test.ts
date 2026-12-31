@@ -37,9 +37,8 @@ describe("typescript generator — reified criteria (retrieval)", () => {
 // DEBT-24 — a criterion whose body references the principal (`currentUser`)
 // reifies into the SAME module-level fn, but the fn is module-scoped and has no
 // `currentUser` parameter, so binding it to the bare name emits an unbound
-// reference that fails `tsc`.  The fn must resolve the principal through the
-// ambient `requireCurrentUser()` accessor (the same one the capability-`filter`
-// query-face uses).  Full system: the `user { }` shape makes `currentUser`
+// reference that fails `tsc`.  The fn takes the caller as its last parameter, and
+// the read hands it the repository's own.  Full system: the `user { }` shape makes `currentUser`
 // lower to a `current-user` ref.
 const PRINCIPAL_SYS = `
 system Tenancy {

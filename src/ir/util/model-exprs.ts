@@ -306,11 +306,14 @@ export const SITES = {
    *    system itself is put together from, so the walk reaches each one there.
    *  - `ExistsReadIR.args` are the row-free subterms of their `exists` node's
    *    own `where` — the very same objects, which the walk reaches there.
-   *  - `ProjectionQueryIR.rowMasks` and `joinMasks` hold the predicates of the `mask unless`
+   *  - `OuterNamesIR.services` are the context's own `domainServices`.
+   *  - `ProjectionQueryIR.rowMasks` holds the predicates of the `mask unless`
    *    fields the row reads, which the walk reaches on those fields.
    *  - `WorkflowIR.statements` is the body of the workflow's primary `create`,
    *    the same array, which the walk reaches on that create. */
   aliased: new Set<string>([
+    "AggregateIR.outer",
+    "EntityPartIR.outer",
     "BoundedContextIR.foreignTypes",
     "CallTarget.on",
     "ForeignTypesIR.events",
@@ -327,7 +330,7 @@ export const SITES = {
     "EnrichedSubdomainIR.contexts",
     "EnrichedDeclaredSystemIR.subdomains",
     "EnrichedDeclaredSystemIR.tenancyViews",
-    "ProjectionQueryIR.joinMasks",
+    "OuterNamesIR.services",
     "ProjectionQueryIR.rowMasks",
     "WorkflowIR.statements",
   ]),

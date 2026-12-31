@@ -18,6 +18,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { aggregateBase, routeSlot } from "./api-surface.js";
 import { pagingControls, writtenPageControls } from "./paged-run.js";
 import { type RoutedParamSource, routedPagedRun, routedParamBindings } from "./routed-handler.js";
 
@@ -44,6 +45,12 @@ export interface RouteOperation {
   /** The workflow whose command route this is (`POST /workflows/<w>`): a page
    *  names it only as a `WorkflowForm`'s operand. */
   readonly startsWorkflow?: string;
+  /** The aggregate whose create's route this is (`POST /orders`), whatever the
+   *  handler does there: a `CreateForm` takes it. */
+  readonly creates?: string;
+  /** The aggregate whose destroy's route this is (`DELETE /orders/{id}`), when
+   *  the request is the `id` alone: a `DestroyForm` takes it. */
+  readonly destroys?: string;
 }
 
 /** One route that reaches a handler, with the operation a page sees of it. */
@@ -76,6 +83,25 @@ function pageControls(
   }));
 }
 
+/** What the route of a write stands for, read off its slot: the create or the
+ *  destroy of one aggregate. */
+function lifecyclePlace(
+  method: string,
+  path: string,
+  params: readonly RouteOperationParam[],
+  contexts: readonly BoundedContextIR[],
+): Pick<RouteOperation, "creates" | "destroys"> {
+  const slot = routeSlot(method, path);
+  for (const agg of contexts.flatMap((c) => c.aggregates)) {
+    if (agg.isAbstract) continue;
+    const base = aggregateBase(agg.name);
+    if (slot === routeSlot("POST", base)) return { creates: agg.name };
+    if (slot !== routeSlot("DELETE", `${base}/{id}`)) continue;
+    return params.length === 1 && params[0]!.name === "id" ? { destroys: agg.name } : {};
+  }
+  return {};
+}
+
 /** The routes among `routes` that reach a handler in `contexts`, one per
  *  operation id (the first route of a name is the operation). */
 export function resolvedRouteOperations(
@@ -92,6 +118,7 @@ export function resolvedRouteOperations(
     const params = routedParamBindings(route, h, resolved.context).flatMap((b) =>
       b.slots.map((s) => ({ name: s.name, type: s.type, location: s.source, wire: s.wire })),
     );
+    const path = `${API_BASE_PATH}${route.path}`;
     out.push({
       route,
       context: resolved.context,
@@ -99,8 +126,12 @@ export function resolvedRouteOperations(
       operation: {
         id,
         method: route.method.toUpperCase(),
-        path: `${API_BASE_PATH}${route.path}`,
+        path,
         params,
+        ...lifecyclePlace(route.method, path, params, [
+          resolved.context,
+          ...contexts.filter((c) => c !== resolved.context),
+        ]),
         ...(h.returnType ? { responseType: h.returnType } : {}),
       },
     });
