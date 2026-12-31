@@ -37,3 +37,6 @@ for (const f of files) {
   if (out !== text) { fs.writeFileSync(abs, out); changed++; }
   out.split("\n").forEach((l, i) => { if (/dataSource/i.test(l)) left.push(`${f}:${i + 1}: ${l.trim().slice(0, 140)}`); });
 }
+console.log("changed", changed);
+console.log("both names in one file:\n" + both.join("\n"));
+console.log("left:\n" + left.join("\n"));
