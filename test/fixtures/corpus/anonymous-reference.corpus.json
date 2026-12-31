@@ -57,6 +57,14 @@
       }
     }
   },
+  "authzGate": {
+    "create POST /api/requests": "admitsEveryCaller",
+    "create POST /api/passes": "sharedPrincipalId",
+    "getById GET /api/passes/{id}": "sharedPrincipalId",
+    "find GET /api/passes": "sharedPrincipalId",
+    "explicitHandler GET /api/passes/{id}": "sharedPrincipalId",
+    "explicitHandler GET /api/passes": "sharedPrincipalId"
+  },
   "authzLadder": {
     "//": "The visitor half no `test e2e` can pose.  `createRequest` is `requires true`, so nobody signs in for it; each identity names a Doc that is not there, and nobody may be told more than that.",
     "seed": { "path": "/api/docs", "body": { "title": "ladder" } },

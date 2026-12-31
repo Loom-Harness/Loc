@@ -3,7 +3,7 @@
 // `Doc`'s filter names no caller: it asks for a `Pass`, and an `exists` sees only
 // the passes its caller may read.  Nobody may read a `Doc` without one, so what a
 // visitor names is refused as a missing row is.  The visitor half is the
-// fixture's authz ladder: a `test e2e` block has one principal and it signs in.
+// fixture's authz ladder: a `test e2e` block always signs in.
 system AnonymousReference {
   roles { agent }
   user {
@@ -13,11 +13,6 @@ system AnonymousReference {
   auth {
     provider: keycloak
     enforcement: opt
-    oidc {
-      issuer: env("OIDC_ISSUER")
-      clientId: env("OIDC_CLIENT_ID")
-    }
-    claims: { role: "access.role" }
   }
   subdomain Library {
     context Shelf has handlers {
@@ -65,6 +60,11 @@ system AnonymousReference {
     let request = LibraryApi.createRequest(doc: maps.id)
     expect(LibraryApi.getRequestById(id: request.id).doc).toBe(maps.id)
     expect(LibraryApi.listRequests().items.length).toBe(1)
+    // Another reader sees neither the pass nor the row it opens.
+    as { id: "nia", role: "agent" }
+    expect(LibraryApi.getPassById(id: pass.id)).toThrow(404)
+    expect(LibraryApi.listPasses().items.length).toBe(0)
+    expect(LibraryApi.createRequest(doc: maps.id)).toThrow(422)
   }
 }
 
