@@ -7,10 +7,13 @@
 
 import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../../language/builtin-libraries.js";
+import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Aggregate,
+  type BoundedContext,
   isAggregate,
   isBoundedContext,
+  isCommandHandler,
   isCreate,
   isModel,
   isOperation,
@@ -76,8 +79,26 @@ function isFree(name: string, opName: string, agg: Aggregate): boolean {
   return true;
 }
 
+/** Whether `ctx` says `has handlers`. */
+export function writesHandlers(ctx: BoundedContext): boolean {
+  return headerCalls(ctx.header).some((c) => c.name === "handlers");
+}
+
+/** The name the source of `agg`'s context gives the operation's handler, where the
+ *  context does not say `has handlers`: an unfolded handler keeps the name it was
+ *  written under, though the short name now has a declaration of the author's. */
+function writtenName(short: string, agg: Aggregate): string | undefined {
+  const ctx = agg.$container;
+  if (!isBoundedContext(ctx) || writesHandlers(ctx)) return undefined;
+  return [`${short}${upperFirst(agg.name)}`, short].find((name) =>
+    ctx.members.some((m) => isCommandHandler(m) && m.name === name),
+  );
+}
+
 export function operationBaseName(opName: string, agg: Aggregate): string {
   const short = upperFirst(opName);
+  const written = isMultiWord(opName) ? writtenName(short, agg) : undefined;
+  if (written) return written;
   if (
     isMultiWord(opName) &&
     !(BUILTIN_NAMES_KEEP_AGGREGATE && BUILTIN_MULTI_WORD_OPERATIONS.has(opName)) &&

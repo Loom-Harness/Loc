@@ -68,7 +68,7 @@ import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
-import { operationBaseName } from "./_operation-names.js";
+import { operationBaseName, writesHandlers } from "./_operation-names.js";
 /** The id parameter name a generated handler takes, and the path parameter
  * its route binds: `id`, the spelling the derived surface serves, so a
  * scaffolded route and a frozen backend's derived route declare the same
@@ -226,6 +226,16 @@ function authoredMembers(ctx: BoundedContext): Map<string, ContextMember> {
   return out;
 }
 
+/** Whether `ctx` has the scaffold's handler `name`: `has handlers` writes it, or it
+ *  stands in the source, which is where `unfold` puts it.  Who wrote it changes
+ *  nothing the routes and the pages do. */
+export function hasScaffoldHandler(ctx: BoundedContext, name: string): boolean {
+  return (
+    writesHandlers(ctx) ||
+    (ctx.members ?? []).some((m) => (isCommandHandler(m) || isQueryHandler(m)) && m.name === name)
+  );
+}
+
 /** What kind of declaration a member is, as the author writes it: `command`,
  *  `queryHandler`, `aggregate`, … */
 function declarationKind(m: ContextMember): string {
@@ -255,8 +265,11 @@ function describeTarget(t: HandlerTarget | RequestTarget): string {
  *  request record per target, a `<Agg>Response` per aggregate, the list read
  *  and the permission queries — that an authored declaration already holds.
  *  An authored name never gives way silently: the macro refuses it, so the
- *  author renames one of the two declarations. */
+ *  author renames one of the two declarations.  A context without `has handlers`
+ *  gets nothing generated, so nothing there is contested: a handler of the
+ *  scaffold's name is the one its route reaches. */
 export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict[] {
+  if (!writesHandlers(ctx)) return [];
   const authored = authoredMembers(ctx);
   const out: ScaffoldNameConflict[] = [];
   const seen = new Set<string>();

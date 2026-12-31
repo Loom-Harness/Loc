@@ -16,7 +16,6 @@
 // is no sentinel layer and no later expansion pass.
 
 import { type AstNode, AstUtils } from "langium";
-import { headerCalls } from "../../../language/decl-header.js";
 import type {
   Aggregate,
   BoundedContext,
@@ -81,6 +80,7 @@ import {
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
 import {
+  hasScaffoldHandler,
   historyHandlerName,
   instanceGetHandlerName,
   instanceListHandlerName,
@@ -786,13 +786,14 @@ export function scaffoldDetails(
 }
 
 /** Whether the api routes a read of `agg`'s history: `has handlers` writes the
- *  `Get<Agg>History` handler for every aggregate that serves one. */
+ *  `Get<Agg>History` handler for every aggregate that serves one, and an unfolded
+ *  context has it in its source. */
 function routesHistory(agg: Aggregate): boolean {
   const ctx = agg.$container as BoundedContext | undefined;
   return (
     ctx !== undefined &&
     aggregateServesHistory(agg) &&
-    headerCalls(ctx.header).some((c) => c.name === "handlers")
+    hasScaffoldHandler(ctx, historyHandlerName(agg.name))
   );
 }
 

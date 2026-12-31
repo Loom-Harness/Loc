@@ -5,7 +5,6 @@
 import type { AstNode } from "langium";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectSystemMembers } from "../../../language/composed-roots.js";
-import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Api,
   isAggregate,
@@ -68,8 +67,12 @@ import {
 } from "./_body-builders.js";
 import { dashboardFieldsFor, summableFields } from "./_dashboard-shared.js";
 import {
+  hasScaffoldHandler,
+  instanceGetHandlerName,
+  instanceListHandlerName,
   instanceReadTargets,
   isCorrelationCandidate,
+  projectionGetHandlerName,
   queryProjectionReadTargets,
   replacedWrites,
 } from "./_handlers-shared.js";
@@ -287,12 +290,12 @@ export function pagesForWorkflowInstances(
   api: string,
   facts?: MacroFacts,
 ): Page[] {
-  // The pages read the `List<W>Instances` / `Get<W>Instance` that `has handlers`
-  // writes.
+  // The pages read `List<W>Instances` and `Get<W>Instance`.
   const ctx = wf.$container as BoundedContext | undefined;
   const handled =
     ctx !== undefined &&
-    headerCalls(ctx.header).some((c) => c.name === "handlers") &&
+    hasScaffoldHandler(ctx, instanceListHandlerName(wf.name)) &&
+    hasScaffoldHandler(ctx, instanceGetHandlerName(wf.name)) &&
     instanceReadTargets(ctx).some((t) => t.workflow === wf);
   if (!handled) return [];
   // `List<W>Instances` answers a page wherever live targets alone read it.
@@ -413,14 +416,14 @@ function declaredMoneyFields(agg: Aggregate, name: string): string[] {
 }
 
 /** The api operation that reads an aggregate's dashboard projection, when the
- *  context's `has handlers` writes the projection's `Get<P>` read. */
+ *  context has the projection's `Get<P>` read. */
 function projectionRouteFor(
   agg: Aggregate,
   projection: string,
   api: string,
 ): { api: string; operationId: string } | undefined {
   const ctx = agg.$container as BoundedContext | undefined;
-  if (!ctx || !headerCalls(ctx.header).some((c) => c.name === "handlers")) return undefined;
+  if (!ctx || !hasScaffoldHandler(ctx, projectionGetHandlerName(projection))) return undefined;
   const target = queryProjectionReadTargets(ctx).find(
     (t) => t.projection.name === projection && t.shape === "one" && t.params.length === 0,
   );

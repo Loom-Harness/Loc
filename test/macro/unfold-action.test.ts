@@ -584,4 +584,34 @@ language Domain { term Order { plural: Orders } }
     const { diagnostics } = await validate(unfolded);
     expect(diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
+
+  const app = (context: string) => `${system(context).replace(
+    "  deployable d {",
+    `  user { id: string }
+  ui Web has pages(of: [A]), home { }
+  deployable web { platform: web targets: d ui: Web { A: d } design: shadcn port: 3001 }
+  deployable d {`,
+  )}
+language Domain { term Order { plural: Orders } }
+`;
+
+  // `routes(of:)` and the pages ask whether the context has the handler, not who
+  // wrote it: the History section, the instance pages and a multi-word operation's
+  // short name (`AddLine`) stay.
+  it("generates the same tree when `has handlers` is written out", async () => {
+    const source = app(`aggregate Order is changeAudited has crud {
+        code: string
+        note: string?
+        operation addNote(text: string) when note == null { note := text }
+      }
+      workflow Follow {
+        order: Order id
+        create(order: Order id) { }
+      }`);
+    const before = await generateSystemFiles(source);
+    expect([...before.keys()].filter((f) => /follow.*\.tsx$/.test(f)).length).toBeGreaterThan(1);
+    const unfolded = await unfold(source, "handlers {");
+    expect(unfolded).toContain("command AddNote {");
+    expect(await generateSystemFiles(unfolded)).toEqual(before);
+  });
 });
