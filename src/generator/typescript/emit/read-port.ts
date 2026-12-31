@@ -8,7 +8,7 @@
 // as the caller, so a reader passes ids and holds nothing else of the
 // producer.
 
-import { type JoinedMember, maskCovers } from "../../../ir/plan/gathered-read.js";
+import type { JoinedMember } from "../../../ir/plan/gathered-read.js";
 import {
   admitsByExistence,
   type ReadPort,
@@ -79,11 +79,6 @@ export function rowsMethod(aggregate: string): string {
   return `${lowerFirst(aggregate)}ByIds`;
 }
 
-/** The key a withheld member is listed under in a by-ids answer. */
-export function hiddenKey(m: { name: string; call?: boolean }): string {
-  return m.call ? `${m.name}()` : m.name;
-}
-
 /** The member naming the concrete a row of an abstract base is. */
 export const CONCRETE = "__concrete";
 
@@ -135,12 +130,6 @@ export function renderReadPort(
   const served = new Set(port.sources.map((p) => p.name));
   const queries = sources.filter((s) => served.has(s.projection));
   const body = lines(
-    port.rows.some((r) => r.masks.length > 0) && [
-      "/** What a masked member holds for a caller its mask refuses.  `never`, because a",
-      " *  reader may use the member only after checking `hidden`. */",
-      "const withheld = null as never;",
-      "",
-    ],
     `/** What a context of another database reads of ${ctx.name}. */`,
     `export const ${readPortName(ctx.name)} = {`,
     ...port.admits.flatMap((a) => [...admitsLines(a, e), ...(a.rivals ? rivalLines(a, e) : [])]),
@@ -329,35 +318,28 @@ function rivalLines(a: PortAggregate, e: PortEmission): string[] {
 function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, ctx: EnrichedBoundedContextIR): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
-  const masks = a.masks.map((m) => ({ key: hiddenKey(m), sees: asCaller(m.seenWhen) }));
-  const usesCaller = [gate ?? "", ...masks.map((m) => m.sees)].some((t) =>
-    /\bcurrentUser\b/.test(t),
-  );
+  const usesCaller = /\bcurrentUser\b/.test(gate ?? "");
   const found = `await ${repositoryOf(agg)}.findManyByIds([...new ${jsGlobal("Set")}(ids)].map((id) => ${T.Ids}.${agg.name}Id(id)))`;
   const entry = (m: JoinedMember): string => {
     const name = m.call ? m.name : escapeTargetFieldMember("ts", m.name);
-    const value = m.call ? `r.${name}.bind(r)` : `r.${name}`;
-    const masked = a.masks.some((k) => maskCovers(k, m));
-    return `${name}: ${masked ? `hidden.has(${JSON.stringify(hiddenKey(m))}) ? withheld : ${value}` : value}`;
+    return `${name}: ${m.call ? `r.${name}.bind(r)` : `r.${name}`}`;
   };
-  const members = [
-    ...a.members.map(entry),
-    ...(a.concretes ? [`${CONCRETE}: ${concreteName(agg, ctx, "r")}`] : []),
-  ];
+  const concrete = a.concretes ? `${CONCRETE}: ${concreteName(agg, ctx, "r")}` : undefined;
+  const picked = [...a.members.map(entry), ...(concrete ? [concrete] : [])];
+  const row = !a.whole
+    ? `{ ${picked.join(", ")} }`
+    : concrete
+      ? `${jsGlobal("Object")}.assign(r, { ${concrete} })`
+      : "r";
   return [
-    `  /** The ${agg.name} rows of \`ids\` the caller may read, by id, with the members the`,
-    masks.length > 0
-      ? "   *  readers use.  `hidden` names the ones a mask withholds from this caller. */"
-      : "   *  readers use. */",
+    a.whole
+      ? `  /** The ${agg.name} rows of \`ids\` the caller may read, by id. */`
+      : `  /** The ${agg.name} rows of \`ids\` the caller may read, by id, with the members the`,
+    ...(a.whole ? [] : ["   *  readers use. */"]),
     `  async ${rowsMethod(agg.name)}(${WORK}: ${STORE_WORK}, ids: readonly string[]) {`,
     ...(usesCaller ? [PRINCIPAL_LINE] : []),
     `    const found = ${gate ? `${gate} ? ${found} : []` : found};`,
-    ...(masks.length > 0 ? ["    const hidden = new Set<string>();"] : []),
-    ...masks.map((m) => `    if (!(${m.sees})) hidden.add(${JSON.stringify(m.key)});`),
-    `    const rows = new ${jsGlobal("Map")}(found.map((r) => [r.id as string, { ${members.join(", ")} }]));`,
-    masks.length > 0
-      ? "    return { rows, hidden: hidden as ReadonlySet<string> };"
-      : "    return { rows };",
+    `    return new ${jsGlobal("Map")}(found.map((r) => [r.id as string, ${row}]));`,
     "  },",
   ];
 }

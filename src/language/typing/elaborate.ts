@@ -1146,9 +1146,10 @@ export class Elaborator {
     // The principal — unshadowable when the unit declares a claim block.
     const user = this.index.userBlock();
     if (name === "currentUser" && user) return Ty.record({ of: "principal", ref: user });
-    if (f.candidateAlias && name === f.candidateAlias)
-      return this.thisType(scope) ?? Ty.unknown("unresolved-name");
     const local = scope.lookup(name);
+    const inner = local?.kind === "lambda" || local?.kind === "row";
+    if (f.candidateAlias && name === f.candidateAlias && !inner)
+      return this.thisType(scope) ?? Ty.unknown("unresolved-name");
     if (local) return local.ty;
     // A `test e2e` client root is typed with its `<handle>.<verb>(…)` call
     // (`e2eApiCall` / `e2eUiCall`); bare, it is no value.

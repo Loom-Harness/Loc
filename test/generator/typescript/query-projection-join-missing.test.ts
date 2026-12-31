@@ -142,7 +142,7 @@ describe("a join-free query projection", () => {
 // Wiring no fixture boots: a key masked from the caller must not be followed,
 // or the chained row would tell them what the mask hides.
 describe("a join chained off a masked key", () => {
-  it("follows the key only for a caller who sees it", async () => {
+  it("answers what it reads only to a caller who sees the key", async () => {
     const files = await generateSystemFiles(`
       system MaskedKeySys {
         user { id: guid  desk: string }
@@ -177,10 +177,10 @@ describe("a join chained off a masked key", () => {
       }
     `);
     const src = files.get(
-      [...files.keys()].find((k) => k.endsWith("host/query-projections.store.ts"))!,
+      [...files.keys()].find((k) => k.endsWith("host/query-projections.wire.ts"))!,
     )!;
     expect(src).toContain(
-      "const region = customer === undefined || !seesCustomerRegion ? undefined : regionByC.get(customer.region as string);",
+      "regionTitle: seesRegionTitle ? (region === undefined ? null : (region.title == null ? null : region.title)) : null",
     );
   });
 });

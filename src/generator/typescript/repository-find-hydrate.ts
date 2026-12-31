@@ -6,7 +6,6 @@
 // method builders depend on these, never the other way around.
 
 import { sizeOf } from "../../ir/enrich/codec.js";
-import { letterEvents } from "../../ir/plan/letter-events.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type {
@@ -17,6 +16,7 @@ import type {
   TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { isTphConcrete } from "../../ir/util/inheritance.js";
+import { letterEvents } from "../../ir/util/letter-events.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import {
