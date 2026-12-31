@@ -53,11 +53,11 @@ system P {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   ui W {
-    page Sched(id: string) {
+    page Sched(id: WorkOrder id) {
       route: "/sched/:id"
       body: Stack {
         WorkflowForm { Pub.start${wf[0]!.toUpperCase()}${wf.slice(1)} },
-        OperationForm { Pub.scheduleWorkOrder }
+        OperationForm { Pub.scheduleWorkOrder(id: id) }
       }
     }
   }

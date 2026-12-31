@@ -32,15 +32,15 @@ const unrouted = (form: string, operation: string, advice: string): string[] => 
 
 describe("a form that names an operation its api does not route", () => {
   it.each([
-    ["CreateForm", "creatCustomer", "createCustomer"],
-    ["OperationForm", "activatCustomer", "activateCustomer"],
-    ["DestroyForm", "destroyCustmer", "destroyCustomer"],
-    ["WorkflowForm", "startimport", "startImport"],
-  ])("%s { %s } names the nearest one", async (form, operation, nearest) => {
-    expect(await errors(form, operation)).toEqual(
+    ["CreateForm", "creatCustomer", "createCustomer", ""],
+    ["OperationForm", "activatCustomer", "activateCustomer", "(id: id)"],
+    ["DestroyForm", "destroyCustmer", "destroyCustomer", ""],
+    ["WorkflowForm", "startimport", "startImport", ""],
+  ])("%s { %s } names the nearest one", async (form, operation, nearest, given) => {
+    expect(await errors(form, `${operation}${given}`)).toEqual(
       unrouted(form, operation, `Did you mean \`A.${nearest}\`?`),
     );
-    expect(await errors(form, nearest)).toEqual([]);
+    expect(await errors(form, `${nearest}${given}`)).toEqual([]);
   });
 
   it("a workflow only an event starts has no start", async () => {
