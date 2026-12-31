@@ -140,7 +140,7 @@ export function renderReadPort(
   return `${lines(
     `// Auto-generated.  The read port of ${ctx.name}: the one way a context of another`,
     "// database of this deployable reads its rows.  Every read runs on this context's",
-    "// own database, as the caller, under this context's read gate, row scope and masks.",
+    "// own database, as the caller, under this context's read gate and row scope.",
     tsImportSlot("drizzle-orm"),
     tsImportSlot(barrel("read-scopes")),
     "",
