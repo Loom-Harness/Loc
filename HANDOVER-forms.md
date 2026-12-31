@@ -5,7 +5,7 @@ Piece 1 (#9158) is on main. Three PRs are stacked on it, plus one branch without
 | What | Branch | State |
 |---|---|---|
 | Piece 2, `OperationForm` names its record: **#9186** | `claude/9073-form-names-id` (e89e55ede) | reviewed LAND, CI green, coordinator armed it |
-| `DestroyForm` names its record: **#9197** (draft) | `claude/9073-destroy-names-id` (79164b77b) | reviewed LAND, wording points fixed. Lands in the train of session_01EvP37GAQgreMkoZb7KBBSP: leave it a draft |
+| `DestroyForm` names its record: **#9197** (draft) | `claude/9073-destroy-names-id` (79164b776) | reviewed LAND, wording points fixed. Lands in the train of session_01EvP37GAQgreMkoZb7KBBSP: leave it a draft |
 | Piece 3, the scaffold offers the author's commands: **#9202** (draft) | `claude/9073-scaffold-commands` (db910eefe) | reviewed: DO NOT LAND YET. **Two lists to do, below**, then one push and one re-check |
 | Quickstart, sales, storefront-system on `command AddProduct` | `claude/9073-models-command` | no PR. Sits on #9202 + main + #9185. Open it last, as a draft, with `Fixes #9073` |
 
