@@ -158,10 +158,15 @@ will replace all of this.
 
 **The fields of `has crud`.** `has crud` is for a simple record: plain fields, nothing to
 protect (a product, a category, an address book entry). Its `update` writes every plain
-field, so on an aggregate with a lifecycle a client can set `status: Confirmed` or a
-`balance` without going through `confirm()` or `debit()`. **An aggregate with a lifecycle
-does not get `has crud`**: write its `create` and its operations. Then nothing but those
-operations changes a field, and no modifier is needed.
+field, so a client can set `status: Confirmed` or a `balance` without going through
+`confirm()` or `debit()`. Two ways out:
+
+- **One or two such fields: `protected status: OrderStatus = Draft`.** Clients read it, no
+  `create` or `update` takes it, and only an operation that assigns it changes it.
+- **Most fields move by operations: no `has crud`.** Write the `create` and the operations.
+
+A field that a rule fills by itself is `stamped`, with its rule beside it
+(`stamped filedAt: datetime  stamp onCreate { filedAt := now() }`): no operation may assign it.
 
 ```ddd
 aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogAdmin) {
@@ -170,13 +175,13 @@ aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogAdmin) 
 }
 aggregate Order is optimisticallyConcurrent {
   buyer: string
-  status: OrderStatus = Draft
+  protected status: OrderStatus = Draft
   create(buyer: string) requires buyer == currentUser.id { }
   operation confirm() requires buyer == currentUser.id when status == Draft { status := Confirmed }
 }
 ```
 
-`loom.update-gate-suggestion` finds some of these mistakes, not all: leave `has crud` off.
+`loom.update-gate-suggestion` finds some of these mistakes, not all: say `protected` yourself.
 Write `immutable` only on a field that never changes after creation; an operation that
 assigns one is an error (`loom.assign-to-immutable`).
 

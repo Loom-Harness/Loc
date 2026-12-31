@@ -55,7 +55,7 @@ import { isQueryStringType } from "../../util/query-string-type.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { firstNonQueryablePredicate } from "./shared.js";
+import { firstNonQueryablePredicate, firstUnknownColumnRef } from "./shared.js";
 
 /** The whole-table (keyless) aggregation vocabulary a singleton projection's
  *  `select` reaches for (read-path-architecture.md rev. 8).  Spelled bare
@@ -450,7 +450,10 @@ function validateQueryComprehension(
   // on node and python DROPPED the filter silently — an endpoint returning
   // every row.  Reject it here, where the find/retrieval twins already do.
   if (q.filter) {
-    const offending = firstNonQueryablePredicate(q.filter);
+    const source = ctx.aggregates.find((a) => a.name === q.source);
+    const offending =
+      firstNonQueryablePredicate(q.filter) ??
+      (source && firstUnknownColumnRef(q.filter, source, ctx, { allowSelfId: true })?.text);
     if (offending) {
       diags.push({
         severity: "error",

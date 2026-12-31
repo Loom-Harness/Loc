@@ -625,6 +625,35 @@ describe("several databases", () => {
     ]);
   });
 
+  it("give a hand-written body a savepoint on either, which it may catch", async () => {
+    const log: string[] = [];
+    const answer = await withWork(two(log), ann, delivery(log), (work) =>
+      work.on("shop").transaction((work) =>
+        work.on("ledger").calling(async (work) => {
+          await work
+            .on("shop")
+            .inIdOrder([{ id: "a" }, { id: "b" }], async (work, { id }) => {
+              await sql(work, id);
+              if (id === "b") throw new Error("stale");
+            })
+            .catch(() => undefined);
+          return 7;
+        }),
+      ),
+    );
+    expect(answer).toBe(7);
+    expect(log).toEqual([
+      "shop 1:begin",
+      "ledger 1:begin",
+      "shop 2:begin",
+      "shop 2:a",
+      "shop 2:b",
+      "shop 2:rollback",
+      "ledger 1:commit",
+      "shop 1:commit",
+    ]);
+  });
+
   it("lead back to the transaction that is open", async () => {
     const log: string[] = [];
     await withWork(two(log), ann, delivery(log), (work) =>
@@ -800,6 +829,32 @@ describe("rows written in id order", () => {
       ),
     ).rejects.toThrow("stale");
     expect(log).toEqual(["1:begin", "1:a", "1:b", "1:rollback"]);
+  });
+
+  it("writes in the open transaction, which one that fails ends", async () => {
+    const log: string[] = [];
+    const rows = [row("b"), row("a")];
+    await withWork(fake(log), ann, delivery(log), (work) =>
+      work.transaction((work) => work.inIdOrder(rows, save)),
+    );
+    expect(log.slice(0, 4)).toEqual(["1:begin", "1:a", "1:b", "1:commit"]);
+
+    const failing = async (): Promise<void> => {
+      throw new Error("stale");
+    };
+    const caught = withWork(fake(log), ann, delivery(log), (work) =>
+      work.transaction((work) => work.inIdOrder(rows, failing).catch(() => undefined)),
+    );
+    await expect(caught).rejects.toThrow("its error was caught, so it was rolled back");
+    expect(log.at(-1)).toBe("1:rollback");
+  });
+
+  it("gets a savepoint in a hand-written body, which may catch what one throws", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, delivery(log), (work) =>
+      work.calling((work) => work.inIdOrder([row("a")], save)),
+    );
+    expect(log.slice(0, 5)).toEqual(["1:begin", "2:begin", "2:a", "2:commit", "1:commit"]);
   });
 });
 

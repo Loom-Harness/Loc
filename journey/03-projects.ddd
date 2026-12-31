@@ -20,7 +20,8 @@ system Todo {
         name: string
         description: string?
         archived: bool = false
-        managed createdAt: datetime
+        stamped createdAt: datetime
+        stamp onCreate { createdAt := now() }
 
         create(name: string, description: string?) {
           name := name
@@ -52,7 +53,8 @@ system Todo {
         priority: Priority
         due: datetime?
         notes: string?
-        managed createdAt: datetime
+        stamped createdAt: datetime
+        stamp onCreate { createdAt := now() }
         completedAt: datetime?
 
         create(project: Project id, title: string, priority: Priority, due: datetime?, notes: string?) {
@@ -91,10 +93,10 @@ system Todo {
         }
 
         test "complete then reopen round-trips" {
-          // NOTE: `createdAt` is `managed` (server-stamped) so it is NOT a
+          // NOTE: `createdAt` is `stamped` so it is NOT a
           // member of the generated `.create()` input — passing it here
           // compiles the .ddd fine but emits a test that fails `tsc`
-          // (build-journal Friction #4). Omit managed fields from `.create()`.
+          // (build-journal Friction #4). Omit stamped fields from `.create()`.
           let t = Task.create(project: "00000000-0000-0000-0000-000000000001",
                                 title: "ship it", priority: High)
           t.complete()

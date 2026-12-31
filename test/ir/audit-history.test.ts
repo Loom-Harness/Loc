@@ -43,13 +43,14 @@ const SRC = `system S {
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
         secret ssn: string
         internal scratch: string
-        managed touchedAt: datetime
-        create(name: string, salary: decimal, ssn: string, scratch: string, touchedAt: datetime) {
+        stamped touchedAt: datetime
+        stamp onCreate { touchedAt := now() }
+        stamp onUpdate { touchedAt := now() }
+        create(name: string, salary: decimal, ssn: string, scratch: string) {
           name := name
           salary := salary
           ssn := ssn
           scratch := scratch
-          touchedAt := touchedAt
         }
         operation rename(name: string) { name := name }
       }
@@ -128,7 +129,7 @@ describe("entity history — the diff boundary (security)", () => {
     expect(names).not.toContain("scratch");
   });
 
-  it("excludes managed stamps and the `version` token — otherwise they ARE the timeline", async () => {
+  it("excludes `stamped` fields and the `version` token — otherwise they ARE the timeline", async () => {
     const ctx = await contextOf(SRC);
     const names = historyDiffFields(
       ctx.payloads,

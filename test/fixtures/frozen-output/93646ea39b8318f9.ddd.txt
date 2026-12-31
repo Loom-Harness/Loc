@@ -12,7 +12,7 @@ system W {
     policy { read Ticket requires true }
     aggregate Tag is optimisticallyConcurrent {
       label: string
-      managed createdAt: datetime
+      stamped createdAt: datetime
       stamp onCreate { createdAt := now() }
     }
     command CreateTicket { subject: string  priority: Priority }

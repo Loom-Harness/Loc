@@ -46,13 +46,13 @@ provenanced by appending the keyword at the end just works:
 ```ddd
 total: int sensitive(pii) provenanced   // ✓
 total: int provenanced sensitive(pii)   // ✓ — same meaning, either order
-managed total: int provenanced          // ✓
+protected total: int provenanced          // ✓
 ```
 
 `= default` and `check ...` still must come **after** all three flags
 (see [`language.md`](language.md)'s property-grammar row) — `default`'s
 expression can end in a bare identifier, and the access-modifier names
-(`managed`, `secret`, …) double as valid identifiers, so a flag keyword
+(`protected`, `secret`, …) double as valid identifiers, so a flag keyword
 left unconsumed after an in-progress default risks the expression
 greedily swallowing it:
 

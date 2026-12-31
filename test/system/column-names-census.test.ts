@@ -191,7 +191,7 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   "src/system/migrations-builder.ts": {
     "ctx.name": "schema",
     "t.declaration": "table",
-    'field.split(".")[1]!': "migration block name in a suggestion",
+    'field.split(".").at(-1)!': "migration block name in a suggestion",
     "ri.to": "table",
     "ri.from": "table",
     name: "table",

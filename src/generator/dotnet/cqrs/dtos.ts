@@ -314,7 +314,7 @@ export function emitRequestDtos(
     });
   }
   // Create-request payload: required + access-permitted client input.
-  // `forCreateInput` excludes `managed` / `token` / `internal` (server-
+  // `forCreateInput` excludes `protected` / `stamped` / `token` / `internal` (server-
   // owned or domain-only), keeps `immutable` (settable at creation) and
   // `secret` (client supplies password hashes / API keys).  Gated on
   // `emitsRestCreate`: an aggregate with no canonical create emits no

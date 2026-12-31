@@ -729,7 +729,7 @@ if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.Categor
 
 With the entry, the registry's context also gets `published event <Registry>Founded { tenant, owner }`, and the registry's `create` takes an input-only `owner` e-mail, which the event carries (`sensitive(pii)` where the catalogue declares `pii`) and the row does not store. The founding listener below invites it.
 
-Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii)` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `managed invitedAt: datetime? = now()`, `managed status: HStatus = invited`, and:
+Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii)` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `stamped invitedAt: datetime?`, `protected status: HStatus = invited`, and:
 
 - `create(email, role)` — the invite. Gated by `currentUser.isSystem or currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses (422, naming the field) a missing or blank value, or one without the shape of an e-mail address (the founding write, run as the system principal, takes the registry's `owner` as written), and, where the system has a `roles { }` catalogue, a role outside it, answers 409 when the tenant already holds an active row for the address or a pending one that has not expired (compared case-insensitively; expired, revoked, left and erased rows do not block; the answer says which, and that an open invite is revoked first), writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
 - `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row; `changeRole` also refuses a role outside the catalogue (422 on `role`). `remove` is the aggregate's delete verb (`H.remove(h)`), so the operation is `revoke`.
@@ -1163,9 +1163,10 @@ with {:ok, o} <- Api.Ord.get_order(event.order),
 
 The request principal is unchanged on the wire: `isSystem` / `causedBy` are optional slots (node), serializer-skipped at their defaults (.NET), extra record components the verifiers never set (java), defaulted dataclass fields (python), and absent map keys (elixir), and every `/auth/me` projects the declared claims only. `isSystem` and `causedBy` are therefore reserved claim names (`loom.user-reserved-field`).
 
-Two diagnostics follow from the rule:
+Three diagnostics follow from the rule:
 
 - **`loom.reactor-gate-unsatisfiable`** (warning; an error on a command the reactor sends) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and that no data lets the system principal pass (it admits only through `currentUser.isSystem`, every claim being absent). That gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event. The sent command may be another context's, inside a `with currentTenant` block or not. It is an error too when a command the reactor sends saves a required reference into another context whose `policy { read X requires … }` never admits the system principal: the save checks the row exists by reading it, so it answers that the row is missing. An optional reference or a list may be empty and is not reported.
+- **`loom.default-reads-no-user`** (error) — a default that reads a claim (`owner: string = currentUser.id`) would fill in where nobody is signed in: in a command a reactor sends, in a `create` that the command's handler runs, or in a row that an observer of its writes appends. The field would be stored empty. Write the value there, or give the default one for the system: `= currentUser.isSystem ? "system" : currentUser.id`. Under `with currentUser = …` the same holds for a claim beyond the id, the role, the permissions and the tenant. A `seed` row writes every field whose default reads `currentUser`.
 - **`loom.timer-tenant-read`** (error) — a reactor on a `timerSource` tick reads a `tenantOwned` aggregate. A tick has no originating request, so the system principal has no tenant and the read's tenant filter matches nothing. Make the cross-tenant read explicit — a `find` (or inline `Repo.all`) with `ignoring tenantOwned`. The rule covers every read in the body (`let`, an `if let` source, a called domain service’s read); a read inside `with currentTenant = … { … }` is scoped and allowed.
 
 ## Service principals
@@ -1317,7 +1318,7 @@ workflow closeDay {
 }
 ```
 
-A shared event is raised only by its timer, an operation of a shared aggregate, or a reaction to another shared event; no ui listens to one. A timer's tick is always shared: a timer fires with no tenant.
+A shared event is raised only by its timer, a shared aggregate (an operation, or an observer of it), or a reaction to another shared event (a timer's tick is one), and never inside a `with currentTenant` block; no ui listens to one. A timer's tick is always shared: a timer fires with no tenant.
 
 | Situation | Diagnostic |
 | --- | --- |
@@ -1327,7 +1328,7 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 | A deployable runs `for o in Org.all()` without hosting the registry | `loom.tenancy-registry-remote-unsupported` |
 | `as tenant o { … }` (removed; write the `with` form) | `loom.removed-as-tenant` |
 | A `timerSource`'s `for:` event carries a tenant (a timer fires with none: declare the tick tenant-less) | `loom.timer-event-tenant` |
-| A shared (tenant-less) event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
+| A shared (tenant-less) event raised from any other body, or inside a `with currentTenant` block | `loom.cross-tenant-event-raised` |
 | A ui listening to a shared (tenant-less) event that is not `published`, or that carries a masked field | `loom.cross-tenant-event-ui` |
 
 ## `sensitive(...)` — field tagging

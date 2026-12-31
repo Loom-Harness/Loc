@@ -10,7 +10,7 @@
 // unpopulated → `23502 not_null_violation` on insert.
 //
 // A `createdAt`/`updatedAt` field is server-managed iff it is an actual STAMP
-// TARGET (assigned in the aggregate's `contextStamps`) or `access: "managed"`.
+// TARGET (assigned in the aggregate's `contextStamps`) or `protected` / `stamped`.
 // A plain declared field is neither, and is cast + validated like any column.
 // ---------------------------------------------------------------------------
 import type { AggregateIR, FieldIR } from "../../../ir/types/loom-ir.js";
@@ -18,7 +18,7 @@ import type { AggregateIR, FieldIR } from "../../../ir/types/loom-ir.js";
 const TIMESTAMP_NAMES = ["createdAt", "updatedAt"] as const;
 
 /** The `createdAt`/`updatedAt` field names on `agg` that are server-managed
- *  (stamp target or `access: "managed"`) and so must stay OUT of the changeset
+ *  (stamp target or `protected` / `stamped`) and so must stay OUT of the changeset
  *  cast — the lifecycle stamp owns their value.  A plain declared timestamp
  *  field is absent from this set and is cast like a normal column. */
 export function managedTimestampNames(agg: AggregateIR): Set<string> {
@@ -26,7 +26,9 @@ export function managedTimestampNames(agg: AggregateIR): Set<string> {
     (agg.contextStamps ?? []).flatMap((s) => s.assignments.map((a) => a.field)),
   );
   const managedAccess = new Set(
-    (agg.fields as FieldIR[]).filter((f) => f.access === "managed").map((f) => f.name),
+    (agg.fields as FieldIR[])
+      .filter((f) => f.access === "protected" || f.access === "stamped")
+      .map((f) => f.name),
   );
   const out = new Set<string>();
   for (const name of TIMESTAMP_NAMES) {

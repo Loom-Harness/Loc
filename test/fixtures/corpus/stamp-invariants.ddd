@@ -16,9 +16,9 @@ system StampInvariants {
       aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         hours: int
-        managed desk: string
-        managed openedAt: datetime
-        managed dueAt: datetime
+        stamped desk: string
+        stamped openedAt: datetime
+        stamped dueAt: datetime
         function allowed(): int = hours * 2
         derived runsOut: datetime = dueAt
         stamp onCreate {

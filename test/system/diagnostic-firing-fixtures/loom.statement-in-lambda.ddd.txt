@@ -1,0 +1,9 @@
+
+system P {
+  context C {
+    aggregate Order is optimisticallyConcurrent {
+      amounts: int[]
+      operation touch() { let k = amounts.map(n => { return n + 1 }) }
+    }
+  }
+}

@@ -35,12 +35,12 @@ system Demo {
     aggregate Order is optimisticallyConcurrent, has crud {
       subject: string
       isDeleted: bool
-      managed touchedBy: string
+      stamped touchedBy: string
     }
     aggregate Customer is optimisticallyConcurrent, has crud {
       subject: string
       isDeleted: bool
-      managed touchedBy: string
+      stamped touchedBy: string
     }
   }}
   api A has routes(of: M)

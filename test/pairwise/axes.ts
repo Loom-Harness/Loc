@@ -67,10 +67,10 @@
 // bounded below by the largest PAIR product, which stays 5×5 (capability ×
 // authz) — so the compile/schema-load covers grow from ~25 rows to ~30, not
 // to 150.  The generation sweep takes the full cross product and does grow
-// 6× (100 → 600 source systems, 700 → 4200 crossings), which is ~90s of
-// pipeline runs on a job budgeted at 15 minutes.  That trade is the whole
-// point: the generation leg is the one that costs nothing per case, so it is
-// the one that should carry the width.
+// 6× (100 → 600 source systems, 700 → 4200 crossings), which is ~20 CPU
+// minutes of pipeline runs, spread over every core (`generation-leg.ts`).
+// That trade is the whole point: the generation leg costs the least per case,
+// so it is the one that should carry the width.
 // ---------------------------------------------------------------------------
 
 /** Capability mixed into the subject aggregate (`src/macros/prelude.ts`). */
@@ -173,7 +173,7 @@ export function caseId(c: PairwiseCase): string {
  *  platform-clause override, not source text, so it is applied separately).
  *  5 × 4 × 5 × 3 × 2 = 600 systems — still cheap enough for the generation
  *  oracle, which is an in-memory pipeline run with no compiler and no
- *  database (~21ms a case, so ~90s across all five backends).
+ *  database (200–400 ms a crossing).
  *
  *  The compile and schema-load oracles do NOT take this set — they pay an
  *  `npm install` or a Postgres round-trip per case and take the all-pairs

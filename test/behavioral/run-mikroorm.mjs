@@ -47,6 +47,7 @@ import { limitMikroPool, reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { reportLateStoreCalls } from "./late-store-calls.mjs";
 import { reportRequestTransaction } from "./request-transaction.mjs";
 import { reportSaveOrder } from "./save-order.mjs";
+import { reportKeptRows } from "./kept-rows.mjs";
 import { reportPartBatches } from "./part-batches.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { runRelayLaneChecks } from "./relay-lanes.mjs";
@@ -432,7 +433,12 @@ async function runCase(c) {
     // channel owes a delivery (every in-process listener is outbox-delivered
     // on node), so the generated text — not the model's channels — decides
     // whether a request settles.
-    globalThis.__loomSettle = !EXTERNAL_BASE && startsOutboxRelay(deplDir) ? () => awaitOutboxDrained(DATABASE_URL) : undefined;
+    globalThis.__loomSettle = !EXTERNAL_BASE && startsOutboxRelay(deplDir)
+      ? async () => {
+          // Each database of the deployable has its own outbox.
+          for (const url of [DATABASE_URL, ...Object.values(extraDbEnv)]) await awaitOutboxDrained(url);
+        }
+      : undefined;
     const { run } = await import(pathToFileURL(bundle).href);
     const api = await run();
     const indexProbe = EXTERNAL_BASE ? [] : await outboxIndexProbe(deplDir);
@@ -692,6 +698,7 @@ const requestsBad =
   !EXTERNAL_BASE && (only.length === 0 || only.includes("request-transaction")) ? await reportRequestTransaction(DATABASE_URL) : 0;
 // The statements a save of many parts sends, on both adapters.
 const partsBad = !EXTERNAL_BASE && (only.length === 0 || only.includes("part-batches")) ? await reportPartBatches(DATABASE_URL) : 0;
+const keptBad = !EXTERNAL_BASE && (only.length === 0 || only.includes("kept-rows")) ? await reportKeptRows(DATABASE_URL) : 0;
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
 // they need, with two roles in it.
 let jobsFailed = 0;
@@ -733,7 +740,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0 || keptBad > 0
     ? 1
     : 0,
 );

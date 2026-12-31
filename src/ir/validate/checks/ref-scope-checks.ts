@@ -23,6 +23,7 @@ import { crossContextForeignKeys } from "../../plan/cross-context-fk.js";
 import { aggregateAt } from "../../plan/declaration-home.js";
 import {
   foreignReferences,
+  ownedByTenant,
   type ScopedReference,
   scopedReferences,
   unreachableStateReferences,
@@ -33,7 +34,6 @@ import type {
   DeclaredSystemIR,
   SystemIR,
 } from "../../types/loom-ir.js";
-import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 type ScopedReferenceTarget = Pick<ScopedReference, "part" | "field" | "target" | "targetContext">;
@@ -47,7 +47,9 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   const isTenantScoped = (ctx: BoundedContextIR, ref: ScopedReferenceTarget): boolean => {
     const target = aggregateAt({ name: ref.target, context: ref.targetContext }, ctx, contexts);
-    return sys.tenancy !== undefined && target !== undefined && hasTenantOwned(target.agg);
+    return (
+      sys.tenancy !== undefined && target !== undefined && ownedByTenant(target.agg, target.home)
+    );
   };
   const seen = new Set<string>();
   const report = (
@@ -121,10 +123,8 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
     for (const agg of ctx.aggregates) {
       // The context's own reach: what a frozen backend, or no backend, checks.
       if (sys.tenancy && (live.length === 0 || live.length < hosts.length)) {
-        for (const ref of scopedReferences(
-          agg,
-          ctx.aggregates,
-          (r) => aggregateAt(r, ctx, contexts)?.agg,
+        for (const ref of scopedReferences(agg, ctx.aggregates, (r) =>
+          aggregateAt(r, ctx, contexts),
         )) {
           if (ref.scope === "unresolvable") report(ctx, agg, ref);
         }

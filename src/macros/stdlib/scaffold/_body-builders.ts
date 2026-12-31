@@ -43,6 +43,7 @@ import { serverSortable } from "../../../language/server-sortable.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { exactDecimalType } from "../../../util/exact-decimal.js";
+import { isNeverRead } from "../../../util/field-access.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import {
@@ -1201,7 +1202,7 @@ function relatedCard(
  *  collection field has no cell. */
 function partColumns(part: EntityPart): PartColumn[] {
   const out: PartColumn[] = [];
-  for (const p of propertiesOf(part.members)) {
+  for (const p of apiVisible(propertiesOf(part.members))) {
     const name = String(p.name);
     const vo = valueObjectTarget(p.type);
     if (vo) {
@@ -1513,7 +1514,7 @@ export function listShapeForAggregate(agg: Aggregate): ListShape {
   const props = userFacingProperties(agg).filter(
     (p) =>
       !shown.has(String(p.name)) &&
-      !(stamped && p.access === "managed" && AUDIT_LIST_HIDDEN.has(String(p.name))),
+      !(stamped && p.access === "stamped" && AUDIT_LIST_HIDDEN.has(String(p.name))),
   );
   return { label, columns: columnsFromProperties(props).slice(0, MAX_LIST_COLUMNS) };
 }
@@ -1572,7 +1573,7 @@ function labelReads(agg: Aggregate, label: ListLabel): string[] {
  *  emit an uncompilable frontend.  Applied at the crud aggregate
  *  list/detail sites. */
 function apiVisible(props: readonly Property[]): Property[] {
-  return props.filter((p) => p.access !== "internal" && p.access !== "secret");
+  return props.filter((p) => !isNeverRead(p.access));
 }
 
 /** The aggregate-root properties a scaffold LIST column / DETAIL row renders:
@@ -1621,7 +1622,7 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
     // the router's catch-all.  (Live today on a checked-in model:
     // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/models/claimshub-v3.ddd` emits eight `/users/${…}` links
     // across its list and detail pages.)  Render it for what it is instead —
-    // a managed, read-only stamped identity — as plain text.
+    // a read-only stamped identity — as plain text.
     //
     // An UNRESOLVED ref whose text is the principal name is the exact
     // discriminator lowering itself uses (`lowerBase`'s PRINCIPAL_TYPE_NAME

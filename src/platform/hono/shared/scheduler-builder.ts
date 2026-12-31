@@ -157,13 +157,9 @@ export function renderTimerStore(
           "     *  migration. */",
           "    async prepare(): Promise<void> {",
           // The table is DDL: it is created as the migrator, which the runtime role is not.
-          ...(usingMikro
-            ? ddl.map((d) => `      ${run(d)};`)
-            : [
-                `      await ${T.asMigrator}(conn, async (migrator) => {`,
-                ...ddl.map((d) => `        ${run(d, "migrator")};`),
-                "      });",
-              ]),
+          `      await ${T.asMigrator}(conn, async (migrator) => {`,
+          ...ddl.map((d) => `        ${run(d, "migrator")};`),
+          "      });",
           "    },",
           "    /** Record `at` as `timer`'s first mark, unless it has one. */",
           "    async baseline(timer: string, at: Date): Promise<void> {",

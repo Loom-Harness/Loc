@@ -1,4 +1,4 @@
-// Keywords that name an operation, its parameter or an enum value, and that a
+// Keywords that name an operation, its parameter, an enum value or a part, and that a
 // target language also reserves.  The one name rule admits them; node renders
 // them, the frozen targets refuse them (`name:keyword@member`), so the fixture
 // runs on node only, beside the all-backend `target-reserved-words.ddd`.
@@ -40,6 +40,26 @@ system KeywordNamedMembers {
         operation remove() { tally := 4 }
         operation history() { tally := 5 }
       }
+
+      // A read holds each part in a local named after its clause.
+      aggregate Clauses is optimisticallyConcurrent, has crud {
+        title: string
+        contains case: Folder?
+        contains new: Sheet[]
+        entity Folder {
+          label: string
+          contains default: Tab?
+          contains class: Clip[]
+        }
+        entity Sheet { label: string }
+        entity Tab { label: string }
+        entity Clip { label: string }
+        operation file(label: string) {
+          case := Folder { label: label }
+          new += Sheet { label: label }
+        }
+        operation empty() { case := null }
+      }
     }
   }
   api WordsApi has routes(of: Words)
@@ -51,4 +71,5 @@ system KeywordNamedMembers {
 language Domain {
   term Origins { plural: Originses }
   term Verbs { plural: Verbses }
+  term Clauses { plural: Clauseses }
 }

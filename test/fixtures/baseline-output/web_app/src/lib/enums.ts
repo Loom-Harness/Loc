@@ -184,8 +184,6 @@ export function orderStatusLabel(value: string | null | undefined): string {
   const labels: Record<string, string> = {
     Draft: t("Orders.OrderStatus.value.Draft", "Draft"),
     Confirmed: t("Orders.OrderStatus.value.Confirmed", "Confirmed"),
-    Shipped: t("Orders.OrderStatus.value.Shipped", "Shipped"),
-    Cancelled: t("Orders.OrderStatus.value.Cancelled", "Cancelled"),
   };
   return labels[value] ?? value;
 }

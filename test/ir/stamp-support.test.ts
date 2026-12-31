@@ -118,7 +118,7 @@ describe("lifecycle-stamp backend support gate", () => {
         .replace("kind: state", "kind: eventLog")
         .replace(
           "subdomain D",
-          "capability counted { edits: int = 0  stamp onUpdate { edits := edits + 1 } }\n    subdomain D",
+          "capability counted { stamped edits: int  stamp onCreate { edits := 0 }  stamp onUpdate { edits := edits + 1 } }\n    subdomain D",
         ),
     );
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");

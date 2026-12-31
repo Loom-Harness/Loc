@@ -6,10 +6,16 @@
 // is compared with the stored rows, read after the root is written: the root's row is locked
 // from there to the commit, so nothing changes them in between.  Only the difference is written.
 //
+// The rows of the parts and lists come from one function of the store module, `rowsBelow`.
+// The load keeps what it answers, and a save that finds the root unchanged compares with that
+// and reads no table (`kit/node/platform/kept-rows.ts`).  A reference list is always read:
+// deleting a target takes its row away without touching the root.
+//
 // Removed rows go first, descendants before their parents; then the added and changed ones,
 // parents before their descendants.
 
 import type {
+  AggregateIR,
   AssociationIR,
   BoundedContextIR,
   EnrichedAggregateIR,
@@ -22,10 +28,11 @@ import { jsGlobal } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { type PartPlace, placesBelow } from "./part-rows.js";
+import { domainClassType } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { projectValueEntries } from "./repository-save-builder.js";
 import { childTenantEntry } from "./row-tenant.js";
-import { T } from "./ts-symbols.js";
+import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -144,7 +151,87 @@ function childTables(
   ];
 }
 
+/** Whether a load of `agg`, stored relationally, keeps the rows below its root for the save: it
+ *  has a part or a list of value objects, each in a table of its own. */
+export const keepsRowsBelow = (agg: AggregateIR): boolean =>
+  !agg.isAbstract &&
+  !agg.builtin &&
+  (agg.contains.length > 0 || valueCollectionsFor(agg).length > 0);
+
+const ROWS_BELOW = "rowsBelow";
+
+/** What the rows are kept under: two contexts may have an aggregate of one name and ids that
+ *  meet. */
+const keptAs = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string =>
+  JSON.stringify(`${ctx.name}.${agg.name}`);
+
+/** The function of the store module that lists the rows a save of `agg` writes below its
+ *  root, reference lists left out. */
+export function rowsBelowFunction(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  partRow: ChildTableWrites["partRow"],
+): string[] {
+  if (!keepsRowsBelow(agg)) return [];
+  return [
+    `/** The rows below the root of an aggregate, as a save writes them. */`,
+    `const ${ROWS_BELOW} = (aggregate: ${domainClassType(agg)}) => ({`,
+    ...childTables(agg, ctx, partRow)
+      .filter(({ table }) => table.kind !== "refs")
+      .map(({ name, rowsExpr }) => `  ${name}: ${rowsExpr},`),
+    `});`,
+    "",
+  ];
+}
+
+/** The line of a by-id load that keeps the rows below the aggregate `read`, which no body has
+ *  seen yet.  `xmin` is the version its root was read with. */
+export const keepLoadedLine = (
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  at: Readonly<Record<"indent" | "work" | "xmin" | "read", string>>,
+): string =>
+  `${at.indent}${T.keepLoaded}(${at.work}, ${keptAs(agg, ctx)}, id as string, ${at.xmin}, () => ${ROWS_BELOW}(${at.read}));`;
+
+/** How an adapter spells the UPDATE of a root. */
+export interface RootUpdate {
+  /** The local that takes the answer. */
+  readonly local: string;
+  /** The statement, awaited, on the condition that the root's version is `xmin` where one is
+   *  given. */
+  statement(xmin?: string): string;
+  /** How many rows an answer says it changed. */
+  count(answer: string): string;
+}
+
+/** The UPDATE of the root of `aggregate`, and the expression that says how many rows it
+ *  changed. */
+export function rootUpdate(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  indent: string,
+  { local, statement, count }: RootUpdate,
+): { readonly lines: string[]; readonly updated: string } {
+  if (!keepsRowsBelow(agg))
+    return { lines: [`${indent}const ${local} = ${statement()};`], updated: count(local) };
+  const counted = count(`(${statement("xmin")})`);
+  return {
+    lines: [
+      `${indent}${KEPT} = await ${T.updateKept}(work, ${keptAs(agg, ctx)}, aggregate.id as string, async (xmin) => ${counted});`,
+    ],
+    updated: `${KEPT}.updated`,
+  };
+}
+
+/** The local that takes the answer of `rootUpdate`, declared before the root is written. */
+export const keptDeclaration = (agg: EnrichedAggregateIR, indent: string): string[] =>
+  keepsRowsBelow(agg)
+    ? [`${indent}let ${KEPT}: ${TT.UpdatedRoot}<ReturnType<typeof ${ROWS_BELOW}>> | undefined;`]
+    : [];
+
 // The locals of the save, settled by `spellLocals`.
+const KEPT = "__stored__0";
+const BELOW = "__rows__0";
 const rowsOf = (name: string): string => `__${name}Rows__0`;
 const storedRows = (name: string): string => `__stored${upperFirst(name)}Rows__0`;
 const changesOf = (name: string): string => `__${name}Changes__0`;
@@ -164,14 +251,16 @@ export function childTableWrites(
     `${indent}  ${statement("__batch__0")}`,
     `${indent}}`,
   ];
+  const keeps = keepsRowsBelow(agg);
   const compare = tables.flatMap(({ table, name, rowsExpr }) => {
     const [stored, owner] = [storedRows(name), table.storedOwner];
     const none = owner === undefined ? "isNew" : `${owner}.length === 0`;
     const read = adapter.stored(table, owner && `${owner}.map((r) => r.id)`);
     const key = table.kind === "refs" ? table.by : "id";
+    const below = keeps && table.kind !== "refs";
     return [
-      `${indent}const ${table.rows} = ${rowsExpr};`,
-      `${indent}const ${stored} = ${none} ? [] : ${read};`,
+      `${indent}const ${table.rows} = ${below ? `${BELOW}.${name}` : rowsExpr};`,
+      `${indent}const ${stored} = ${below ? `${KEPT}?.rows?.${name} ?? ` : ""}${below ? `(${none} ? [] : ${read})` : `${none} ? [] : ${read}`};`,
       table.kind === "values"
         ? `${indent}const ${changesOf(name)} = ${T.changedLists}(${stored}, ${table.rows});`
         : `${indent}const ${changesOf(name)} = ${T.changes}(${stored}, ${table.rows}, (r) => r.${key}, (r) => r.${key});`,
@@ -200,5 +289,15 @@ export function childTableWrites(
         : []),
     ];
   });
-  return tables.length === 0 ? [] : ["", ...compare, ...remove, ...write];
+  if (tables.length === 0) return [];
+  return [
+    "",
+    ...(keeps ? [`${indent}const ${BELOW} = ${ROWS_BELOW}(aggregate);`] : []),
+    ...compare,
+    ...remove,
+    ...write,
+    ...(keeps
+      ? [`${indent}${T.keepSaved}(work, ${keptAs(agg, ctx)}, aggregate.id as string, ${BELOW});`]
+      : []),
+  ];
 }

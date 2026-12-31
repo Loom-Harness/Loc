@@ -196,7 +196,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   lines.push("");
 
   // Request schemas.  `forCreateInput` drops server-controlled fields
-  // (`managed`, `token`, `internal`) from the client-supplied payload,
+  // (`protected`, `stamped`, `token`, `internal`) from the client-supplied payload,
   // keeping `immutable` (settable on create) and `secret` (client
   // provides password hashes / API keys).  Aligns with the Hono and
   // .NET CreateRequest shapes.  Gated on the contract's create operation
@@ -227,7 +227,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         })),
         createInvariants,
         // Only create-input fields can be validated at the wire boundary —
-        // invariants over excluded fields (e.g. a `managed` collection) are
+        // invariants over excluded fields (e.g. a `protected` collection) are
         // enforced server-side, so they must not refine an absent field.
         new Set(requiredFields.map((f) => f.name)),
       ),

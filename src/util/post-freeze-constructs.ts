@@ -288,6 +288,9 @@ const SORTED = [
    *  workflow is keyed by: the instance is found by a key it is not answered
    *  with (`instanceWireShape`, `src/ir/enrich/enrichments.ts`). */
   "record:keylessInstance@workflow",
+  /** A reference to a base type whose subtypes' read scope the save asks
+   *  (`referencedRows`, `src/ir/plan/ref-scope.ts`). */
+  "ref:base@aggregate",
   /** An `X id unchecked` field of an aggregate or part: the reference is
    *  stored as given — no admission probe, no foreign key — and following it
    *  yields `X?` (`src/ir/plan/ref-scope.ts`). */

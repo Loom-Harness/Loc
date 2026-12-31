@@ -285,7 +285,7 @@ describe("CreateForm renders the create-input contract, not raw fields", () => {
           context C has handlers {
             aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
-              createdByRole: string
+              stamped createdByRole: string
               stamp onCreate { createdByRole := currentUser.role }
             }
           }
@@ -310,7 +310,7 @@ language Domain { term Order { plural: Orders } }
     const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     // The client-suppliable field renders; the server-stamped one does not —
-    // it isn't in Create<Agg>Request (promoteStampTargets → managed →
+    // it isn't in Create<Agg>Request (a stamp target is `stamped` →
     // forCreateInput), so an input/defaultValue for it would not typecheck.
     expect(tsx).toMatch(/data-testid="orders-new-input-customerId"/);
     expect(tsx).not.toMatch(/createdByRole/);

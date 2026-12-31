@@ -2022,17 +2022,17 @@ language Domain { term Customer { plural: Customers } }
     ).toBe(true);
   });
 
-  it("does not require a managed field in a workflow create (the server stamps it)", async () => {
-    // `managed` fields are server-populated, so the canonical create the
+  it("does not require a stamped field in a workflow create (the server stamps it)", async () => {
+    // `stamped` fields are server-populated, so the canonical create the
     // workflow invokes is parameterized by the *create-input* fields,
-    // which drop managed/token/internal.  Omitting `openedAt` is valid
+    // which drop stamped/token/internal.  Omitting `openedAt` is valid
     // (gap fix — was wrongly reported as a missing required field).
     const loom = await loomFrom(`
       context T {
         aggregate Ticket {
           subject: string
           derived display: string = subject
-          managed openedAt: datetime
+          stamped openedAt: datetime
         }
         command CreateTicket { subject: string }
         commandHandler CreateTicket(cmd: CreateTicket): Ticket id {
@@ -2053,8 +2053,8 @@ language Domain { term Ticket { plural: Tickets } }
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
 
-  it("rejects passing a managed field to a workflow create (not a create input)", async () => {
-    // The flip side: a managed field is not a legal create argument either
+  it("rejects passing a stamped field to a workflow create (not a create input)", async () => {
+    // The flip side: a stamped field is not a legal create argument either
     // (the backend create-call has no parameter for it), so providing one
     // is an unknown-field error rather than being silently accepted.
     const loom = await loomFrom(`
@@ -2062,7 +2062,7 @@ language Domain { term Ticket { plural: Tickets } }
         aggregate Ticket {
           subject: string
           derived display: string = subject
-          managed openedAt: datetime
+          stamped openedAt: datetime
         }
         workflow open {
           create(subject: string) {

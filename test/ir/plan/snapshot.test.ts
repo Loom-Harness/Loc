@@ -55,7 +55,7 @@ async function enriched(platform: string, body: string) {
 }
 
 describe("the snapshot plan", () => {
-  it("holds the response rows without managed and token rows, internal fields, and flags the sensitive one and holds it by value", async () => {
+  it("holds the response rows without stamped and token rows, internal fields, and flags the sensitive one and holds it by value", async () => {
     const loom = await enriched("node", USES);
     const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;
     const patient = ctx.aggregates.find((a) => a.name === "Patient")!;

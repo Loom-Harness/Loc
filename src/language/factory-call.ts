@@ -18,7 +18,7 @@
 // event-sourced aggregate the call runs the create action, so it always binds
 // to the action's parameters.  An aggregate with no such signature (no
 // declared `create`, a macro-emitted one) takes its writable properties minus the server-owned ones
-// (`managed` / `token` / `internal`), and those are passed by name: property
+// (`protected` / `stamped` / `token` / `internal`), and those are passed by name: property
 // declaration order is no call signature, and reordering two properties must
 // never silently swap two arguments.
 //
@@ -29,6 +29,7 @@
 
 import { type AstNode, AstUtils } from "langium";
 import { FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
+import { isNeverSent } from "../util/field-access.js";
 import { UNIGNORABLE_STAMP_CAPABILITY } from "../util/unignorable-stamp.js";
 import { builtinDecl } from "./builtin-libraries.js";
 import {
@@ -111,8 +112,6 @@ export function isFactoryMember(agg: Aggregate, member: string): boolean {
   return member === FACTORY_MEMBER || namedEventLogCreate(agg, member) !== undefined;
 }
 
-const SERVER_OWNED: ReadonlySet<string> = new Set(["managed", "token", "internal"]);
-
 /** The parameters of the aggregate's unnamed `create(…)` when the author
  *  declares one with parameters: they ARE the create input.  A macro-emitted
  *  create (`has crud`) narrows nothing — the input stays the full writable
@@ -172,8 +171,7 @@ export function chainProperties(agg: Aggregate, seen: Set<Aggregate> = new Set()
 export function factoryInputFieldNames(agg: Aggregate): string[] {
   const names: string[] = [];
   for (const m of chainProperties(agg)) {
-    const access = typeof m.access === "string" ? m.access : "";
-    if (!SERVER_OWNED.has(access)) names.push(m.name);
+    if (!isNeverSent(m.access)) names.push(m.name);
   }
   return names;
 }

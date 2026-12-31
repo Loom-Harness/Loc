@@ -14,9 +14,9 @@ system PS {
       stamp onUpdate { updatedAt := now() }
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        createdAt: datetime
-        updatedAt: datetime
-        createdBy: guid
+        stamped createdAt: datetime
+        stamped updatedAt: datetime
+        stamped createdBy: guid
       }
     }
   }

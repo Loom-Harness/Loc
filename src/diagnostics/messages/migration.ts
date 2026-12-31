@@ -299,6 +299,18 @@ export const messages = {
     `    ${p.query}\n` +
     `If there are any, dedupe them AHEAD of the index in this same generation (declaring one silences this warning):\n` +
     `    migration "dedupe-…" { sql before "UPDATE ${p.storedTable} SET ${p.storedColumn} = … WHERE …" }`,
+  "loom.migration-unique-on-existing-table#part": (p: {
+    module: unknown;
+    clauses: unknown;
+    index: unknown;
+    table: unknown;
+    query: string;
+    statement: string;
+  }) =>
+    `migration for module "${p.module}": ${p.clauses} of table ${p.table} may hold several stored parts of one owner, and holds at most one now (unique index ${p.index}). One owner with two fails CREATE UNIQUE INDEX at boot, the migration rolls back, and later generations queue behind it. List them:\n` +
+    `    ${p.query}\n` +
+    `If there are any, move or delete all but one AHEAD of the index in this same generation (declaring a step silences this warning). This keeps the part with the lowest id and deletes the others:\n` +
+    `    migration "one-part" { sql before "${p.statement}" }`,
   /** An enum CHECK on an existing table lost a member (deleted or renamed in
    *  the `enum`) and no migration step accounts for it.  The constraint lands
    *  NOT VALID, so the deploy would succeed, but rows still holding a removed

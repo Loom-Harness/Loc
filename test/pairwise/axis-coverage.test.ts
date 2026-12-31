@@ -97,13 +97,13 @@ const MAX_DEFERRAL_DAYS = 180;
 const WAIVERS: Record<string, Waiver> = {
   "capability timestamped": {
     deferred:
-      "the `timestamped` mixin (managed createdAt/updatedAt) is not an axis value; `changeAudited` (the audit trail) is",
+      "the `timestamped` mixin (stamped createdAt/updatedAt) is not an axis value; `changeAudited` (the audit trail) is",
     reviewUntil: "2027-02-28",
     issue: "#5119",
   },
   "capability attributed": {
     deferred:
-      "the `attributed` mixin (managed createdBy/updatedBy, needs a principal) is not an axis value; `changeAudited` (the audit trail) is",
+      "the `attributed` mixin (stamped createdBy/updatedBy, needs a principal) is not an axis value; `changeAudited` (the audit trail) is",
     reviewUntil: "2027-02-28",
     issue: "#5119",
   },

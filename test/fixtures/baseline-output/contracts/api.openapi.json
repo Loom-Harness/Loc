@@ -1937,9 +1937,7 @@
         "type": "string",
         "enum": [
           "Draft",
-          "Confirmed",
-          "Shipped",
-          "Cancelled"
+          "Confirmed"
         ]
       },
       "PlaceOrderRequest": {

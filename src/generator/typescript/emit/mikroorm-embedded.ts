@@ -70,7 +70,7 @@ import {
 } from "./mikroorm-shared.js";
 import {
   mikroWorkMembers,
-  PENDING_EVENTS,
+  pendingEventsLine,
   queryLines,
   saveTransactionLines,
   WORK_USER,
@@ -411,7 +411,7 @@ export function renderMikroEmbeddedRepository(
     ),
     ...attach,
     versioned && savedVersionDecl("    "),
-    PENDING_EVENTS,
+    pendingEventsLine(agg),
     ...saveTransactionLines(
       agg,
       guarded

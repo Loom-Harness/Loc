@@ -17,10 +17,6 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 (R1–R5); data visibility is flat by
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
-> **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
-> - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
-> - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
-
 ## Surface
 
 ```ddd
@@ -358,7 +354,10 @@ const [row] = await db.select({ revenue: sum(schema.workOrders.amount) }).from(s
 ```
 
 So every such read raises **`loom.tenancy-filter-bypass`** (a warning, naming
-the read, the aggregate and the claim that no longer applies). Three
+the read, the aggregate and the claim that no longer applies), in whatever body it
+stands: a handler, a workflow, a domain service. A read of an abstract base
+answers the rows of its subtypes, so it warns when a subtype carries `tenantOwned`
+and the base does not, and names the subtype. Three
 properties of that gate are deliberate:
 
 - **It does not consult `auth { enforcement: }`.** The language default is
@@ -416,16 +415,23 @@ stays, as the standing record that this read crosses the boundary.
 ## A row stays with its tenant
 
 The create stamps `tenant`, and nothing changes it afterwards: the rows below the
-row and the references to it carry the same tenant. An operation that assigns another
-one is refused, `loom.tenant-moved`:
+row and the references to it carry the same tenant. A body that assigns another one is
+refused, `loom.tenant-moved`: an operation, a `destroy`, an `apply`, and a `stamp`,
+whether `onCreate` or `onUpdate`, of the aggregate, its context or a capability. That
+includes `tenant := currentTenant`, which only a `stamp onCreate` may say: whoever writes a
+shared row later may work in another tenant.
 
 ```ddd
 operation move(to: Org id) { tenant := to }   // error: loom.tenant-moved
+stamp onUpdate { tenant := owner }            // error: loom.tenant-moved
 ```
 
 To hand data to another tenant, a handler creates a new row there
-([`with tenant`](#the-with-statement)). The assignment in a `create` is refused too
+([`with currentTenant = …`](#the-with-statement)). The assignment in a `create` is refused too
 (`loom.create-param-overwritten`), since the stamp replaces it.
+
+On node, a [hand-written operation](extern.md) that sets the row's `_tenant` is refused when the
+row is saved: the transaction rolls back and the request answers 500.
 
 ## Unique keys are per tenant
 
@@ -484,11 +490,11 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
 | `loom.removed-cross-tenant` | an aggregate or event header, or a policy rule, carries the word `crossTenant`; drop it — data outside a `has multitenancy` context is shared, and a policy rule widens across tenants only through a share record or the registry rung | error |
 | `loom.tenancy-claim-type-mismatch` | the claim is not typed `<Registry> id` or `<Registry> id?` (see the claim rule above) | error |
-| `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
+| `loom.tenancy-filter-bypass` | a read (a query-time `projection`, or a `find` / `all` / `getBy` in any body) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.ignoring-read-after-write` | a read with `ignoring tenantOwned` / `*` after the body's transaction has written — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter) | error |
 | `loom.projection-shared-field` | a folded projection over shared and tenant events where both write one field, or a handler reads a field the other side fills — see [Folded projections](#folded-projections--rows-carry-the-events-tenant) | error |
 | `loom.tenancy-tenantless-gate` | a gate on tenant-less rows (a shared aggregate's policy gates, row rules and `requires`; a tenant-less workflow's instance read gate; the dead letters once some can have no tenant; the registry's create) reading `currentUser.role` or `currentTenant` — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
-| `loom.tenancy-tenantless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
+| `loom.tenancy-tenantless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate, or of an abstract base with `tenantOwned` subtypes — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-workflow` | a query-time projection `from <Workflow>` whose instance rows carry a tenant — see [Workflow instances](#workflow-instances--rows-carry-the-starters-tenant) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
@@ -602,14 +608,35 @@ off the referenced aggregate (D-REF-ADMISSION):
 |---|---|---|
 | `tenantOwned`, table beside the row | `row-tenant` | probed under the target's read scope |
 | shared data, or no tenancy | `global` | the foreign key alone |
+| a base type | its subtypes' | a row of any subtype, each under that subtype's own scope; a base in the middle admits only what is below it |
 | the registry | `global` | the foreign key alone — a row may name another tenant (a share's grantee) |
 | `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
+
+A reference to a base type is checked like one to its subtypes, since it names one of
+their rows. The frozen backends refuse it (`loom.target-frozen-unsupported`) where a
+subtype adds the scope.
+
+```ddd
+abstract aggregate Party { name: string }
+aggregate Person extends Party is tenantOwned { nick: string }
+aggregate Firm extends Party is tenantOwned { vat: string }
+aggregate Deal is tenantOwned { party: Party id }   // probed: a Person or a Firm the caller may read
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const found = await tx.select({ id: schema.party.id }).from(schema.party).where(and(
+  inArray(schema.party.id, fresh),
+  or(personScope({ by: this.#work.caller }), firmScope({ by: this.#work.caller })),
+));
+```
 
 A reference into **another context** is checked on save wherever the
 deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires
 … }`, or the deny literal under `denyByDefault`), then a lookup under its read
-scope.  A row the caller could not read — another tenant's, one the gate
+scope.  For a base that gate is the one of every subtype, as on the base's own route; a
+projection `from` or `join` of a base in another context asks the same.  A row the caller could not read — another tenant's, one the gate
 refuses, one that does not exist — is refused alike, with the same 422.  This
 holds for any target, shared and untenanted ones included (existence is
 checked too; where the two contexts share one database the id also gets a
@@ -1995,14 +2022,33 @@ that calls itself is `loom.policy-fn-cycle`.
 An event that carries `tenantOwned` (written `event X is tenantOwned`, or
 applied by its context's `has multitenancy`) is a **tenant event**: it carries
 the tenant of the row it is raised on, else the raiser's. Every other event is
-**shared** (tenant-less): it carries no tenant, and is raised only by its timer, an
-operation of a shared aggregate, or a reaction to another shared event
-(`loom.cross-tenant-event-raised`). A timer fires with no tenant, so its tick is
+**shared** (tenant-less): it carries no tenant, and is raised only by its timer, a
+shared aggregate (an operation, or an observer of it), or a reaction to another
+shared event, a timer's tick included. Every other body is refused, and so is an `emit`
+inside a `with currentTenant` block, which works for one tenant
+(`loom.cross-tenant-event-raised`). A context that belongs to no tenancy, in a system with
+[several](#several-tenancies), has shared events only: a handler there calls an operation of a
+shared aggregate, which raises the event. On node a hand-written (`extern`) body follows the
+same rule: the events its handler or operation may not raise are left out of the type of
+`ctx.emit` and `_raiseEvent`, and one that got past the types is refused when it is raised or, at
+the latest, when the save takes it off the aggregate
+([Externs](extern.md#extern-application-layer-handlers-commandhandler--queryhandler)). A timer fires with no tenant, so its tick is
 always shared (`loom.timer-event-tenant`). A ui may listen to a shared event: its
 channel is `delivery: broadcast`, so one message reaches every signed-in
 browser, whichever tenant it operates in. The event must be `published` and carry
 no masked field, since no caller's mask applies to a broadcast
 (`loom.cross-tenant-event-ui`).
+
+**What a shared event carries is the author's to judge.** A listener with no tenant
+reads every row of the tenant registry with no `ignoring` and no warning, and tenant
+rows with `ignoring tenantOwned` (a warning, `loom.tenancy-filter-bypass`). The
+compiler does not check whether a value read there goes into the shared event it
+raises. The check looks at where the event is raised; what you put into shared
+state or a shared aggregate is yours to decide. Every listener of that event gets it, and with a ui listening every signed-in
+browser of every tenant. So put in a shared event only what every tenant may know: a
+time, a count over all tenants, the id of a shared row. The name of a tenant, or any
+other field of its registry row, is not such a value. Work for one tenant belongs in
+`with currentTenant = o.id { … }`, with a tenant event.
 
 A reaction to a timer tick or a shared event is **tenant-less**: it runs
 as the system principal with no tenant, whichever tenant raised the event (its

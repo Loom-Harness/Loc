@@ -86,7 +86,7 @@
     },
     "modifiers": {
       "name": "storage.modifier.ddd",
-      "match": "\\b(private|extern|abstract|extends|audited|provenanced|readonly|transactional|required|display|primary|immutable|managed|token|internal|secret|static|sensitive|softDeletable|embedded|ownTable|sharedTable|raw|bi|search|cache|persistedAs|inheritanceUsing|shape|stateBased|eventSourced|readCommitted|readUncommitted|repeatableRead|serializable|denyByDefault|persistence|persistenceStrategy)\\b"
+      "match": "\\b(private|extern|abstract|extends|audited|provenanced|readonly|transactional|required|display|primary|immutable|protected|stamped|token|internal|secret|static|sensitive|softDeletable|embedded|ownTable|sharedTable|raw|bi|search|cache|persistedAs|inheritanceUsing|shape|stateBased|eventSourced|readCommitted|readUncommitted|repeatableRead|serializable|denyByDefault|persistence|persistenceStrategy)\\b"
     },
     "primitive-types": {
       "name": "support.type.primitive.ddd",

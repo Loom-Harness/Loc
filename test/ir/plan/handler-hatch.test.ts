@@ -104,6 +104,7 @@ describe("handlerHatch", () => {
     expect(handlerHatch(cmd("PlaceOrder"), ctx, undefined)!.ctx).toEqual({
       repositories: [{ repoName: "Orders", aggName: "Order" }],
       events: ["Placed"],
+      raisable: ["Placed"],
       emit: true,
       principal: false,
       ports: [],

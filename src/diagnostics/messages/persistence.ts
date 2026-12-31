@@ -496,7 +496,7 @@ export const messages = {
     `Move it into a queryHandler: \`let h = Order.history(id)\` then \`return h\`.`,
   "loom.history-not-audited": (p: { handler: unknown; repoName: unknown; aggName: unknown }) =>
     `queryHandler '${p.handler}' reads '${p.repoName}.history(…)', but '${p.aggName}' keeps no history: ` +
-    `the aggregate must be \`is changeAudited\`, with a response record with at least one field that is not managed or secret.`,
+    `the aggregate must be \`is changeAudited\`, with a response record with at least one field that is not stamped or secret.`,
   "loom.findall-criterion-mismatch": (p: {
     owner: unknown;
     critName: unknown;
