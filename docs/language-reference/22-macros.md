@@ -55,7 +55,7 @@ The macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered 
 | `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations, and `is softDeletable` when missing |
 | `softDelete` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
 | `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
-| `handlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
+| `handlers` | `context` | `of: Aggregate \| Workflow \| Projection` (optional) | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
 | `pagedHandler` | `context` | `of: Criterion \| Retrieval`, `requires?: Policy` | a paged `queryHandler` over the read-only port (`Agg.all(<read>)`), optionally gated |
 | `getHandler` | `context` | `of: Criterion \| Aggregate`, `key?: string`, `requires?: Policy` | a single-row `queryHandler` answering a criterion's first match or a unique key's row, 404 on a miss, optionally gated |
 | `routes` | `api` | `of: Subdomain` | one `route` per handler `handlers` emits for the subdomain |
@@ -375,6 +375,15 @@ commandHandler RenameProduct(cmd: RenameProduct) {
 ```
 ::: end
 
+`has handlers` is for every declaration of the context, and `has handlers(of: …)` for one aggregate, workflow (its instance reads) or projection. An aggregate's history, event-stream and permission reads belong to the aggregate. Unfolding `has handlers` writes one such call each, and unfolding a call writes that one's records and handlers, so you can write out the handlers of `Order` and leave the rest to the macro:
+
+```ddd
+// has handlers, unfolded once
+context Ordering has handlers(of: Order), handlers(of: Memo), handlers(of: Ship), handlers(of: OrderTotals) { … }
+```
+
+A header that names its declarations gives a new one nothing until it names it too. A hosted context is told which aggregate is left out (`loom.hosted-context-without-records`), and `has routes(of: …)` which aggregate, workflow or projection it routes for nothing (`loom.route-send-record`). `handlers` beside `handlers(of: …)`, the same declaration twice, one of another context, and one with nothing to write are refused (`loom.scaffold-handlers-of`).
+
 Every handler takes one record. A record that addresses one existing aggregate (an operation, `destroy`, the get-by-id read, a permission query) carries its `id`, which the route's `{id}` binds; a create record carries the create inputs. The record has the name of its handler, starting with a capital: `CanCloseTicket` for `canCloseTicket`.
 
 An operation whose result is an expected failure (`T or E`, a union with an `error` variant) gets a handler that answers that result: the handler declares it and answers each variant from its own arm (`return` the success, `fail` the error), so the error answers its mapped status and rolls the command back (see [Expected failures](13-workflows.md#expected-failures)). An operation whose result is any other `or` union (`int or string`) is answered bare, on the tagged `type` wire; a handler answering a union with more than one non-`error` variant is refused on the frozen backends (`loom.target-frozen-unsupported`, `result:multiSuccess@handler`).
@@ -572,8 +581,9 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.macro-non-ast-result` | `expand` returned something that isn't an AST member or capability node |
 | `loom.macro-escapes-host` | an emitted node targets a destination outside the host's subtree — a macro may only modify its host or its descendants |
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
-| `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or the records |
+| `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or `has handlers(of: X)` beside the ones the header names, or the records |
 | `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
+| `loom.scaffold-handlers-of` | error — `handlers(of: X)` stands beside `handlers` or another one for `X`, names a declaration of another context, or has nothing to write |
 | `loom.page-macro-place` | `columns`, `fields`, `cards` or `actions` stands anywhere but directly among the entries of its element |
 | `loom.page-macro-argument` | one of them has an argument it does not take, lacks one it needs, an `except:` that is no list of names, or a `via:` that is no list of apis |
 | `loom.page-macro-of-unknown` | its `of:` names no aggregate or entity part, or `cards` or `actions` is given a part (`loom.ambiguous-name` when several declarations have the name) |

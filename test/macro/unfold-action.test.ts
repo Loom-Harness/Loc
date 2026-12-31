@@ -13,6 +13,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { validationHelper } from "../_helpers/versioned.js";
+import { inAnyOrder, withWrittenHandlers } from "../_helpers/written-handlers.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);
@@ -587,9 +588,9 @@ language Domain { term Order { plural: Orders } }
       }`);
     const before = await generateSystemFiles(source);
     expect([...before.keys()].filter((f) => /follow.*\.tsx$/.test(f)).length).toBeGreaterThan(1);
-    const unfolded = await unfold(source, "handlers {");
+    const unfolded = await withWrittenHandlers(source, "Ordering");
     expect(unfolded).toContain("command AddNote {");
-    expect(await generateSystemFiles(unfolded)).toEqual(before);
+    expect(inAnyOrder(await generateSystemFiles(unfolded))).toEqual(inAnyOrder(before));
   });
 
   // `AuditEntry id` names the built-in aggregate; the bare keyword is the history
@@ -597,9 +598,11 @@ language Domain { term Order { plural: Orders } }
   it("writes the reads of the audit store as source that parses", async () => {
     const source = app(`policy { read AuditEntry requires true }
       aggregate Order is changeAudited has crud { code: string }`);
-    const unfolded = await unfold(source, "handlers {");
+    const unfolded = await withWrittenHandlers(source, "Ordering");
     expect(unfolded).toContain("id: AuditEntry id");
     expect(unfolded).toContain("): AuditEntryResponse paged {");
-    expect(await generateSystemFiles(unfolded)).toEqual(await generateSystemFiles(source));
+    expect(inAnyOrder(await generateSystemFiles(unfolded))).toEqual(
+      inAnyOrder(await generateSystemFiles(source)),
+    );
   });
 });

@@ -59,26 +59,29 @@ type ContractRecord = PayloadDecl & ContextMember;
 export function contractRecords(
   ctx: BoundedContext,
   taken: ReadonlySet<string> = new Set(),
+  /** The aggregates whose records are asked for. */
+  written: (agg: Aggregate) => boolean = () => true,
 ): ContractRecord[] {
   const out: ContractRecord[] = [];
   const seen = new Set<string>();
-  const emit = (rec: ContractRecord) => {
+  // A part two aggregates have is the first one's, also when only the second is asked for.
+  const emit = (agg: Aggregate, rec: ContractRecord) => {
     if (seen.has(rec.name) || taken.has(rec.name)) return;
     seen.add(rec.name);
-    out.push(rec);
+    if (written(agg)) out.push(rec);
   };
 
   // Response records — the read-projection contracts.
   for (const agg of (ctx.members ?? []).filter(isAggregate)) {
-    emit(response(`${agg.name}Response`, [...apiReadFields(agg)]));
-    for (const partRec of partResponses(agg)) emit(partRec);
+    emit(agg, response(`${agg.name}Response`, [...apiReadFields(agg)]));
+    for (const partRec of partResponses(agg)) emit(agg, partRec);
   }
 
   // Command / query records — the request contracts, one per request the
   // context serves.  A handler target is a request target with a declared
   // repository, so every handler `handlers` emits names one of these.
   for (const t of requestTargets(ctx)) {
-    emit(contractForTarget(t));
+    if (written(t.agg)) emit(t.agg, contractForTarget(t));
   }
 
   return out;

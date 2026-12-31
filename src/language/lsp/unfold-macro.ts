@@ -131,6 +131,19 @@ function unfoldMacroIn(
     callNode: call,
   };
 
+  // A macro that is several smaller calls of itself unfolds into those.
+  const smaller = asBefore(call, () =>
+    macro.levels?.({ target: host as never, args: args as never }),
+  );
+  if (smaller && smaller.length > 0) {
+    const calls = smaller.map((given) => ({
+      word: "has" as const,
+      text: renderMacroCallSyntax(call.name, given),
+    }));
+    const edit = buildHeaderEdit(document, host, call, calls);
+    return edit && { title: `Unfold macro '${call.name}'`, edits: [edit] };
+  }
+
   // Record `invokeMacro(child, { target })` calls instead of running
   // them.  Each recording becomes a `with child` clause on its target
   // — that's the one-level unfold semantics.

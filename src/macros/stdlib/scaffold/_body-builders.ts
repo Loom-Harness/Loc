@@ -896,7 +896,7 @@ function routesHistory(agg: Aggregate): boolean {
   return (
     ctx !== undefined &&
     aggregateServesHistory(agg) &&
-    hasScaffoldHandler(ctx, historyHandlerName(agg.name))
+    hasScaffoldHandler(ctx, agg.name, historyHandlerName(agg.name))
   );
 }
 

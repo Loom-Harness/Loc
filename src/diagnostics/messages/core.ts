@@ -435,6 +435,14 @@ export const messages = {
   }) =>
     `handlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
     `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop handlers.`,
+  "loom.scaffold-handlers-of": (p: { name: string; context: string }) =>
+    `'${p.name}' is not declared in context '${p.context}', and \`handlers\` writes only for its own context. Write \`has handlers(of: ${p.name})\` on the context that declares it.`,
+  "loom.scaffold-handlers-of#beside-all": (p: { name: string; context: string }) =>
+    `\`has handlers\` on '${p.context}' writes the handlers of '${p.name}' already. Delete \`handlers(of: ${p.name})\`, or name each declaration in place of \`handlers\`.`,
+  "loom.scaffold-handlers-of#twice": (p: { name: string; context: string }) =>
+    `'${p.context}' says \`handlers(of: ${p.name})\` more than once. Keep one.`,
+  "loom.scaffold-handlers-of#nothing": (p: { name: string; context: string }) =>
+    `\`handlers(of: ${p.name})\` writes nothing: '${p.name}' of '${p.context}' is a workflow without instances to read, or a projection no handler can read. Delete it.`,
   "loom.macro-arg-duplicate": (p: { name: unknown; macroName: unknown }) =>
     `Duplicate argument '${p.name}' in call to macro '${p.macroName}'.`,
   "loom.macro-arg-unknown": (p: { name: unknown; macroName: unknown; spec: unknown }) =>

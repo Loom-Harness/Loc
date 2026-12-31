@@ -326,8 +326,8 @@ export function pagesForWorkflowInstances(
   const ctx = wf.$container as BoundedContext | undefined;
   const handled =
     ctx !== undefined &&
-    hasScaffoldHandler(ctx, instanceListHandlerName(wf.name)) &&
-    hasScaffoldHandler(ctx, instanceGetHandlerName(wf.name)) &&
+    hasScaffoldHandler(ctx, wf.name, instanceListHandlerName(wf.name)) &&
+    hasScaffoldHandler(ctx, wf.name, instanceGetHandlerName(wf.name)) &&
     instanceReadTargets(ctx).some((t) => t.workflow === wf);
   if (!handled) return [];
   // `List<W>Instances` answers a page wherever live targets alone read it.
@@ -455,7 +455,8 @@ function projectionRouteFor(
   api: string,
 ): { api: string; operationId: string } | undefined {
   const ctx = agg.$container as BoundedContext | undefined;
-  if (!ctx || !hasScaffoldHandler(ctx, projectionGetHandlerName(projection))) return undefined;
+  if (!ctx || !hasScaffoldHandler(ctx, projection, projectionGetHandlerName(projection)))
+    return undefined;
   const target = queryProjectionReadTargets(ctx).find(
     (t) => t.projection.name === projection && t.shape === "one" && t.params.length === 0,
   );

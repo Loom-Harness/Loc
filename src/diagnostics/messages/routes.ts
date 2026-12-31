@@ -65,6 +65,9 @@ export const messages = {
   "loom.route-send-record#scaffolded": (p: { label: unknown; record: unknown; context: unknown }) =>
     `\`has routes(of: …)\` routes '${p.label}' to '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'. ` +
     `Give '${p.context}' \`has handlers\`, or write the record and its handler. To serve the api without this route, write its routes out in place of \`has routes\`.`,
+  "loom.route-send-record#by-name": (p: { context: string; name: string; records: string }) =>
+    `\`has routes(of: …)\` routes the requests of '${p.name}', but the header of '${p.context}' names its handlers one by one and leaves '${p.name}' out, so nothing takes ${p.records}. ` +
+    `Add \`handlers(of: ${p.name})\` to it, or write the records and their handlers.`,
   "loom.route-handler-mismatch": (
     p: Record<"context" | "record" | "aggregate" | "subject", unknown>,
   ) =>
