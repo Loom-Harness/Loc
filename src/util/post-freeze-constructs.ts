@@ -294,6 +294,9 @@ const SORTED = [
   /** A reference to a base type whose subtypes' read scope the save asks
    *  (`referencedRows`, `src/ir/plan/ref-scope.ts`). */
   "ref:base@aggregate",
+  /** An `X id` in a workflow's state, its stream's events or a folded row, whose target's
+   *  read scope the save asks (`stateReferences`, `src/ir/plan/ref-scope.ts`). */
+  "ref:state@workflow",
   /** An `X id unchecked` field of an aggregate or part: the reference is
    *  stored as given — no admission probe, no foreign key — and following it
    *  yields `X?` (`src/ir/plan/ref-scope.ts`). */

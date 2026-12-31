@@ -81,6 +81,7 @@ import {
 import { declaredReadObservers } from "../../plan/read-observers.js";
 import {
   admittedReferences,
+  askedStateReferences,
   baseReferences,
   inValueObject,
   referencePath,
@@ -1554,6 +1555,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             origin: a.origin,
           })),
         ),
+  },
+  "ref:state@workflow": {
+    label: "a checked reference in a workflow's state or a folded row",
+    backend: (ctx, sys) =>
+      askedStateReferences(ctx, contextsOf(sys, ctx)).map(({ owner, holder, ref }) => ({
+        what: `'${ctx.name}.${owner.name === holder ? "" : `${owner.name}.`}${holder}.${referencePath(ref)}' (\`${ref.target} id\`)`,
+        source: `${ctx.name}/${owner.name}`,
+      })),
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",

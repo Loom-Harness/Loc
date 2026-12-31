@@ -94,6 +94,18 @@ describe("references of an event-sourced aggregate", () => {
     expect(foreign?.message).toContain("'Client' ('Opened.party')");
   });
 
+  it("advises `unchecked` only where it is accepted", async () => {
+    const UNCHECKED = "`<field>: <Target> id unchecked`";
+    const [event] = await found({ platform: "java" });
+    expect(event?.message).toContain(
+      `in a value object of the event, whose field is declared ${UNCHECKED}`,
+    );
+    const [state] = await found({ platform: "java", more: "lead: Party id?" });
+    expect(state?.message).not.toContain("unchecked");
+    const [live] = await found({ more: "lead: Party id?", held: "loose: Loose?" });
+    expect(live?.message).toContain(`declare the reference \`unchecked\` (${UNCHECKED})`);
+  });
+
   it("refuses a state field an `unchecked` reference of an event can fill", async () => {
     const [refused] = await found({ more: "lead: Party id?", held: "loose: Loose?" });
     expect(refused?.message).toContain("'Party' ('lead')");

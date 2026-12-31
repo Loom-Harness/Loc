@@ -726,7 +726,8 @@ no longer exists: an event may be about one that was just deleted.  A reference 
 shared data is stored as given, and `unchecked` opts a field out.  A reference to an
 aggregate the deployable does not host cannot be checked and is
 `loom.tenancy-ref-unresolvable`, as on an aggregate.  The reference backend renders
-this check.
+this check; a frozen one refuses a model that needs it (`loom.target-frozen-unsupported`),
+but for a key that is always the id of the row that raised the event.
 
 ```ddd
 workflow Review {
