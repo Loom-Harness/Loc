@@ -67,13 +67,13 @@ describe("reactor binds the system principal (ruling D1)", () => {
   it("node: runs in the event's frame and every emitted symbol is bound", async () => {
     const files = await generateSystemFiles(system("node", GATE));
     const relay = files.get("api/host/outbox.ts") ?? "";
-    // The reaction runs in its event's frame, whose caller is the system principal.
-    expect(relay).toContain("await runAsEventOrigin(origin, () =>");
+    // The reaction is handed its event's origin, whose caller is the system principal.
+    expect(relay).toContain(" as unknown as Events.DomainEvent, origin ?? null)");
     expect(files.get("api/ord/order.gates.ts") ?? "").toContain(
       "(work.caller.user.isSystem === true) ||",
     );
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
-    expect(mw).toContain("export function systemPrincipal(): User {");
+    expect(mw).toContain("export function systemPrincipalFor(origin: EventOrigin | null): User {");
     expect(mw).toContain("    isSystem: true,");
     // Every claim is EMPTY on the system principal.
     expect(mw).toContain("    permissions: [],");
@@ -107,7 +107,7 @@ system S {
 }
 }`);
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
-    const sp = mw.slice(mw.indexOf("export function systemPrincipal"));
+    const sp = mw.slice(mw.indexOf("export function systemPrincipalFor"));
     expect(sp).toContain('    customerId: null as unknown as UserClaims["customerId"],');
     expect(sp).not.toContain("Ids.");
     for (const dir of honoProjectDirs(files)) expect(unboundSymbols(files, dir)).toEqual([]);

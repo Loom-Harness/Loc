@@ -22,10 +22,9 @@
 // reactor fires with no new machinery.  Emitted ONLY when the deployable owns at
 // least one timerSource; a timer-free deployable is byte-identical to before.
 
-import { ref } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { tsImportSlot } from "../../../generator/_imports/ts.js";
 import { tsCalendarDate } from "../../../generator/typescript/codec-spelling.js";
-import { authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
+import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EventIR, FieldIR, TimerSourceIR } from "../../../ir/types/loom-ir.js";
@@ -344,8 +343,8 @@ export function renderTimerScheduler(
   tables: SystemTables,
   /** The model's tests move time: each timer also answers an advance. */
   testClock: boolean,
-  /** The deployable carries auth: a tick has no request, so the dispatch runs as
-   *  the system principal with no tenant (D-REACTOR-SYSTEM-PRINCIPAL). */
+  /** The deployable carries auth: a tick has no request, so the dispatch gets
+   *  a log frame, and names no tenant (D-REACTOR-SYSTEM-PRINCIPAL). */
   systemFrame = false,
 ): string {
   const { cron, interval } = partitionByCadence(timers);
@@ -356,7 +355,7 @@ export function renderTimerScheduler(
     tsImportSlot(barrel("ids")),
     `import type * as Events from "${barrel("events")}";`,
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-    tsImportSlot(authModule("middleware")),
+    tsImportSlot(obsModule("als")),
     `import { baseLogger } from "${obsModule("log")}";`,
     "",
     "// Starts every owned timer; the returned disposer stops them.",
@@ -368,10 +367,9 @@ export function renderTimerScheduler(
     `  const rows = ${T.openTimers}(db, ${T.systemScope}("timers"));`,
     ...(systemFrame
       ? [
-          "  // A tick is raised by no request: its listeners' reads and gates get the",
-          "  // system principal, with no tenant.",
+          "  // A tick is raised by no request: its listeners log in a frame of its own.",
           `  const events: ${TT.DomainEventDispatcher} = {`,
-          `    dispatch: (event, origin) => ${ref(tsNamed(authModule("middleware"), "runAsEventOrigin"))}(noOrigin, () => dispatcher.dispatch(event, origin)),`,
+          `    dispatch: (event, origin) => ${T.runInOwnContext}(null, () => dispatcher.dispatch(event, origin)),`,
           "    recordDurable: dispatcher.recordDurable?.bind(dispatcher),",
           "  };",
           "  const noOrigin = { tenant: null, causedBy: null };",

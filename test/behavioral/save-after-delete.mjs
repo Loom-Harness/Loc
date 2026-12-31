@@ -24,6 +24,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resetDatabase } from "./cases.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { importRepositories } from "./repositories.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -95,26 +96,20 @@ const entrySource = (dir, database) => {
   return `
 ${imports}
 import { createApp } from ${J(join(dir, "host/app.ts"))};
-import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
-import { pass as mark } from ${J(join(dir, "platform/gate.ts"))};
-import { unboundedWork } from ${J(join(dir, "platform/work.ts"))};
+import { anonymousScope } from ${J(join(dir, "platform/store.ts"))};${importRepositories(dir)}
 ${Object.keys(SHAPES)
   .map((n) => `import { ${n} } from ${J(join(dir, `bank/${stem(n)}.ts`))};\nimport { ${n}Repository } from ${J(join(dir, `bank/${stem(n)}.repository.ts`))};`)
   .join("\n")}
-
-// A row as its gates module marks it, for a store without an entry.
-const pass = (row, as) => mark(unboundedWork(null, () => null, null), row, as);
 
 export async function run() {
   const checks = [];
   ${open}
   try {
-    const events = { dispatch: async () => {} };
     const shapes = { ${Object.keys(SHAPES).map((n) => `${n}: [${n}, ${n}Repository, ${n.startsWith("Versioned")}]`).join(", ")} };
     for (const [name, [Row, Repository, versioned]] of Object.entries(shapes)) {
-      const [here, there] = replicas.map((db) => new Repository(ambientWork(db, events)));
+      const [here, there] = replicas.map((db) => repository(Repository, { db, caller: anonymousScope() }));
       const refused = async (row) => {
-        const error = await here.save(pass(row, "changed")).then(() => "saved", (e) => e.constructor.name + ": " + e.message);
+        const error = await here.save(row).then(() => "saved", (e) => e.constructor.name + ": " + e.message);
         return { error, back: (await there.findById(row.id)) !== null };
       };
       // The words of a load that finds nothing, or of a stale write.
@@ -123,28 +118,28 @@ export async function run() {
       const fresh = () => Row.create({ name: "a", others: [] });
 
       const first = fresh();
-      await here.insert(pass(first, "new"));
+      await here.insert(first);
       const loaded = await here.findById(first.id);
       loaded.touch();
-      await there.remove(pass(first, "removed"));
+      await there.remove(first);
       const inTurn = await refused(loaded);
       checks.push({ name: "in turn: " + name, ok: ok(first, inTurn), detail: inTurn });
 
       const again = fresh();
-      await here.insert(pass(again, "new"));
-      await there.remove(pass(again, "removed"));
+      await here.insert(again);
+      await there.remove(again);
       again.touch();
       const newRow = await refused(again);
       checks.push({ name: "new row: " + name, ok: ok(again, newRow), detail: newRow });
 
       // A row nobody deleted still saves, twice.
       const kept = fresh();
-      await here.insert(pass(kept, "new"));
+      await here.insert(kept);
       kept.touch();
-      await here.save(pass(kept, "changed"));
+      await here.save(kept);
       const stored = await there.findById(kept.id);
       stored.touch();
-      await there.save(pass(stored, "changed"));
+      await there.save(stored);
       checks.push({ name: "kept: " + name, ok: (await here.findById(kept.id)) !== null });
     }
     if (${database !== "pglite"}) {

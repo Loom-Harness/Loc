@@ -37,7 +37,7 @@ const ECHO = /(-passed|^tests passed|^pr-gate)$/;
 
 /** Workflows whose runs on `main` say nothing about `main`: the scheduled sweeps the
  *  watchlist leaves out (test/system/main-red-alarm-coverage.test.ts has the reasons). */
-export const UNWATCHED = ["pr-gate.yml", "cancel-dead-queue-runs.yml", "mock-runtime.yml"];
+export const UNWATCHED = ["pr-gate.yml", "cancel-dead-queue-runs.yml"];
 
 /** How long the run's own event has to report it before the catch-up does. */
 const GRACE_MS = 10 * 60_000;

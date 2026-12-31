@@ -244,7 +244,7 @@ language Domain { term Seat { plural: Seats } }
   });
 
   it("still refuses a form on an operation the api does not route", async () => {
-    const page = `page P(id: Seat id) { route: "/p/:id" body: DestroyForm { A.destroySeat } }`;
+    const page = `page P(id: Seat id) { route: "/p/:id" body: DestroyForm { A.destroySeat(id: id) } }`;
     expect(await errors(page)).toEqual(["loom.api-call-unknown-operation"]);
   });
 

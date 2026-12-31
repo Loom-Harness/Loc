@@ -55,7 +55,7 @@ export const TS_TEST_LITERAL: TestValueTarget = {
 /** The call a test file reads its principal through; a currentUser-reading
  *  operation call takes it as its trailing argument.  A unit-test file defines
  *  it as the test principal, an integration file as the principal the test
- *  has bound in the ambient frame. */
+ *  runs for. */
 export const TEST_PRINCIPAL_CALL = "testPrincipal()";
 
 /** How a test body's expressions render: the classes it names are references. */

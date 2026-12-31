@@ -95,7 +95,7 @@ describe("this-relative op-form seeding", () => {
     // The call site passes the RENDERED lambda binding (non-null-asserted), not the
     // raw source name `o` (undefined in the emitted scope).
     expect(tsx!).toMatch(
-      /<ConfirmOrderDialog mutation=\{ confirm \} id=\{ id \?\? "" \} record=\{ order\.data! \} \/>/,
+      /<ConfirmOrderDialog mutation=\{ confirm \} id=\{ order\.data\?\.id \?\? "" \} record=\{ order\.data! \} \/>/,
     );
     // The Response type the record prop is typed as is imported (the shell
     // imports it for component params only, not data-lambda bindings).
