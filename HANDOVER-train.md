@@ -1,23 +1,25 @@
 # Handover: train conductor
 
-For the session that builds train 9. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
+For the session that builds train 11. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 31 Dec 19:25Z
+## State, 31 Dec 23:20Z
 
 | Train | State |
 |---|---|
-| 6 (#9286), 7 (#9304) | on `main` |
-| 8 (#9319) | head `378eb369`, in CI, auto-merge armed. Members #9298 #9290 #9303. Red: `authz-gate-census` for #9290's fixture `anonymous-reference`; BUGS-12 (session_01EvP37FRajcy7xb7732a6MC) decides what the fixture proves. `probe-census` wants two lines for the same fixture. TRAIN-3 sees it onto `main` |
-| 9 | `claude/train-7877-9` at `2660bf4b`, on train 8's `378eb369`. Members #9305 (`a9f7e082`), #9309 (`ac8be7a3`). It builds and typechecks; no census, frozen lock or member test has run on it. TRAIN-4 owns it |
+| 8 (#9319) | on `main` |
+| 9 (#9333) | head `e2f12c0b`, in CI, auto-merge on. Members #9305 #9309 #9320 #9315. First CI run was red in six places, all fixed in that head |
+| 10 | `claude/train-7877-10`, on train 9, no PR yet. Members #9310 (`6359e910`), #9313 (`345d7403`), #9308 (`d7dacbe1`), #9327 (`b90ac5c4`), #9332 (`099460b3`, urgent), #9335 (`f1f2db8b`). Typecheck, lint and 267 light test files pass after three small census fixes; the 15 heavy ones were running. Open its PR once #9333 is on `main` |
 
-Waiting for train 9: #9310 and a small priority PR on negated conditions; ARCHA-12 (session_01EvP37JPnQwZgU2aCmQbDUm) says when. #9311 is not ready.
+`Fixes` for train 10: #9284 #9294 #9257 #9283 #9291 #9297 (#9313), #8266 (#9308), #9300 #9301 (#9327), #9244 (#9335). `Part of` #7747 and #7449 (#9310). #9332 names no issue; describe it in neutral words. `src/generator/typescript/ts-syntax.ts` must stay as reviewed (blob `459ab4d3`). #9311 is not ready.
+
+The coordinator switches on auto-merge; the owner approved it that way. A conductor session's own attempt was refused, so do not retry it: open the PR, then send the coordinator its number and head.
 
 ## Building a train
 
 1. Branch from the train before it: `git checkout --no-track -b claude/train-7877-N <last train>`. Without `--no-track`, a plain `git push` can go to the older train.
 2. One merge commit per member: `git merge --no-ff -m "Merge #N into train N" origin/<branch>`. Take the exact head the author or the coordinator names, and fetch again just before pushing.
 3. Do not merge while tests run in the same tree: they load `src/` late. Use a `git worktree` with `node_modules` linked in.
-4. Open the PR ready, with `Fixes #n` per issue. Arm: `gh api -X PUT repos/loom-harness/loc/pulls/N/ccr/auto_merge -f merge_method=squash`. It answers `merge`; that is expected.
+4. Open the PR ready, with `Fixes #n` per issue. The coordinator arms it.
 5. `auto_merge` turns to null when the PR enters the queue. The PR timeline shows `added_to_merge_queue`.
 6. On red, wait until the whole run has finished, then fix everything in one push. Read **every** `FAIL` line of every red shard (`grep '^ FAIL'`); I once cut a log short and missed the seventh of seven.
 7. A member whose last commit is not in the train does not close itself.
@@ -63,3 +65,13 @@ Train 6's first push went out without `unsafe-cast-census`, `frontend-contract-l
 A web build takes longer than Playwright's 180 s server limit on this machine. Run `npm run build` and `npm run preview -- --port 4173 --strictPort` in `web/` first; the config reuses the server.
 
 A check that guards a protection is not the conductor's to rewrite. Ask the coordinator, by message and not on the PR.
+
+## Added by train 9's conductor
+
+- **What the first push of train 9 missed**, all red in CI: `test/system/diagnostic-suggestion-parses`, `test/conformance/examples-zero-warnings`, `test/generator/_frontend/frontend-scope-equivalence`, `test/system/emission-sink-corpus-*`, `test/ir/authz-emitted-census-node`. Run the first three always; the last two when a member adds a fixture with pages or masks. The whole-corpus censuses may stay CI's (the coordinator agreed).
+- **Lost test workers.** Write a JSON report (`--reporter=json --outputFile.json=…`) and compare its files with the list. The default output does not name the files that never reported.
+- **One vitest with four workers.** 267 light files took 7 minutes that way; the same list in 45 small groups, three at a time, was on course for over an hour.
+- **A changed model in a test re-keys its typing allowance** (`test/system/typing-differential.allowance/…#<sha1 of the text>.json`): rename the file when the counts are the same.
+- **New `expect(settle)`** in a corpus model needs an `unknown{unresolved-name}` entry of 2 in its sidecar.
+- **Authors go inactive.** `send_message` then fails; a few-line fix is yours, a check that guards a protection goes to the coordinator first.
+- The push hook refuses a push that only merges `main`. Two trains with the same tree need no such merge.
