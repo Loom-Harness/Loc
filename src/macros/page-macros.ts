@@ -319,9 +319,9 @@ const USES_A_NAME: ReadonlySet<string> = new Set(["NameRef", "CallArg", "Builder
 function replaceNode(node: AstNode, by: Expression): void {
   const { $container: at, $containerProperty: key, $containerIndex: index } = node;
   if (!at || !key) return;
-  const slots = at as unknown as Record<string, unknown>;
-  if (index === undefined) slots[key] = by;
-  else (slots[key] as unknown[])[index] = by;
+  const list: unknown = index === undefined ? undefined : Reflect.get(at, key);
+  if (index !== undefined && Array.isArray(list)) list[index] = by;
+  else Reflect.set(at, key, by);
   _setContainer(by, at, key, index);
 }
 

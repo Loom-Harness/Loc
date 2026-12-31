@@ -81,6 +81,7 @@ system ActionUi {
         match await DeskApi.settleSeat(id: t) { Ok => { said := "settled" } }
       }
       action spell(w: string) { word := w }
+      action jot(n: int, w: string) { runs := n  said := w }
     }
     component Panel(onGo: action) { body: Button { "Panel claim", onClick: onGo, testid: "panel" } }
     page Claim(id: Seat id) {
@@ -155,8 +156,8 @@ system ActionUi {
           else => { said := "not renamed" }
         }
       }
-      action book(seats: int) {
-        match await DeskApi.startBook(seats: seats, holder: word) {
+      action book(seats: int, holder: string) {
+        match await DeskApi.startBook(seats: seats, holder: holder) {
           Ticket t => { said := `ticket {string(t.number)} for {t.holder}` }
           Full f => { said := `full {string(f.left)}` }
         }
@@ -183,8 +184,8 @@ system ActionUi {
         Button { "Add", onClick: add, testid: "add" },
         Button { "Count", onClick: count, testid: "count" },
         Button { "Rename", onClick: rename, testid: "rename" },
-        Button { "Book one", onClick: book(1), testid: "book-one" },
-        Button { "Book three", onClick: book(3), testid: "book-three" },
+        Button { "Book one", onClick: book(1, word), testid: "book-one" },
+        Button { "Book three", onClick: book(3, word), testid: "book-three" },
         Button { "Clear", onClick: clear, testid: "clear" },
         Button { "Widen", onClick: widen, testid: "widen" },
         Button { "Close", onClick: close, testid: "close" },
@@ -212,6 +213,7 @@ system ActionUi {
             Text { string(t.claims), testid: "claims" }
           }
         },
+        Button { "Jot", onClick: Till.jot(4, "jotted"), testid: "jot" },
         Button { "Count", onClick: Till.count, testid: "store-count" },
         Button { "Count through the page", onClick: count, testid: "page-count" },
         Button { "Recount", onClick: Log.recount, testid: "recount" },

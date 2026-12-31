@@ -18,6 +18,8 @@ export function nodeDatabaseEnv(
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${APP_ROLE}') THEN
       CREATE ROLE ${APP_ROLE} LOGIN PASSWORD '${APP_ROLE}';
     END IF;
+  EXCEPTION WHEN duplicate_object OR unique_violation THEN
+    NULL; -- another suite on this server made it in between
   END $$`;
   const script = `const { Client } = require("pg");
     const c = new Client({ connectionString: process.argv[1] });

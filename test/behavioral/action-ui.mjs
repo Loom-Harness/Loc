@@ -8,6 +8,7 @@
 //   - without `else`, such a failure shows the refusal message and runs no arm;
 //   - a second click while the first waits sends nothing, and the control is
 //     disabled and marked busy until the answer is there;
+//   - an action called with two arguments gets both;
 //   - a create, a delete, a handler and a workflow start are sent like an
 //     operation, and the success arm binds what the route answers.
 
@@ -160,6 +161,12 @@ export async function actionProbe(page, origin) {
       await says("runs", "1");
     });
   }
+  await check("a store action gets both its arguments", async () => {
+    await shared();
+    await at("jot").click();
+    await says("said", "jotted");
+    await says("runs", "4");
+  });
   await check("a store action tells another store what came back", async () => {
     await shared();
     await at("store-count").click();

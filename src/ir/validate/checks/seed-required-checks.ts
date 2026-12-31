@@ -1,4 +1,7 @@
-// `loom.seed-missing-field` — a seed row leaves out a value its aggregate needs.
+// `loom.seed-missing-field` — a seed row leaves out a value its aggregate needs — and
+// `loom.seed-not-constructible`: a domain row of an aggregate that has no factory to
+// run, because it declares no `create` and an invariant reaches outside the create
+// input (`isConstructible`).
 //
 // A domain row runs the aggregate's `create`, which needs its required input.  A
 // `raw` row is an INSERT past it: it needs every column the database neither
@@ -10,7 +13,9 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import {
+  constructionBlockingInvariants,
   createInputFields,
+  isConstructible,
   isRequiredCreateInput,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
@@ -25,6 +30,21 @@ export function validateSeedRequiredFields(ctx: BoundedContextIR, diags: LoomDia
       if (!agg) continue;
       const named = new Map(row.fields.map((f) => [f.name, f.value]));
       const raw = seed.path === "raw";
+      if (!raw && agg.persistedAs !== "eventLog" && !agg.isAbstract && !isConstructible(agg)) {
+        diags.push({
+          severity: "error",
+          code: "loom.seed-not-constructible",
+          message: diagMessage("loom.seed-not-constructible", {
+            aggregate: row.aggregate,
+            invariants: constructionBlockingInvariants(agg)
+              .map((i) => `\`${i}\``)
+              .join(", "),
+          }),
+          source: `${ctx.name}/seed ${seed.dataset}`,
+          origin: ctx.origin,
+        });
+        continue;
+      }
       const missing = (raw ? [] : requiredInputs(agg)).filter((n) => !named.has(n));
       for (const f of raw ? requiredColumns(agg) : []) {
         if (named.has(f.name)) continue;

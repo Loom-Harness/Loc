@@ -15,6 +15,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.seed-unknown-field": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",
   "loom.seed-abstract-aggregate": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",
   "loom.seed-dataset-name-collision": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",
+  "loom.seed-not-constructible": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",
   "loom.seed-eventsourced-no-create": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",
   "loom.seed-raw-eventsourced": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",
   "loom.seed-raw-document-shape": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",

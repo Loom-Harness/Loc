@@ -810,7 +810,7 @@ export const EARLIER_SAVE_CHROME: Record<string, string> = {
 };
 
 /** The answers an optional flag's input offers beside "—". */
-const FLAG_CHOICE_CHROME: Record<string, string> = {
+export const FLAG_CHOICE_CHROME: Record<string, string> = {
   [chromeKey("yes")]: "Yes",
   [chromeKey("no")]: "No",
 };

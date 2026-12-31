@@ -1,6 +1,6 @@
 // The author's command at an aggregate's create route, as a `CreateForm` sends it.
 
-import { type CreatedId, createdIdOf } from "../../ir/plan/form-write.js";
+import { type CreatedId, createdIdOf } from "../../ir/plan/created-id.js";
 import type { ExprIR, FieldIR } from "../../ir/types/loom-ir.js";
 import { authoredOperandOf } from "../../ir/util/api-forms.js";
 import type { WalkContext } from "./walker-core.js";

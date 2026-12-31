@@ -24,6 +24,7 @@ import {
   CRASH_PANEL_CHROME,
   chromeKey,
   EARLIER_SAVE_CHROME,
+  FLAG_CHOICE_CHROME,
   UNSEEN_VALUE_CHROME,
 } from "../../src/generator/_walker/i18n-chrome.js";
 import { localizedChromeIcuText } from "../../src/generator/_walker/i18n-emit.js";
@@ -199,14 +200,15 @@ describe("pack-chrome i18n — loader aria-label", () => {
     expect(chromeKeys.length).toBeGreaterThan(0);
     for (const key of chromeKeys) {
       // Shell chrome (`APP_SHELL_CHROME`, and the reference pack's
-      // `CRASH_PANEL_CHROME`, `EARLIER_SAVE_CHROME` and `UNSEEN_VALUE_CHROME`) lives in its own tables; primitive chrome comes
+      // `CRASH_PANEL_CHROME`, `EARLIER_SAVE_CHROME`, `UNSEEN_VALUE_CHROME` and `FLAG_CHOICE_CHROME`) lives in its own tables; primitive chrome comes
       // from `CHROME_MESSAGES`.
       expect(
         CHROME_MESSAGES[key] ??
           APP_SHELL_CHROME[key] ??
           CRASH_PANEL_CHROME[key] ??
           EARLIER_SAVE_CHROME[key] ??
-          UNSEEN_VALUE_CHROME[key],
+          UNSEEN_VALUE_CHROME[key] ??
+          FLAG_CHOICE_CHROME[key],
       ).toBe(catalog[key]);
     }
     // The GRID's own chrome is not here — nothing on this page renders one, and
