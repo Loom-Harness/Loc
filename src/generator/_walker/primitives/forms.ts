@@ -39,12 +39,11 @@ import {
   operationFormSpec,
   refusedBlanks,
 } from "../../_frontend/form-spec.js";
-import { routeWriteHookName } from "../../_frontend/routes-module.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { hasRecordPage, workflowLanding } from "../../_frontend/workflow-landing.js";
 import { authoredCreateOf } from "../authored-create.js";
-import { answeredType } from "../data-access.js";
+import { answeredType, bindDestroyWrite, ROUTES_MODULE } from "../data-access.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import {
@@ -117,9 +116,6 @@ import { selectPlaceholderAttr } from "./inputs.js";
  *  pushes a `FormOfState` on the shell sink. */
 
 const FORM_RUNTIME = "react-hook-form";
-
-/** The module every write of an explicit route goes out through. */
-const ROUTES_MODULE = "../api/routes";
 
 type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
 
@@ -286,20 +282,7 @@ export function emitDestroyForm(
       `DestroyForm(of: ${agg.name}): no canonical destroy — declare 'destroy { }' (or use 'has crud')`,
     );
   }
-  // Hoist the delete-mutation hook to function top.  `useDelete<Agg>()`
-  // takes no hook-time args (the id goes to `mutateAsync`).
-  const localVar = `delete${agg.name}`;
-  const hookName = authored ? routeWriteHookName(authored.operationId) : `useDelete${agg.name}`;
-  if (!ctx.actionMutations.some((m) => m.localVar === localVar)) {
-    // No `idExpr`: `useDelete<Agg>()` takes no hook-time argument (see
-    // `ActionMutationState.idExpr`) — the id is passed to `mutateAsync`.
-    ctx.actionMutations.push({
-      localVar,
-      hookName,
-      aggCamel: lowerFirst(agg.name),
-      ...(authored ? { module: ROUTES_MODULE } : {}),
-    });
-  }
+  const localVar = bindDestroyWrite(ctx, agg.name, authored?.operationId);
   // The record the call names (`DestroyForm { SalesApi.destroyOrder(id: o.id) }`);
   // the `of:` shape of the frozen frameworks names none and deletes the one at
   // the route's `id`.
