@@ -27,6 +27,7 @@ const SRC = `
         }
       }
     }
+    api TheApi has routes(of: Sales)
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api {
@@ -34,7 +35,7 @@ const SRC = `
       contexts: [Sales]
       resources: [salesState]
       port: 3000
-      serves: none
+      serves: TheApi
 }
   }
 `;

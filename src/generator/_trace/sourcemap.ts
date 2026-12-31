@@ -225,6 +225,11 @@ export class SourceMapRecorder {
     this.push(path, { target: [1, lineCount(content)], origin, construct });
   }
 
+  /** Forget the file at `path`: it is left out of the project after all. */
+  drop(path: string): void {
+    this.store.delete(this.prefix ? `${this.prefix}/${path}` : path);
+  }
+
   /** Record statement-granular sub-regions inside a single already-emitted
    *  fragment (e.g. one operation body) of an emitted file.  Anchors
    *  `fragmentText` in `content` by exact-text search rather than tracking
