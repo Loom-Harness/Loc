@@ -478,6 +478,15 @@ export function dropUnheardSql(tables: SystemTables, unheard: readonly Deliverab
   return `delete from ${tables.ref("outbox")} d where d.dead_at is not null and ${isOneOf(unheard)}`;
 }
 
+/** Delete the rows parked before `$1` and answer how many of each event there were.
+ *  Across tenants, as every deletion of the relay is. */
+export function expireLettersSql(tables: SystemTables): string {
+  return (
+    `with expired as (delete from ${tables.ref("outbox")} where dead_at < $1 returning type) ` +
+    `select type, count(*)::int as count from expired group by type order by type`
+  );
+}
+
 /** The parked rows of each listener, for the parked-count metric.  Across
  *  tenants: the metric carries no tenant. */
 export function parkedCountSql(tables: SystemTables): string {

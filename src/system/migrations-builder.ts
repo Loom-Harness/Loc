@@ -70,7 +70,11 @@ import {
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
 import { frozenTenantIndexes, tableReadsByTenant } from "../ir/plan/tenant-index.js";
-import { contextTenantTables, eventLogTenantClass } from "../ir/plan/tenant-tables.js";
+import {
+  contextTenantTables,
+  eventLogTenantClass,
+  sharedTableRequires,
+} from "../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
 import { recordsUploads, UPLOAD_COLUMNS, UPLOAD_PRIMARY_KEY } from "../ir/plan/upload-records.js";
 import type {
@@ -6632,7 +6636,7 @@ function tphTableForAggregate(
   derivedChecks.push(...enumChecksForFields(tableName, base.fields, types, enumLookup));
   for (const concrete of tphConcretesOf(base, pool)) {
     const own = ownFieldsOf(concrete, base);
-    for (const f of own) pushField(f, true);
+    for (const f of own) pushField(f, !sharedTableRequires(base, pool, f));
     // A concrete subtype's OPTIONAL value object is still all-or-nothing: a row
     // of another `kind` leaves every leaf null (which satisfies the check), and
     // a row of THIS kind either carries the whole VO or none of it.  A REQUIRED

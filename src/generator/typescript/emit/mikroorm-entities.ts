@@ -29,7 +29,11 @@ import {
   storedColumns,
 } from "../../../ir/plan/stored-columns.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import { eventLogTenantClass, rowTenantField } from "../../../ir/plan/tenant-tables.js";
+import {
+  eventLogTenantClass,
+  rowTenantField,
+  sharedTableRequires,
+} from "../../../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import { absenceProbe } from "../../../ir/plan/value-object-columns.js";
 import type {
@@ -482,8 +486,8 @@ function tphRootColumns(
   return cols;
 }
 
-/** The columns one TPH concrete adds to the shared table, forced nullable. */
-
+/** The columns one TPH concrete adds to the shared table, forced nullable but for one
+ *  every concrete fills (`sharedTableRequires`). */
 function tphConcreteColumns(
   concrete: EnrichedAggregateIR,
   base: EnrichedAggregateIR,
@@ -499,10 +503,11 @@ function tphConcreteColumns(
     const fieldCols = isValueCollectionType(f.type)
       ? [valueCollectionColumn(f, concrete.name, ctx)]
       : fieldColumns(f, ctx);
+    const required = sharedTableRequires(base, ctx.aggregates, f);
     for (const c of fieldCols) {
       if (seen.has(c.prop)) continue;
       seen.add(c.prop);
-      cols.push({ ...c, nullable: true });
+      cols.push(required ? c : { ...c, nullable: true });
     }
   }
   return cols;

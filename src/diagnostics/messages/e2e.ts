@@ -87,6 +87,10 @@ export const messages = {
   "loom.e2e-principal-member": (p: { missing: unknown; aggregate: unknown }) =>
     `\`as { role: … }\` gives the test's person an active '${p.aggregate}' row with that role, so the clause ` +
     `also names the person and the tenant.  Add: ${p.missing}.`,
+  "loom.e2e-principal-member#hosted": (p: { deployable: unknown; aggregate: unknown }) =>
+    `\`as { role: … }\` gives the test's person an active '${p.aggregate}' row, and deployable ` +
+    `'${p.deployable}', which runs this \`test\`, does not host the context of '${p.aggregate}'.  Host it ` +
+    `there, or write a \`test e2e\`.`,
   "loom.e2e-principal-member#field": (p: { field: unknown; aggregate: unknown }) =>
     `\`as { role: … }\` gives the test's person an active '${p.aggregate}' row, and a test row has no value for ` +
     `'${p.aggregate}.${p.field}', which is required and has no default.  Give '${p.field}' a default, or declare ` +

@@ -385,6 +385,7 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |
 | `loom.es-tph-forced-own-table` | a document / embedded concrete under a TPH base must carry an `ownTable` entry (D-EMBEDDED-TPH); an event-sourced concrete is `ownTable` by derivation |
+| `loom.inheritance-shared-below-own` | a `sharedTable` entry below an `ownTable` root: the shared table of a hierarchy is its root's, and this root has none |
 | (storage gate) | a `sharedTable` (TPH) hierarchy whose context has no node/Hono, .NET, Phoenix, Python, or Java host |
 
 ## Capabilities and inheritance — a base's capabilities apply to every subtype
