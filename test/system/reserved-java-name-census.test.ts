@@ -16,7 +16,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 /** Models that between them reach the entity, handler, workflow, projection,
  *  event-sourced, document and provenance emitters. */
 const MODELS: readonly string[] = [
-  "web/src/examples/storefront-system.ddd",
+  "web/src/examples/storefront-dotnet.ddd",
   "web/src/examples/banking-system.ddd",
   "web/src/examples/persistence-shapes.ddd",
   "web/src/examples/provenance-system.ddd",

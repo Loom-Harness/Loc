@@ -47,10 +47,18 @@ system PersistenceShapes {
       // --- money primitive -----------------------------------------------
       // `money` is the whole field (not wrapped in a value object).
       // Arithmetic is closed: money ± money → money, money × decimal → money.
-      aggregate Invoice is optimisticallyConcurrent, has crud {
+      // Only the discount changes the subtotal, so an invoice writes its own create
+      // and operations instead of `has crud`.
+      aggregate Invoice is optimisticallyConcurrent {
         subtotal: money
         taxRate: decimal check taxRateMustBeBetweenZeroAndOne: taxRate >= 0 and taxRate <= 1
         metadata: json                    // opaque JSON primitive
+
+        // A clerk types the subtotal and the discount: this model has no order or
+        // product to read them from.
+        create(subtotal: money, taxRate: decimal, metadata: json) { }
+        operation update(taxRate: decimal, metadata: json) { patch(taxRate, metadata) }
+        destroy { }
 
         derived tax:   money = subtotal * taxRate
         derived total: money = subtotal + tax
@@ -77,6 +85,7 @@ system PersistenceShapes {
         derived total: money = lines.sum(l => l.amount)
         invariant lineCountCannotBeNegative: lines.count >= 0
 
+        // A shopper copies a paper receipt, so the amount is typed in.
         operation addLine(label: string, amount: money) {
           precondition lineAmountMustBePositive: amount > 0
           lines += ReceiptLine { label: label, amount: amount }
