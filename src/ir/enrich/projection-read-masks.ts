@@ -46,12 +46,13 @@ export function projectionReads(
   host: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
   hides: (f: FieldIR) => ExprIR | undefined,
+  of: { valuesOnly?: true } = {},
 ): ProjectionReads {
-  const own = maskScope(host, contexts, { hides });
+  const own = maskScope(host, contexts, { ...of, hides });
   const source = p.query?.source ?? p.name;
   const home = projectionSourceContext(p, host, contexts) ?? host;
   // The rows of the source are named as the context that declares it names them.
-  const from = home.name === host.name ? own : maskScope(home, contexts, { hides });
+  const from = home.name === host.name ? own : maskScope(home, contexts, { ...of, hides });
   const scope: BodyScope = {
     ...own,
     memberLabel: (owner, member) => {

@@ -79,9 +79,13 @@ describe(CODE, () => {
   it.each<[string, Model, string]>([
     ["an assignment", store("ssn"), "Write `internal n: string? sensitive(pii)`"],
     ["a comparison", store('ssn == "x"', "bool"), "Write `internal n: bool sensitive(pii)`"],
+    ["a choice it decides", store('ssn == "x" ? "a" : "b"', "string"), "'P.n'"],
     [
-      "a branch it decides",
-      { members: 'internal n: bool = false\n operation cp() { if ssn == "x" { n := true } }' },
+      "a domain service that answers by it",
+      {
+        ...store("Peek.of(this)", "string"),
+        ctx: `domainService Peek { operation of(x: P): string { if x.ssn == "x" { return "a" }  return "b" } }`,
+      },
       "'P.n'",
     ],
     [
@@ -218,6 +222,28 @@ describe(CODE, () => {
     ["a value object whose field has the tag", store('Tagged { t: ssn ?? "" }', "Tagged?")],
     ["a value object copied whole", store("c", "Tagged?", "internal c: Tagged?")],
     ["a value it was not computed from", store("name")],
+    [
+      "a write that a comparison with one decides",
+      { members: 'internal n: bool = false\n operation cp() { if ssn == "x" { n := true } }' },
+    ],
+    [
+      "what stands beside it in a row found by it",
+      {
+        ctx: `criterion Of(s: string) of P = this.ssn == s
+      command G { o: O id  v: string sensitive(pii) }
+      commandHandler G(c: G) { let p = P.find(Of(c.v))  let o = O.get(c.o)  if let q = p { o.put(q.name) } }`,
+        ...POST,
+      },
+    ],
+    [
+      "what stands beside it in a part found by it",
+      {
+        members: `contains lines: Line[]
+        entity Line { t: string  internal s: string? sensitive(pii) }
+        internal n: string = "a"
+        operation cp() { n := lines.where(l => l.s == ssn).first().t }`,
+      },
+    ],
     ["what a client sends", { members: "operation reg(v: string) { ssn := v  name := v }" }],
     [
       "a count of parts that hold one",

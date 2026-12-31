@@ -139,6 +139,7 @@ export function maskScope(
     /** The fields of every other record the contexts declare hide as an entity's do. */
     records?: true;
     keptBy?: BodyScope["keptBy"];
+    valuesOnly?: true;
   } = {},
   scopes: Map<string, MaskScope> = new Map(),
 ): MaskScope {
@@ -178,7 +179,10 @@ export function maskScope(
   /** The scopes that ask the other way about `forOthers`. */
   const turned = new Map<string, MaskScope>();
 
-  const unwaived = opts.unwaived ? { unwaived: true as const } : {};
+  const asked = {
+    ...(opts.unwaived ? { unwaived: true as const } : {}),
+    ...(opts.valuesOnly ? { valuesOnly: true as const } : {}),
+  };
   /** The scopes of the other contexts that declare `name`, when `ctx` does not. */
   const elsewhere = (name: string | undefined): readonly MaskScope[] =>
     name === undefined || written.has(name) || holds(ctx, name)
@@ -191,7 +195,7 @@ export function maskScope(
       ? scope.memberLabel(record.of, member)
       : NONE;
   const byBareName: MaskScope = {
-    ...unwaived,
+    ...asked,
     ...(opts.keptBy ? { keptBy: opts.keptBy } : {}),
     fieldOf(owner, field) {
       const own = written.get(owner)?.fields.find((f) => f.name === field);
@@ -222,7 +226,7 @@ export function maskScope(
                 functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
                 serviceOf: scope.serviceOf,
                 insideOf: scope.insideOf,
-                ...unwaived,
+                ...asked,
               })
             : NONE;
       known.set(key, label);

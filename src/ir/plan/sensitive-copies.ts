@@ -7,8 +7,10 @@
 // them.  A target that declares the tag falls under those rules itself.
 //
 // The value is followed as a hidden one is (`mask-flow.ts`): through a `let`, a
-// function, an operation, a branch it decides, and the fields of a command into
-// the body that handles it.  A value object's tagged field keeps the tag
+// function, an operation, and the fields of a command into the body that handles
+// it.  Only what the written value was computed from counts, a comparison and a
+// choice between two values included: not the `if` around the write, nor the key a
+// row was found by, which a hidden value would carry too.  A value object's tagged field keeps the tag
 // wherever the value object goes.  What leaves the model (a resource, a port,
 // another system's api) is stored in no field and is not judged here, and
 // neither is an answer (`sensitive-values.ts`).  `exposed(…)` accepts one store.
@@ -65,6 +67,7 @@ const scopeOf = (ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): 
   maskScope(ctx, contexts, {
     forOthers: true,
     records: true,
+    valuesOnly: true,
     hides: followTags,
     keptBy: (field, l) => [...l.values()].every((m) => !lacks(field, m.unless)),
   });
@@ -205,7 +208,7 @@ function columnCopies(
   contexts: readonly BoundedContextIR[],
   accept: (e: ExprIR, members: Iterable<string>) => void,
 ): UntaggedCopy[] {
-  const read = projectionReads(p, host, contexts, followTags);
+  const read = projectionReads(p, host, contexts, followTags, { valuesOnly: true });
   return (p.query?.selects ?? []).flatMap((s) => {
     const field = p.stateFields.find((f) => f.name === s.field);
     if (!field) return [];

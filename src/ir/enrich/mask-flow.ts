@@ -123,6 +123,9 @@ export interface FlowScope {
   /** Set where `exposed(…)` hides nothing, in any body entered too: the asker
    *  records that a value left, and a waiver accepts that it does. */
   unwaived?: true;
+  /** Set where only what a value was computed from counts: not what decided that it is
+   *  written, nor what the row it is read off was found by. */
+  valuesOnly?: true;
 }
 
 /** A handler, or a workflow start: a body that answers a value. */
@@ -581,7 +584,10 @@ function withLocal(f: Frame, name: string, v: Flow): Frame {
 
 /** `f` inside a branch `selects` decided. */
 const inBranch = (f: Frame, selects: Label): Frame =>
-  selects.size > 0 ? { ...f, decidedBy: union(f.decidedBy, selects) } : f;
+  selects.size > 0 && !f.scope.valuesOnly ? { ...f, decidedBy: union(f.decidedBy, selects) } : f;
+
+/** What a row found by `key` carries of it. */
+const foundBy = (f: Frame, key: Flow): Flow => (f.scope.valuesOnly ? CLEAN : key);
 
 /** `f` for the branches of a statement, and what decided that one of them ended the
  *  body. */
@@ -780,7 +786,8 @@ export function computedLabel(
       if (x.kind === "paren" && waived(x)) accept(x, failing(x.inner));
     });
   const sinks = accept ? { sinks: { accept, store: () => {} } } : {};
-  return union(whole(flowOf(e, { ...start, ...sinks })), failing(clear(e)));
+  const value = whole(flowOf(e, { ...start, ...sinks }));
+  return scope.valuesOnly ? value : union(value, failing(clear(e)));
 }
 
 /** The gates a caller has passed where every one of `gates` admitted them. */
@@ -1295,11 +1302,16 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       );
       if (e.isCollectionOp) {
         // An item goes into the list as it is; what else is given is compared or counted.
-        const by = e.member === LIST_PLUS_ITEM ? union(...args.map(whole)) : mixed(args).own;
+        const picks = answersElements(e.member) || e.member === PART_GET;
+        const given = mixed(args);
+        const by =
+          e.member === LIST_PLUS_ITEM
+            ? union(...args.map(whole))
+            : (picks ? foundBy(f, given) : given).own;
         // The first of no rows is no value: the call is refused.
         if (collectionOp(e.member)?.partial) refusal(f, receiver.own);
         // Nor is there a part to go on with where none has the id.
-        if (e.member === PART_GET) found(f, by);
+        if (e.member === PART_GET) found(f, given.own);
         if ((e.member === "map" || e.member === COPY_WITH) && args[0])
           return plus(args[0], receiver.own);
         const looks = LEAVES_ROWS.has(e.member) ? NONE : insideOf(receiver);
@@ -1445,7 +1457,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
           );
           const t = e.resultType;
           if (t && t.kind !== "array" && t.kind !== "optional") found(f, by.own);
-          return by;
+          return foundBy(f, by);
         }
         case "page-api-op":
         case "action":
@@ -1899,7 +1911,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
   const bind = (name: string, v: Flow): void => {
     f = withLocal(f, name, v);
   };
-  const args = (es: readonly ExprIR[]): Flow => mixed(es.map((e) => flowOf(e, f)));
+  const args = (es: readonly ExprIR[]): Flow => foundBy(f, mixed(es.map((e) => flowOf(e, f))));
   // Which row it is, where the caller names one by its id or its key: a body that runs on
   // that row changes the one the caller asked for, as its own route does.  A row a predicate
   // picks is as much as it was compared with, and so is one of a key the request wrote.

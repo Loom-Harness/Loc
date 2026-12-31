@@ -1255,10 +1255,20 @@ aggregate Patient is optimisticallyConcurrent {
 | | |
 |---|---|
 | Which fields | those of an aggregate, a part, an event and workflow state, and a projection's columns. A value object's tagged field keeps the tag wherever the value object goes |
-| What carries the value | a `let`, a function, an operation, a branch it decides, a row found by it, and the fields of a command into the body that handles it, in another context too |
+| What carries the value | a `let`, a function, a domain service, an operation, and the fields of a command into the body that handles it, in another context too |
 | Another kind of tag | does not count: a `pii` value needs `pii`. A field with values of two kinds declares both |
 | What leaves the app (a `resource`, a port, a call to another api) | not refused |
 | What a client sends | carries a tag only where the command's field declares one |
+
+Only what is written counts. A comparison and a choice between two values are computed from the field; a write that merely stands under a test of it is not, and neither is what stands beside it in a row found by it:
+
+```ddd
+matches := ssn == given                            // `matches` needs `sensitive(pii)`: it answers the comparison
+kind := ssn == "" ? 0 : 1                          // so does `kind`: the value is chosen by the field
+if ssn == given { status := Verified }             // `status` does not: `Verified` is not computed from it
+```
+
+A `secret` and a masked field are followed more strictly: there the test tells of the value as well ([Auth](17-auth.md#mask-unless--field-read-redaction)).
 
 A target with the tag is a tagged field like any other: if a read serves it, it says who reads it. `exposed(…)` around the value accepts one store and warns on every build.
 <!-- gate: `test/ir/sensitive-copies.test.ts` -->
