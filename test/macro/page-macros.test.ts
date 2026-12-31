@@ -329,6 +329,33 @@ describe("`actions`", () => {
     expect(await web(written)).toEqual(await web(source));
   }, 60_000);
 
+  it("offers what the named apis route, each through the first that does", async () => {
+    const two = (via: string) =>
+      model({ ui: board(", except: [destroy]").replace("via: [CoreApi]", `via: [${via}]`) })
+        .replace(
+          "ui Web has",
+          `api Desk {
+    route GET "/desk/{id}" send Ordering.GetTaskById
+    route POST "/desk/{id}/finish" send Ordering.FinishTask
+    route POST "/desk/{id}/sweep" send Ordering.SweepTask
+  }
+  ui Web has`,
+        )
+        .replace("serves: CoreApi", "serves: [CoreApi, Desk]")
+        .replace("{ CoreApi: api }", "{ CoreApi: api, Desk: api }");
+    const written = async (via: string): Promise<string[]> =>
+      (await unfold(two(via), "actions", "Board")).match(/OperationForm \{ \w+\.\w+/g) ?? [];
+    expect(await written("Desk, CoreApi")).toEqual([
+      "OperationForm { Desk.finishTask",
+      "OperationForm { CoreApi.closeTask",
+      "OperationForm { CoreApi.updateTask",
+    ]);
+    const desk = two("Desk").replace(", except: [destroy]", "");
+    expect(
+      (await unfold(desk, "actions", "Board")).match(/(Operation|Destroy)Form \{ .*/g),
+    ).toEqual([expect.stringContaining("OperationForm { Desk.finishTask(id: id)")]);
+  });
+
   it("reads the record and the id under the names the page gives them", async () => {
     const ui = board()
       .replaceAll("id: id", "id: key")
