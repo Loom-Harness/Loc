@@ -134,6 +134,23 @@ function routesOf(aggregate: string, ui: UiIR, pageNames: PageNameCtx): PageObje
   };
 }
 
+/** `agg` with what the ui has a page or a form for: no create without a New page, and
+ *  no operations in a ui that holds no `OperationForm`. */
+function onItsPages(agg: FrontendAggregate, ui: UiIR, pageNames: PageNameCtx): FrontendAggregate {
+  const hasNew = routesOf(agg.name, ui, pageNames).new !== undefined;
+  let hasForm = false;
+  for (const { body } of [...ui.pages, ...ui.components])
+    if (body)
+      walkExprDeep(body, (e) => {
+        if (e.kind === "call" && e.name === "OperationForm") hasForm = true;
+      });
+  return {
+    ...agg,
+    restCreate: agg.restCreate && hasNew,
+    operations: hasForm ? agg.operations : [],
+  };
+}
+
 export function emitPageObjectsForUi(
   ui: UiIR,
   ctx: PageObjectEmitContext,
@@ -161,7 +178,8 @@ export function emitPageObjectsForUi(
         seenAggregates.add(origin.aggregateName);
         const served = ctx.frontendAggregate(origin.aggregateName, origin.contextName);
         if (!served) break;
-        const model = options.fillsOptional ? withAuthoredCreate(served, ui, ctx) : served;
+        const created = options.fillsOptional ? withAuthoredCreate(served, ui, ctx) : served;
+        const model = options.ownRoutes ? onItsPages(created, ui, pageCtx) : created;
         out.set(
           `e2e/pages/${lowerFirst(model.name)}.ts`,
           buildPageObjectModule(
