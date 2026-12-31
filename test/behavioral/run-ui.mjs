@@ -53,6 +53,7 @@ import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { createRowsProbe } from "./create-rows-ui.mjs";
 import { formRecordProbe } from "./form-record-ui.mjs";
 import { formWriteProbe } from "./form-write-ui.mjs";
+import { pageMacrosProbe } from "./page-macros-ui.mjs";
 import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
 import { unchangedSaveProbe } from "./unchanged-save-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
@@ -467,6 +468,22 @@ async function formWriteUiProbe(origin) {
   let why;
   try {
     why = await formWriteProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "page-macros"` — pages that hold `columns`, `fields` and `cards`, on
+ *  the built app (`page-macros-ui.mjs`). */
+async function pageMacrosUiProbe(origin) {
+  const name = "page-macros probe: an unfolded page shows what the model gained later";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await pageMacrosProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -1008,6 +1025,16 @@ async function runCase(c) {
           await formWriteUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "form-write probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "page-macros") {
+        results.push(
+          await pageMacrosUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "page-macros probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

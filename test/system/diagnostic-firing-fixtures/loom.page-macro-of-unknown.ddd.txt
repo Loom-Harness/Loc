@@ -1,0 +1,17 @@
+system P {
+  subdomain S { context C has handlers {
+    aggregate Task has crud { title: string  notes: string }
+  } }
+  api TaskApi has routes(of: S)
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  ui WebApp {
+    page Board {
+      route: "/board"
+      body: QueryView { of: TaskApi.listTasks(), paged: true, data: rows => Table { columns(of: Tusk), rows: rows.items } }
+    }
+  }
+  deployable api { platform: node contexts: [C] resources: [st] serves: TaskApi port: 4000 }
+  deployable web { platform: web ui: WebApp { TaskApi: api } targets: api design: shadcn port: 3000 }
+}
+language Domain { term Task { plural: Tasks } }

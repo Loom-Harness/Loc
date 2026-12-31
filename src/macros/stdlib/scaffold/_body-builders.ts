@@ -1691,6 +1691,8 @@ export interface ListLabel {
 export interface ListShape {
   label?: ListLabel;
   columns: ScaffoldColumn[];
+  /** The columns past the {@link MAX_LIST_COLUMNS} a scaffolded list shows. */
+  leftOut: readonly string[];
 }
 
 /** The scaffolded list's columns, derived from the aggregate alone.
@@ -1716,7 +1718,8 @@ export function listShapeForAggregate(agg: Aggregate): ListShape {
       !shown.has(String(p.name)) &&
       !(stamped && p.access === "stamped" && AUDIT_LIST_HIDDEN.has(String(p.name))),
   );
-  return { label, columns: columnsFromProperties(props) };
+  const columns = columnsFromProperties(props);
+  return { label, columns, leftOut: columns.slice(MAX_LIST_COLUMNS).map((c) => c.name) };
 }
 
 function isPlainRequiredString(type: TypeRef): boolean {
@@ -1970,13 +1973,9 @@ export function shownStateOf(
 
 /** `scaffoldList` — scaffolds the list page body: breadcrumbs, a toolbar with
  *  a "New <agg>" button, and a `QueryView` over the api's list operation rendering a
- *  Paper-framed `Table` (ID column + one column per scalar field).  `columns`
- *  are the scalar columns
- *  the caller resolved off the aggregate (`scalarColumnsForAggregate`), each
- *  carrying its display `kind`. */
+ *  Paper-framed `Table`: the column that names the row, and `columns(of: …)`. */
 export function scaffoldList(
   aggName: string,
-  columns: readonly ScaffoldColumn[],
   links: SiteLinks,
   opts: {
     /** The api the page reads through (`pages(of: [SalesApi])`): the list is
@@ -1985,6 +1984,8 @@ export function scaffoldList(
     /** How the page names the aggregate (`Sales.Order` where two contexts have one). */
     of?: string;
     paged?: boolean;
+    /** The columns the list leaves out by name (`listShapeForAggregate`). */
+    leftOut?: readonly string[];
     /** The ui has the page that creates a row; default yes. */
     creates?: boolean;
     /** The column that names each row and links to its Detail page, in place
@@ -2014,7 +2015,7 @@ export function scaffoldList(
   // by (the accessor may wrap it — money/date cells — so it's passed
   // explicitly); the ID column sorts by `"id"`, always whitelisted.
   const label = opts.label;
-  const leftOut = columns.slice(MAX_LIST_COLUMNS);
+  const leftOut = opts.leftOut ?? [];
   // The row's link column: the natural label as an `Anchor` to the Detail
   // route when the aggregate has one, else the raw id.  A DERIVED label is not
   // a stored column — the server cannot `?sort=` by it and a LiveView row (an
@@ -2077,7 +2078,7 @@ export function scaffoldList(
       value: callExpr("columns", [
         { name: "of", value: nameRefExpr(opts.of ?? aggName) },
         ...(leftOut.length > 0
-          ? [{ name: "except", value: listLit(leftOut.map((c) => nameRefExpr(c.name))) }]
+          ? [{ name: "except", value: listLit(leftOut.map(nameRefExpr)) }]
           : []),
       ]),
     },

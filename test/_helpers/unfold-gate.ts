@@ -19,7 +19,8 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { isMacroCall } from "../../src/language/generated/ast.js";
-import { unfoldMacro } from "../../src/language/lsp/unfold-macro.js";
+import { unfoldMacro, unfoldPageMacro } from "../../src/language/lsp/unfold-macro.js";
+import { PAGE_MACROS, pageMacroSites } from "../../src/language/page-macro-sites.js";
 import { withSharedDocument } from "../../src/language/shared-services.js";
 import { builtinCapabilities } from "../../src/macros/prelude.js";
 import { shippedMacros } from "../../src/macros/stdlib/index.js";
@@ -46,6 +47,8 @@ const HOST_KIND: Readonly<Record<string, string>> = {
 };
 /** The capabilities unfold writes out: the built-in ones no code knows by name. */
 const CAPABILITIES = [...builtinCapabilities().keys()].filter((c) => !NAME_BOUND_CAPABILITIES[c]);
+/** The macros inside a page body, beside `PAGE_MACROS` of the language. */
+const IN_PAGES: readonly string[] = Object.keys(PAGE_MACROS);
 /** `<macro> on <host kind>` of every macro Loom ships, and of those capabilities. */
 const MACROS: ReadonlySet<string> = new Set([
   ...shippedMacros().map((m) => `${m.name} on ${m.target}`),
@@ -99,17 +102,32 @@ const unfolds = (source: string): Promise<{ macro: string; at: string; text?: st
   withSharedDocument(
     source,
     ({ doc }) =>
-      [...AstUtils.streamAllContents(doc.parseResult.value)].filter(isMacroCall).flatMap((call) => {
-        const host = call.$container.$container?.$container as { $type: string; name?: string };
-        if (!call.$cstNode || !MACROS.has(`${call.name} on ${HOST_KIND[host?.$type]}`)) return [];
-        const result = unfoldMacro(doc, call);
-        return {
-          macro: call.name,
-          at: `${call.name} on ${host.$type} ${host.name}`,
-          ...(result &&
-            "edits" in result && { text: TextDocument.applyEdits(doc.textDocument, result.edits) }),
-        };
-      }),
+      [...AstUtils.streamAllContents(doc.parseResult.value)]
+        .filter(isMacroCall)
+        .flatMap((call) => {
+          const host = call.$container.$container?.$container as { $type: string; name?: string };
+          if (!call.$cstNode || !MACROS.has(`${call.name} on ${HOST_KIND[host?.$type]}`)) return [];
+          const result = unfoldMacro(doc, call);
+          return {
+            macro: call.name,
+            at: `${call.name} on ${host.$type} ${host.name}`,
+            ...(result &&
+              "edits" in result && {
+                text: TextDocument.applyEdits(doc.textDocument, result.edits),
+              }),
+          };
+        })
+        .concat(
+          pageMacroSites(doc.parseResult.value).flatMap((site) => {
+            if (!site.call.$cstNode) return [];
+            const result = unfoldPageMacro(doc, site);
+            return {
+              macro: site.macro,
+              at: `${site.macro} of ${site.declaration.name}`,
+              ...(result && { text: TextDocument.applyEdits(doc.textDocument, result.edits) }),
+            };
+          }),
+        ),
     { register: true },
   );
 
@@ -209,6 +227,8 @@ function shapesOf(source: string): Set<string> {
       for (const b of beside) out.add(`${m.name} beside ${b}`);
     }
   }
+  for (const [, name, args] of text.matchAll(/\b(columns|fields|cards)\((of:[^)]*)\)/g))
+    out.add(`${name}(${[...args!.matchAll(/(\w+):/g)].map((a) => a[1]).join(",")}) in a page`);
   return out;
 }
 
@@ -273,7 +293,7 @@ export function unfoldGate(k: number, n: number): void {
   describe("unfold changes no meaning", () => {
     it("reaches every macro unfold offers", () => {
       const covered = new Set(cover.flatMap((m) => [...m.shapes].map(macroOf)));
-      const offered = [...shippedMacros().map((m) => m.name), ...CAPABILITIES];
+      const offered = [...shippedMacros().map((m) => m.name), ...CAPABILITIES, ...IN_PAGES];
       expect(offered.filter((name) => !NOT_OFFERED[name] && !covered.has(name))).toEqual([]);
       for (const m of shippedMacros())
         if (NOT_OFFERED[m.name] === "api") expect(m.target, m.name).toBe("api");

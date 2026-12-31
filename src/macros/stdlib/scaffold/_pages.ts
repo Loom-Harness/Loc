@@ -210,12 +210,13 @@ export function pagesForAggregate(
       requires: listGate ? cloneGateInliningPolicies(listGate, agg) : undefined,
       // The full Breadcrumbs/Toolbar/QueryView/Table tree, emitted directly as
       // unfoldable source (no IR-phase sentinel expansion).
-      body: scaffoldList(aggName, list.columns, links, {
+      body: scaffoldList(aggName, links, {
         api,
         of,
         paged: aggregateHasPagedFindAll(agg),
         creates,
         label: list.label,
+        leftOut: list.leftOut,
       }),
       // The interactive-table sort/page state (M-T1.1):
       // `sortKey`/`sortDir` (string-init "", unsorted) drive column sort;

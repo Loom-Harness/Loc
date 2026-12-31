@@ -1,0 +1,172 @@
+// The pages of an unfolded `has pages(…)` follow the model: `estimate`, `marks`,
+// `steps` and `lead` were added after the unfold, and no page was touched.
+// Booted by `run-ui.mjs` (`textProbe: "page-macros"`).
+system PageMacros {
+  subdomain Core {
+    context Planning has handlers {
+      aggregate Task has crud {
+        title: string
+        done: bool
+        secret pin: string?
+        derived display: string = title
+        // Added after the unfold.
+        estimate: int
+        marks: int[]
+        contains steps: Phase[]
+        contains lead: Phase?
+        entity Phase { name: string  hours: int }
+        operation plan(name: string, hours: int) {
+          steps += Phase { name: name, hours: hours }
+          lead := Phase { name: name, hours: hours }
+        }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core)
+
+  ui WebApp has home {
+    // Written by hand: a list without one of its columns, and the lines of a
+    // record and of a part it may not have.
+    page Board {
+      route: "/board"
+      body: QueryView {
+        of: CoreApi.listTasks(),
+        paged: true,
+        data: rows => Table {
+          Column { "Task", row => Anchor { row.title, to: Glance(row.id) } },
+          columns(of: Task, except: [done]),
+          rows: rows.items,
+          testid: "board"
+        }
+      }
+    }
+    page Glance(id: Task id) {
+      route: "/glance/:id"
+      body: QueryView {
+        of: CoreApi.getTaskById(id: id),
+        single: true,
+        data: one => Stack {
+          fields(of: Task, from: one, except: [display]),
+          Card { Stack { fields(of: Phase, from: one.lead) } },
+          testid: "glance"
+        }
+      }
+    }
+
+    area Tasks {
+      page List {
+        route: "/tasks"
+        body: Stack {
+          Breadcrumbs { Anchor { "Home", to: Home() }, Text { plural(Task) } },
+          Toolbar {
+            Heading { plural(Task), level: 2 },
+            Button { "New task", to: Tasks.New(), testid: "tasks-list-create" }
+          },
+          QueryView {
+            of: CoreApi.listTasks(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir),
+            paged: true,
+            loading: Skeleton { count: 5 },
+            error: Alert { "Couldn't load tasks" },
+            empty: Empty { "No tasks yet." },
+            data: rows => Paper {
+              Table {
+                Column {
+                  label(Task.title),
+                  row => Anchor { row.display, to: Tasks.Detail(row.id) },
+                  sortable: true,
+                  field: "title"
+                },
+                columns(of: Task),
+                rows: rows.items,
+                sortKey: sortKey,
+                sortDir: sortDir,
+                page: pageNum,
+                serverPaged: true,
+                totalPages: rows.totalPages,
+                striped: true,
+                highlight: true,
+                sticky: true,
+                rowTestid: row => "tasks-row-" + row.id
+              }
+            }
+          },
+          testid: "tasks-list"
+        }
+        state {
+          sortKey: string = ""
+          sortDir: string = ""
+          pageNum: int = 1
+        }
+      }
+
+      page New {
+        route: "/tasks/new"
+        body: Stack {
+          Breadcrumbs {
+            Anchor { "Home", to: Home() },
+            Anchor { plural(Task), to: Tasks.List() },
+            Text { "New" }
+          },
+          Heading { "Create task", level: 2 },
+          Card { CreateForm { CoreApi.createTask, testid: "tasks-new" } },
+          testid: "tasks-new-page"
+        }
+      }
+
+      page Detail(id: Task id) {
+        route: "/tasks/:id"
+        body: Stack {
+          Breadcrumbs {
+            Anchor { "Home", to: Home() },
+            Anchor { plural(Task), to: Tasks.List() },
+            Text { "Detail" }
+          },
+          Heading { "Task detail", level: 2 },
+          QueryView {
+            of: CoreApi.getTaskById(id: id),
+            single: true,
+            loading: Skeleton { count: 3 },
+            error: Alert { "Couldn't load task" },
+            empty: Alert { "No task matches that id.", color: "yellow" },
+            data: data => Stack {
+              Card { Stack { fields(of: Task, from: data) } },
+              cards(of: Task, from: data),
+              Group {
+                Modal {
+                  OperationForm { CoreApi.updateTask(id: id), testid: "tasks-op-update" },
+                  title: label(Task.update),
+                  trigger: Button {
+                    label(Task.update),
+                    emphasis: "primary",
+                    testid: "tasks-op-update"
+                  }
+                }
+              },
+              DestroyForm { CoreApi.destroyTask(id: id), testid: "tasks-destroy" }
+            }
+          },
+          testid: "tasks-detail"
+        }
+      }
+    }
+
+    frame: Frame {
+      banner: { start: Anchor { "Page Macros", to: Home() }, end: Group { LocaleSwitcher {} } },
+      nav: Nav {
+        NavSection {
+          "Planning",
+          NavLink { Tasks.List(), label: plural(Task), testid: "nav-tasks" }
+        },
+        NavSection { "Pages", NavLink { Board(), label: "Board", testid: "nav-board" } },
+        testid: "nav-sidebar"
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource planningState { for: Planning, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Planning], resources: [planningState], serves: CoreApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { CoreApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain { term Task { plural: Tasks } }

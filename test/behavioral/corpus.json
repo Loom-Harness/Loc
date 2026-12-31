@@ -167,6 +167,14 @@
       "textProbe": "form-write"
     },
     {
+      "name": "page-macros-ui",
+      "ddd": "test/behavioral/page-macros-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "page-macros"
+    },
+    {
       "name": "form-record-ui",
       "ddd": "test/behavioral/form-record-ui.ddd",
       "api": false,

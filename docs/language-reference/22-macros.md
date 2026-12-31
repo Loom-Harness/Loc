@@ -250,7 +250,50 @@ An api with explicit routes gives only the workflow pages it lists. A command yo
 
 The WorkflowsIndex page appears only when the ui has a page that starts a workflow, and Home gets a `Stat` tile per total of each aggregate whose context also carries `dashboard`. An `abstract aggregate` base gets no pages (it owns no table or routes; its concrete subtypes do), and a workflow only an event starts gets no form.
 
-The pages carry their full bodies, so `unfold` ejects real, editable `.ddd`. A page you write under the same name replaces the generated one, Home included. See [UI pages](15-ui-pages-structure.md) for the page DSL.
+The pages carry their bodies as source, so `unfold` ejects real, editable `.ddd`. The lists of fields in them stay macros of their own ([below](#columns-fields-and-cards--inside-a-page-body)), so an unfolded page keeps following the model. A page you write under the same name replaces the generated one, Home included. See [UI pages](15-ui-pages-structure.md) for the page DSL.
+
+## `columns`, `fields` and `cards` — inside a page body
+
+A page body takes three small macros, written as plain calls. Each writes entries of the element it stands in, at its own place, read from the aggregate or entity part `of:` names.
+
+```ddd
+Table {
+  Column { "Task", row => Anchor { row.display, to: Tasks.Detail(row.id) } },
+  columns(of: Task, except: [notes]),
+  rows: rows.items
+}
+Stack { fields(of: Task, from: data) }
+Stack { cards(of: Task, from: data) }
+```
+```ddd
+// columns(…), unfolded
+Column { label(Task.done), row => Text { row.done ? "Yes" : "No" } },
+Column { label(Task.dueOn), row => DateDisplay { row.dueOn } }
+
+// fields(…), unfolded
+KeyValueRow { label(Task.title), Text { data.title }, testid: "tasks-detail-title" },
+KeyValueRow { label(Task.notes), Text { data.notes }, testid: "tasks-detail-notes" }
+
+// cards(…), unfolded: a part shows through the other two
+Card {
+  Stack { Heading { label(Task.steps), level: 4 }, Table { columns(of: Step), rows: data.steps, striped: true, highlight: true } },
+  testid: "tasks-detail-steps"
+}
+```
+
+| Macro | Stands in | Writes |
+|---|---|---|
+| `columns(of:, except:)` | `Table`, `DataGrid` | the columns a list of the record shows: its single values, without the ones the label column shows (`derived display` and what it reads), without `updatedAt` / `createdBy` / `updatedBy` of `timestamped` / `attributed`, and without value objects, lists and derived values. They sort when the table has a `sortKey:` |
+| `fields(of:, from:, except:)` | `Stack` | a line per value of the record: single values, the members of a value object, a `string[]`, derived values |
+| `cards(of:, from:, except:)` | `Stack` | a card per part the record contains and per other list |
+
+- Every field a Detail page shows belongs to exactly one of `fields` and `cards`. An entity part has no `cards`: its columns and lines show all of it.
+- A field the api never sends (`secret`, `internal`) is not shown, and one that becomes so later leaves the page by itself.
+- `of:` names an aggregate, or else an entity part. Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
+- `from:` takes any expression that reads the record, an optional one too (`data.lead`).
+- `columns` has no limit of its own. `has pages(…)` shows six columns and names the others: `columns(of: Order, except: [notes, source])`.
+
+They expand after every `has` macro, since `pages` writes them. The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
 
 ## Handler and route macros
 
@@ -497,6 +540,11 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
 | `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or the records |
 | `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
+| `loom.page-macro-place` | `columns`, `fields` or `cards` stands anywhere but directly among the entries of its element |
+| `loom.page-macro-argument` | one of them has an argument it does not take, lacks one it needs, or an `except:` that is no list of field names |
+| `loom.page-macro-of-unknown` | its `of:` names no aggregate or entity part, or `cards` is given a part (`loom.ambiguous-name` when several declarations have the name) |
+| `loom.page-macro-except` | its `except:` names a field that does not exist, or one it would not show anyway |
+| `loom.page-macro-name-taken` | a function, component or action of a ui is called `columns`, `fields` or `cards` |
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 
 ```ddd
@@ -565,6 +613,8 @@ The API exposes typed AST factories (`operation`, `param`, `primType`, `boolLit`
 `unfold` rewrites a `has X(...)` item into its expanded `.ddd` in place, proving macros are demonstrably sugar. It is reachable as the LSP code action (VS Code "Unfold macro 'X'") and as the transport-neutral toolkit call `unfoldMacro(source, macro, on)` ([`src/api/refactor.ts`](../../src/api/refactor.ts), exposed as the `loom_unfold_macro` agent tool) — it **returns** edits, it does not apply them. There is no dedicated `ddd unfold` CLI subcommand.
 
 It is **one level only**: a composer's `invokeMacro(child, { target })` calls are *not* executed — each becomes a `has <child>(...)` item on its target (the explicit fan-out you saw under `scaffold` and a context `softDelete`), and you drill further by unfolding those children. The macro's directly-returned nodes are printed through the structural printer ([`src/language/print/`](../../src/language/print/)) and inserted before the host's closing `}`, and the host's header is rewritten atomically (the unfolded call removed, any new `has child` or `is capability` items spliced in, the whole header stripped if it ends up empty). The printer's round-trip guarantee means unfolded output re-parses to a working program.
+
+A macro inside a page body unfolds where it stands: the entries it writes take the place of the call. `unfoldMacro(source, "columns", "Orders.List")` does it for each `columns(…)` of that page.
 
 A `ui`-target macro also offers **per-page** unfolds — "Unfold page 'Orders / Detail'" ejects one scaffolded page as source and leaves its siblings generated, relying on the same override-by-name merge an explicit `page <Name>` uses. That variant is insert-only: the header is not rewritten.
 
