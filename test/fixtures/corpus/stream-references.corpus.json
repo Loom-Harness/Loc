@@ -1,0 +1,24 @@
+{
+  "title": "the events of an event-sourced aggregate hold references its save checks",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the frozen backends refuse the reference (`loom.target-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#4686",
+        "expect": "error",
+        "match": "loom\\.target-unsupported",
+        "reason": "MikroORM refuses a tenant-owned event stream: its event store applies no tenant filter"
+      }
+    }
+  }
+}

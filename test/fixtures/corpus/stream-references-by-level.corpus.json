@@ -1,0 +1,14 @@
+{
+  "title": "an event-sourced aggregate's save asks a level rule for the rows its events name",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the frozen backends refuse the reference (`loom.target-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

@@ -192,8 +192,9 @@ export type BackendConstruct =
    *  persists an `X id` to a `tenantOwned` target: its save probes the
    *  reference under the target's read scope (`src/ir/plan/ref-scope.ts`). */
   | "reference:tenant-owned@state"
-  /** The same reference persisted by an event-sourced, `shape: document` or
-   *  `shape: embedded` aggregate, whose save has no admission probe. */
+  /** The same reference persisted by a `shape: document` or `shape: embedded`
+   *  aggregate, or by an event-sourced one of a frozen backend: a save with no
+   *  admission probe. */
   | "reference:tenant-owned@non-relational"
   /** A `derived` that reads a `mask unless` field of its aggregate. */
   | "derived:reads-masked-field@aggregate"
@@ -692,8 +693,8 @@ const COMMON_PAIRS: Pick<
   // The save probes the reference under the target's read scope; the
   // `tenancy-owned` fixture's isolation e2e drives it on every backend.
   "reference:tenant-owned@state": SUPPORTED,
-  // An event stream or a jsonb document holds the reference with no probe
-  // and no foreign key, so a foreign tenant's id would be stored as given.
+  // A jsonb document, or a frozen backend's event stream, holds the reference
+  // with no probe and no foreign key, so a foreign tenant's id would be stored as given.
   "reference:tenant-owned@non-relational": refused("reference-admission-unrealized"),
   // A derived that reads a masked field inherits the mask, and a criterion
   // over one is evaluated as the caller sees it; the `field-mask` corpus

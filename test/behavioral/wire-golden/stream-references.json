@@ -1,0 +1,506 @@
+{
+  "case": "stream-references",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/parties",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/papers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/parties",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/papers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/deals",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/deals/{id}/assign",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/assign",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/deals/{id}/invite",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/invite",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/deals/{id}/agree",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/agree",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/deals/{id}/follow",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/follow",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/deals/{id}/attach",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/attach",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lead": null,
+        "n": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/deals/{id}/assign",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/deals/{id}/invite",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/deals/{id}/agree",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/deals/{id}/agree",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/deals/{id}/follow",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/deals/{id}/follow",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/deals/{id}/attach",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/deals/{id}/cite",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lead": "<uuid>",
+        "n": 9
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lead": "<uuid>",
+        "n": 9
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/parties",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/parties",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/deals/{id}/assign",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/deals/{id}/assign",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/assign",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lead": "<uuid>",
+        "n": 2
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/parties",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/parties",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/parties/{id}/nominate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/parties/{id}/nominate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lead": "<uuid>",
+        "n": 2
+      }
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lead": null,
+        "n": 1
+      }
+    },
+    {
+      "seq": 40,
+      "method": "PATCH",
+      "path": "/api/parties",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/parties",
+        "instance": "/api/parties",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/parties",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/parties",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/deals/{id}/assign",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "lead is required",
+            "pointer": "/lead"
+          }
+        ],
+        "instance": "/api/deals/{id}/assign",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

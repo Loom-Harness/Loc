@@ -65,6 +65,7 @@ import {
   foreignReferences,
   stateReferences,
   storedReference,
+  streamHolders,
   workflowHolders,
 } from "../../../ir/plan/ref-scope.js";
 import {
@@ -223,6 +224,7 @@ import {
   type RepoPortSpec,
   renderRepositoryPortsFile,
 } from "../../../generator/typescript/repository-port-builder.js";
+import type { StreamProbes } from "../../../generator/typescript/state-ref-admission.js";
 import { TsOutputMap } from "../../../generator/typescript/ts-output.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsSentence } from "../../../generator/typescript/wire-policy-ts.js";
@@ -1918,7 +1920,7 @@ export function generateTypeScriptForContexts(
     out.set(path, text);
     if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
-  // The references a workflow's or a fold's save checks (`stateReferences`).
+  // The references a stream's, a workflow's or a fold's save checks (`stateReferences`).
   const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
   const stateProbesFor = (
     holder: Parameters<typeof stateReferences>[0],
@@ -2439,6 +2441,11 @@ export function generateTypeScriptForContexts(
         const target = producer?.aggregates.find((a) => a.name === ref.target);
         return producer && target ? [{ ref, target, producer }] : [];
       });
+  const streamProbesFor = (
+    agg: EnrichedAggregateIR,
+    ctx: EnrichedBoundedContextIR,
+  ): StreamProbes[] =>
+    streamHolders(agg, ctx).map((e) => ({ event: e.name, probes: stateProbesFor(e, ctx.name) }));
   // The operation emits that raise their event in another tenant: tagged with
   // that tenant by the aggregate, checked and dispatched there by its save.
   const actorHosts = historyActorsOn(system.sys, system.deployable);
@@ -2592,7 +2599,14 @@ export function generateTypeScriptForContexts(
           // whole tree into one jsonb blob; `shape: embedded` folds only the
           // containments into jsonb columns.
           agg.persistedAs === "eventLog"
-          ? renderMikroEventSourcedRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
+          ? renderMikroEventSourcedRepository(
+              agg,
+              repo,
+              ctx,
+              databaseOfContext(ctx.name),
+              attach,
+              streamProbesFor(agg, ctx),
+            )
           : shape === "document"
             ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
             : shape === "embedded"
@@ -2615,6 +2629,7 @@ export function generateTypeScriptForContexts(
               emitTrace,
               databaseOfContext(ctx.name),
               attach,
+              streamProbesFor(agg, ctx),
             )
           : shape === "document"
             ? buildDocumentRepositoryFile(

@@ -38,6 +38,7 @@ import {
 import { streamTypeOf } from "../repository-eventsourced-builder.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
+import { admitStreamLines, type StreamProbes, stateRefHelpers } from "../state-ref-admission.js";
 import { mikroInTenant, tenantOfDelete } from "../stored-row.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "../stream-row-filter.js";
 import { T, TT } from "../ts-symbols.js";
@@ -72,6 +73,8 @@ export function renderMikroEventSourcedRepository(
   database?: string,
   /** What the save checks before anything else (`attachCheckLines`). */
   attach: readonly string[] = [],
+  /** The references its stored events hold, which the save checks. */
+  refs: readonly StreamProbes[] = [],
 ): string {
   const eventRow = rowRef(eventRowClassOf(ctx.name));
   // This aggregate's slice of the shared per-context event log — discriminated
@@ -216,6 +219,11 @@ export function renderMikroEventSourcedRepository(
     ...indented(
       saveTransactionLines(agg, [
         ...headGuard,
+        ...admitStreamLines(agg, ctx, refs, {
+          pending: "pendingEvents",
+          load: `(await em.find(${eventRow}, { streamType: "${streamType}", streamId })).map(rowToEvent)`,
+          pad: "    ",
+        }),
         "    for (const event of pendingEvents) {",
         "      version++;",
         `      const r = new ${eventRow}();`,
@@ -300,5 +308,9 @@ export function renderMikroEventSourcedRepository(
     "}",
   );
 
-  return lines(...repositoryHeader(agg), "", body, "") + "\n";
+  const helpers = stateRefHelpers(
+    refs.flatMap((r) => r.probes),
+    true,
+  );
+  return lines(...repositoryHeader(agg), "", ...helpers, body, "") + "\n";
 }

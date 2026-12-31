@@ -1,0 +1,145 @@
+// The events of an event-sourced aggregate hold references its save checks as a row's:
+// the row each names is one the caller may read.  Here: one no state field keeps, one
+// the state folds, a list, one in a value object, one to a row of the same type, and one
+// in another database.  A reference the stream holds already is not asked for again, the
+// aggregate's own id never is, and an `unchecked` one is stored as given.
+system StreamReferences {
+  roles { clerk temp }
+  user { id: string  tenantId: Org id  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org { name: string  create(name: string) requires false { name := name } }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Vault has handlers {
+      aggregate Paper is tenantOwned { title: string  create(title: string) { title := title } }
+    }
+    context Crm has handlers {
+      aggregate Party is tenantOwned {
+        name: string
+        create(name: string) { name := name }
+        operation nominate(deal: Deal id, other: Party id) { emit Nominated { deal: deal, party: other } }
+      }
+      valueObject Citation { paper: Vault.Paper id unchecked }
+      valueObject Terms { guarantor: Party id?  note: string }
+      aggregate Deal persistedAs: eventLog is tenantOwned {
+        n: int
+        lead: Party id?
+        create open(party: Party id) { emit Opened { deal: id, party: party } }
+        operation assign(lead: Party id) { emit Assigned { deal: id, lead: lead } }
+        operation invite(guests: Party id[]) { emit Invited { deal: id, guests: guests } }
+        operation agree(terms: Terms) { emit Agreed { deal: id, terms: terms } }
+        operation follow(after: Deal id) { emit Followed { deal: id, after: after } }
+        operation attach(paper: Vault.Paper id) { emit Attached { deal: id, paper: paper } }
+        operation cite(source: Citation) { emit Cited { deal: id, source: source } }
+        apply(e: Opened) { n := 1 }
+        apply(e: Assigned) { n := n + 1  lead := e.lead }
+        apply(e: Invited) { n := n + 1 }
+        apply(e: Agreed) { n := n + 1 }
+        apply(e: Followed) { n := n + 1 }
+        apply(e: Attached) { n := n + 1 }
+        apply(e: Cited) { n := n + 1 }
+      }
+      policy {
+        allow local on Party when currentUser.role == clerk
+        read DeadLetter requires false
+        write DeadLetter requires false
+      }
+      event Nominated is tenantOwned { deal: Deal id  party: Party id }
+      event Opened is tenantOwned { deal: Deal id  party: Party id }
+      event Assigned is tenantOwned { deal: Deal id  lead: Party id }
+      event Invited is tenantOwned { deal: Deal id  guests: Party id[] }
+      event Agreed is tenantOwned { deal: Deal id  terms: Terms }
+      event Followed is tenantOwned { deal: Deal id  after: Deal id }
+      event Attached is tenantOwned { deal: Deal id  paper: Vault.Paper id }
+      event Cited is tenantOwned { deal: Deal id  source: Citation }
+      // A reaction appends to the stream too.
+      workflow Nominate {
+        deal: Deal id
+        create(e: Nominated) by e.deal { send AssignDeal { id: e.deal, lead: e.party } }
+      }
+    }
+  }
+  api CrmApi has routes(of: Core)
+  storage pg { type: postgres }
+  storage far { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource crmState { for: Crm, kind: state, use: pg }
+  resource crmLog { for: Crm, kind: eventLog, use: pg }
+  resource vaultState { for: Vault, kind: state, use: far }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Crm, Vault]
+    resources: [directoryState, crmState, crmLog, vaultState]
+    serves: CrmApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a stored event names a row of the caller's tenant" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let theirs = CrmApi.createParty(name: "Theirs")
+    let theirPaper = CrmApi.createPaper(title: "Theirs")
+    let theirDeal = CrmApi.openDeal(party: theirs.id)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let mine = CrmApi.createParty(name: "Mine")
+    let paper = CrmApi.createPaper(title: "Mine")
+    expect(CrmApi.openDeal(party: theirs.id)).toThrow(422)
+    expect(CrmApi.openDeal(party: "00000000-0000-4000-8000-000000000001")).toThrow(422)
+    expect(CrmApi.listDeals().length).toBe(0)
+    let first = CrmApi.openDeal(party: mine.id)
+    let d = CrmApi.openDeal(party: mine.id)
+    expect(CrmApi.assignDeal(id: d.id, lead: theirs.id)).toThrow(422)
+    expect(CrmApi.inviteDeal(id: d.id, guests: [mine.id, theirs.id])).toThrow(422)
+    expect(CrmApi.agreeDeal(id: d.id, terms: { guarantor: theirs.id, note: "bad" })).toThrow(422)
+    expect(CrmApi.followDeal(id: d.id, after: theirDeal.id)).toThrow(422)
+    expect(CrmApi.attachDeal(id: d.id, paper: theirPaper.id)).toThrow(422)
+    expect(CrmApi.getDealById(id: d.id).n).toBe(1)
+    CrmApi.assignDeal(id: d.id, lead: mine.id)
+    CrmApi.inviteDeal(id: d.id, guests: [mine.id])
+    CrmApi.agreeDeal(id: d.id, terms: { guarantor: null, note: "none" })
+    CrmApi.agreeDeal(id: d.id, terms: { guarantor: mine.id, note: "ok" })
+    CrmApi.followDeal(id: d.id, after: first.id)
+    CrmApi.followDeal(id: d.id, after: d.id)
+    CrmApi.attachDeal(id: d.id, paper: paper.id)
+    CrmApi.citeDeal(id: d.id, source: { paper: theirPaper.id })
+    expect(CrmApi.getDealById(id: d.id).n).toBe(9)
+    expect(CrmApi.getDealById(id: d.id).lead).toBe(mine.id)
+  }
+
+  test e2e "a stream keeps the references its editor cannot read" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let held = CrmApi.createParty(name: "Held")
+    let next = CrmApi.createParty(name: "Next")
+    let d = CrmApi.openDeal(party: held.id)
+    as { id: "tim", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "temp" }
+    CrmApi.assignDeal(id: d.id, lead: held.id)
+    expect(CrmApi.assignDeal(id: d.id, lead: next.id)).toThrow(422)
+    expect(CrmApi.getDealById(id: d.id).lead).toBe(held.id)
+  }
+
+  test e2e "a reaction stores no reference to a row of another tenant" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let theirs = CrmApi.createParty(name: "Theirs")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let mine = CrmApi.createParty(name: "Mine")
+    let good = CrmApi.openDeal(party: mine.id)
+    let bad = CrmApi.openDeal(party: mine.id)
+    CrmApi.nominateParty(id: mine.id, deal: bad.id, other: theirs.id)
+    CrmApi.nominateParty(id: mine.id, deal: good.id, other: mine.id)
+    expect(CrmApi.getDealById(id: good.id).n).toBe(2)
+    expect(CrmApi.getDealById(id: bad.id).n).toBe(1)
+  }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Paper { plural: Papers }
+  term Party { plural: Parties }
+  term Deal { plural: Deals }
+}
