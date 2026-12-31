@@ -7,6 +7,7 @@ import {
   admittedReferences,
   foreignReferences,
   referencedRows,
+  refScopeOf,
   scopedReferences,
   subtypeReferences,
 } from "../../../src/ir/plan/ref-scope.js";
@@ -164,6 +165,10 @@ system R {
     };
     expect(await scopes(OWNED)).toEqual(["row-tenant", "row-tenant", "row-tenant"]);
     expect(await scopes("")).toEqual(["global", "global", "global"]);
+  });
+
+  it("is never global where the base has no row to name", () => {
+    expect(refScopeOf([], true)).toBe("unresolvable");
   });
 
   it("names a row below the base, a base in the middle included", async () => {

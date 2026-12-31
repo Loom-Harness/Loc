@@ -126,8 +126,10 @@ export function referencedRows<A extends AggregateIR>(target: A, pool: readonly 
 
 /** The scope a reference to one of `rows` (`referencedRows`) resolves in: a `tenantOwned`
  *  one resolves in the row's tenant when its table lives beside the row (`hosted`), and
- *  is unresolvable otherwise. */
+ *  is unresolvable otherwise.  With no rows nothing can be resolved: the model is refused
+ *  (`checkInheritance`), and the answer is never the foreign key's. */
 export function refScopeOf(rows: readonly Stance[], hosted: boolean): RefScope {
+  if (rows.length === 0) return "unresolvable";
   if (!rows.some((r) => hasTenantOwned(r) || r.reachSlot !== undefined)) return "global";
   return hosted ? "row-tenant" : "unresolvable";
 }
