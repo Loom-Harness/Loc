@@ -124,7 +124,9 @@ describe("MikroORM timerSource scheduling", () => {
     const files = await emit(sys("mikroorm", 'cron: "*/5 * * * *"'));
     const index = files.get("d/host/index.ts") as string;
     expect(index).not.toContain("schema.update(");
-    expect(index).toContain('await migrate(db, { migrationsFolder: "./migrations" });');
+    expect(index).toContain(
+      'await asMigrator(db, (owner) => migrate(owner, { migrationsFolder: "./migrations", runtime: db }));',
+    );
     expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "__timer_runs",');
   });
 

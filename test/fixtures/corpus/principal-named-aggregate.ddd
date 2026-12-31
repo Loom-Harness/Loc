@@ -19,7 +19,7 @@ system PrincipalNamedAggregate {
         role: string
         note: string mask unless currentUser.role == admin
         promotedBy: string?
-        managed stampedRole: string
+        stamped stampedRole: string
         operation promote() requires currentUser.role == admin {
           role := "admin"
           promotedBy := currentUser.role

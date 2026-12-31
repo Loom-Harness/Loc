@@ -38,6 +38,8 @@ function sys(opts: {
   findIgnoring?: string;
   /** extra capabilities on the tenant-owned aggregate. */
   caps?: string;
+  /** extra declarations in the context. */
+  members?: string;
 }): string {
   return `
 system S {
@@ -58,6 +60,7 @@ system S {
       from WorkOrder as w${opts.projectionIgnoring ?? ""}
       select revenue = sum(w.amount)
     }
+    ${opts.members ?? ""}
     policy { write Org requires currentUser.role == admin }
   } }
   api Api has routes(of: Ops)
@@ -92,6 +95,67 @@ describe("loom.tenancy-filter-bypass — the tenancy escape hatch is loud", () =
     expect(bypass[0]).toContain("QueryHandler 'ListByRef' inline read 'r'");
   });
 
+  // Each reads in a body of its own kind and depth; one warning per read.
+  it.each([
+    [
+      "a domain service",
+      "DomainService 'Refs.first' read 'WorkOrder.all(…)'",
+      `domainService Refs { operation first(): string {
+        let r = WorkOrder.all(ByRef("a")) ignoring tenantOwned
+        return r.first().ref } }`,
+    ],
+    [
+      "a branch of a domain service",
+      "DomainService 'Refs.first' read 'WorkOrder.all(…)'",
+      `domainService Refs { operation first(b: bool): string {
+        if b { let r = WorkOrder.all(ByRef("a")) ignoring *  return r.first().ref }
+        return "" } }`,
+    ],
+    [
+      "a single-row read of a domain service",
+      "DomainService 'Refs.one' read 'WorkOrder.find(…)'",
+      `domainService Refs { operation one(): bool {
+        let r = WorkOrder.find(ByRef("a")) ignoring tenantOwned
+        return r != null } }`,
+    ],
+    [
+      "a block of a reactor",
+      "Workflow 'sweep' inline read 'r'",
+      `event Go { at: datetime }
+       workflow sweep { on(e: Go) { for o in Org.all() { with currentTenant = o.id {
+         let r = WorkOrder.all(ByRef("a")) ignoring tenantOwned } } } }`,
+    ],
+  ])("fires in %s", async (_what, site, members) => {
+    const { errors, bypass } = await diagnose(sys({ members }));
+    expect(errors).toEqual([]);
+    expect(bypass.map((m) => m.split(" on aggregate")[0])).toEqual([site]);
+  });
+
+  // The rows of an abstract base are its subtypes' rows.
+  const PARTY = "abstract aggregate Party is optimisticallyConcurrent { n: string }";
+  const CUST = "tenantOwned { v: int  create(n: string, v: int) { n := n  v := v } }";
+  const WIDE = "projection Wide { t: string  from Party as p ignoring *  select t = p.n }";
+  it.each([
+    ["a tenant's subtype", `${PARTY}  aggregate Cust extends Party is ${CUST}`],
+    [
+      "a tenant's subtype of an abstract subtype",
+      `${PARTY}  abstract aggregate Buyer extends Party { b: string? }
+       aggregate Cust extends Buyer is ${CUST}`,
+    ],
+  ])("fires on `ignoring *` over a shared base with %s", async (_what, aggregates) => {
+    const { errors, bypass } = await diagnose(sys({ members: `${aggregates}  ${WIDE}` }));
+    expect(errors).toEqual([]);
+    expect(bypass).toHaveLength(1);
+    expect(bypass[0]).toContain("Query-time projection 'Wide' on aggregate 'Work.Party'");
+  });
+
+  it("stays silent on `ignoring *` over a shared base with shared subtypes", async () => {
+    const { bypass } = await diagnose(
+      sys({ members: `${PARTY}  aggregate Cust extends Party has crud { v: int }  ${WIDE}` }),
+    );
+    expect(bypass).toEqual([]);
+  });
+
   it("warns, never errors — the platform-admin cross-tenant report still compiles", async () => {
     const { model } = await parseString(sys({ projectionIgnoring: " ignoring tenantOwned" }), {
       validate: false,
@@ -100,6 +164,39 @@ describe("loom.tenancy-filter-bypass — the tenancy escape hatch is loud", () =
       (d) => d.code === CODE,
     );
     expect(diags.map((d) => d.severity)).toEqual(["warning"]);
+  });
+
+  // The tenant's capability sits on a subtype, and the read names the base.  Only a
+  // projection widens such a read: a handler's read of a base takes no `ignoring`.
+  describe("over an abstract base", () => {
+    const wide = (select: string, from = "Party") =>
+      `projection Wide { ${select.startsWith("t") ? "t: string" : "n: int"}  from ${from} as p ignoring *  select ${select} }`;
+    const party = (below: string) =>
+      `abstract aggregate Party is optimisticallyConcurrent { n: string }  ${below}`;
+    const CUST = "aggregate Cust extends Party is tenantOwned { v: int }";
+    const MID = `abstract aggregate Mid extends Party is tenantOwned { m: string }
+      aggregate Cust extends Mid { v: int }`;
+    const floorOfCust = "bypasses the 'tenantOwned' tenant floor of 'Cust',";
+
+    it.each([
+      ["a subtype under a tenant-owned base in the middle", party(MID), wide("t = p.n")],
+      ["a count", party(CUST), wide("n = count()")],
+    ])("fires for %s", async (_what, declared, read) => {
+      const { errors, bypass } = await diagnose(sys({ members: `${declared} ${read}` }));
+      expect(errors).toEqual([]);
+      expect(bypass).toEqual([expect.stringContaining(floorOfCust)]);
+      expect(bypass[0]).toContain("on aggregate 'Work.Party'");
+    });
+
+    it("fires for a projection in another context", async () => {
+      const { bypass } = await diagnose(
+        sys({ members: party(CUST) }).replace(
+          "  api Api",
+          `  subdomain Reports { context Rep has handlers { ${wide("t = p.n", "Work.Party")} } }\n  api Api`,
+        ),
+      );
+      expect(bypass).toEqual([expect.stringContaining(floorOfCust)]);
+    });
   });
 
   // --- non-vacuity ---------------------------------------------------------

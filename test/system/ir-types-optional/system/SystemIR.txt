@@ -1,0 +1,1 @@
+unjoined — only a view of a system with several tenancies has contexts outside them; with one every context belongs to it

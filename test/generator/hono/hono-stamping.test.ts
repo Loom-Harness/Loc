@@ -27,8 +27,8 @@ const SRC = `system AcmeStamp {
       stamp onUpdate { updatedAt := now() }
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        createdAt: datetime
-        updatedAt: datetime
+        stamped createdAt: datetime
+        stamped updatedAt: datetime?
       }
     }
   }
@@ -56,7 +56,7 @@ const PRINCIPAL_SRC = `system PrincipalStamp {
       stamp onCreate { createdBy := currentUser }
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        createdBy: guid
+        stamped createdBy: guid
       }
     }
   }
@@ -119,7 +119,7 @@ const MIXED_SRC = `system MixedStamp {
       stamp onCreate { ownerRole := currentUser.role }
       aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
-        managed ownerRole: string
+        stamped ownerRole: string
       }
     }
     context Journal has handlers {

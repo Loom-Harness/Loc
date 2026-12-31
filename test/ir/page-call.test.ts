@@ -229,9 +229,9 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("refuses a name that is not a write on an aggregate", async () => {
-    expect(await problems("Stack { OperationForm { SalesApi.getOrderById } }")).toContain(
-      "loom.api-call-argument",
-    );
+    expect(await problems("Stack { OperationForm { SalesApi.getOrderById } }")).toEqual([
+      "loom.page-primitive-arg-invalid",
+    ]);
   });
 });
 

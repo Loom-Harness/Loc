@@ -936,7 +936,7 @@ system Rota {
   user { id: string  role: string }
   auth { provider: keycloak  enforcement: opt }
   capability ownerStamped {
-    createdByRole: string
+    stamped createdByRole: string
     filter this.createdByRole == currentUser.role
     stamp onCreate { createdByRole := currentUser.role }
   }

@@ -26,6 +26,7 @@ import { anchors as behavior } from "./code-docs/behavior.js";
 import { anchors as bytes } from "./code-docs/bytes.js";
 import { anchors as core } from "./code-docs/core.js";
 import { anchors as decimal } from "./code-docs/decimal.js";
+import { anchors as defaults } from "./code-docs/default.js";
 import { anchors as e2e } from "./code-docs/e2e.js";
 import { anchors as eventing } from "./code-docs/eventing.js";
 import { anchors as frame } from "./code-docs/frame.js";
@@ -51,7 +52,9 @@ import { anchors as requirements } from "./code-docs/requirements.js";
 import { anchors as roles } from "./code-docs/roles.js";
 import { anchors as routes } from "./code-docs/routes.js";
 import { anchors as sensitivity } from "./code-docs/sensitivity.js";
+import { anchors as sharing } from "./code-docs/sharing.js";
 import { anchors as snapshot } from "./code-docs/snapshot.js";
+import { anchors as stamp } from "./code-docs/stamp.js";
 import { anchors as store } from "./code-docs/store.js";
 import { anchors as system } from "./code-docs/system.js";
 import { anchors as tenancy } from "./code-docs/tenancy.js";
@@ -84,6 +87,7 @@ const CHAPTER_DIR = "language-reference";
  *  `test/system/diagnostic-catalog.test.ts`. */
 export const CODE_DOCS_FAMILIES = {
   core,
+  default: defaults,
   e2e,
   behavior,
   match,
@@ -113,7 +117,9 @@ export const CODE_DOCS_FAMILIES = {
   mask,
   migration,
   sensitivity,
+  sharing,
   snapshot,
+  stamp,
   store,
   routes,
   system,
@@ -143,6 +149,7 @@ export const CODE_DOCS_FAMILIES = {
  *  ratchet exists to discourage. */
 export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...core,
+  ...defaults,
   ...e2e,
   ...behavior,
   ...match,
@@ -172,7 +179,9 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...mask,
   ...migration,
   ...sensitivity,
+  ...sharing,
   ...snapshot,
+  ...stamp,
   ...store,
   ...routes,
   ...system,

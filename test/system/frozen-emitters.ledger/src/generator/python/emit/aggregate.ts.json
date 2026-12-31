@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "Comments only: they spell a field with its access word in front, as the language does (#8913).",
-  "reviewUntil": "2027-01-26",
-  "hash": "24dcf9d2d0c9381bd1d7441374ac9ec82d2900d66c5ec3c9523303ef6378f7c5"
+  "kind": "flow-through",
+  "why": "the field word 'managed' is 'protected' or 'stamped'; both read as it did",
+  "reviewUntil": "2027-01-29",
+  "hash": "9865d53cf0f6457888bed57ac7e5e27ea0474ec74d7c8caa11fd4da60884b453"
 }

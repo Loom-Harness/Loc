@@ -13,6 +13,7 @@
 import { emitsRestDestroy } from "../../ir/enrich/wire-projection.js";
 import { createRequestFields } from "../../ir/plan/create-request.js";
 import { instanceFields, instanceReadsOf } from "../../ir/plan/instance-view.js";
+import { storedParamFacts } from "../../ir/plan/stored-params.js";
 import { createWireInvariants, operationWireInvariants } from "../../ir/plan/wire-invariants.js";
 import { workflowRequestParams } from "../../ir/plan/workflow-request.js";
 import type {
@@ -67,6 +68,7 @@ export function walkerModelOf(opts: {
 function walkerOperationOf(
   op: OperationIR,
   agg?: Pick<AggregateIR, "name" | "invariants" | "capabilities" | "fields">,
+  payloads?: readonly PayloadIR[],
 ): WalkerOperation {
   const clientGates = clientActionGates(op);
   const masked = agg ? maskedWrites(agg, op) : [];
@@ -83,6 +85,7 @@ function walkerOperationOf(
     gated: isPermissionQueryOp(op),
     ...(clientGates ? { clientGates } : {}),
     ...(masked.length > 0 ? { maskedWrites: masked } : {}),
+    ...(agg && payloads ? storedParamFacts(agg, op, payloads) : {}),
     invariants: operationWireInvariants(agg, op),
   };
 }
@@ -105,7 +108,7 @@ function walkerAggregateOf(agg: AggregateIR, payloads?: readonly PayloadIR[]): W
       partName: c.partName,
       collection: c.collection,
     })),
-    operations: agg.operations.map((op) => walkerOperationOf(op, agg)),
+    operations: agg.operations.map((op) => walkerOperationOf(op, agg, payloads)),
     display: !!agg.displayDerived,
     destroyable: emitsRestDestroy(agg),
     ...lifecycleGatesOf(agg),

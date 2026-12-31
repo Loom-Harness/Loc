@@ -99,7 +99,9 @@ describe("channelPlan", () => {
   it("routes each raised event by its channel's retention and binding", async () => {
     const { producer } = await plans();
     expect(eventRoute(producer, "OrderPlaced")).toBe("broker-outbox");
-    expect(eventRoute(producer, "OrderAudited")).toBe("outbox-local");
+    // Durable, but nobody here listens and no broker carries it: it owes no row.
+    expect(eventRoute(producer, "OrderAudited")).toBe("inline-local");
+    expect([...producer.outboxEvents]).toEqual(["OrderPlaced"]);
     expect(eventRoute(producer, "OrderNoted")).toBe("inline-local");
     expect([...producer.hostedDurable].sort()).toEqual(["OrderAudited", "OrderPlaced"]);
     expect([...producer.durableBrokerEvents]).toEqual(["OrderPlaced"]);

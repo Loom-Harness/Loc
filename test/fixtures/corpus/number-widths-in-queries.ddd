@@ -18,7 +18,7 @@ system NumberWidths {
       }
       aggregate Check has crud {
         name: string
-        managed passed: int = 0
+        protected passed: int = 0
         create(name: string) { }
         operation matchInt(q: int) requires exists Meter as m where m.big == q { passed := passed + 1 }
         operation matchLong(q: long) requires exists Meter as m where m.small == q { passed := passed + 1 }

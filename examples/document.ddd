@@ -1,6 +1,7 @@
 // Saving-shape example — exercises all three `shape: …` strategies in
 // one context, so the build gates compile each:
 //   - Customer  → shape: relational (default) — table-per-entity.
+//   - Product   → shape: relational — the price a cart item copies.
 //   - Cart      → shape: document — the whole aggregate as one opaque
 //                 JSONB blob (`id, data, version`), Marten-style.
 //   - Wishlist  → shape: embedded — queryable root row + the contained
@@ -25,17 +26,21 @@ context Shopping has handlers {
     create(name: string) { name := name }
   }
 
+  aggregate Product is optimisticallyConcurrent, has crud {
+    sku: string
+    price: Money
+    invariant skuIsRequired: sku.trim().length > 0
+    derived display: string = sku
+  }
+
   aggregate Cart is optimisticallyConcurrent {
     customerId: Customer id
-    status: CartStatus
+    protected status: CartStatus = Open
     contains items: CartItem[]
 
     // Explicit canonical create (see Customer) — no crud destroy on a
     // document-shaped aggregate.
-    create(customerId: Customer id, status: CartStatus) {
-      customerId := customerId
-      status := status
-    }
+    create(customerId: Customer id) { }
 
     derived total: Money =
       Money { amount: items.sum(i => i.lineTotal.amount), currency: USD }
@@ -44,7 +49,8 @@ context Shopping has handlers {
 
     function isOpen(): bool = status == Open
 
-    operation addItem(sku: string, qty: int, price: Money) {
+    // Only `addToCart` below calls this: a customer must not choose the price.
+    internal operation addItem(sku: string, qty: int, price: Money) {
       precondition onlyOpenCartsAcceptItems: isOpen()
       precondition quantityMustBePositive: qty > 0
       items += CartItem { sku: sku, quantity: qty, unitPrice: price }
@@ -68,6 +74,15 @@ context Shopping has handlers {
 
       invariant itemQuantityMustBePositive: quantity > 0
       invariant cartItemSkuIsRequired: sku.trim().length > 0
+    }
+  }
+
+  // The caller sends the product and the quantity.  The price comes from the
+  // product, and the item keeps a copy.
+  workflow addToCart {
+    create(cart: Cart id, product: Product id, qty: int) {
+      let p = Product.get(product)
+      send AddItemCart { id: cart, sku: p.sku, qty: qty, price: p.price }
     }
   }
 
@@ -114,6 +129,8 @@ system Shopping {
 
 language Domain {
   term Customer { plural: Customers }
+  term Product { plural: Products }
+  term addToCart { plural: addToCarts }
   term Cart { plural: Carts }
   term CartItem { plural: CartItems }
   term Wishlist { plural: Wishlists }

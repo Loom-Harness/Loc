@@ -272,6 +272,20 @@ describe("RenameProvider — cross-reference categories", () => {
     expect(result).not.toMatch(/\bOpen\b/);
   });
 
+  it("renames an enum in a migration step that names its context", async () => {
+    const result = await renameAt(
+      `system S { subdomain D {
+  context A { enum Kind { x } }
+  context B { enum <|>Kind { deal } }
+} }
+migration "m" { B.Kind.offer -> deal }`,
+      "Sort",
+    );
+    expect(result).toContain("context A { enum Kind {");
+    expect(result).toContain("context B { enum Sort {");
+    expect(result).toContain("{ B.Sort.offer -> deal }");
+  });
+
   it("renames a function and its bare call site", async () => {
     const result = await renameAt(
       `context Sales {

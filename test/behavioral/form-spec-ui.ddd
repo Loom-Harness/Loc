@@ -176,7 +176,7 @@ system FormSpecUi {
       aggregate Lock {
         label: string
         held: bool
-        managed count: int = 0
+        protected count: int = 0
         create() { }
         operation bump() {
           precondition count < 1

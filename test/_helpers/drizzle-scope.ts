@@ -48,8 +48,9 @@ export function inlineDrizzleScope(files: ReadonlyMap<string, string>, text: str
       const w = /if \(use\.write\) return (.+);/.exec(fn);
       return w ? w[1]! : call;
     }
+    // `{ by }`: the function was handed its caller.
     const by = /\bby: ([\w.#]+)/.exec(arg ?? "")?.[1];
-    const user = `userOf(${by ?? "?"})`;
+    const user = `userOf(${by ?? "caller"})`;
     const terms: string[] = [];
     for (const line of fn.split("\n")) {
       const m = /^ {4}(?:drops\(use, "([^"]+)"\) \? undefined : )?(.+),$/.exec(line);

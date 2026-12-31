@@ -25,8 +25,9 @@ system ObserveWriteSys {
       aggregate Order is optimisticallyConcurrent, has crud {
         title: string
         qty: int
-        managed revision: int
-        stamp onCreate, onUpdate { revision := revision + 1 }
+        stamped revision: int
+        stamp onCreate { revision := 1 }
+        stamp onUpdate { revision := revision + 1 }
         precondition onUpdate, onDelete persisted.title != "locked" else Locked
         observe onCreate { emit Opened { order: id, qty: qty, revision: revision } }
         observe onUpdate, onDelete when qty != persisted.qty or title == "closing" {

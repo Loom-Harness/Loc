@@ -40,20 +40,23 @@ import {
 } from "../../../ir/plan/cache.js";
 import type { DeployableIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
+import { builtinAggregate } from "../../../util/builtin-aggregates.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { resourceEnvUrlVar, resourceSidecarUrl } from "../../../util/resource-env.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
-import { NODE_FILES, NODE_MODULES, obsModule, repositoryModule } from "../layout.js";
+import { inContext, NODE_FILES, NODE_MODULES, obsModule, repositoryModule } from "../layout.js";
 import { T } from "../ts-symbols.js";
 
 /** Where the module lives, relative to the project root. */
 export const BY_ID_CACHE_PATH = NODE_FILES.byIdCache;
 
-/** The exported `ByIdCache` constant of one cached aggregate. */
-function byIdCacheName(read: Pick<CachedByIdRead, "aggregate">): string {
-  return `${lowerFirst(read.aggregate)}Cache`;
+/** The exported `ByIdCache` constant of one cached aggregate.  A built-in several
+ *  contexts can hold has one per context, and its name says whose. */
+function byIdCacheName(read: Pick<CachedByIdRead, "aggregate" | "context">): string {
+  const name = `${lowerFirst(read.aggregate)}Cache`;
+  return builtinAggregate(read.aggregate)?.perContext ? `${name}Of${read.context}` : name;
 }
 
 function storeName(resource: string): string {
@@ -484,7 +487,7 @@ export function renderByIdCacheModule(
     "  installed = true;",
     ...reads.map(
       (r) =>
-        `  evictOnWrite(${ref(tsNamed(`${repositoryModule(r.aggregate)}`, `${r.aggregate}Repository`))}, ${byIdCacheName(r)}, ${JSON.stringify(evictingMethods(sys, r))});`,
+        `  evictOnWrite(${ref(tsNamed(inContext(repositoryModule(r.aggregate), r.context), `${r.aggregate}Repository`))}, ${byIdCacheName(r)}, ${JSON.stringify(evictingMethods(sys, r))});`,
     ),
     "}",
     "",

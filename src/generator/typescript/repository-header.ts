@@ -3,7 +3,7 @@
 // slots only give the imports a stable order.
 
 import { tsImportSlot } from "../_imports/ts.js";
-import { aggregateModule, barrel, NODE_MODULES } from "./layout.js";
+import { aggregateBaseModule, aggregateModule, barrel, NODE_MODULES } from "./layout.js";
 import { repoPortImportSlot } from "./repository-port-builder.js";
 
 export const repositoryHeader = (agg: { readonly name: string }): string[] => [
@@ -19,6 +19,8 @@ export const repositoryHeader = (agg: { readonly name: string }): string[] => [
   tsImportSlot(barrel("read-scopes")),
   tsImportSlot(barrel("entities")),
   tsImportSlot(aggregateModule(agg.name)),
+  // Where a hand-written aggregate keeps its drain.
+  tsImportSlot(aggregateBaseModule(agg.name)),
   tsImportSlot(barrel("value-objects")),
   tsImportSlot(barrel("ids")),
   tsImportSlot(barrel("events")),

@@ -12,6 +12,9 @@ export const FROZEN_FILE_REF_TS = "{ url: string; key: string; contentType: stri
 const FILE_REF_ZOD_MEMBERS =
   "url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int()";
 export const FILE_REF_ZOD = `z.object({ ${FILE_REF_ZOD_MEMBERS}, name: z.string().optional() })`;
+/** The live record as a client sends it: `isFileKey` names the check of a key's shape. */
+export const requestFileRefZod = (isFileKey: string): string =>
+  FILE_REF_ZOD.replace("key: z.string()", `key: z.string().refine(${isFileKey})`);
 export const FROZEN_FILE_REF_ZOD = `z.object({ ${FILE_REF_ZOD_MEMBERS} })`;
 
 /** `source` with every spelling of the frozen record replaced by the live one:

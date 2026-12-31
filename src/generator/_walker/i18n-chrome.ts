@@ -225,6 +225,9 @@ export const SENTENCE_CHROME: Record<string, (subject: string) => string> = {
   deleteEntity: (aggregate) => `Delete ${humanize(aggregate)}`,
   deleteConfirm: (aggregate) => `Delete this ${humanize(aggregate).toLowerCase()}?`,
   addItem: (element) => `Add ${humanize(element)}`,
+  // What the form of a routed write no aggregate operation stands behind is
+  // called.  The subject is the write's operation id.
+  operationLabel: (operation) => humanize(operation),
   operationSucceeded: (operation) => `${humanize(operation)} succeeded`,
   // The header of a table / grid column whose header is neither a literal nor
   // `label(…)`.  The subject is the column's 1-based position, known at
@@ -461,7 +464,8 @@ export interface FormSentenceScope {
    *  text of every one the ui's contexts can answer belongs in the catalog. */
   readonly errorTexts?: boolean;
   /** The rendering frontend sends its writes through drafts, so
-   *  {@link EARLIER_SAVE_CHROME} belongs in the catalog. */
+   *  {@link EARLIER_SAVE_CHROME} and {@link UNSEEN_VALUE_CHROME} belong in the
+   *  catalog. */
   readonly drafts?: boolean;
   /** The rendering target emits {@link FALLBACK_LABEL_CHROME} placeholders. */
   readonly fallbackLabels?: boolean;
@@ -612,6 +616,9 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
           aggregates.get(apiOp.aggregate)?.operations.some((o) => o.name === apiOp.verb && o.gated)
         )
           names.add("opUnavailable");
+        if (apiOp && apiOp.kind !== "operation")
+          names.add(sentenceChromeName("operationLabel", apiOp.operationId));
+        if (apiOp && wants("operationDone")) names.add("operationDone");
         if (opName === "") return;
         if (wants("operationSucceeded"))
           names.add(sentenceChromeName("operationSucceeded", opName));
@@ -799,6 +806,14 @@ export const EARLIER_SAVE_CHROME: Record<string, string> = {
   [chromeKey("earlierUnknown")]:
     "This may already have been saved. Check before you save it again.",
   [chromeKey("earlierOpen")]: "Open",
+};
+
+/** What a form says beside an input whose stored value it cannot show. */
+export const UNSEEN_VALUE_CHROME: Record<string, string> = {
+  [chromeKey("unseenValue")]:
+    "A value may be stored that is not shown here. Enter one, or clear it.",
+  [chromeKey("unseenKept")]: "Leave this blank to keep the stored value.",
+  [chromeKey("unseenClear")]: "Clear the stored value",
 };
 
 /** What a failed read adds to the `unreachable` sentence: the button that asks
@@ -1000,7 +1015,7 @@ export function chromeMergedWhenEnabled(
       const key = errorVariantCode(e.context, e.name);
       out[key] = modelTextDefaultOfKey(key);
     }
-  if (scope?.drafts) Object.assign(out, EARLIER_SAVE_CHROME);
+  if (scope?.drafts) Object.assign(out, EARLIER_SAVE_CHROME, UNSEEN_VALUE_CHROME);
   if (ui && uiCalls(ui, (c) => c.name === "ProvenanceInfo")) Object.assign(out, PROVENANCE_CHROME);
   const namesFiles = (c: ExprIR & { kind: "call" }): boolean =>
     c.name === "InstanceView" || (c.name === "FileLink" && !c.argNames?.includes("label"));

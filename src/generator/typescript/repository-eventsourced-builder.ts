@@ -35,6 +35,7 @@ import {
   WORK_USER,
   workMember,
 } from "./open-repository.js";
+import { pulledEvents } from "./raisable.js";
 import { domainClass, renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import {
   blobGetByIdLines,
@@ -219,7 +220,7 @@ export function buildEventSourcedRepositoryFile(
     "",
     saveOpening(agg, ctx, "", false),
     ...attach,
-    `    const pending = aggregate.pullEvents();`,
+    `    const pending = ${pulledEvents(agg, "aggregate")};`,
     `    if (pending.length > 0) {`,
     ...folded.call.map((l) => `      ${l}`),
     // Expected-version append (M-T6.98): continue from the version THIS handle

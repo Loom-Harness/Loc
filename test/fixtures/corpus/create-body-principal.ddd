@@ -1,5 +1,5 @@
 // What a `create` body can write beyond plain fields: the caller, a clock, a
-// `managed` field, a masked field, and a `provenanced` one whose lineage the
+// `protected` field, a masked field, and a `provenanced` one whose lineage the
 // create's save records.  Reached by the route and by a command handler.
 system CreateBodyPrincipal {
   user { id: string  role: string  permissions: string[] }
@@ -13,7 +13,7 @@ system CreateBodyPrincipal {
         title: string
         openedBy: string
         due: datetime
-        managed stage: Stage
+        protected stage: Stage
         margin: money provenanced
         // A new row holds no value the caller may not see, so what they send
         // for a masked field is stored without a gate and read back redacted.
@@ -51,7 +51,7 @@ system CreateBodyPrincipal {
     auth: required
   }
 
-  test e2e "a create body sets the caller, the clock, a managed, a masked and a provenanced field" against d {
+  test e2e "a create body sets the caller, the clock, a protected, a masked and a provenanced field" against d {
     let q = QuotesApi.createQuote(title: "a", cost: money("10.00"), lowest: 7, rush: false, desk: "sales")
     let read = QuotesApi.getQuoteById(id: q.id)
     expect(read.openedBy.length > 0).toBe(true)

@@ -52,7 +52,8 @@ subdomain Finance {
       invoiceRef: string check invoiceIsRequired: invoiceRef.trim().length > 0
       amount: money check paymentAmountMustBePositive: amount > 0
       method: PaymentMethod
-      managed receivedAt: datetime
+      stamped receivedAt: datetime
+      stamp onCreate { receivedAt := now() }
       derived display: string = invoiceRef
     }
 

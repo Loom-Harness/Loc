@@ -47,7 +47,7 @@ import { rowRef } from "./mikroorm-shared.js";
 import {
   indented,
   mikroWorkMembers,
-  PENDING_EVENTS,
+  pendingEventsLine,
   saveTransactionLines,
   WORK_USER,
 } from "./mikroorm-work.js";
@@ -205,7 +205,7 @@ export function renderMikroEventSourcedRepository(
     "",
     saveOpening(agg, ctx, "", false),
     ...attach,
-    PENDING_EVENTS,
+    pendingEventsLine(agg),
     "    if (pendingEvents.length > 0) {",
     ...folded.call.map((l) => `      ${l}`),
     "      const streamId = aggregate.id as string;",

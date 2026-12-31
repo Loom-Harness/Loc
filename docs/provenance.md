@@ -46,13 +46,13 @@ provenanced by appending the keyword at the end just works:
 ```ddd
 total: int sensitive(pii) provenanced   // ✓
 total: int provenanced sensitive(pii)   // ✓ — same meaning, either order
-managed total: int provenanced          // ✓
+protected total: int provenanced          // ✓
 ```
 
 `= default` and `check ...` still must come **after** all three flags
 (see [`language.md`](language.md)'s property-grammar row) — `default`'s
 expression can end in a bare identifier, and the access-modifier names
-(`managed`, `secret`, …) double as valid identifiers, so a flag keyword
+(`protected`, `secret`, …) double as valid identifiers, so a flag keyword
 left unconsumed after an in-progress default risks the expression
 greedily swallowing it:
 
@@ -449,11 +449,11 @@ Phoenix/HEEx server render: **React** (`<details>` + JSX), **Vue**
 
 ```ddd
 // A scaffolded aggregate with a provenanced field (examples/provenance.ddd):
-aggregate Order is optimisticallyConcurrent, has crud {
-  quantity: int
-  unitPrice: int
-  discount: int
-  total: int provenanced          // ← the scaffold detail page adds a "?" here
+aggregate Order is optimisticallyConcurrent {
+  protected quantity: int = 0
+  protected unitPrice: int = 0
+  protected discount: int = 0
+  protected total: int provenanced = 0   // ← the scaffold detail page adds a "?" here
 
   operation reprice(qty: int, price: int) {
     total := qty * price - discount

@@ -40,7 +40,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // Two shapes have no honest emission, and are refused here:
 //
 //   1. A param that names no client-suppliable field — no such field, or one
-//      the server owns (`managed` / `internal` / `token`), or one whose type
+//      the server owns (`protected` / `stamped` / `internal` / `token`), or one whose type
 //      differs from the param's.  The param is the wire slot of a FIELD; a
 //      free-standing param has nowhere to land, unless the create's body reads
 //      it: then it is input only (`src/ir/plan/input-only-create.ts`), carried
@@ -147,7 +147,7 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
             ? diagMessage("loom.create-param-not-a-field#server-owned", {
                 agg: agg.name,
                 param: p.name,
-                access: owned.access ?? "managed",
+                access: owned.access ?? "protected",
               })
             : diagMessage("loom.create-param-not-a-field", {
                 agg: agg.name,

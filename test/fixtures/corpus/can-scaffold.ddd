@@ -17,8 +17,8 @@ system CanScaffold {
       aggregate Ticket is optimisticallyConcurrent {
         title: string
         owner: string
-        managed closed: bool = false
-        managed resolution: string = ""
+        protected closed: bool = false
+        protected resolution: string = ""
         create(title: string, owner: string) {
           title := title
           owner := owner

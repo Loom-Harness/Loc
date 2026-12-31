@@ -21,10 +21,14 @@ context Roster has handlers {
     derived display: string = species
   }
 
-  aggregate Trainer is optimisticallyConcurrent, has crud {
+  // Only the operations change the party and the caught list, so a trainer writes
+  // its own create and operations instead of `has crud`.
+  aggregate Trainer is optimisticallyConcurrent {
     name: string check trainerNameIsRequired: name.trim().length > 0
-    party: Pokemon id[]
-    caught: Pokemon id[]
+    protected party: Pokemon id[]
+    protected caught: Pokemon id[]
+    create(name: string) { }
+    operation rename(name: string) { this.name := name }
     invariant partyCannotHoldMoreThanSixPokemon: party.count <= 6
     derived partyIsFull: bool = party.count == 6
     operation addToParty(pokemon: Pokemon id) {
@@ -36,6 +40,7 @@ context Roster has handlers {
       precondition partyMustNotBeEmpty: party.count > 0
       party -= pokemon
     }
+    destroy { }
     derived display: string = name
   }
 

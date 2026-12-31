@@ -25,7 +25,7 @@ function memberType(t: AuditWireMember["type"]): TypeIR {
 
 /** Build a wire field in the canonical history vocabulary.  Everything here is
  *  server-derived and read-only, so the access role is `immutable` — never
- *  `managed`, which would make the entry's own fields self-excluding if this
+ *  `stamped`, which would make the entry's own fields self-excluding if this
  *  shape were ever fed back through the history-diff filter. */
 function wf(name: string, type: TypeIR, optional = false): WireField {
   return { name, type, optional, source: "property", access: "immutable" };

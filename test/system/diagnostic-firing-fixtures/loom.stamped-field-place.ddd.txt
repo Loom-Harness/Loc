@@ -1,0 +1,4 @@
+system P { subdomain D { context C {
+    valueObject V { stamped at: datetime }
+    aggregate A persistedAs: eventLog { stamped since: datetime }
+  } } }

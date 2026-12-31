@@ -38,13 +38,21 @@ export interface Returns {
  *
  *   editable  — default; client may read and write freely
  *   immutable — given once, at creation (create input or body); never changes
- *   managed   — server lifecycle owns the value; client read-only
+ *   protected — client read-only; an operation that assigns it changes it
+ *   stamped   — client read-only; a `stamp` rule sets it
  *   token     — server-managed but echoed by the client on update
  *               (identity, concurrency); always non-nullable
  *   internal  — views may read; never exposed via API; no client input
  *   secret    — client may write (create + update); never disclosed
  *               in any read */
-export type FieldAccess = "editable" | "immutable" | "managed" | "token" | "internal" | "secret";
+export type FieldAccess =
+  | "editable"
+  | "immutable"
+  | "protected"
+  | "stamped"
+  | "token"
+  | "internal"
+  | "secret";
 
 /** A field's `default` is consumed when synthesising a create for an
  *  aggregate with no explicit one. */
@@ -75,7 +83,7 @@ export interface FieldIR extends Sourced, Defaulted {
   /** Where `access` came from.  Diagnostic-only: used by the validator
    * to phrase conflict messages and by `ddd diff` to explain
    * the field's role.  Same nullability as `access`. */
-  accessSource?: "declared" | "default" | "stamp";
+  accessSource?: "declared" | "default";
 }
 
 /** One entry in an aggregate's reified **create-input contract** — the

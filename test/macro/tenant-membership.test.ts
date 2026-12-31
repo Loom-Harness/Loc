@@ -50,8 +50,8 @@ const HAND = `
         role: string
         name: string sensitive(pii) = "" mask unless MemberProfileReader()
         email: string? sensitive(pii) mask unless MemberProfileReader()
-        managed invitedAt: datetime? = now()
-        managed status: MemberStatus = MemberStatus.invited
+        stamped invitedAt: datetime?
+        protected status: MemberStatus = MemberStatus.invited
         stamp onCreate { invitedAt := now() }
         create(email: string?, role: string) requires currentUser.isSystem or currentUser.permissions.contains(membersManage) {
           precondition emailMustBeGiven: email != null and email.matches("\\\\S")
@@ -163,7 +163,7 @@ describe("`membership using` — the `tenantMembership` macro", () => {
     // `tenant` is on the wire; by hand it stays `internal`.
     hand.set(
       "Aggregate Member",
-      hand.get("Aggregate Member")!.replace("internal tenant", "managed tenant"),
+      hand.get("Aggregate Member")!.replace("internal tenant", "stamped tenant"),
     );
     // The tenancy block, not this macro, writes the founding (`OrgFounded` and
     // the registry create's `owner`) and the registry's search once a
