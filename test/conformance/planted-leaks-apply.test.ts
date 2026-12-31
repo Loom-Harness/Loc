@@ -3,6 +3,8 @@
 // moves the text, or leaves it only at another rule's gate, turns that run red a
 // day later.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { exitGateSource } from "./exit-model.js";
@@ -24,9 +26,23 @@ const misplaced = (
   });
 
 describe.each([
-  { model: "exit", source: exitGateSource, leaks: PLANTED_LEAKS },
-  { model: "member", source: memberGateSource, leaks: MEMBER_PLANTED_LEAKS },
-])("the planted leaks on the $model model", ({ source, leaks }) => {
+  { model: "exit", file: "exit-proof", source: exitGateSource, leaks: PLANTED_LEAKS },
+  {
+    model: "member",
+    file: "exit-proof-member",
+    source: memberGateSource,
+    leaks: MEMBER_PLANTED_LEAKS,
+  },
+])("the planted leaks on the $model model", ({ model, file, source, leaks }) => {
+  // vitest passes over a named file that is gone, so the nightly run would not miss it.
+  it("run in a file of their own, which the nightly script names", () => {
+    const path = `test/conformance/${file}.test.ts`;
+    const root = join(__dirname, "../..");
+    expect(readFileSync(join(root, path), "utf8")).toContain(`describeExitProof("${model}")`);
+    const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    expect(scripts["test:conformance-gate"].split(" ")).toContain(path);
+  });
+
   it("each edit the one place they name in the generated node app", async () => {
     const files = await generateSystemFiles(source());
     const wrong = leaks.flatMap((leak) => misplaced(files, leak));
