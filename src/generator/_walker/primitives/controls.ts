@@ -55,6 +55,7 @@ import {
   walk,
 } from "../walker-core.js";
 import type { WalkerAggregate, WalkerOperation } from "../walker-model.js";
+import { recordRoute } from "./generated-routes.js";
 export function emitIdLink(
   call: ExprIR & { kind: "call" },
   ctx: WalkContext,
@@ -86,7 +87,12 @@ export function emitIdLink(
   // verification.
   const agg = ctx.aggregatesByName.get(aggName);
   const slug = agg ? routeSegmentFor(agg.name) : routeSegmentFor(aggName);
-  ctx.usesRouterLink = true;
+  // The Detail page may stand at a route of its own; one that asks for more than the
+  // record cannot be linked by its id, so the id is shown without a link.
+  const route = recordRoute(ctx, slug);
+  const linked = route !== undefined || !ctx.pageRoutes?.has(`/${slug}/:id`);
+  const [before, after] = (route ?? `/${slug}/:id`).split(/:\w+/) as [string, string];
+  if (linked) ctx.usesRouterLink = true;
   // The link LABEL is the referenced record's `display` when it has one, read
   // by a per-cell child the target wraps around the pack's truncated-id label
   // (which stays as the loading / error / no-display fallback).  Not for a
@@ -99,7 +105,9 @@ export function emitIdLink(
       : undefined;
   return renderPrimitive(ctx, "primitive-id-link", {
     idExpr,
-    pathPrefix: underRouteBase(`/${slug}/`, ctx),
+    unlinked: !linked,
+    pathPrefix: underRouteBase(before, ctx),
+    pathSuffix: after,
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
     refOpen: wrap?.open ?? "",

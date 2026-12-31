@@ -860,6 +860,9 @@ const order = useOrderById(id);
 ) }</>
 ```
 
+A handle no part of the page reads is `loom.unused-use`, a warning: the page does not ask the api for it,
+and a form of the page opens blank, not on the record's values.
+
 When the read behind a handle fails and nothing on the page tests for it, the page shows the failure's
 message in its place. An `action` that uses a handle's answer needs it when it runs, so the whole page waits
 for that read:

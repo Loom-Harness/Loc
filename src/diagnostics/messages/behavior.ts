@@ -575,6 +575,9 @@ export const messages = {
     `${p.owner}: 'if let ${p.var} = ...' must bind '<Aggregate>.find(<Criterion>)', '<Aggregate>.find(id)' or '<Aggregate>.findBy(…)' (a read that answers 'T?'), or a 'let' binding of one of these.`,
   "loom.iflet-bad-source#handler": (p: { kind: unknown; name: unknown; var: unknown }) =>
     `${p.kind} '${p.name}': 'if let ${p.var} = ...' must bind '<Aggregate>.find(<Criterion>)', '<Aggregate>.find(id)' or '<Aggregate>.findBy(…)' (a read that answers 'T?'), or a 'let' binding of one of these.`,
+  "loom.unused-use": (p: { name: unknown }) =>
+    `'use ${p.name}' is never read, so the page does not ask the api for it, and no form opens on ` +
+    `its values. Read it (\`${p.name}.data\`), or delete the line.`,
   "loom.unused-let": (p: { name: unknown; owner: unknown }) =>
     `'let ${p.name}' in ${p.owner} is never read.  Read it, or drop the binding: keep the ` +
     `right-hand side as a bare statement if it has an effect (an operation or resource call), ` +

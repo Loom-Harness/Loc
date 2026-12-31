@@ -93,7 +93,9 @@ function keysOnIndex(rowsArg: ExprIR | undefined, ctx: WalkContext): boolean {
   if (rowsArg?.kind !== "member") return false;
   // `rows.items` of a paged list is its page of rows, even where the aggregate
   // has an `items` of its own.
-  if (rowsArg.receiverType.kind === "genericInstance") return ofProjection(rowsArg.receiver);
+  const { receiverType } = rowsArg;
+  if (receiverType.kind === "genericInstance" && receiverType.ctor !== "provenanced")
+    return ofProjection(rowsArg.receiver);
   if (readsPlainArray(rowsArg, ctx)) return true;
   const live = ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
   return live ? hasNoId(rowsArg.memberType) : containmentRowKey(rowsArg, ctx) !== undefined;

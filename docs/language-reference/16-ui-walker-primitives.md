@@ -1556,6 +1556,13 @@ Button { "Done", onClick: finish, icon: "check" }     // fine
 
 An `Action` over an operation with parameters is rejected (`loom.action-op-has-params`) — use `OperationForm`.
 
+`Action { t.close }` and `OperationForm { t.rename }` run on the record `t`, so a component parameter that may hold none (`t: Task?`) is rejected (`loom.page-record-optional`), also inside a `t != null ? … : …`. Take the record itself and ask where the component is used:
+
+```ddd
+component Bar(t: Task) { body: Action { t.close } }
+component Side(t: Task?) { body: Stack { t != null ? Bar { t: t } : Text { "-" } } }
+```
+
 ## `Slot`
 
 `Slot { }` renders the positional children a caller passed to a `component`; the component shell declares the matching children parameter. It means nothing in a page (`loom.slot-outside-component`).

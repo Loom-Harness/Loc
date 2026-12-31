@@ -1723,6 +1723,23 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
   });
 }
 
+/** The fields the request of a macro-written create carries that `create` does not
+ *  name.  Such a create is never read as a narrowing, so its request takes every
+ *  settable field, also one a capability adds after the macro ran.  Written out in the
+ *  source the list is the request, and has to name them. */
+export function requestFieldsBeyond(
+  target: Aggregate,
+  create: { readonly params: readonly { readonly name: string }[] },
+): readonly Property[] {
+  if ((target as { persistedAs?: string }).persistedAs === "eventLog") return [];
+  if (create.params.length === 0) return [];
+  const named = new Set(create.params.map((p) => p.name));
+  const parts = entityPartNames(target);
+  return declaredProperties(target).filter(
+    (f) => !named.has(f.name) && !isNeverSent(f.access) && !isInferredContainmentByName(f, parts),
+  );
+}
+
 /**
  * The fields a create REQUEST carries, as a macro sees them: the aggregate's
  * author-written unnamed `create(p1, p2, …)` narrows the input to exactly its

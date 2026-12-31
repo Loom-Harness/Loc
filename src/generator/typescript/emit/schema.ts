@@ -113,6 +113,12 @@ import { type LetterHolder, storedEventReader } from "./stored-event.js";
  *  `snake(context.name)` when the DSL omits `schema:`). */
 export type DataSourceLookup = (agg: AggregateIR) => ResolvedDataSource | undefined;
 
+/** The schema a drizzle table names itself in: none for `public`, which `pgSchema`
+ *  refuses and which an unqualified `pgTable` is in. */
+function qualifyingSchema(name: string | undefined): string | undefined {
+  return name === "public" ? undefined : name;
+}
+
 // All-procedural Drizzle schema emission.  Column generation has too
 // much per-field branching to express cleanly in any template engine,
 // so the entire file is built with the `lines` helper + small per-table
@@ -168,9 +174,9 @@ export function renderSchema(
   const schemaNames: string[] = [];
   const schemaSeen = new Set<string>();
   // Register a schema name so exactly one `pgSchema(...)` decl is emitted for
-  // it (order = first-seen).  Returns undefined for a falsy name so callers
-  // can pass through an unqualified table.
-  const registerSchema = (name: string | undefined): string | undefined => {
+  // it (order = first-seen).  Returns undefined where the table is unqualified.
+  const registerSchema = (declared: string | undefined): string | undefined => {
+    const name = qualifyingSchema(declared);
     if (!name) return undefined;
     if (!schemaSeen.has(name)) {
       schemaSeen.add(name);
@@ -468,18 +474,19 @@ export function renderRuntimeSchema(opts: {
 }): string {
   const tables: string[] = [];
   const schemaNames: string[] = [];
+  const registerSystemSchema = (declared: string | undefined): string | undefined => {
+    const name = qualifyingSchema(declared);
+    if (name && !schemaNames.includes(name)) schemaNames.push(name);
+    return name;
+  };
   if (opts.provenance?.length) {
     for (const schemaName of historySchemas(opts.provenance)) {
-      if (schemaName && !schemaNames.includes(schemaName)) schemaNames.push(schemaName);
-      const factory = schemaName ? `${tsPgSchemaConst(schemaName)}.table` : T.pgTable;
+      const qualifier = registerSystemSchema(schemaName);
+      const factory = qualifier ? `${tsPgSchemaConst(qualifier)}.table` : T.pgTable;
       tables.push(provenanceTable(historyTableConst(schemaName), factory));
     }
     tables.push(renderHistoryLookup(opts.provenance, historyTableConst, HISTORY_TABLES_OF));
   }
-  const registerSystemSchema = (name: string | undefined): string | undefined => {
-    if (name && !schemaNames.includes(name)) schemaNames.push(name);
-    return name;
-  };
   // Registered only by a system table emitted here, so a deployable with none
   // declares no schema handle of its own.
   const systemTableFactory = (): string => systemFactory(opts.systemTables, registerSystemSchema);

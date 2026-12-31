@@ -2,7 +2,7 @@
 // operation, `<Api>.<operation>(args)`, whose parts the page reads as
 // `<name>.data`, `<name>.isLoading` and `<name>.error`.
 
-import type { ValidationAcceptor } from "langium";
+import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   isApi,
@@ -28,7 +28,19 @@ export function checkUseHandles(model: Model, accept: ValidationAcceptor): void 
       v.suffixes.length === 1 &&
       isMemberSuffix(first) &&
       first.call === true;
-    if (ok) continue;
+    if (ok) {
+      // The page asks the api only where its body reads the handle.
+      const reads = AstUtils.streamAllContents(node.$container).some(
+        (n) => isNameRef(n) && n.name === node.name,
+      );
+      if (!reads)
+        accept("warning", diagMessage("loom.unused-use", { name: node.name }), {
+          node,
+          property: "name",
+          code: "loom.unused-use",
+        });
+      continue;
+    }
     accept("error", diagMessage("loom.api-use-not-a-call", { name: node.name }), {
       node,
       property: "value",

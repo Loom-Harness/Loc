@@ -616,7 +616,7 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | Code | Fires when |
 |---|---|
 | `loom.unknown-macro` | the name is neither a registered macro nor a capability (the message lists the available macros); a second form covers a macro that `invokeMacro`s an unknown child |
-| `loom.macro-target-mismatch` | `has scaffold` on an aggregate — the macro's `target` ≠ the host kind |
+| `loom.macro-target-mismatch` | `has handlers` on an aggregate — the macro's `target` ≠ the host kind |
 | `loom.macro-arg-unknown` | an arg name the macro doesn't declare (the message lists the declared params) |
 | `loom.macro-arg-duplicate` | the same arg name twice in one call |
 | `loom.macro-arg-missing` | a required param omitted (no `default`, not a `refList`, not an `optional` ref) |

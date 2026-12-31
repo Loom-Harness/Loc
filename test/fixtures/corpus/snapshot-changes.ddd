@@ -11,7 +11,7 @@ system SnapshotChanges {
   subdomain Care {
     sensitivity { health }
     context Clinic has handlers {
-      aggregate Patient is optimisticallyConcurrent, has handlers {
+      aggregate Patient is optimisticallyConcurrent {
         name: string
         diagnosis: string sensitive(health) mask unless currentUser.role == doctor
         changed: int = 0

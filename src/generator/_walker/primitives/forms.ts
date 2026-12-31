@@ -41,7 +41,7 @@ import {
 } from "../../_frontend/form-spec.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
-import { hasRecordPage, workflowLanding } from "../../_frontend/workflow-landing.js";
+import { atRecord, workflowLanding } from "../../_frontend/workflow-landing.js";
 import { authoredCreateOf } from "../authored-create.js";
 import { answeredType, bindDestroyWrite, ROUTES_MODULE } from "../data-access.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
@@ -112,6 +112,7 @@ import type {
 } from "../walker-model.js";
 import { operationNameSuffix } from "../walker-model.js";
 import { clickedWrite, emitActionThen, heldRecord, pendingControl } from "./controls.js";
+import { listRoute, recordRoute } from "./generated-routes.js";
 import { selectPlaceholderAttr } from "./inputs.js";
 
 /** `CreateForm(of: <Agg>)` — the create-form primitive.  Delegates to
@@ -303,8 +304,8 @@ export function emitDestroyForm(
     thenJs = emitActionThen(thenArg, ctx);
   } else {
     ctx.usesNavigate = true;
-    const list = `/${routeSegmentFor(agg.name)}`;
-    thenJs = `${navigator(ctx)}(${JSON.stringify(hasRoute(ctx, list) ? list : "/")})`;
+    const list = listRoute(ctx, routeSegmentFor(agg.name));
+    thenJs = `${navigator(ctx)}(${JSON.stringify(list ?? "/")})`;
   }
   // Both the prompt and the button label are user-visible English the EMITTER
   // builds from the aggregate name, so neither the content-hash extraction pass
@@ -400,10 +401,10 @@ function earlierLink(
   ctx: WalkContext,
   write: string,
   record: string | undefined,
-  list: string,
+  list: string | undefined,
 ): Pick<FormSubmitConfig, "earlierHref"> {
   if (!isReferencePair(ctx)) return {};
-  const listed = hasRoute(ctx, list) ? JSON.stringify(list) : "undefined";
+  const listed = JSON.stringify(list) ?? "undefined";
   const saved = record ? `\`${record}\`` : listed;
   if (saved === "undefined" && listed === "undefined") return {};
   return {
@@ -1059,13 +1060,6 @@ function pickerFailure(ctx: WalkContext, read: string, testId: string): string {
 /** Whether the pack's datetime control takes an instant. */
 const takesInstants = (ctx: WalkContext): boolean => ctx.pack.manifest.datetimeInput === "instant";
 
-/** Whether the ui has a page at the fixed `route`.  A frozen target goes there
- *  without asking. */
-const hasRoute = (ctx: WalkContext, route: string): boolean =>
-  !isReferencePair(ctx) ||
-  ctx.pageRoutes === undefined ||
-  [...ctx.pageRoutes.values()].includes(route);
-
 const isNavigation = (then: ExprIR): boolean => then.kind === "call" && then.name === "navigate";
 
 /** Where a form goes once a record of the aggregate routed under `segment` is
@@ -1073,9 +1067,8 @@ const isNavigation = (then: ExprIR): boolean => then.kind === "call" && then.nam
  *  next one.  Asked where the ui's routes decide it; a frozen target opens the
  *  record's page whether the ui has one or not. */
 function landingOf(ctx: WalkContext, segment: string): "record" | "list" | "stay" {
-  if (!isReferencePair(ctx) || ctx.pageRoutes === undefined) return "record";
-  if (hasRecordPage(ctx.pageRoutes, segment)) return "record";
-  return hasRoute(ctx, `/${segment}`) ? "list" : "stay";
+  if (recordRoute(ctx, segment)) return "record";
+  return listRoute(ctx, segment) ? "list" : "stay";
 }
 
 function prepareFormFields(
@@ -1464,7 +1457,7 @@ function emitFormOfAggregate(
   const landing = thenArg
     ? undefined
     : opens === "record" && authored && !authored.createdId
-      ? hasRoute(ctx, `/${slug}`)
+      ? listRoute(ctx, slug)
         ? "list"
         : "stay"
       : opens;
@@ -1476,22 +1469,24 @@ function emitFormOfAggregate(
       ? `(${created} as Extract<typeof ${created}, { type: ${JSON.stringify(tag)} }>).value`
       : created;
   };
+  const toRecord = (id: string): string =>
+    atRecord(recordRoute(ctx, slug) ?? `/${slug}/:id`, `\${${id}}`);
   const redirectStmt =
     thenArg && onSubmitJs === null
       ? // The form that stays on the page is emptied for the next record.
         `${isNavigation(thenArg) ? "" : "form.reset(); "}${emitActionThen(thenArg, ctx)}`
       : landing === "list"
-        ? `${navigator(ctx)}("/${slug}")`
+        ? `${navigator(ctx)}(${JSON.stringify(listRoute(ctx, slug))})`
         : landing === "stay"
           ? "form.reset()"
-          : `${navigator(ctx)}(\`/${slug}/\${${idOf("created")}}\`)`;
+          : `${navigator(ctx)}(\`${toRecord(idOf("created"))}\`)`;
   const send = sendOf(ctx);
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
     ...earlierLink(
       ctx,
       "create",
-      landing === "record" ? `/${slug}/\${${idOf("create.earlier.saved")}}` : undefined,
-      `/${slug}`,
+      landing === "record" ? toRecord(idOf("create.earlier.saved")) : undefined,
+      listRoute(ctx, slug),
     ),
     mutationCall:
       thenArg || landing === "list" || landing === "stay"
@@ -1574,12 +1569,12 @@ function emitFormRuns(
   // A started instance has a page of its own; otherwise a run that answers the
   // created record's id opens that record.
   const landing = workflowLanding(workflow, isReferencePair(ctx) ? ctx.pageRoutes : undefined);
-  const resultSegment = landing.kind === "record" ? landing.segment : undefined;
+  const resultRoute = landing.kind === "record" ? landing.route : undefined;
   const redirectStmt =
     landing.kind === "instance"
       ? `${navigator(ctx)}(\`${landing.route.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
-      : resultSegment
-        ? `${navigator(ctx)}(\`/${resultSegment}/\${result}\`)`
+      : resultRoute
+        ? `${navigator(ctx)}(\`${atRecord(resultRoute, "${result}")}\`)`
         : landing.kind === "index"
           ? `${navigator(ctx)}("/workflows")`
           : "form.reset()";
@@ -1610,10 +1605,10 @@ function emitFormRuns(
     ...earlierLink(
       ctx,
       "run",
-      resultSegment ? `/${resultSegment}/\${run.earlier.saved}` : undefined,
-      "/workflows",
+      resultRoute ? atRecord(resultRoute, "${run.earlier.saved}") : undefined,
+      listRoute(ctx, "workflows"),
     ),
-    mutationCall: resultSegment
+    mutationCall: resultRoute
       ? `const result = await run.${send}(values);`
       : `await run.${send}(values);`,
     successMessage:
