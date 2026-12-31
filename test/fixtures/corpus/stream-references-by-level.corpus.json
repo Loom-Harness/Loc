@@ -10,5 +10,21 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here a reference to a row the caller may not read is refused in the e2e body.",
+    "create POST /api/parties": "sharedTenancyIdentity",
+    "getById GET /api/parties/{id}": "sharedTenancyIdentity",
+    "find GET /api/parties": "sharedTenancyIdentity",
+    "explicitHandler GET /api/parties/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/parties": "sharedTenancyIdentity"
+  },
+  "apiCaller": {
+    "//": "The subject is what a save admits; these reads are other fixtures'.",
+    "uncalled": {
+      "route:GET /api/parties/{id}": "getById",
+      "route:GET /api/parties": "autoFindAll",
+      "route:GET /api/deals/{id}/events": "eventStream"
+    }
+  }
 }
