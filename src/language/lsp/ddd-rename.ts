@@ -21,6 +21,7 @@ import { qualifiedNameOf } from "../ddd-scope.js";
 import { isLanguageTerm, isTargetable, type Model } from "../generated/ast.js";
 import { collectMemberUsages, isRenameableMember, memberDeclAt } from "./member-refs.js";
 import { collectNameSites, declarationAt, termSubjects, USE_SITE_TYPES } from "./name-refs.js";
+import { capturedUses } from "./rename-capture.js";
 import { newErrors, RenameRefused } from "./rename-check.js";
 
 // ---------------------------------------------------------------------------
@@ -110,15 +111,21 @@ export class DddRenameProvider extends DefaultRenameProvider {
     return { ...edit, changes };
   }
 
-  /** Refuses a rename whose result has an error the source does not, naming
-   *  each one: a site no resolver here can rewrite must not answer "done". */
+  /** Refuses a rename whose result has an error the source does not, or a use that
+   *  names something else, naming each one: a site no resolver here can rewrite must
+   *  not answer "done". */
   private async refuseIfBroken(
     document: LangiumDocument,
     edit: WorkspaceEdit,
     target: AstNode,
     newName: string,
   ): Promise<void> {
-    const before = this.projectDocuments(document).map((d) => ({
+    const oldName = (target as { name?: unknown }).name;
+    if (typeof oldName !== "string") return;
+    const documents = this.projectDocuments(document);
+    const captured = documents.flatMap((d) => capturedUses(d.parseResult.value, target, newName));
+    if (captured.length > 0) throw new RenameRefused(oldName, newName, captured);
+    const before = documents.map((d) => ({
       uri: d.textDocument.uri,
       text: d.textDocument.getText(),
     }));
@@ -126,8 +133,6 @@ export class DddRenameProvider extends DefaultRenameProvider {
       const doc = TextDocument.create(uri, "ddd", 0, text);
       return { uri, text: TextDocument.applyEdits(doc, edit.changes?.[uri] ?? []) };
     });
-    const oldName = (target as { name?: unknown }).name;
-    if (typeof oldName !== "string") return;
     const broken = await newErrors(before, after, oldName, newName);
     if (broken.length > 0) throw new RenameRefused(oldName, newName, broken);
   }

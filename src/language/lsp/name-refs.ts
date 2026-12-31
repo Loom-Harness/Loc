@@ -318,7 +318,7 @@ const nameTokens = (path: AstNode): CstNode[] =>
     : [];
 
 /** The page a bare `navigate(Board)` opens: of several of that name, the last. */
-function pageNavigatedTo(node: AstNode, name: string): AstNode | undefined {
+export function pageNavigatedTo(node: AstNode, name: string): AstNode | undefined {
   const ui = AstUtils.getContainerOfType(node, isUi);
   return (
     ui &&

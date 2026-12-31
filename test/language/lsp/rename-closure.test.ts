@@ -88,7 +88,7 @@ const MODEL = `system Shop {
           let again = Receipt.get(made)
           emit ReceiptIssued { receipt: made, total: again.total }
         }
-        on(e: ReceiptIssued) by e.receipt { last := e.total  let z = Receipt.get(e.receipt) }
+        on(e: ReceiptIssued) by e.receipt { let z = Receipt.get(e.receipt)  last := e.total }
       }
       projection Totals {
         total: int
@@ -229,6 +229,20 @@ describe("rename — from a use site", () => {
     await expect(renameAt(tokenIn("aggregate Receipt has", "Receipt"), "Item")).rejects.toThrow(
       /would leave the model invalid/,
     );
+  });
+
+  it.each([
+    ["a page a bare `navigate` would confuse with another", "navigate(About)", "About", "Faq"],
+    ["a page of an area that takes the name `navigate` reads", "page Terms {", "Terms", "About"],
+    ["a state field a local hides", "last := e.total", "last", "z"],
+    [
+      "a state field that hides an outer name",
+      "receipt: Receipt id\n        last",
+      "receipt",
+      "Receipt",
+    ],
+  ])("refuses %s", async (_, line, name, newName) => {
+    await expect(renameAt(tokenIn(line, name), newName)).rejects.toThrow(/would name another/);
   });
 
   it("refuses a name whose declaration it cannot find, naming the site", async () => {
