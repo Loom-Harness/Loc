@@ -32,7 +32,8 @@ aggregate's; for a reaction, whose event may name a row deleted since, a missing
 row is admitted and only a row of another tenant is refused. A target the
 deployable does not host gets the same diagnostic as an aggregate's reference. An
 event-sourced aggregate is checked by the events it stores, whether or not a state
-field keeps the reference; a frozen backend refuses one it would have to probe.
+field keeps the reference; a frozen backend refuses one it would have to probe, in a workflow's state or a folded
+row too.
 
 **Value objects.** A reference inside a value object a record stores is a
 reference of that record, checked by the same rules wherever the value object
@@ -51,4 +52,4 @@ check.
 `test/ir/ref-scope-checks.test.ts`, and, for unchanged references, the corpus
 fixture `foreign-id-check`.
 
-**Enforced by:** `test/e2e/tenancy-isolation.test.ts`, `test/fixtures/corpus/foreign-id-check.ddd`, `test/fixtures/corpus/stream-references.ddd`, `test/fixtures/corpus/value-object-reference.ddd`, `test/ir/ref-scope-checks.test.ts`, `test/system/ref-admission-census.test.ts`
+**Enforced by:** `test/e2e/tenancy-isolation.test.ts`, `test/fixtures/corpus/foreign-id-check.ddd`, `test/fixtures/corpus/stream-references.ddd`, `test/fixtures/corpus/value-object-reference.ddd`, `test/ir/frozen-state-references.test.ts`, `test/ir/ref-scope-checks.test.ts`, `test/system/ref-admission-census.test.ts`

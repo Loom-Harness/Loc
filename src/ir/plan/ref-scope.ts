@@ -69,18 +69,20 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
+import { eachContextBody } from "../util/bodies.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { isTphConcrete, rootBaseOf, tphConcretesOf } from "../util/inheritance.js";
 import { type AnyTypeScope, findValueObjectInScope } from "../util/reachable-types.js";
 import { tenantField } from "../util/tenant-field.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../util/value-collections.js";
-import { walkStmtsDeep } from "../util/walk.js";
+import { walkStmtsDeep, workflowEmits } from "../util/walk.js";
 import { aggregateAt } from "./declaration-home.js";
 import { foldedEventNames } from "./event-log.js";
 import { byIdReadGate } from "./gate-ladder.js";
 import { sharesStorage } from "./gathered-read.js";
 import { observersOf } from "./observers.js";
+import { raisedBy } from "./row-ruled-events.js";
 import { voLeaves } from "./value-object-columns.js";
 
 /** Where a persisted reference must resolve. */
@@ -583,6 +585,70 @@ export function contextStateReferences(
   return stateHolders(ctx).flatMap(({ holder }) =>
     stateReferences(holder, ctx, contexts, deployment),
   );
+}
+
+/** The references of the workflows and folded projections of `ctx` a save has to ask
+ *  for, wherever the target is declared: what a backend that asks for none refuses.
+ *  A key that is always the id of the row that raised the event needs no asking. */
+export function askedStateReferences(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): { owner: UnreachableStateReference["owner"]; holder: string; ref: ScopedReference }[] {
+  return stateHolders(ctx)
+    .filter(({ owner }) => owner.kind !== "aggregate")
+    .flatMap(({ owner, holder }) =>
+      scopedReferences({ ...holder, parts: [], contains: [], capabilities: [] }, ctx, (r) =>
+        aggregateAt(r, ctx, contexts),
+      )
+        .filter((ref) => ref.scope !== "global")
+        .filter((ref) => !(owner.name === holder.name && keyedByRaiser(owner, ref, ctx)))
+        .map((ref) => ({ owner, holder: holder.name, ref })),
+    );
+}
+
+/** Whether `ref` is the key of `owner`, and every event that starts or continues an
+ *  instance carries in it the id of the aggregate that raised it. */
+function keyedByRaiser(
+  owner: UnreachableStateReference["owner"],
+  ref: ScopedReference,
+  ctx: BoundedContextIR,
+): boolean {
+  const wf = ctx.workflows.find((w) => owner.kind === "workflow" && w.name === owner.name);
+  const fold = ctx.projections.find((p) => owner.kind === "projection" && p.name === owner.name);
+  const key = wf?.correlationField ?? fold?.correlationField;
+  if (key === undefined || referencePath(ref) !== key) return false;
+  if (wf?.creates.some((c) => c.triggerKind !== "event")) return false;
+  const heard = [
+    ...(wf?.creates ?? []).map((c) => ({ ...c, event: c.eventRef, param: c.eventBinding })),
+    ...(wf?.subscriptions ?? []),
+    ...(fold?.handlers ?? []),
+  ];
+  return (
+    heard.length > 0 &&
+    heard.every(({ event, param, eventContext, correlation }) => {
+      if (event === undefined || eventContext !== undefined) return false;
+      if (correlation === undefined) return raisersId(ctx, event, key);
+      return (
+        correlation.kind === "member" &&
+        correlation.receiver.kind === "ref" &&
+        correlation.receiver.name === param &&
+        raisersId(ctx, event, correlation.member)
+      );
+    })
+  );
+}
+
+/** Whether `field` of `event` is always the id of the aggregate that raises it: no
+ *  body but an aggregate's own raises the event, and none is written by hand. */
+function raisersId(ctx: BoundedContextIR, event: string, field: string): boolean {
+  if (ctx.aggregates.some((a) => a.operations.some((o) => o.extern))) return false;
+  if ([...ctx.commandHandlers, ...(ctx.queryHandlers ?? [])].some((h) => h.extern)) return false;
+  let others = false;
+  eachContextBody(ctx, {}, (b) => {
+    if (b.form === "workflow") others ||= workflowEmits(b.stmts).some((s) => s.eventName === event);
+  });
+  const raisers = ctx.aggregates.filter((a) => raisedBy(a).has(event));
+  return !others && raisers.length > 0 && raisers.every((a) => ownIdFields(a)(event, field));
 }
 
 /** Every record the event-sourced aggregates, workflows and folded projections of
