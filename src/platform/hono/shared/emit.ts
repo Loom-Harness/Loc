@@ -145,6 +145,7 @@ import {
   emitMikroSeeds,
   emitTypescriptSeeds,
 } from "../../../generator/typescript/emit/seed.js";
+import { renderTestWork } from "../../../generator/typescript/emit/test-work.js";
 import {
   type OpFragment,
   renderAggregate,
@@ -372,7 +373,6 @@ import { DRIZZLE_CONNECTION_SETUP, drizzlePool } from "./adapters/drizzle-persis
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
-import { emitWorkFiles } from "./ambient-work.js";
 import { renderCallerLookups } from "./auth-callers.js";
 import { actorIdField, callersPlan, emitAuthFiles } from "./auth-emit.js";
 import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
@@ -420,6 +420,7 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
+import { emitWorkFiles } from "./work-files.js";
 import { relayIsolations, renderOutbox } from "./workflow/outbox.js";
 import {
   buildWorkflowsFile,
@@ -2735,6 +2736,10 @@ export function generateTypeScriptForContexts(
     });
     if (integrationTests) {
       out.set(`test/${lowerFirst(ctx.name)}.integration.test.ts`, integrationTests);
+      out.set(
+        NODE_FILES.testWork,
+        renderTestWork({ signIn: authRequired, several: allDatabases.length > 1 }),
+      );
     }
     // TPH (aggregate-inheritance.md): each `sharedTable` base owns the shared
     // table but has no per-concrete repo/routes.  Emit its polymorphic read

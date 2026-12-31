@@ -6,16 +6,17 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
+import { renderTestWork } from "../../src/generator/typescript/emit/test-work.js";
 import { TsOutputMap } from "../../src/generator/typescript/ts-output.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
-import { emitWorkFiles } from "../../src/platform/hono/shared/ambient-work.js";
 import { emitAuthFiles } from "../../src/platform/hono/shared/auth-emit.js";
+import { emitWorkFiles } from "../../src/platform/hono/shared/work-files.js";
 import { systemForEmission } from "../../src/system/deployable-view.js";
 import { errorsIn } from "../_helpers/generated-tsc.js";
 import { generateSystemFilesAndLoom } from "../_helpers/index.js";
 
 const CALLERS = "platform/auth/callers.ts";
-const BRIDGE = "platform/ambient-work.ts";
+const TEST_WORK = "test/work.ts";
 const ERRORS = "kernel/errors.ts";
 const dirs: string[] = [];
 afterAll(() => {
@@ -58,6 +59,7 @@ async function project(fixture: string, hosted?: string[]): Promise<Map<string, 
     several: false,
     reacts: true,
   });
+  auth.set(TEST_WORK, renderTestWork({ signIn: true, several: false }));
   for (const [p, text] of auth) app.set(p, text);
   return app;
 }
@@ -90,17 +92,16 @@ async function load(app: Map<string, string>): Promise<Loaded> {
     writeFileSync(to, js);
   };
   write(CALLERS);
-  write(BRIDGE);
+  write(TEST_WORK);
   const at = (path: string) => import(/* @vite-ignore */ pathToFileURL(join(dir, path)).href);
   return {
-    ...(await at("platform/ambient-work.mjs")),
+    ...(await at("test/work.mjs")),
+    ...(await at("platform/delivery.mjs")),
     ...(await at("platform/auth/callers.mjs")),
     ...(await at("platform/store.mjs")),
-    requestContext: (await at("platform/obs/als.mjs")).requestContext,
+    ...(await at("platform/obs/als.mjs")),
     principalCopy: (await at("platform/auth/principal-copy.mjs")).principalCopy,
     systemPrincipalFor: (await at("platform/auth/middleware.mjs")).systemPrincipalFor,
-    /** The ambient frame, which a generated test and the log still use. */
-    ambient: await at("platform/auth/middleware.mjs"),
     lines: (await at("platform/obs/log.mjs")).lines,
   };
 }
@@ -129,19 +130,20 @@ describe("the caller module compiles", () => {
   ])("in %s", async (fixture) => {
     const app = await project(fixture);
     // Node's own types are not loaded here.
-    expect(errorsIn(app, [CALLERS, BRIDGE]).filter((e) => !e.includes("'node:crypto'"))).toEqual(
+    expect(errorsIn(app, [CALLERS, TEST_WORK]).filter((e) => !e.includes("'node:crypto'"))).toEqual(
       [],
     );
   });
 });
 
-it("the bridge compiles in an app without a sign-in", () => {
-  const app = new TsOutputMap("bridge");
+it("the entry of a generated test compiles in an app without a sign-in", () => {
+  const app = new TsOutputMap("test work");
   emitWorkFiles(app, {
     signIn: false,
     several: false,
     reacts: true,
   });
+  app.set(TEST_WORK, renderTestWork({ signIn: false, several: false }));
   app.set(
     "platform/obs/als.ts",
     "export declare const requestLog: () => { info(line: object): void };\n",
@@ -153,15 +155,15 @@ it("the bridge compiles in an app without a sign-in", () => {
   // What a generated test writes, and a repository: the events it raises for nobody.
   app.set(
     "sales/order.test.ts",
-    `import { ambientWork } from "../platform/ambient-work";
+    `import { testing } from "../test/work";
 import { raisedBy } from "../platform/auth/callers";
-export async function save(events: { type: "Paid" }[]) {
-  const work = ambientWork({ transaction: null }, { dispatch: async (_: { type: "Paid" }) => {} });
-  await work.raise(raisedBy(work.caller, events, undefined, { aggregate: "Order", id: "7" }));
-}
+export const save = (events: { type: "Paid" }[]) =>
+  testing({ transaction: null }, { dispatch: async (_: { type: "Paid" }) => {} }, (work) =>
+    work.raise(raisedBy(work.caller, events, undefined, { aggregate: "Order", id: "7" })),
+  );
 `,
   );
-  expect(errorsIn(app, [BRIDGE, CALLERS, "sales/order.test.ts"])).toEqual([]);
+  expect(errorsIn(app, [TEST_WORK, CALLERS, "sales/order.test.ts"])).toEqual([]);
 });
 
 describe("a caller", async () => {
@@ -195,7 +197,7 @@ describe("a caller", async () => {
     expect(caller).toMatchObject({
       kind: "principal",
       tenant: "globex",
-      enteredFrom: "acme",
+      beganIn: "acme",
       user: { id: "ann", tenantId: "globex", operatingTenant: "globex" },
     });
     expect(m.lines.at(-1)).toMatchObject({ event: "tenant-override", value: "globex" });
@@ -279,7 +281,7 @@ describe("another principal", async () => {
     const caller = await run(workOf(m.reactionScope(system, "acme", "x", "globex")), {
       service: "Janitor",
     });
-    expect(caller).toMatchObject({ kind: "principal", tenant: "acme", enteredFrom: "globex" });
+    expect(caller).toMatchObject({ kind: "principal", tenant: "acme", beganIn: "globex" });
     expect(caller.user.isSystem).toBe(false);
     expect(caller.user.id).not.toBe("");
     expect(caller.user.id).not.toBeNull();
@@ -426,7 +428,8 @@ describe("what a frame looks up", () => {
     expect(asked).toEqual([
       ["globex", "acme"],
       ["globex", "acme"],
-      ["initech", "globex"],
+      // An operation's own block too goes from where the entry began.
+      ["initech", "acme"],
     ]);
     expect(m.lines.at(-1)).toMatchObject({ event: "cross_org_emit", causedBy: "ann" });
     partner = false;
@@ -567,7 +570,7 @@ describe("a body in blocks", async () => {
   /** Who it is, where it works and has its home, who the log names, what an event it raises
    *  carries, and what the reaction to one it raises on a row of `initech` carries on. */
   const seen = async (work: Loaded, actor: string | null, blocks: readonly Block[]) =>
-    m.logFrame(actor, () =>
+    m.runInOwnContext(actor, () =>
       within(m, work, blocks, async ({ caller }) => {
         const carried = (o: Loaded) =>
           `${o.tenant} cause ${o.causedBy ?? "-"}/${o.cause?.id ?? "-"} from ${o.sentFrom ?? "-"}`;
@@ -619,11 +622,11 @@ describe("a body in blocks", async () => {
       {
         "a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in acme, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event acme cause ann/ann from -; then initech cause -/- from acme",
         "a service principal in another tenant": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of globex; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
-        "a third tenant from the second": "ann/admin[sales.archive] in hooli, of acme; log ann; event hooli cause -/- from globex; then initech cause -/- from hooli",
+        "a third tenant from the second": "ann/admin[sales.archive] in hooli, of acme; log ann; event hooli cause -/- from acme; then initech cause -/- from hooli",
         "another tenant": "ann/admin[sales.archive] in globex, of acme; log ann; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as the cause": "ann/-[] in globex, of acme; log ann; event globex cause -/- from acme; then initech cause -/- from globex",
-        "home again": "ann/admin[sales.archive] in acme, of acme; log ann; event acme cause -/- from globex; then initech cause -/- from acme",
+        "home again": "ann/admin[sales.archive] in acme, of acme; log ann; event acme cause ann/ann from -; then initech cause -/- from acme",
         "its own tenant": "ann/admin[sales.archive] in acme, of acme; log ann; event acme cause ann/ann from -; then initech cause -/- from acme",
         "the cause": "ann/-[] in acme, of acme; log ann; event acme cause ann/ann from -; then initech cause -/- from acme",
         "the cause in another tenant": "ann/-[] in globex, of acme; log ann; event globex cause -/- from acme; then initech cause -/- from globex",
@@ -638,11 +641,11 @@ describe("a body in blocks", async () => {
       {
         "a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in acme, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event acme cause sam/sam from -; then initech cause -/- from acme",
         "a service principal in another tenant": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of globex; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
-        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from globex; then initech cause -/- from hooli",
+        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from acme; then initech cause -/- from hooli",
         "another tenant": "*/-[] in globex, of null; log -; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as the cause": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
-        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from globex; then initech cause -/- from acme",
+        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from -; then initech cause -/- from acme",
         "its own tenant": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
         "the cause": "sam/-[] in acme, of support; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
         "the cause in another tenant": "nobody/-[] in globex, of globex; log -; event globex cause -/- from acme; then initech cause -/- from globex",
@@ -657,17 +660,121 @@ describe("a body in blocks", async () => {
       {
         "a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in acme, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event acme cause sam/sam from -; then initech cause -/- from acme",
         "a service principal in another tenant": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of globex; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
-        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from globex; then initech cause -/- from hooli",
+        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from acme; then initech cause -/- from hooli",
         "another tenant": "*/-[] in globex, of null; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
-        "another tenant as the cause": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
-        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from globex; then initech cause -/- from acme",
+        "another tenant as the cause": "sam/-[] in globex, of support; log sam; event globex cause sam/sam from -; then initech cause -/- from globex",
+        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from -; then initech cause -/- from acme",
         "its own tenant": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
-        "the cause": "sam/-[] in acme, of support; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
-        "the cause in another tenant": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
+        "the cause": "sam/-[] in acme, of support; log sam; event acme cause -/- from globex; then initech cause -/- from acme",
+        "the cause in another tenant": "sam/-[] in globex, of support; log sam; event globex cause sam/sam from -; then initech cause -/- from globex",
         "the tenant it is in": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
       }
     `);
+  });
+});
+
+// Whatever blocks lie between, a request acts from the tenant it began in.
+describe("a request of acme, through blocks", async () => {
+  const m = await load(await project("service-principal"));
+  m.bindCallerLookups?.({ stateOf: async () => "open" });
+  const claims = { id: "ann", role: "", permissions: [] };
+  const ann = m.callerOf({ ...claims, tenantId: "acme", operatingTenant: "acme" });
+  const blocks: readonly Block[] = [{ in: "globex" }, { in: "initech" }, janitor, cause];
+  /** Every order of up to four blocks, one kind repeated included. */
+  const orders = (n: number): Block[][] =>
+    n === 0 ? [[]] : orders(n - 1).flatMap((o) => [o, ...blocks.map((b) => [...o, b])]);
+  const seen = [...new Map(orders(4).map((o) => [JSON.stringify(o), o])).values()];
+
+  it("in every order of them", async () => {
+    expect(seen).toHaveLength(341);
+    for (const order of seen) {
+      const told = JSON.stringify(order);
+      const caller = await within(m, workOf(ann), order, async (w) => w.caller);
+      expect(caller.beganIn ?? caller.tenant, told).toBe("acme");
+      const { origin } = m.raisedBy(caller, [Paid])[0];
+      expect(JSON.stringify(origin).includes("ann"), told).toBe(caller.tenant === "acme");
+    }
+  });
+});
+
+// An entry without a tenant may raise into any.  Who caused it is told only where they worked.
+describe("an event out of an entry that began in no tenant", async () => {
+  const m = await load(await project("service-principal"));
+  m.bindCallerLookups?.({ stateOf: async () => "open" });
+  const gus = {
+    id: "gus",
+    tenantId: "globex",
+    operatingTenant: "globex",
+    role: "",
+    permissions: [],
+  };
+  const shared = m.sharedBy(m.callerOf(gus), [Paid])[0].origin;
+  const names = async (caller: Loaded, blocks: readonly Block[]) => {
+    const [{ origin }] = await within(m, workOf(caller), blocks, async (w) =>
+      m.raisedBy(w.caller, [Paid]),
+    );
+    return [origin.tenant, JSON.stringify(origin).includes("gus")];
+  };
+
+  it.each<[string, readonly Block[]]>([
+    ["the cause in between", [{ in: "globex" }, cause, { in: "initech" }]],
+    ["a service principal in between", [{ in: "globex" }, janitor, { in: "initech" }]],
+    ["the cause first", [cause, { in: "initech" }]],
+    ["the cause first, over two tenants", [cause, { in: "globex" }, { in: "initech" }]],
+    ["no other principal", [{ in: "globex" }, { in: "initech" }]],
+  ])("does not name who raised a shared event in a tenant they never worked in: %s", async (_, blocks) => {
+    expect(await names(m.reactionTo(shared, "x"), blocks)).toEqual(["initech", false]);
+  });
+
+  it.each<[string, readonly Block[], string | null]>([
+    ["the cause, from where they worked", [cause, { in: "initech" }], "globex"],
+    ["the cause, inside a block", [{ in: "globex" }, cause, { in: "initech" }], "globex"],
+    ["a service principal, from none", [janitor, { in: "initech" }], null],
+    ["the system, from none", [{ in: "globex" }, { in: "initech" }], null],
+  ])("goes from the tenant of who acts: %s", async (_, blocks, from) => {
+    const caller = await within(
+      m,
+      workOf(m.reactionTo(shared, "x")),
+      blocks,
+      async (w) => w.caller,
+    );
+    expect(caller.beganIn).toBe(from);
+  });
+
+  it("names the service principal, not the user behind it", async () => {
+    const [{ origin }] = await within(
+      m,
+      workOf(m.reactionTo(shared, "x")),
+      [janitor, { in: "initech" }],
+      async (w) => m.raisedBy(w.caller, [Paid]),
+    );
+    expect(origin).toMatchObject({ tenant: "initech", causedBy: null, cause: null });
+    expect(origin.actor.id).toBe("8b168ff8-4aaf-8dfe-847e-83bcb57a0426");
+  });
+
+  it("stays with where the entry began when nobody knows the cause", async () => {
+    const reaction = m.reactionTo({ tenant: "acme", causedBy: null }, "x");
+    const caller = await within(
+      m,
+      workOf(reaction),
+      [cause, { in: "initech" }],
+      async (w) => w.caller,
+    );
+    expect(caller.beganIn).toBe("acme");
+  });
+
+  it("names them in the one they did", async () => {
+    expect(await names(m.reactionTo(shared, "x"), [cause, { in: "globex" }])).toEqual([
+      "globex",
+      true,
+    ]);
+  });
+
+  it("names a user who acts themselves", async () => {
+    const homeless = m.callerOf({ ...gus, tenantId: null, operatingTenant: null });
+    expect(await names(homeless, [{ in: "initech" }])).toEqual(["initech", true]);
+    expect(m.raisedBy(homeless, [Paid], "initech")[0].origin.causedBy).toBe("gus");
   });
 });
 
@@ -834,12 +941,12 @@ describe("what blocks look up", () => {
         ],
         [
           "state of globex",
-          "partner globex as */-[] in acme",
-          false,
+          true,
         ],
         [
           "state of globex",
-          true,
+          "partner acme as ann/admin[shop.ordersRead] in globex",
+          false,
         ],
         [
           "state of globex",
@@ -869,21 +976,92 @@ describe("what blocks look up", () => {
   });
 });
 
-describe("the bridge of a generated test", async () => {
+// An event for another tenant leaves the user behind, in its listeners' log lines too.
+describe("the log of a delivery", async () => {
+  // The first has blocks of a cause, the second events between partners.
   const m = await load(await project("service-principal"));
-  const { ambient } = m;
-  const claims = {
-    id: "ann",
-    tenantId: "acme",
-    operatingTenant: "acme",
-    role: "admin",
-    permissions: [],
+  const partners = await load(await project("tenant-links"));
+  m.bindCallerLookups?.({ stateOf: async () => "open" });
+  partners.bindCallerLookups({ stateOf: async () => "open", isPartner: async () => true });
+  const ann = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
+  const tick = workOf(m.reactionTo(null, "every night"));
+
+  /** Whose lines a listener of `raised` writes, and whether they are the request's. */
+  const logged = async (raised: Loaded, by: Loaded = m): Promise<string> => {
+    let said = "";
+    await by.runInOwnContext("ann", async () => {
+      const request = by.requestContext().correlationId;
+      const listener = async () => {
+        const { correlationId, actorId } = by.requestContext();
+        said = `${correlationId === request ? "the request's" : "its own"}, of ${actorId ?? "nobody"}`;
+      };
+      await by.deliveryOf({ dispatch: listener }).deliver(raised);
+    });
+    return said;
   };
+  const raisedIn = (work: Loaded, blocks: readonly Block[]) =>
+    within(m, work, blocks, async ({ caller }) => m.raisedBy(caller, [Paid])[0]);
+
+  it.each<[string, readonly Block[]]>([
+    ["its own tenant", []],
+    ["a block of its own tenant", [{ in: "acme" }]],
+    ["a block of a cause", [cause]],
+    ["its own tenant, entered again", [{ in: "globex" }, { in: "acme" }]],
+    ["a block of a cause in its own tenant", [{ in: "acme" }, cause]],
+  ])("is the request's for an event of %s", async (_, blocks) => {
+    expect(await logged(await raisedIn(ann, blocks))).toBe("the request's, of ann");
+  });
+
+  it.each<[string, readonly Block[]]>([
+    ["another tenant", [{ in: "globex" }]],
+    ["a cause in another tenant", [{ in: "globex" }, cause]],
+    ["another tenant as the cause of a third", [{ in: "globex" }, { in: "initech" }, cause]],
+    ["another tenant as the cause", [cause, { in: "globex" }]],
+    ["a third tenant", [{ in: "globex" }, { in: "initech" }]],
+  ])("is its own for an event of %s", async (_, blocks) => {
+    expect(await logged(await raisedIn(ann, blocks))).toBe("its own, of nobody");
+  });
+
+  it("is its own for a row of another tenant, a named one and a tick's", async () => {
+    const own = "its own, of nobody";
+    expect(await logged(m.raisedBy(ann.caller, [Paid], "globex")[0])).toBe(own);
+    const named = partners.raisedInto("globex", { type: "Told" });
+    expect(await logged(partners.raisedBy(ann.caller, [named])[0], partners)).toBe(own);
+    expect(await logged(await raisedIn(tick, [{ in: "globex" }]))).toBe(own);
+    expect(await logged(await raisedIn(tick, []))).toBe("the request's, of ann");
+  });
+
+  it("is its own for a row of the tenant in the middle", async () => {
+    const back = await within(m, ann, [{ in: "globex" }, { in: "initech" }], async ({ caller }) =>
+      m.raisedBy(caller, [Paid], "globex"),
+    );
+    expect(await logged(back[0])).toBe("its own, of nobody");
+  });
+
+  it("names the user for an event every tenant shares", async () => {
+    expect(await logged(m.sharedBy(ann.caller, [Paid])[0])).toBe("its own, of ann");
+  });
+
+  it("goes by where each event of a body was raised", async () => {
+    const told = await within(partners, ann, [{ in: "globex" }], async (w) =>
+      partners.raisedIn(w, { type: "Told" }),
+    );
+    const [abroad, home] = partners.raisedBy(ann.caller, [told, Paid]);
+    expect([await logged(abroad, partners), await logged(home, partners)]).toEqual([
+      "its own, of nobody",
+      "the request's, of ann",
+    ]);
+  });
+});
+
+describe("the `work` of a generated test", async () => {
+  const m = await load(await project("service-principal"));
+  const claims = { id: "ann", tenantId: "acme", role: "admin", permissions: [] };
   const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
+  const events = { dispatch: async () => {} };
 
   it("logs what it delivers, with the row it was raised on", async () => {
-    await ambient.runAsUser(claims, async () => {
-      const work = m.ambientWork(db, { dispatch: async () => {} });
+    await m.testing(db, events, claims, async (work: Loaded) => {
       await work.raise(m.raisedBy(work.caller, [Paid], undefined, { aggregate: "Bill", id: "7" }));
       expect(m.lines.at(-1)).toMatchObject({
         event: "event_dispatched",
@@ -891,23 +1069,24 @@ describe("the bridge of a generated test", async () => {
         aggregate: "Bill",
         id: "7",
       });
+      expect(m.requestContext().actorId).toBe("ann");
     });
   });
 
-  it("works for the user the test runs as", async () => {
-    const caller = await ambient.runAsUser(
-      claims,
-      async () => m.ambientWork(db, { dispatch: async () => {} }).caller,
-    );
-    expect(caller).toMatchObject({ kind: "principal", tenant: "acme", user: { id: "ann" } });
+  it("is for the user the test names, until an `as` line names another", async () => {
+    await m.testing(db, events, claims, async (work: Loaded) => {
+      expect(work.caller).toMatchObject({ kind: "principal", tenant: "acme", user: { id: "ann" } });
+      const next = m.actingAs(work, { ...claims, id: "bo", tenantId: "globex" });
+      expect(next.caller).toMatchObject({ tenant: "globex", user: { id: "bo" } });
+      expect(work.caller.user.id).toBe("ann");
+    });
   });
 
-  it("has a caller where there is none", async () => {
-    const work = m.ambientWork({ transaction: null }, { dispatch: async () => {} });
-    expect(work.caller).toEqual({ kind: "anonymous" });
-    expect(m.stampedBy(work.caller)).toEqual({ currentUser: null, actorId: null });
-    const nobody = await m.logFrame(null, async () => work.caller);
-    expect(nobody).toEqual({ kind: "anonymous" });
-    expect(() => m.stampedTenant(nobody, "no organization")).toThrow("no organization");
+  it("ends with the test", async () => {
+    let kept: Loaded;
+    await m.testing(db, events, claims, async (work: Loaded) => {
+      kept = work;
+    });
+    await expect(kept.run(async () => "read")).rejects.toThrow(/after the work it was opened/);
   });
 });

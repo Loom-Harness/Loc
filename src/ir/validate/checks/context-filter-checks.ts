@@ -83,8 +83,8 @@ export function validateContextFilterSupport(sys: DeclaredSystemIR, diags: LoomD
   //
   // What this check DOES enforce is shape- and backend-independent: a principal-referencing filter needs a REQUEST PRINCIPAL to scope
   // by.  Without `auth: required` on the deployable and a system `user {}`
-  // block there is no actor at all — node/python never emit the ambient
-  // `requireCurrentUser()` accessor, elixir has no `current_user` to thread,
+  // block there is no actor at all — node opens every `work` for nobody, python
+  // emits no ambient accessor, elixir has no `current_user` to thread,
   // and .NET's `HasQueryFilter` NREs on `RequestContext.Current!.CurrentUser!`
   // on every read (finding 20 / B16).  Mirrors the `validateStampSupport`
   // precedent with a clear, actionable error.

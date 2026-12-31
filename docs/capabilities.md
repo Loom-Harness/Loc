@@ -199,7 +199,7 @@ the query as a constant:
 
 | Backend | `currentUser.role == agent` renders as |
 |---|---|
-| node / Drizzle | `(requireCurrentUser().role === "agent" ? sql\`true\` : sql\`false\`)` |
+| node / Drizzle | `(userOf(this.#work.caller).role === "agent" ? sql\`true\` : sql\`false\`)` |
 | node / MikroORM | `{ [raw(filterUser(em).role === "agent" ? "1 = 1" : "1 = 0")]: [] }`, inside the entity's default schema filter (`cond: (_args, _type, em) => (…)`, evaluated per query for the caller of the repository) |
 | .NET / EF Core | `_currentUser.User.Role == "agent"` inside `HasQueryFilter` (EF binds it as a parameter) |
 | .NET / Dapper | `@currentUserRoleIsAgent`, bound to `(RequestContext.Current!.CurrentUser!.Role == "agent")` |

@@ -44,8 +44,14 @@ import { refType, tsNamed } from "../../_imports/ts.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { gateNames } from "../gates-builder.js";
-import { aggregateGatesModule, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
-import { openOnWork, repositoryRef } from "../open-repository.js";
+import {
+  aggregateGatesModule,
+  authModule,
+  NODE_FILES,
+  NODE_MODULES,
+  repositoryModule,
+} from "../layout.js";
+import { openOnWork, repositoryRef, STORE_WORK } from "../open-repository.js";
 import { renderModuleExpr } from "../render-module-expr.js";
 import { T } from "../ts-symbols.js";
 import {
@@ -136,11 +142,12 @@ function findCallOf(
   };
 }
 
-/** What a body acts with: the `work` its repositories are opened on, and names no `let`
- *  of the body binds. */
+/** What a body acts with: the `work` its repositories are opened on, `actOn`, which goes on
+ *  with another, and names no `let` of the body binds. */
 interface Acting {
   readonly ctx: BoundedContextIR;
   readonly work: string;
+  readonly actOn: string;
   readonly free: () => string;
 }
 
@@ -311,9 +318,11 @@ function renderStmt(
     case "expect-throws":
       return [renderRejection(s, ctx, (call) => rejectedActs(call, acting))];
     case "principal":
-      // A body `as { … }` line: rebind the ambient frame's principal.
+      // A body `as { … }` line: the rest runs for that user.
       if (!user) return [];
-      return [`await ${T.actAsUser}(${renderPrincipalClaims(s.principal, user, ctx)});`];
+      return [
+        `${acting.actOn}(${T.actingAs}(${acting.work}, ${renderPrincipalClaims(s.principal, user, ctx)}));`,
+      ];
     default:
       // let / expression / expect(-throws) are the surviving integration shapes;
       // anything else is an IR-validator gap.
@@ -347,7 +356,7 @@ function renderTest(
   t: TestIR,
   ctx: BoundedContextIR,
   user: TestPrincipalShape | undefined,
-  work: string,
+  names: Pick<Acting, "work" | "actOn">,
 ): string[] {
   const reassigned = reassignedBindings(t);
   const bound = letNames(t);
@@ -358,7 +367,7 @@ function renderTest(
     while (bound.has(name));
     return name;
   };
-  const acting: Acting = { ctx, work, free };
+  const acting: Acting = { ctx, ...names, free };
   const body = t.statements.flatMap((s) => renderStmt(s, acting, reassigned, user));
   // Each test runs inside `isolated` (the file's rollback-per-test
   // transaction, `integrationIsolation`).
@@ -370,15 +379,13 @@ function renderTest(
       "    }));",
     ];
   }
-  // Under auth every repository reads its principal from the ambient request
-  // frame, so the body runs inside one — the test principal, with the test's
-  // `as { … }` claims.
+  // With a sign-in a test names its user: the test principal, with the claims of its
+  // `as { … }`.
   return [
     `  it(${JSON.stringify(t.name)}, () =>`,
-    "    isolated(() =>",
-    `      ${T.runAsUser}(${renderPrincipalClaims(t.principal, user, ctx)}, async () => {`,
-    ...body.map((l) => `        ${l}`),
-    "      })));",
+    `    isolated(${renderPrincipalClaims(t.principal, user, ctx)}, async () => {`,
+    ...body.map((l) => `      ${l}`),
+    "    }));",
   ];
 }
 
@@ -388,7 +395,7 @@ interface DatabaseLines {
   readonly connection: string;
   /** The body of `beforeAll`: connect to `url`, then migrate. */
   readonly connect: (url: string) => string[];
-  /** `isolated`, with `wire` wiring the repositories on `scoped`. */
+  /** The body of `isolated`, with `wire` running the test on `scoped`. */
   readonly isolated: (wire: readonly string[]) => string[];
 }
 
@@ -404,11 +411,9 @@ function drizzleLines(migrator: string | undefined): DatabaseLines {
     isolated: (wire) => [
       `  const db = ${T.drizzle}(pool, { schema: ${T.schema} });`,
       "  await db",
-      "    .transaction(async (tx) => {",
-      "      const scoped = tx as unknown as typeof db;",
+      "    .transaction(async (scoped) => {",
       ...wire,
-      "      await body();",
-      "      tx.rollback();",
+      "      scoped.rollback();",
       "    })",
       "    .catch((err: unknown) => {",
       `      if (!(err instanceof ${ref(tsNamed("drizzle-orm", "TransactionRollbackError"))})) throw err;`,
@@ -438,7 +443,6 @@ function mikroLines(migrator: string | undefined): DatabaseLines {
       "    .fork()",
       "    .transactional(async (scoped) => {",
       ...wire,
-      "      await body();",
       "      throw undo;",
       "    })",
       "    .catch((err: unknown) => {",
@@ -465,8 +469,8 @@ export function renderContextIntegrationTest(
      *  ships one. */
     migrator?: string;
     /** The system's `user { … }` fields when the project emits the auth
-     *  layer (`auth/middleware.ts`): every test then runs
-     *  inside `runAsUser`.  Absent ⇒ no principal is bound. */
+     *  layer (`auth/middleware.ts`): every test then names its user.  Absent ⇒
+     *  a test runs for nobody. */
     user?: TestPrincipalShape;
     /** The database the suite connects to when the environment names none:
      *  the deployable's own, which `db-init/` creates.  Another project's
@@ -476,12 +480,14 @@ export function renderContextIntegrationTest(
 ): string | null {
   if (ctx.tests.length === 0) return null;
 
-  let work = "work";
-  while (ctx.tests.some((t) => letNames(t).has(work))) work += "_";
+  const unbound = (name: string): string =>
+    ctx.tests.some((t) => letNames(t).has(name)) ? unbound(`${name}_`) : name;
+  const names = { work: unbound("work"), actOn: unbound("actOn") };
+  const { work, actOn } = names;
   const body: string[] = [`describe(${JSON.stringify(`${ctx.name} (integration)`)}, () => {`];
   const uses = collectTestHelperUses(() => {
     for (const t of ctx.tests) {
-      body.push(...renderTest(t, ctx, opts.user, work));
+      body.push(...renderTest(t, ctx, opts.user, names));
       body.push("");
     }
   });
@@ -510,12 +516,11 @@ export function renderContextIntegrationTest(
   ];
   if (uses.rejection || uses.gate || uses.value) lines.push(...domainRejectionPrelude(uses, true));
   if (bodyStr.includes(TEST_PRINCIPAL_CALL)) {
-    // The principal a currentUser-reading operation takes: the one the test
-    // has bound in the ambient frame.
+    // The principal a currentUser-reading operation takes: the one the test runs for.
     lines.push(
       "",
       `function ${TEST_PRINCIPAL_CALL.slice(0, -2)}() {`,
-      `  return ${T.requireCurrentUser}();`,
+      `  return ${T.userOf}(${work}.caller);`,
       "}",
     );
   }
@@ -524,9 +529,19 @@ export function renderContextIntegrationTest(
     `let repos: { ${usedAggs.map((a) => `${lowerFirst(a.name)}: ${refType(tsNamed(repositoryModule(a.name), `${a.name}Repository`))}`).join("; ")} };`,
   );
   // The work of the running test, for whoever it runs as.
-  const acts = new RegExp(`\\(${work}, `).test(bodyStr);
-  if (acts) lines.push(`let ${work}: ReturnType<typeof ${T.ambientWork}>;`);
-  lines.push("");
+  const usesWork =
+    bodyStr.includes(TEST_PRINCIPAL_CALL) || new RegExp(`\\(${work}, `).test(bodyStr);
+  if (usesWork) lines.push(`let ${work}: ${STORE_WORK};`);
+  lines.push(
+    "/** Go on with `opened`: its caller, and repositories on it. */",
+    `function ${actOn}(opened: ${STORE_WORK}): void {`,
+    ...(usesWork ? [`  ${work} = opened;`] : []),
+    `  repos = { ${usedAggs
+      .map((a) => `${lowerFirst(a.name)}: ${openOnWork(repositoryRef(a.name), "opened")}`)
+      .join(", ")} };`,
+    "}",
+    "",
+  );
   // Rollback per test is the one isolation the plan answers; a new answer
   // fails this line at compile time until the emitter renders it.
   integrationIsolation(ctx).kind satisfies "rollback-per-test";
@@ -544,15 +559,15 @@ export function renderContextIntegrationTest(
     "/** Run one test inside a transaction rolled back at its end, so every test starts",
     " *  from the database the migrations left.  The repositories' own transactions",
     " *  become savepoints inside it. */",
-    "async function isolated(body: () => Promise<void>): Promise<void> {",
+    `async function isolated(${opts.user ? `claims: ${refType(tsNamed(authModule("user-types"), "UserClaims"))}, ` : ""}body: () => Promise<void>): Promise<void> {`,
     ...database.isolated([
       cascade
         ? `      const events = ${T.createInProcessDispatcher}(scoped);`
         : `      const events = ${T.NoopDomainEventDispatcher};`,
-      `      ${acts ? "" : "const "}${work} = ${T.ambientWork}(scoped, events);`,
-      `      repos = { ${usedAggs
-        .map((a) => `${lowerFirst(a.name)}: ${openOnWork(repositoryRef(a.name), work)}`)
-        .join(", ")} };`,
+      `      await ${T.testing}(scoped, events, ${opts.user ? "claims, " : ""}(opened) => {`,
+      `        ${actOn}(opened);`,
+      "        return body();",
+      "      });",
     ]),
     "}",
   );

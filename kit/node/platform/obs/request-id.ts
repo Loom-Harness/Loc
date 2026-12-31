@@ -14,7 +14,7 @@ export const REQUEST_ID_HEADER = "X-Request-Id";
 /** Per-request middleware.  Mounts before any business route in
  *  http/index.ts so every downstream handler + onError sees the
  *  ambient RequestContext (correlation id, locale, start time, scope id,
- *  the bound child logger; the principal is attached later by auth). */
+ *  the bound child logger; the actor id is stamped later by auth). */
 export const requestIdMiddleware = createMiddleware<{
   Variables: { requestId: string; log: RequestLogger };
 }>(async (c, next) => {
@@ -50,11 +50,10 @@ export const requestIdMiddleware = createMiddleware<{
     },
   });
   const spanContext = span.spanContext();
-  // The ambient RequestContext for the whole request.  The principal slot
-  // starts null; auth middleware attaches it one step later.
+  // The RequestContext for the whole request.  Auth middleware stamps the actor
+  // one step later.
   const ctx: RequestContext = {
     correlationId,
-    currentUser: null,
     actorId: null,
     locale: acceptLanguage && acceptLanguage.length > 0 ? acceptLanguage : "en",
     startedAt,

@@ -23,7 +23,6 @@ import {
   obsFile,
   obsModule,
 } from "./layout.js";
-import { AMBIENT_READERS } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -56,6 +55,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.sendOnce,
   NODE_FILES.sendResultPurge,
   NODE_FILES.uploadCleanup,
+  NODE_FILES.testWork,
 ]);
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
@@ -127,17 +127,14 @@ const KINDS = {
   callerLookups: (path) => path === NODE_FILES.callerLookups,
   /** The store of the request keys, which reads a stored answer. */
   idempotencyStore: (path) => path === NODE_FILES.idempotencyStore,
-  /** Opens a `work` for code that is not handed one yet. */
-  bridge: (path) => path === NODE_FILES.ambientWork,
-  /** The generated project's own tests.  One runs as the user it names (`runAsUser`), and
-   *  opens its `work` over the bridge for them: it can make no other caller, so no test is
-   *  a way around a gate. */
+  /** Opens the `work` of a generated test. */
+  testWork: (path) => path === NODE_FILES.testWork,
+  /** The generated project's own tests.  One runs as the user it names (`test/work.ts`): it
+   *  can make no other caller, so no test is a way around a gate. */
   test: (path) => path.endsWith(".test.ts"),
   /** Runs the bodies of handlers and workflows, whose `with` blocks work for another
    *  caller. */
   withBlocks: (path) => /^[^/]+\/(?:dispatch|[^/]+\.workflow)\.ts$/.test(path),
-  /** Still asks the ambient frame who the caller is. */
-  ambientReader: (path) => AMBIENT_READERS.some((m) => m.file.test(path)),
   /** The log's frame: ids, the logger and the running command. */
   obs: (path) => path.startsWith(obsFile("x").slice(0, -"x.ts".length)),
 } as const satisfies Record<string, (path: string) => boolean>;
@@ -252,7 +249,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // gate, or for another tenant's user.
     from: kit("store"),
     names: ["principalScope", "reactionScope", "anonymousScope"],
-    only: ["callers", "bridge"],
+    only: ["callers"],
     why: "only `platform/auth/callers.ts` says which user a body runs for",
   },
   {
@@ -292,17 +289,17 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a body with a `with` block runs for another caller",
   },
   {
-    // Who the caller is stands on the `work`.  The frame may name somebody else.
+    // The frame is the log's.  Who the caller is stands on the `work`.
     from: (module) => `~/${module}` === obsModule("als"),
     names: ["requestContext", "requestContextStore"],
-    only: ["auth", "obs", "bridge"],
-    why: "the caller is the `work`'s; the list of those that read the ambient frame only shrinks",
+    only: ["auth", "obs"],
+    why: "the frame is the log's: the caller stands on the `work`",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),
-    names: ["requireCurrentUser", "currentEventOrigin"],
-    only: ["ambientReader", "bridge"],
-    why: "a module takes its caller from its `work`; the list of those that ask the frame only shrinks",
+    names: ["principalOf"],
+    only: ["testWork"],
+    why: "only the entry of a generated test makes a user from claims",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),
@@ -324,14 +321,8 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a dispatcher of events runs a body as a reaction",
   },
   {
-    from: kit("work"),
-    names: ["unboundedWork"],
-    only: ["bridge"],
-    why: "only the bridge for code without an entry opens a `work` that never ends",
-  },
-  {
-    from: kit("ambientWork"),
-    names: ["ambientWork", "dispatcherOf"],
+    from: kit("testWork"),
+    names: ["testing", "actingAs"],
     only: ["test"],
     why: "a module takes the `work` of its entry; only a generated test makes its own",
   },

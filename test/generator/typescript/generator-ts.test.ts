@@ -1240,25 +1240,13 @@ language Domain { term Order { plural: Orders } }
       expect(mw).not.toContain("/swagger");
     });
 
-    it("auth middleware attaches the principal to the ambient RequestContext + exposes requireCurrentUser", async () => {
+    it("auth middleware binds the principal to the Hono context and its id to the log", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
       const mw = files.get("platform/auth/middleware.ts")!;
-      // The principal is written onto the carrier (read by non-HTTP code)
-      // as well as the Hono context (read by route handlers).
-      // (`requestContextStore` opens a reactor's event-origin frame — ruling D1.)
-      expect(mw).toMatch(
-        /import \{\n {2}requestContext,\n {2}requestContextStore,\n\} from "\.\.\/obs\/als"/,
-      );
-      expect(mw).toMatch(
-        /const ctx = requestContext\(\);\s*\n\s*if \(ctx\) ctx\.currentUser = user;/,
-      );
       // The principal's id is also stamped as the carrier's `actorId` — the
       // who-computed slice audit / provenance read.  Id key is `id` here.
-      expect(mw).toContain("if (ctx) ctx.actorId = String(user.id);");
+      expect(mw).toContain("if (frame) frame.actorId = String(user.id);");
       expect(mw).toMatch(/c\.set\("currentUser", user\)/);
-      // Ambient accessor — the analogue of .NET's ICurrentUserAccessor.User.
-      expect(mw).toMatch(/export function requireCurrentUser\(\): User/);
-      expect(mw).toMatch(/return user as User;/);
     });
 
     it("aggregate operation referencing currentUser gains a User parameter, which its gated function reads off the work", async () => {

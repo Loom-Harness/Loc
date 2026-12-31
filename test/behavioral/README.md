@@ -783,7 +783,7 @@ Known divergences live as explicit, self-expiring waivers in
 stops matching fails the gate as **stale**, so a fix deletes its waiver in the
 same PR.
 
-## The ambient caller run
+## Attacks on the unit of work
 
-`npm run test:ambient-caller` runs the corpus with a stranger in the request frame and
-names the cases whose answers depend on it: [`ambient-caller.md`](ambient-caller.md).
+What to try by hand after a change to `work.ts`, `callers.ts` or the entries, and which
+attacks a check already runs: [`unit-of-work-attacks.md`](unit-of-work-attacks.md).

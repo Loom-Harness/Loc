@@ -613,7 +613,9 @@ function renderMiddleware(
       ? "; /** Entered the operating tenant by a crossTenant rule: no membership is needed there. */ accessEntry: boolean"
       : "";
   const idField = actorIdField(user);
-  const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
+  const stampActorId = idField
+    ? `  const frame = ${T.requestContext}();\n  if (frame) frame.actorId = String(user.${idField});`
+    : "";
   // Every tab of a browser shares the session cookie, so a page can outlive the
   // session it was drawn for.  The page names that session's user, and a request
   // under another one is refused before anything of the app runs.
@@ -693,14 +695,12 @@ function linkTenant(c: Context): string | undefined {
   // The operating-scope switch gate runs BEFORE the principal is attached: a
   // refused switch answers 403 before any handler — and no write — runs.  The
   // admission check reads the registry under the HOME principal (the caller's
-  // own read scope), so it is bound to the ambient frame first.
+  // own read scope).
   const buildUser = tenantContext
     ? [
         `const homeTenant: string | null = ${homeTenantExpr};`,
         `  const requestedTenantContext = ${requestedExpr};`,
         `  const homeUser: User = { ${claimsSpread}, operatingTenant: ${asOperating("homeTenant")} };`,
-        "  const frame = requestContext();",
-        "  if (frame) frame.currentUser = homeUser;",
         `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${host ? ", homeUser" : ""}${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
         ...(optional
           ? ["  if (operatingTenant === undefined && open) return asVisitor(c, next);"]
@@ -979,8 +979,6 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {${admitsMember
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
     const member = ${grants?.source === "membership" ? "withRole(user, role)" : "{ ...user, role } as User"};
-    const frame = requestContext();
-    if (frame) frame.currentUser = member;
     c.set("currentUser", member);
     await next();
   });
@@ -1017,11 +1015,8 @@ function answersWithoutSignIn(c: Context): boolean {
  *  the request would work (no membership, a closed tenant, a tenant they may not
  *  enter) gets on such a route what they would get without the token. */
 async function asVisitor(c: Context, next: () => Promise<void>): Promise<void> {
-  const frame = requestContext();
-  if (frame) {
-    frame.currentUser = null;
-    frame.actorId = null;
-  }
+  const frame = ${T.requestContext}();
+  if (frame) frame.actorId = null;
   await next();
   markAnswerByCaller(c);
 }
@@ -1032,18 +1027,15 @@ function markAnswerByCaller(c: Context): void {
   if (!(c.res.headers.get("vary") ?? "").includes("Authorization")) {
     c.res.headers.append("vary", "Authorization, Cookie");
   }
-  if (requestContext()?.currentUser != null) c.res.headers.set("cache-control", "private, no-store");
+  if (c.get("currentUser") !== undefined) c.res.headers.set("cache-control", "private, no-store");
 }
 `;
   return `// Auto-generated.
-import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
-import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
-import { baseLogger } from "${obsModule("log")}";
+${tsImportSlot(obsModule("als"))}
 import { answerProblem } from "${NODE_MODULES.wire}";
-import { principalCopy } from "${authModule("principal-copy")}";
 import type { User, UserClaims } from "${authModule("user-types")}";
 import { ${optional ? "presentsCredential, " : ""}verifyUserOrThrow } from "${authModule("verifier")}";
 
@@ -1068,9 +1060,8 @@ function answeringRoute(c: Context): string | undefined {
 
 ${tenantContextSeam}${closedOrgless === undefined ? "" : `${renderTenantStateSeam()}${renderClosedOrgSeam(closedOrgless)}`}
 ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
-/** Decodes the request's JWT into a User and binds it twice: to the ambient
- *  RequestContext, read by \`requireCurrentUser()\`, and to the request scope as
- *  "currentUser".  Framework endpoints stay anonymous, so that a health check or
+/** Decodes the request's JWT into a User and binds it to the request scope as
+ *  "currentUser", which the request's \`work\` carries on.  Framework endpoints stay anonymous, so that a health check or
  *  a client reading the OpenAPI document needs no token. */
 /** The 401 problem body.  \`WWW-Authenticate\` is required on every 401 (RFC 9110
  *  §15.5.2): it tells the client how to authenticate. */
@@ -1127,65 +1118,15 @@ ${
     return unauthorized(c);
   }${sessionUserCheck}
   ${granted(buildUser)}
-  // Attach the principal to the ambient frame (read by non-HTTP code via
-  // requireCurrentUser) and to the Hono context (read by route handlers
-  // that hold \`c\`).
-  const ctx = requestContext();
-  if (ctx) ctx.currentUser = user;${stampActorId}
+${stampActorId}
   c.set("currentUser", user);
   await next();${optional ? "\n  if (open) markAnswerByCaller(c);" : ""}
 });
 ${membership ? membershipMiddleware : ""}
-/** The verified principal for the current request, read from the ambient
- *  RequestContext.  Throws when no principal is bound, so anonymous / bypassed paths must
- *  not call it. */
-export function requireCurrentUser(): User {
-  const user = requestContext()?.currentUser;
-  if (user == null) {
-    throw new Error(
-      "currentUser is not available — ensure authMiddleware ran for this route.",
-    );
-  }
-  return user as User;
-}
-
-/** Run \`fn\` in a fresh ambient frame whose principal is built from \`claims\`
- *  exactly as the middleware builds a request's — the seam a context
- *  integration test binds its principal through, so every
- *  \`requireCurrentUser()\` reader under it (tenant stamps, scope filters,
- *  gates) sees that principal. */
-export async function runAsUser<T>(claims: UserClaims, fn: () => Promise<T>): Promise<T> {
+/** The user \`claims\` name, as a request without a tenant header would have them. */
+export function principalOf(claims: UserClaims): User {
   ${granted(buildPrincipal)}
-  return requestContextStore.run(
-    {
-      correlationId: randomUUID(),
-      currentUser: user,
-      actorId: ${idField ? `String(user.${idField})` : "null"},
-      locale: "en",
-      startedAt: Date.now(),
-      scopeId: randomUUID(),
-      parentId: null,
-      traceId: "",
-      spanId: "",
-      log: baseLogger,
-    },
-    fn,
-  );
-}
-
-/** Rebind the principal of the CURRENT ambient frame (opened by
- *  \`runAsUser\`) — a test body's \`as { … }\` line, after which every
- *  ambient-principal reader sees the new principal. */
-export async function actAsUser(claims: UserClaims): Promise<void> {
-  ${granted(buildPrincipal)}
-  const ctx = requestContext();
-  if (ctx == null) throw new Error("actAsUser needs an ambient frame — call it inside runAsUser.");
-  ctx.currentUser = user;${
-    idField
-      ? `
-  ctx.actorId = String(user.${idField});`
-      : ""
-  }
+  return user;
 }
 ${renderSystemPrincipal(user, tenantClaim, plan, principals)}`;
 }
@@ -1296,7 +1237,6 @@ function renderSystemPrincipal(
 ): string {
   const slots = systemSlots(user);
   const tenantContext = plan.gate;
-  const idField = actorIdField(user);
   const entries = user.fields.map((f) => {
     const v =
       f.name === tenantClaim
@@ -1309,12 +1249,6 @@ function renderSystemPrincipal(
       ? ['    operatingTenant: (origin?.tenant ?? null) as unknown as User["operatingTenant"],']
       : []),
   ];
-  // The event's tenant is the OPERATING tenant of the raising request: a reactor
-  // runs in the tenant the triggering write happened in, switched or not.
-  const tenantOf = tenantOfUser(tenantClaim, tenantContext);
-  const causedByOf = idField
-    ? `user.causedBy === undefined ? String(user.${idField}) : user.causedBy`
-    : "user.causedBy ?? null";
   return lines(
     "",
     "/** Where an event came from (ruling D1): the raising principal's tenant",
@@ -1339,21 +1273,6 @@ function renderSystemPrincipal(
     "  sentFrom?: string | null;",
     "}",
     "",
-    "/** Who the ambient frame runs for, as its events carry it: null outside any principal",
-    " *  (a timer tick, boot).  A system principal passes on its own origin: the first user as",
-    " *  `causedBy`, and the tenant a delivery was sent from. */",
-    "export function currentEventOrigin(): EventOrigin | null {",
-    "  const user = (requestContext()?.currentUser ?? null) as User | null;",
-    "  if (user === null) return null;",
-    "  return {",
-    `    tenant: ${tenantOf},`,
-    `    causedBy: ${causedByOf},`,
-    "    actor: principalCopy(user as unknown as Record<string, unknown>),",
-    `    cause: user.causedBy === undefined ? principalCopy(user as unknown as Record<string, unknown>) : (user.${slots.causeCopy} ?? null),`,
-    `    ...(user.isSystem && user.${slots.sentFrom} != null ? { sentFrom: user.${slots.sentFrom} } : {}),`,
-    "  };",
-    "}",
-    "",
     "/** The system principal for an event origin: no claims, `isSystem`, the",
     " *  origin's tenant, `causedBy` and the tenant a delivery between orgs was",
     " *  sent from for audit.  Gates are evaluated against it",
@@ -1369,34 +1288,6 @@ function renderSystemPrincipal(
     `    ${slots.causeCopy}: origin?.cause ?? null,`,
     `    ${slots.sentFrom}: origin?.sentFrom ?? null,`,
     "  };",
-    "}",
-    "",
-    "/** Run `fn` in a fresh ambient frame whose principal is the system",
-    " *  principal of `origin`.  The outbox relay and the channel consumer open",
-    " *  one per delivered event, so the reactor (and every ambient-principal",
-    " *  reader under it) sees the triggering event's tenant.  No origin (the",
-    " *  event was raised by a request with no principal) is a system principal",
-    " *  with no tenant: a listener always has one, and it matches no",
-    " *  tenant-owned row. */",
-    "export function runAsEventOrigin<T>(",
-    "  origin: EventOrigin | null | undefined,",
-    "  fn: () => Promise<T>,",
-    "): Promise<T> {",
-    "  return requestContextStore.run(",
-    "    {",
-    "      correlationId: randomUUID(),",
-    "      currentUser: systemPrincipalFor(origin ?? null),",
-    "      actorId: origin?.causedBy ?? null,",
-    '      locale: "en",',
-    "      startedAt: Date.now(),",
-    "      scopeId: randomUUID(),",
-    "      parentId: null,",
-    '      traceId: "",',
-    '      spanId: "",',
-    "      log: baseLogger,",
-    "    },",
-    "    fn,",
-    "  );",
     "}",
     "",
     "/** The origin a tenant-less (shared) event carries: the raiser's `causedBy`",

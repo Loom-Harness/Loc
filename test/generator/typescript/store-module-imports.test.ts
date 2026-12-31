@@ -2,20 +2,13 @@
 // The node output map refuses a table, and the handle that queries it, outside a
 // store module.
 import fs from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ref } from "../../../src/generator/_imports/symbol.js";
 import { tsNamed } from "../../../src/generator/_imports/ts.js";
-import { AMBIENT_READERS } from "../../../src/generator/typescript/store-imports.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
-import { generateSystemFiles } from "../../_helpers/index.js";
 
 const write = (file: string, text: string) => () => new TsOutputMap("t").set(file, `${text}\n`);
 const refused = /only a store module/;
-const corpus = (name: string, platform = "node"): string =>
-  fs
-    .readFileSync(path.resolve(__dirname, `../../fixtures/corpus/${name}.ddd`), "utf8")
-    .replaceAll("__PLATFORM__", platform);
 
 describe("the database handle", () => {
   const opened = `const x = ${ref(tsNamed("~/platform/store", "sqlOf"))};`;
@@ -74,42 +67,15 @@ describe("the tables", () => {
   });
 });
 
-describe("the bridge for code without an entry", () => {
+describe("the entry of a generated test", () => {
   it("opens a `work` for a generated test only", () => {
-    const line = `const x = ${ref(tsNamed("~/platform/ambient-work", "ambientWork"))};`;
-    expect(write("sales/order.test.ts", line)).not.toThrow();
+    const line = `const x = ${ref(tsNamed("~/test/work", "testing"))};`;
+    expect(write("test/sales.integration.test.ts", line)).not.toThrow();
     for (const file of ["sales/dispatch.ts", "sales/restock.workflow.ts", "host/scheduler.ts"])
       expect(write(file, line), file).toThrow(/takes the `work` of its entry/);
   });
 });
 
-/** A deployable that signs callers in and publishes over a broker: the corpus has none. */
-const SIGNED_IN_BROKER = `
-system Acme {
-  user { id: string }
-  auth { provider: keycloak  enforcement: opt }
-  subdomain Sales {
-    context Orders has handlers {
-      aggregate Order has crud {
-        placed: bool
-        operation place() { placed := true  emit OrderPlaced { order: id } }
-      }
-      published event OrderPlaced { order: Order id }
-      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
-    }
-  }
-  storage primary { type: postgres }
-  storage bus { type: rabbitmq }
-  resource state { for: Orders, kind: state, use: primary }
-  channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi {
-    platform: node  contexts: [Orders]  resources: [state]  channels: [lifecycleBus]
-    port: 3000  auth: required  serves: none
-  }
-}
-language Domain { term Order { plural: Orders } }`;
-
-// What is left before a `with` block can stop opening the ambient frame.
 describe("an address a client may have written", () => {
   it("is taken over by the wire form of an event alone, which every raise admits", () => {
     const dirs = ["src/generator/typescript", "src/platform/hono"];
@@ -120,41 +86,5 @@ describe("an address a client may have written", () => {
       "src/generator/typescript/event-wire.ts",
       "src/generator/typescript/repository-wire-builder.ts",
     ]);
-  });
-});
-
-describe("the shrinking list of modules that ask the ambient frame", async () => {
-  const mikro = "node { persistence: mikroorm }";
-  const apps = await Promise.all(
-    [
-      corpus("tenant-with"),
-      corpus("tenant-closed"),
-      corpus("provenance"),
-      corpus("read-audit-dead-letter"),
-      SIGNED_IN_BROKER,
-      corpus("tenant-membership"),
-      corpus("tenant-links-sharing", mikro),
-      fs.readFileSync(path.resolve(__dirname, "../../behavioral/file-link.ddd"), "utf8"),
-    ].map((model) => generateSystemFiles(model)),
-  );
-  const asking = apps.flatMap((files) =>
-    [...files]
-      .filter(([, text]) =>
-        /^(?:import .*| {2})\b(?:requestContext|requireCurrentUser|currentEventOrigin)\b/m.test(
-          text,
-        ),
-      )
-      .map(([file]) => file.split("/").slice(1).join("/")),
-  );
-
-  it("is this long, and only gets shorter", () => {
-    expect(AMBIENT_READERS).toHaveLength(1);
-  });
-
-  it.each(AMBIENT_READERS.map((m) => [String(m.file), m] as const))("%s still asks it", (_, m) => {
-    expect(
-      asking.some((file) => m.file.test(file)),
-      `no app needs it: delete the entry for ${m.asks}`,
-    ).toBe(true);
   });
 });

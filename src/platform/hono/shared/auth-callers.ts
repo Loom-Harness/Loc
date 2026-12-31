@@ -15,7 +15,7 @@
 // opens on, so it sees the body's own transaction and is asked as the new caller.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { refType, tsNamed } from "../../../generator/_imports/ts.js";
+import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { authModule, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
@@ -34,6 +34,7 @@ const N = {
   withRole: middleware("withRole"),
   withRoleGrants: middleware("withRoleGrants"),
   enteringCause: copies("enteringCause"),
+  workedIn: copies("workedIn"),
   homeTenantOf: copies("homeTenantOf"),
   keepHomeTenant: copies("keepHomeTenant"),
   principalCopy: copies("principalCopy"),
@@ -234,10 +235,8 @@ export function renderCallers(plan: CallersPlan): string {
     "// Auto-generated.",
     "// Who a body runs for.  Every function takes the caller it is about; none reads an",
     "// ambient one.  `inTenant` and `asPrincipal` are the two `with` blocks.",
-    'import { randomUUID } from "node:crypto";',
     `import type { AnswerContext } from "${NODE_MODULES.wire}";`,
-    `import { requestContext, requestContextStore, requestLog } from "${obsModule("als")}";`,
-    `import { baseLogger } from "${obsModule("log")}";`,
+    tsImportSlot(obsModule("als")),
     `import { anonymousScope, type Caller, type PrincipalScope, principalScope, type ReactionScope, reactionScope } from "${NODE_MODULES.store}";`,
     `import type { Raised, Work } from "${NODE_MODULES.work}";`,
     `import type { User } from "${authModule("user-types")}";`,
@@ -308,9 +307,27 @@ export function renderCallers(plan: CallersPlan): string {
     "}",
     "",
     "/** The origin of an event that goes from tenant `from` into `to`: between two",
-    " *  tenants only the system and the sending one, so no user crosses. */",
+    " *  tenants only the system and the sending one, so no user crosses.",
+    ...(plan.entersTenants
+      ? [
+          " *  From none, somebody who acts themselves is named; a cause carried along (a",
+          " *  shared event's) only in the tenant they worked in. */",
+        ]
+      : [" *  From none, the user is named. */"]),
     `function delivered(origin: ${N.EventOrigin} | null, from: string | null, to: string): ${N.EventOrigin} {`,
-    "  if (from === null || from === to) return { ...(origin ?? { causedBy: null }), tenant: to };",
+    "  const kept = { ...(origin ?? { causedBy: null }), tenant: to };",
+    "  if (from === to) return kept;",
+    ...(plan.entersTenants
+      ? [
+          "  if (from === null) {",
+          "    const carried = kept.causedBy !== null && kept.actor !== kept.cause;",
+          `    if (!carried || ${N.enteringCause}(kept, from, to).causedBy !== null) return kept;`,
+          "    // A service principal is named as itself.",
+          "    const { actor } = kept;",
+          "    return { tenant: to, causedBy: null, actor: actor?.id === kept.causedBy || actor?.causedBy != null ? null : actor, cause: null };",
+          "  }",
+        ]
+      : ["  if (from === null) return kept;"]),
     "  return { tenant: to, causedBy: null, actor: null, cause: null, sentFrom: from };",
     "}",
     "",
@@ -318,7 +335,7 @@ export function renderCallers(plan: CallersPlan): string {
     `export function originOf(caller: Anyone): ${N.EventOrigin} | null {`,
     "  const origin = identityOf(caller);",
     '  if (caller.kind === "anonymous" || origin === null || origin.tenant === null) return origin;',
-    "  return delivered(origin, caller.enteredFrom ?? null, origin.tenant);",
+    "  return delivered(origin, beganIn(caller), origin.tenant);",
     "}",
     "",
     "/** The system, for a row a store creates of its own accord because of what `caller`",
@@ -340,13 +357,37 @@ export function renderCallers(plan: CallersPlan): string {
     "  const here = origin?.tenant ?? null;",
     '  const into = rowTenant == null || rowTenant === "" ? here : String(rowTenant);',
     "  if (into !== null && into !== here) origin = delivered(origin, here, into);",
-    `  return events.map((event) => ({ event, origin${plan.crossTenant ? ": blockOrigin(caller, event, origin)" : ""}, ...(on ? { on } : {}) }));`,
+    ...(plan.crossTenant
+      ? [
+          "  return events.map((event) => {",
+          "    const own = blockOrigin(caller, event, origin);",
+          "    return { event, origin: own, ...crossing(caller, own), ...(on ? { on } : {}) };",
+          "  });",
+        ]
+      : [
+          "  return events.map((event) => ({ event, origin, ...crossing(caller, origin), ...(on ? { on } : {}) }));",
+        ]),
+    "}",
+    "",
+    "/** The tenant `caller` acts from: where the entry began, before any",
+    " *  `with currentTenant` block, or where the cause worked once it acts (`actsFrom`). */",
+    "function beganIn(caller: Anyone): string | null {",
+    '  if (caller.kind === "anonymous") return null;',
+    "  return caller.beganIn !== undefined ? caller.beganIn : caller.tenant;",
+    "}",
+    "",
+    "/** Does an event from `origin` leave the tenant `caller` began in?  The log lines there",
+    " *  name the user who began it. */",
+    `function crossing(caller: Anyone, origin: ${N.EventOrigin} | null): Pick<Raised, "crosses"> {`,
+    "  if (origin === null) return {};",
+    "  return origin.tenant === beganIn(caller) ? {} : { crosses: true };",
     "}",
     "",
     "/** `events` every tenant shares: their reactions run in no tenant. */",
     "export function sharedBy<E extends { readonly type: string }>(caller: Anyone, events: readonly E[]): Raised[] {",
-    "  const origin = originOf(caller);",
-    "  return events.map((event) => ({ event, origin: origin === null ? null : { ...origin, tenant: null } }));",
+    "  const raised = originOf(caller);",
+    "  const origin = raised === null ? null : { ...raised, tenant: null };",
+    "  return events.map((event) => ({ event, origin, ...crossing(caller, origin) }));",
     "}",
     ...(plan.crossTenant ? renderMayRaise(plan) : []),
     ...renderInTenant(plan),
@@ -381,23 +422,17 @@ export function renderCallers(plan: CallersPlan): string {
     `  if (caller.tenant == null) throw new ${T.ForbiddenError}(refusal);`,
     "  return caller.tenant;",
     "}",
-    "",
-    "/** The log frame of work no request started, or that another principal does: ids and",
-    " *  the logger.  Never a caller. */",
-    "export function logFrame<T>(actorId: string | null, body: () => Promise<T>): Promise<T> {",
-    "  const frame = requestContext() ?? {",
-    "    correlationId: randomUUID(),",
-    "    currentUser: null,",
-    '    locale: "en",',
-    "    startedAt: Date.now(),",
-    "    scopeId: randomUUID(),",
-    "    parentId: null,",
-    '    traceId: "",',
-    '    spanId: "",',
-    "    log: baseLogger,",
-    "  };",
-    "  return requestContextStore.run({ ...frame, actorId }, body);",
-    "}",
+    ...(plan.entersTenants || plan.principals
+      ? [
+          "",
+          "/** The log frame of a block that works as somebody else: the ids stay.  Never a caller. */",
+          "function logFrame<T>(actorId: string | null, body: () => Promise<T>): Promise<T> {",
+          `  const frame = ${T.requestContext}();`,
+          `  if (frame === undefined) return ${T.runInOwnContext}(actorId, body);`,
+          `  return ${ref(tsNamed(obsModule("als"), "requestContextStore"))}.run({ ...frame, actorId }, body);`,
+          "}",
+        ]
+      : []),
   )}\n`;
 }
 
@@ -450,8 +485,7 @@ function renderMayRaise(plan: CallersPlan): string[] {
     "  const block = blocks.get(event);",
     "  if (block === undefined) return origin;",
     '  if ("origin" in block) return block.origin;',
-    "  const from = originOf(caller);",
-    "  return delivered(from, from?.tenant ?? null, block.into);",
+    "  return delivered(identityOf(caller), beganIn(caller), block.into);",
     "}",
     "",
     "/** May the save of `work` raise `event`?  Asked for one an operation raised in another",
@@ -461,28 +495,27 @@ function renderMayRaise(plan: CallersPlan): string[] {
     '  return block === undefined || !("into" in block) || mayRaise(work, event.type, block.into);',
     "}",
     "",
-    "/** May an event of `type` be raised?  Into `into` it goes from the tenant the caller",
-    " *  works in, which an operation's own block names; without it, into that tenant from the",
-    " *  one the caller entered it from.  Within one tenant, or from none, yes;",
+    "/** May an event of `type` be raised, into the tenant the caller works in, or into",
+    " *  `into`, which an operation's own block names?  It goes from the tenant the caller",
+    " *  acts from, however many blocks lie between.  Within one tenant, or from none, yes;",
     " *  between two while the receiving one holds a partner row naming the sender, as",
     " *  the rows stand in this transaction.  An admitted crossing is audited on the",
     " *  sending side, so the line names the user the event leaves behind. */",
     "export async function mayRaise(work: Work<Anyone>, type: string, into?: unknown): Promise<boolean> {",
     "  const { caller } = work;",
     '  if (caller.kind === "anonymous") return true;',
-    "  if (into !== undefined && String(into) === caller.tenant) return true;",
-    "  const crosses = into !== undefined;",
-    "  const from = crosses ? caller.tenant : (caller.enteredFrom ?? null);",
-    "  const to = crosses ? String(into) : caller.tenant;",
+    "  const from = beganIn(caller);",
+    "  const to = into !== undefined ? String(into) : caller.tenant;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
+    "  const here = to === caller.tenant;",
     ...(plan.closable
-      ? ['  if (crosses && (await lookups().stateOf(work, to)) === "closed") return false;']
+      ? ['  if (!here && (await lookups().stateOf(work, to)) === "closed") return false;']
       : []),
-    "  const there = crosses",
+    "  const there = !here",
     '    ? work.as(reactionTo(delivered(null, from, to), "the partner check of an event"))',
     "    : (work as Work<SignedIn>);",
     "  if (!(await lookups().isPartner(there, from))) return false;",
-    "  requestLog().info(",
+    `  ${T.requestLog}().info(`,
     '    { event: "cross_org_emit", event_type: type, from, to, causedBy: causerOf(caller) },',
     '    "cross-org emit",',
     "  );",
@@ -526,11 +559,11 @@ function renderInTenant(plan: CallersPlan): string[] {
     ...(plan.entersTenants
       ? [
           `    const kept = ${N.enteringCause}(identityOf(caller), enteredFrom, target);`,
-          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, ...kept }), target, entry.site, enteredFrom);`,
+          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, ...kept }), target, entry.site, beganIn(caller));`,
         ]
       : [
           `    const cause = caller.kind === "anonymous" ? null : (caller.user.${plan.slots.causeCopy} ?? null);`,
-          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, causedBy, cause }), target, entry.site, enteredFrom);`,
+          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, causedBy, cause }), target, entry.site, beganIn(caller));`,
         ]),
     "  } else {",
     `    ${plan.membership && plan.idField ? "let" : "const"} user: User = { ...caller.user${members} };`,
@@ -541,7 +574,7 @@ function renderInTenant(plan: CallersPlan): string[] {
           ...(plan.looksUpRole
             ? [
                 "      // Asked as the caller there, who has no role yet.",
-                `      const asking = principalScope(${plan.grants === "membership" ? `${N.withRole}(user, null)` : "{ ...user, role: null as string | null } as User"}, target, enteredFrom);`,
+                `      const asking = principalScope(${plan.grants === "membership" ? `${N.withRole}(user, null)` : "{ ...user, role: null as string | null } as User"}, target, beganIn(caller));`,
                 "      const role = await lookups().roleIn(work.as(asking), id);",
               ]
             : [
@@ -558,10 +591,10 @@ function renderInTenant(plan: CallersPlan): string[] {
         ]
       : []),
     '    next = caller.kind === "reaction"',
-    "      ? reactionScope(user, target, entry.site, enteredFrom)",
-    "      : principalScope(user, target, enteredFrom);",
+    "      ? reactionScope(user, target, entry.site, beganIn(caller))",
+    "      : principalScope(user, target, beganIn(caller));",
     "  }",
-    "  requestLog().info(",
+    `  ${T.requestLog}().info(`,
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: enteredFrom === null, causedBy },',
     '    "tenant override",',
     "  );",
@@ -597,6 +630,19 @@ function renderAsPrincipal(plan: CallersPlan): string[] {
         : `{ ${next} } as User`;
   const permissions = rechecked && plan.causeMembers.includes("permissions");
   return [
+    ...(plan.entersTenants
+      ? [
+          "",
+          "/** The tenant the cause acts from: the one they worked in.  Whoever acts themselves,",
+          " *  and an entry whose cause nobody knows, stay with where the entry began. */",
+          `function actsFrom(caller: Anyone, origin: ${N.EventOrigin} | null): string | null {`,
+          '  const carried = caller.kind !== "anonymous" && caller.user.causedBy !== undefined;',
+          "  if (!carried || origin?.cause == null) return beganIn(caller);",
+          `  const tenant = ${N.workedIn}(origin.cause);`,
+          "  return tenant == null ? null : String(tenant);",
+          "}",
+        ]
+      : []),
     "",
     "/** `with currentUser = Janitor | cause { … }`: another principal, in the same tenant.",
     " *  A service principal has its declared role's grants; `cause` is the user whose",
@@ -609,10 +655,21 @@ function renderAsPrincipal(plan: CallersPlan): string[] {
     "  body: (work: Work<SignedIn>) => Promise<T>,",
     "): Promise<T> {",
     "  const { caller } = work;",
-    "  const origin = identityOf(caller);",
+    ...(plan.entersTenants
+      ? [
+          "  const identity = identityOf(caller);",
+          "  // Whoever acts themselves is carried along as the cause, from where they began.",
+          '  const acts = caller.kind !== "anonymous" && caller.user.causedBy === undefined;',
+          "  const origin = acts && identity?.cause != null",
+          "    ? { ...identity, cause: { ...identity.cause, operatingTenant: beganIn(caller) } }",
+          "    : identity;",
+        ]
+      : ["  const origin = identityOf(caller);"]),
     "  const tenant = origin?.tenant ?? null;",
-    '  const enteredFrom = caller.kind === "anonymous" ? null : (caller.enteredFrom ?? null);',
     `  const nobody: User = { ...${N.systemPrincipalFor}(origin), isSystem: false };`,
+    plan.entersTenants
+      ? '  const began = principal === "cause" ? actsFrom(caller, origin) : beganIn(caller);'
+      : "  const began = beganIn(caller);",
     "  let id: string | null = null;",
     "  let role: string | null = null;",
     ...(rechecked ? ["  let admitted: Record<string, unknown> | null = null;"] : []),
@@ -642,11 +699,11 @@ function renderAsPrincipal(plan: CallersPlan): string[] {
           `  if (principal === "cause" && origin?.cause != null) ${N.keepHomeTenant}(user, origin.cause.homeTenant);`,
         ]
       : []),
-    "  requestLog().info(",
+    `  ${T.requestLog}().info(`,
     '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
     '    "principal override",',
     "  );",
-    "  const next = work.as(principalScope(user, tenant, enteredFrom));",
+    "  const next = work.as(principalScope(user, tenant, began));",
     ...(plan.refusesInBlocks
       ? [
           "  // What a rule read as a service principal stays in the block, whoever the answer goes to.",
@@ -694,7 +751,7 @@ function renderCauseAdmitted(plan: CallersPlan): string[] {
           "  }",
         ]
       : ["  void work;"]),
-    '  requestLog().warn({ event: "cause-not-admitted", org, causedBy: origin.causedBy ?? null }, "cause not admitted");',
+    `  ${T.requestLog}().warn({ event: "cause-not-admitted", org, causedBy: origin.causedBy ?? null }, "cause not admitted");`,
     '  throw Object.assign(new Error(`the cause ${origin.causedBy ?? ""} is no longer admitted to org ${org}`), { name: "CauseNotAdmittedError" });',
     "}",
   ];
