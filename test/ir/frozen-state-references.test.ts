@@ -1,4 +1,5 @@
-// A frozen backend saves a workflow's state, its stream and a folded row without asking for
+// D-REF-ADMISSION (docs/decisions/D-REF-ADMISSION.md) on the frozen backends:
+// a frozen backend saves a workflow's state, its stream and a folded row without asking for
 // the rows they name, so it refuses a model where one of them would have to be asked for
 // (`askedStateReferences`).  Node asks: the corpus fixture `workflow-state-references`.
 
