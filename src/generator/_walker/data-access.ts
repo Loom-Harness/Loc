@@ -24,7 +24,11 @@ import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
-import { routeHookName, routeRowsHookName } from "../_frontend/routes-module.js";
+import {
+  routeHookName,
+  routeRowsHookName,
+  routeWriteHookName,
+} from "../_frontend/routes-module.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
 import { wholeListLocal } from "./js-target-helpers.js";
 import { nameFrom } from "./name-from.js";
@@ -272,6 +276,8 @@ export interface ActionMutationState {
   /** camelCase aggregate name — the api module to import from
    *  (`<prefix>api/<aggCamel>`). */
   aggCamel: string;
+  /** The module the hook comes from, when it is not the aggregate's. */
+  module?: string;
   /** JS expression for the instance id to mutate (e.g. `order.id`).
    *
    *  ABSENT (`undefined`) means the hook takes NO hook-time argument at
@@ -293,6 +299,30 @@ export interface ActionMutationState {
    *  row-scoped `Action` calls it inside a per-row child component — so the
    *  shell imports it and declares nothing. */
   importOnly?: boolean;
+}
+
+/** The module every write of an explicit route goes out through. */
+export const ROUTES_MODULE = "../api/routes";
+
+/** Hoist the hook of an aggregate's delete to the top of the page, and answer its
+ *  local.  The hook takes no argument there (see `ActionMutationState.idExpr`):
+ *  the id goes with each send.  `route` is the author's write at the destroy's
+ *  route, sent in its place. */
+export function bindDestroyWrite(
+  ctx: { actionMutations: ActionMutationState[] },
+  aggregate: string,
+  route: string | undefined,
+): string {
+  const localVar = `delete${aggregate}`;
+  if (!ctx.actionMutations.some((m) => m.localVar === localVar)) {
+    ctx.actionMutations.push({
+      localVar,
+      hookName: route ? routeWriteHookName(route) : `useDelete${aggregate}`,
+      aggCamel: lowerFirst(aggregate),
+      ...(route ? { module: ROUTES_MODULE } : {}),
+    });
+  }
+  return localVar;
 }
 
 /** Render an action-mutation hook's hook-time ARGUMENT LIST.

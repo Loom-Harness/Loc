@@ -1,3 +1,3 @@
 {
-  "test/behavioral/form-write-ui.ddd :: ir-differs": {"n": 3, "why": "a form over an operation of a record (`p.update`) and two `navigate(\u2026)` as a `then:`, which answer nothing (never): the IR, which has no type for \"no value\", carries its string placeholder"}
+  "test/behavioral/form-write-ui.ddd :: ir-differs": {"n": 2, "why": "a form over an operation of a record (`p.update`) and a `navigate(\u2026)` as a `then:`, which answer nothing (never): the IR, which has no type for \"no value\", carries its string placeholder"}
 }

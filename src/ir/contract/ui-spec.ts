@@ -121,6 +121,7 @@ export const pageApiSentRule: Rule = record<PageApiSent>("PageApiSent", {
   idObject: keep,
   ifMatch: keep,
   form: record<PageApiForm>("PageApiForm", {
+    record: keep,
     stored: keep,
     subjects: list(
       record<PageApiFormSubject>("PageApiFormSubject", { param: keep, aggregate: keep }),
@@ -216,6 +217,8 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       responseType: typeRule,
       bare: keep,
       startsWorkflow: keep,
+      creates: keep,
+      destroys: keep,
       paged: keep,
     }),
     serviceRef: deny("a domain-service call never ships to a frontend"),

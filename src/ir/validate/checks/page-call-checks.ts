@@ -181,8 +181,9 @@ function argType(arg: ExprIR): TypeIR | undefined {
 
 /** The write each form of a fixed kind takes, as a refusal says it. */
 const FORM_TAKES: Readonly<Record<string, string>> = {
-  CreateForm: "an aggregate's own create",
-  DestroyForm: "an aggregate's own destroy",
+  CreateForm: "the write at an aggregate's create route (`POST /orders`)",
+  DestroyForm:
+    "the write at an aggregate's destroy route (`DELETE /orders/{id}`) that asks for nothing but the `id`",
   WorkflowForm: "the start of a workflow",
 };
 
@@ -504,7 +505,10 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       });
       // A form asks for what the call leaves out, but an aggregate's operation
       // or destroy is sent to a record's address, which its form has no input for.
-      const sentTo = op.kind === "operation" || op.kind === "destroy" ? "id" : undefined;
+      const sentTo =
+        op.kind === "operation" || op.kind === "destroy" || c.form === "DestroyForm"
+          ? "id"
+          : undefined;
       const unnamed = c.resolved.args.some((_, i) => !names[i]);
       for (const p of spec) {
         if (given.has(p.name) || !p.required) continue;
@@ -518,7 +522,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
                 form: c.form ?? "OperationForm",
                 call: `${c.api}.${c.resolved.name}`,
                 inComponent: c.site.startsWith("component "),
-                aggregate: op.aggregate,
+                aggregate: op.aggregate || op.destroys || "",
               })
             : diagMessage("loom.api-call-argument#missing", {
                 site: c.site,
@@ -537,6 +541,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         code: "loom.unhandled-result",
         message: diagMessage("loom.unhandled-result#form", {
           site: f.site,
+          form: f.form,
           api: f.api,
           operation: f.operation,
           type: f.result,

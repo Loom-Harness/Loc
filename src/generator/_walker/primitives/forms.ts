@@ -10,6 +10,7 @@ import { formResultPlanOf } from "../../../ir/plan/form-result.js";
 import { wordChoices } from "../../../ir/plan/wire-invariants.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { authoredOperandOf } from "../../../ir/util/api-forms.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
@@ -41,7 +42,8 @@ import {
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { hasRecordPage, workflowLanding } from "../../_frontend/workflow-landing.js";
-import { answeredType } from "../data-access.js";
+import { authoredCreateOf } from "../authored-create.js";
+import { answeredType, bindDestroyWrite, ROUTES_MODULE } from "../data-access.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import {
@@ -271,22 +273,16 @@ export function emitDestroyForm(
       `DestroyForm(of: ${ofArg.name}): aggregate not found`,
     );
   }
-  if (!agg.destroyable) {
+  // The author's command at the destroy's route.
+  const authored = isReferencePair(ctx) ? authoredOperandOf(call)?.pageApiOp : undefined;
+  if (!agg.destroyable && !authored) {
     return giveUp(
       ctx.target,
       "loom.page-ref-unreachable",
       `DestroyForm(of: ${agg.name}): no canonical destroy — declare 'destroy { }' (or use 'has crud')`,
     );
   }
-  // Hoist the delete-mutation hook to function top.  `useDelete<Agg>()`
-  // takes no hook-time args (the id goes to `mutateAsync`).
-  const localVar = `delete${agg.name}`;
-  const hookName = `useDelete${agg.name}`;
-  if (!ctx.actionMutations.some((m) => m.localVar === localVar)) {
-    // No `idExpr`: `useDelete<Agg>()` takes no hook-time argument (see
-    // `ActionMutationState.idExpr`) — the id is passed to `mutateAsync`.
-    ctx.actionMutations.push({ localVar, hookName, aggCamel: lowerFirst(agg.name) });
-  }
+  const localVar = bindDestroyWrite(ctx, agg.name, authored?.operationId);
   // The record the call names (`DestroyForm { SalesApi.destroyOrder(id: o.id) }`);
   // the `of:` shape of the frozen frameworks names none and deletes the one at
   // the route's `id`.
@@ -316,7 +312,7 @@ export function emitDestroyForm(
   // A refused delete leaves the page as it was and shows the refusal in a toast.
   const drafts = isReferencePair(ctx);
   const onClick = drafts
-    ? `() => { if (window.confirm(${confirmMsg})) ${clickedWrite(localVar, idExpr, "undefined", thenJs)}; }`
+    ? `() => { if (window.confirm(${confirmMsg})) ${clickedWrite(localVar, idExpr, authored ? `{ id: ${idExpr} }` : "undefined", thenJs)}; }`
     : `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(${idExpr}).then(() => { ${thenJs}; }, ${refusalToast(ctx)}); }`;
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-destroy`;
   ctx.collectedTestids.add(testidNamespace);
@@ -618,7 +614,7 @@ function emitFormOfWrite(
     seeded: true,
     given,
     write: {
-      module: "../api/routes",
+      module: ROUTES_MODULE,
       slug: api.path.slice(API_BASE_PATH.length).split("/")[1] || "api",
     },
   });
@@ -852,6 +848,7 @@ function pushOperationForm(
     ...renderFormResult(ctx, namedArgValue(call, "onResult")),
     ...(write ? { write } : {}),
     ...(nth > 1 ? { nth } : {}),
+    ...(isReferencePair(ctx) ? { local: writeLocal(ctx, op.name, nth) } : {}),
     ...(hides
       ? {
           givenError: nameFrom(ctx, "../lib/form-failure", "givenFieldError"),
@@ -870,6 +867,18 @@ function pushOperationForm(
   // BARE form keeps it, so the shell-emitted opener/component is actually
   // reachable.
   return renderBareOperationFormTrigger(ctx, state, gate);
+}
+
+/** The page's local for the hook of a write its form sends.  A page declares many
+ *  names besides (`navigate`, `deleteOrder`, its reads and state) and calls
+ *  `window.confirm`, and a command may be named like any of them, so the local
+ *  says what it is and steps aside for a name the author gave. */
+function writeLocal(ctx: WalkContext, op: string, nth: number): string {
+  const taken = (name: string): boolean =>
+    ctx.stateNames.has(name) || ctx.paramNames.has(name) || ctx.derivedNames?.has(name) === true;
+  let local = `${lowerFirst(op)}${nth > 1 ? nth : ""}Write`;
+  while (taken(local)) local += "_";
+  return local;
 }
 
 /** The record of a write that names none. */
@@ -1335,7 +1344,8 @@ function emitFormOfAggregate(
   // output is locked; a `null` seed does not type-check against their state).
   // An optional value object is the exception everywhere: it renders as an
   // opt-in group that submits `null` until the user adds it.
-  const request = ctx.model.createRequestFields(home, agg);
+  const authored = isReferencePair(ctx) ? authoredCreateOf(ctx, call, agg.name) : undefined;
+  const request = authored?.fields ?? ctx.model.createRequestFields(home, agg);
   const fields =
     ctx.target.framework === "react"
       ? [...request]
@@ -1353,13 +1363,14 @@ function emitFormOfAggregate(
     home,
     testidNamespace,
     undefined,
-    () => agg.name,
+    (name) => (authored ? paramLabelOwner(agg, name) : agg.name),
     undefined,
     true,
     wordChoices(ctx.model.createInvariants(home, agg)),
   );
-  const apiModule = `../api/${lowerFirst(agg.name)}`;
-  addImport(ctx, apiModule, `Create${agg.name}Request`, `useCreate${agg.name}`);
+  const apiModule = authored ? ROUTES_MODULE : `../api/${lowerFirst(agg.name)}`;
+  const requestBase = authored ? upperFirst(authored.operationId) : `Create${agg.name}`;
+  addImport(ctx, apiModule, `${requestBase}Request`, ...(authored ? [] : [`useCreate${agg.name}`]));
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   const onSubmitJs = emitFormOnSubmit(ctx, call, prepared.idTargets, "create");
   // Gate on the FULL create request, not the `!optional`-filtered `fields`
@@ -1368,7 +1379,7 @@ function emitFormOfAggregate(
   // request — and that is also the set its `dualTypeAliases` gate reads.  An
   // aggregate whose only money field is OPTIONAL takes the dual alias, so the
   // filtered list would disagree with the schema.
-  const createFormStateType = formStateTypeFor(ctx, apiModule, `Create${agg.name}`, request, home);
+  const createFormStateType = formStateTypeFor(ctx, apiModule, requestBase, request, home);
   ctx.formOfs.push({
     kind: "aggregate",
     agg,
@@ -1382,11 +1393,22 @@ function emitFormOfAggregate(
     fieldHtmls: prepared.fieldHtmls,
     fieldArrays: prepared.fieldArrays,
     onSubmitJs,
+    ...(authored ? { write: { module: apiModule, operationId: authored.operationId } } : {}),
   });
   const slug = routeSegmentFor(agg.name);
   // `then:` replaces the default of opening the new record.
   const thenArg = namedArgValue(call, "then");
-  const landing = thenArg ? undefined : landingOf(ctx, slug);
+  const opens = landingOf(ctx, slug);
+  // The author's command opens the new record when it answers its id.
+  const answersId = authored?.answersId ?? true;
+  const landing = thenArg
+    ? undefined
+    : opens === "record" && !answersId
+      ? hasRoute(ctx, `/${slug}`)
+        ? "list"
+        : "stay"
+      : opens;
+  const idOf = (created: string): string => (authored ? created : `${created}.id`);
   const redirectStmt =
     thenArg && onSubmitJs === null
       ? // The form that stays on the page is emptied for the next record.
@@ -1395,21 +1417,22 @@ function emitFormOfAggregate(
         ? `${navigator(ctx)}("/${slug}")`
         : landing === "stay"
           ? "form.reset()"
-          : `${navigator(ctx)}(\`/${slug}/\${created.id}\`)`;
+          : `${navigator(ctx)}(\`/${slug}/\${${idOf("created")}}\`)`;
   const send = sendOf(ctx);
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
     ...earlierLink(
       ctx,
       "create",
-      landing === "record" ? `/${slug}/\${create.earlier.saved.id}` : undefined,
+      landing === "record" ? `/${slug}/\${${idOf("create.earlier.saved")}}` : undefined,
       `/${slug}`,
     ),
     mutationCall:
       thenArg || landing === "list" || landing === "stay"
         ? `await create.${send}(values);`
         : `const created = await create.${send}(values);`,
+    // `then:` says what follows, in place of the toast too.
     successMessage:
-      onSubmitJs === null
+      onSubmitJs === null && !thenArg
         ? localizedPageChromeValue(ctx, sentenceChromeName("created", agg.name))
         : "",
     redirectStmt,
