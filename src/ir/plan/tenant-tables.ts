@@ -67,6 +67,20 @@ function aggregateTenantClass(
   );
 }
 
+/** Whether every row of the shared table of `base` holds the subtype field `f`: the
+ *  tenant field, where each subtype is tenant data.  Any other field a subtype adds is
+ *  empty on the rows of its siblings, so its column admits none. */
+export function sharedTableRequires(
+  base: AggregateIR,
+  pool: readonly AggregateIR[],
+  f: Pick<FieldIR, "name">,
+): boolean {
+  return (
+    aggregateTenantClass(base, pool, { tenancy: undefined }) === "tenant" &&
+    tphConcretesOf(base, pool).every((c) => tenantField(c)?.name === f.name)
+  );
+}
+
 /** The field of `agg` whose value its row and every row below it carry as
  *  `tenant_id`: its parts', joins' and value lists', whose tables are of the class
  *  `tenant`.  Undefined where they belong to no tenant. */

@@ -39,13 +39,6 @@ type Rule =
 
 const RULES: readonly Rule[] = ["id: list read"];
 
-/** Differences filed as issues.  Each must still be there: a fix deletes its line. */
-const FILED: readonly string[] = [
-  // #9160: a routed base read declares no 403 for a subtype's read gate.
-  "test/fixtures/corpus/base-reference.ddd CrmApi get /api/parties/{}: errors 403,404,422 / 404,422",
-  "test/fixtures/corpus/base-reference.ddd CrmApi get /api/parties: errors 403,422 / 422",
-];
-
 function fmtType(t: TypeIR | undefined): string {
   if (!t) return "none";
   switch (t.kind) {
@@ -207,7 +200,7 @@ describe("routed operations against the derived surface", () => {
     const c = await census();
     expectReach("routes(of:) models", c.files, 500);
     expectReach("derived slots", c.slots, 4000);
-    expect([...c.problems].sort()).toEqual([...FILED].sort());
+    expect(c.problems).toEqual([]);
     expect(RULES.filter((r) => !c.used.has(r))).toEqual([]);
   }, 1_200_000);
 });

@@ -25,8 +25,24 @@ const FIXTURE = fs.readFileSync(
   "utf8",
 );
 
-const on = (platform: string): string =>
-  FIXTURE.replace("platform: node", `platform: ${platformSource(platform)}`);
+/** A frozen backend refuses a reference in the event of an event-sourced aggregate, so
+ *  there `Ledger` stores its state; the events and the folds are the same. */
+const frozenOn = (platform: string): string =>
+  [
+    ["platform: node", `platform: ${platform}`],
+    [
+      " persistedAs: eventLog is tenantOwned {",
+      " is tenantOwned, optimisticallyConcurrent has crud {",
+    ],
+    ["create open(owner: string) { emit Opened { ledger: id, owner: owner } }", ""],
+    ["emit Deposited", "balance := balance + amount  emit Deposited"],
+    ["apply(e: Opened) { owner := e.owner  balance := 0 }", ""],
+    ["apply(e: Deposited) { balance := balance + e.amount }", ""],
+  ].reduce((text, [from, to]) => {
+    if (!text.includes(from!)) throw new Error(`the fixture has no '${from}'`);
+    return text.replace(from!, to!);
+  }, FIXTURE);
+const on = (platform: string): string => frozenOn(platformSource(platform));
 
 function file(files: Map<string, string>, suffix: string): string {
   const hitPath = dotnetPaths(files, suffix)[0];
@@ -109,9 +125,7 @@ describe("dotnet (EF Core): tenant-scoped fold", async () => {
 });
 
 describe("dotnet (Dapper): tenant-scoped fold", async () => {
-  const files = await generateSystemFiles(
-    FIXTURE.replace("platform: node", "platform: dotnet { persistence: dapper }"),
-  );
+  const files = await generateSystemFiles(frozenOn("dotnet { persistence: dapper }"));
   const ports = file(files, "Infrastructure/Persistence/DapperPersistencePorts.cs");
   const reads = file(files, "Infrastructure/Persistence/MainProjectionReads.cs");
 

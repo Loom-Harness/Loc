@@ -1,5 +1,6 @@
 // Reference admission on the save of a record that is no aggregate: a workflow's
-// state row, the events its stream stores, a folded projection's row
+// state row, the events a stream stores (a workflow's or an aggregate's), a folded
+// projection's row
 // (docs/tenancy.md → "Reference admission"; the decision is `stateReferences` in
 // `src/ir/plan/ref-scope.ts`).
 //
@@ -13,7 +14,12 @@
 // one, which an event may name.  The refusal is an aggregate's, so a request answers
 // it as a dangling reference and a delivery fails.
 
-import { inValueObject, referencePath, type StateReference } from "../../ir/plan/ref-scope.js";
+import {
+  inValueObject,
+  referencedRows,
+  referencePath,
+  type StateReference,
+} from "../../ir/plan/ref-scope.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { ref as symbolRef } from "../_imports/symbol.js";
@@ -44,6 +50,12 @@ export interface StateProbe {
   /** The property of the record's row that stores the reference.  A stored event
    *  has none: it is read whole. */
   readonly stored: () => string;
+}
+
+/** The references a stored event of an aggregate's stream holds. */
+export interface StreamProbes {
+  readonly event: string;
+  readonly probes: readonly StateProbe[];
 }
 
 const admitsFn = (target: { name: string }): string => `admits${target.name}`;
@@ -214,16 +226,24 @@ export function admitStateLines(
   });
 }
 
+/** The aggregate whose stream it is: a reference to itself needs no asking, and before
+ *  the first append there is no row to find.  `names`: whether a reference can name it. */
+interface OwnRow {
+  readonly id: string;
+  readonly names: (probe: StateProbe) => boolean;
+}
+
 /** One statement per aggregate the stored events of a stream name: those of `events`
  *  against those of `prior`.  The stream's key is a reference of its own. */
 export function admitEventLines(
   key: readonly StateProbe[],
   events: readonly { event: string; probes: readonly StateProbe[] }[],
-  a: { work: string; events: string; prior: string; pad: string },
+  a: { work: string; events: string; prior: string; pad: string; own?: OwnRow },
 ): string[] {
   const all = [...key, ...events.flatMap((e) => e.probes)];
-  const targets = new Map(all.map((p) => [p.target.name, p.target]));
-  return [...targets.values()].flatMap((target, i) => {
+  const targets = new Map(all.map((p) => [p.target.name, p]));
+  return [...targets.values()].flatMap((probe, i) => {
+    const { target } = probe;
     const arms = events.flatMap(({ event, probes }) => {
       const refs = probes.filter((p) => p.target.name === target.name).map((p) => p.ref);
       return refs.length > 0
@@ -234,7 +254,7 @@ export function admitEventLines(
     const names = `named${i}`;
     return [
       `${a.pad}const ${names} = (evs: ${TT.Events}.DomainEvent[]): unknown[] => evs.flatMap((ev): unknown[] => ${arms.join("")}[]);`,
-      `${a.pad}await ${admitsFn(target)}(${a.work}, added([${keyed ? "key, " : ""}...${names}(${a.events})], [${keyed ? `...(${a.prior}.length > 0 ? [key] : []), ` : ""}...${names}(${a.prior})]));`,
+      `${a.pad}await ${admitsFn(target)}(${a.work}, added([${keyed ? "key, " : ""}...${names}(${a.events})], [${keyed ? `...(${a.prior}.length > 0 ? [key] : []), ` : ""}${a.own?.names(probe) ? `${a.own.id}, ` : ""}...${names}(${a.prior})]));`,
     ];
   });
 }
@@ -243,3 +263,29 @@ export function admitEventLines(
 export const probedFields = (probes: readonly StateProbe[]): string[] => [
   ...new Set(probes.map((p) => p.stored())),
 ];
+
+/** The check ahead of an event-sourced aggregate's append, over its `pending` events.
+ *  `load`: the stream's stored events.  A new stream has none. */
+export function admitStreamLines(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  events: readonly StreamProbes[],
+  a: { pending: string; load: string; pad: string },
+): string[] {
+  if (events.every((e) => e.probes.length === 0)) return [];
+  return [
+    `${a.pad}const prior = aggregate._streamVersion === 0 ? [] : ${a.load};`,
+    ...admitEventLines([], events, {
+      work: "work",
+      events: a.pending,
+      prior: "prior",
+      pad: a.pad,
+      own: {
+        id: "aggregate.id",
+        names: ({ target, producer }) =>
+          producer.name === ctx.name &&
+          referencedRows(target, ctx.aggregates).some((x) => x.name === agg.name),
+      },
+    }),
+  ];
+}

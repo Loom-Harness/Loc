@@ -55,6 +55,8 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   withWork: "work",
   testing: "work",
   actingAs: "work",
+  actingAsMember: "work",
+  seated: "work",
   holdWork: "caller",
   sqlOf: "database",
   // The tables, whatever they are called.

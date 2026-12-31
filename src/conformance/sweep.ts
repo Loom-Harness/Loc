@@ -285,6 +285,8 @@ class Sweep {
   private readonly reached = new Set<string>();
   private readonly streams = new Set<string>();
   private readonly sentBy = new Map<string, Set<string>>();
+  /** Every value some caller sent in a body. */
+  private readonly named = new Set<string>();
   private readonly undecided = new Set<string>();
   private readonly tenants: { A: string; B: string };
   /** A tenant id no registry row of this app has. */
@@ -362,7 +364,8 @@ class Sweep {
     await this.malformedTenant(callers);
     for (const l of listening) {
       const sent = this.sentBy.get(l.caller.name) ?? new Set();
-      this.judge(l.stream.text(), [l.caller], sent, `GET ${l.path}`, "stream");
+      const frames = this.lessNamedIds(l.stream.text());
+      this.judge(frames, [l.caller], sent, `GET ${l.path}`, "stream");
       await l.stream.close();
     }
     const listed = new Set(this.routes.filter((r) => r.op !== undefined).map((r) => r.label));
@@ -1231,6 +1234,7 @@ class Sweep {
     const sent = this.sentBy.get(caller.name) ?? new Set<string>();
     for (const m of this.valuesIn(requestText(req))) sent.add(m);
     this.sentBy.set(caller.name, sent);
+    for (const m of markersIn(req.body)) this.named.add(m);
     const a = await this.host.send(caller, req);
     if (route) {
       // A caller asking to operate in the other tenant is refused there, which
@@ -1365,6 +1369,27 @@ class Sweep {
       };
       this.report(finding, m.includes("-"));
     }
+  }
+
+  /** The frames of an event stream, less the ids a caller gave a shared event.  Everyone
+   *  hears that event, and the compiler lets its `to: Org id` name no tenant's row.  The
+   *  contract says only that `to` is a uuid, so the sweep itself fills it with the ids of
+   *  other rows too.  An id nobody sent, one in another field and one in a tenant's event
+   *  all stay. */
+  private lessNamedIds(text: string): string {
+    return text
+      .split("\n\n")
+      .map((frame) => {
+        const event = frame.match(/^event: ?(.*)$/m)?.[1] ?? "";
+        const fields = this.facts.sharedEvents?.[event];
+        const data = frame.match(/^data: ?(.*)$/m)?.[1];
+        if (!fields || !data) return frame;
+        const told = JSON.parse(data) as Record<string, unknown>;
+        for (const f of fields)
+          if (markersIn(told[f]).every((m) => this.named.has(m))) delete told[f];
+        return `event: ${event}\ndata: ${JSON.stringify(told)}`;
+      })
+      .join("\n\n");
   }
 
   /** Why `caller` may not see `cell`; `undefined` when he may. */

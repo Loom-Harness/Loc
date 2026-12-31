@@ -33,10 +33,12 @@ import type {
   TestStmtIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { errorTags } from "../../../ir/util/entry-result.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
-import { mapExprChildren } from "../../../ir/util/walk.js";
+import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
 import { escapeTsIdent, lowerFirst } from "../../../util/naming.js";
+import { PRINCIPAL_ROLE } from "../../../util/principal.js";
 import { repoVerbMethod, repoVerbOpAt } from "../../../util/repository-contract.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { ref } from "../../_imports/symbol.js";
@@ -149,6 +151,10 @@ interface Acting {
   readonly work: string;
   readonly actOn: string;
   readonly free: () => string;
+  /** A `role` in an `as { … }` clause seats a member (`contextTestsSeatMember`). */
+  readonly seats: boolean;
+  /** The names the body binds. */
+  readonly bound: ReadonlySet<string>;
 }
 
 const gateFn = (agg: AggregateIR, name: string): string =>
@@ -173,7 +179,16 @@ function createAct(
 function operationAct(
   e: ExprIR,
   { ctx, work }: Acting,
-): { agg: AggregateIR; act: string; row: string; answers: TypeIR | undefined } | undefined {
+):
+  | {
+      agg: AggregateIR;
+      act: string;
+      row: string;
+      /** The name the row is held by, where the receiver is one. */
+      held: string | undefined;
+      answers: TypeIR | undefined;
+    }
+  | undefined {
   if (e.kind !== "method-call" || e.receiverType.kind !== "entity" || e.isCollectionOp) {
     return undefined;
   }
@@ -191,12 +206,41 @@ function operationAct(
     agg,
     act: `await ${gateFn(agg, own.run)}(${[work, row, ...passed].join(", ")})`,
     row,
+    held: e.receiver.kind === "ref" ? e.receiver.name : undefined,
     answers: op.returnType,
   };
 }
 
-/** `e` with every act in it done ahead of it, in order: each is awaited on a line of its
- *  own (`before`) and stands in `e` as the local that holds what it answered. */
+type OperationAct = NonNullable<ReturnType<typeof operationAct>>;
+
+/** The call of an operation as a route makes it: the row a `let` holds is read again, the
+ *  operation runs, and its row is stored, which delivers its events.  The read comes
+ *  first because a save of the same row through another binding, or by a reaction, moved
+ *  its version.  `answer` binds what the operation answers.  One that answers one of its
+ *  `errors` left the row as it was, and a store takes no such row. */
+function storedOperation(call: OperationAct, acting: Acting, answer?: string): string[] {
+  const repo = repoHandle(call.agg.name);
+  const reload = acting.bound.has(call.held ?? "")
+    ? [`${call.row} = (await ${repo}.findById(${call.row}.id))!;`]
+    : [];
+  if (!call.answers) return [...reload, `await ${repo}.save(${call.act});`];
+  const errors = errorTags(call.answers);
+  if (answer === undefined && errors.length === 0) {
+    return [...reload, `await ${repo}.save((${call.act}).row);`];
+  }
+  const row = acting.free();
+  const result = answer ?? acting.free();
+  const stands = errors.map((e) => `${result}.type !== ${JSON.stringify(e)}`).join(" && ");
+  return [
+    ...reload,
+    `const { row: ${row}, result: ${result} } = ${call.act};`,
+    `${stands === "" ? "" : `if (${stands}) `}await ${repo}.save(${row});`,
+  ];
+}
+
+/** `e` with every act in it done and stored ahead of it, in order: each is awaited on
+ *  lines of its own (`before`) and stands in `e` as the local that holds what it
+ *  answered. */
 function actsAhead(e: ExprIR, acting: Acting): { before: string[]; expr: ExprIR } {
   const before: string[] = [];
   const visit = (x: ExprIR): ExprIR => {
@@ -205,11 +249,11 @@ function actsAhead(e: ExprIR, acting: Acting): { before: string[]; expr: ExprIR 
     const call = create ? undefined : operationAct(inner, acting);
     if (!create && !call) return inner;
     const name = acting.free();
-    before.push(
-      call?.answers
-        ? `const { result: ${name} } = ${call.act};`
-        : `const ${name} = ${(create ?? call)!.act};`,
-    );
+    if (create) {
+      before.push(`const ${name} = await ${repoHandle(create.agg.name)}.insert(${create.act});`);
+    } else if (call) {
+      before.push(...storedOperation(call, acting, call.answers ? name : undefined));
+    }
     const type: TypeIR | undefined = create
       ? { kind: "entity", name: create.agg.name, declKind: "aggregate" }
       : call?.answers;
@@ -224,21 +268,28 @@ const repoHandle = (aggName: string): string => `repos.${lowerFirst(aggName)}`;
 const letNames = (t: TestIR): Set<string> =>
   new Set(t.statements.flatMap((s) => (s.kind === "let" ? [s.name] : [])));
 
-/** Names of let-bound aggregates that a later operation mutates — those
- *  bindings are reassigned (reloaded fresh before the op), so they must be
- *  `let`, not `const`. */
+/** The names an operation is called on, each read again ahead of the call
+ *  (`storedOperation`), so its binding is a `let`.  A call that is expected to be refused
+ *  is made on the row as the test holds it. */
 function reassignedBindings(t: TestIR): Set<string> {
   const names = new Set<string>();
   for (const s of t.statements) {
-    if (
-      s.kind === "expression" &&
-      s.expr.kind === "method-call" &&
-      s.expr.receiverType.kind === "entity" &&
-      !s.expr.isCollectionOp &&
-      s.expr.receiver.kind === "ref"
-    ) {
-      names.add(s.expr.receiver.name);
-    }
+    const roots: ExprIR[] =
+      s.kind === "expect-throws" && s.expr.kind === "method-call"
+        ? [s.expr.receiver, ...s.expr.args]
+        : s.kind === "let" || s.kind === "expression" || s.kind === "expect"
+          ? [s.expr]
+          : [];
+    for (const root of roots)
+      walkExprDeep(root, (e) => {
+        if (
+          e.kind === "method-call" &&
+          e.receiverType.kind === "entity" &&
+          !e.isCollectionOp &&
+          e.receiver.kind === "ref"
+        )
+          names.add(e.receiver.name);
+      });
   }
   return names;
 }
@@ -255,15 +306,11 @@ function renderStmt(
   const { ctx } = acting;
   switch (s.kind) {
     case "let": {
+      const name = escapeTsIdent(s.name);
+      const decl = `${reassigned.has(s.name) ? "let" : "const"} ${name}`;
       const create = createAct(s.expr, acting);
       if (create) {
-        // A binding a later op mutates must be `let` — the op reloads it fresh
-        // from the repo (so its optimistic-concurrency version matches the DB
-        // row) before mutating + re-saving.
-        const decl = reassigned.has(s.name) ? "let" : "const";
-        return [
-          `${decl} ${escapeTsIdent(s.name)} = await ${repoHandle(create.agg.name)}.insert(${create.act});`,
-        ];
+        return [`${decl} = await ${repoHandle(create.agg.name)}.insert(${create.act});`];
       }
       const find = findCallOf(s.expr, ctx);
       if (find) {
@@ -277,35 +324,16 @@ function renderStmt(
             ).join(", ");
         const read = `await ${repoHandle(find.aggName)}.${find.method}(${args})`;
         const call = find.paged ? `(${read}).items` : read;
-        return [`const ${escapeTsIdent(s.name)} = ${find.nullable ? `(${call})!` : call};`];
+        return [`${decl} = ${find.nullable ? `(${call})!` : call};`];
       }
       const call = operationAct(s.expr, acting);
-      if (call?.answers) {
-        return [`const { result: ${escapeTsIdent(s.name)} } = ${call.act};`];
-      }
+      if (call?.answers) return storedOperation(call, acting, name);
       const { before, expr } = actsAhead(s.expr, acting);
-      return [
-        ...before,
-        `const ${escapeTsIdent(s.name)} = ${renderModuleExpr(expr, testBodyCtx(ctx))};`,
-      ];
+      return [...before, `${decl} = ${renderModuleExpr(expr, testBodyCtx(ctx))};`];
     }
     case "expression": {
-      // A mutating operation on a let-bound aggregate instance → RELOAD fresh,
-      // mutate, then persist (the route handler's load → mutate → save).  The
-      // reload matters: an earlier save of the same row moved its
-      // optimistic-concurrency version, so acting on the held object would
-      // raise a ConcurrencyError.
-      const call =
-        s.expr.kind === "method-call" && s.expr.receiver.kind === "ref"
-          ? operationAct(s.expr, acting)
-          : undefined;
-      if (call) {
-        const repo = repoHandle(call.agg.name);
-        return [
-          `${call.row} = (await ${repo}.findById(${call.row}.id))!;`,
-          `await ${repo}.save(${call.answers ? `(${call.act}).row` : call.act});`,
-        ];
-      }
+      const call = operationAct(s.expr, acting);
+      if (call) return storedOperation(call, acting);
       const { before, expr } = actsAhead(s.expr, acting);
       return [...before, `${renderModuleExpr(expr, testBodyCtx(ctx))};`];
     }
@@ -321,13 +349,27 @@ function renderStmt(
       // A body `as { … }` line: the rest runs for that user.
       if (!user) return [];
       return [
-        `${acting.actOn}(${T.actingAs}(${acting.work}, ${renderPrincipalClaims(s.principal, user, ctx)}));`,
+        seatedLine(s.principal, user, acting) ??
+          `${acting.actOn}(${acting.seats ? `await ${T.actingAsMember}` : T.actingAs}(${acting.work}, ${renderPrincipalClaims(s.principal, user, ctx)}));`,
       ];
     default:
       // let / expression / expect(-throws) are the surviving integration shapes;
       // anything else is an IR-validator gap.
       throw new Error(`unsupported integration-test statement '${s.kind}'`);
   }
+}
+
+/** The line from which the test goes on as `p`, an active member of their tenant, where
+ *  the clause names a `role`. */
+function seatedLine(
+  p: TestPrincipalIR | undefined,
+  user: TestPrincipalShape,
+  { ctx, work, actOn, seats }: Acting,
+): string | undefined {
+  const role = p?.claims.find((c) => c.name === PRINCIPAL_ROLE)?.value;
+  return seats && role !== undefined
+    ? `${actOn}(await ${T.seated}(${work}, ${renderPrincipalClaims(p, user, ctx)}, ${JSON.stringify(role)}));`
+    : undefined;
 }
 
 /** The body of the call a rejection expects to be refused: its acts, then what is left. */
@@ -356,7 +398,7 @@ function renderTest(
   t: TestIR,
   ctx: BoundedContextIR,
   user: TestPrincipalShape | undefined,
-  names: Pick<Acting, "work" | "actOn">,
+  names: Pick<Acting, "work" | "actOn" | "seats">,
 ): string[] {
   const reassigned = reassignedBindings(t);
   const bound = letNames(t);
@@ -367,8 +409,12 @@ function renderTest(
     while (bound.has(name));
     return name;
   };
-  const acting: Acting = { ctx, ...names, free };
-  const body = t.statements.flatMap((s) => renderStmt(s, acting, reassigned, user));
+  const acting: Acting = { ctx, ...names, free, bound };
+  const seat = user && seatedLine(t.principal, user, acting);
+  const body = [
+    ...(seat ? [seat] : []),
+    ...t.statements.flatMap((s) => renderStmt(s, acting, reassigned, user)),
+  ];
   // Each test runs inside `isolated` (the file's rollback-per-test
   // transaction, `integrationIsolation`).
   if (!user) {
@@ -465,6 +511,8 @@ export function renderContextIntegrationTest(
     /** The project has `platform/caller-lookups.ts`: a reaction the test starts may run a
      *  block for another caller, and there is no app here to bind it. */
     callerLookups?: boolean;
+    /** A test of the context seats its user as a member. */
+    seatsMembers?: boolean;
     /** Module `migrate` is imported from: the project's own runner, when it
      *  ships one. */
     migrator?: string;
@@ -482,7 +530,11 @@ export function renderContextIntegrationTest(
 
   const unbound = (name: string): string =>
     ctx.tests.some((t) => letNames(t).has(name)) ? unbound(`${name}_`) : name;
-  const names = { work: unbound("work"), actOn: unbound("actOn") };
+  const names = {
+    work: unbound("work"),
+    actOn: unbound("actOn"),
+    seats: opts.seatsMembers === true,
+  };
   const { work, actOn } = names;
   const body: string[] = [`describe(${JSON.stringify(`${ctx.name} (integration)`)}, () => {`];
   const uses = collectTestHelperUses(() => {

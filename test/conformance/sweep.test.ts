@@ -377,6 +377,84 @@ describe("the attack sweep", () => {
     });
   }
 
+  describe("the reference a caller gives an event", () => {
+    const EVENTS = MODEL.replace(
+      "context Work has handlers {",
+      `context Work has handlers {
+      event Announced { to: Org id  note: string }
+      event Told is tenantOwned { to: Org id }`,
+    );
+
+    /** The app with `POST /announce`, after which every stream holds one frame that carries
+     *  the id sent as `to`, or an employee's id that nobody sent. */
+    function announcing(frame: (sent: string) => object, event: string, unsent = false): SweepHost {
+      const app = fakeApp();
+      const to = { type: "string", format: "uuid" };
+      const schema = { type: "object", properties: { to }, required: ["to"] };
+      const frames: string[] = [];
+      const bodies: string[] = [];
+      const employees = new Set<string>();
+      const tell = (id: string) => `event: ${event}\ndata: ${JSON.stringify(frame(id))}\n\n`;
+      return {
+        ...app,
+        openapi: {
+          paths: {
+            ...app.openapi.paths,
+            "/announce": {
+              post: { requestBody: { content: { "application/json": { schema } } } },
+            },
+          },
+        } as unknown as OpenApiDoc,
+        async send(caller, req) {
+          bodies.push(JSON.stringify(req.body ?? ""));
+          if (req.path !== "/announce") {
+            const a = await app.send(caller, req);
+            if (a.status === 201) employees.add(JSON.parse(a.body).id);
+            return a;
+          }
+          if (!caller.claims) return { status: 401, headers: {}, body: "" };
+          if (!unsent) frames.push(tell((req.body as { to: string }).to));
+          return { status: 204, headers: {}, body: "" };
+        },
+        async listen(caller, req) {
+          const own = await app.listen(caller, req);
+          return {
+            ...own,
+            text: () => {
+              const secret = [...employees].filter((id) => !bodies.some((b) => b.includes(id)));
+              return [own.text(), ...frames, ...(unsent ? secret.map(tell) : [])].join("");
+            },
+          };
+        },
+      };
+    }
+    const found = async (host: SweepHost) =>
+      (await runSweep(await facts(EVENTS), host)).findings.map(findingKey);
+    const LEAK = "tenancy stream Emp GET /events";
+
+    it("is no leak in a shared event, whatever row the id is of", async () => {
+      expect(await found(announcing((to) => ({ to }), "Announced"))).toEqual([]);
+    });
+
+    it.each([
+      ["in another field of it", (note: string) => ({ note }), "Announced", false],
+      ["in an event of a tenant", (to: string) => ({ to }), "Told", false],
+      ["when nobody sent it", (to: string) => ({ to }), "Announced", true],
+    ])("is a leak %s", async (_, frame, event, unsent) => {
+      expect(await found(announcing(frame, event, unsent))).toContain(LEAK);
+    });
+
+    it("is a leak when a tenant's event has the same name in another context", async () => {
+      const twice = EVENTS.replace(
+        "\n  }\n  api",
+        "\n    context Else { event Announced is tenantOwned { to: Work.Org id } }\n  }\n  api",
+      );
+      expect(twice).not.toBe(EVENTS);
+      const app = announcing((to) => ({ to }), "Announced");
+      expect((await runSweep(await facts(twice), app)).findings.map(findingKey)).toContain(LEAK);
+    });
+  });
+
   /** The app with a route for anyone signed in and an open one whose pattern
    *  also fits its path, listed in either order. */
   function pairApp(openFirst: boolean, closedAnswers: string | undefined): SweepHost {

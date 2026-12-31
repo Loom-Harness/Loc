@@ -40,8 +40,16 @@ import {
 import { maskedMembersRead } from "../../enrich/mask-members.js";
 import { isTenantScopedStream, streamTenancyFor } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
+import { aggregateAt } from "../../plan/declaration-home.js";
 import { contextsOf, maskedStores } from "../../plan/mask-stores.js";
-import { admittedReferences, foreignReferences, referencePath } from "../../plan/ref-scope.js";
+import {
+  admittedReferences,
+  foreignReferences,
+  referencePath,
+  scopedReferences,
+  streamHolders,
+  unprobedInStream,
+} from "../../plan/ref-scope.js";
 import { savePreconditionsOf } from "../../plan/save-preconditions.js";
 import {
   type AggregateIR,
@@ -234,7 +242,8 @@ const storageTypeUses =
  *  `tenantOwned` target of the context, or, on a live backend, to a target of
  *  another context the deployable reaches (`foreignReferences`) — on a
  *  relational save (`nonRelational` false) or an event-sourced / document /
- *  embedded one (true). */
+ *  embedded one (true).  An event-sourced aggregate persists its events: a live
+ *  backend checks what they name (`stateReferences`), a frozen one nothing. */
 function tenantOwnedReferenceUses(
   ctx: BoundedContextIR,
   nonRelational: boolean,
@@ -242,13 +251,38 @@ function tenantOwnedReferenceUses(
   d?: DeployableIR,
 ): ConstructUse[] {
   const contexts = sys?.subdomains.flatMap((sd) => sd.contexts) ?? [];
+  const live = sys && d && factsFor(d.platform)?.frozen === false ? { sys, dep: d } : undefined;
+  const unprobed = <R extends { target: string; targetContext?: string }>(
+    refs: R[],
+    agg: AggregateIR,
+  ): R[] => (live ? unprobedInStream(refs, agg, ctx, contexts, live) : refs);
   const foreign = (agg: AggregateIR) =>
-    sys && d && factsFor(d.platform)?.frozen === false
-      ? foreignReferences(agg, ctx, contexts, { sys, dep: d }).filter(
-          (r) => r.reach === "checked" || r.reach === "port",
+    live
+      ? unprobed(
+          foreignReferences(agg, ctx, contexts, live).filter(
+            (r) => r.reach === "checked" || r.reach === "port",
+          ),
+          agg,
         )
       : [];
-  const probed = (agg: AggregateIR) => [...admittedReferences(agg, ctx), ...foreign(agg)];
+  const stored = (agg: AggregateIR) =>
+    live || !nonRelational
+      ? []
+      : streamHolders(agg, ctx).flatMap((e) =>
+          scopedReferences({ ...e, parts: [], contains: [], capabilities: [] }, ctx, (r) =>
+            aggregateAt(r, ctx, contexts),
+          )
+            .filter((r) => r.scope !== "global")
+            .map((r) => ({
+              ...r,
+              path: [{ name: e.name, collection: false, optional: false }, ...r.path],
+            })),
+        );
+  const probed = (agg: AggregateIR) => [
+    ...unprobed(admittedReferences(agg, ctx), agg),
+    ...foreign(agg),
+    ...stored(agg),
+  ];
   return ctx.aggregates
     .filter((agg) => !agg.isAbstract && probed(agg).length > 0)
     .filter(

@@ -98,6 +98,7 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
             RUNTIME_ENV.maxBodyBytes,
             RUNTIME_ENV.maxUploadBytes,
             RUNTIME_ENV.outboxMaxAttempts,
+            RUNTIME_ENV.deadLetterRetentionDays,
           ],
         ),
       listen: "dual-stack",
