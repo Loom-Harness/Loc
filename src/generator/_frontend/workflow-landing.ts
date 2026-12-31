@@ -55,17 +55,17 @@ export const atRecord = (route: string, id: string): string => route.replace(/:\
  *  route exists.  And a page named as a generated one under the generated route, which
  *  is how what links to it by its aggregate finds it. */
 export function pageRoutesOf(ui: UiIR, names: PageNameCtx): Map<string, string> {
-  const out = new Map<string, string>();
+  const routes = new Map<string, string>();
   for (const page of ui.pages) {
     if (!page.route) continue;
-    out.set(page.name, page.route);
-    out.set(page.route, page.route);
+    routes.set(page.name, page.route);
+    routes.set(page.route, page.route);
   }
   for (const page of ui.pages) {
     const generated = conventionalRoute(classifyPage(page, names));
-    if (generated && page.route) out.set(generated, page.route);
+    if (generated && page.route) routes.set(generated, page.route);
   }
-  return out;
+  return routes;
 }
 
 /** The route of the page that shows a started instance of `wf`, with its `:id`
