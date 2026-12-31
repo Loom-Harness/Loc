@@ -1,4 +1,6 @@
 bare
+creates — only a route at an aggregate's create has one
+destroys — only a route at an aggregate's destroy has one
 paged
 responseType
 sent

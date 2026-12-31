@@ -956,6 +956,8 @@ Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName:
 
 A join target that is absent (gone, or filtered out, including by the caller's read scope) leaves the row in the result and answers `null` for every field read from it, on every backend and for every field type ([RS-34](../conformance-semantics.md)).
 
+A `select` may call a domain service that only calculates. One that reads a repository is refused (`loom.projection-select-reads`): `join` the aggregate it reads instead.
+
 A `select` that may be absent cannot fill a required field: declare the field `T?` or give the value a fallback, `nick = e.nick ?? ""` (`loom.projection-select-optional`). A grouping key takes no fallback, so its field is declared `T?`. A `min` / `max` of a column that is not a number has no value over no rows, or over a group whose every value is absent, and no zero to answer instead: its field is declared `T?` in both cases. A field read through a `join` is published nullable either way.
 
 A `select` that names nothing resolvable is `loom.projection-select-unresolved`; a `where` outside the queryable subset is `loom.projection-where-not-queryable`.
@@ -1081,7 +1083,7 @@ from(order in D.Catalog.Order, where: not order.is_deleted, group_by: order.stat
 
 The shape discipline (each its own diagnostic):
 
-- **Aggregate `from` source required** — workflow/projection sources and folded projections cannot be grouped (`loom.projection-groupby-source-invalid`).
+- **Aggregate `from` source required** — a grouping with no source, or over a workflow or projection, is `loom.projection-groupby-source-invalid`; on a folded projection it is `loom.projection-query-and-fold-invalid`.
 - **At least one aggregate `select`** — a `group by` with only per-row selects is just DISTINCT (`loom.projection-groupby-no-aggregate`).
 - **Per-row selects must be grouping columns** (`loom.projection-groupby-select-not-grouped`).
 - **Grouping keys are source columns** — optionally bucketed by the one supported transform, `startOfDay()` on a `datetime` (`GroupKeyTransform` in `src/ir/util/projection-aggregate.ts`); any other computed key (arithmetic, another intrinsic) is `loom.projection-groupby-key-not-columnar`, and a key `select` must repeat the grouping expression exactly (`select day = o.placedAt` against `group by o.placedAt.startOfDay()` is per-row, not per-group).

@@ -43,7 +43,7 @@ describe("this-relative op-form seeding", () => {
     // …seeds defaultValues from it, and the call site passes the instance.
     expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*memo:\s*record\.customerId/);
     expect(tsx!).toMatch(
-      /<ConfirmOrderDialog mutation=\{ confirm \} id=\{ order\.id \} record=\{ order \} \/>/,
+      /<ConfirmOrderDialog mutation=\{ confirmWrite \} id=\{ order\.id \} record=\{ order \} \/>/,
     );
     // Response type imported.
     expect(tsx!).toMatch(
@@ -95,7 +95,7 @@ describe("this-relative op-form seeding", () => {
     // The call site passes the RENDERED lambda binding (non-null-asserted), not the
     // raw source name `o` (undefined in the emitted scope).
     expect(tsx!).toMatch(
-      /<ConfirmOrderDialog mutation=\{ confirm \} id=\{ order\.data\?\.id \?\? "" \} record=\{ order\.data! \} \/>/,
+      /<ConfirmOrderDialog mutation=\{ confirmWrite \} id=\{ order\.data\?\.id \?\? "" \} record=\{ order\.data! \} \/>/,
     );
     // The Response type the record prop is typed as is imported (the shell
     // imports it for component params only, not data-lambda bindings).

@@ -13,6 +13,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.route-tenant-param-reserved": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.route-send-record":
     "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
+  "loom.route-handler-mismatch":
+    "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
   "loom.route-send-placeholder":
     "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
   "loom.route-send-binding":

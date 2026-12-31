@@ -7,13 +7,19 @@
 
 import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../../language/builtin-libraries.js";
+import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Aggregate,
+  type BoundedContext,
   isAggregate,
   isBoundedContext,
+  isCommandHandler,
   isCreate,
+  isIdType,
   isModel,
   isOperation,
+  isPayloadDecl,
+  isRoute,
   type Model,
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
@@ -76,8 +82,60 @@ function isFree(name: string, opName: string, agg: Aggregate): boolean {
   return true;
 }
 
+/** Whether `ctx` says `has handlers`. */
+export function writesHandlers(ctx: BoundedContext): boolean {
+  return headerCalls(ctx.header).some((c) => c.name === "handlers");
+}
+
+/** The aggregate whose id the record `name` of `ctx` carries as `id`, when the author
+ *  wrote the record. */
+export function recordSubject(ctx: BoundedContext, name: string): string | undefined {
+  const record = ctx.members.find(
+    (m) => isPayloadDecl(m) && m.name === name && originOf(m) === undefined,
+  );
+  const base =
+    record && isPayloadDecl(record) && record.fields.find((f) => f.name === "id")?.type.base;
+  return base && isIdType(base) ? base.target.$refText.split(".").pop() : undefined;
+}
+
+/** The names the source of `agg`'s context gives a handler of the operation, where the
+ *  context does not say `has handlers`: an unfolded handler keeps the name it was
+ *  written under, though the short name now has a declaration of the author's.  Only a
+ *  handler whose record carries an id of `agg` acts on one.  Of two, one that a route of
+ *  the author's sends has its place already. */
+export function writtenNames(opName: string, agg: Aggregate): readonly string[] {
+  const ctx = agg.$container;
+  if (!isMultiWord(opName) || !isBoundedContext(ctx) || writesHandlers(ctx)) return [];
+  const short = upperFirst(opName);
+  const names = [`${short}${upperFirst(agg.name)}`, short].filter(
+    (name) =>
+      ctx.members.some((m) => isCommandHandler(m) && m.name === name) &&
+      recordSubject(ctx, name) === agg.name,
+  );
+  if (names.length < 2) return names;
+  const unsent = names.filter((name) => !sentByAuthor(ctx, name));
+  return unsent.length > 0 ? unsent : names;
+}
+
+/** Whether a route the author wrote sends `ctx`'s record `name`. */
+function sentByAuthor(ctx: BoundedContext, name: string): boolean {
+  const root = modelOf(ctx);
+  if (!root) return false;
+  return (projectRoots.get(root) ?? [root]).some((model) =>
+    AstUtils.streamAllContents(model).some(
+      (n) =>
+        isRoute(n) &&
+        originOf(n) === undefined &&
+        n.sends?.record === name &&
+        n.sends.context.$refText === ctx.name,
+    ),
+  );
+}
+
 export function operationBaseName(opName: string, agg: Aggregate): string {
   const short = upperFirst(opName);
+  const written = writtenNames(opName, agg)[0];
+  if (written) return written;
   if (
     isMultiWord(opName) &&
     !(BUILTIN_NAMES_KEEP_AGGREGATE && BUILTIN_MULTI_WORD_OPERATIONS.has(opName)) &&

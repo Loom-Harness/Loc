@@ -16,10 +16,10 @@
 // is no sentinel layer and no later expansion pass.
 
 import { type AstNode, AstUtils } from "langium";
-import { headerCalls } from "../../../language/decl-header.js";
 import type {
   Aggregate,
   BoundedContext,
+  CommandHandler,
   Containment,
   DerivedProp,
   EntityPart,
@@ -80,6 +80,7 @@ import {
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
 import {
+  hasScaffoldHandler,
   historyHandlerName,
   instanceGetHandlerName,
   instanceListHandlerName,
@@ -87,6 +88,7 @@ import {
 } from "./_handlers-shared.js";
 import { crumb, type SiteLinks } from "./_links.js";
 import { operationBaseName } from "./_operation-names.js";
+import { answersError, type OwnCommands, type RoutedCommand } from "./_routed-commands.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
 // are emitted as `label(…)` / `plural(…)` calls, never as English literals, so
@@ -120,6 +122,8 @@ export function scaffoldNewForm(
     /** The api the page writes through: the form names its create operation
      *  (`CreateForm { SalesApi.createOrder }`). */
     api: string;
+    /** The author's command at the create's route, which the form names instead. */
+    command?: RoutedCommand;
     /** The aggregate is the tenant registry: creating one founds a separate
      *  organization the caller can open only as a member, so the page says so
      *  and returns to the list rather than opening a record the caller may not
@@ -159,20 +163,42 @@ export function scaffoldNewForm(
       : []),
     {
       value: callExpr("Card", [
-        {
-          value: callExpr("CreateForm", [
-            { value: memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))) },
-            { name: "testid", value: stringLit(`${slug}-new`) },
-            ...(opts.registry
-              ? [
+        // Only an `OperationForm` says what each answer of `T or E` shows.
+        ...(opts.command && answersError(opts.command)
+          ? [
+              {
+                value: writeModal(
                   {
-                    name: "then",
-                    value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
+                    ...commandOffer(opts.command, slug),
+                    creates: true,
+                    after: callExpr("navigate", [
+                      { value: links.to([plural(aggName), "List"]).value },
+                    ]),
                   },
-                ]
-              : []),
-          ]),
-        },
+                  "primary",
+                ),
+              },
+            ]
+          : [
+              {
+                value: callExpr("CreateForm", [
+                  {
+                    value: opts.command
+                      ? memberAccess(nameRefExpr(opts.command.api.name), commandCall(opts.command))
+                      : memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))),
+                  },
+                  { name: "testid", value: stringLit(`${slug}-new`) },
+                  ...(opts.registry
+                    ? [
+                        {
+                          name: "then",
+                          value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
+                        },
+                      ]
+                    : []),
+                ]),
+              },
+            ]),
       ]),
     },
     { name: "testid", value: stringLit(`${slug}-new-page`) },
@@ -222,11 +248,34 @@ function formOperations(agg: Aggregate, replaced: ReadonlySet<AstNode>): Operati
   );
 }
 
+/** One write the Detail page offers a form for. */
+interface OfferedWrite {
+  /** The api that routes it. */
+  readonly api: string;
+  /** The page's name for it, and its form's test id. */
+  readonly call: string;
+  readonly testid: string;
+  /** Its button's and dialog's text. */
+  readonly label: () => Expression;
+  /** The words its result toasts open with ("Ship succeeded"). */
+  readonly human: string;
+  readonly returnType?: TypeRef;
+  /** The context the names of `returnType` are read in. */
+  readonly home: Aggregate | CommandHandler;
+  /** The api answers whether the record's state allows it. */
+  readonly probed?: boolean;
+  /** It creates a record instead of changing the page's. */
+  readonly creates?: boolean;
+  /** What the page does after it. */
+  readonly after?: Expression;
+}
+
 /** `scaffoldOperations` — scaffolds the Detail page's operation surface:
- *  `Group(Modal × N)`, one Modal per public operation, each holding an
- *  `OperationForm { <Api>.<operation>(id: id) }` and triggered by a button (the
- *  first operation's button is primary, the rest secondary).  No public
- *  operations ⇒ an empty `Group()`.
+ *  `Group(Modal × N)`, one Modal per public operation and per routed command of
+ *  the author's own on this record, each holding an
+ *  `OperationForm { <Api>.<write>(id: id) }` and triggered by a button (the
+ *  first button is primary, the rest secondary).  Nothing to offer ⇒ an empty
+ *  `Group()`.
  *  public = the aggregate's served operations (`isServedOperation`) that the api routes.
  *
  *  ONE operation shape breaks out of the modal: a soft delete.  Once it
@@ -241,50 +290,14 @@ export function scaffoldOperations(
   /** The loaded record's binding in the Detail QueryView's `data` lambda. */
   record: string,
   /** The api the page writes through (`pages(of: [SalesApi])`): each form names
-   *  the api's operation on the page's record (`OperationForm { SalesApi.shipOrder(id: id) }`). */
+   *  the api's write on the page's record (`OperationForm { SalesApi.shipOrder(id: id) }`). */
   api: string,
   /** Writes the api routes to a record of the author's: they get no form. */
   replaced: ReadonlySet<AstNode> = new Set(),
+  /** The author's own commands the api routes to this record. */
+  commands: readonly RoutedCommand[] = [],
 ): Expression {
   const slug = routeSegmentFor(agg.name);
-  const publicOps = formOperations(agg, replaced);
-  if (publicOps.length === 0) return callExpr("Group", []);
-  const opForm = (op: Operation): Expression =>
-    callExpr("OperationForm", [
-      {
-        value: memberAccess(nameRefExpr(api), apiCallName(agg, op), {
-          call: true,
-          namedArgs: [{ name: "id", value: nameRefExpr("id") }],
-        }),
-      },
-      ...resultArms(op),
-      { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
-    ]);
-  // A write that answers `T or E` matches its result: the success arm toasts
-  // what the form's own default says, each error arm names its failure.
-  const resultArms = (op: Operation): { name: string; value: Expression }[] => {
-    const ret = op.returnType;
-    if (!ret || ret.alternatives.length === 0) return [];
-    const human = humanize(op.name);
-    const arm = (variant: TypeRef | TypeAtom, text: string) => ({
-      variant: withRecordTarget(cloneTypeHead(variant), agg),
-      value: callExpr("toast", [{ value: stringLit(text) }]),
-    });
-    return [
-      {
-        name: "onResult",
-        value: lambda(
-          "result",
-          variantMatch(nameRefExpr("result"), [
-            arm(ret, `${human} succeeded`),
-            ...ret.alternatives.map((alt) =>
-              arm(alt, `${human} failed: ${humanize(variantName(alt))}`),
-            ),
-          ]),
-        ),
-      },
-    ];
-  };
   // The leave-the-page shape: `Action` reads the id off the in-scope record.
   const removalAction = (op: Operation): Expression =>
     callExpr("Action", [
@@ -295,40 +308,108 @@ export function scaffoldOperations(
       },
       { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
     ]);
+  const offers: readonly (Operation | OfferedWrite)[] = [
+    ...formOperations(agg, replaced).map((op) =>
+      removesRecordFromReads(op)
+        ? op
+        : {
+            api,
+            call: apiCallName(agg, op),
+            testid: `${slug}-op-${op.name}`,
+            label: () => labelOf(agg.name, op.name),
+            human: humanize(op.name),
+            returnType: op.returnType,
+            home: agg,
+            // A `when`-gated write is offered while the api's probe allows it.
+            probed: hasWrittenPermissionQuery(op),
+          },
+    ),
+    ...commands.map((c) => commandOffer(c, slug)),
+  ];
   return callExpr(
     "Group",
-    publicOps.map((op, i) => ({
-      value: removesRecordFromReads(op)
-        ? removalAction(op)
-        : callExpr("Modal", [
-            {
-              value: opForm(op),
-            },
-            { name: "title", value: labelOf(agg.name, op.name) },
-            {
-              name: "trigger",
-              value: callExpr("Button", [
-                { value: labelOf(agg.name, op.name) },
-                { name: "emphasis", value: stringLit(i === 0 ? "primary" : "secondary") },
-                { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
-                // A `when`-gated write is offered while the api's probe allows it.
-                ...(hasWrittenPermissionQuery(op)
-                  ? [
-                      {
-                        name: "disabled",
-                        value: not(
-                          canExpr(api, apiCallName(agg, op), [
-                            { name: "id", value: nameRefExpr("id") },
-                          ]),
-                        ),
-                      },
-                    ]
-                  : []),
-              ]),
-            },
-          ]),
+    offers.map((o, i) => ({
+      value: "$type" in o ? removalAction(o) : writeModal(o, i === 0 ? "primary" : "secondary"),
     })),
   );
+}
+
+/** The page's name for a routed command: its handler's. */
+const commandCall = ({ handler }: Pick<RoutedCommand, "handler">): string =>
+  camelId(opHandler(handler.name));
+
+/** A command is labelled by its own name (`Add Order Line`), as its form is. */
+function commandOffer({ api, record, handler }: RoutedCommand, slug: string): OfferedWrite {
+  const call = commandCall({ handler });
+  return {
+    api: api.name,
+    call,
+    testid: `${slug}-op-${call}`,
+    label: () => stringLit(humanize(record.name)),
+    human: humanize(record.name),
+    returnType: handler.returnType,
+    home: handler,
+  };
+}
+
+/** The dialog of a write, behind its button. */
+function writeModal(w: OfferedWrite, emphasis: string): Expression {
+  const onRecord = () => ({ name: "id", value: nameRefExpr("id") });
+  const write = memberAccess(
+    nameRefExpr(w.api),
+    w.call,
+    w.creates ? {} : { call: true, namedArgs: [onRecord()] },
+  );
+  return callExpr("Modal", [
+    {
+      value: callExpr("OperationForm", [
+        { value: write },
+        ...resultArms(w),
+        ...(w.after ? [{ name: "then", value: w.after }] : []),
+        { name: "testid", value: stringLit(w.testid) },
+      ]),
+    },
+    { name: "title", value: w.label() },
+    {
+      name: "trigger",
+      value: callExpr("Button", [
+        { value: w.label() },
+        { name: "emphasis", value: stringLit(emphasis) },
+        { name: "testid", value: stringLit(w.testid) },
+        ...(w.probed
+          ? [{ name: "disabled", value: not(canExpr(w.api, w.call, [onRecord()])) }]
+          : []),
+      ]),
+    },
+  ]);
+}
+
+/** A write that answers `T or E` matches its result: the success arm toasts
+ *  what the form's own default says, each error arm names its failure. */
+function resultArms({
+  returnType: ret,
+  human,
+  home,
+}: OfferedWrite): { name: string; value: Expression }[] {
+  if (!ret || ret.alternatives.length === 0) return [];
+  const arm = (variant: TypeRef | TypeAtom, text: string) => ({
+    variant: withRecordTarget(cloneTypeHead(variant), home),
+    value: callExpr("toast", [{ value: stringLit(text) }]),
+  });
+  return [
+    {
+      name: "onResult",
+      value: lambda(
+        "result",
+        variantMatch(nameRefExpr("result"), [
+          arm(ret, `${human} succeeded`),
+          ...ret.alternatives.map((alt) =>
+            arm(alt, `${human} failed: ${humanize(variantName(alt))}`),
+          ),
+        ]),
+      ),
+    },
+  ];
 }
 
 /** `scaffoldWorkflowForm` — scaffolds a workflow's command page body:
@@ -733,13 +814,14 @@ export function scaffoldDetails(
 }
 
 /** Whether the api routes a read of `agg`'s history: `has handlers` writes the
- *  `Get<Agg>History` handler for every aggregate that serves one. */
+ *  `Get<Agg>History` handler for every aggregate that serves one, and an unfolded
+ *  context has it in its source. */
 function routesHistory(agg: Aggregate): boolean {
   const ctx = agg.$container as BoundedContext | undefined;
   return (
     ctx !== undefined &&
     aggregateServesHistory(agg) &&
-    headerCalls(ctx.header).some((c) => c.name === "handlers")
+    hasScaffoldHandler(ctx, historyHandlerName(agg.name))
   );
 }
 
@@ -894,6 +976,8 @@ export function scaffoldDetailsParts(
     withWrites?: boolean;
     /** The writes whose route the api's author gave away (`replacedWrites`). */
     replaced?: ReadonlySet<AstNode>;
+    /** The author's own commands the api routes for the aggregate. */
+    commands?: OwnCommands;
     /** The api's history route answers a page (`historyPages`): the History
      *  section reads one page and steps through them. */
     pagedHistory?: boolean;
@@ -909,25 +993,42 @@ export function scaffoldDetailsParts(
   // once the record loads) so their instance-qualified op forms seed a
   // `this.<field>` param default from the in-scope loaded record (`data`).
   const replaced = opts.replaced ?? new Set<AstNode>();
-  const hasPublicOps = formOperations(agg, replaced).length > 0;
+  const commands = opts.commands?.onRecord ?? [];
+  const offersWrites = formOperations(agg, replaced).length + commands.length > 0;
   const dataExtras: Expression[] = [...related];
-  if (opts.withWrites && hasPublicOps)
-    dataExtras.push(scaffoldOperations(agg, cellVar, opts.api, replaced));
+  if (opts.withWrites && offersWrites)
+    dataExtras.push(scaffoldOperations(agg, cellVar, opts.api, replaced, commands));
   // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
   // aggregate already offers its delete as an operation above, and a second
   // button that destroys the row for good would sit beside it.
-  const destroys = hasCanonicalDestroy(agg) && ![...replaced].some(isDestroy);
+  const authored = opts.commands?.destroy;
+  const asOwn = opts.commands?.destroysAsOwn === true;
+  const destroys =
+    asOwn ||
+    (hasCanonicalDestroy(agg) && !opts.commands?.taken.destroy && ![...replaced].some(isDestroy));
   if (opts.withWrites && destroys && !softDeletes(agg))
     dataExtras.push(
       callExpr("DestroyForm", [
         {
-          value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name)), {
-            call: true,
-            namedArgs: [{ name: "id", value: nameRefExpr("id") }],
-          }),
+          value: memberAccess(
+            nameRefExpr(authored?.api.name ?? opts.api),
+            authored ? commandCall(authored) : camelId(opDestroy(agg.name)),
+            { call: true, namedArgs: [{ name: "id", value: nameRefExpr("id") }] },
+          ),
         },
         { name: "testid", value: stringLit(`${slug}-destroy`) },
       ]),
+    );
+  // The author's command in the destroy's place: the record may be gone after it.
+  if (opts.withWrites && authored && !asOwn)
+    dataExtras.push(
+      writeModal(
+        {
+          ...commandOffer(authored, slug),
+          after: callExpr("navigate", [{ value: links.to([plural(agg.name), "List"]).value }]),
+        },
+        "secondary",
+      ),
     );
   const dataBody =
     dataExtras.length === 0
@@ -997,17 +1098,9 @@ function buildDataCardParts(
     // wire, as `contains lines: QuoteLine[]` is, and shows as the same card.
     const part = entityPartTarget(f.type);
     if (part) {
-      if (!f.type.optional) {
-        collectionCards.push(
-          relatedCard(
-            agg.name,
-            { name: String(f.name), collection: !!f.type.array },
-            part,
-            cellVar,
-            slug,
-          ),
-        );
-      }
+      const { array, optional } = f.type;
+      const held = { name: String(f.name), collection: !!array, optional: !!optional };
+      collectionCards.push(relatedCard(agg.name, held, part, cellVar, slug));
       continue;
     }
     if (f.type.array) {
@@ -1082,9 +1175,8 @@ function buildDataCardParts(
   for (const c of agg.members.filter((m): m is Containment => m.$type === "Containment")) {
     const part = c.partType.ref;
     if (!part) continue;
-    related.push(
-      relatedCard(agg.name, { name: c.name, collection: !!c.collection }, part, cellVar, slug),
-    );
+    const held = { name: c.name, collection: !!c.collection, optional: !!c.optional };
+    related.push(relatedCard(agg.name, held, part, cellVar, slug));
   }
 
   return { card: callExpr("Card", [{ value: callExpr("Stack", rows) }]), related };
@@ -1095,16 +1187,13 @@ function buildDataCardParts(
  *  number, an enum, a reference, a value object, money, a date-time, a file —
  *  is a `Card` framing a `Table` with one row per item, each cell typed as a
  *  scalar field of that type is (a value object flattens into its leaf
- *  columns, as a part's does).  An optional array
- *  has no detail rendering: a join over an absent list has no safe reading on
- *  every frontend. */
+ *  columns, as a part's does).  An absent list reads "—". */
 function collectionDetail(
   aggName: string,
   f: Property,
   cellVar: string,
   slug: string,
 ): { row?: Expression; card?: Expression } | undefined {
-  if (f.type.optional) return undefined;
   const name = String(f.name);
   const items = (): Expression => memberAccess(nameRefExpr(cellVar), name);
   const element = { ...f.type, array: false } as TypeRef;
@@ -1116,11 +1205,7 @@ function collectionDetail(
     return {
       row: callExpr("KeyValueRow", [
         { value: labelOf(aggName, name) },
-        {
-          value: callExpr("Text", [
-            { value: memberAccess(items(), "join", { call: true, args: [stringLit(", ")] }) },
-          ]),
-        },
+        { value: joinedText(items, !!f.type.optional) },
         { name: "testid", value: stringLit(`${slug}-detail-${name}`) },
       ]),
     };
@@ -1128,21 +1213,7 @@ function collectionDetail(
   const columns: PartColumn[] = vo
     ? valueObjectColumns((row) => row(), humanize(name), vo)
     : [{ label: labelOf(aggName, name), cell: (row) => typedCell(row, kind!) }];
-  const table = callExpr("Table", [
-    ...columns.map((col) => ({
-      value: callExpr("Column", [
-        { value: col.label },
-        {
-          value: lambda(
-            "row",
-            col.cell(() => nameRefExpr("row")),
-          ),
-        },
-      ]),
-    })),
-    { name: "rows", value: items() },
-    { name: "striped", value: boolLit(true) },
-  ]);
+  const table = present(items, !!f.type.optional, tableOf(columns, items()));
   const heading = callExpr("Heading", [
     { value: labelOf(aggName, name) },
     { name: "level", value: intLit(4) },
@@ -1155,22 +1226,30 @@ function collectionDetail(
   };
 }
 
-/** One related-entity `Card` for a containment — a framed `Table` over the
- *  collection, or a labelled `KeyValueRow` stack for a single part. */
-function relatedCard(
-  aggName: string,
-  c: { name: string; collection: boolean },
-  part: EntityPart,
-  cellVar: string,
-  slug: string,
-): Expression {
-  const heading = callExpr("Heading", [
-    { value: labelOf(aggName, c.name) },
-    { name: "level", value: intLit(4) },
-  ]);
-  const testid = { name: "testid", value: stringLit(`${slug}-detail-${snake(c.name)}`) };
-  if (c.collection) {
-    const cols = partColumns(part).map((col) => ({
+/** `shown`, or "—" where the optional value `read` names is absent. */
+function present(read: () => Expression, optional: boolean, shown: Expression): Expression {
+  return optional
+    ? ternaryExpr(
+        binaryExpr(read(), "!=", nullLit()),
+        shown,
+        callExpr("Text", [{ value: stringLit("—") }]),
+      )
+    : shown;
+}
+
+/** The items of a string list in one line. */
+function joinedText(read: () => Expression, optional: boolean): Expression {
+  const joined = memberAccess(read(), "join", { call: true, args: [stringLit(", ")] });
+  const value = optional
+    ? ternaryExpr(binaryExpr(read(), "==", nullLit()), stringLit("—"), joined)
+    : joined;
+  return callExpr("Text", [{ value }]);
+}
+
+/** A `Table` with one row per item of `rows`. */
+function tableOf(columns: readonly PartColumn[], rows: Expression, highlight = false): Expression {
+  return callExpr("Table", [
+    ...columns.map((col) => ({
       value: callExpr("Column", [
         { value: col.label },
         {
@@ -1180,27 +1259,73 @@ function relatedCard(
           ),
         },
       ]),
-    }));
-    const table = callExpr("Table", [
-      ...cols,
-      { name: "rows", value: memberAccess(nameRefExpr(cellVar), c.name) },
-      { name: "striped", value: boolLit(true) },
-      { name: "highlight", value: boolLit(true) },
-    ]);
-    return callExpr("Card", [
-      { value: callExpr("Stack", [{ value: heading }, { value: table }]) },
-      testid,
-    ]);
-  }
-  // Single part: one KeyValueRow per displayed field, rooted at `<cell>.<part>`.
-  const singleRows = partColumns(part).map((col) => ({
-    value: callExpr("KeyValueRow", [
-      { value: col.label },
-      { value: col.cell(() => memberAccess(nameRefExpr(cellVar), c.name)) },
-    ]),
-  }));
+    })),
+    { name: "rows", value: rows },
+    { name: "striped", value: boolLit(true) },
+    ...(highlight ? [{ name: "highlight", value: boolLit(true) }] : []),
+  ]);
+}
+
+/** One labelled line per column of a single record. */
+function linesOf(columns: readonly PartColumn[], record: () => Expression): Expression {
+  return callExpr(
+    "Stack",
+    columns.map((col) => ({
+      value: callExpr("KeyValueRow", [{ value: col.label }, { value: col.cell(record) }]),
+    })),
+  );
+}
+
+/** A list inside a part or a value object, in the one cell it has there: strings
+ *  joined, other scalars one under the other, value objects as a table. */
+function listCell(read: () => Expression, type: TypeRef): Expression {
+  const element = { ...type, array: false, optional: false } as TypeRef;
+  const optional = !!type.optional;
+  const base = element.base;
+  if (base.$type === "PrimitiveType" && base.name === "string") return joinedText(read, optional);
+  const vo = valueObjectTarget(element);
+  const shown = vo
+    ? tableOf(
+        valueObjectColumns((row) => row(), "", vo),
+        read(),
+      )
+    : callExpr("Stack", [
+        {
+          value: callExpr("For", [
+            { name: "each", value: read() },
+            {
+              value: lambda(
+                "item",
+                typedCell(() => nameRefExpr("item"), kindForType(element, true)!),
+              ),
+            },
+          ]),
+        },
+      ]);
+  return present(read, optional, shown);
+}
+
+/** One related-entity `Card` for a containment — a framed `Table` over the
+ *  collection, or a labelled `KeyValueRow` stack for a single part. */
+function relatedCard(
+  aggName: string,
+  c: { name: string; collection: boolean; optional: boolean },
+  part: EntityPart,
+  cellVar: string,
+  slug: string,
+): Expression {
+  const heading = callExpr("Heading", [
+    { value: labelOf(aggName, c.name) },
+    { name: "level", value: intLit(4) },
+  ]);
+  const testid = { name: "testid", value: stringLit(`${slug}-detail-${snake(c.name)}`) };
+  const read = (): Expression => memberAccess(nameRefExpr(cellVar), c.name);
+  const columns = partColumns(part);
+  const shown = c.collection ? tableOf(columns, read(), true) : linesOf(columns, read);
   return callExpr("Card", [
-    { value: callExpr("Stack", [{ value: heading }, { value: callExpr("Stack", singleRows) }]) },
+    {
+      value: callExpr("Stack", [{ value: heading }, { value: present(read, c.optional, shown) }]),
+    },
     testid,
   ]);
 }
@@ -1208,12 +1333,40 @@ function relatedCard(
 /** The columns an entity part shows, in declaration order: one per scalar
  *  field (the list-column dispatch), and one per leaf of a value-object field,
  *  labelled "<Field> <Leaf>" and read through the field — the same flattening
- *  the parent's detail card gives a value object (`valueObjectRows`).  A
- *  collection field has no cell. */
-function partColumns(part: EntityPart): PartColumn[] {
+ *  the parent's detail card gives a value object (`valueObjectRows`).  A list
+ *  is one cell (`listCell`), and so is a part inside the part. */
+function partColumns(part: EntityPart, around: readonly EntityPart[] = []): PartColumn[] {
   const out: PartColumn[] = [];
+  const nested = (
+    held: { name: string; collection: boolean; optional: boolean },
+    inner: EntityPart | undefined,
+  ): void => {
+    if (!inner || inner === part || around.includes(inner)) return;
+    const columns = partColumns(inner, [...around, part]);
+    out.push({
+      label: labelOf(part.name, held.name),
+      cell: (row) => {
+        const read = (): Expression => memberAccess(row(), held.name);
+        const shown = held.collection ? tableOf(columns, read()) : linesOf(columns, read);
+        return present(read, held.optional, shown);
+      },
+    });
+  };
   for (const p of apiVisible(propertiesOf(part.members))) {
     const name = String(p.name);
+    const { array, optional } = p.type;
+    const inner = entityPartTarget(p.type);
+    if (inner) {
+      nested({ name, collection: !!array, optional: !!optional }, inner);
+      continue;
+    }
+    if (array) {
+      out.push({
+        label: labelOf(part.name, name),
+        cell: (row) => listCell(() => memberAccess(row(), name), p.type),
+      });
+      continue;
+    }
     const vo = valueObjectTarget(p.type);
     if (vo) {
       out.push(...valueObjectColumns((row) => memberAccess(row(), name), humanize(name), vo));
@@ -1233,6 +1386,8 @@ function partColumns(part: EntityPart): PartColumn[] {
       });
     }
   }
+  for (const c of part.members.filter((m): m is Containment => m.$type === "Containment"))
+    nested({ name: c.name, collection: !!c.collection, optional: !!c.optional }, c.partType.ref);
   return out;
 }
 
@@ -1249,9 +1404,15 @@ function valueObjectColumns(
 ): PartColumn[] {
   const out: PartColumn[] = [];
   for (const lf of apiVisible(propertiesOf(vo.members))) {
-    if (lf.type.array) continue;
     const name = String(lf.name);
-    const label = `${labelPrefix} ${humanize(name)}`;
+    const label = `${labelPrefix} ${humanize(name)}`.trim();
+    if (lf.type.array) {
+      out.push({
+        label: stringLit(label),
+        cell: (row) => listCell(() => memberAccess(read(row), name), lf.type),
+      });
+      continue;
+    }
     const nested = valueObjectTarget(lf.type);
     if (nested) {
       out.push(...valueObjectColumns((row) => memberAccess(read(row), name), label, nested));
@@ -1276,9 +1437,17 @@ function valueObjectRows(
 ): Array<{ name?: string; value: Expression }> {
   const out: Array<{ name?: string; value: Expression }> = [];
   for (const lf of apiVisible(propertiesOf(vo.members))) {
-    if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
+    if (lf.type.array) {
+      out.push({
+        value: callExpr("KeyValueRow", [
+          { value: stringLit(label) },
+          { value: listCell(() => memberAccess(receiver(), name), lf.type) },
+        ]),
+      });
+      continue;
+    }
     const nested = valueObjectTarget(lf.type);
     if (nested) {
       out.push(...valueObjectRows(() => memberAccess(receiver(), name), label, nested));
@@ -1973,17 +2142,17 @@ function variantName(t: TypeAtom): string {
  *  carried to its declaration (the operation's context, else the file root).  An
  *  enum or a value object of the context is spelled with it, since another context
  *  the page serves may declare the name too. */
-function withRecordTarget(t: TypeRef, agg: Aggregate): TypeRef {
+function withRecordTarget(t: TypeRef, home: Aggregate | CommandHandler): TypeRef {
   const base = t.base as { $type: string; target?: { $refText: string; ref?: unknown } };
   if (base.$type !== "NamedType" || !base.target) return t;
   const name = base.target.$refText;
-  const ctx = agg.$container as { name?: string; members?: readonly AstNode[] } | undefined;
+  const ctx = home.$container as { name?: string; members?: readonly AstNode[] } | undefined;
   const value = ctx?.members?.find((m) => (isEnumDecl(m) || isValueObject(m)) && m.name === name);
   if (value) {
     base.target = { $refText: `${ctx!.name}.${name}`, ref: value } as never;
     return t;
   }
-  const root = AstUtils.findRootNode(agg) as { members?: readonly AstNode[] };
+  const root = AstUtils.findRootNode(home) as { members?: readonly AstNode[] };
   const decl = [...(ctx?.members ?? []), ...(root.members ?? [])].find(
     (m) => isPayloadDecl(m) && m.name === name,
   );

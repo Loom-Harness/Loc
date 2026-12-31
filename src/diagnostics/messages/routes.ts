@@ -62,6 +62,19 @@ export const messages = {
     `rename it.`,
   "loom.route-send-record": (p: { label: unknown; record: unknown; context: unknown }) =>
     `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
+  "loom.route-send-record#scaffolded": (p: { label: unknown; record: unknown; context: unknown }) =>
+    `\`has routes(of: …)\` routes '${p.label}' to '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'. ` +
+    `Give '${p.context}' \`has handlers\`, or write the record and its handler. To serve the api without this route, write its routes out in place of \`has routes\`.`,
+  "loom.route-handler-mismatch": (
+    p: Record<"context" | "record" | "aggregate" | "subject", unknown>,
+  ) =>
+    `\`has routes(of: …)\` would route a request for one ${p.aggregate} to '${p.context}.${p.record}', whose \`id\` names a ${p.subject}. ` +
+    `Rename '${p.record}' and its handler, or write the route for ${p.aggregate} in the api.`,
+  "loom.route-handler-mismatch#ambiguous": (
+    p: Record<"context" | "operation" | "aggregate" | "names" | "route", unknown>,
+  ) =>
+    `\`has routes(of: …)\` cannot tell which handler of '${p.context}' serves '${p.aggregate}.${p.operation}': ${p.names} both take the id of one. ` +
+    `Say it in the api: \`${p.route}\`.`,
   "loom.route-send-record#internal": (p: { label: unknown; record: unknown; operation: unknown }) =>
     `route '${p.label}' sends '${p.record}', but '${p.operation}' is an internal operation: ` +
     `workflows, listeners and handlers call it, and no route may.`,

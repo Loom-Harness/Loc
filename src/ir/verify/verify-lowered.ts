@@ -1337,7 +1337,8 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
   // The query half reads the source row (its fields bare, or through its
   // alias) and each join alias.
   const home = projectionSourceContext(p, index.ctx, [...index.modelWide.contexts.values()]);
-  const sourceSelf = projectionSourceMembers(q, home, index);
+  // With no `from`, a bare name is a field of the projection's own row.
+  const sourceSelf = q.source ? projectionSourceMembers(q, home, index) : self;
   verifyBody(
     {
       where: `${where}.query`,
@@ -1388,7 +1389,6 @@ function projectionSourceMembers(
   home: BoundedContextIR | undefined,
   index: ContextIndex,
 ): MemberSet | undefined {
-  if (!q.source) return undefined;
   const find = <T extends { name: string }>(pick: (c: BoundedContextIR) => readonly T[]) =>
     home && pick(home).find((x) => x.name === q.source);
   switch (q.sourceKind) {

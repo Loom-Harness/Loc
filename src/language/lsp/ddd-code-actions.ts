@@ -55,7 +55,13 @@ export class DddCodeActionProvider implements CodeActionProvider {
     if (call) {
       // Whole-macro unfold (one level): "Unfold macro 'X'".
       const result = unfoldMacro(document, call);
-      if (result) {
+      if (result && "refused" in result) {
+        actions.push({
+          title: result.title,
+          kind: CodeActionKind.RefactorRewrite,
+          disabled: { reason: result.refused },
+        });
+      } else if (result) {
         actions.push({
           title: result.title,
           kind: CodeActionKind.RefactorRewrite,

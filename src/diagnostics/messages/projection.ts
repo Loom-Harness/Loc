@@ -156,11 +156,11 @@ export const messages = {
     `projection '${p.name}': an 'ignoring' capability-filter bypass over a projection source ` +
     "has no effect — a read-model row read carries no capability query-filters. Remove the " +
     "'ignoring' clause.",
-  "loom.projection-query-and-fold-invalid": (p: { name: unknown; source: unknown }) =>
-    `projection '${p.name}' declares both a 'from ${p.source}' query source ` +
-    `and 'on(e)' event folds. A query source and event folds together ` +
-    `(seed-then-update) is a reserved combination — use EITHER a query-time ` +
-    `projection ('from … select …') OR a folded one ('on(e) { … }'), not both.`,
+  "loom.projection-query-and-fold-invalid": (p: { name: unknown; clauses: unknown }) =>
+    `projection '${p.name}' declares ${p.clauses} beside 'on(e)' event folds. A folded ` +
+    `projection stores its row and serves it as stored — use EITHER a query-time projection ` +
+    `('from … select …') OR a folded one ('on(e) { … }'), not both. A second projection ` +
+    `'from ${p.name}' may filter the stored rows and compute from them, though not join.`,
   "loom.projection-shorthand-nonaggregate": (p: {
     name: unknown;
     source: unknown;
@@ -218,6 +218,9 @@ export const messages = {
     `'${p.op}(…)' produces '${p.result}'. The DECLARED type is what the response ` +
     `schema and every backend's numeric coercion are built from, so the mismatch ` +
     `would silently re-code the value. Declare '${p.field}: ${p.result}'${p.hint}.`,
+  "loom.projection-select-reads": (p: { name: unknown; field: unknown; call: unknown }) =>
+    `projection '${p.name}': 'select ${p.field} = …' calls domain service '${p.call}(…)', which ` +
+    `reads a repository. 'join' the aggregate it reads and select its field instead.`,
   "loom.projection-select-duration": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}' select '${p.field}' is a 'duration' (a 'datetime - datetime' ` +
     `span), and a duration is expression-only: it has no column and no wire form on any ` +
