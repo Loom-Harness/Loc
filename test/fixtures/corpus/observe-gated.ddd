@@ -68,6 +68,7 @@ system ObserveGated {
     expect(ShopApi.createLine(note: "own", qty: 1)).toThrow(403)
     let o = ShopApi.createOrder(title: "tea", qty: 2)
     ShopApi.updateOrder(id: o.id, title: "tea", qty: 500)
+    settle
     let lines = ShopApi.listLines()
     expect(lines.total).toBe(1)
     expect(lines.items.first().qty).toBe(500)
@@ -90,6 +91,7 @@ system ObserveGated {
     expect(ShopApi.listLines().total).toBe(1)
 
     ShopApi.destroyOrder(id: o.id)
+    settle
     expect(ShopApi.listOrders().total).toBe(0)
     expect(ShopApi.listLines().total).toBe(2)
     let e = ShopApi.createEcho(note: "own")
@@ -98,6 +100,7 @@ system ObserveGated {
 
   test e2e "who may book a line is judged when they do" against d as { id: "ada", role: "agent" } {
     let l = ShopApi.createLine(note: "own", qty: 1)
+    settle
     expect(ShopApi.getLineById(id: l.id).createdBy).toBe("ada")
     expect(ShopApi.createLine(note: "own", qty: 100)).toThrow(403)
   }

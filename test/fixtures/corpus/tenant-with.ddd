@@ -270,6 +270,7 @@ system TenantWith {
     let basic = CoreApi.createPlan(code: "basic")
     CoreApi.repricePlan(id: basic.id)
 
+    settle
     // Each tenant sees the one reminder for its own owing invoice.
     expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
     // The entries name the tenant here: a wire golden reads every guid as `<uuid>`.
@@ -327,6 +328,7 @@ system TenantWith {
   test e2e "an event raised in a create body reacts in the new row's tenant" against d {
     as { id: "carol", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "clerk" }
     let i = CoreApi.createInvoice(number: "I-1", amountDue: 0)
+    settle
     expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" and r.note == "opened").count).toBe(1)
     expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" and r.note == "queued").count).toBe(1)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
@@ -337,6 +339,7 @@ system TenantWith {
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(CoreApi.postHandler(org: "00000000-0000-4000-8000-0000000000b2", text: "flyer")).toBe(1)
     expect(CoreApi.postAsJanitorHandler(org: "00000000-0000-4000-8000-0000000000b2", text: "swept")).toBe(1)
+    settle
     expect(CoreApi.listHeards().total).toBe(0)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     // No user crosses: each reaction's save is stamped by the system id.
@@ -348,6 +351,7 @@ system TenantWith {
 
     // In the caller's own tenant nothing crosses: the user stays the cause.
     expect(CoreApi.postHandler(org: "00000000-0000-4000-8000-0000000000b2", text: "own")).toBe(1)
+    settle
     let mine = CoreApi.listHeards(sortKey: "text", sortDir: "asc").items.where(h => h.createdBy == "bob")
     expect(mine.where(h => h.text == "posted own").count).toBe(1)
     expect(mine.where(h => h.text == "filed own").count).toBe(1)

@@ -5,16 +5,6 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 1,
-      "method": "POST",
       "path": "/api/ledgers",
       "status": 201,
       "body": {
@@ -22,54 +12,14 @@
       }
     },
     {
-      "seq": 2,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 3,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 4,
+      "seq": 1,
       "method": "POST",
       "path": "/api/ledgers/{id}/note",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 5,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 6,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 7,
+      "seq": 2,
       "method": "GET",
       "path": "/api/ledgers/{id}",
       "status": 200,
@@ -80,7 +30,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 3,
       "method": "GET",
       "path": "/api/ledgers",
       "status": 200,
@@ -93,7 +43,7 @@
       ]
     },
     {
-      "seq": 9,
+      "seq": 4,
       "method": "GET",
       "path": "/api/ledgers/{id}/events",
       "status": 200,
@@ -120,7 +70,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 5,
       "method": "GET",
       "path": "/api/workflows/track/instances",
       "status": 200,
@@ -138,7 +88,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 6,
       "method": "GET",
       "path": "/api/workflows/track/instances/{id}",
       "status": 200,
@@ -148,7 +98,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 7,
       "method": "GET",
       "path": "/api/workflows/track/instances",
       "status": 200,
@@ -161,7 +111,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 8,
       "method": "GET",
       "path": "/api/workflows/track/instances/{id}",
       "status": 404,
@@ -175,14 +125,14 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 9,
       "method": "GET",
       "path": "/api/ledgers",
       "status": 200,
       "body": []
     },
     {
-      "seq": 15,
+      "seq": 10,
       "method": "POST",
       "path": "/api/ledgers/{id}/note",
       "status": 404,
@@ -199,7 +149,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 11,
       "method": "GET",
       "path": "/api/ledgers/{id}",
       "status": 404,
@@ -216,7 +166,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 12,
       "method": "PATCH",
       "path": "/api/ledgers",
       "status": 405,
@@ -230,7 +180,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 13,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -244,7 +194,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 14,
       "method": "POST",
       "path": "/api/ledgers",
       "status": 400,
@@ -258,7 +208,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 15,
       "method": "GET",
       "path": "/api/workflows/track/instances/{id}",
       "status": 404,
@@ -272,7 +222,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 16,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -286,7 +236,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 17,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -296,7 +246,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 18,
       "method": "POST",
       "path": "/api/ledgers/{id}/note",
       "status": 404,
@@ -313,7 +263,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 19,
       "method": "POST",
       "path": "/api/ledgers/{id}/note",
       "status": 404,
@@ -330,7 +280,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 20,
       "method": "POST",
       "path": "/api/ledgers/{id}/note",
       "status": 404,

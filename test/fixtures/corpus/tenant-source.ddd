@@ -71,6 +71,7 @@ system TenantSource {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-00000000014b" }
     in { tenant: acme }
     let n = PeopleApi.createNote(text: "hello")
+    settle
     expect(PeopleApi.getNoteById(id: n.id).text).toBe("hello")
   }
 
@@ -92,6 +93,7 @@ system TenantSource {
     let n = PeopleApi.createNote(text: "mine")
     as { id: "gil", tenantId: "00000000-0000-4000-8000-00000000014b" }
     in { tenant: globex }
+    settle
     expect(PeopleApi.getNoteById(id: n.id)).toThrow(404)
   }
 
@@ -99,6 +101,7 @@ system TenantSource {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-00000000014b" }
     in { tenant: acme }
     let n = PeopleApi.createNote(text: "folded")
+    settle
     expect(PeopleApi.getNoteTouches(key: n.id).times).toBe(1)
     as { id: "gil", tenantId: "00000000-0000-4000-8000-00000000014b" }
     in { tenant: globex }

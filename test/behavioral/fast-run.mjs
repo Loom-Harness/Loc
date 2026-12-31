@@ -72,16 +72,12 @@ export function verdictDifferences(normal, fast) {
 let host;
 
 /** Run `c` fast and compare with `normal`, run.mjs's result for it; answers the
- *  failures to print, and the skips.
- *
- *  Where `normal.waits`, run.mjs waited for the outbox after every request.  The
- *  fast run does not, as a deployed app does not, so an api test that reads what
- *  a listener writes without a `settle` fails there and passes here.  Those are
- *  answered apart, in `waited`; a case that must agree in full cannot be one. */
+ *  failures to print, and the skips.  Neither run waits for a listener the test
+ *  does not `settle` for, as a deployed app does not. */
 export async function compareFastRun(c, normal) {
   host ??= createFastHost({ keepWarm: true });
   const loaded = await loadMigratableSource(withAuthBlock(c.source));
-  if (loaded.error) return { problems: [`the fast run refuses the model: ${loaded.error[0]?.message}`], waited: [], skips: [] };
+  if (loaded.error) return { problems: [`the fast run refuses the model: ${loaded.error[0]?.message}`], skips: [] };
   const emission = generateSystemsFromLoom(loaded.loom, {});
   // What run.mjs has on disk: the case's own implementations, else the stubs.
   const implementations = [...emission.hatches].map(([path, h]) => {
@@ -91,21 +87,14 @@ export async function compareFastRun(c, normal) {
   const claims = { ...RUNNER_CLAIMS, ...PERSONA_CLAIMS[c.name] };
   const report = await host.run({ ...loaded, emission }, { claims, implementations });
   const results = normal.results.filter((r) => r.tier === "api" || r.tier === "unit");
-  const all = verdictDifferences(results, report.results);
-  const units = new Set(verdictDifferences(
-    results.filter((r) => r.tier === "unit"),
-    report.results.filter((r) => r.kind === "unit"),
-  ));
-  const mayWait = normal.waits && !FAST_CASES.has(c.name);
-  const problems = mayWait ? all.filter((d) => units.has(d)) : all;
-  const waited = mayWait ? all.filter((d) => !units.has(d)) : [];
+  const problems = verdictDifferences(results, report.results);
   if (report.error) problems.push(`the fast run did not complete: ${report.error}`);
   const skips = report.results.filter((r) => r.status === "skip" && r.kind !== "ui");
   if (FAST_CASES.has(c.name)) {
     problems.push(...skips.map((r) => `${key(r)}: the fast run skipped it: ${r.reason}`));
     if (report.summary.passed + report.summary.failed === 0) problems.push("the fast run ran no test");
   }
-  return { problems, waited, skips, ms: report.durationMs };
+  return { problems, skips, ms: report.durationMs };
 }
 
 export async function closeFastHost() {

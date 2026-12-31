@@ -326,7 +326,8 @@ export function makeWireGate(backend, workDir, { owns = () => true, sharded = fa
  *  dispatch chokepoint so request N is captured on every backend identically;
  *  the ordinal is the alignment key (ids are not — they differ per run). */
 export function recorderPreamble() {
-  return `import { toWireEntry as __toWireEntry, isInfraRequest as __isInfraRequest } from ${JSON.stringify(join(REPO, "test/_helpers/wire-record.ts"))};
+  return `import { TEST_RESET_HEADER as __TEST_RESET_HEADER, TEST_SETTLE_PATH as __TEST_SETTLE_PATH } from ${JSON.stringify(join(REPO, "src/util/test-reset.ts"))};
+import { toWireEntry as __toWireEntry, isInfraRequest as __isInfraRequest } from ${JSON.stringify(join(REPO, "test/_helpers/wire-record.ts"))};
 import { BASELINE_SECURITY_HEADERS as __BASELINE_SECURITY_HEADERS, HSTS_HEADER as __HSTS_HEADER, SECURE_TRANSPORT_ENV as __SECURE_TRANSPORT_ENV, SECURE_TRANSPORT_OFF_VALUES as __SECURE_TRANSPORT_OFF_VALUES } from ${JSON.stringify(join(REPO, "src/util/security-headers.ts"))};
 const __wire = [];
 // The raw URLs, kept beside the recording rather than derived from it: the
@@ -409,9 +410,9 @@ const __record = (dispatch) => {
     const out = await dispatch(req);
     try {
       const r = out?.response;
-      // The emitted suite calls the dev-only state reset before every test.
-      // It is infra, not the domain wire, and recording it would put an extra
-      // entry in front of every block and shift every seq after it.
+      // The state reset the emitted suite calls before every test, and \`settle\`,
+      // are infra, not the domain wire: recording them would shift every seq
+      // after them.
       if (r && !__isInfraRequest(req.url)) {
         __urls.push(req.url);
         __bodies.push(req.body);
@@ -1080,6 +1081,14 @@ const __authzLadder = async (spec, creds, dispatch) => {
       sid = await seedRows(s.seed, \`authz ladder: \${s.label ?? s.path} — seed\`);
       if (!sid) continue;
     }
+    // A gated read may show what a listener of an earlier write stores.  A backend
+    // without the hook answers 404: its runner settles after every request.
+    await dispatch({
+      method: "POST",
+      url: origin + __TEST_SETTLE_PATH,
+      headers: json({ [__TEST_RESET_HEADER]: process.env.TEST_RESET_TOKEN ?? "" }),
+      body: "{}",
+    });
     await arm(s, "unauthenticated", {}, s.arms.anonymous, null, sid, "anonymous");
     await arm(s, "authenticated-but-unauthorized", unauthorized, s.arms.unauthorized, s.note, sid, "unauthorized");
     if (s.arms.otherTenant !== undefined) {

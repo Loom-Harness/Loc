@@ -63,6 +63,7 @@ system SagaDurableCrossContext {
     let p = CatalogApi.createProduct(sku: "s1")
     CatalogApi.recordProduct(id: p.id)
     CatalogApi.startRelog(p: p.id)
+    settle
     let got = CatalogApi.getProductById(id: p.id)
     expect(got.sku).toBe("s1")
     CatalogApi.updateProduct(id: p.id, sku: "s2")

@@ -134,6 +134,7 @@ system HiddenRowFields {
     DoorsApi.enterDoor(id: door.id, guess: "k-hidden")
     expect(DoorsApi.enterDoor(id: door.id, guess: "k-wrong")).toThrow(422)
 
+    settle
     let stream = DoorsApi.doorEvents(id: door.id)
     expect(stream.total).toBe(2)
     expect(stream.items.first().type).toBe("Coded")
@@ -164,6 +165,7 @@ system HiddenRowFields {
     let started = DoorsApi.startFit(doorId: door.id, cost: "5", lock: { brand: "abus", bolts: 3 })
     expect(started.cost).toBe("5.0000")
     expect(started.lock.brand).toBe("abus")
+    settle
     expect(DoorsApi.getFitInstance(id: door.id).cost).toBe("5.0000")
     expect(DoorsApi.listFitInstances().items.first().lock.brand).toBe("abus")
 

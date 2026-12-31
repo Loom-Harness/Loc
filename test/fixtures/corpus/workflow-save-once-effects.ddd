@@ -89,6 +89,7 @@ system WorkflowSaveOnceEffects {
 
     ShopApi.bumpAll(c: c.id)
 
+    settle
     let after = ShopApi.getCounterById(id: c.id)
     expect(after.n).toBe(112)
     expect(after.total.value).toBe(336)
@@ -105,6 +106,7 @@ system WorkflowSaveOnceEffects {
     ShopApi.bumpCounter(id: c.id)
     ShopApi.addCounter(id: c.id, by: 1)
     ShopApi.repriceCounter(id: c.id, per: 1)
+    settle
     let direct = ShopApi.getCounterById(id: c.id)
     expect(direct.n).toBe(114)
     expect(direct.rowVersion).toBe(after.rowVersion + 3)
@@ -122,6 +124,7 @@ system WorkflowSaveOnceEffects {
   test e2e "the handler's one save leaves one audit entry, after the create's" against d {
     let c = ShopApi.createCounter(label: "main", n: 0, total: 0)
     ShopApi.bumpAll(c: c.id)
+    settle
     let trail = ShopApi.getCounterHistory(id: c.id)
     expect(trail.total).toBe(2)
   }

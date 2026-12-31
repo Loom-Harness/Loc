@@ -152,6 +152,7 @@ system WorkflowEntryGates {
     // The agent may not delete a ticket; the reactor may.
     expect(DeskApi.destroyTicket(id: t.id)).toThrow(403)
     DeskApi.closeTicket(id: t.id)
+    settle
     expect(DeskApi.getTicketById(id: t.id)).toThrow(404)
     expect(DeskApi.listTickets().total).toBe(0)
     expect(DeskApi.listSweepInstances().items.count()).toBe(1)

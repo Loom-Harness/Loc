@@ -332,6 +332,7 @@ system ReadAuditSys {
     CareApi.admitVisit(id: v.id, reason: "fall")
     // The reaction read the visit: nobody asked for it.
     as { id: "ann", role: "auditor" }
+    settle
     expect(CareApi.trail(row: v.id).total).toBe(0)
 
     as { id: "mia", role: "medic" }

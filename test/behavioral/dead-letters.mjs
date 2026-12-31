@@ -29,7 +29,7 @@
 //               for a permitted reader                   → refused until gated
 //
 // Not a corpus `test e2e`: a park needs five failed attempts on the relay's
-// backoff, which outlasts the harness's per-request settle.
+// own backoff, which no `test e2e` block waits out.
 //
 //   node dead-letters.mjs        (from test/behavioral, after `npm ci`)
 //

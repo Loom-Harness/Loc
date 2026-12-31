@@ -82,16 +82,19 @@ system WorkflowReactionIsolation {
     expect(fresh.level).toBe("read committed")
     // The event-started `create` of the pinned workflow.
     StockApi.clearBin(id: b.id)
+    settle
     let cleared = StockApi.getItemById(id: i.id)
     expect(cleared.status).toBe("cleared")
     expect(cleared.level).toBe("serializable")
     // Its `on` reactor.
     StockApi.drainBin(id: b.id)
+    settle
     let drained = StockApi.getItemById(id: i.id)
     expect(drained.status).toBe("drained")
     expect(drained.level).toBe("serializable")
     // A reaction of the unpinned workflow.
     StockApi.shelveBin(id: b.id)
+    settle
     let shelved = StockApi.getItemById(id: i.id)
     expect(shelved.status).toBe("shelved")
     expect(shelved.level).toBe("read committed")

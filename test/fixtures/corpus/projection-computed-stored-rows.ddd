@@ -74,6 +74,7 @@ system ComputedStoredRows {
   test e2e "a select computes on the domain values of a stored row" against d {
     let p = ShopApi.createParcel(name: "Crate")
     ShopApi.weighParcel(id: p.id, rate: 1.5, due: money("2.50"), fee: { amount: "7.25", code: "HVY" })
+    settle
     let first = ShopApi.listQuotes().items.first()
     expect(first.parcel).toBe(p.id)
     expect(first.code).toBe("HVY")
@@ -89,8 +90,10 @@ system ComputedStoredRows {
   test e2e "a cleared value object leaves none of its columns behind" against d {
     let p = ShopApi.createParcel(name: "Case")
     ShopApi.weighParcel(id: p.id, rate: 1, due: money("6"), fee: { amount: "1", code: "OLD" })
+    settle
     expect(ShopApi.getTariff(key: p.id).fee.code).toBe("OLD")
     ShopApi.weighParcel(id: p.id, rate: 1, due: money("6"), fee: null)
+    settle
     expect(ShopApi.getTariff(key: p.id).fee).toBe(null)
     expect(ShopApi.listTariff().items.count()).toBeGreaterThanOrEqual(1)
     expect(ShopApi.getBillingInstance(id: p.id).due).toBe("6.0000")

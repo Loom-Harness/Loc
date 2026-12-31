@@ -146,6 +146,7 @@ system Ports {
     let calls = BillingApi.chargeCalls()
     let o = BillingApi.createOrder(token: "tok_r")
     BillingApi.checkoutOrder(id: o.id)
+    settle
     expect(BillingApi.chargeCalls()).toBe(calls + 2)
     expect(BillingApi.chargesMade()).toBe(made + 1)
     expect(BillingApi.listReceipts().items.length).toBe(1)

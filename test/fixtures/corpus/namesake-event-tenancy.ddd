@@ -93,6 +93,7 @@ system NamesakeEvents {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr" }
     let plan = DeskApi.createPlan(title: "raise", pay: 7)
     DeskApi.notePlan(id: plan.id)
+    settle
     expect(DeskApi.getPlanNotes(key: plan.id).pay).toBe(7)
     expect(DeskApi.listFollowUps().items.where(f => f.title == "raise").count).toBe(1)
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
@@ -110,6 +111,7 @@ system NamesakeEvents {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr" }
     let post = DeskApi.createPost(title: "news", text: "open")
     DeskApi.publishPost(id: post.id)
+    settle
     expect(DeskApi.getPostNotes(key: post.id).text).toBe("open")
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(DeskApi.getPostNotes(key: post.id).text).toBe("open")
