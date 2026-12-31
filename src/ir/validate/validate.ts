@@ -36,7 +36,11 @@ import { validateCanWriteScope } from "./checks/can-write-scope-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
 import { validateColumnNameCollisions } from "./checks/column-name-checks.js";
-import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
+import {
+  validateEventLogStarts,
+  validateServerInitialisedFields,
+  validateWorkflowStarts,
+} from "./checks/constructibility-checks.js";
 import { validateContextRootNames } from "./checks/context-root-name-checks.js";
 import { validateContractNames } from "./checks/contract-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
@@ -53,7 +57,6 @@ import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import { validateEnumValuesNeverSet } from "./checks/enum-value-never-set-checks.js";
 import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
-import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateForeignAnswers } from "./checks/foreign-answer-checks.js";
 import { validateFrozenTargets, warnExperimentalTargets } from "./checks/frozen-target-checks.js";
@@ -634,6 +637,7 @@ function validateLoomModelIn(
     validateApplierBodies(c, diags);
     validateLambdaBlocks(c, diags);
     validateEventLogStarts(c, diags);
+    validateWorkflowStarts(c, diags);
     validatePartConstructionOwner(c, diags);
     validateProjections(c, diags, systemOfContext.get(c));
     validateAggregateConstructible(c, diags);

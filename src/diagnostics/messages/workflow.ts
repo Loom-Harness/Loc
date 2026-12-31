@@ -26,6 +26,29 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------
+  // src/ir/validate/checks/constructibility-checks.ts
+  "loom.workflow-field-no-start": (p: {
+    name: unknown;
+    field: unknown;
+    create: unknown;
+    eventSourced: boolean;
+    perLoad: boolean;
+  }) =>
+    `state field '${p.field}' of workflow '${p.name}' has no first value: '${p.create}' ` +
+    (p.eventSourced
+      ? `emits no event whose 'apply' assigns it on every path. `
+      : `does not assign it on every path. `) +
+    (p.perLoad
+      ? `Its default reads ${p.eventSourced ? "the clock or the caller, so it would differ on every load of the stream" : "the caller, and an event has none"}. Assign the field there, `
+      : `Give it a default ('${p.field}: … = <expr>'), assign it there, `) +
+    `or make it optional ('${p.field}: …?').`,
+  "loom.workflow-field-no-start#read-early": (p: {
+    name: unknown;
+    field: unknown;
+    create: unknown;
+  }) =>
+    `state field '${p.field}' of workflow '${p.name}' is read before '${p.create}' gives it a value. ` +
+    `Give it a default ('${p.field}: … = <expr>'), or assign it first.`,
   "loom.workflow-state-mask": (p: { workflow: unknown; field: unknown }) =>
     `workflow '${p.workflow}' state field '${p.field}' declares \`mask unless\`, but a ` +
     `workflow's instance reads apply no field mask, so the value would be answered to every ` +

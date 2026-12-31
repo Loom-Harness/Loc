@@ -124,6 +124,7 @@ export {
 } from "./entry-surface.js";
 export { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 export { eventStreamReadAggregates, eventStreamUnionAggregate } from "./event-stream.js";
+export { startDefault } from "./first-value.js";
 export {
   type AddressedWriteOpts,
   addressedReadGate,
