@@ -152,7 +152,7 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   Icon: ["name", "svg", "size", "label", "decorative"],
   // --- Forms / actions ---------------------------------------------------
   CreateForm: ["of", "onSubmit", "then"],
-  OperationForm: ["of", "op", "onResult"],
+  OperationForm: ["of", "op", "onResult", "then"],
   WorkflowForm: ["runs", "onSubmit"],
   DestroyForm: ["of", "then"],
   Action: ["then"],

@@ -6,14 +6,14 @@ import type { OperationFormState } from "./walker-core.js";
 
 /** The dialog's component name and its mutation's local; the second form of one
  *  write on a page is numbered. */
-export function opDialogNames(state: Pick<OperationFormState, "op" | "nth">): {
+export function opDialogNames(state: Pick<OperationFormState, "op" | "nth" | "local">): {
   opPascal: string;
   opCamel: string;
 } {
   const nth = state.nth ?? "";
   return {
     opPascal: `${upperFirst(state.op.name)}${nth}`,
-    opCamel: escapeTsIdent(`${lowerFirst(state.op.name)}${nth}`),
+    opCamel: state.local ?? escapeTsIdent(`${lowerFirst(state.op.name)}${nth}`),
   };
 }
 

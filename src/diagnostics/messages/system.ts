@@ -121,6 +121,9 @@ export const messages = {
     arg: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that operation.`,
+  "loom.api-call-argument#form-own-write": (p: { form: string; takes: string; call: string }) =>
+    `\`${p.form} { ${p.call} }\`: a ${p.form} takes ${p.takes}, and this is none.  Write ` +
+    `\`OperationForm { ${p.call} }\`, which takes any write of an api.`,
   "loom.api-call-argument#form-record": (p: {
     site: unknown;
     form: string;

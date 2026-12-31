@@ -334,6 +334,18 @@ export class DddScopeProvider extends DefaultScopeProvider {
         .map((e) => this.descriptions.createDescription(e, e.name))
         .toArray();
     };
+    // A context's record carries what its aggregates' creates and operations
+    // take and what their derived fields answer, parts included
+    // (`command CreateOrder { lines: Line[] }`), so a record field names the
+    // parts of the aggregates beside it.
+    const recordPartDescs = (): AstNodeDescription[] => {
+      if (namedTypePosition(context.container) !== "payload-field") return [];
+      const own = AstUtils.getContainerOfType(context.container, isBoundedContext);
+      return (own?.members ?? [])
+        .filter(isAggregate)
+        .flatMap(localParts)
+        .map((part) => this.descriptions.createDescription(part, part.name));
+    };
     if (!aggregate) {
       // Outside an aggregate (operation-param-on-page, event field, workflow
       // command param, etc.): restrict to enums + value-objects + aggregates
@@ -351,7 +363,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
       );
       // Behind the filtered scope, so what it already offers stays the winner
       // for a bare name; `Context.Event` picks among all of them.
-      const extra = projectEventDescs();
+      const extra = [...projectEventDescs(), ...recordPartDescs()];
       return extra.length > 0
         ? this.createScope(Array.from(filtered.getAllElements()), this.createScope(extra))
         : filtered;

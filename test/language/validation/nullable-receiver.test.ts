@@ -194,3 +194,55 @@ system Demo { subdomain S { context C {
     expect(await query(condition)).toContain(NULLABLE);
   });
 });
+
+// A page holds a masked field as the api answers it: null to a caller who may not
+// see it.  The guarded reads compile in `test/behavioral/public-pages-ui.ddd`.
+describe("loom.nullable-receiver on a masked field in a page", () => {
+  const page = (body: string) => `
+system Demo {
+  roles { admin }
+  user { id: string  role: string }
+  subdomain S {
+    context C has handlers {
+      aggregate Note has crud {
+        code: string mask unless currentUser.role == admin
+        words: string[] mask unless currentUser.role == admin
+        paid: bool mask unless currentUser.role == admin
+        plain: string
+        derived size: string = string(words.count)
+        derived twice: string = size + size
+        function shout(): string = code.toUpper()
+      }
+    }
+  }
+  api A has routes(of: S)
+  ui W { page Own(id: Note id) { route: "/own/:id" body: QueryView { of: A.getNoteById(id: id), data: x => ${body} } } }
+}`;
+  const found = async (body: string) => {
+    const { diagnostics } = await parseString(page(body), { validate: true });
+    return diagnostics.filter((d) => d.severity === 1).map((d) => d.message);
+  };
+
+  it.each([
+    ["an intrinsic call", "Text { x.code.toUpper() }", "code"],
+    ["a count", "Text { `{x.words.count}` }", "words"],
+    ["a filtered list", 'For { each: x.words.where(w => w != "a"), w => Text { w } }', "words"],
+    ["a derived value over a masked field", "Text { x.size.toUpper() }", "size"],
+    ["a derived value over that one", "Text { x.twice.toUpper() }", "twice"],
+  ])("refuses %s", async (_name, body, field) => {
+    const errors = await found(body);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain(`'${field}' is masked`);
+  });
+
+  it.each([
+    ["a guarded call", 'Text { x.code != null ? x.code.toUpper() : "" }'],
+    ["a fallback", 'Text { (x.code ?? "").toUpper() }'],
+    ["the words of a list, joined", 'Text { x.words.join(", ") }'],
+    ["a list, row by row", "For { each: x.words, w => Text { w } }"],
+    ["a masked yes or no", 'Text { x.paid ? "yes" : "no" }'],
+    ["a field without a mask", "Text { x.plain.toUpper() }"],
+  ])("admits %s", async (_name, body) => {
+    expect(await found(body)).toEqual([]);
+  });
+});

@@ -35,10 +35,15 @@ export const messages = {
   "loom.nullable-receiver": (p: {
     member: unknown;
     recv: unknown;
+    /** The masked field the receiver is, where a page reads one. */
+    masked?: unknown;
     ended?: unknown;
     endedBy?: unknown;
   }) =>
-    `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference.` +
+    `'${p.member}' can't be read on '${p.recv}' — ` +
+    (p.masked
+      ? `'${p.masked}' is masked, so the api answers null to a caller who may not see it.`
+      : `the receiver may be null and every backend emits a bare dereference.`) +
     (p.ended
       ? endedNullTest(p.ended, p.endedBy)
       : ` Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +

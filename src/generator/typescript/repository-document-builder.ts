@@ -690,7 +690,7 @@ function documentFindMethod(
   const rowsExpr = isArray ? "result.length" : "result == null ? 0 : 1";
   // A principal capability filter needs `currentUser` in scope.  A find that
   // already takes a `currentUser: User` param (findUsesCurrentUser) reuses it;
-  // otherwise bind the ambient accessor (fail-closed).
+  // otherwise bind the user of the repository's own caller (fail-closed).
   const needsPrincipalBind = readScopeUsesPrincipal(agg, ctx) && !usesUser;
   const loadLines = [
     ...(needsPrincipalBind ? [`    const currentUser = ${WORK_USER};`] : []),

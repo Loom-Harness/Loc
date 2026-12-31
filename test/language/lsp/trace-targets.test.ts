@@ -34,7 +34,7 @@ system Shop {
     }
   }
   ui Admin {
-    page ${body.page} { title: "Orders" }
+    page ${body.page} { route: "/orders" title: "Orders" }
   }
 }
 requirement US-1 { type: UserStory  title: "t" }

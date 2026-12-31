@@ -15,7 +15,7 @@
 //     let the narrowing sit unexamined while five other SQL renderers had arms).
 //  2. **`currentUser.<field>`** ("no principal accessor on the MikroORM read
 //     path").  The STATED reason was never true — `filterValue` renders
-//     `requireCurrentUser().<claim>`.  The real hazard is one layer out: the
+//     `userOf(this.#work.caller).<claim>`.  The real hazard is one layer out: the
 //     route CALL and the repository SIGNATURE must agree on arity, or the
 //     GENERATED project fails `tsc` with TS2554 — which no descriptor could
 //     have named.

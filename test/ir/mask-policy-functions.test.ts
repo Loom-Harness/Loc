@@ -5,8 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { joinedMembers, maskCovers } from "../../src/ir/plan/gathered-read.js";
-import { echoedParams, readMasks } from "../../src/ir/plan/mask-points.js";
+import { echoedParams } from "../../src/ir/plan/mask-points.js";
 import { loweredProjectionQuery } from "../../src/ir/types/lowered.js";
 import { wireMask } from "../../src/ir/util/mask-of.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
@@ -105,8 +104,7 @@ describe("a policy function on a masked value", () => {
     );
     const rich = responseWireFor(ctx.payloads, p).find((f) => f.name === "rich")!;
     expect(wireMask(rich)).toBeDefined();
-    const [read] = joinedMembers(ctx.projections[0]!, "p");
-    expect(readMasks(p).some((m) => maskCovers(m, read!))).toBe(true);
+    expect(ctx.projections[0]!.query!.rowMasks?.map((m) => m.field)).toEqual(["a"]);
   });
 
   it("gates a read whose criterion calls it", async () => {

@@ -41,6 +41,9 @@ export interface PageApiCall {
   readonly formOperand?: boolean;
   /** The form that names it. */
   readonly form?: string;
+  /** The write is the operand of this form, which takes another kind of write
+   *  (`DestroyForm { Api.killOrder(id: id) }` over a command of the author's). */
+  readonly wrongForm?: string;
   /** The operand of an `OperationForm` names a read, called or not. */
   readonly formRead?: true;
   /** The call names an explicit route as the `href:` of an `Anchor`. */
@@ -88,6 +91,7 @@ function scanPageCalls(
   ): void => {
     const formOperands = new Map<ExprIR, string>();
     const formReads = new Set<ExprIR>();
+    const wrongForms = new Map<ExprIR, string>();
     const unrouted = new Set<ExprIR>();
     const linkOperands = new Set<ExprIR>();
     // `OrgSwitch`'s operands name routes the switcher reads itself, with its
@@ -134,6 +138,7 @@ function scanPageCalls(
           : formTarget(e.name, first.pageApiOp) !== undefined;
       if (fits) formOperands.set(first, e.name);
       else if (e.name === "OperationForm") formReads.add(first);
+      else if (first.pageApiOp.method.toUpperCase() !== "GET") wrongForms.set(first, e.name);
     };
     const matched = new Set<ExprIR>();
     const dropped = new Set<ExprIR>();
@@ -152,6 +157,7 @@ function scanPageCalls(
           resolved: e,
           ...(e.pageApiOp.bare ? { formOperand: formOperands.has(e) } : {}),
           ...(formOperands.has(e) ? { form: formOperands.get(e)! } : {}),
+          ...(wrongForms.has(e) ? { wrongForm: wrongForms.get(e)! } : {}),
           ...(formReads.has(e) ? { formRead: true as const } : {}),
           ...(e.pageApiOp.kind === "route" ? { linkOperand: linkOperands.has(e) } : {}),
           ...(matched.has(e) ? { matched: true as const } : {}),

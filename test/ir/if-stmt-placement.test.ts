@@ -112,6 +112,7 @@ const uiSys = (framework: string, webPlatform: string, action: string): string =
   ui Web {
     framework: ${framework}
     page Home {
+      route: "/"
       state { n: int = 0 }
       action bump() {
 ${action}
@@ -149,6 +150,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
   ui Web {
     framework: phoenixLiveView
     page Home {
+      route: "/"
       state { n: int = 0 }
       action bump() {
         if n == 0 {
@@ -196,7 +198,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
         }
       }
     }
-    page Home { body: Stack { Heading { text: "hi" } } }
+    page Home { route: "/" body: Stack { Heading { text: "hi" } } }
   }
   deployable web { platform: web design: mantine, ui: Web, targets: api, port: 3100 }
 }`;

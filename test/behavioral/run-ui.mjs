@@ -53,6 +53,7 @@ import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { createRowsProbe } from "./create-rows-ui.mjs";
 import { formRecordProbe } from "./form-record-ui.mjs";
 import { formWriteProbe } from "./form-write-ui.mjs";
+import { quickstartProbe } from "./quickstart-ui.mjs";
 import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
 import { unchangedSaveProbe } from "./unchanged-save-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
@@ -467,6 +468,22 @@ async function formWriteUiProbe(origin) {
   let why;
   try {
     why = await formWriteProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** The README's quick example: an order made, lined and confirmed on the pages
+ *  the scaffold writes (`quickstart-ui.mjs`). */
+async function quickstartUiProbe(origin) {
+  const name = "quickstart probe: a line is added on the order's page, at the catalog's price";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await quickstartProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -1008,6 +1025,16 @@ async function runCase(c) {
           await formWriteUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "form-write probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "quickstart") {
+        results.push(
+          await quickstartUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "quickstart probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

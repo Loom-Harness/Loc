@@ -414,12 +414,9 @@ export const R = {
    * subscriber queried the very connection the open transaction held: on the
    * node leg's single PGlite connection, a self-deadlock.
    *
-   * THE FIX.  `deferredDispatcher` buffers events raised inside a
-   * caller-owned transaction and flushes them after it commits — which is
-   * exactly what the WORKFLOW routes already did, and said so in a comment
-   * ("dispatches events after the callback returns successfully (so rollbacks
-   * discard them)").  The aggregate routes now match.  Rollback safety comes
-   * free: `flush()` only runs on the success path.
+   * WHAT HOLDS.  A `work` (`kit/node/platform/work.ts`) keeps what is raised in
+   * its transaction until the outermost one has committed, and drops it on a
+   * rollback, so no subscriber runs while the route's transaction is open.
    */
   principalLessSubscriberCrash:
     "DRAINED (dispatch is deferred past the caller's transaction) — kept for recurrence",

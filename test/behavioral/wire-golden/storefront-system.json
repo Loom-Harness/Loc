@@ -475,7 +475,7 @@
     {
       "seq": 36,
       "method": "POST",
-      "path": "/api/workflows/add_product",
+      "path": "/api/orders/{id}/add_product",
       "status": 204,
       "body": ""
     },

@@ -50,11 +50,11 @@ export interface ExtraPageRoute {
  *  scaffolded List page clones the `find all … requires` gate guarding the very
  *  read it makes, so a default entry inherits the gate of the page it links to
  *  and the two sidebar paths cannot disagree about link visibility. */
-/** An aggregate the app shell routes: its name, and whether its api serves a
- *  create (the `New` page exists only then). */
+/** An aggregate the app shell routes: its name, and whether the ui has its
+ *  `New` page. */
 export interface AppShellAggregate {
   name: string;
-  creatable: boolean;
+  hasNew: boolean;
 }
 
 export function defaultNavSections(
@@ -252,12 +252,9 @@ export function prepareAppShellVM(
   for (const agg of aggregates) {
     const slug = routeSegmentFor(agg.name);
     const cap = upperFirst(agg.name);
-    // The `New` page (scaffold create form) exists only for an aggregate whose
-    // api serves a create — `dropNonConstructibleNewPages` removes it from
-    // `ui.pages` on exactly that fact, so no `pages/<slug>/new` file is
-    // emitted.  Gate its import + route on the same fact, else App.tsx imports
-    // a module that doesn't exist (tsc TS2307).
-    const hasNew = agg.creatable;
+    // A ui has no `New` page for an aggregate no api creates, nor for one whose
+    // create the author's own command replaces (its form opens from the list).
+    const { hasNew } = agg;
     lazyPage(`${cap}List`, moduleFor(`agg:${agg.name}:list`, `./pages/${slug}/list`));
     if (hasNew) lazyPage(`${cap}New`, moduleFor(`agg:${agg.name}:new`, `./pages/${slug}/new`));
     lazyPage(`${cap}Detail`, moduleFor(`agg:${agg.name}:detail`, `./pages/${slug}/detail`));

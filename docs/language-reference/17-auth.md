@@ -577,15 +577,15 @@ Each rule rides the query seams the tenant floor already uses — no new backend
 == node
 ```ts
 // <ctx>/read-scopes.ts — `allow local on Ticket`: the floor
-export function ticketScope(use: ScopeUse = {}): SQL | undefined {
+export function ticketScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, userOf(caller).tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, whose(use).operatingTenant),
   );
 }
 // `deny on Secret` composes as an always-false predicate beside the floor
-export function secretScope(use: ScopeUse = {}): SQL | undefined {
+export function secretScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, userOf(caller).tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, whose(use).operatingTenant),
     and(isNull(schema.secrets.id), isNotNull(schema.secrets.id)),
   );
 }
@@ -1012,6 +1012,8 @@ aggregate Ticket is optimisticallyConcurrent {
 
 Redaction lands at the **response boundary** — every read route and explicit query handler routes the aggregate through a masked serializer — and is **fail-closed**: an unauthenticated request always redacts. Internal audit/provenance snapshots keep the real value.
 
+A page reads a masked field, and a `derived` computed from one, as a value that may be absent, so a call on it needs a null test: `n.code.toUpper()` is refused (`loom.nullable-receiver`), `n.code != null ? n.code.toUpper() : ""` is not. A masked list shows as an empty one in `For`, `Table`, `DataGrid` and `join`, and a masked `bool` as a dash in `n.paid ? "yes" : "no"`.
+
 ::: tabs backend
 == node
 ```ts
@@ -1046,7 +1048,7 @@ wire = if current_user != nil and (Enum.member?(current_user.permissions, "suppo
 
 A mask follows the value, not only the field: copying a masked value into a result, a stored field, an event or a message is refused (`loom.mask-flow`) unless the expression is written `exposed(…)`, which warns on every build ([domain modeling](03-domain-modeling.md#what-internal-and-secret-promise)). So is a capability `filter` or a policy rule that picks rows by a masked field: `allow local on Memo as m where exposed(m.desk) == currentUser.desk`. So is a refusal it decides, whether by a `precondition`, a gate, a declared error or an `invariant`, unless the caller is held to the mask.
 
-Two more gates guard the read paths a mask cannot reach: `loom.mask-flow` (a query-time projection reading a masked member of its source, or of a contained part of an aggregate it joins, would answer the field in clear), and `loom.field-mask-unsupported` (a backend hosting the aggregate does not emit read redaction yet — it names the backends, so the gate is honest rather than silent).
+Two more gates guard the read paths a mask cannot reach: `loom.mask-flow` (a query-time projection with no `select` would answer its source's masked fields in clear; what a `select` computes from one is null for a caller the mask refuses), and `loom.field-mask-unsupported` (a backend hosting the aggregate does not emit read redaction yet — it names the backends, so the gate is honest rather than silent).
 
 ## `currentUser` — claim access in domain logic
 
@@ -1061,7 +1063,7 @@ criterion TicketsMine of Ticket = assignee == currentUser.id
 ```ts
 // <context>/ticket.repository.ts — currentUser is a method param, parametrised into the bind
 async mine(currentUser: User): Promise<Ticket[]> {
-  const ticketRows = await this.db.select().from(schema.tickets)
+  const ticketRows = await conn.select().from(schema.tickets)
     .where(eq(schema.tickets.assignee, currentUser.id));
   // …
 }

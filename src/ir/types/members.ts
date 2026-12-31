@@ -1,3 +1,4 @@
+import type { OuterNamesIR } from "./aggregate.js";
 import type { ExprIR } from "./expr.js";
 import type { Messaged, StmtIR } from "./stmt.js";
 import type { SensitivityTags, Sourced, TypeIR } from "./types.js";
@@ -354,6 +355,8 @@ export interface EntityPartIR {
   /** Called by a body of the aggregate alone (`callKind: "part-operation"`): none is routed,
    *  and every write of one goes `into` the part itself. */
   operations: OperationIR[];
+  /** What its members name beyond it (`OuterNamesIR`). */
+  outer?: OuterNamesIR;
 }
 
 /** One field in an aggregate / part / value object's canonical

@@ -77,9 +77,11 @@ export function readsEmptyCell(e: ExprIR | undefined, ctx: WalkContext | undefin
   return e?.kind === "ref" && !!e.type && startsEmpty(e.type) && readsCell(e, ctx);
 }
 
-/** True when `e`, on a live pack, may be `undefined` as well as `null`. */
+/** True when `e`, on a live pack, may be `undefined` as well as `null`: a cell, or
+ *  a field of an answer, whose schema admits a server that leaves it out. */
 export function admitsBothAbsences(e: ExprIR, ctx: WalkContext): boolean {
   if (readsCell(e, ctx) || readsEmptyCell(e, ctx)) return true;
+  if (e.kind === "member") return !isBuiltinFrozenPack(ctx.pack.manifest?.name);
   return (
     e.kind === "ref" &&
     e.type?.kind === "optional" &&
