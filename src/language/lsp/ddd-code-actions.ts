@@ -12,7 +12,8 @@ import type { ModelPatch } from "../../diagnostics/contract.js";
 import { fixHintFor } from "../fix-hints.js";
 import { isMacroCall, type MacroCall } from "../generated/ast.js";
 import { type PatchTextEdit, resolvePatchEdits } from "../model-patch.js";
-import { enumerateScaffoldPageUnfolds, unfoldMacro } from "./unfold-macro.js";
+import { pageMacroSites } from "../page-macro-sites.js";
+import { enumerateScaffoldPageUnfolds, unfoldMacro, unfoldPageMacro } from "./unfold-macro.js";
 
 // ---------------------------------------------------------------------------
 // DddCodeActionProvider — the editor half of the fix-hint bridge.
@@ -78,6 +79,18 @@ export class DddCodeActionProvider implements CodeActionProvider {
         });
       }
     }
+
+    const offset = document.textDocument.offsetAt(params.range.start);
+    const site = pageMacroSites(document.parseResult.value).find(
+      ({ call: { $cstNode: cst } }) => cst && cst.offset <= offset && offset <= cst.end,
+    );
+    const unfolded = site && unfoldPageMacro(document, site);
+    if (unfolded)
+      actions.push({
+        title: unfolded.title,
+        kind: CodeActionKind.RefactorRewrite,
+        edit: { changes: { [document.textDocument.uri]: unfolded.edits } },
+      });
 
     for (const action of await this.fixHintActions(document, params)) actions.push(action);
     return actions;

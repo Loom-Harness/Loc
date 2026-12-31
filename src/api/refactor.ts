@@ -24,8 +24,9 @@ import type {
 } from "../diagnostics/contract.js";
 import { isMacroCall, type MacroCall } from "../language/generated/ast.js";
 import { RenameRefused } from "../language/lsp/rename-check.js";
-import { unfoldMacro as unfoldMacroCall } from "../language/lsp/unfold-macro.js";
+import { unfoldMacro as unfoldMacroCall, unfoldPageMacro } from "../language/lsp/unfold-macro.js";
 import { resolvePatchEdits } from "../language/model-patch.js";
+import { type PageMacroSite, pageMacroSites } from "../language/page-macro-sites.js";
 import { validate } from "./index.js";
 import { renameRefusal } from "./rename-check.js";
 import { isNavError, nameCst, resolveSymbol, withParsed } from "./symbol-resolver.js";
@@ -132,7 +133,16 @@ function findMacroCall(host: AstNode, macro: string): MacroCall | undefined {
   return undefined;
 }
 
+/** The calls of the page macro `macro` in the bodies of `host`. */
+const pageMacrosIn = (model: AstNode, host: AstNode, macro: string): PageMacroSite[] =>
+  pageMacroSites(model).filter(
+    (site) =>
+      site.macro === macro &&
+      AstUtils.getContainerOfType(site.element, (n): n is AstNode => n === host) !== undefined,
+  );
+
 /** Unfold a `has <macro>(...)` item on host `on` into its expanded source —
+ *  or every `columns(…)`, `fields(…)` or `cards(…)` in the page bodies of `on` —
  *  returns the edits (the `unfold-macro` refactor), not applied.  Host symbol
  *  unresolved → `not-found`; no such macro on it → `not-found` with the macros
  *  it does carry; un-unfoldable (unknown / kind-mismatch, or refused with the reason) → `cannot-unfold`. */
@@ -147,6 +157,11 @@ export async function unfoldMacro(
     if (isNavError(resolved)) return resolved;
 
     const call = findMacroCall(resolved.node, macro);
+    const inBody = call ? [] : pageMacrosIn(model, resolved.node, macro);
+    if (inBody.length > 0) {
+      const edits = inBody.flatMap((site) => unfoldPageMacro(doc, site)?.edits ?? []);
+      return { edits: edits.map(toNavEdit), title: `Unfold macro '${macro}'` };
+    }
     if (!call) {
       const available = [...AstUtils.streamAllContents(resolved.node)]
         .filter(

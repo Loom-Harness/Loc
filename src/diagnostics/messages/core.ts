@@ -209,6 +209,8 @@ export const messages = {
     `comparison between two different enums.`,
   "loom.ambiguous-name": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>
     `'${p.name}' is declared by several contexts (${p.contexts}). Name the context: ${p.spellings}.`,
+  "loom.ambiguous-name#page-macro": (p: { name: unknown; spellings: unknown }) =>
+    `'${p.name}' is declared in several places. Write which one is meant: ${p.spellings}.`,
   "loom.ambiguous-ui-type": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>
     `'${p.name}' is a type of several contexts (${p.contexts}). Name the context: ${p.spellings}.`,
   "loom.ambiguous-value-object": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>

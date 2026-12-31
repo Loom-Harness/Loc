@@ -1,0 +1,54 @@
+// The browser half of `page-macros-ui.ddd`: pages written out by an unfold show
+// what the model gained later, and an `except:` keeps its field out.
+
+/** Returns the reasons the probe failed, empty when it passed. */
+export async function pageMacrosProbe(browser, origin) {
+  const why = [];
+  const page = await browser.newPage();
+  page.on("pageerror", (e) => why.push(`pageerror: ${e.message}`));
+  const at = (id) => page.getByTestId(id);
+  const post = (path, data) => page.request.post(`${origin}/api${path}`, { data });
+  const expect = (what, got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want))
+      why.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+  };
+  const task = { title: "roof", done: true, pin: "77", estimate: 5, marks: [3, 4] };
+  const { id } = await (await post("/tasks", task)).json();
+
+  // The list and the record, each with what came after the unfold.
+  await page.goto(`${origin}/tasks`);
+  await at(`tasks-row-${id}`).waitFor({ timeout: 10_000 });
+  const heads = async (table) => (await table.locator("thead th").allInnerTexts()).map((t) => t.trim());
+  expect("the columns of the list", await heads(page.locator("table")), ["Title", "Done", "Estimate"]);
+  await page.goto(`${origin}/tasks/${id}`);
+  await at("tasks-detail-estimate").getByText("5").waitFor({ timeout: 10_000 });
+  const cells = async (card) => (await at(card).locator("tbody td").allInnerTexts()).map((t) => t.trim());
+  expect("the card of the list field", await cells("tasks-detail-marks"), ["3", "4"]);
+  expect("the card of the parts, before one", await cells("tasks-detail-steps"), []);
+  await at("tasks-detail-lead").getByText("—").waitFor({ timeout: 10_000 });
+
+  // A part the task has not: every line says so.
+  await page.goto(`${origin}/glance/${id}`);
+  await at("glance").waitFor({ timeout: 10_000 });
+  const missing = (await at("glance").innerText()).match(/—/g) ?? [];
+  expect("the lines of the missing part", missing.length, 4);
+  await page.goto(`${origin}/tasks/${id}`);
+  await at("tasks-detail-steps").waitFor({ timeout: 10_000 });
+
+  expect("the plan answers", (await post(`/tasks/${id}/plan`, { name: "tiles", hours: 8 })).status(), 204);
+  await page.reload();
+  await at("tasks-detail-lead").getByText("tiles").waitFor({ timeout: 10_000 });
+  expect("the card of the parts", await cells("tasks-detail-steps"), ["tiles", "8", "Yes", "a, b"]);
+  const text = await page.locator("body").innerText();
+  if (/pin/i.test(text)) why.push("the secret `pin` is on the page");
+
+  // The page written by hand.
+  await page.goto(`${origin}/board`);
+  await page.getByRole("link", { name: "roof" }).waitFor({ timeout: 10_000 });
+  expect("the columns of the board", await heads(page.locator("table")), ["Task", "Estimate"]);
+  await page.getByRole("link", { name: "roof" }).click();
+  await at("glance").getByText("tiles").waitFor({ timeout: 10_000 });
+  expect("the title on the glance", await at("tasks-detail-title").innerText(), "roof");
+  expect("the display on the glance", await at("tasks-detail-display").count(), 0);
+  return why;
+}

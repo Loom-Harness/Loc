@@ -127,6 +127,7 @@ import {
   selfId,
 } from "./api/factories.js";
 import { binaryExpr, stringLit } from "./api/ui-factories.js";
+import { expandPageMacros } from "./page-macros.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
@@ -270,18 +271,28 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
   // Ensure stdlib is registered before the first document is built.
   shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, async (docs) => {
     const late: (() => void)[] = [];
+    const expanded: { root: Model; doc: LangiumDocument }[] = [];
     for (const doc of docs) {
       const root = doc.parseResult.value as Model | undefined;
       // Macros name handlers and routes through `plural()`, so each sweep runs
       // in the dictionary of the document's own project.
       if (!root || _expandedRoots.has(root)) continue;
       _expandedRoots.add(root);
+      expanded.push({ root, doc });
       const finish = inLanguageOf(projectLanguage(root), () => expandModel(root, doc, shared));
       late.push(() => inLanguageOf(projectLanguage(root), finish));
     }
     // A `late` macro (`routes(of: S)`, `home`) reads what the other
     // clauses wrote, which may sit in a document listed after its own.
     for (const run of late) run();
+    // The macros inside page bodies come last: `pages` writes them, and they read
+    // the finished aggregates.
+    for (const { root, doc } of expanded)
+      inLanguageOf(projectLanguage(root), () =>
+        expandPageMacros(root, buildInventory(root, shared).Aggregate, (d) =>
+          recordDiagnostic(doc, d),
+        ),
+      );
   });
 }
 

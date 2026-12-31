@@ -207,6 +207,7 @@ export function pagesForAggregate(
   const links = siteLinks(ui);
   const pluralSnake = routeSegmentFor(agg.name);
   const aggName = agg.name;
+  const of = outside(aggName, agg.$container, facts);
   // The `policy { read T requires … }` gate guards `GET /<aggs>` — the very
   // read this List page makes.  Same reasoning as the workflow-instance pages:
   // the nav link's visibility is rendered from the PAGE's gate, so without this
@@ -222,11 +223,13 @@ export function pagesForAggregate(
       requires: listGate ? cloneGateInliningPolicies(listGate, agg) : undefined,
       // The full Breadcrumbs/Toolbar/QueryView/Table tree, emitted directly as
       // unfoldable source (no IR-phase sentinel expansion).
-      body: scaffoldList(aggName, list.columns, links, {
+      body: scaffoldList(aggName, links, {
         api,
+        of,
         paged: aggregateHasPagedFindAll(agg),
         creates: creates || written,
         label: list.label,
+        leftOut: list.leftOut,
       }),
       // The interactive-table sort/page state (M-T1.1):
       // `sortKey`/`sortDir` (string-init "", unsorted) drive column sort;
@@ -262,7 +265,7 @@ export function pagesForAggregate(
     page({
       name: "Detail",
       route: `/${pluralSnake}/:id`,
-      params: [param("id", idRef(outside(aggName, agg.$container, facts)))],
+      params: [param("id", idRef(of))],
       // `Stack { Breadcrumbs, Heading, QueryView }` — the read view's parts
       // flattened directly into the page Stack (spliced, not nested).  The
       // per-operation modals are auto-fanned INSIDE the QueryView's `data`
@@ -272,6 +275,7 @@ export function pagesForAggregate(
       body: callExpr("Stack", [
         ...scaffoldDetailsParts(agg, links, {
           api,
+          of,
           withWrites: true,
           replaced,
           commands,
