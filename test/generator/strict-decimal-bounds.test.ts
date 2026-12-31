@@ -49,7 +49,7 @@ function findFile(files: Map<string, string>, re: RegExp): string {
 describe("strict numeric bound on a decimal field emits an exclusive validator", () => {
   it("zod (node/Hono): `.gt(0.5)` / `.lt(2)`, integer bound stays `.min(5)`", async () => {
     const files = await filesFor("node", 3000);
-    const routes = findFile(files, /parcel\.routes\.ts$/i);
+    const routes = findFile(files, /parcel\.schemas\.ts$/i);
     expect(routes).toContain(
       '.refine((v: any) => v > 0.5, { message: "Weight must be greater than 0.5", params: { code: "field.greater-than", values: {"min":0.5} } })',
     );

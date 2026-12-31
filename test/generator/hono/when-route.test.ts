@@ -70,7 +70,7 @@ describe("hono routes — when canCommand gate", () => {
       `),
       "node",
     );
-    const r = nodeFile(files, "http/plain.routes.ts")!;
+    const r = [...files.values()].join("\n");
     expect(r).not.toContain("DisallowedError(");
     expect(r).not.toContain("can_touch");
   });

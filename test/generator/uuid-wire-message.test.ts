@@ -50,6 +50,6 @@ describe("a malformed id answers a sentence, not the uuid regex", () => {
     expect(problem).toContain(`.regex(UUID, ${JSON.stringify(UUID_WIRE_MESSAGE)})`);
     expect(problem).toContain(`const UUID = /${UUID_WIRE_PATTERN}/;`);
     // The body field rides that schema, so it inherits the message.
-    expect(fileEndingWith(files, "/ticket.routes.ts")).toMatch(/agent: UuidString/);
+    expect(fileEndingWith(files, "/ticket.schemas.ts")).toMatch(/agent: UuidString/);
   });
 });

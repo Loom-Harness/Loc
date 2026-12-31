@@ -36,7 +36,7 @@
 //
 // 200-body typing: every answer declares the schema of its type (`answerZod`).  An
 // aggregate or part is its `<Entity>Response`, imported from the aggregate's own
-// routes file (registered there once, so the spec keeps one `$ref`).
+// schemas file (registered there once, so the spec keeps one `$ref`).
 // ---------------------------------------------------------------------------
 
 import {

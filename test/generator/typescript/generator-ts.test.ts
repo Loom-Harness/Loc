@@ -32,7 +32,7 @@ describe("typescript generator", () => {
     expect(keys).toContain("sales/order.ts");
     expect(keys).toContain("sales/schema.ts");
     expect(keys).toContain("sales/order.repository.ts");
-    expect(keys).toContain("sales-api/order.routes.ts");
+    expect(keys).toContain("sales-api/order.schemas.ts");
     expect(keys).toContain("host/app.ts");
     expect(keys).toContain("package.json");
     expect(keys).toContain("tsconfig.json");
@@ -599,10 +599,9 @@ language Domain { term Order { plural: Orders } }
 
     it("routes emit catalog log events at the right levels via the bound child logger", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const routes = nodeFile(files, "http/order.routes.ts")!;
+      const routes = apiRoutes(files);
       const answers = files.get("platform/error-answers.ts")!;
-      // The log line names the aggregate its router is for.
-      expect(routes).toContain('app.onError(answerErrors("Order"));');
+      expect(routes).toContain("app.onError(answerErrors());");
       const dispatch = [...files].find(([p]) => p.endsWith("sales/dispatch.ts"))![1];
       // Business-narrative info lines from the create + operation seams.
       // The renderer bridges `c.get("log")` through an untyped cast
@@ -616,14 +615,12 @@ language Domain { term Order { plural: Orders } }
       );
       // onError: client/domain faults → warn; system faults → error.
       expect(answers).toMatch(
-        /\.get\("log"\)\.warn\(\{ event: "forbidden", \.\.\.named, message: err\.message, status: 403 \}\)/,
+        /\.get\("log"\)\.warn\(\{ event: "forbidden", message: err\.message, status: 403 \}\)/,
       );
       expect(answers).toMatch(
-        /\.get\("log"\)\.warn\(\{ event: "domain_error", \.\.\.named, message: err\.message, status: 422 \}\)/,
+        /\.get\("log"\)\.warn\(\{ event: "domain_error", message: err\.message, status: 422 \}\)/,
       );
-      expect(answers).toMatch(
-        /\.get\("log"\)\.warn\(\{ event: "not_found", \.\.\.named, status: 404 \}\)/,
-      );
+      expect(answers).toMatch(/\.get\("log"\)\.warn\(\{ event: "not_found", status: 404 \}\)/);
       expect(answers).toMatch(
         /\.get\("log"\)\.error\(\{ event: "extern_handler_threw", aggregate: err\.aggName, op: err\.opName, error: err\.message \}\)/,
       );
@@ -651,7 +648,7 @@ language Domain { term Order { plural: Orders } }
 
   it("emits a full wire-shape OrderResponse + findAll route + the repository's page read", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
-    const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
+    const orderRoutes = nodeFile(files, "http/order.schemas.ts")!;
     // Response carries every aggregate field + parts + derived.
     expect(orderRoutes).toMatch(/OrderResponse = z\.object/);
     expect(orderRoutes).toMatch(/customerId:/);
@@ -827,7 +824,7 @@ language Domain { term Order { plural: Orders } }
 language Domain { term Order { plural: Orders } }
 `;
       const files = await generateBackendFromSource(src, "node");
-      const routes = nodeFile(files, "http/order.routes.ts")!;
+      const routes = apiRoutes(files);
       const dispatch = [...files].find(([p]) => p.endsWith("sales/dispatch.ts"))![1];
       // The op is aggregate-owned now: the handler calls its gated function
       // (preconditions → hook → invariants run inside the method).  No editor, no registry, no
@@ -851,7 +848,7 @@ language Domain { term Order { plural: Orders } }
       // client.  Pin the absence.
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
       const httpIndex = files.get("host/app.ts")!;
-      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
+      const orderRoutes = apiRoutes(files);
       expect(httpIndex).not.toMatch(/defaultHook/);
       expect(orderRoutes).not.toMatch(/defaultHook/);
     });
@@ -984,7 +981,7 @@ language Domain { term Customer { plural: Customers } }
     // at module evaluation when the runtime worker dynamic-imports
     // the bundle.  This test asserts that http/workflows.ts emits
     // the schema declarations needed to make its request schemas
-    // self-contained, exactly like http/<agg>.routes.ts already does.
+    // self-contained, exactly like http/<agg>.schemas.ts already does.
     const src = `
       context Banking {
         enum AccountStatus { Open, Frozen, Closed }
@@ -1562,7 +1559,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
     it("absorbs single-field invariants on a value-object schema into idiomatic native chains", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
       // sales.ddd Cost: `invariant amount >= 0` + `invariant currency.length == 3`.
-      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
+      const orderRoutes = nodeFile(files, "http/order.schemas.ts")!;
       // Strict `z.number()`, not `z.coerce.number()`: a JSON body carries a
       // real number, and coercing accepted `false`/`"12"` for a field the spec
       // declares `{"type":"number"}` (schemathesis F7).
@@ -1585,7 +1582,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
     it("absorbs single-field op-precondition into idiomatic chain on <Op>Request", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
       // sales.ddd Order.addLine: `precondition qty > 0` (with int qty).
-      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
+      const orderRoutes = nodeFile(files, "http/order.schemas.ts")!;
       // `qty > 0` → recognised as min(1) on the int field.
       expect(orderRoutes).toMatch(
         // The published `format: int32` sits between the base type and the
@@ -1601,7 +1598,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
       // M-T6.8/SYS-1: sales.ddd Customer `invariant email.length > 0` now
       // constrains the UPDATE request DTO too (not just create), so an invalid
       // update is rejected at the wire boundary (422) instead of the domain floor.
-      const customerRoutes = nodeFile(files, "http/customer.routes.ts")!;
+      const customerRoutes = nodeFile(files, "http/customer.schemas.ts")!;
       expect(customerRoutes).toMatch(
         /UpdateCustomerRequest = z\.object\(\{[\s\S]*email: z\.string\(\)\.refine\(\(v: any\) => \[\.\.\.v\]\.length >= 1, \{ message: "Email must be at least 1 character", params: \{ code: "field\.min-length", values: \{"min":1\} \} \}\)/,
       );
@@ -1609,7 +1606,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 
     it("excludes invariants referencing aggregate state from Create<Agg>Request", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
-      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
+      const orderRoutes = nodeFile(files, "http/order.schemas.ts")!;
       // sales.ddd Order has `invariant lines.count > 0 when status == Confirmed`.
       // `lines` is a containment, not in the create-request body — the
       // classifier filters this out, so CreateOrderRequest carries NO
@@ -1626,7 +1623,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 
     it("excludes preconditions referencing helper-fns / aggregate state from <Op>Request", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
-      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
+      const orderRoutes = nodeFile(files, "http/order.schemas.ts")!;
       // Order.addLine has `precondition isMutable()` — references
       // `this.status` via a helper-fn.  Must NOT appear as a refine
       // on AddLineRequest (and the refine can't read `this`).
@@ -1658,7 +1655,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 language Domain { term User { plural: Users } }
 `;
       const files = await generateBackendFromSource(src, "node");
-      const routes = nodeFile(files, "http/user.routes.ts")!;
+      const routes = nodeFile(files, "http/user.schemas.ts")!;
       expect(routes).toMatch(
         /CreateUserRequest = z\.object\(\{[\s\S]*email: z\.string\(\)\.refine\(\(v: any\) => \/\^\[\^@\]\+@\.\+\$\/\.test\(v\), \{ message: "Email is not in the expected format", params: \{ code: "field\.pattern" \} \}\)\.openapi\(\{ pattern: \/\^\[\^@\]\+@\.\+\$\/\.source \}\)/,
       );
@@ -1697,7 +1694,7 @@ language Domain { term User { plural: Users } }
 language Domain { term Reservation { plural: Reservations } }
 `;
       const files = await generateBackendFromSource(src, "node");
-      const routes = nodeFile(files, "http/reservation.routes.ts")!;
+      const routes = nodeFile(files, "http/reservation.schemas.ts")!;
       // `fromTime < toTime` is cross-field — falls through to .refine, and a rule
       // over two fields names neither (no `path`).
       expect(routes).toMatch(

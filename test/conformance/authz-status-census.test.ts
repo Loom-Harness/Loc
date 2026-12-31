@@ -134,7 +134,7 @@ type Producer403 = {
 const SITES_403: Record<Platform, Producer403> = {
   node: {
     file: "platform/error-answers.ts",
-    mountedIn: { file: "/item.routes.ts", call: "answerErrors(" },
+    mountedIn: { file: "/a/routes.ts", call: "answerErrors(" },
     statusAt: /err instanceof ForbiddenError\)[\s\S]{0,400}?return problem\((\d+), "Forbidden"/,
     // The local `problem` helper hands the arm to the kit's one refusal door,
     // which writes the envelope.

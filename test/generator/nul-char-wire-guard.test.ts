@@ -107,7 +107,7 @@ const REFINE = '.refine((s: string) => !s.includes("\\u0000"))';
 
 describe("node — a zod refine the OpenAPI emitter cannot see", () => {
   it("guards a request string", async () => {
-    const routes = await file("node", "/a/order.routes.ts");
+    const routes = await file("node", "/a/order.schemas.ts");
     const create = routes.split("\n").find((l) => l.trim().startsWith("sku:"));
     expect(create, "the sku field is not emitted").toBeDefined();
     expect(create as string).toContain(REFINE);
@@ -136,7 +136,7 @@ describe("node — a zod refine the OpenAPI emitter cannot see", () => {
   });
 
   it("appends the guard AFTER a declared regex — the zod-3 ZodEffects trap", async () => {
-    const routes = await file("node", "/a/order.routes.ts");
+    const routes = await file("node", "/a/order.schemas.ts");
     const create = (routes.split("\n").find((l) => l.trim().startsWith("sku:")) ?? "") as string;
     // The declared pattern is a `field.pattern` refine (`/…/.test(v)`).
     const regexAt = create.indexOf(".test(v)");
@@ -147,7 +147,7 @@ describe("node — a zod refine the OpenAPI emitter cannot see", () => {
   });
 
   it("the RESPONSE string is not guarded", async () => {
-    const routes = await file("node", "/a/order.routes.ts");
+    const routes = await file("node", "/a/order.schemas.ts");
     const response = routes.slice(routes.indexOf("const OrderResponse = z.object({"));
     const sku = response.split("\n").find((l) => l.trim().startsWith("sku:"));
     expect(sku, "the response sku is not emitted").toBeDefined();

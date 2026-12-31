@@ -169,10 +169,7 @@ import {
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
 import { renderGatesModule } from "../../../generator/typescript/gates-builder.js";
-import {
-  nameRepositoryInstances,
-  nameRouteInstances,
-} from "../../../generator/typescript/instance-names.js";
+import { nameRepositoryInstances } from "../../../generator/typescript/instance-names.js";
 import { renderInstanceWire } from "../../../generator/typescript/instance-wire.js";
 import {
   apiFiles,
@@ -2180,7 +2177,7 @@ export function generateTypeScriptForContexts(
     ? renderByIdCacheModule(system.sys, system.deployable, cachedReads)
     : null;
   if (byIdCacheModule) out.set(BY_ID_CACHE_PATH, byIdCacheModule);
-  // The api unit holding each aggregate's derived routes.
+  // The api unit holding each aggregate's schemas.
   const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
   // A deployable another deployable calls keeps the idempotency-key store.
   const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
@@ -2318,7 +2315,9 @@ export function generateTypeScriptForContexts(
     const artifact: HonoArtifact = {
       ...placed,
       context: placed.context ?? ctxName,
-      ...(placed.category === "http-routes" ? { api: placed.api ?? routesApi(ctxName) } : {}),
+      ...(placed.category === "aggregate-schemas" || placed.category === "base-routes"
+        ? { api: placed.api ?? routesApi(ctxName) }
+        : {}),
     };
     const finalPath = contextLayoutAdapter.pathFor(artifact, emitCtx);
     out.set(finalPath, artifact.content);
@@ -2715,19 +2714,13 @@ export function generateTypeScriptForContexts(
         aggName: agg.name,
         members: portMembersFromSource(repoContent, portRowTypes(agg, ctx)),
       });
-      // Routes file — dispatched through the deployable's resolved style
+      // Schemas file — dispatched through the deployable's resolved style
       // adapter (the layered StyleAdapter by default; size-1 menu, so the
       // same object).
       const style = emitCtx.styleAdapter ?? layeredStyleAdapter;
       const artifacts = style.emitForAggregate?.(agg, emitCtx) ?? [];
       for (const artifact of artifacts) {
-        const routes = artifact as HonoArtifact;
-        placeArtifact(
-          ctx.name,
-          { ...routes, content: nameRouteInstances(routes.content, agg, paramNames) },
-          agg.origin,
-          construct,
-        );
+        placeArtifact(ctx.name, artifact as HonoArtifact, agg.origin, construct);
       }
       const testsFile = renderTestsFile(agg, ctx, testUser);
       if (testsFile) {
@@ -2840,7 +2833,7 @@ export function generateTypeScriptForContexts(
         );
         place(
           ctx.name,
-          "http-routes",
+          "base-routes",
           base.name,
           buildBaseRoutesFile(base, read, ctx),
           base.origin,
@@ -2906,7 +2899,7 @@ export function generateTypeScriptForContexts(
         );
         place(
           ctx.name,
-          "http-routes",
+          "base-routes",
           base.name,
           buildBaseRoutesFile(base, read, ctx),
           base.origin,

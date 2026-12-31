@@ -96,7 +96,7 @@ function pagedRunFind(
  *  pagination controls; the body calls the synthesized paged FIND repo method
  *  (`findAllBy<Criterion>`) and returns the envelope with items wire-projected.
  *  The 200 body declares the named `<Carrier>Paged` schema the reference
- *  contract names (imported from the aggregate routes file that exports it, or
+ *  contract names (imported from the aggregate schemas file that exports it, or
  *  declared in the api file when no derived find does); the body stays the plain
  *  JSON envelope, cast to that schema's inferred type. */
 function emitPagedRunHandler(

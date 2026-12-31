@@ -81,7 +81,7 @@ async function honoApiFiles(src: string): Promise<Map<string, string>> {
 describe("request-component names (F-026)", () => {
   it("owner-qualifies BOTH halves of a genuine collision", async () => {
     const files = await honoApiFiles(COLLIDING_SRC);
-    const routes = nodeFile(files, "api/http/workOrder.routes.ts") ?? "";
+    const routes = nodeFile(files, "api/http/workOrder.schemas.ts") ?? "";
     const workflows = files.get("api/host/workflows.ts") ?? "";
     expect(routes).not.toBe("");
     expect(workflows).not.toBe("");
@@ -96,7 +96,7 @@ describe("request-component names (F-026)", () => {
     // reference in `createRoute`.  A fix that moved only the `.openapi()` label
     // would emit TypeScript that does not compile, so all three are pinned per
     // file — this is the assertion that fails if the three drift apart.
-    // The aggregate's request schema is declared in its `<agg>.routes.ts` and
+    // The aggregate's request schema is declared in its `<agg>.schemas.ts` and
     // referenced by the api unit's router; the workflow's lives in one file.
     const apiRoutes = files.get("api/ops-api/routes.ts") ?? "";
     expect(apiRoutes).not.toBe("");
@@ -124,7 +124,7 @@ describe("request-component names (F-026)", () => {
 
   it("leaves a collision-free model on today's short names", async () => {
     const files = await honoApiFiles(COLLISION_FREE_SRC);
-    const routes = nodeFile(files, "api/http/workOrder.routes.ts") ?? "";
+    const routes = nodeFile(files, "api/http/workOrder.schemas.ts") ?? "";
     const workflows = files.get("api/host/workflows.ts") ?? "";
 
     expect(routes).toContain('}).openapi("ScheduleWorkOrderRequest");');
@@ -137,7 +137,7 @@ describe("request-component names (F-026)", () => {
     // NARROW, per the .NET precedent: `create`/`update` on the same aggregate
     // are minted by the same rule as `schedule` and must not be dragged along.
     const routes =
-      nodeFile(await honoApiFiles(COLLIDING_SRC), "api/http/workOrder.routes.ts") ?? "";
+      nodeFile(await honoApiFiles(COLLIDING_SRC), "api/http/workOrder.schemas.ts") ?? "";
     expect(routes).toContain('}).openapi("CreateWorkOrderRequest");');
     expect(routes).toContain('}).openapi("UpdateWorkOrderRequest");');
     expect(routes).not.toContain("WorkOrdersCreateWorkOrderRequest");
@@ -161,7 +161,7 @@ describe("shipped examples publish unique request components", () => {
       "utf8",
     );
     const files = await generateSystemFiles(withPlurals(src));
-    const routes = nodeFile(files, "api/http/order.routes.ts") ?? "";
+    const routes = nodeFile(files, "api/http/order.schemas.ts") ?? "";
     const workflows = files.get("api/host/workflows.ts") ?? "";
     expect(routes).toContain('}).openapi("OrdersConfirmOrderRequest");');
     expect(workflows).toContain('}).openapi("WorkflowsConfirmOrderRequest");');
@@ -263,7 +263,7 @@ describe("the create request is an owner too (F-026)", () => {
 
   it("qualifies Create<Agg>Request against a workflow named create<Agg>", async () => {
     const files = await generateSystemFiles(withPlurals(CREATE_COLLIDES));
-    const routes = nodeFile(files, "api/http/workOrder.routes.ts") ?? "";
+    const routes = nodeFile(files, "api/http/workOrder.schemas.ts") ?? "";
     const workflows = files.get("api/host/workflows.ts") ?? "";
 
     expect(routes).toContain('}).openapi("WorkOrdersCreateWorkOrderRequest");');

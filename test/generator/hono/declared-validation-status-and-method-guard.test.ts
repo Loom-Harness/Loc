@@ -70,8 +70,8 @@ async function routers(): Promise<{ order: string; tag: string; api: string; ind
     return writeOutRefusals(hit as string);
   };
   return {
-    order: pick("/order.routes.ts"),
-    tag: pick("/tag.routes.ts"),
+    order: pick("/order.schemas.ts"),
+    tag: pick("/tag.schemas.ts"),
     api: pick("sales-api/routes.ts"),
     index: pick("host/app.ts"),
   };

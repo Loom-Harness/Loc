@@ -112,7 +112,7 @@ describe("acronym-named declarations: one table name, one route segment", () => 
   /** Where each backend mounts an aggregate's routes, and how it spells the
    *  mount — read from the router, not from a shared constant. */
   const ROUTE_MOUNT: Record<Backend, { file: RegExp; mount: RegExp }> = {
-    node: { file: /\/host\/app\.ts$/, mount: /app\.route\("\/api\/(\w+)"/g },
+    node: { file: /-api\/routes\.ts$/, mount: /^\s+path: "\/(\w+)",$/gm },
     dotnet: { file: /Controller\.cs$/, mount: /\[Route\("api\/(\w+)"\)\]/g },
     java: { file: /Controller\.java$/, mount: /@RequestMapping\("\/api\/(\w+)"\)/g },
     python: {

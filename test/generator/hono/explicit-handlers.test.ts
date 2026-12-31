@@ -70,7 +70,7 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
     expect(router).toContain(
       '200: { description: "OK", content: { "application/json": { schema: OrderResponse } } }',
     );
-    expect(router).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\/order\.routes";/);
+    expect(router).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\/order\.schemas";/);
     expect(router).not.toContain("const OrderResponse =");
     expect(router).not.toContain("OrderResponseResponse");
     // A scalar (int) return declares its own schema, as the reference contract

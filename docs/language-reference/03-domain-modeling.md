@@ -648,7 +648,7 @@ A constant default is also the column's database default, and it stays there per
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — default lands on the zod input schema
+// <api>/order.schemas.ts — default lands on the zod input schema
 const CreateOrderRequest = z.object({
   reference: z.string(),
   note: z.string().default("pending"),

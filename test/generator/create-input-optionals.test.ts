@@ -67,7 +67,7 @@ describe("create-input contract — optionals are included", () => {
 
   it("Hono CreateRequest includes optionals as nullish, requires the rest", async () => {
     const files = await generated;
-    const routes = findFile(files, /project\.routes\.ts$/i)!;
+    const routes = findFile(files, /project\.schemas\.ts$/i)!;
     const block = routes.match(/const CreateProjectRequest = z\.object\(\{[\s\S]*?\}\)/)![0];
     expect(block).toMatch(
       /name:\s*z\.string\(\)\.refine\(\(s: string\) => !s\.includes\("\\u0000"\)\),/,

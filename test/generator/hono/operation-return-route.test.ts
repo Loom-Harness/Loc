@@ -22,7 +22,7 @@ const SRC = `
 
 async function routes(): Promise<string> {
   const files = await generateBackendFiles(SRC, "node");
-  return nodeFile(files, "http/order.routes.ts")!;
+  return nodeFile(files, "http/order.schemas.ts")!;
 }
 
 // The operation route itself lives in the api's route file; the result-union

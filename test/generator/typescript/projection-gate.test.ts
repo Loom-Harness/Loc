@@ -80,7 +80,7 @@ describe("node/Hono projection `requires` gate emission", () => {
     // The gate text goes to the `forbidden` log line; the body carries
     // `err.detail` (the constant `Forbidden`, never the gate source).
     expect(r).toMatch(
-      /if \(err instanceof ForbiddenError\) \{\s*c\.get\("log"\)\.warn\(\{ event: "forbidden", \.\.\.named, message: err\.message, status: 403 \}\);\s*recordDomainFault\("forbidden"\);\s*return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\);/,
+      /if \(err instanceof ForbiddenError\) \{\s*c\.get\("log"\)\.warn\(\{ event: "forbidden", message: err\.message, status: 403 \}\);\s*recordDomainFault\("forbidden"\);\s*return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\);/,
     );
   });
 });

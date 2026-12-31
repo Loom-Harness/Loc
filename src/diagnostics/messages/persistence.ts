@@ -267,10 +267,10 @@ export const messages = {
     `deployable hosting '${p.context}' also hosts on the same storage (on a live target with ` +
     "relational persistence).",
   "loom.exists-unsupported#self": (p: { aggregate: unknown; source: unknown }) =>
-    `${p.source}: 'exists ${p.aggregate}' quantifies over the row's own aggregate. A self-` +
-    "correlated EXISTS needs a second alias of the same table, which no query renderer emits; " +
-    "compare the row's own fields directly, quantify over a different aggregate, or test it in " +
-    "an application-layer gate ('requires' / 'when'), where the read is a query of its own.",
+    `${p.source}: 'exists ${p.aggregate}' quantifies over the aggregate of the row being ` +
+    "filtered, which a query cannot do. Compare the row's own fields directly, quantify over a " +
+    "different aggregate, or ask it by itself in a gate ('requires' / 'when') and not inside " +
+    "another 'exists': there the read is a query of its own.",
   "loom.exists-unsupported#ref-membership": (p: {
     aggregate: unknown;
     source: unknown;

@@ -59,7 +59,7 @@ function expectOnlyParams(schema: string, spell: (n: string) => string, label: s
 describe("the create request schema is the declared param list", () => {
   it("node — the zod request schema and the factory", async () => {
     const files = await generateSystemFiles(withPlurals(withPlatform("node")));
-    const routes = file(files, "d/scheduling-api/appointment.routes.ts");
+    const routes = file(files, "d/scheduling-api/appointment.schemas.ts");
     expectOnlyParams(
       slice(
         routes,

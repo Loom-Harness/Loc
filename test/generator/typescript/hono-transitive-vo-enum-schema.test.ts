@@ -47,8 +47,8 @@ const SRC = `
 async function routesFile(): Promise<string> {
   const files = await generateSystemFiles(SRC);
   // The per-aggregate route module that emits the wire schemas.
-  const path = [...files.keys()].find((k) => k.endsWith("/customer.routes.ts"));
-  expect(path, "customer.routes.ts not emitted").toBeDefined();
+  const path = [...files.keys()].find((k) => k.endsWith("/customer.schemas.ts"));
+  expect(path, "customer.schemas.ts not emitted").toBeDefined();
   return files.get(path!)!;
 }
 

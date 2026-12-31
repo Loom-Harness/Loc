@@ -38,8 +38,8 @@ describe("TS/Hono generator — field access modifiers", () => {
 
   it("CreateAccountRequest Zod schema includes immutable/secret, excludes protected/token/internal", async () => {
     const files = await gen(FIXTURE);
-    const routes = nodeFile(files, "http/account.routes.ts");
-    expect(routes, "account.routes.ts should be emitted").toBeDefined();
+    const routes = nodeFile(files, "http/account.schemas.ts");
+    expect(routes, "account.schemas.ts should be emitted").toBeDefined();
     // Locate the CreateAccountRequest schema block specifically —
     // ends at the closing call to .openapi("CreateAccountRequest").
     const createReq =

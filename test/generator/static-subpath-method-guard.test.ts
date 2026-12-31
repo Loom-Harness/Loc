@@ -153,15 +153,10 @@ describe("each backend mounts the guard ahead of routing", () => {
     expect(guard, "the guard is not emitted").toBeGreaterThan(-1);
     // Hono runs handlers in registration order: a guard registered after a
     // router never sees the request that router's `/{id}` route captures.
-    for (const mount of [
-      'app.route("/api", aRoutes(',
-      'app.route("/api/customers", customerRoutes(',
-    ]) {
-      const at = index.indexOf(mount);
-      expect(at, `${mount} is not mounted`).toBeGreaterThan(-1);
-      expect(guard).toBeLessThan(at);
-    }
-    expect(fileEndingWith(files, "/a/customer.routes.ts")).not.toContain("staticSubpathMethods");
+    const mount = index.indexOf('app.route("/api", aRoutes(');
+    expect(mount, "the api's router is not mounted").toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(mount);
+    expect(fileEndingWith(files, "/a/routes.ts")).not.toContain("staticSubpathMethods");
   });
 
   it("python — ASGI middleware, added first so it is innermost", async () => {

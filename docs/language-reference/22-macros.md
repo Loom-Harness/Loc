@@ -153,7 +153,7 @@ public update(name: string, price: number): void {
 }
 ```
 ```ts
-// <api>/product.routes.ts — request schema is the writable update fields
+// <api>/product.schemas.ts — request schema is the writable update fields
 const UpdateProductRequest = z.object({
   name: z.string(),
   price: z.number(),

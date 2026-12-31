@@ -27,9 +27,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
-import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -37,7 +35,6 @@ import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../../util/security-headers.js";
-import { routeSegmentFor } from "../../../util/storage-names.js";
 import {
   resetTableDiscoverySql,
   TEST_CLOCK_PATH,
@@ -57,26 +54,15 @@ import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesMount } from "../base-reader-builder.js";
 import { databaseArmLines } from "../database-arms.js";
 import { indexRowTooLargeArm } from "../index-row-arm.js";
-import {
-  authModule,
-  barrel,
-  NODE_MODULES,
-  obsFile,
-  obsModule,
-  resourceModule,
-  routesModule,
-} from "../layout.js";
+import { authModule, barrel, NODE_MODULES, obsFile, obsModule, resourceModule } from "../layout.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
 import { connectionOf } from "./database-handle.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
-// The per-aggregate routes file is built procedurally in
-// `routes-builder.ts` because the OpenAPI annotations push it past
-// what's pleasant to read in a template.  This file owns just the
-// `createApp` composition entry, which mounts each aggregate's
-// sub-router and exposes `/openapi.json`.
+// The `createApp` composition entry, which mounts each api's router and
+// exposes `/openapi.json`.
 /** A per-served-api explicit-route router (unfoldable-api-derivation.md, A2) to
  *  mount in `createApp`: the exported factory name, its module path, and the
  *  base path it mounts at. */
@@ -501,17 +487,11 @@ export function renderHttpIndex(
   const checkSchema = !usingMikro && options.checkSchema === true;
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
-  // A built-in each context holds has written routes only.
-  const aggregates = ctx.aggregates.filter((a) => !a.isAbstract && !servedPerContext(a));
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
   const routedBases = ctx.aggregates.filter((a) => a.isAbstract && !!routedPolymorphicRead(a, ctx));
   const baseRoutes = routedBases.map(baseRoutesMount);
-  const aggregateRoutes = aggregates.map(
-    (a) =>
-      `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${ref(tsNamed(routesModule(a.name), `${lowerFirst(a.name)}Routes`))}());`,
-  );
   // Extern operations (extern (b)) re-home to aggregate-owned hooks
   // implemented by a scaffold-once subclass — a missing implementation is a
   // COMPILE error (unimplemented abstract), so there is no boot-time registry
@@ -770,7 +750,7 @@ export function renderHttpIndex(
         ]
       : []),
     ...savePreconditionArmLines([ctx]),
-    ...indexRowTooLargeArm(""),
+    ...indexRowTooLargeArm(),
     // The file routes call the object store from this app.
     ...(fileUpload
       ? [
@@ -1019,14 +999,13 @@ export function renderHttpIndex(
       "  });",
       ...testResetRoute,
       ...staticSubpathGuard(contextStaticSubpathRoutes([ctx])),
-      // Explicit routes mount AHEAD of the aggregate routers: Hono answers with
-      // the first registered match, so `GET /api/orders/{id}` would otherwise
+      // Explicit routes mount AHEAD of the base routers: Hono answers with the
+      // first registered match, so a base's `GET /api/orders/{id}` would otherwise
       // take `GET /api/orders/order_by_code` (`id = "order_by_code"`, a 422)
       // before the routed handler declared for that exact path.  The routers
       // of every other backend rank the literal segment first on their own.
       // A route that waits for a closer one of theirs is mounted after them.
       ...explicitRouterMounts.slice(0, aheadOfDerived),
-      ...aggregateRoutes,
       ...baseRoutes,
       workflowMount,
       realtimeMount,

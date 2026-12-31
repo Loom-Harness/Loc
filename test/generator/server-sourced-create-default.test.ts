@@ -31,8 +31,8 @@ const HONO = (field: string, extra = "") => `
 `;
 
 function routesOf(files: Map<string, string>): string {
-  const hit = [...files.entries()].find(([k]) => k.endsWith("order.routes.ts"));
-  if (!hit) throw new Error("no order.routes.ts");
+  const hit = [...files.entries()].find(([k]) => k.endsWith("order.schemas.ts"));
+  if (!hit) throw new Error("no order.schemas.ts");
   return hit[1];
 }
 

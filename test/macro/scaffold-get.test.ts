@@ -167,12 +167,10 @@ describe("getHandler — generated on every backend", () => {
     expect(controller).toContain("def respond(conn, {:error, {:not_found, detail}})");
   });
 
-  it("node: mounts the explicit routes ahead of the aggregate's `/{id}`", async () => {
+  it("node: mounts the api's router and no router of an aggregate", async () => {
     const index = (await generateSystemFiles(MACRO("node"))).get("api/host/app.ts") as string;
-    const explicit = index.indexOf('app.route("/api", salesApiRoutes());');
-    const orders = index.indexOf('app.route("/api/orders", orderRoutes(');
-    expect(explicit).toBeGreaterThan(-1);
-    expect(orders).toBeGreaterThan(explicit);
+    expect(index).toContain('app.route("/api", salesApiRoutes());');
+    expect(index).not.toContain('app.route("/api/orders"');
   });
 
   it("python: includes the explicit router ahead of the aggregate routers", async () => {

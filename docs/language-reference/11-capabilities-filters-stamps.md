@@ -358,7 +358,7 @@ _observeOnCreate(): Trail[] {
   return appended;
 }
 
-// order.routes.ts
+// routes.ts
 createRoute({ method: "post", path: "/", operationId: "createOrder", middleware: [command("create")] as const, … })
 
 // host/workflows.ts

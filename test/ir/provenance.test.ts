@@ -373,7 +373,7 @@ describe("provenanced — TypeScript emission", () => {
 
   it("rides the lineage on the wire", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
-    const routes = files.get("api/m-api/cart.routes.ts")!;
+    const routes = files.get("api/m-api/cart.schemas.ts")!;
     // The lineage rides INSIDE the provenanced field's own response key as the
     // `Provenanced<T>` carrier (M-T6.12) — no trailing `total_provenance`
     // sibling — over the shared nullable lineage schema.

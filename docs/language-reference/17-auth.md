@@ -306,7 +306,7 @@ The transitive closure is precomputed at lowering (`impliedBy` on the permission
 ::: tabs backend
 == node
 ```ts
-// <api>/ticket.routes.ts — the gate written as `contains(permissions.ticketsReassign)`
+// <api>/routes.ts — the gate written as `contains(permissions.ticketsReassign)`
 if (!((currentUser.permissions).includes("support.ticketsReassign")
    || (currentUser.permissions).includes("support.ticketsAdmin")))
   throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.ticketsReassign)");
@@ -341,7 +341,7 @@ subdomain Sales {
 }
 ```
 ```ts
-// node — d/<api>/customer.routes.ts
+// node — d/<api>/routes.ts
 if (!(((currentUser.permissions).includes("ops.cancel") || (currentUser.permissions).includes("ops.admin")))) throw new ForbiddenError(…);
 ```
 
@@ -408,7 +408,7 @@ The gate is **not domain logic and is not emitted into the aggregate**: the lead
 ::: tabs backend
 == node
 ```ts
-// <api>/ticket.routes.ts — post-load, pre-call; note the gate is here, not in <context>/ticket.ts
+// <api>/routes.ts — post-load, pre-call; note the gate is here, not in <context>/ticket.ts
 const currentUser = c.get("currentUser") as User;
 const aggregate = await repo.getById(Ids.TicketId(id));
 if (!(currentUser.role === "agent" || (currentUser.permissions).includes("support.ticketsClose")
@@ -425,7 +425,7 @@ public close(): void {
 }
 ```
 ```ts
-// <api>/ticket.routes.ts — the shared catch
+// platform/error-answers.ts — the shared catch
 if (err instanceof ForbiddenError) return problem(403, "Forbidden", err.detail, "problem.forbidden");  // err.detail is "Forbidden"
 if (err instanceof DomainError)    return problem(422, "Unprocessable Entity", err.message);
 ```
@@ -474,7 +474,7 @@ end
 **Read-side gates are `currentUser`-only.** An aggregate's policy read gate, a `projection`'s gate and a workflow's header gate all run *before* any row is loaded, so referencing an aggregate field is a compile error — `loom.policy-read-gate-not-current-user`, `loom.projection-gate-not-current-user`, `loom.workflow-gate-not-current-user` respectively (each names the offending reference and points at the alternative). The policy read gate (see [below](#read--who-may-read-an-aggregate)) emits an in-handler 403 at the top of every read route of its aggregate:
 
 ```ts
-// <api>/ticket.routes.ts — GET /open, under `policy { read Ticket requires currentUser.role == agent }`
+// <api>/routes.ts — GET /open, under `policy { read Ticket requires currentUser.role == agent }`
 if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: find open");
 const result = await repo.open();
 ```
@@ -702,7 +702,7 @@ policy { allow share on Category when currentUser.role == manager }
 ```ts
 // <ctx>/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
 or(eq(schema.categories.tenant, userOf(this.#work.caller).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenant, schema.categories.tenant)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, userOf(this.#work.caller).id), eq(schema.categoryShares.tenant, userOf(this.#work.caller).operatingTenant)))), /* CategoryShare's own read scope */)})`)
-// <api>/categoryShare.routes.ts — the share gate, then write access to the row
+// <api>/routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
 if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category and x.tenant == organizationContext.org");
 ```
@@ -965,7 +965,7 @@ policy {
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — GET /orders/{id}
+// <api>/routes.ts — GET /orders/{id}
 if (!(currentUser.role === "clerk")) throw new ForbiddenError("Forbidden: find byId");
 ```
 == dotnet
@@ -1023,7 +1023,7 @@ export function ticketWire(ticket: ReadOnlyTicket, currentUser: User | null) {
 }
 ```
 ```ts
-// <api>/ticket.routes.ts — every read route projects through it
+// <api>/routes.ts — every read route projects through it
 const viewer = c.get("currentUser") ?? null;
 return answer(c, wireList(result.map((r) => ticketWire(r, viewer))), 200);
 ```
@@ -1069,7 +1069,7 @@ async mine(currentUser: User): Promise<Ticket[]> {
 }
 ```
 ```ts
-// <api>/ticket.routes.ts — the route threads the verified principal in
+// <api>/routes.ts — the route threads the verified principal in
 const currentUser = c.get("currentUser") as User;
 const result = await repo.mine(currentUser);
 ```

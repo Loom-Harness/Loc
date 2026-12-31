@@ -155,14 +155,14 @@ the shared units `host/`, `platform/` and `kernel/`.  For a deployable hosting
 │   └── dispatch.ts  bus.ts          # the context's handlers, `dispatch<Record>` and `page<Record>`, and its typed bus (when it has any)
 ├── products/ …
 ├── sales-api/
-│   ├── order.routes.ts              # OpenAPIHono router with createRoute() + Zod request/response schemas
-│   └── routes.ts                    # the api's explicit `route`s (when it declares any)
-└── catalog-api/product.routes.ts
+│   ├── order.schemas.ts             # Zod request/response schemas of one aggregate
+│   └── routes.ts                    # the api's `route`s, on one OpenAPIHono router
+└── catalog-api/ …                   # an abstract base's paged read is `<base>.routes.ts`
 ```
 
 A route parses its request, calls an entry of the context and answers what it returns;
 generation refuses one that imports a repository or a class of a context.
-A context's per-aggregate route files live in the first served api that exposes
+A context's per-aggregate schema files live in the first served api that exposes
 it; a deployable that serves no api puts them in `api/`.  The routes themselves
 are mounted from each api's `routes.ts`.  The layout is decided in
 one module, `src/generator/typescript/layout.ts`.
@@ -203,7 +203,7 @@ field is **not** persisted as a column on the owner table.
 
 - `app.use("*", cors())` (permissive; pin in `.loomignore` for prod)
 - `app.get("/health", ...)`
-- `app.route("/<plural>", <agg>Routes())`
+- `app.route("/api", <api>Routes())`
 - `app.doc("/openapi.json", { openapi: "3.1.0", … })`
 
 ---

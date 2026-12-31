@@ -1,5 +1,4 @@
-import { ref } from "../../../generator/_imports/symbol.js";
-import { tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { tsDeclSlot, tsImportSlot } from "../../../generator/_imports/ts.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
   PROVENANCED_REQUEST_ERROR,
@@ -12,7 +11,7 @@ import {
   unionMemberObjects,
   unionMembers,
 } from "../../../generator/_payload/union-wire.js";
-import { camelId, opFind, SCHEMA_NAMES } from "../../../generator/_symbols/plan.js";
+import { SCHEMA_NAMES } from "../../../generator/_symbols/plan.js";
 import {
   FILE_REF_ZOD,
   isNullishZod,
@@ -20,7 +19,6 @@ import {
   REQUEST_FILE_REF_ZOD,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
-import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import {
   barrel,
   inContext,
@@ -29,16 +27,10 @@ import {
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
 import {
-  answerHeld,
-  recordedAnswer,
-  recordsHistory,
-} from "../../../generator/typescript/read-record.js";
-import {
   domainTypeRef,
   renderModuleExpr,
 } from "../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   chainSingleFieldNative,
   openapiLimitMeta,
@@ -49,14 +41,11 @@ import {
 } from "../../../generator/zod-refine.js";
 import { isNumberSized, sizeOf } from "../../../ir/enrich/codec.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
-import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
-  servesDerivedRoute,
 } from "../../../ir/plan/index.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
-import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { serverDefaultedFields } from "../../../ir/plan/server-default.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -73,20 +62,17 @@ import type {
   EnrichedBoundedContextIR,
   EnrichedEntityPartIR,
   ExprIR,
-  FindIR,
   InvariantIR,
   OperationIR,
   RepositoryIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
-import { findGateUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import {
   peelCollection,
   peelNullable,
   type WirePrimitive,
   wireTypeInfo,
 } from "../../../ir/types/wire-types.js";
-import { type ApiOperationIR, relativeOpPath } from "../../../ir/util/api-surface.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
@@ -101,14 +87,9 @@ import {
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { fieldFixedMessage } from "../../../ir/util/wire-policy.js";
-import { API_BASE_PATH } from "../../../util/api-base.js";
-import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { sizeDescription } from "../../../util/exact-decimal.js";
-import { lowerFirst, upperFirst } from "../../../util/naming.js";
-import { routeSegmentFor } from "../../../util/storage-names.js";
+import { upperFirst } from "../../../util/naming.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
-import { errorLadderUse } from "./error-ladder.js";
-import { problemResponseLines } from "./problem-responses.js";
 import {
   enumSchemaDecls,
   PROVENANCE_LINEAGE_DECL,
@@ -118,111 +99,19 @@ import {
 } from "./wire-schema-decls.js";
 
 // ---------------------------------------------------------------------------
-// Hono routes file with OpenAPI annotations.
-//
-// Uses `@hono/zod-openapi`'s `OpenAPIHono` + `createRoute({...})` so every
-// route is fully typed and self-describes via /openapi.json.  The response
-// shape is the full wire DTO — root id + every field + nested DTOs for
-// contained parts and value objects + derived values — so a frontend can
-// render real data, not just the row's primary key.
-//
-// The wire shape is symmetric with the .NET path: same field set, same
-// nesting, same casing.  The cross-check e2e test diffs the two specs to
-// catch drift.
+// The zod schemas of one aggregate's requests and responses, each named with
+// `.openapi("<Name>")` so `/openapi.json` publishes it as a component.  A
+// response schema is the full wire record: the root id, every field, the parts
+// and value objects it holds and its derived values.
 // ---------------------------------------------------------------------------
 
-// ── Response-boundary read masking (`mask unless`, authorization.md §5) ──
-// The serializer of a masked aggregate takes the caller (`employeeWire(x, viewer)`)
-// and answers null for a masked field they may not see.  The caller is resolved
-// fail-closed: unauthenticated → null → redacted.
-
-// ── Entity history — `GET /<agg>/{id}/history` (docs/audit.md) ──────────────
-
-/** The derived history route.  Its gate, `historyFind.requires`, runs ahead of
- *  the read; the row's own scope and the serializer are the reader's
- *  (`emit/history-query.ts`). */
-function emitHistoryRoute(
-  agg: EnrichedAggregateIR,
-  find: FindIR,
-  /** The context's `httpStatus` overrides.  This route's declared set is
-   *  hand-rolled (the history find is `synthesized`, so `deriveContextOperations`
-   *  skips it — see `apiSurfaceCoverage.notLifted`), so it resolves the
-   *  `forbidden` / `not-found` rungs here: the runtime answer comes from the
-   *  router's shared arms, which resolve the same map. */
-  statuses: Record<string, number> | undefined,
-  /** The aggregate's reads are recorded. */
-  recorded: boolean,
-): string[] {
-  const out: string[] = [];
-  const findGate = ladderPredicates(findLadder(find))[0];
-  const aggSlug = routeSegmentFor(agg.name);
-  out.push(`${T.serve}(app,`);
-  out.push(`  createRoute({`);
-  out.push(`    method: "get",`);
-  out.push(`    path: "/{id}/history",`);
-  out.push(`    tags: ["${aggSlug}"],`);
-  out.push(`    operationId: "${camelId(opFind(agg.name, "history"))}",`);
-  out.push(`    request: { params: z.object({ id: ${T.UuidString} }) },`);
-  out.push(`    responses: {`);
-  out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: z.array(${T.AuditEntryResponse}) } } },`,
-  );
-  out.push(
-    ...problemResponseLines(
-      "      ",
-      historyRouteStatuses(find, { structuralErrorStatuses: statuses }),
-    ),
-  );
-  out.push(`    },`);
-  out.push(`  }),`);
-  out.push(`  async (c) => {`);
-  out.push(`    const { id } = c.req.valid("param");`);
-  if (findGateUsesCurrentUser(find)) {
-    out.push(`    const currentUser = ${T.requestWork}(c).caller.user;`);
-  }
-  if (findGate) {
-    // The history read is the derived find `history`, so its 403 `detail` is
-    // the declared-find spelling `Forbidden: find <name>` — the same sentence
-    // every backend answers for this refusal.
-    out.push(
-      `    if (!(${renderModuleExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
-    );
-  }
-  // The reader resolves the row through the entity
-  // read and serializes the trail.
-  out.push(`    const __entries = await ${historyReaderRef(agg)}(${T.requestWork}(c), id);`);
-  // RS-27, same site class as the getById route above: history is a by-id read,
-  // so its 404 carries the same sentence.
-  out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
-  const entries = recorded
-    ? recordedAnswer(answerHeld("__entries"), `${agg.name}.history`, `${T.requestWork}(c)`)
-    : "__entries";
-  out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${entries}, 200);`);
-  out.push(`  },`);
-  out.push(`);`);
-  return out;
-}
-
-/** A derived operation's router-relative path in Hono's spelling — the
- *  collection root is `"/"`, params keep their `{id}` braces. */
-export function honoPath(entry: ApiOperationIR): string {
-  const rel = relativeOpPath(entry);
-  return rel === "" ? "/" : rel;
-}
-
-export function buildRoutesFile(
+/** `<api>/<aggregate>.schemas.ts`: the zod schemas of the aggregate's requests
+ *  and responses.  The api's written routes name them, so it holds no route. */
+export function buildSchemasFile(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
 ): string {
-  // Entity history (docs/audit.md): a change-audited aggregate's trail is the
-  // built-in store's, written by its observers.  Driven by the
-  // enrichment-derived `historyFind`, so the read surface can never disagree
-  // with the gate/`ignoring` stance enrichment resolved.
-  const historyFind = repo?.historyFind;
-  // Lifecycle stamps (audit / softDelete) do NOT touch the route handler:
-  // stamping happens persist-time in the drizzle save() (db/audit-stamp.ts),
-  // with the principal of the save's `work`.
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   // Every name below that another module declares is written as a reference; the
@@ -554,44 +443,9 @@ export function buildRoutesFile(
   // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md.
   lines.push("");
 
-  // Its reads and acts are written routes, which take their schemas from here.
-  if (servedPerContext(agg))
-    return dropUnusedModuleDecls(inContext(`${lines.join("\n")}\n`, ctx.name));
-
-  lines.push(`export function ${lowerFirst(agg.name)}Routes(): ${T.OpenAPIHono} {`);
-  // `newApp()` from `./problem-details` constructs OpenAPIHono with the
-  // shared validation `defaultHook` pre-wired — Zod parse failures emit
-  // 422 ProblemDetails with `errors[]` for the frontend ACL.
-  lines.push(`  const app = ${T.newApp}();`);
-  lines.push("");
-
-  // Entity history — `GET /{id}/history` (docs/audit.md).  Two segments, so it
-  // cannot be shadowed by the `/{id}` param route below the way a static
-  // one-segment find can; registered here anyway to keep the reads together.
-  if (
-    historyFind &&
-    servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
-  ) {
-    lines.push(
-      ...emitHistoryRoute(
-        agg,
-        historyFind,
-        ctx.structuralErrorStatuses,
-        recordsHistory(agg, ctx),
-      ).map((l) => `  ${l}`),
-    );
-    lines.push("");
-  }
-
-  // The ladder every domain router shares (`error-ladder.ts`): each fault answers,
-  // logs and counts alike wherever it is raised.
-  lines.push(errorLadderUse(agg.name));
-  lines.push("");
-  lines.push(`  return app;`);
-  lines.push(`}`);
-  // A router whose routes the api's scaffolded handlers serve keeps only what it still
-  // reads: the schemas and imports no route names are dropped.
-  return dropUnusedModuleDecls(`${lines.join("\n")}\n`);
+  // What no exported schema names is dropped: a query schema, an enum only a
+  // derived route read.
+  return dropUnusedModuleDecls(inContext(`${lines.join("\n")}\n`, ctx.name));
 }
 
 /** A find whose return type is a discriminated union — inline `A or B` or a
@@ -1030,7 +884,7 @@ export function zodForResponse(
 /** How a module names the `<Entity>Response` schema of an aggregate or part. */
 export type EntitySchemaName = (entity: string) => string;
 
-/** In the routes file that declares it. */
+/** In the schemas file that declares it. */
 const ownEntitySchema: EntitySchemaName = (entity) => `${entity}Response`;
 
 export function zodForResponseInner(

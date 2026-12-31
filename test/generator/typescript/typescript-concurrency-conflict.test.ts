@@ -100,7 +100,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
     );
     expect(routes).toContain("ConcurrencyError");
     expect(routes).toContain("if (err instanceof ConcurrencyError) {");
-    expect(routes).toContain('event: "conflict", ...named,');
+    expect(routes).toContain('event: "conflict",');
     expect(routes).toContain(
       'return problem(409, "Conflict", err.message, "problem.version-conflict");',
     );
@@ -109,7 +109,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   it("routes the version token onto reads but off create/update bodies", async () => {
     const routes = fileEndingWith(
       await generateSystemFiles(withPlurals(nodeSystem("is optimisticallyConcurrent"))),
-      "customer.routes.ts",
+      "customer.schemas.ts",
     );
     // Read response carries the version token.
     expect(routes).toMatch(
@@ -127,9 +127,9 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   it("an aggregate without `is optimisticallyConcurrent` writes unguarded", async () => {
     const files = await generateSystemFiles(withPlurals(nodeSystem("")));
     const repo = fileEndingWith(files, "/customer.repository.ts");
-    const routes = fileEndingWith(files, "customer.routes.ts");
+    const answers = fileEndingWith(files, "platform/error-answers.ts");
     expect(repo).not.toContain("expectedVersion");
     expect(repo).not.toContain("rowVersion");
-    expect(routes).not.toContain("ConcurrencyError");
+    expect(answers).not.toContain("ConcurrencyError");
   });
 });

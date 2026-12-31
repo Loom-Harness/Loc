@@ -167,7 +167,7 @@ A new extern op regenerates the behaviour with a callback the impl doesn't satis
 The HTTP route (and any workflow op-call) calls the operation exactly like a non-extern one — there is no handler registry, no `register*` call, and no boot-time verify on any backend:
 
 ```ts
-// <api>/order.routes.ts — the confirm route body (node)
+// <api>/routes.ts — the confirm route body (node)
 const aggregate = await repo.getById(Ids.OrderId(id));
 // the gate, then the method: preconditions → hook → invariants
 await repo.save(await confirmOrder(work, aggregate));

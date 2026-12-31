@@ -155,7 +155,7 @@ A named rule's user-facing text is keyed by **what it is**, not by its wording: 
 ```
 
 ```ts
-// node — http/project.routes.ts (the wire rung) and domain/project.ts (the floor)
+// node — <api>/project.schemas.ts (the wire rung) and domain/project.ts (the floor)
 .refine((data: any) => data.total <= 100000, { path: ["total"], message: "A project cannot exceed its budget", params: { code: "Projects.Project.rule.withinBudget", reads: ["total"], pointed: true } })
 if (!(this._total <= 100000)) throw new DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total", { total: this._total });
 ```
@@ -212,7 +212,7 @@ aggregate Ticket is optimisticallyConcurrent {
 ```
 
 ```ts
-// node — http/ticket.routes.ts
+// node — <api>/ticket.schemas.ts
 priority: z.number().int().max(2147483647, "Integer out of range").openapi({ format: "int32" }).refine((v: any) => v >= 1, { message: "Priority must be at least 1", params: { code: "field.min", values: {"min":1} } }).openapi({ minimum: 1 }),
 pin: z.string().refine((v: any) => [...v].length === 4, { message: "Pin must be exactly 4 characters", params: { code: "field.length", values: {"length":4} } }).openapi({ minLength: 4, maxLength: 4 }),
 ```
@@ -296,7 +296,7 @@ With `locales/en/Demo.json` holding `{ "Qty.rule.quantityPositive": "Quantity mu
 ```ts
 // <context>/value-objects.ts
 if (!(this.value > 0)) throw new ValueObjectInvariantError("Qty", "Quantity must be positive", "Demo.Qty.rule.quantityPositive");
-// <api>/order.routes.ts — the DomainError arm
+// platform/error-answers.ts — the DomainError arm
 return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "Unprocessable Entity", err.message);
 ```
 == dotnet
@@ -368,7 +368,7 @@ With `locales/en/Demo.json` holding `Account.withdraw.rule.insufficientFunds` �
 // <context>/account.ts — the throw carries the rule's code and pointer
 if (!(this._balance >= amount)) throw new DomainError("Insufficient funds", "Demo.Account.withdraw.rule.insufficientFunds", "");
 if (!(this._balance >= 0)) throw new DomainError("Balance cannot be negative", "Demo.Account.rule.balanceNonNegative", "/balance");
-// <api>/account.routes.ts — the DomainError arm (one serializer for both refusals)
+// platform/error-answers.ts — the DomainError arm (one serializer for both refusals)
 return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "Unprocessable Entity", err.message);
 ```
 == dotnet
@@ -445,7 +445,7 @@ A non-private invariant is **also** projected to the request-validation layer th
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — Zod request schema; the code-point length is an explicit
+// <api>/order.schemas.ts — Zod request schema; the code-point length is an explicit
 // refine plus the minLength the OpenAPI schema publishes
 const CreateOrderRequest = z.object({
   note: z.string().refine((s) => [...s].length >= 1).openapi({ minLength: 1 }),
@@ -530,7 +530,7 @@ private _assertInvariants(): void {
 }
 ```
 ```ts
-// <api>/order.routes.ts — the request schema carries ONLY the non-private rule
+// <api>/order.schemas.ts — the request schema carries ONLY the non-private rule
 const CreateOrderRequest = z.object({
   qty: z.number().int(),      // no .min(0): the private rule is absent
   taxRate: z.number().min(0),
@@ -579,7 +579,7 @@ The guard is evaluated first; the predicate is only asserted when the guard is t
 if (this._taxRate > 0 && !([...this._note].length > 0)) throw new DomainError("Business rule violated");
 ```
 ```ts
-// <api>/order.routes.ts — the wire layer renders it as a Zod refine (implication form)
+// <api>/order.schemas.ts — the wire layer renders it as a Zod refine (implication form)
 .refine((data: any) => !(data.taxRate > 0) || ([...data.note].length > 0), { path: ["note"], message: "Business rule violated" })
 ```
 == dotnet
@@ -663,7 +663,7 @@ get tax(): Decimal { return this._subtotal.times(this._taxRate); }
 get total(): Decimal { return this._subtotal.plus(this.tax); }
 ```
 ```ts
-// <api>/order.routes.ts — present on the wire response (money → string)
+// <api>/order.schemas.ts — present on the wire response (money → string)
 export const OrderResponse = z.object({
   id: z.string(),
   taxRate: z.number(),
@@ -975,7 +975,7 @@ aggregate Employee {
 ```ts
 // node — <ctx>/employee.repository.ts, on the read projection
 if (!(currentUser !== null && (currentUser.role === "admin"))) wire.salary = null;
-// <api>/employee.routes.ts:  salary: z.string().nullable(),
+// <api>/employee.schemas.ts:  salary: z.string().nullable(),
 ```
 
 The full contract (per-backend serializers, projections, the `policy` rules it composes with) is in [`../auth.md`](../auth.md) § *Field masking — `mask unless`* and [Auth](17-auth.md) — not duplicated here.

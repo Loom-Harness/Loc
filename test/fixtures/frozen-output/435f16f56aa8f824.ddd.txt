@@ -29,7 +29,7 @@
 //
 //   react/vue/svelte  `web/src/api/<agg>.ts` emits `UnLocodeSchema` ahead of
 //                     `OuterSchema`.
-//   node              `http/<agg>.routes.ts` and the schema builders route
+//   node              `http/<agg>.schemas.ts` and the schema builders route
 //                     through `orderValueObjectsByDependency`
 //                     (src/ir/util/reachable-types.ts); declaration order would
 //                     read `UnLocodeSchema` in its temporal dead zone (TS2448 /

@@ -95,7 +95,7 @@ describe("correspondence — `.ddd` position → generated files (across targets
     // Hono — the same aggregate emitted as TypeScript.
     const nodeFiles = atNode!.files.map((f) => f.file);
     expect(nodeFiles).toContain("api/products/product.ts");
-    expect(nodeFiles).toContain("api/catalog-api/product.routes.ts");
+    expect(nodeFiles).toContain("api/catalog-api/product.schemas.ts");
 
     // The "across every target" claim, asserted rather than assumed: each
     // generation lights up its own target language only.
@@ -162,15 +162,15 @@ describe("correspondence — `.ddd` position → generated files (across targets
     // (its read surface) is generated from the aggregate declaration.
     const paths = at!.files.map((f) => f.file);
     expect(paths).toEqual([
-      "api/sales-api/product.routes.ts",
+      "api/sales-api/product.schemas.ts",
       "api/sales/product.gates.ts",
       "api/sales/product.repository.ts",
       "api/sales/product.ts",
       "api/sales/product.wire.ts",
     ]);
 
-    const routes = at!.files.find((f) => f.file === "api/sales-api/product.routes.ts")!;
-    const lines = files.get("api/sales-api/product.routes.ts")!.split("\n").length;
+    const routes = at!.files.find((f) => f.file === "api/sales-api/product.schemas.ts")!;
+    const lines = files.get("api/sales-api/product.schemas.ts")!.split("\n").length;
     expect(routes.highlights).toHaveLength(1);
     expect(routes.highlights[0]!.startLine).toBe(1);
     expect(routes.highlights[0]!.endLine).toBeGreaterThan(lines / 2);
