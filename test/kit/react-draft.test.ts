@@ -187,6 +187,17 @@ describe("a write draft", () => {
     }
   });
 
+  it("does not hold a corrected form back for a request that keeps failing", async () => {
+    for (const status of [500, 502, 503]) {
+      const { draft, sent } = drafting([refusal(status), refusal(status), "ok"]);
+      expect(await outcome(draft.send("boom"))).toBe("no");
+      expect(await outcome(draft.send("fine"))).toBe("earlier: unknown");
+      expect(await outcome(draft.send("fine"))).toBe("ok");
+      expect(sent.map((s) => s.input)).toEqual(["boom", "boom", "fine"]);
+      expect(sent[2]!.key).not.toBe(sent[0]!.key);
+    }
+  });
+
   it("takes the version from the saved record, when the save answers it", async () => {
     const { draft, sent } = drafting([LOST, { rowVersion: 7 }, "ok"], { id: "a", rowVersion: 1 });
     await outcome(draft.send("10"));

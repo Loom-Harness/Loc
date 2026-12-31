@@ -147,6 +147,20 @@ export async function writeDraftProbe(browser, origin) {
     t.expect("the keys", t.keys(), 1);
   });
 
+  await it("a create corrected after a request that keeps failing", async (t) => {
+    const failed = { status: 500, contentType: "application/problem+json", body: '{"type":"about:blank","title":"Internal Server Error","status":500}' };
+    await newForm(t, `${t.number}-boom`);
+    await t.fates("", failed, failed);
+    await submit(t);
+    await t.at("invoices-new-error").waitFor();
+    await t.at("invoices-new-input-number").fill(`${t.number}-fine`);
+    await submit(t);
+    await t.says("invoices-new-error", UNKNOWN);
+    await submit(t);
+    await t.page.waitForURL(/\/invoices\/[0-9a-f-]{36}$/);
+    t.expect("the records", await t.numbers(t.number), [`${t.number}-fine`]);
+  });
+
   await it("a create repeated by another caller", async (t) => {
     await newForm(t, `${t.number}-a`);
     await t.fates("", "never arrives", ANOTHER_CALLER);

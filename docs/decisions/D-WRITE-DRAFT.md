@@ -19,6 +19,9 @@ them until the write has its answer.
   values repeat the OLD request first, and are sent only if the server refuses it.
   An `error` the model declares is an answer, whatever its status (500 where no
   `httpStatus` names one): the command saved nothing, and the next submit is a new write.
+- An old request that fails with a 5xx again when other values follow it is given
+  up: it may fail for ever, and the form must not wait for it. The user is told that
+  it may have been saved, and the next submit is a new write.
 - After an earlier save went through, the new values are not sent: the user is told,
   and sends them on purpose. In a `match await` no arm runs for that, `else` neither;
   the statements after it do. The draft's version moves on by the one save it made,
