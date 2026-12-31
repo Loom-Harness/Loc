@@ -272,6 +272,8 @@ export interface ActionMutationState {
   /** camelCase aggregate name — the api module to import from
    *  (`<prefix>api/<aggCamel>`). */
   aggCamel: string;
+  /** The module the hook comes from, when it is not the aggregate's. */
+  module?: string;
   /** JS expression for the instance id to mutate (e.g. `order.id`).
    *
    *  ABSENT (`undefined`) means the hook takes NO hook-time argument at
