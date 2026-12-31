@@ -37,16 +37,13 @@ system SalesAdminApp {
 
       aggregate Order is optimisticallyConcurrent {
         customerId: Customer id
-        status: OrderStatus = Draft
+        protected status: OrderStatus = Draft
         placedAt: datetime
         contains lines: OrderLine[]
 
-        // Only `confirm` and `cancel` move the status, so an order writes its own create and
-        // update, which leave it out, instead of `has crud`.
-        create(customerId: Customer id, placedAt: datetime) {
-          customerId := customerId
-          placedAt := placedAt
-        }
+        // An order has a lifecycle, so it writes its own create and operations
+        // instead of `has crud`.
+        create(customerId: Customer id, placedAt: datetime) { }
         operation update(customerId: Customer id, placedAt: datetime) { patch(customerId, placedAt) }
         destroy {}
 

@@ -133,7 +133,7 @@ describe.skipIf(!ENABLED)(
       // Document-persistence path (`normalised(false)`): exercises the
       // STJ round-trip emit — `<Agg>Document` record, snapshot DTOs,
       // `ToSnapshot()`/`FromSnapshot(...)`, jsonb column.
-      "examples/document.ddd",
+      "test/fixtures/dotnet-document.ddd",
       // First-boot seeding (database-seeding.md): compiles
       // Infrastructure/Persistence/Seed.cs + the Program.cs RunSeeds wiring.
       "examples/seeding.ddd",
