@@ -20,13 +20,13 @@ describe("sensitivePaths", () => {
   it("names the aggregate's own, a value object's at any depth, a list's and a part's", () => {
     expect(paths().map(sensitivePathName)).toEqual([
       "secretRank",
-      "score",
       "contact.phone",
       "contact.rank",
       "contact.home.street",
       "others.phone",
       "others.rank",
       "others.home.street",
+      "score",
       "notes.body",
     ]);
   });
