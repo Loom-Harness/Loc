@@ -5289,7 +5289,7 @@ system S {
 system S {
   subdomain Care {
     context Clinic {
-      aggregate Patient has handlers {
+      aggregate Patient {
         name: string
         create(name: string) { name := name }
         operation touch() { let s = snapshot(name) }

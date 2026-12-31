@@ -25,7 +25,7 @@ system S {
   subdomain Care {
     sensitivity { health }
     context Clinic has handlers {
-      aggregate Patient has handlers {
+      aggregate Patient {
         name: string
         diagnosis: string sensitive(health) mask unless currentUser.role == doctor
         internal note: string = ""
