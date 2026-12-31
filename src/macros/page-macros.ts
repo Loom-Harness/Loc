@@ -233,8 +233,13 @@ function actionsOf(
     );
     return undefined;
   }
+  // An api is known by its name inside a ui, and so is the list page.
   const ui = AstUtils.getContainerOfType(call as AstNode, isUi);
-  const list = ui && listPageOf(ui, agg.name);
+  if (!ui) {
+    refuse(call, "loom.page-macro-place", diagMessage("loom.page-macro-place#no-ui"));
+    return undefined;
+  }
+  const list = listPageOf(ui, agg.name);
   const offers = () =>
     offeredActions(agg, {
       via: via!,

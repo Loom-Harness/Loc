@@ -356,6 +356,32 @@ describe("`actions`", () => {
     ).toEqual([expect.stringContaining("OperationForm { Desk.finishTask(id: id)")]);
   });
 
+  it("asks no probe and writes no delete that an api with written routes does not serve", async () => {
+    const written = (routes: string) =>
+      model({ ui: board() })
+        .replace(
+          "api CoreApi has routes(of: Core)",
+          `api CoreApi {
+    route GET "/tasks/{id}" send Ordering.GetTaskById
+    route POST "/tasks/{id}/close" send Ordering.CloseTask
+    ${routes}
+  }`,
+        )
+        .replace("has pages(of: [CoreApi]), home", "")
+        .replace("page Board", 'page All { route: "/tasks"  body: Text { "all" } }\n page Board');
+    const elsewhere = written('route DELETE "/old/{id}" send Ordering.DestroyTask');
+    expect(await errorsOf(elsewhere)).toEqual([]);
+    const bare = await unfold(elsewhere, "actions", "Board");
+    expect(bare).toContain("CoreApi.closeTask(id: id)");
+    expect(bare).not.toMatch(/disabled:|DestroyForm/);
+    const served = written(`route DELETE "/tasks/{id}" send Ordering.DestroyTask
+    route GET "/tasks/{id}/can_close" send Ordering.CanCloseTask`);
+    expect(await errorsOf(served)).toEqual([]);
+    const full = await unfold(served, "actions", "Board");
+    expect(full).toContain("disabled: not can CoreApi.closeTask(id: id)");
+    expect(full).toContain("DestroyForm { CoreApi.destroyTask(id: id)");
+  });
+
   it("reads the record and the id under the names the page gives them", async () => {
     const ui = board()
       .replaceAll("id: id", "id: key")
@@ -467,6 +493,14 @@ describe("`actions`", () => {
     ],
   ])("refuses %s, once", async (_what, ui, message) => {
     expect(await errorsOf(model({ ui }))).toEqual([expect.stringContaining(message)]);
+  });
+
+  it("refuses a component that is in no ui, once", async () => {
+    const source = `${model()}
+component Bar(t: Task, k: Task id) { body: Stack { actions(of: Task, via: [CoreApi], id: k, from: t) } }`;
+    expect(await errorsOf(source)).toEqual([
+      expect.stringContaining("loom.page-macro-place: `actions(…)` calls the apis of a ui"),
+    ]);
   });
 
   it("refuses an entity part, and a delete the page does not offer", async () => {

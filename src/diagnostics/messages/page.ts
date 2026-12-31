@@ -33,6 +33,8 @@ export const messages = {
     `'${p.name}' is the name of a macro inside a page body, so a page would never reach this declaration. Rename it.`,
   "loom.page-macro-place": (p: { macro: unknown; elements: unknown }) =>
     `\`${p.macro}(…)\` writes entries of ${p.elements}, so it stands directly among them. Move it there.`,
+  "loom.page-macro-place#no-ui":
+    "`actions(…)` calls the apis of a ui, and this component is in none. Declare the component inside the ui that uses it.",
   "loom.page-macro-argument": (p: { macro: unknown; takes: unknown; name: unknown }) =>
     `\`${p.macro}(…)\` has no argument \`${p.name}:\`. It takes ${p.takes}.`,
   "loom.page-macro-argument#unnamed": (p: { macro: unknown; takes: unknown }) =>

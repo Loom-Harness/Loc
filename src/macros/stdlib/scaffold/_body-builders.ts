@@ -87,12 +87,15 @@ import {
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
 import {
+  canRecordName,
+  destroySlotOf,
   hasScaffoldHandler,
   historyHandlerName,
   instanceGetHandlerName,
   instanceListHandlerName,
   isCorrelationCandidate,
   replacedWrites,
+  routeSlotOf,
 } from "./_handlers-shared.js";
 import { crumb, pageLink, type SiteLinks } from "./_links.js";
 import { operationBaseName } from "./_operation-names.js";
@@ -245,8 +248,8 @@ interface OfferedWrite {
   readonly returnType?: TypeRef;
   /** The context the names of `returnType` are read in. */
   readonly home: Aggregate | CommandHandler;
-  /** The api answers whether the record's state allows it. */
-  readonly probed?: boolean;
+  /** The api that answers whether the record's state allows it. */
+  readonly probe?: string;
   /** What the page does after it. */
   readonly after?: Expression;
 }
@@ -282,10 +285,14 @@ export interface OfferedAction {
 export function offeredActions(agg: Aggregate, host: ActionsHost): OfferedAction[] {
   const slug = routeSegmentFor(agg.name);
   const ctx = agg.$container as BoundedContext;
-  const routedBy = (record: string): string | undefined =>
+  /** The first api that routes `record`, at `slot` where one is given. */
+  const routedBy = (record: string, slot?: string): string | undefined =>
     host.via.find((api) =>
       (api.routes ?? []).some(
-        (r) => r.sends?.record === record && r.sends.context.$refText === ctx.name,
+        (r) =>
+          r.sends?.record === record &&
+          r.sends.context.$refText === ctx.name &&
+          (slot === undefined || routeSlotOf(r.method, r.path) === slot),
       ),
     )?.name;
   const from = host.via.find((api) => apiContexts(api).includes(ctx));
@@ -320,8 +327,10 @@ export function offeredActions(agg: Aggregate, host: ActionsHost): OfferedAction
                 human: humanize(op.name),
                 returnType: op.returnType,
                 home: agg,
-                // A `when`-gated write is offered while the api's probe allows it.
-                probed: hasWrittenPermissionQuery(op),
+                // A `when`-gated write is offered while the probe an api routes allows it.
+                probe: hasWrittenPermissionQuery(op)
+                  ? routedBy(canRecordName(operationBaseName(op.name, agg)))
+                  : undefined,
               },
               host.id,
               emphasis,
@@ -338,7 +347,7 @@ export function offeredActions(agg: Aggregate, host: ActionsHost): OfferedAction
     : authored && commands.destroysAsOwn
       ? authored.api.name
       : hasCanonicalDestroy(agg) && !commands.taken.destroy && ![...replaced].some(isDestroy)
-        ? routedBy(destroyRecordName(agg))
+        ? routedBy(destroyRecordName(agg), destroySlotOf(agg))
         : undefined;
   const destroys: OfferedAction[] =
     destroyApi === undefined
@@ -442,8 +451,8 @@ function writeModal(w: OfferedWrite, id: () => Expression, emphasis: string): Ex
         { value: w.label() },
         { name: "emphasis", value: stringLit(emphasis) },
         { name: "testid", value: stringLit(w.testid) },
-        ...(w.probed
-          ? [{ name: "disabled", value: not(canExpr(w.api, w.call, [onRecord()])) }]
+        ...(w.probe !== undefined
+          ? [{ name: "disabled", value: not(canExpr(w.probe, w.call, [onRecord()])) }]
           : []),
       ]),
     },
