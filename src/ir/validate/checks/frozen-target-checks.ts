@@ -87,7 +87,7 @@ import {
   referencePath,
   scopedReferences,
 } from "../../plan/ref-scope.js";
-import { polymorphicReadOperations } from "../../plan/repo-polymorphic.js";
+import { middleBaseReadNames } from "../../plan/repo-polymorphic.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -124,7 +124,6 @@ import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { eventHomes, eventKey, eventsByKey } from "../../util/event-key.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
-import { isMiddleTphBase } from "../../util/inheritance.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
@@ -1385,11 +1384,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     // base, so what asks for one is refused: a written route, a test's call, a page's.
     backend: (ctx, sys, d) => {
       const served = sys.apis.filter((api) => d.serves.includes(api.name));
-      const reads = new Set(
-        ctx.aggregates
-          .filter((a) => isMiddleTphBase(a, ctx.aggregates))
-          .flatMap((a) => polymorphicReadOperations(a, ctx).map((op) => op.callName ?? op.id)),
-      );
+      const reads = middleBaseReadNames(ctx);
       if (reads.size === 0) return [];
       const asks = (c: { api: string; operation: string }): boolean =>
         served.some((api) => api.name === c.api) && reads.has(c.operation);
