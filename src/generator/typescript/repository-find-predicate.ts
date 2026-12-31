@@ -13,6 +13,7 @@
 
 import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js";
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
+import { needsCaller } from "../../ir/plan/caller-reads.js";
 import { clientSortTieBreak, orderingCollatesByCodePoint } from "../../ir/plan/index.js";
 import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
@@ -35,7 +36,6 @@ import type {
   SortTermIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
-import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { letterRows } from "../../ir/util/letter-events.js";
@@ -1099,10 +1099,12 @@ export function drizzleDiscriminatorEq(
 }
 
 /** True when any restriction a read of `agg` applies reads the principal
- *  (`currentUser.<claim>`), so the repository must bind its
- *  caller's user. */
+ *  (`currentUser.<claim>`), itself or in the rows an `exists` in it looks at, so the
+ *  repository must bind its caller's user. */
 export function readScopeUsesPrincipal(agg: EnrichedAggregateIR, ctx: BoundedContextIR): boolean {
-  return allContextFilterEntries(agg, ctx).some((e) => exprUsesCurrentUser(e.predicate));
+  return allContextFilterEntries(agg, ctx).some((e) =>
+    needsCaller(e.predicate, ctx, (name) => hosted.get(name)),
+  );
 }
 
 /** The ORDER BY arguments a drizzle read takes (`asc(schema.t.id)`), from the

@@ -3556,14 +3556,22 @@ export function generateTypeScriptForContexts(
         ),
       );
     }
-    if (list.length > 0) {
-      out.set(
-        host,
-        withReexports(
-          `// Auto-generated.\n${extra.map((l) => `${l}\n`).join("")}`,
-          list.map((o) => module(o.c)),
-        ),
+    if (list.length === 0) return;
+    const reexports = withReexports(
+      `// Auto-generated.\n${extra.map((l) => `${l}\n`).join("")}`,
+      list.map((o) => module(o.c)),
+    );
+    out.set(host, reexports);
+    // A context with none of its own may still read another's: a save checks a
+    // reference in the scope of the row it names.
+    for (const c of contexts) {
+      const own = contextFiles(c.name)[kind];
+      if (out.has(own)) continue;
+      const [dir, file] = [own.slice(0, own.lastIndexOf("/") + 1), own.replace(/^.*\/|\.ts$/g, "")];
+      const asked = [...out].some(
+        ([at, text]) => at.startsWith(dir) && text.includes(`"./${file}"`),
       );
+      if (asked) out.set(own, reexports);
     }
   };
   pooled(portsOf, "repositoryPorts", NODE_FILES.hostRepositoryPorts);
