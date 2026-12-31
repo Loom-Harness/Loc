@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
 import { loadMigratableSource } from "../../src/api/evolve.js";
 import { planTestRun } from "../../src/api/run-tests.js";
 import { createFastHost, migrationStatements } from "../../src/cli/fast/host.js";
-import { generateSystemsFromLoom } from "../../src/system/index.js";
+import { emissionFromLoom } from "../_helpers/generate.js";
 import { entrySource, modelFor, pgliteStore } from "../behavioral/repository-work.mjs";
 
 /** What the run is planned from; its text is replaced by the checks. */
@@ -19,7 +19,7 @@ it("a repository keeps to its caller, its transaction and its row", async () => 
   const source = modelFor("drizzle", text).replace("\n}\n\nlanguage Domain {", E2E);
   const loaded = await loadMigratableSource(source);
   if ("error" in loaded) throw new Error(JSON.stringify(loaded.error));
-  const emission = generateSystemsFromLoom(loaded.loom);
+  const emission = await emissionFromLoom(loaded.loom);
   const files = new Map(emission.files);
   const { api } = planTestRun(loaded.loom, emission, {});
   const suite = api!.suites[0]!;
