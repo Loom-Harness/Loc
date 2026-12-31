@@ -1447,7 +1447,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(repo).not.toContain('{ kind: "CreditCard" }');
     // …with the containment child-table hydrate + diff-sync.
     expect(repo).toContain("ChargeRow");
-    expect(repo).toContain("const chargeRows = creditCard.charges.map((charge) =>");
+    expect(repo).toContain("charge: creditCard.charges.map((charge) =>");
     expect(repo).toContain("await em.upsertMany(ChargeRow, batch);");
     expect(repo).toContain("await em.nativeDelete(ChargeRow,");
   });
