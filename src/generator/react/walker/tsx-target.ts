@@ -625,11 +625,11 @@ export const tsxTarget: LiveWalkerTarget = {
   },
 
   /** An empty cell is `undefined`, a cleared one `null`, and a component's
-   *  optional prop either: `!= null` is false for both. */
+   *  optional prop either: `!= null` is false for both.  So is a record's field,
+   *  whose schema admits an answer that leaves it out. */
   exprNullTest(left, right, e, ctx) {
-    return admitsBothAbsences(e.left, ctx) || admitsBothAbsences(e.right, ctx)
-      ? `(${left} ${e.op} ${right})`
-      : null;
+    const either = (x: ExprIR): boolean => x.kind === "member" || admitsBothAbsences(x, ctx);
+    return either(e.left) || either(e.right) ? `(${left} ${e.op} ${right})` : null;
   },
 
   /** The callee declares the value; the model hands it a cell that may be

@@ -192,7 +192,9 @@ policy { read Ticket requires currentUser.role == agent }
   Detail, so there is no raw-id column (an aggregate with no `display` keeps
   one).  The fields `display` reads (`number`, `subject`) and `timestamped` / `attributed`'s
   `updatedAt` / `createdBy` / `updatedBy` get no column, and at most six data
-  columns follow in declaration order.  Detail still shows every field.
+  columns follow in declaration order.  Detail still shows every field: a list
+  has its own card, a list or a part inside a part its own cell, and an absent
+  optional one reads "—".
 
   ```ddd
   Column { "Ticket", o => Anchor { o.display, to: Tickets.Detail(o.id) } },

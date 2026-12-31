@@ -44,5 +44,18 @@ export async function createRowsProbe(browser, origin) {
   if (order.buyer !== "ann" || order.lineCount !== 1 || lines !== "cup 3") {
     why.push(`stored ${JSON.stringify(order)}`);
   }
+
+  // The page of the new record shows its lists, and "—" for one it does not have.
+  const shows = async (part, wanted) => {
+    const at = page.getByTestId(`orders-detail-${part}`);
+    const text = await at.innerText({ timeout: 10_000 }).catch(() => "nothing");
+    const words = text.split(/[\s,]+/);
+    if (!wanted.every((w) => words.includes(w)))
+      why.push(`the page shows ${JSON.stringify(text)} as ${part}, not ${wanted.join(" ")}`);
+  };
+  await shows("sizes", ["41", "42"]);
+  await shows("labels", ["red", "blue"]);
+  await shows("hints", ["—"]);
+  await shows("lines", ["cup", "3", "71", "72", "—"]);
   return why;
 }
