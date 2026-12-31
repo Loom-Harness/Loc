@@ -442,7 +442,7 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
       tsNamed(repositoryModule(e.aggregate), `${e.aggregate}Repository`),
     );
     if (ctx.existsWork === undefined)
-      throw new Error(`internal: no \`work\` reads \`exists ${e.aggregate}\` here`);
+      throw new Error(`internal: an \`exists\` is read where no \`work\` is`);
     return `((await ${openOnWork(repository, ctx.existsWork)}.${e.read.find}(${args.join(", ")})) !== null)`;
   },
 };

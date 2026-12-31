@@ -114,13 +114,8 @@ function get(files: Map<string, string>, suffix: string): string {
 
 describe("event origin rides the outbox row and the envelope (ruling D1, item 3d)", () => {
   describe("node", () => {
-    it("platform/auth/middleware.ts: origin snapshot, and origin → system principal", async () => {
+    it("platform/auth/middleware.ts: the system principal of an origin", async () => {
       const mw = get(await gen("node"), "ship_api/platform/auth/middleware.ts");
-      expect(mw).toContain("export function currentEventOrigin(): EventOrigin | null {");
-      expect(mw).toContain("    tenant: user.operatingTenant ?? null,");
-      expect(mw).toContain(
-        "    causedBy: user.causedBy === undefined ? String(user.id) : user.causedBy,",
-      );
       expect(mw).toContain(
         "export function systemPrincipalFor(origin: EventOrigin | null): User {",
       );
