@@ -26,6 +26,7 @@
 //
 //   node ops-jobs.mjs [drizzle|mikroorm|two]     (from test/behavioral)
 
+import { LEFT_BY_PURGE } from "./left-by-purge.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { bearer } from "../support/bearer.mjs";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -313,7 +314,7 @@ async function runOn(persistence) {
       partRows["people.line"] === 1 && partRows["people.remark"] === 1 && partRows["people.page_tags"] === 2 && partRows["people.shelf_pinned"] === 1, partRows);
     const left = await mentions(A1);
     check("what still names the tenant is history, shared data, the registry row and the partner's own row, and the job reports it",
-      same(Object.keys(left).sort(), [...(twoRoles ? ["people.audit_entries"] : []), "people.access_records", "people.closed_orgses", "people.listings", "people.notices", "people.orgs", "people.partners"].sort()) &&
+      same(Object.keys(left).sort(), (twoRoles ? LEFT_BY_PURGE : LEFT_BY_PURGE.filter((t) => t !== "people.audit_entries"))) &&
         left["people.partners"] === 1 && same(byTable(line?.kept), Object.fromEntries(Object.entries(left).sort(([x], [y]) => Object.keys(byTable(line?.kept)).indexOf(x) - Object.keys(byTable(line?.kept)).indexOf(y)))), { left, kept: line?.kept });
     check("lineage from before it named a tenant stays, and the job counts it",
       JSON.stringify(await lineage()) === JSON.stringify([`${A2} 12`, `${A2} 5`, "null 1"]) && byTable(line?.unattributed)["people.provenance_records"] === 1, { lineage: await lineage(), line });
