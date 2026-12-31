@@ -231,6 +231,45 @@ export async function formWriteProbe(browser, origin) {
     status: 204,
   });
 
+  // An untouched optional input sends nothing, in the dialog, in an optional
+  // group and in a list's row; a required choice nobody made is asked for.
+  const sheet = (await post("/sheets", { label: "s1" })).id;
+  const mark = "sheets-op-mark";
+  await page.goto(`${origin}/sheets/${sheet}`);
+  await at(mark).click();
+  await at(`${mark}-form`).waitFor({ timeout: 10_000 });
+  await at(`${mark}-input-cell-present`).check();
+  await at(`${mark}-form`).getByRole("button", { name: "Add Cell" }).click();
+  posts = 0;
+  await at(`${mark}-submit`).click();
+  const asks = at(`${mark}-form`).getByText("Required", { exact: true });
+  await asks
+    .nth(2)
+    .waitFor({ timeout: 10_000 })
+    .catch(() => why.push("the three choices nobody made are not asked for"));
+  expect("the choices asked for", await asks.count(), 3);
+  expect("the marks sent without them", posts, 0);
+  for (const need of ["need", "cell-need", "cells-0-need"]) {
+    await at(`${mark}-input-${need}`).click();
+    await page.getByRole("option", { name: "Rejected" }).click();
+  }
+  const cell = { grade: null, count: null, hold: null, need: "Rejected" };
+  expect("the untouched mark form sent", await submit(mark), {
+    path: `/api/sheets/${sheet}/mark`,
+    body: {
+      grade: null,
+      hold: null,
+      count: null,
+      due: null,
+      note: null,
+      cell,
+      cells: [cell],
+      need: "Rejected",
+    },
+    status: 204,
+  });
+  await closed(mark);
+
   // The update of a record with members no read answers sends none of them, so
   // they stay; an optional one can be emptied on purpose.
   const slots = [{ sku: "a", qty: 1 }];

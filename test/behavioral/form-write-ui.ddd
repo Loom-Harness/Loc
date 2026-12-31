@@ -46,6 +46,16 @@ system FormWrite {
         operation decide(status: OrderStatus, note: string) { status := status  note := note }
       }
 
+      // Every kind of input that could send a value nobody gave.
+      valueObject Cell { grade: OrderStatus?  count: int?  hold: bool?  need: OrderStatus }
+      aggregate Sheet has crud {
+        label: string
+        operation mark(
+          grade: OrderStatus?, hold: bool?, count: int?, due: date?, note: string?,
+          cell: Cell?, cells: Cell[], need: OrderStatus
+        ) { label := note ?? "marked" }
+      }
+
       // The author's commands take the routes of its create and its destroy.
       aggregate Tray has crud { label: string }
       command PlaceTray { label: string }
@@ -225,6 +235,7 @@ language Domain {
   term Depot { plural: Depots }
   term Locker { plural: Lockers }
   term Order { plural: Orders }
+  term Sheet { plural: Sheets }
   term Tray { plural: Trays }
   term Product { plural: Products }
 }
