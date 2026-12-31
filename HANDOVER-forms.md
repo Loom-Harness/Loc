@@ -5,13 +5,15 @@ Piece 1 (#9158) is on main. Three PRs are stacked on it, plus one branch without
 | What | Branch | State |
 |---|---|---|
 | Piece 2, `OperationForm` names its record: **#9186** | `claude/9073-form-names-id` (e89e55ede) | reviewed LAND, CI green, coordinator armed it |
-| `DestroyForm` names its record: **#9197** (draft) | `claude/9073-destroy-names-id` (79164b77b) | reviewed LAND, wording points fixed. Mark it ready once #9186 is on main |
-| Piece 3, the scaffold offers the author's commands: **#9202** (draft) | `claude/9073-scaffold-commands` (db910eefe) | with the forms reviewer. **One change to make, below** |
-| Quickstart, sales, storefront-system on `command AddProduct` | `claude/9073-models-command` | no PR. Sits on #9202 + main + #9185. Open it last, with `Fixes #9073` |
+| `DestroyForm` names its record: **#9197** (draft) | `claude/9073-destroy-names-id` (79164b77b) | reviewed LAND, wording points fixed. Lands in the train of session_01EvP37GAQgreMkoZb7KBBSP: leave it a draft |
+| Piece 3, the scaffold offers the author's commands: **#9202** (draft) | `claude/9073-scaffold-commands` (db910eefe) | reviewed: DO NOT LAND YET. **Two lists to do, below**, then one push and one re-check |
+| Quickstart, sales, storefront-system on `command AddProduct` | `claude/9073-models-command` | no PR. Sits on #9202 + main + #9185. Open it last, as a draft, with `Fixes #9073` |
+
+We land in trains: every PR stays a draft. When #9202 and the models are reviewed, tell the coordinator.
 
 Each branch holds the commits of the one above it. After a merge: `git rebase --onto origin/main <old base>`.
 
-## The change to make in #9202 (coordinator, 31 December)
+## First list for #9202: the New page stays (coordinator, 31 December)
 Unfolding `has handlers` must not change the pages. Today a create the author wrote (an unfolded `CreateOrder`
 too) opens from a dialog on the list and the New page goes away. Wanted:
 - The New page always stays, and the list's button goes there, whatever wrote the create.
@@ -51,6 +53,19 @@ that opens a dialog is a poor New page. The coordinator wrote `OperationForm` th
 Tests to change with it: `pages-of-api.test.ts` ("keeps the write's place", "offers the commands over internal writes",
 "offers the same forms …"), `form-write-ui.mjs` (Tray and Crate create from the list today), `docs/scaffold-macros.md`, the
 PR body.
+
+## Second list for #9202: the review (session_01EvP37JRQQ4KxTm6B8mgogT), as the coordinator ruled
+1. HIGH. A command's name can break the page. `DeleteOrder` beside a `DestroyForm` declares `const deleteOrder` twice;
+   `Navigate` declares `const navigate` twice; `Window` hides `window.confirm`. A model that builds today breaks. Name a
+   form's hook local apart from the page's own names (`navigate`, `window`, `delete<Agg>`, the reads) in one place, so
+   that a hand-written form is safe too. The local is `opCamel` in `_walker/op-dialog.ts` (`opDialogNames`); the page and the dialog's
+   use of it both read that function. `storeReservedNames` is the like for stores. Prove it with `DeleteOrder`, `Navigate` and `Window`.
+2. `then: Text { "x" }` parses and does not compile. A diagnostic says what `then:` takes, on every form that has it.
+3. `then:` replaces the default success toast (today both show). `form-op-module.hbs`, `hasThen`.
+4. Warn when the aggregate's create cannot be made from any page, and say why (a header-bound command at `POST /orders`).
+5. List in `docs/scaffold-macros.md` what gets no form: a create at another path, `{order}` with `order: Order id`, a command a
+   workflow catches, a command of an api the pages are not built from.
+6. An old link to `/orders/new` opened the Detail page: goes away with the New page.
 
 ## Afterwards
 - `claude/9073-models-command`: quickstart, README (byte-identical to it), `sales.ddd`, `storefront-system.ddd` with its wire
