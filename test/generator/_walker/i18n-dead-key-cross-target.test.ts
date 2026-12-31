@@ -48,7 +48,7 @@ const MODAL = `,
           Modal {
             trigger: Button { "Confirm it", testid: "docs-op-approve" },
             title: "Approve order",
-            OperationForm { DemoApi.approveDoc }
+            OperationForm { DemoApi.approveDoc(id: id) }
           }`;
 
 const DOMAIN = `

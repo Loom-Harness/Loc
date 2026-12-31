@@ -68,6 +68,28 @@ const codes = async (o: Parameters<typeof source>[0]): Promise<string[]> =>
     .filter((d) => d.severity === "error")
     .map((d) => d.code ?? "");
 
+/** The fields the form asks for, read off its inputs. */
+const askedOf = async (form: string): Promise<string[]> => {
+  const files = await generateSystemFiles(source({ form }));
+  const page = files.get("web/src/pages/p.tsx")!;
+  return [...page.matchAll(/data-testid="f-input-(\w+)"/g)].map((m) => m[1]!);
+};
+
+// `Adjust`'s handler runs two actions and `Correct`'s one, over `salary` and
+// `due`; `secretNote` is a field no action takes.
+describe("a form asks for its record's fields, without the ones the call gives", () => {
+  it.each([
+    ["a hand-written command", "A.adjust(id: id)", ["code", "salary", "secretNote", "due"]],
+    ["two values given", "A.adjust(id: id, code: o.code, salary: 3)", ["secretNote", "due"]],
+    ["a handler of one action", "A.correct(id: id)", ["code", "salary", "due"]],
+    ["nothing given", "A.correct", ["id", "code", "salary", "due"]],
+    ["a generated operation", "A.touchOrder(id: id)", ["note"]],
+    ["a generated operation, all given", 'A.touchOrder(id: id, note: "x")', []],
+  ])("%s", async (_, operand, asked) => {
+    expect(await askedOf(`OperationForm { ${operand}, testid: "f" }`)).toEqual(asked);
+  });
+});
+
 describe("a form over a hand-written command", () => {
   it("prefills by name and type, never an internal field", async () => {
     expect(await seedOf("OperationForm { A.adjust(id: id) }")).toBe(
@@ -115,8 +137,11 @@ describe("a value a form is given", () => {
     expect(await codes({ form })).toEqual([]);
   });
 
-  it("refuses an operation given a value and no record", async () => {
-    expect(await codes({ form: 'OperationForm { A.touchOrder(note: "x") }' })).toEqual([
+  it.each([
+    ["with a value given", 'A.touchOrder(note: "x")'],
+    ["with nothing given", "A.touchOrder"],
+  ])("refuses a generated operation that names no record, %s", async (_, operand) => {
+    expect(await codes({ form: `OperationForm { ${operand} }` })).toEqual([
       "loom.api-call-argument",
     ]);
   });

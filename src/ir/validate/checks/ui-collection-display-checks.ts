@@ -439,14 +439,20 @@ export function checkOperationFormShape(
       const byName = named("of")?.kind === "ref" && named("op")?.kind === "ref";
       const byRecord = target?.kind === "member" && target.receiver.kind === "ref";
       const byApi = isWriteOperand(target);
-      if (byName || byRecord || byApi) return;
+      // A call on a name that is no record: the api routes no such write, which
+      // `loom.api-call-unknown-operation` says.
+      const unrouted =
+        target?.kind === "method-call" &&
+        target.receiver.kind === "ref" &&
+        target.receiver.refKind === "unknown";
+      if (byName || byRecord || byApi || unrouted) return;
       diags.push({
         severity: "error",
         code: "loom.page-primitive-arg-invalid",
         message: diagMessage("loom.page-primitive-arg-invalid", {
           name: e.name,
           expected:
-            "`of: <Aggregate>, op: <operation>`, `<record>.<operation>` or a write of an api, `<Api>.<operation>`",
+            "`of: <Aggregate>, op: <operation>`, `<record>.<operation>` or a write of an api, `<Api>.<operation>(id: id)`",
         }),
         source: where,
         origin: e.origin ?? host.origin,

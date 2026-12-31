@@ -210,7 +210,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   CreateForm: { body: `CreateForm { ShopApi.createCustomer }` },
   OperationForm: {
     route: "/p/operationform/:id",
-    body: `OperationForm { ShopApi.renameCustomer }`,
+    body: `OperationForm { ShopApi.renameCustomer(id: id) }`,
   },
   WorkflowForm: { body: `WorkflowForm { ShopApi.startSignup }` },
   DestroyForm: { route: "/p/destroyform/:id", body: `DestroyForm { ShopApi.destroyCustomer }` },

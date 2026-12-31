@@ -21,7 +21,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** The api's operation (no record in scope) vs `<inst>.<op>` (a QueryView data lambda). */
 const SHAPES = {
-  byName: `OperationForm { OpsApi.activateItem }`,
+  byName: `OperationForm { OpsApi.activateItem(id: id) }`,
   byInstance: `QueryView { of: OpsApi.getItemById(id: id), single: true, data: row => OperationForm { row.activate } }`,
 } as const;
 
@@ -87,7 +87,7 @@ describe("react — bare OperationForm", () => {
 
 it("a Modal-wrapped op form still renders ONE trigger — its authored label", async () => {
   const src = await detailPage(
-    `Modal { trigger: Button { "Turn on" }, OperationForm { OpsApi.activateItem } }`,
+    `Modal { trigger: Button { "Turn on" }, OperationForm { OpsApi.activateItem(id: id) } }`,
   );
   // `emitModal` walks the child for its recorded state and DISCARDS the markup,
   // rendering its own trigger; the child's default trigger must not survive

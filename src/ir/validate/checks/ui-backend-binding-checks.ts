@@ -99,7 +99,7 @@ function pickerTargets(
     form = `WorkflowForm { runs: ${wf.name} }`;
     types = workflowRequestParams(wf, ctx).map((p) => p.type);
   } else if (call.name === "OperationForm" && call.args[0]?.kind === "call") {
-    // `OperationForm { SalesApi.shipOrder }`: the operand carries its request.
+    // `OperationForm { SalesApi.shipOrder(id: id) }`: the operand carries its request.
     const operand = call.args[0];
     if (operand.callKind !== "page-api-op") return [];
     form = `OperationForm { ${operand.pageApiOp.apiName}.${operand.name} }`;

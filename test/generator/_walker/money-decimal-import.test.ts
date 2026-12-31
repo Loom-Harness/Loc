@@ -151,7 +151,7 @@ system MF {
   ui W {
     framework: react
     page P { route: "/p" body: CreateForm { Api.createA } }
-    page Q(id: A id) { route: "/q/:id" body: OperationForm { Api.repriceA } }
+    page Q(id: A id) { route: "/q/:id" body: OperationForm { Api.repriceA(id: id) } }
   }
   deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
   deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
