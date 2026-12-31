@@ -2059,8 +2059,7 @@ and enters each one:
 
 ```ddd
 workflow Nightly {
-  run: Run id
-  create(t: NightTick) by t.run {
+  on(t: NightTick) {
     for o in Org.all() {
       with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
     }

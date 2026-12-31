@@ -548,9 +548,9 @@ _observeOnUpdate(persisted: Order): AuditEntry[] {
 One header after the declaration name lists what the declaration is made of: `is` names capabilities, `has` names macros (with their arguments). Items come in any order, either word may repeat, and a bare name after a comma continues the previous word. The formatter prints one canonical form — the `is` items first, then the `has` items, each word once.
 
 ```ddd
-aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud, softDelete { subject: string }
+aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud(updateOnly: true), softDelete { subject: string }
 // the same header, a word on every item (the formatter prints the form above):
-aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud, softDelete { subject: string }
+aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud(updateOnly: true), softDelete { subject: string }
 ```
 
 An `is` item applies a capability: the expander deep-clones its members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. A `has` item runs a macro, and never changes a declaration outside its host (a context's aggregates are inside it); a macro that needs a capability on its host adds the `is` item itself, and `unfold` prints it in the header. An `event` header takes `is` items only.
@@ -640,11 +640,14 @@ Nothing retries a lost version race or a refused serializable commit inside a re
 
 ```ddd
 context Inventory {
-  aggregate Item is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete, crud {
+  aggregate Item is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
     name: string
+    create(name: string) { }
   }
 }
 ```
+
+`crud(updateOnly: true)` leaves out the generic `create` and `destroy`, so `softDelete` is the only way to remove an item. Plain `has crud, softDelete` adds a `destroy` too, and that one is a hard delete: `DELETE /{id}` removes the row and does not set `isDeleted`. The compiler points it out with a suggestion (`loom.crud-hard-delete`).
 
 The `softDeletable` `filter not this.isDeleted` is **non-principal**, so no auth is needed and all five backends emit it:
 

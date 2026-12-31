@@ -1,3 +1,4 @@
+import { brokerChannelBindings, uniqueBindings } from "../ir/plan/channel-bindings.js";
 import type {
   DataSourceIR,
   DeclaredSystemIR,
@@ -25,7 +26,8 @@ import { isRelational } from "../util/source-types.js";
 //      triples it wires up.  Frontend-only deployables (react,
 //      static) are skipped — they own no database.
 //
-//   2. Per storage, the deployables consuming it.  Catches "primary"
+//   2. Per storage, the deployables consuming it, through a `resource` or
+//      through a `channelSource` they list in `channels:`.  Catches "primary"
 //      becoming a single point of accidental shared state when a new
 //      deployable starts routing through it.
 //
@@ -184,6 +186,10 @@ function collectStorageUsages(
       if (!ds) continue;
       if (ds.storageName !== st.name) continue;
       out.push(`${dep.name} → ${ds.contextName} (${ds.kind})`);
+    }
+    for (const b of uniqueBindings(brokerChannelBindings(dep, sys))) {
+      if (b.storageName !== st.name) continue;
+      out.push(`${dep.name} → ${b.contextName}.${b.channelName} (channel)`);
     }
   }
   return out;
