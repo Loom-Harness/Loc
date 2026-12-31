@@ -32,6 +32,7 @@ import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import { isAggregate, isOperation, isPage, type Model } from "../../src/language/generated/ast.js";
+import { diagText } from "../_helpers/diagnostics.js";
 
 describe("macro expansion is idempotent across LSP rebuilds", () => {
   let dir: string;
@@ -84,7 +85,7 @@ describe("macro expansion is idempotent across LSP rebuilds", () => {
         .join(" ");
     };
     const errors = (rel: string): string[] =>
-      (doc(rel)?.diagnostics ?? []).filter((d) => d.severity === 1).map((d) => d.message);
+      (doc(rel)?.diagnostics ?? []).filter((d) => d.severity === 1).map(diagText);
     return { write, remove, shape, ast, text, errors };
   }
 
