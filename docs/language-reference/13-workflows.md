@@ -59,7 +59,7 @@ workflow Fulfillment persistedAs: eventLog {
   attempts: int = 3
   size: int
   create(e: OrderPlaced) by e.order { emit Sized { order: e.order, size: 10 } }
-  apply(s: Sized) { size := s.size }          // OrderPlaced itself is never folded
+  apply(s: Sized) { size := s.size }          // OrderPlaced itself is not in the stream
 }
 ```
 
