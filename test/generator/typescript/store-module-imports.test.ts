@@ -67,10 +67,10 @@ describe("the tables", () => {
   });
 });
 
-describe("the bridge for code without an entry", () => {
+describe("the entry of a generated test", () => {
   it("opens a `work` for a generated test only", () => {
-    const line = `const x = ${ref(tsNamed("~/platform/ambient-work", "ambientWork"))};`;
-    expect(write("sales/order.test.ts", line)).not.toThrow();
+    const line = `const x = ${ref(tsNamed("~/test/work", "testing"))};`;
+    expect(write("test/sales.integration.test.ts", line)).not.toThrow();
     for (const file of ["sales/dispatch.ts", "sales/restock.workflow.ts", "host/scheduler.ts"])
       expect(write(file, line), file).toThrow(/takes the `work` of its entry/);
   });

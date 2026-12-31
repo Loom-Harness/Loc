@@ -103,7 +103,7 @@ export const NODE_FILES = {
   refusedParams: "platform/refused-params.ts",
   maskedPayload: "platform/masked-payload.ts",
   lateStoreCalls: "platform/late-store-calls.ts",
-  ambientWork: "platform/ambient-work.ts",
+  testWork: "test/work.ts",
   callerLookups: "platform/caller-lookups.ts",
   delivery: "platform/delivery.ts",
   reactions: "host/reactions.ts",

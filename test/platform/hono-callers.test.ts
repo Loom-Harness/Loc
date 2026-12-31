@@ -6,16 +6,17 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
+import { renderTestWork } from "../../src/generator/typescript/emit/test-work.js";
 import { TsOutputMap } from "../../src/generator/typescript/ts-output.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
-import { emitWorkFiles } from "../../src/platform/hono/shared/ambient-work.js";
 import { emitAuthFiles } from "../../src/platform/hono/shared/auth-emit.js";
+import { emitWorkFiles } from "../../src/platform/hono/shared/work-files.js";
 import { systemForEmission } from "../../src/system/deployable-view.js";
 import { errorsIn } from "../_helpers/generated-tsc.js";
 import { generateSystemFilesAndLoom } from "../_helpers/index.js";
 
 const CALLERS = "platform/auth/callers.ts";
-const BRIDGE = "platform/ambient-work.ts";
+const TEST_WORK = "test/work.ts";
 const ERRORS = "kernel/errors.ts";
 const dirs: string[] = [];
 afterAll(() => {
@@ -58,6 +59,7 @@ async function project(fixture: string, hosted?: string[]): Promise<Map<string, 
     several: false,
     reacts: true,
   });
+  auth.set(TEST_WORK, renderTestWork({ signIn: true, several: false }));
   for (const [p, text] of auth) app.set(p, text);
   return app;
 }
@@ -90,18 +92,16 @@ async function load(app: Map<string, string>): Promise<Loaded> {
     writeFileSync(to, js);
   };
   write(CALLERS);
-  write(BRIDGE);
+  write(TEST_WORK);
   const at = (path: string) => import(/* @vite-ignore */ pathToFileURL(join(dir, path)).href);
   return {
-    ...(await at("platform/ambient-work.mjs")),
+    ...(await at("test/work.mjs")),
     ...(await at("platform/delivery.mjs")),
     ...(await at("platform/auth/callers.mjs")),
     ...(await at("platform/store.mjs")),
     ...(await at("platform/obs/als.mjs")),
     principalCopy: (await at("platform/auth/principal-copy.mjs")).principalCopy,
     systemPrincipalFor: (await at("platform/auth/middleware.mjs")).systemPrincipalFor,
-    /** The ambient frame, which a generated test and the log still use. */
-    ambient: await at("platform/auth/middleware.mjs"),
     lines: (await at("platform/obs/log.mjs")).lines,
   };
 }
@@ -130,19 +130,20 @@ describe("the caller module compiles", () => {
   ])("in %s", async (fixture) => {
     const app = await project(fixture);
     // Node's own types are not loaded here.
-    expect(errorsIn(app, [CALLERS, BRIDGE]).filter((e) => !e.includes("'node:crypto'"))).toEqual(
+    expect(errorsIn(app, [CALLERS, TEST_WORK]).filter((e) => !e.includes("'node:crypto'"))).toEqual(
       [],
     );
   });
 });
 
-it("the bridge compiles in an app without a sign-in", () => {
-  const app = new TsOutputMap("bridge");
+it("the entry of a generated test compiles in an app without a sign-in", () => {
+  const app = new TsOutputMap("test work");
   emitWorkFiles(app, {
     signIn: false,
     several: false,
     reacts: true,
   });
+  app.set(TEST_WORK, renderTestWork({ signIn: false, several: false }));
   app.set(
     "platform/obs/als.ts",
     "export declare const requestLog: () => { info(line: object): void };\n",
@@ -154,15 +155,15 @@ it("the bridge compiles in an app without a sign-in", () => {
   // What a generated test writes, and a repository: the events it raises for nobody.
   app.set(
     "sales/order.test.ts",
-    `import { ambientWork } from "../platform/ambient-work";
+    `import { testing } from "../test/work";
 import { raisedBy } from "../platform/auth/callers";
-export async function save(events: { type: "Paid" }[]) {
-  const work = ambientWork({ transaction: null }, { dispatch: async (_: { type: "Paid" }) => {} });
-  await work.raise(raisedBy(work.caller, events, undefined, { aggregate: "Order", id: "7" }));
-}
+export const save = (events: { type: "Paid" }[]) =>
+  testing({ transaction: null }, { dispatch: async (_: { type: "Paid" }) => {} }, (work) =>
+    work.raise(raisedBy(work.caller, events, undefined, { aggregate: "Order", id: "7" })),
+  );
 `,
   );
-  expect(errorsIn(app, [BRIDGE, CALLERS, "sales/order.test.ts"])).toEqual([]);
+  expect(errorsIn(app, [TEST_WORK, CALLERS, "sales/order.test.ts"])).toEqual([]);
 });
 
 describe("a caller", async () => {
@@ -939,21 +940,14 @@ describe("the log of a delivery", async () => {
   });
 });
 
-describe("the bridge of a generated test", async () => {
+describe("the `work` of a generated test", async () => {
   const m = await load(await project("service-principal"));
-  const { ambient } = m;
-  const claims = {
-    id: "ann",
-    tenantId: "acme",
-    operatingTenant: "acme",
-    role: "admin",
-    permissions: [],
-  };
+  const claims = { id: "ann", tenantId: "acme", role: "admin", permissions: [] };
   const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
+  const events = { dispatch: async () => {} };
 
   it("logs what it delivers, with the row it was raised on", async () => {
-    await ambient.runAsUser(claims, async () => {
-      const work = m.ambientWork(db, { dispatch: async () => {} });
+    await m.testing(db, events, claims, async (work: Loaded) => {
       await work.raise(m.raisedBy(work.caller, [Paid], undefined, { aggregate: "Bill", id: "7" }));
       expect(m.lines.at(-1)).toMatchObject({
         event: "event_dispatched",
@@ -961,23 +955,24 @@ describe("the bridge of a generated test", async () => {
         aggregate: "Bill",
         id: "7",
       });
+      expect(m.requestContext().actorId).toBe("ann");
     });
   });
 
-  it("works for the user the test runs as", async () => {
-    const caller = await ambient.runAsUser(
-      claims,
-      async () => m.ambientWork(db, { dispatch: async () => {} }).caller,
-    );
-    expect(caller).toMatchObject({ kind: "principal", tenant: "acme", user: { id: "ann" } });
+  it("is for the user the test names, until an `as` line names another", async () => {
+    await m.testing(db, events, claims, async (work: Loaded) => {
+      expect(work.caller).toMatchObject({ kind: "principal", tenant: "acme", user: { id: "ann" } });
+      const next = m.actingAs(work, { ...claims, id: "bo", tenantId: "globex" });
+      expect(next.caller).toMatchObject({ tenant: "globex", user: { id: "bo" } });
+      expect(work.caller.user.id).toBe("ann");
+    });
   });
 
-  it("has a caller where there is none", async () => {
-    const work = m.ambientWork({ transaction: null }, { dispatch: async () => {} });
-    expect(work.caller).toEqual({ kind: "anonymous" });
-    expect(m.stampedBy(work.caller)).toEqual({ currentUser: null, actorId: null });
-    const nobody = await m.runInOwnContext(null, async () => work.caller);
-    expect(nobody).toEqual({ kind: "anonymous" });
-    expect(() => m.stampedTenant(nobody, "no organization")).toThrow("no organization");
+  it("ends with the test", async () => {
+    let kept: Loaded;
+    await m.testing(db, events, claims, async (work: Loaded) => {
+      kept = work;
+    });
+    await expect(kept.run(async () => "read")).rejects.toThrow(/after the work it was opened/);
   });
 });

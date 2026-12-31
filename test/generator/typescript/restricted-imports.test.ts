@@ -66,7 +66,7 @@ describe("the table", () => {
     },
     "only `platform/auth/callers.ts` says": {
       line: 'import { reactionScope } from "../platform/store";',
-      admits: ["platform/auth/callers.ts", "platform/ambient-work.ts"],
+      admits: ["platform/auth/callers.ts"],
     },
     "only a module that starts work opens a store": {
       line: 'import { type Db, systemScope } from "../platform/store";',
@@ -82,19 +82,15 @@ describe("the table", () => {
     },
     "the caller is the `work`'s": {
       line: 'import { requestContext } from "../platform/obs/als";',
-      admits: [
-        "platform/auth/middleware.ts",
-        "platform/obs/command.ts",
-        "platform/ambient-work.ts",
-      ],
-    },
-    "a module takes its caller from its `work`": {
-      line: 'import { requireCurrentUser } from "../platform/auth/middleware";',
-      admits: ["platform/ambient-work.ts"],
+      admits: ["platform/auth/middleware.ts", "platform/obs/command.ts"],
     },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
       admits: ["sales/dispatch.ts", "sales/restock.workflow.ts"],
+    },
+    "only the entry of a generated test": {
+      line: 'import { principalOf } from "../platform/auth/middleware";',
+      admits: ["test/work.ts"],
     },
     "only `platform/auth/callers.ts`, and": {
       line: 'import { systemPrincipalFor } from "../platform/auth/middleware";',
@@ -107,10 +103,6 @@ describe("the table", () => {
     "only `platform/caller-lookups.ts` says": {
       line: 'import { bindCallerLookups } from "../platform/auth/callers";',
       admits: ["platform/caller-lookups.ts"],
-    },
-    "only the bridge for code": {
-      line: 'import { unboundedWork } from "../platform/work";',
-      admits: ["platform/ambient-work.ts"],
     },
     "only a store, or the recorder of a context's reads": {
       line: 'import { systemFor } from "../platform/auth/callers";',
@@ -145,7 +137,7 @@ describe("the table", () => {
       admits: ["platform/cache/by-id-cache.ts"],
     },
     "a module takes the `work` of its entry": {
-      line: 'import { ambientWork } from "../platform/ambient-work";',
+      line: 'import { testing } from "../test/work";',
       admits: ["sales/order.test.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) names": {
@@ -187,8 +179,6 @@ describe("a module that is handed its caller", () => {
     for (const line of [
       'import { requestContext } from "~/platform/obs/als";',
       'import { requestContextStore } from "~/platform/obs/als";',
-      'import { requireCurrentUser } from "~/platform/auth/middleware";',
-      'import { currentEventOrigin } from "~/platform/auth/middleware";',
     ])
       expect(write(file, line), line).toThrow(
         /the caller is the `work`'s|takes its caller from its `work`/,

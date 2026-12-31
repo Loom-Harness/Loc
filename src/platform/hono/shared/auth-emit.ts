@@ -1068,9 +1068,8 @@ function answeringRoute(c: Context): string | undefined {
 
 ${tenantContextSeam}${closedOrgless === undefined ? "" : `${renderTenantStateSeam()}${renderClosedOrgSeam(closedOrgless)}`}
 ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
-/** Decodes the request's JWT into a User and binds it twice: to the ambient
- *  RequestContext, read by \`requireCurrentUser()\`, and to the request scope as
- *  "currentUser".  Framework endpoints stay anonymous, so that a health check or
+/** Decodes the request's JWT into a User and binds it to the request scope as
+ *  "currentUser", which the request's \`work\` carries on.  Framework endpoints stay anonymous, so that a health check or
  *  a client reading the OpenAPI document needs no token. */
 /** The 401 problem body.  \`WWW-Authenticate\` is required on every 401 (RFC 9110
  *  §15.5.2): it tells the client how to authenticate. */
@@ -1127,65 +1126,16 @@ ${
     return unauthorized(c);
   }${sessionUserCheck}
   ${granted(buildUser)}
-  // Attach the principal to the ambient frame (read by non-HTTP code via
-  // requireCurrentUser) and to the Hono context (read by route handlers
-  // that hold \`c\`).
   const ctx = requestContext();
   if (ctx) ctx.currentUser = user;${stampActorId}
   c.set("currentUser", user);
   await next();${optional ? "\n  if (open) markAnswerByCaller(c);" : ""}
 });
 ${membership ? membershipMiddleware : ""}
-/** The verified principal for the current request, read from the ambient
- *  RequestContext.  Throws when no principal is bound, so anonymous / bypassed paths must
- *  not call it. */
-export function requireCurrentUser(): User {
-  const user = requestContext()?.currentUser;
-  if (user == null) {
-    throw new Error(
-      "currentUser is not available — ensure authMiddleware ran for this route.",
-    );
-  }
-  return user as User;
-}
-
-/** Run \`fn\` in a fresh ambient frame whose principal is built from \`claims\`
- *  exactly as the middleware builds a request's — the seam a context
- *  integration test binds its principal through, so every
- *  \`requireCurrentUser()\` reader under it (tenant stamps, scope filters,
- *  gates) sees that principal. */
-export async function runAsUser<T>(claims: UserClaims, fn: () => Promise<T>): Promise<T> {
+/** The user \`claims\` name, as a request without a tenant header would have them. */
+export function principalOf(claims: UserClaims): User {
   ${granted(buildPrincipal)}
-  return requestContextStore.run(
-    {
-      correlationId: randomUUID(),
-      currentUser: user,
-      actorId: ${idField ? `String(user.${idField})` : "null"},
-      locale: "en",
-      startedAt: Date.now(),
-      scopeId: randomUUID(),
-      parentId: null,
-      traceId: "",
-      spanId: "",
-      log: baseLogger,
-    },
-    fn,
-  );
-}
-
-/** Rebind the principal of the CURRENT ambient frame (opened by
- *  \`runAsUser\`) — a test body's \`as { … }\` line, after which every
- *  ambient-principal reader sees the new principal. */
-export async function actAsUser(claims: UserClaims): Promise<void> {
-  ${granted(buildPrincipal)}
-  const ctx = requestContext();
-  if (ctx == null) throw new Error("actAsUser needs an ambient frame — call it inside runAsUser.");
-  ctx.currentUser = user;${
-    idField
-      ? `
-  ctx.actorId = String(user.${idField});`
-      : ""
-  }
+  return user;
 }
 ${renderSystemPrincipal(user, tenantClaim, plan, principals)}`;
 }
@@ -1296,7 +1246,6 @@ function renderSystemPrincipal(
 ): string {
   const slots = systemSlots(user);
   const tenantContext = plan.gate;
-  const idField = actorIdField(user);
   const entries = user.fields.map((f) => {
     const v =
       f.name === tenantClaim
@@ -1309,12 +1258,6 @@ function renderSystemPrincipal(
       ? ['    operatingTenant: (origin?.tenant ?? null) as unknown as User["operatingTenant"],']
       : []),
   ];
-  // The event's tenant is the OPERATING tenant of the raising request: a reactor
-  // runs in the tenant the triggering write happened in, switched or not.
-  const tenantOf = tenantOfUser(tenantClaim, tenantContext);
-  const causedByOf = idField
-    ? `user.causedBy === undefined ? String(user.${idField}) : user.causedBy`
-    : "user.causedBy ?? null";
   return lines(
     "",
     "/** Where an event came from (ruling D1): the raising principal's tenant",
@@ -1337,21 +1280,6 @@ function renderSystemPrincipal(
     "  /** The org an event delivered between two orgs was sent from; absent",
     "   *  within one tenant. */",
     "  sentFrom?: string | null;",
-    "}",
-    "",
-    "/** Who the ambient frame runs for, as its events carry it: null outside any principal",
-    " *  (a timer tick, boot).  A system principal passes on its own origin: the first user as",
-    " *  `causedBy`, and the tenant a delivery was sent from. */",
-    "export function currentEventOrigin(): EventOrigin | null {",
-    "  const user = (requestContext()?.currentUser ?? null) as User | null;",
-    "  if (user === null) return null;",
-    "  return {",
-    `    tenant: ${tenantOf},`,
-    `    causedBy: ${causedByOf},`,
-    "    actor: principalCopy(user as unknown as Record<string, unknown>),",
-    `    cause: user.causedBy === undefined ? principalCopy(user as unknown as Record<string, unknown>) : (user.${slots.causeCopy} ?? null),`,
-    `    ...(user.isSystem && user.${slots.sentFrom} != null ? { sentFrom: user.${slots.sentFrom} } : {}),`,
-    "  };",
     "}",
     "",
     "/** The system principal for an event origin: no claims, `isSystem`, the",

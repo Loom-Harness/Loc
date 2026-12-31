@@ -6,7 +6,7 @@ import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { authModule, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { lines } from "../../../util/code-builder.js";
-import type { WorkPlan } from "./ambient-work.js";
+import type { WorkPlan } from "./work-files.js";
 
 export function renderDelivery(plan: WorkPlan): string {
   return `${lines(

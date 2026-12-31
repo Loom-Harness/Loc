@@ -515,7 +515,7 @@ rows hold the tenant as text.
 
 | Backend | Read scope | Create stamp |
 |---|---|---|
-| node (Hono/Drizzle) | `.where(and(…, eq(t.tenant, whose(use).operatingTenant)))` on every repository read | `stampInsert<Agg>` copies the operating tenant off the ambient principal — `{ ...row, tenant: currentUser.operatingTenant }` (no-op for system/seed saves) |
+| node (Hono/Drizzle) | `.where(and(…, eq(t.tenant, whose(use).operatingTenant)))` on every repository read | `stampInsert<Agg>` copies the tenant of the `work`'s caller (no-op for system/seed saves) |
 | .NET (EF Core) | `HasQueryFilter(x => x.TenantId == RequestContext.Current!.CurrentUser!.TenantId)` | the `AuditableInterceptor` (a `SaveChangesInterceptor`) sets `Property(x => x.TenantId).CurrentValue = RequestContext.Current!.CurrentUser!.TenantId` on `Added` |
 | elixir (Ecto) | a `Repo.prepare_query/3` clause on the schema, fail-closed `^(current_user && current_user.tenant_id)` against the read's `current_user:` or the ambient principal; raises when neither is set (`Repo.async/1` carries it into a task) | `Ecto.Changeset.put_change(:tenant_id, current_user && current_user.tenant_id)` |
 | python (FastAPI/SQLAlchemy) | one `do_orm_execute` hook (`app/host/read_scope.py`) adds `with_loader_criteria(<Row>, <Row>.tenant_id == user.tenant_id)` to every ORM read; `false()` with no principal | `self._tenant_id = current_user.tenant_id` in the create factory |
@@ -544,7 +544,7 @@ test "beta cannot read acme's note" as { tenantId: "00000000-0000-4000-8000-0000
 ```
 
 Each backend runs it under the principal its auth middleware would bind
-(`runAsUser` / `current_user_var` / a `RequestContext` frame /
+(`principalOf` / `current_user_var` / a `RequestContext` frame /
 `CurrentUserAccessor.actAs` / the threaded actor) — see the
 [testing reference](language-reference/18-testing.md#running-as-a-principal).
 
