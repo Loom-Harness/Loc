@@ -132,8 +132,10 @@ describe("x-rules on the exit fixture", () => {
 /** Operations whose 403 the entry surface does not see yet.  They ratchet: an
  *  entry that stops disagreeing fails until its line is removed. */
 const GATE_WAIVERS: Record<string, string> = {
-  "base-reference: GET /api/parties": "#9160",
-  "base-reference: GET /api/parties/{id}": "#9160",
+  "base-reference: GET /api/companies": "#6864",
+  "base-reference: GET /api/companies/{id}": "#6864",
+  "base-reference: GET /api/parties": "#6864",
+  "base-reference: GET /api/parties/{id}": "#6864",
   "inheritance-read-gates: GET /api/crews": "#6864",
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",

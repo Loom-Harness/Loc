@@ -104,6 +104,16 @@ export function polymorphicReadOperations(
     : [];
 }
 
+/** The names a call uses for the reads of the bases in the middle of a shared table, which
+ *  no frozen target answers. */
+export function middleBaseReadNames(ctx: BoundedContextIR): Set<string> {
+  return new Set(
+    ctx.aggregates
+      .filter((a) => isMiddleTphBase(a, ctx.aggregates))
+      .flatMap((a) => polymorphicReadOperations(a, ctx).map((op) => op.callName ?? op.id)),
+  );
+}
+
 /** Every HTTP operation a context serves: each aggregate's own operations,
  *  then each abstract base's routed polymorphic reads. */
 export function contextOperations(ctx: BoundedContextIR): ApiOperationIR[] {
