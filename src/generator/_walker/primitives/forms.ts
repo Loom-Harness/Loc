@@ -9,7 +9,7 @@
 import { formResultPlanOf } from "../../../ir/plan/form-result.js";
 import { wordChoices } from "../../../ir/plan/wire-invariants.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
-import type { ExprIR, FieldIR, PageApiSent, TypeIR } from "../../../ir/types/loom-ir.js";
+import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { authoredOperandOf } from "../../../ir/util/api-forms.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
@@ -43,6 +43,7 @@ import { routeWriteHookName } from "../../_frontend/routes-module.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { hasRecordPage, workflowLanding } from "../../_frontend/workflow-landing.js";
+import { authoredCreateOf } from "../authored-create.js";
 import { answeredType } from "../data-access.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
@@ -1405,9 +1406,8 @@ function emitFormOfAggregate(
   // output is locked; a `null` seed does not type-check against their state).
   // An optional value object is the exception everywhere: it renders as an
   // opt-in group that submits `null` until the user adds it.
-  const authored = isReferencePair(ctx) ? authoredOperandOf(call)?.pageApiOp : undefined;
-  const sent = authored?.sent;
-  const request = sent ? requestOf(ctx, sent) : ctx.model.createRequestFields(home, agg);
+  const authored = isReferencePair(ctx) ? authoredCreateOf(ctx, call, agg.name) : undefined;
+  const request = authored?.fields ?? ctx.model.createRequestFields(home, agg);
   const fields =
     ctx.target.framework === "react"
       ? [...request]
@@ -1425,7 +1425,7 @@ function emitFormOfAggregate(
     home,
     testidNamespace,
     undefined,
-    (name) => (sent ? paramLabelOwner(agg, name) : agg.name),
+    (name) => (authored ? paramLabelOwner(agg, name) : agg.name),
     undefined,
     true,
     wordChoices(ctx.model.createInvariants(home, agg)),
@@ -1463,8 +1463,7 @@ function emitFormOfAggregate(
   const thenArg = namedArgValue(call, "then");
   const opens = landingOf(ctx, slug);
   // The author's command opens the new record when it answers its id.
-  const answersId =
-    !sent || (sent.idObject && sent.answer?.kind === "id" && sent.answer.targetName === agg.name);
+  const answersId = authored?.answersId ?? true;
   const landing = thenArg
     ? undefined
     : opens === "record" && !answersId
@@ -1472,7 +1471,7 @@ function emitFormOfAggregate(
         ? "list"
         : "stay"
       : opens;
-  const idOf = (created: string): string => (sent ? created : `${created}.id`);
+  const idOf = (created: string): string => (authored ? created : `${created}.id`);
   const redirectStmt =
     thenArg && onSubmitJs === null
       ? // The form that stays on the page is emptied for the next record.
@@ -1503,15 +1502,6 @@ function emitFormOfAggregate(
     submitPendingExpr: "create.isPending",
     submitLabel: opModelText(ctx, home, agg.name, "create")?.markup ?? "Create",
   });
-}
-
-/** The fields of the author's command: its record's, defaults included. */
-function requestOf(ctx: WalkContext, sent: PageApiSent): readonly FieldIR[] {
-  const home = ctx.model.homes.find((h) => h.name === sent.context);
-  const record = home && sent.form?.record ? ctx.model.requestFields(home, sent.form.record) : [];
-  return record.length > 0
-    ? record
-    : sent.params.map(({ name, type }) => ({ name, type, optional: type.kind === "optional" }));
 }
 
 /** `WorkflowForm(runs: <wf>)` walker variant.  Same per-field
