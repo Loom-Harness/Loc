@@ -862,7 +862,7 @@ const WAIVERS: Record<string, Waiver> = {
   },
   "src/ir/util/join-read.ts#rowsIn": {
     standing:
-      "names the kinds whose value is itself a gathered row (`this`, a join's alias, a choice between them); any other kind is not a row, and `rowReads` then descends into it through `walkExprChildren`, so no child is skipped",
+      "names the forms whose value is one of the gathered rows (this, an alias, parens, ternary, ??, match); `rowReads` walks every other kind with walkExprChildren, where a row it meets counts as read whole, so an unknown kind reads more, never less",
   },
   "src/ir/util/param-term.ts#hasParamTerm": {
     standing:

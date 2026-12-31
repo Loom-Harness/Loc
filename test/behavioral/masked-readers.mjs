@@ -1,15 +1,14 @@
 // What two readers hand out when a mask refuses the caller, checked on the
-// generated node code of two corpus fixtures against PGlite:
+// generated node code of two models against PGlite:
 //
 //   event stream   `event-stream`: a stored event's masked field answers null,
 //                  through the route                     → the stream's serializer
-//   read port      `sibling-read-two-databases`: the row a producer hands to a
-//                  context of another database holds no masked value, for a
-//                  field and for a function over one    → the port itself
+//   read port      `masked-port.ddd`: a row another database's port answers is
+//                  read in a column, a function, a service, the key of a later
+//                  join, a filter and a handler        → the projection's row
 //
-// The port is called as its reader calls it.  Its answer never reaches the wire
-// as it is: the reader checks `hidden` and answers null, so a route shows the
-// same response whether or not the port gave the value away.
+// The port answers a masked member as it is stored; its one reader is the
+// projection, which nulls each column computed from it.
 //
 //   node masked-readers.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -43,35 +42,57 @@ const EVENT_STREAM = `
         && element(hidden).version === 1 && !hidden.body.includes("4321"), hidden);`;
 
 const READ_PORT = `
-    const manager = { id: "mona", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" };
-    const made = await send("POST", "/api/customers", manager, { name: "Ada", email: "ada@acme.test" });
-    const id = JSON.parse(made.body).id;
-    const read = (claims) =>
-      withWork((name) => onDatabase(name, db), principalScope({ isSystem: false, operatingTenant: claims.tenantId, ...claims }, claims.tenantId), quiet, async (work) => {
-        const { rows, hidden } = await customersReadPort.customerByIds(work, [id]);
-        return { row: rows.get(id), hidden: [...hidden].sort() };
-      });
-    const seen = await read(manager);
-    check("read port: a caller the mask admits gets the member and the function over it",
-      seen.row?.email === "ada@acme.test" && seen.row.contact() === "ada@acme.test"
-        && seen.hidden.length === 0, seen);
-    const refused = await read({ ...manager, id: "cleo", role: "clerk" });
-    check("read port: a caller it refuses gets neither, and both are listed as hidden",
-      refused.row?.name === "Ada" && refused.row.email === null && refused.row.contact === null
-        && J(refused.hidden) === J(["contact()", "email"]), refused);`;
+    const manager = { id: "mona", role: "manager" };
+    const clerk = { id: "cleo", role: "clerk" };
+    const MAIL = "ada@acme.test";
+    const made = async (path, body) => JSON.parse((await send("POST", path, manager, body)).body).id;
+    const agent = await made("/api/agents", { nick: "bob" });
+    const customer = await made("/api/customers", { name: "Ada", email: MAIL, agent });
+    await made("/api/orders", { item: "lamp", customer });
+    const shown = { item: "lamp", name: "Ada", email: MAIL, size: MAIL.length, contact: MAIL,
+      either: MAIL, listed: MAIL, served: MAIL.length, nick: "bob" };
+    const hidden = { ...Object.fromEntries(Object.keys(shown).map((k) => [k, null])), item: "lamp", name: "Ada" };
+    const READS = [
+      ["the projection's route", "/api/projections/card", shown, hidden],
+      ["a handler that reads the projection", "/api/reports/cards", shown, hidden],
+      ["a projection of the other database's rows", "/api/projections/mails",
+        { name: "Ada", email: MAIL }, { name: "Ada", email: null }],
+    ];
+    const printed = [];
+    // Every line of every level, taken from the app's own logger.
+    baseLogger.level = "trace";
+    baseLogger[pino.symbols.streamSym] = { write: (line) => void printed.push(String(line)) };
+    for (const [reader, path, admitted, refused] of READS) {
+      const only = (r) => { const { items } = JSON.parse(r.body); return items.length === 1 ? items[0] : undefined; };
+      const same = (row, want) => row !== undefined && Object.keys(want).every((k) => row[k] === want[k])
+        && Object.keys(row).length === Object.keys(want).length;
+      const seen = await send("GET", path, manager);
+      check("two databases: " + reader + " answers every column to a caller the mask admits",
+        seen.status === 200 && same(only(seen), admitted), seen);
+      printed.length = 0;
+      const none = await send("GET", path, clerk);
+      check("two databases: " + reader + " answers a refused caller null for each column computed from the field or its key",
+        none.status === 200 && same(only(none), refused) && !none.body.includes(MAIL), none);
+      check("two databases: " + reader + " prints no masked value for a refused caller",
+        printed.length > 0 && !printed.join("").includes(MAIL), printed);
+    }
+    const withMail = (claims, mail) => send("GET", "/api/projections/with_mail?mail=" + encodeURIComponent(mail), claims);
+    const found = await withMail(manager, MAIL);
+    const other = await withMail(manager, "x@acme.test");
+    check("two databases: a filter by the field finds the row for a caller the mask admits",
+      found.status === 200 && JSON.parse(found.body).items.length === 1 && JSON.parse(other.body).items.length === 0, { found, other });
+    const right = await withMail(clerk, MAIL);
+    const wrong = await withMail(clerk, "x@acme.test");
+    check("two databases: a filter by it refuses the other caller, right guess or wrong",
+      right.status === 403 && wrong.status === 403, { right, wrong });`;
 
 const CASES = [
   { fixture: "event-stream", checks: EVENT_STREAM, imports: () => "" },
-  {
-    fixture: "sibling-read-two-databases",
-    checks: READ_PORT,
+  { fixture: "masked-port", at: "test/behavioral", checks: READ_PORT,
     imports: (dir) => `
-import { customersReadPort } from ${J(join(dir, "customers/read-port.store.ts"))};
-import { principalScope } from ${J(join(dir, "platform/store.ts"))};
-import { withWork } from ${J(join(dir, "platform/work.ts"))};
-import { onDatabase, registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
-const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };`,
-  },
+import pino from "pino";
+import { registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
+import { baseLogger } from ${J(join(dir, "platform/obs/log.ts"))};` },
 ];
 
 function entrySource(dir, c) {
@@ -128,7 +149,7 @@ async function runCase(c) {
   mkdirSync(workDir, { recursive: true });
   try {
     const src = join(genDir, `${c.fixture}.ddd`);
-    const model = readFileSync(join(REPO, "test/fixtures/corpus", `${c.fixture}.ddd`), "utf8");
+    const model = readFileSync(join(REPO, c.at ?? "test/fixtures/corpus", `${c.fixture}.ddd`), "utf8");
     writeFileSync(src, withAuthBlock(model.replaceAll("__PLATFORM__", "node")));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const entry = join(workDir, "entry.mts");
