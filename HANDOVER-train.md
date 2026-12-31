@@ -1,20 +1,16 @@
 # Handover: train conductor
 
-For the session that builds train 7. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
+For the session that builds train 9. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 31 Dec 15:45Z
+## State, 31 Dec 19:25Z
 
 | Train | State |
 |---|---|
-| 5 (#9269) | on `main` |
-| 6 (#9286) | head `e1c829f2`, in CI, auto-merge armed, label `run-tenancy`. Members #9258 #9264 #9275 #9285. TRAIN-2 sees it onto `main`; do not touch it |
-| 7 | nothing built. The local `claude/train-7877-7` went into train 6 and was never pushed |
+| 6 (#9286), 7 (#9304) | on `main` |
+| 8 (#9319) | head `378eb369`, in CI, auto-merge armed. Members #9298 #9290 #9303. Red: `authz-gate-census` for #9290's fixture `anonymous-reference`; BUGS-12 (session_01EvP37FRajcy7xb7732a6MC) decides what the fixture proves. `probe-census` wants two lines for the same fixture. TRAIN-3 sees it onto `main` |
+| 9 | `claude/train-7877-9` at `2660bf4b`, on train 8's `378eb369`. Members #9305 (`a9f7e082`), #9309 (`ac8be7a3`). It builds and typechecks; no census, frozen lock or member test has run on it. TRAIN-4 owns it |
 
-Waiting for train 7:
-- #9272, #9273, #9274 (#7753), stacked: #9274 contains #9273, which contains #9272. Reviewed. The author still names the final heads. At 14:15Z `90f1f3b3` merged into train 6 without a conflict.
-- #9268: a second review runs on `32fe361b`. Take it only after the coordinator's LAND.
-
-`claude/train-7877-5-next` is a leftover backup whose commits are all in train 6. A session cannot delete branches (403).
+Waiting for train 9: #9310 and a small priority PR on negated conditions; ARCHA-12 (session_01EvP37JPnQwZgU2aCmQbDUm) says when. #9311 is not ready.
 
 ## Building a train
 
@@ -37,7 +33,18 @@ The Stop hook asks for a push of every local commit. A push to the open train re
 - When a member touches pages or forms: `test/generator/_walker/{page-emitter-equivalence,walker-model-equivalence}` and `test/generator/pack-chrome-i18n`. The model comparison takes about 7 minutes here.
 - When a member touches node's stores, ports or masks: `cd test/behavioral && npm ci && node run.mjs <case>` and `node masked-readers.mjs`.
 
-Train 6's first push went out without `unsafe-cast-census`, `frontend-contract-layering` and the three page and form tests, and exactly those five turned red. The long whole-corpus censuses take over an hour here; leave them to CI. `test/_helpers/shard-weights.json` has the measured cost of each file.
+Train 6's first push went out without `unsafe-cast-census`, `frontend-contract-layering` and the three page and form tests, and exactly those five turned red. `test/_helpers/shard-weights.json` has the measured cost of each file.
+
+**What it costs on 4 cores.** The 138 files of `test/system/*{census,ratchet}*` and the frozen locks under 60 s of weight take 4.5 minutes in one vitest with 4 workers. The 21 heavier ones take 28 to 35 minutes, so give them a background limit of 2 hours (the default stops them at 30 minutes). Four `--shard` processes of one worker each are far slower than one process with four.
+
+**One heavy thing at a time.** 4 workers use about 12 of the 15 GB. A second vitest beside them gets a worker killed: `Worker exited unexpectedly`, and the file it ran has no result. Compare the count of finished files with the list before you call a run green.
+
+## What trains 7 and 8 missed
+
+- The censuses outside `test/system`: `test/ir/authz-gate-census` and `test/conformance/probe-census` turned red on train 8. **A member that adds a corpus fixture** needs `test/behavioral/expected-failures`, `test/ir/{api-caller,authz-gate}-census`, `test/conformance/probe-census` and `test/system/unfreeze-debt`. A fixture with `"backends": ["node"]` says what each frozen backend does: `frozenRefused` if it refuses the model, else a `behavioural.xfail` entry per leg.
+- `test/system/decision-gates`: a test a decision record names must name the decision in its first comment.
+- **A member that ships less code** (#9288) breaks tests far from it, which read a file no page uses. Train 7 had three: `workflow-enum-state-schema`, `if-match-client-parity` and a case of `test/e2e/generated-build`. Give the test's model a page that uses the file, or read a frozen pack.
+- `test/e2e/generated-build` with `LOOM_TS_BUILD=1` can end red on its 300 s setup hook while other tests run, with all 49 cases green.
 
 ## Usual breaks
 
@@ -50,6 +57,7 @@ Train 6's first push went out without `unsafe-cast-census`, `frontend-contract-l
 | `frontend-contract-layering` | A frontend imports a plan file that reaches a build pass. Move the pure function to a file of its own (`src/ir/plan/created-id.ts`) |
 | A new rule refuses inline models in `web/e2e/*.spec.ts` | Generate never finishes, so the test waits for `pipeline-count-generate`. Correct the model |
 | `corpus.json`, `run-ui.mjs`: two new cases in one place | Keep both |
+| `module-global-state-census` | Pin the cache with its discipline (`keyed-cache` for a WeakMap keyed by an IR node) |
 | Two members fixed the same bug | Keep the one already on `main`, drop the other's parameter, and run the other's case |
 
 A web build takes longer than Playwright's 180 s server limit on this machine. Run `npm run build` and `npm run preview -- --port 4173 --strictPort` in `web/` first; the config reuses the server.
