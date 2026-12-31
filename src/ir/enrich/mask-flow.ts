@@ -59,6 +59,7 @@ import type {
 import { isListPlusItem } from "../util/collection-op-site.js";
 import { lineageInputs } from "../util/lineage-inputs.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
+import type { ClaimReading } from "../util/row-scope.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import {
   mapExprChildren,
@@ -66,6 +67,9 @@ import {
   walkExprDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { admits, conditionKeys, gateKeys } from "./mask-held.js";
+
+export { conjunctsOf, exprKey, withoutOrigin } from "./mask-held.js";
 
 /** One masked member a value was computed from.  What declares it and which member
  *  it is are two values: an event of a shared name is `<Context>.<Event>`, so the
@@ -123,6 +127,9 @@ export interface FlowScope {
   /** Set where `exposed(…)` hides nothing, in any body entered too: the asker
    *  records that a value left, and a waiver accepts that it does. */
   unwaived?: true;
+  /** Which claims a caller can lack: what a branch must ask to hold a mask.  Absent where
+   *  nobody asks what a caller has passed. */
+  claims?: ClaimReading;
   /** Set where only what a value was computed from counts: not what decided that it is
    *  written, nor what the row it is read off was found by. */
   valuesOnly?: true;
@@ -362,19 +369,6 @@ function holderNameOf(t: TypeIR | undefined): string | undefined {
   return cur?.kind === "entity" || cur?.kind === "valueobject" ? ownerName(cur) : undefined;
 }
 
-export const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
-
-/** The structural identity of an expression, source position aside. */
-export const exprKey = (e: ExprIR): string => JSON.stringify(e, withoutOrigin);
-
-/** `a && b` → its terms. */
-export function conjunctsOf(e: ExprIR): ExprIR[] {
-  if (e.kind === "paren") return conjunctsOf(e.inner);
-  return e.kind === "binary" && e.op === "&&"
-    ? [...conjunctsOf(e.left), ...conjunctsOf(e.right)]
-    : [e];
-}
-
 // ── Values ───────────────────────────────────────────────────────────────────
 
 /** A row being made, with what each field of it and of its parts holds so far, by
@@ -585,9 +579,18 @@ function found(f: Frame, key: Label): void {
   if (key.size > 0) f.seek?.(key, throughOf(f));
 }
 
-/** Report the rule `e`, which refuses the call where it does not hold. */
-function rule(e: ExprIR, f: Frame): void {
-  if (f.refuse) refusal(f, whole(flowOf(e, f)));
+/** Report the gate `e`, which refuses the call where it does not hold. */
+function gate(e: ExprIR, f: Frame): void {
+  if (f.refuse) refusal(f, gateLabel(e, f));
+}
+
+/** What decides the gate `e`.  A term of it is asked only of a caller the ones before it
+ *  admitted, as a gate of its own would have. */
+function gateLabel(e: ExprIR, f: Frame): Label {
+  if (e.kind === "paren" && !e.exposed) return gateLabel(e.inner, f);
+  if (e.kind !== "binary" || e.op !== "&&") return whole(flowOf(e, f));
+  const left = gateLabel(e.left, f);
+  return union(left, gateLabel(e.right, inBranch(admitted(f, e.left), left)));
 }
 
 /** `f` after a workflow statement whose branches `selects` chose between, of which some
@@ -717,22 +720,25 @@ function landsIn(f: Frame, target: PathIR): { owner: string; field: string } {
 const chosenPart = (f: Frame, target: PathIR): Frame =>
   target.into ? inBranch(f, whole(flowOf(target.into.ref, f))) : f;
 
-/** `f` where `cond` has been found true. */
-function holding(f: Frame, cond: ExprIR): Frame {
-  return f.held && !f.judgesOther
-    ? { ...f, held: new Set([...f.held, ...conjunctsOf(cond).map(exprKey)]) }
-    : f;
-}
+const passing = (f: Frame, keys: () => readonly string[]): Frame =>
+  f.held && !f.judgesOther ? { ...f, held: new Set([...f.held, ...keys()]) } : f;
+
+/** `f` where the condition `cond` of the body has been found true. */
+const holding = (f: Frame, cond: ExprIR): Frame =>
+  passing(f, () => conditionKeys(cond, f.scope.claims));
+
+/** `f` where the gate `e` has admitted the caller. */
+const admitted = (f: Frame, e: ExprIR): Frame => passing(f, () => gateKeys(e, f.scope.claims));
 
 /** `f` past a `requires`.  One that runs only when the request carries its field holds for
  *  the write of that field alone. */
 function required(f: Frame, s: Extract<StmtIR, { kind: "requires" }>): Frame {
   if (!s.maskWriteIfSent || !f.held || f.judgesOther || f.owner === undefined)
-    return s.maskWriteIfSent ? f : holding(f, s.expr);
+    return s.maskWriteIfSent ? f : admitted(f, s.expr);
   const key = partMemberKey(f.owner, s.maskWriteOf!);
   return {
     ...f,
-    heldIfSent: new Map([...(f.heldIfSent ?? []), [key, conjunctsOf(s.expr).map(exprKey)]]),
+    heldIfSent: new Map([...(f.heldIfSent ?? []), [key, gateKeys(s.expr, f.scope.claims)]]),
   };
 }
 
@@ -747,9 +753,7 @@ const heldWhere = (f: Frame, owner: string, field: string | undefined) =>
 function hidden(f: Frame, l: Label): Label {
   const held = f.held;
   if (!held || held.size === 0 || l.size === 0) return l;
-  return new Map(
-    [...l].filter(([, m]) => !conjunctsOf(m.unless).every((t) => held.has(exprKey(t)))),
-  );
+  return new Map([...l].filter(([, m]) => !admits(held, m.unless, f.scope.claims)));
 }
 
 const hiddenFlow = (f: Frame, v: Flow): Flow => ({
@@ -816,29 +820,28 @@ export function computedLabel(
 }
 
 /** The gates a caller has passed where every one of `gates` admitted them. */
-export const heldBy = (gates: readonly ExprIR[]): ReadonlySet<string> =>
-  new Set(gates.flatMap(conjunctsOf).map(exprKey));
+export const heldBy = (gates: readonly ExprIR[], claims?: ClaimReading): ReadonlySet<string> =>
+  new Set(gates.flatMap((g) => gateKeys(g, claims)));
 
 /** `labelOf` for the caller the condition `e` is decided for, who has passed
  *  the gates `held`.  A condition that `judges` another principal finds nothing
  *  out about the caller; otherwise a member read where one of them, or `e` before it, has found its
- *  mask to hold tells them nothing. */
+ *  mask to hold tells them nothing.  `as` says how it reads an absent claim: as a gate,
+ *  or as a condition of a body. */
 export function conditionLabel(
   e: ExprIR,
   scope: FlowScope,
   held: ReadonlySet<string>,
   accept: MaskSinks["accept"],
-  judges: "caller" | "other" = "caller",
+  { judges, as }: { judges: "caller" | "other"; as: "gate" | "condition" },
 ): Label {
-  const sinks = { accept, store: () => {} };
-  return whole(
-    flowOf(e, {
-      ...alone(scope),
-      sinks,
-      held,
-      ...(judges === "other" ? { judgesOther: true } : {}),
-    }),
-  );
+  const f: Frame = {
+    ...alone(scope),
+    sinks: { accept, store: () => {} },
+    held,
+    ...(judges === "other" ? { judgesOther: true } : {}),
+  };
+  return as === "gate" ? gateLabel(e, f) : whole(flowOf(e, f));
 }
 
 /** The label of what `fn` answers when it is called with clear arguments. */
@@ -1068,7 +1071,7 @@ function asRequested(op: OperationIR, f: Frame): Frame {
 function operationFlow(op: OperationIR, f: Frame): Flow {
   if (op.when && f.refuse) {
     const gates = op.statements.flatMap((s) => (s.kind === "requires" ? [s] : []));
-    rule(op.when, gates.reduce(required, f));
+    gate(op.when, gates.reduce(required, f));
   }
   return blockFlow(op.statements, f);
 }
@@ -1550,6 +1553,8 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return plus(either(left, flowOf(e.fallback, inBranch(f, whole(left)))), whole(left));
     }
     case "paren": {
+      // A permission query is decided as the gates it answers for are.
+      if (e.can) return { own: gateLabel(e.inner, f) };
       const inner = flowOf(e.inner, f);
       if (e.exposed && f.choosing && whole(inner).size > 0 && ofTheCaller(e.inner))
         return { own: f.written?.accepts(e) ?? whole(inner) };
@@ -1789,11 +1794,11 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       }
       case "precondition":
         echoRule(s, f);
-        rule(s.expr, f);
-        f = holding(f, s.expr);
+        gate(s.expr, f);
+        f = admitted(f, s.expr);
         break;
       case "requires":
-        rule(s.expr, f);
+        gate(s.expr, f);
         f = required(f, s);
         break;
       case "expression":
@@ -1991,8 +1996,8 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
     switch (s.kind) {
       case "precondition":
       case "requires":
-        rule(s.expr, f);
-        f = holding(f, s.expr);
+        gate(s.expr, f);
+        f = admitted(f, s.expr);
         break;
       case "expr-let":
         bind(s.name, flowOf(s.expr, f));
@@ -2326,7 +2331,14 @@ export function refusalLabels(
 /** What the writes of a body are looked up in. */
 export type WriteNames = Pick<
   BodyScope,
-  "functionOf" | "operationOf" | "partOf" | "serviceOf" | "createOf" | "destroyOf" | "readOf"
+  | "functionOf"
+  | "operationOf"
+  | "partOf"
+  | "serviceOf"
+  | "createOf"
+  | "destroyOf"
+  | "readOf"
+  | "claims"
 > & {
   workflowFunctionOf?: BodyScope["workflowFunctionOf"];
   /** What each save of a stored row of `owner` stamps. */

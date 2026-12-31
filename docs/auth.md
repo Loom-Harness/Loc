@@ -1698,6 +1698,31 @@ aggregate Employee is optimisticallyConcurrent, has crud {
 band: currentUser !== null && ((currentUser.permissions).includes("hr.unmask")) ? employee.band : null
 ```
 
+**A branch that compares an optional claim.** A mask is not true for a caller
+without the claim ([a missing claim never grants anything](#hono)). A gate refuses a missing
+claim; a branch means what it says. A `requires`, and a `precondition` that reads
+`currentUser`, are gates: `precondition currentUser.desk != "north"` refuses a caller without
+a desk, and holds the mask by the same text. In a ternary, a `match` or an `if`,
+`!= "north"` is true without a claim, so a branch holds the mask only when it rules out a
+missing claim too. Write the test right beside the comparison:
+`(currentUser.desk != null and currentUser.desk != "north") or currentUser.role == hr`. A
+`precondition` over a parameter that was given the claim is a condition on that value, not a
+gate: `precondition d != "north"` in a called body passes for a null `d`. Otherwise the model is refused (`loom.mask-flow`), and the error names the claim.
+A role outside `roles { }` is ruled out by naming the roles.
+
+```ddd
+limit: int mask unless currentUser.desk != "north"
+
+limit: currentUser.desk != "north" ? c.limit : null                                    // refused
+limit: (currentUser.desk != null and currentUser.desk != "north") ? c.limit : null      // accepted
+```
+
+```ts
+// generated (node): the condition as written
+limit: (currentUser.desk !== null && currentUser.desk !== "north") ? c.limit : null,
+```
+<!-- gate: `test/fixtures/corpus/mask-branch-claims.ddd`, `test/ir/mask-branch-claims.test.ts` -->
+
 **Who may change a masked field.** Choosing the stored value counts as sending
 it, so a branch on what the caller sent is gated like the value itself. What the
 author writes regardless of the caller is not:
@@ -2345,11 +2370,12 @@ it as the trailing argument to the aggregate method.
 catalogue counts as absent too. What an authorization predicate asks of a claim
 that is not there is **unknown**, and a grant admits only on **true**: the test
 refuses the caller however it is written. Only `== null` and `!= null` ask
-whether the claim is there. This holds in every gate (`requires` on an
+whether the claim is there. It holds in a body `precondition` that reads `currentUser`, and in every gate (`requires` on an
 operation, a create, a destroy, a handler, a workflow start or a page), in
 `policy { read X requires … }`, in a rule's `when` and `where`, in
 `mask unless`, and through a policy function, a criterion or a local that is
-given the claim. The row condition of a read (a find's or a criterion's `where`) follows it
+given the claim. A permission query (`can o.op()`, and the `can_<op>` route) answers what the
+operation's gates do. The row condition of a read (a find's or a criterion's `where`) follows it
 too: a row the condition cannot decide is not answered.
 
 In a body the caller's tenant is held to the same sentence: `==` with it is false without

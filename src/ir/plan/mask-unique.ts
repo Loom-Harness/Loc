@@ -5,7 +5,8 @@
 // the mask predicate as a `requires` of its own, or stands in an `if` on it: the create, and
 // each operation that writes any member of it.
 
-import { conjunctsOf, exprKey } from "../enrich/mask-flow.js";
+import { heldBy } from "../enrich/mask-flow.js";
+import { admits, gateKeys } from "../enrich/mask-held.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -18,6 +19,7 @@ import type { OriginRef } from "../types/origin.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { fieldMask } from "../util/mask-of.js";
 import { lifecycleGates } from "../util/op-gates.js";
+import type { ClaimReading } from "../util/row-scope.js";
 import { mapWorkflowBlocks } from "../util/walk.js";
 import { softDeleteFlag } from "./closed-org.js";
 import { heldSaves, maskedRefusals } from "./mask-refusals.js";
@@ -32,10 +34,6 @@ export interface UniqueOracle {
   writer?: string;
   origin?: OriginRef;
 }
-
-/** Whether a caller who has passed `held` may read what `mask` hides. */
-const admits = (held: ReadonlySet<string>, mask: ExprIR): boolean =>
-  conjunctsOf(mask).every((t) => held.has(exprKey(t)));
 
 /** The fields that decide whether a row meets the key: its members, and the flag that takes
  *  a deleted row out of the index. */
@@ -58,6 +56,7 @@ function maskedMembers(agg: AggregateIR) {
 export function uniqueOracles(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
+  claims: ClaimReading,
 ): UniqueOracle[] {
   const out = new Map<string, UniqueOracle>();
   const report = (agg: AggregateIR, f: FieldIR, writer?: string): void => {
@@ -70,31 +69,33 @@ export function uniqueOracles(
   for (const agg of ctx.aggregates) {
     const masked = maskedMembers(agg);
     if (masked.length === 0) continue;
-    const scope = maskScope(ctx, contexts);
-    const createHolds = new Set(
-      lifecycleGates(canonicalCreate(agg)).flatMap((g) => conjunctsOf(g.expr).map(exprKey)),
+    const scope = maskScope(ctx, contexts, { claims });
+    const createHolds = heldBy(
+      lifecycleGates(canonicalCreate(agg)).map((g) => g.expr),
+      claims,
     );
     const writes = agg.operations.map((op) => ({ op, saves: heldSaves(agg, op, scope) }));
     for (const { f, mask, members } of masked) {
-      if (!admits(createHolds, mask)) report(agg, f);
+      if (!admits(createHolds, mask, claims)) report(agg, f);
       for (const { op, saves } of writes) {
-        if (!saves.some((w) => members.has(w.field) && !admits(w.held, mask))) continue;
+        if (!saves.some((w) => members.has(w.field) && !admits(w.held, mask, claims))) continue;
         if (op.visibility !== "private") report(agg, f, `${agg.name}.${op.name}`);
         // The one `n.patch(cmd)` makes has no text of its own to gate: whoever calls it does.
         else if (op.patch)
-          for (const writer of callersOf(ctx, agg.name, op, mask)) report(agg, f, writer);
+          for (const writer of callersOf(ctx, agg.name, op, mask, claims)) report(agg, f, writer);
       }
     }
   }
   // A block for another principal passes that principal's gates, and answers the caller.
   if (![ctx, ...contexts].some((c) => c.aggregates.some((a) => maskedMembers(a).length > 0)))
     return [...out.values()];
-  for (const { unit, aggregate, in: at, op, held } of maskedRefusals(ctx, contexts).forOthers) {
+  for (const { unit, aggregate, in: at, op, held } of maskedRefusals(ctx, contexts, claims)
+    .forOthers) {
     // A delete takes a row out of every key.
     if (op && aggregate.destroys.includes(op)) continue;
-    const saves = op && heldSaves(aggregate, op, maskScope(at, contexts));
+    const saves = op && heldSaves(aggregate, op, maskScope(at, contexts, { claims }));
     for (const { f, mask, members } of maskedMembers(aggregate)) {
-      if (!admits(held, mask) && (!saves || saves.some((w) => members.has(w.field))))
+      if (!admits(held, mask, claims) && (!saves || saves.some((w) => members.has(w.field))))
         report(aggregate, f, unit);
     }
   }
@@ -102,12 +103,18 @@ export function uniqueOracles(
 }
 
 /** The handlers and workflow starts of `ctx` that call `op` for a caller `mask` may refuse. */
-function callersOf(ctx: BoundedContextIR, owner: string, op: OperationIR, mask: ExprIR): string[] {
+function callersOf(
+  ctx: BoundedContextIR,
+  owner: string,
+  op: OperationIR,
+  mask: ExprIR,
+  claims: ClaimReading,
+): string[] {
   const calls = (stmts: readonly WorkflowStmtIR[]): boolean => {
     const held = new Set<string>();
     return stmts.some((s) => {
-      if (s.kind === "requires") for (const t of conjunctsOf(s.expr)) held.add(exprKey(t));
-      if (admits(held, mask)) return false;
+      if (s.kind === "requires") for (const k of gateKeys(s.expr, claims)) held.add(k);
+      if (admits(held, mask, claims)) return false;
       let inside = false;
       // A block holds what its own gates say.
       mapWorkflowBlocks(s, (block) => {

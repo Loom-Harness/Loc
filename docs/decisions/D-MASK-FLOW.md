@@ -14,7 +14,9 @@ labels are computed when asked for and are never stored on the IR.
 Who receives the value decides what a gate is worth:
 
 - **The caller of this request** (a result, an error): `requires <predicate>`,
-  or a branch on it, admits the value.
+  or a branch on it, admits the value. A branch means what it says, so one on an
+  optional claim must ask for the claim as well
+  ([docs/auth.md](../auth.md#where-a-masked-value-flows--the-visibility-taint)).
 - **Somebody who reads it later or elsewhere** (a stored field, an event, a
   mailer, a port, a `send`): the caller's own right does not help. Only a target
   that carries the same masks accepts the value.
@@ -116,4 +118,4 @@ them grows, so a body that calls itself is followed like any other.
   who may set `price` finds a masked `cost` through `invariant price >= cost` in a
   few calls. The author now writes that down, or gates the operation.
 
-**Enforced by:** `test/ir/mask-answers.test.ts`, `test/ir/mask-stores.test.ts`, `test/ir/mask-projections.test.ts`, `test/ir/mask-gates.test.ts`, `test/ir/mask-row-predicates.test.ts`, `test/ir/mask-refusals.test.ts`, `test/ir/mask-calls.test.ts`, `test/ir/mask-requests.test.ts`, `test/system/rule-flow.test.ts`, `test/system/mask-point-census.test.ts`
+**Enforced by:** `test/ir/mask-answers.test.ts`, `test/ir/mask-branch-claims.test.ts`, `test/ir/mask-stores.test.ts`, `test/ir/mask-projections.test.ts`, `test/ir/mask-gates.test.ts`, `test/ir/mask-row-predicates.test.ts`, `test/ir/mask-refusals.test.ts`, `test/ir/mask-calls.test.ts`, `test/ir/mask-requests.test.ts`, `test/system/rule-flow.test.ts`, `test/system/mask-point-census.test.ts`

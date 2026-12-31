@@ -18,6 +18,7 @@ import { declaredResponseFor } from "../util/declared-response.js";
 import { eventNames, eventsNamed } from "../util/events-named.js";
 import { letterEvents } from "../util/letter-events.js";
 import { fieldMask } from "../util/mask-of.js";
+import type { ClaimReading } from "../util/row-scope.js";
 import { forApiRead } from "../util/wire-access.js";
 import {
   type AnsweringUnit,
@@ -75,6 +76,8 @@ export interface MaskScopeOptions {
   records?: true;
   keptBy?: BodyScope["keptBy"];
   valuesOnly?: true;
+  /** As in `FlowScope`. */
+  claims?: ClaimReading;
   /** What picks the rows of a read a body of a context makes. */
   rowsRead?: (ctx: BoundedContextIR, read: ReadCall) => RowsRead | undefined;
 }
@@ -192,6 +195,7 @@ export function namesScope(
   const asked = {
     ...(opts.unwaived ? { unwaived: true as const } : {}),
     ...(opts.valuesOnly ? { valuesOnly: true as const } : {}),
+    ...(opts.claims ? { claims: opts.claims } : {}),
   };
   /** The scopes of the other contexts that declare `name`, when `ctx` does not. */
   const elsewhere = (name: string | undefined): readonly MaskScope[] =>

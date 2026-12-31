@@ -1,0 +1,120 @@
+// A branch holds a field's mask only when it rules out a missing claim: a mask is not true
+// for a caller without the claim it compares, and a condition in a body means what it says.
+// So the branches here ask whether the claim is there.  `can` answers what the operation's
+// own gate does.  A `precondition` that reads the caller is a gate, so it refuses one
+// without the claim, and holds the mask by its own text.
+//
+// `sue` has desk south, `nia` desk north, and `una` none.
+//
+// The deployable platform is substituted per leg.
+system MaskBranchClaims {
+  roles { clerk  manager }
+  user { id: string  role: string  desk: string? }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Card is optimisticallyConcurrent has crud {
+        name: string
+        limit: int mask unless currentUser.desk != "north"
+        score: int mask unless currentUser.role != clerk
+        operation close() requires currentUser.desk != "north" when name != "closed" { name := "closed" }
+        operation rate(): int requires currentUser.role != null and currentUser.role != clerk { return score }
+        operation peek(): int { precondition currentUser.desk != "north"  return limit }
+        operation adopt() { precondition currentUser.desk == null  name := "adopted" }
+      }
+      payload Limits { limit: int?  matched: int?  score: int?  away: bool }
+      command Raise { card: Card id }
+      commandHandler Raise(cmd: Raise): int {
+        precondition currentUser.desk != "north"
+        let c = Card.get(cmd.card)
+        return c.limit
+      }
+      query Shown { card: Card id }
+      queryHandler Shown(q: Shown): int {
+        precondition not (currentUser.desk == "north")
+        let c = Card.get(q.card)
+        return c.limit
+      }
+      query Limit { card: Card id }
+      queryHandler Limit(q: Limit): Limits {
+        let c = Card.get(q.card)
+        return Limits {
+          limit: (currentUser.desk != null and currentUser.desk != "north") ? c.limit : null,
+          matched: match { currentUser.desk != null and not (currentUser.desk == "north") => c.limit  else => null },
+          score: ((currentUser.role == clerk or currentUser.role == manager) and currentUser.role != clerk) ? c.score : null,
+          away: currentUser.desk != "north"
+        }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/cards/{card}/limit" send Sales.Limit
+    route POST "/cards/{card}/raise" send Sales.Raise
+    route GET "/cards/{card}/shown" send Sales.Shown
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    resources: [salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a branch that asks for the claim answers the field to those the mask admits" against d {
+    as { id: "sue", role: "manager", desk: "south" }
+    let c = ShopApi.createCard(name: "Ann", limit: 500, score: 7)
+    expect(ShopApi.limit(card: c.id).limit).toBe(500)
+    expect(ShopApi.limit(card: c.id).matched).toBe(500)
+    expect(ShopApi.limit(card: c.id).score).toBe(7)
+    as { id: "nia", role: "clerk", desk: "north" }
+    expect(ShopApi.limit(card: c.id).limit).toBeNull()
+    expect(ShopApi.limit(card: c.id).score).toBeNull()
+    expect(ShopApi.limit(card: c.id).away).toBe(false)
+    as { id: "una", role: "stranger" }
+    expect(ShopApi.limit(card: c.id).limit).toBeNull()
+    expect(ShopApi.limit(card: c.id).matched).toBeNull()
+    expect(ShopApi.limit(card: c.id).score).toBeNull()
+    expect(ShopApi.limit(card: c.id).away).toBe(true)
+  }
+
+  test e2e "a precondition on the caller refuses one without the claim" against d {
+    as { id: "sue", role: "manager", desk: "south" }
+    let c = ShopApi.createCard(name: "Cas", limit: 9, score: 1)
+    expect(ShopApi.peekCard(id: c.id)).toBe(9)
+    expect(ShopApi.raise(card: c.id)).toBe(9)
+    expect(ShopApi.shown(card: c.id)).toBe(9)
+    expect(ShopApi.adoptCard(id: c.id)).toThrow(422)
+    expect(ShopApi.rateCard(id: c.id)).toBe(1)
+    as { id: "nia", role: "clerk", desk: "north" }
+    expect(ShopApi.peekCard(id: c.id)).toThrow(422)
+    as { id: "una", role: "stranger" }
+    expect(ShopApi.rateCard(id: c.id)).toThrow(403)
+    expect(ShopApi.peekCard(id: c.id)).toThrow(422)
+    expect(ShopApi.raise(card: c.id)).toThrow(422)
+    expect(ShopApi.shown(card: c.id)).toThrow(422)
+    ShopApi.adoptCard(id: c.id)
+    expect(ShopApi.getCardById(id: c.id).name).toBe("adopted")
+  }
+
+  test e2e "a permission query answers what the gate does" against d {
+    as { id: "sue", role: "manager", desk: "south" }
+    let c = ShopApi.createCard(name: "Ben", limit: 1, score: 1)
+    expect(ShopApi.canCloseCard(id: c.id).allowed).toBe(true)
+    as { id: "nia", role: "clerk", desk: "north" }
+    expect(ShopApi.canCloseCard(id: c.id).allowed).toBe(false)
+    as { id: "una", role: "stranger" }
+    expect(ShopApi.canCloseCard(id: c.id).allowed).toBe(false)
+    expect(ShopApi.closeCard(id: c.id)).toThrow(403)
+    as { id: "sue", role: "manager", desk: "south" }
+    ShopApi.closeCard(id: c.id)
+    expect(ShopApi.canCloseCard(id: c.id).allowed).toBe(false)
+  }
+}
+
+language Domain {
+  term Card { plural: Cards }
+}

@@ -282,7 +282,7 @@ Validation:
 
 ## `observe` — a post-write observer
 
-`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command. A ternary, `match`, lambda or `Name { … }` in its `when` goes in parentheses, since the `{` after a gate opens the body.
+`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command. Its `when` is taken as written, so a missing claim counts as "not equal": `when currentUser.desk != "north"` runs for a caller without a desk. A ternary, `match`, lambda or `Name { … }` in its `when` goes in parentheses, since the `{` after a gate opens the body.
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {

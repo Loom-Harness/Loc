@@ -41,6 +41,7 @@ import type {
 import { loweredProjectionOn } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
+import { claimsOf } from "../util/caller-claims.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { eventKey, type HeardEvent, heardKey } from "../util/event-key.js";
 import { eventsNamed } from "../util/events-named.js";
@@ -709,7 +710,7 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   for (const [e, members] of [
     ...exposedLookups(ctx, contextsOf(sys, ctx)),
     ...maskedRowPredicates(ctx, contextsOf(sys, ctx), sys).waived,
-    ...maskedRefusals(ctx, contextsOf(sys, ctx)).waived,
+    ...maskedRefusals(ctx, contextsOf(sys, ctx), claimsOf(sys)).waived,
   ]) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
@@ -722,7 +723,7 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   const gates = readGatesOf(contextsOf(sys, ctx), ctx);
   const asked = new Set<ExprIR>(maskedStateLoggedInClear(ctx, contextsOf(sys, ctx)).accepted);
   for (const m of sys ? brokerMasks(sys) : []) for (const w of m.writes) asked.add(w);
-  const chosen = acceptedChoices(ctx, contextsOf(sys, ctx));
+  const chosen = acceptedChoices(ctx, contextsOf(sys, ctx), claimsOf(sys));
   const out = new Map<ExprIR, Exposure>();
   forEachContextExpr(ctx, ({ expr, source }) => {
     if (!isExposed(expr) || out.has(expr)) return;

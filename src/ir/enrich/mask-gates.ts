@@ -62,6 +62,7 @@ import { quantifiedKey } from "../util/home-of.js";
 import { inAppExists } from "../util/in-app-exists.js";
 import { fieldMask } from "../util/mask-of.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
+import type { ClaimReading } from "../util/row-scope.js";
 import { stampEventsFor } from "../util/stamped-fields.js";
 import {
   mapWorkflowBlocks,
@@ -74,7 +75,6 @@ import {
 import {
   bareOwner,
   callerWrites,
-  conjunctsOf,
   entityNameOf,
   exprKey,
   type FieldRef,
@@ -93,6 +93,7 @@ import {
   type WriteNames,
   writeSites,
 } from "./mask-flow.js";
+import { admits } from "./mask-held.js";
 import {
   allMaskPredicates,
   carriesFieldMask,
@@ -314,7 +315,7 @@ function asked(e: ExprIR): string[] {
 }
 
 /** What a write into a row of `ctx` is looked up in. */
-function writeNames(ctx: Bodies): WriteNames {
+function writeNames(ctx: Bodies, claims?: ClaimReading): WriteNames {
   const { aggregates, domainServices, workflows } = ctx;
   const byName = new Map(aggregates.map((a) => [a.name, a] as const));
   // A part belongs to one aggregate of its context.
@@ -325,6 +326,7 @@ function writeNames(ctx: Bodies): WriteNames {
     return agg && entityIn(agg)(name);
   };
   return {
+    ...(claims ? { claims } : {}),
     functionOf: (owner, name) => entity(owner)?.functions.find((fn) => fn.name === name),
     operationOf: (owner, name) => {
       const agg = byName.get(owner);
@@ -474,7 +476,7 @@ const owedWrites = (
       .filter((e) => e.name === write.owner)
       .flatMap((e) => e.fields.filter((f) => f.name === write.field));
     const mask = conjoinPredicates(declared.flatMap((f) => fieldMask(f) ?? []));
-    if (!mask || conjunctsOf(mask).every((t) => write.held.has(exprKey(t)))) return [];
+    if (!mask || admits(write.held, mask, names.claims)) return [];
     return [{ key: partMemberKey(write.owner, write.field), write, mask }];
   });
 };
@@ -548,11 +550,12 @@ function caughtIn(
 export function acceptedChoices(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
+  claims: ClaimReading,
 ): Map<ExprIR, readonly string[]> {
   const out = new Map<ExprIR, readonly string[]>();
   if (![...ctx.commandHandlers, ...ctx.workflows.flatMap((w) => w.creates)].some(choosesExposed))
     return out;
-  const homes = contexts.map((c) => ({ ctx: c, names: writeNames(c) }));
+  const homes = contexts.map((c) => ({ ctx: c, names: writeNames(c, claims) }));
   const caughtBy = caughtIn(homes);
   const look = (owed: readonly OwedWrite[]): void => {
     for (const { key, write } of owed)
@@ -1068,8 +1071,12 @@ const rowsOf = (
 
 /** Gate every read of `contexts`, one system's, that a masked field or a row of
  *  a read-gated aggregate shapes.
- *  Over all of them at once: an `exists` may read a row of another context. */
-export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts: C[]): C[] {
+ *  Over all of them at once: an `exists` may read a row of another context.  `claims` are
+ *  the ones a caller of the system can lack. */
+export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(
+  contexts: C[],
+  claims: ClaimReading,
+): C[] {
   const all = contexts.flatMap((c) => c.aggregates);
   if (
     !all.some(carriesFieldMask) &&
@@ -1082,7 +1089,7 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
     const rows = rowsOf(contexts, ctx);
     const repositories = withFindGates(ctx.name, ctx.repositories, rows, gates, lookups);
     const scope = readScope({ ...ctx, repositories }, rows, gates);
-    const names = writeNames(ctx);
+    const names = writeNames(ctx, claims);
     const commandHandlers = withHandlerGates(ctx.commandHandlers, scope, "returned").map((h) =>
       h.extern ? h : withRequestGates(h, undefined, ctx, names),
     );
