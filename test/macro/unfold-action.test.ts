@@ -614,4 +614,15 @@ language Domain { term Order { plural: Orders } }
     expect(unfolded).toContain("command AddNote {");
     expect(await generateSystemFiles(unfolded)).toEqual(before);
   });
+
+  // `AuditEntry id` names the built-in aggregate; the bare keyword is the history
+  // record, so the list of the aggregate's rows answers its response record.
+  it("writes the reads of the audit store as source that parses", async () => {
+    const source = app(`policy { read AuditEntry requires true }
+      aggregate Order is changeAudited has crud { code: string }`);
+    const unfolded = await unfold(source, "handlers {");
+    expect(unfolded).toContain("id: AuditEntry id");
+    expect(unfolded).toContain("): AuditEntryResponse paged {");
+    expect(await generateSystemFiles(unfolded)).toEqual(await generateSystemFiles(source));
+  });
 });

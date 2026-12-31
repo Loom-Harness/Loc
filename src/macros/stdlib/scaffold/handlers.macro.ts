@@ -1,4 +1,5 @@
 import { isPatchOperation } from "../../../language/patch-stmt.js";
+import { builtinAggregate } from "../../../util/builtin-aggregates.js";
 import { CAN_RESULT } from "../../../util/builtin-type-names.js";
 import { EVENT_STREAM_VERB, eventStreamUnionName } from "../../../util/event-stream.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
@@ -153,7 +154,9 @@ export default defineMacro({
         queryHandler(
           listHandlerName(agg, ctx),
           noInput(listHandlerName(agg, ctx)),
-          namedType(agg.name, { paged: true }),
+          // As a type, `AuditEntry` is the history record; its rows here are the
+          // aggregate's, which the response record names.
+          namedType(builtinAggregate(agg.name) ? `${agg.name}Response` : agg.name, { paged: true }),
           [
             letStmt(
               "result",
