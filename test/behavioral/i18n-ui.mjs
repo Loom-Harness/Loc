@@ -195,6 +195,7 @@ function probes(invoiceId) {
           label: "Factures par étiquette",
           rule: "Non respecté : who given",
           error: "Il reste 2 places",
+          switched: "Sold Out",
         }),
         ...(v.desk.toasts?.startsWith("Annonces") ? [] : [`the toast area is ${JSON.stringify(v.desk.toasts)}`]),
       ],
@@ -257,6 +258,9 @@ async function deskTexts(page) {
   };
   out.rule = await send("nobody");
   out.error = await send("a@b.c");
+  // A refusal on screen follows the switch of the language.
+  await page.getByTestId("locale-switcher").selectOption("en");
+  out.switched = (await page.locator("form [role=alert]").first().innerText()).trim();
   return out;
 }
 

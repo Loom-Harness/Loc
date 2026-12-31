@@ -181,6 +181,12 @@ export async function formWriteProbe(browser, origin) {
     .getByText("Unknown Code")
     .waitFor({ timeout: 10_000 })
     .catch(() => why.push("the refusal is not shown at the form"));
+  // The disabled button lost the focus: it stands at the refusal, one Tab ahead of the
+  // button, and not at the top of the page.
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+  expect("the focus after the refusal", await focused(), "tickets-new-error");
+  await page.keyboard.press("Tab");
+  expect("the focus after a Tab", await focused(), "tickets-new-submit");
   expect("the note after the refusal", await at("tickets-new-input-note").inputValue(), "by hand");
   expect("the tickets after the refusal", (await read("/tickets")).items, []);
   // An `errors` of the refusal's own is no list of refused fields, and a refusal of
