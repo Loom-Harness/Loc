@@ -48,10 +48,11 @@ system ProjectionSourceMask {
           boss := boss
         }
       }
-      aggregate Seat is optimisticallyConcurrent has crud {
+      aggregate Seat is optimisticallyConcurrent {
         desk: Desk id
         deputy: Emp id?
         badge: Badge
+        create(desk: Desk id, deputy: Emp id?, badge: Badge) { }
       }
       event Hired { who: Emp id  start: int mask unless currentUser.role == hr }
       channel Hires { carries: Hired  delivery: broadcast  retention: ephemeral }
@@ -145,7 +146,11 @@ system ProjectionSourceMask {
         join Seat as s on f.seat
         select name = f.name, badge = s.badge
       }
-      aggregate Shift is optimisticallyConcurrent has crud { name: string  seat: Seat id }
+      aggregate Shift is optimisticallyConcurrent {
+        name: string
+        seat: Seat id
+        create(name: string, seat: Seat id) { }
+      }
 
       query PayPage { }
       queryHandler PayPage(q: PayPage): PayRow paged {
@@ -229,7 +234,11 @@ system ProjectionSourceMask {
     expect(PeopleApi.listPayCard().items.where(r => r.name == "Ada").first().pay).toBe(100)
     let bo = PeopleApi.listEmps(sortKey: "name", sortDir: "asc").items.where(e => e.name == "Bo").first()
     let seat = PeopleApi.createSeat(desk: desk.id, deputy: bo.id, badge: { code: "N1", pin: "1234" })
-    PeopleApi.createShift(name: "early", seat: seat.id)
+    let shift = PeopleApi.createShift(name: "early", seat: seat.id)
+    expect(PeopleApi.getSeatById(id: seat.id).badge.code).toBe("N1")
+    expect(PeopleApi.listSeats().total).toBe(1)
+    expect(PeopleApi.getShiftById(id: shift.id).name).toBe("early")
+    expect(PeopleApi.listShifts().total).toBe(1)
     let paidDesk = PeopleApi.listDeskPay().items.first()
     expect(paidDesk.pay).toBe(100)
     expect(paidDesk.band).toBe("high")
