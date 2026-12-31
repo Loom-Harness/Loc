@@ -64,7 +64,9 @@ describe("the reads of a base in the middle of a shared table", () => {
         platform,
       ).toHaveLength(1);
       // Each concrete has its own table, and the frozen backends read the base from them.
-      expect(await refusals(source(platform, undefined, ", inheritanceUsing: { Party: ownTable }"))).toEqual([]);
+      expect(
+        await refusals(source(platform, undefined, ", inheritanceUsing: { Party: ownTable }")),
+      ).toEqual([]);
     }
   });
 });
