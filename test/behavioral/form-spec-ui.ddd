@@ -202,7 +202,7 @@ system FormSpecUi {
         data: lock => Stack {
           Text { lock.label, testid: "lock-label" },
           Action { lock.bump },
-          DestroyForm { CoverApi.destroyLock }
+          DestroyForm { CoverApi.destroyLock(id: id) }
         }
       }
     }

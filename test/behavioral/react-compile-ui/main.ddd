@@ -204,7 +204,7 @@ system ReactCompileUi {
     }
     // A component's forms act on the record whose `id` it is given.
     component TaskTools(id: Task id) {
-      body: Stack { OperationForm { SalesApi.attachTask(id: id) }, DestroyForm { SalesApi.destroyTask } }
+      body: Stack { OperationForm { SalesApi.attachTask(id: id) }, DestroyForm { SalesApi.destroyTask(id: id) } }
     }
     page Tools(id: Task id) { route: "/tools/:id"  body: QueryView { of: SalesApi.getTaskById(id: id), single: true, data: t => TaskTools { id: t.id } } }
     component Total(price: money, count: int) {

@@ -49,3 +49,9 @@ export function namedArg(
  *  when it names nothing (`src/generator/_walker/shared/args.ts:actionRefArg`,
  *  enumerated from the primitives' `actionRefArg(call, …)` slots). */
 export const ACTION_HANDLER_SLOTS = ["onClick", "onRowClick", "onSubmit"] as const;
+
+/** A call on a name that is no record (`SalesApi.shipOrdr(id: id)`): as a form's
+ *  operand it names a write the api does not route, which
+ *  `loom.api-call-unknown-operation` says. */
+export const isUnresolvedCall = (e: ExprIR | undefined): boolean =>
+  e?.kind === "method-call" && e.receiver.kind === "ref" && e.receiver.refKind === "unknown";

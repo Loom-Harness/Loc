@@ -120,7 +120,7 @@ describe("loom.op-form-needs-route-id — in a component, which has no route", (
       "one in a dialog",
       'Modal { trigger: Button { "Go" }, OperationForm { ShopApi.activateItem(id: id) } }',
     ],
-    ["a destroy form", "DestroyForm { ShopApi.destroyItem }"],
+    ["a destroy form", "DestroyForm { ShopApi.destroyItem(id: id) }"],
     ["the bare id", "Text { id }"],
     ["the id inside a link", 'Anchor { "Open", href: "/items/" + id }'],
   ])("refuses %s", async (_name, body) => {
@@ -140,7 +140,7 @@ describe("loom.op-form-needs-route-id — in a component, which has no route", (
   it.each([
     [
       "a component given the id",
-      "component Row(id: Item id) { body: Stack { OperationForm { ShopApi.activateItem(id: id) }, DestroyForm { ShopApi.destroyItem }, Text { id } } }",
+      "component Row(id: Item id) { body: Stack { OperationForm { ShopApi.activateItem(id: id) }, DestroyForm { ShopApi.destroyItem(id: id) }, Text { id } } }",
     ],
     [
       "a form given its record's id",
