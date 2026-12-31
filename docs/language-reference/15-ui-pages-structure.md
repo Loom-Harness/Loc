@@ -61,7 +61,7 @@ The `framework:` key on the ui block sets its framework independently of the hos
 
 ## `page` — route, title, body
 
-A page is a route + optional typed parameters + a single-expression `body:`. The body is one walker expression — a layout primitive, a component invocation, a `QueryView`, a `For`, a `match`, or a plain value (`body: count`). A page without a `body:` is `loom.page-missing-body`.
+A page is a route + optional typed parameters + a single-expression `body:`. The body is one walker expression — a layout primitive, a component invocation, a `QueryView`, a `For`, a `match`, or a plain value (`body: count`). A page without a `body:` is `loom.page-missing-body`, and one without a `route:`, which nothing could open, is `loom.page-missing-route`.
 
 ```ddd
 page Home {

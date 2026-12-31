@@ -6,6 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
+import { snake } from "../../util/naming.js";
 import { didYouMean, type MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
@@ -357,6 +358,8 @@ export const messages = {
       : "A page route starts with `/` and writes a parameter as a whole part, `/:id`."),
   "loom.page-missing-body": (p: { page: unknown }) =>
     `Page '${p.page}' has no 'body:', so there is nothing to show and no page is generated. Write one: \`body: Heading { "${p.page}" }\`.`,
+  "loom.page-missing-route": (p: { page: string; params: readonly string[] }) =>
+    `Page '${p.page}' has no 'route:', so nothing can open it. Write one: \`route: "/${snake(p.page)}${p.params.map((n) => `/:${n}`).join("")}"\`.`,
   "loom.page-route-params#unset": (p: { page: unknown; route: unknown; names: unknown }) =>
     `Page '${p.page}' takes ${p.names}, which its route "${p.route}" never sets. Put each in the route, written \`:name\`, or remove the parameter.`,
   "loom.page-route-params#undeclared": (

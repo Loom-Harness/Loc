@@ -145,7 +145,7 @@ describe("traceability IR", () => {
             }
           }
         }
-        ui Admin { page Home { title: "Home" body: Stack { } } }
+        ui Admin { page Home { route: "/" title: "Home" body: Stack { } } }
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
         deployable Api { platform: node  contexts: [Orders]  resources: [ordersState]  serves: none }
