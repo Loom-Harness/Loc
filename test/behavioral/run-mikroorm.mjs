@@ -316,8 +316,9 @@ function installDeps(deplDir) {
   );
   const set = JSON.stringify([dependencies, devDependencies, optionalDependencies, overrides]);
   if (!installed.has(set)) {
-    const dir = join(INSTALLS, String(installed.size));
-    mkdirSync(dir);
+    // Of its own: an install that failed leaves its directory behind, and the next set
+    // must not meet it.
+    const dir = mkdtempSync(join(INSTALLS, "set-"));
     copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
     installed.set(set, join(dir, "node_modules"));

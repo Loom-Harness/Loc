@@ -57,4 +57,24 @@ export const messages = {
   }) =>
     `'${p.row}.${p.field}' is declared \`sensitive(${p.tags})\` in value object '${p.valueObject}' and a read serves it, so it must say who reads it: ` +
     `add \`mask unless <condition on currentUser>\` to '${p.holder}', which holds it, or mark the field or '${p.holder}' \`internal\` / \`secret\`.`,
+  // A value computed from a tagged `internal` field, which a read serves.
+  "loom.sensitive-served-unmasked#derived": (p: { unit: unknown; via: unknown }) =>
+    `\`derived\` '${p.unit}' is served, and it is computed from the \`sensitive\` field '${p.via}', which no read serves.  ` +
+    `Write \`mask unless <condition on currentUser>\` on '${p.via}' in place of \`internal\`, which this value then follows, or make it a \`function\`, which no read serves.  ` +
+    `\`exposed(…)\` accepts it.`,
+  "loom.sensitive-served-unmasked#answered": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' answers a value computed from the \`sensitive\` field '${p.via}', which no read serves.  ` +
+    `Write \`mask unless <condition on currentUser>\` on '${p.via}' in place of \`internal\` and hold the caller to it with \`requires\`, or leave the value out.  ` +
+    `\`exposed(…)\` accepts this one answer.`,
+  "loom.sensitive-served-unmasked#echoed": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' passes a value computed from the \`sensitive\` field '${p.via}' to an operation or a value object whose rule names it in the \`params\` of its refusal, so a refused call answers it.  ` +
+    `Check the value before the call.`,
+  "loom.sensitive-served-unmasked#column": (p: { unit: unknown; via: unknown }) =>
+    `projection '${p.unit}' selects a value computed from the \`sensitive\` field '${p.via}', which no read serves.  ` +
+    `Write \`mask unless <condition on currentUser>\` on '${p.via}' in place of \`internal\`, which the column then follows, or leave it out.  ` +
+    `\`exposed(…)\` accepts it.`,
+  "loom.sensitive-served-unmasked#written": (p: { unit: unknown; via: unknown; target: unknown }) =>
+    `'${p.unit}' writes a value computed from the \`sensitive\` field '${p.via}' to '${p.target}', which a read serves in clear.  ` +
+    `Add \`mask unless <condition on currentUser>\` to '${p.target}', or mark it \`internal\` / \`secret\` so it is never served.  ` +
+    `\`exposed(…)\` accepts this one write.`,
 } satisfies Record<string, MessageEntry>;

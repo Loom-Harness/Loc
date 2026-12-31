@@ -61,6 +61,7 @@ const FIXTURES = [
   "tenant-with",
   "ref-in-process-held",
   "ref-in-process-target",
+  "value-object-reference",
 ] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";
@@ -110,7 +111,7 @@ async function admittingAggregates(fixture: string): Promise<string[]> {
     ctx.aggregates
       .filter((a) => !a.isAbstract && !aggregateIsEventSourced(a))
       .filter((a) => (a.savingShape ?? "relational") === "relational")
-      .filter((a) => admittedReferences(a, ctx.aggregates).length > 0)
+      .filter((a) => admittedReferences(a, ctx).length > 0)
       .map((a) => a.name),
   );
 }
@@ -188,6 +189,7 @@ const FOREIGN_FIXTURES = [
   "tenancy-owned",
   "tenant-links",
   "namesake-contexts",
+  "value-object-reference",
 ] as const;
 
 /** The lines of `files` that ask who the caller of a reference check is, ahead of a line
@@ -213,6 +215,7 @@ const PORT_FIXTURES = [
   "base-reference",
   "foreign-id-two-databases",
   "sibling-read-two-databases",
+  "value-object-reference",
 ] as const;
 
 async function foreignCheckingAggregates(
@@ -257,6 +260,7 @@ const STATE_FIXTURES = [
   "workflow-create-gate",
   "workflow-instance-tenancy",
   "workflow-state-references",
+  "value-object-reference",
 ] as const;
 
 /** `<store file>: <Target>` for each reference a save of `fixture` checks. */

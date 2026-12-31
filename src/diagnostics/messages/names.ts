@@ -66,7 +66,7 @@ export const messages = {
     ` Known values: ${p.known}.`,
   "loom.unchecked-position": (p: { name: unknown; why: unknown }) =>
     `'unchecked' on '${p.name}' ${p.why}.  \`unchecked\` opts an \`X id\`, \`X id?\` or \`X id[]\` field of an ` +
-    `aggregate or an entity part out of the existence check and the foreign key; remove it.`,
+    `aggregate, an entity part or a value object out of the existence check and the foreign key; remove it.`,
   "loom.unchecked-same-context": (p: { owner: unknown; field: unknown; target: unknown }) =>
     `'${p.owner}.${p.field}' is \`unchecked\` but '${p.target}' is in the same context: a reference inside one ` +
     `context is always checkable, and \`unchecked\` makes it dangle on delete.  Drop \`unchecked\` ` +
