@@ -38,7 +38,11 @@ system RowRulesWithoutTenant {
       }
       aggregate Memo is attributed, optimisticallyConcurrent has crud { body: string }
 
-      aggregate Member is optimisticallyConcurrent has crud { account: string  suspended: bool }
+      aggregate Member is optimisticallyConcurrent {
+        account: string
+        suspended: bool
+        create(account: string, suspended: bool) { }
+      }
       aggregate Loan is optimisticallyConcurrent has crud {
         borrower: Member id
         title: string
@@ -210,6 +214,8 @@ system RowRulesWithoutTenant {
     expect(ShopApi.getLoanById(id: a.id).title).toBe("Emma")
     expect(ShopApi.getLoanById(id: b.id)).toThrow(404)
     expect(ShopApi.renewLoan(id: b.id)).toThrow(404)
+    expect(ShopApi.updateLoan(id: b.id, borrower: ann.id, title: "Mine", renewed: true)).toThrow(404)
+    expect(ShopApi.destroyLoan(id: b.id)).toThrow(404)
     ShopApi.renewLoan(id: a.id)
     expect(ShopApi.getLoanById(id: a.id).renewed).toBe(true)
     as { id: "bob", role: "buyer" }
@@ -217,6 +223,12 @@ system RowRulesWithoutTenant {
     expect(ShopApi.renewLoan(id: b.id)).toThrow(404)
     as { id: "eve", role: "buyer" }
     expect(ShopApi.listLoans().total).toBe(0)
+    as { id: "ada", role: "admin" }
+    ShopApi.updateLoan(id: b.id, borrower: ann.id, title: "Ulysses", renewed: false)
+    ShopApi.destroyLoan(id: b.id)
+    expect(ShopApi.getMemberById(id: ann.id).account).toBe("ann")
+    expect(ShopApi.listMembers().total).toBe(2)
+    expect(ShopApi.listLoans().total).toBe(1)
   }
 
   test e2e "a workflow's state holds a row the caller who starts it may read" against d {

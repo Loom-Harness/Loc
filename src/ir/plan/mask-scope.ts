@@ -5,11 +5,11 @@ import { storedEventField } from "../../util/builtin-aggregates.js";
 import {
   type BodyScope,
   bareOwner,
+  computedLabel,
   entityNameOf,
   type HiddenMember,
   hiddenMember,
   type Label,
-  labelOf,
   NOBODY,
   ownerName,
   placedOwner,
@@ -209,18 +209,22 @@ export function maskScope(
       // A `derived` that reaches itself adds nothing the first visit misses.
       known.set(key, NONE);
       const field = holder.fields.find((f) => f.name === member);
+      const derived = holder.derived?.find((d) => d.name === member);
       const hidden = field && hides(field);
       const redacted = opts.forOthers ? scope.redactedLabel(holder.name, member) : NONE;
       const label = redacted.size
         ? redacted
         : field
           ? new Map(hidden ? [hiddenMember(holder.name, member, hidden)] : [])
-          : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
-              memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
-              functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
-              insideOf: scope.insideOf,
-              ...unwaived,
-            });
+          : derived
+            ? computedLabel(derived.expr, {
+                memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
+                functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
+                serviceOf: scope.serviceOf,
+                insideOf: scope.insideOf,
+                ...unwaived,
+              })
+            : NONE;
       known.set(key, label);
       return label;
     },
@@ -317,13 +321,9 @@ export function maskScope(
     },
     rowOf(projection) {
       const p = ctx.projections.find((x) => x.name === projection);
-      const { rowMasks = [], joinMasks = [] } = p?.query ?? {};
-      if (!p || rowMasks.length + joinMasks.length === 0) return undefined;
-      const labelled = new Map<string, ExprIR>();
-      for (const { field, seenWhen } of [...rowMasks, ...joinMasks]) {
-        const other = labelled.get(field);
-        labelled.set(field, conjoinPredicates([...(other ? [other] : []), seenWhen])!);
-      }
+      const { rowMasks = [] } = p?.query ?? {};
+      if (!p || rowMasks.length === 0) return undefined;
+      const labelled = new Map(rowMasks.map((m) => [m.field, m.seenWhen] as const));
       return new Map(
         p.stateFields.map(({ name }) => {
           const seenWhen = labelled.get(name);

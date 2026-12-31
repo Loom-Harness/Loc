@@ -1,6 +1,6 @@
 // How an `OperationForm` handles the result of its write:
 //
-//   OperationForm { SalesApi.shipOrder, onResult: r => match r {
+//   OperationForm { SalesApi.shipOrder(id: id), onResult: r => match r {
 //     Order o    => toast("Shipped")
 //     Rejected e => toast(e.reason)
 //   } }
@@ -106,7 +106,7 @@ export function formResultPlanOf(onResult: ExprIR): FormResultPlan | undefined {
 /** One `OperationForm { …, onResult: … }` a page or component carries. */
 export interface FormResultSite {
   readonly site: string;
-  /** The form's operand names an api operation (`OperationForm { SalesApi.shipOrder, … }`). */
+  /** The form's operand names an api operation (`OperationForm { SalesApi.shipOrder(id: id), … }`). */
   readonly bareOperand: boolean;
   /** The write that operand names. */
   readonly write?: PageApiOpIR;

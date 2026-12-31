@@ -14,8 +14,7 @@
 // neither is an answer (`sensitive-values.ts`).  `exposed(…)` accepts one store.
 
 import { type AnsweringUnit, followSent, followStores, type Label } from "../enrich/mask-flow.js";
-import { allMaskPredicates } from "../enrich/mask-members.js";
-import { labels } from "../enrich/projection-read-masks.js";
+import { projectionReads } from "../enrich/projection-read-masks.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -27,7 +26,6 @@ import type { OriginRef } from "../types/origin.js";
 import { aggregateArg } from "../types/projection.js";
 import { type Hides, type MaskScope, maskScope } from "./mask-scope.js";
 import { type Exposure, everyContext, followedStores, migrationCopiesOf } from "./mask-stores.js";
-import { projectionSources } from "./sensitive-values.js";
 import { recordsRows } from "./snapshot.js";
 
 /** One tagged value stored in a field that lacks a tag of it. */
@@ -207,23 +205,20 @@ function columnCopies(
   contexts: readonly BoundedContextIR[],
   accept: (e: ExprIR, members: Iterable<string>) => void,
 ): UntaggedCopy[] {
-  const sources = projectionSources(p, host, contexts);
+  const read = projectionReads(p, host, contexts, followTags);
   return (p.query?.selects ?? []).flatMap((s) => {
     const field = p.stateFields.find((f) => f.name === s.field);
-    const value = aggregateArg(s.aggregate) ?? s.expr;
-    if (!field || !value) return [];
-    return sources.flatMap(({ name, rows }) =>
-      [...labels(rows, allMaskPredicates(rows, followTags), [value], accept)]
-        .filter(([, pred]) => lacks(field, pred))
-        .map(([via, pred]) => ({
-          unit: p.name,
-          // The label names a member of the source itself alone.
-          via: via.includes(".") ? via : `${name}.${via}`,
-          target: `${p.name}.${field.name}`,
-          tags: [...new Set([...tagsOf(field), ...tagsIn(pred)])],
-          field,
-        })),
-    );
+    if (!field) return [];
+    const carried = read(aggregateArg(s.aggregate) ?? s.expr, (e, l) => accept(e, l.keys()));
+    return [...carried]
+      .filter(([, m]) => lacks(field, m.unless))
+      .map(([via, m]) => ({
+        unit: p.name,
+        via,
+        target: `${p.name}.${field.name}`,
+        tags: [...new Set([...tagsOf(field), ...tagsIn(m.unless)])],
+        field,
+      }));
   });
 }
 

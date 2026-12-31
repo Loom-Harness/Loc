@@ -72,6 +72,7 @@ const store = (value: string, type = "string?", more = ""): Model => ({
         ${more}
         operation cp() { n := ${value} }`,
 });
+const PEEK = "domainService Peek { operation take(x: P): string? { return x.ssn } }";
 const POST = { route: 'route POST "/g" send C.G' };
 
 describe(CODE, () => {
@@ -156,6 +157,24 @@ describe(CODE, () => {
       { ctx: "projection V { s: string?  from O as o join P as p on o.p select s = p.ssn }" },
       "from the `sensitive` field 'P.ssn' in 'V.s'",
     ],
+    ...["(p).ssn", "(1 > 2 ? p : p).ssn", "[p].map(x => x.ssn).first()", "Peek.take(p)"].flatMap(
+      (value) =>
+        [
+          ["the source", "from P as p"],
+          ["a join", "from O as o join P as p on o.p"],
+        ].map(
+          ([row, rows]) =>
+            [
+              `a projection column that reads ${row} as \`${value}\``,
+              {
+                ctx: `${PEEK}
+      projection V { s: string?  ${rows}  select s = ${value} }`,
+              },
+              "from the `sensitive` field 'P.ssn' in 'V.s'",
+            ] as [string, Model, string],
+        ),
+    ),
+    ["a value a domain service reads", { ...store("Peek.take(this)"), ctx: PEEK }, "'P.n'"],
     [
       "a new row",
       {

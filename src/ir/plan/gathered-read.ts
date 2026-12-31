@@ -29,9 +29,8 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { homeOf } from "../util/home-of.js";
-import { byIdRouteFind } from "../util/read-gates.js";
-import { walkExprDeep } from "../util/walk.js";
-import { findLadder, ladderPredicates } from "./gate-ladder.js";
+import { rowReads } from "../util/join-read.js";
+import { byIdReadGate } from "./gate-ladder.js";
 import { type ReadMask, readMasks } from "./mask-points.js";
 import { type ReadScope, rowScopeRestrictions } from "./row-scope.js";
 
@@ -149,8 +148,7 @@ export function gatheredRead<C extends BoundedContextIR>(
   ) => {
     const agg = ctx?.aggregates.find((a) => a.name === aggName);
     if (!ctx || !agg) return;
-    const repo = ctx.repositories.find((r) => r.aggregateName === aggName);
-    const [gate] = ladderPredicates(findLadder(byIdRouteFind(repo)));
+    const gate = byIdReadGate(agg, ctx);
     const form = formOf(host.name, ctx.name, scope);
     out.push({
       role,
@@ -209,8 +207,8 @@ function keepsSeveralStorages(d: NonNullable<GatherScope["deployment"]>): boolea
  *    rows.  A source of the reader's own context is read under the
  *    projection's own `requires`, so it carries no gate here.
  *  - `masks`: the producer's `mask unless` fields, wherever the source lives.
- *    For a caller the predicate refuses, every use of the field in the read
- *    sees `null` (the mask applies at the source).
+ *    A row field computed from one is `null` to a caller the predicate refuses
+ *    (`ProjectionQueryIR.rowMasks`).
  *
  *  The row scope is the producer's own repository read (`GatheredSource.scope`),
  *  which a reader reaches by reading through it. */
@@ -240,28 +238,25 @@ export interface JoinedMember {
   call: boolean;
 }
 
-/** The members projection `p` reads off the row it joins as `alias`: in its
- *  `select`s, and in the reference of a later join that follows this one. */
-export function joinedMembers(p: ProjectionIR, alias: string): JoinedMember[] {
-  const out = new Map<string, JoinedMember>();
-  const exprs = [
-    ...(p.query?.selects ?? []).map((s) => s.expr),
-    ...(p.query?.joins ?? []).map((j) => j.idRef),
-  ];
-  for (const e of exprs) {
-    walkExprDeep(e, (n) => {
-      if (n.kind !== "member" && n.kind !== "method-call") return;
-      if (n.receiver.kind !== "ref" || n.receiver.name !== alias) return;
-      const call = n.kind === "method-call";
-      out.set(`${n.member}${call ? "()" : ""}`, { name: n.member, call });
-    });
-  }
-  return [...out.values()];
-}
-
-/** Whether mask `m` covers member `r`. */
-export function maskCovers(m: ReadMask, r: JoinedMember): boolean {
-  return m.name === r.name && (m.call === true) === r.call;
+/** What projection `p` reads off the row it joins as `alias`, in its `select`s and in the
+ *  reference of a later join that follows this one: the members, and whether it hands the
+ *  row itself on (`Peek.name(a)`), which reads whatever the taker does. */
+export function joinedMembers(
+  p: ProjectionIR,
+  alias: string,
+): { members: JoinedMember[]; whole: boolean } {
+  const joins = p.query?.joins ?? [];
+  const aliases = new Set(joins.map((j) => j.alias));
+  const reads = [...(p.query?.selects ?? []).map((s) => s.expr), ...joins.map((j) => j.idRef)]
+    .flatMap((e) => rowReads(e, aliases))
+    .filter((r) => r.alias === alias);
+  const members = reads.flatMap(({ member, call }) =>
+    member === undefined ? [] : [[`${member}${call ? "()" : ""}`, { name: member, call }] as const],
+  );
+  return {
+    members: [...new Map(members).values()],
+    whole: reads.some((r) => r.member === undefined),
+  };
 }
 
 /** The subdomain lookup over `sys`, for `GatherScope.subdomainOf`. */

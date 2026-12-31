@@ -39,7 +39,7 @@ const action = (arms: string) => `
       action cancel(id: Order id) { match await SalesApi.cancelOrder(id: id, reason: "r") { ${arms} } }
       body: Stack { Text { note }, Button { "Cancel", onClick: cancel("o-1") } }`;
 const form = (arms: string) => `
-      body: Stack { OperationForm { SalesApi.cancelOrder, onResult: r => match r { ${arms} } } }`;
+      body: Stack { OperationForm { SalesApi.cancelOrder(id: id), onResult: r => match r { ${arms} } } }`;
 
 async function errors(source: string): Promise<string[]> {
   return validateLoomModel(await buildLoomModel(source))

@@ -17,6 +17,7 @@ import type { LoweredAggregateIR } from "../types/lowered.js";
 import { fieldMask } from "../util/mask-of.js";
 import {
   bareOwner,
+  computedLabel,
   exprKey,
   type FlowScope,
   functionLabel,
@@ -65,7 +66,9 @@ const masked: Hides = fieldMask;
 export const secretToAll: Hides = (f) => (f.access === "secret" ? NOBODY : undefined);
 
 type MaskSource = Pick<AggregateIR, "fields" | "derived" | "functions"> &
-  Partial<Pick<LoweredAggregateIR, "contextFilters" | "contextFilterOrigins" | "parts">>;
+  Partial<
+    Pick<LoweredAggregateIR, "name" | "contextFilters" | "contextFilterOrigins" | "parts" | "outer">
+  >;
 
 /** True when an aggregate carries a `mask unless` field anywhere on its wire —
  *  on the root, or on any contained part.  The gate every "is this read
@@ -123,18 +126,27 @@ function insideValue(
 
 /** The label scope of `agg`'s own expressions (`labelOf`). */
 export function flowScope(agg: MaskSource, masks: ReadonlyMap<string, ExprIR>): FlowScope {
-  // `agg` lists its parts and the value objects it holds by their bare names.
-  const bare = (part: string | undefined) => part && bareOwner(part);
+  const own = new Set([agg.name, ...(agg.outer?.ancestors ?? [])]);
+  // `agg` lists its parts and the value objects it holds by their bare names.  Its own
+  // members are asked for by no name: a value typed as `agg` (`(this).pay`, what a
+  // domain service is given) is the row itself.
+  const bare = (part: string | undefined) => {
+    const name = part && bareOwner(part);
+    return own.has(name) ? undefined : name;
+  };
   return {
     memberLabel: (owner, member) => {
       const part = bare(owner);
       const pred = masks.get(part === undefined ? member : partMemberKey(part, member));
       return new Map(pred ? [hiddenMember(part, member, pred)] : []);
     },
-    functionOf: (part, name) =>
-      (part === undefined ? agg : agg.parts?.find((p) => p.name === bare(part)))?.functions.find(
-        (fn) => fn.name === name,
-      ),
+    functionOf: (owner, name) => {
+      const part = bare(owner);
+      const holder = part === undefined ? agg : agg.parts?.find((p) => p.name === part);
+      return holder?.functions.find((fn) => fn.name === name);
+    },
+    serviceOf: (service, op) =>
+      agg.outer?.services.find((s) => s.name === service)?.operations.find((o) => o.name === op),
     insideOf: (name) => insideValue(agg, masks, bareOwner(name)),
   };
 }
@@ -179,7 +191,7 @@ export function maskedReadPredicates(agg: MaskSource, hides: Hides = masked): Ma
     changed = false;
     for (const d of pending) {
       if (out.has(d.name)) continue;
-      const reads = labelOf(d.expr, flowScope(agg, new Map([...parts, ...out])));
+      const reads = computedLabel(d.expr, flowScope(agg, new Map([...parts, ...out])));
       const pred = conjoinPredicates(revealing(reads));
       if (pred) {
         out.set(d.name, pred);

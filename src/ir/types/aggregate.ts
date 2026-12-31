@@ -1,4 +1,5 @@
 import type { ThrowKindName } from "../../util/intrinsic-matchers.js";
+import type { DomainServiceIR } from "./context.js";
 import type { ExprIR } from "./expr.js";
 import type {
   ApplyIR,
@@ -11,6 +12,7 @@ import type {
   OperationIR,
   UniqueKeyIR,
 } from "./members.js";
+import type { OriginRef } from "./origin.js";
 import type { StmtIR } from "./stmt.js";
 import type { SensitivityTags, Sourced } from "./types.js";
 
@@ -164,6 +166,20 @@ export interface AggregateIR extends Sourced {
    * A `persistedAs: eventLog` / `shape: document` concrete of a `sharedTable`
    * base is forced to `ownTable` (D-ES-TPH; enforced by the validator). */
   inheritanceUsing?: InheritanceLayout;
+  /** What its members name beyond it (`OuterNamesIR`). */
+  outer?: OuterNamesIR;
+}
+
+/** What the `derived` values and functions of an aggregate or a part name that
+ *  the declaration itself does not hold, where a reader that has the declaration
+ *  alone (a serializer, a mask) follows what they read.  Stored by enrichment:
+ *  only the context knows both.  Absent when there is nothing to name. */
+export interface OuterNamesIR {
+  /** The bases an aggregate extends: an inherited member's `this` is typed as the
+   *  one that declares it. */
+  ancestors: readonly string[];
+  /** The domain services of the context. */
+  services: readonly DomainServiceIR[];
 }
 
 /** Inheritance table layout — the aggregate-inheritance layout axis
@@ -270,6 +286,9 @@ export interface ContextStampAssignmentIR {
    *  spliced it from a `capability`), else undefined.  What an `ignoring` on a
    *  create resolves against. */
   capability?: string;
+  /** Where the assignment is written, for a diagnostic; undefined when a macro
+   *  built it and its call has no source either. */
+  origin: OriginRef | undefined;
 }
 
 /** The clauses every test block may carry, declared once.  Both are

@@ -29,7 +29,6 @@ import { findValueObjectInScope } from "../util/reachable-types.js";
 import { emitsInstanceRoutes } from "../util/workflow-instances.js";
 import { ephemeralOnlyEvents } from "./channel-plan.js";
 import { eventStreamReadAggregates } from "./event-stream.js";
-import { gatheredRead, joinedMembers, maskCovers, producerReadContract } from "./gathered-read.js";
 
 /** One served row, with the fields its owner declares.  A field the read
  *  leaves out (`internal`, `secret`) is among them: a rule judges it by its
@@ -60,7 +59,7 @@ export function servedRows(
     ...ctx.projections.map((p) =>
       isMaterializedProjection(p)
         ? { kind: "projection" as const, name: p.name, fields: p.stateFields }
-        : { kind: "queryProjection" as const, name: p.name, fields: columns(p, ctx, contexts) },
+        : { kind: "queryProjection" as const, name: p.name, fields: columns(p) },
     ),
     ...ctx.workflows.filter(emitsInstanceRoutes).map((w) => ({
       kind: "workflow" as const,
@@ -74,29 +73,12 @@ export function servedRows(
   ];
 }
 
-/** A query-time projection's columns.  One computed from a masked member of a
- *  joined aggregate comes back redacted (`producerReadContract`), so it carries
- *  that member's mask here. */
-function columns(
-  p: ProjectionIR,
-  ctx: BoundedContextIR,
-  contexts: readonly BoundedContextIR[],
-): FieldIR[] {
-  const q = p.query;
-  if (!q) return [...p.stateFields];
-  const joins = gatheredRead(p, ctx, { contexts }).filter((s) => s.role === "join");
+/** A query-time projection's columns.  One computed from a masked member comes
+ *  back redacted, so it carries that mask here. */
+function columns(p: ProjectionIR): FieldIR[] {
+  const masks = new Map((p.query?.rowMasks ?? []).map((m) => [m.field, m.seenWhen] as const));
   return p.stateFields.map((f) => {
-    const selects = (q.selects ?? []).filter((s) => s.field === f.name);
-    const own = { ...p, query: { ...q, selects, joins: [] } };
-    // A column computed from a masked member of the source it is read from is redacted too.
-    const redacted = q.rowMasks?.find((m) => m.field === f.name)?.seenWhen;
-    if (redacted) return { ...f, maskUnless: redacted };
-    const mask = joins
-      .flatMap((s) => {
-        const read = joinedMembers(own, s.alias ?? "");
-        return producerReadContract(s).masks.filter((m) => read.some((r) => maskCovers(m, r)));
-      })
-      .at(0)?.seenWhen;
+    const mask = masks.get(f.name);
     return mask ? { ...f, maskUnless: mask } : f;
   });
 }

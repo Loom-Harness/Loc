@@ -6,13 +6,16 @@
 // source's own filter compares is refused at the filter
 // (`row-predicate-masks.ts`).
 
-import { allMaskPredicates, secretToAll } from "../enrich/mask-members.js";
-import { labels, NO_MEMBERS, type Source } from "../enrich/projection-read-masks.js";
-import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
+import { bareOwner, type HiddenMember } from "../enrich/mask-flow.js";
+import { allMaskPredicates, maskedMembersRead, secretToAll } from "../enrich/mask-members.js";
+import { projectionReads } from "../enrich/projection-read-masks.js";
+import type { AggregateIR, BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
 import { aggregateArg } from "../types/projection.js";
+import { rowReads } from "../util/join-read.js";
+import { fieldMask } from "../util/mask-of.js";
 import { projectionSourceContext } from "../util/projection-source.js";
-import { gatheredRead } from "./gathered-read.js";
+import { type GatheredSource, gatheredRead } from "./gathered-read.js";
 
 export interface MaskedProjectionRead {
   /** The aggregate or projection the members are read off. */
@@ -48,70 +51,80 @@ export function projectionMaskReads(
   contexts: readonly BoundedContextIR[],
 ): ProjectionMaskReads {
   const waived = new Map<ExprIR, string[]>();
-  const accept = (e: ExprIR, members: Iterable<string>): void => {
+  const q = p.query;
+  const rows = gatheredRead(p, host, { contexts });
+  const from = rows.find((s) => s.role === "from");
+  const joins = rows.filter((s) => s.role === "join");
+  /** `m` as `of` names it: its own members by their names alone. */
+  const named = (m: HiddenMember, of: string | undefined): string => {
+    const owner = m.owner && bareOwner(m.owner);
+    return owner === undefined || owner === of ? m.member : `${owner}.${m.member}`;
+  };
+  const accept = (e: ExprIR, label: ReadonlyMap<string, HiddenMember>): void => {
+    const members = [...label.values()].map((m) => named(m, q?.source));
     waived.set(e, [...new Set([...(waived.get(e) ?? []), ...members])]);
   };
   const exprs = rowExprs(p);
+  // `projectionReadMasks` answers for the masked ones; here they only name what an
+  // `exposed(…)` waives.
+  const masksOf = projectionReads(p, host, contexts, fieldMask);
+  for (const e of exprs ?? []) masksOf(e, accept);
+
+  const reads: MaskedProjectionRead[] = [];
+  const add = (role: "from" | "join", source: string, member: string, secret: boolean): void => {
+    const at = reads.find((r) => r.role === role && r.source === source && r.secret === secret);
+    if (!at) reads.push({ role, source, members: [member], secret });
+    else if (!at.members.includes(member)) at.members.push(member);
+  };
+  // A select-less row, or one taken as a value, carries every member.
+  if (!exprs || exprs.some((e) => e.kind === "this")) {
+    const fold =
+      q?.sourceKind === "projection"
+        ? projectionSourceContext(p, host, contexts)?.projections.find((x) => x.name === q.source)
+        : undefined;
+    const row =
+      from?.aggregate ?? (fold && { fields: fold.stateFields, derived: [], functions: [] });
+    for (const m of row ? allMaskPredicates(row).keys() : []) add("from", q!.source!, m, false);
+  }
+
+  /** The row `m` is read off: the one of its declaration, else (a value object's
+   *  member) one that `e` reads. */
+  const rowOf = (m: HiddenMember, e: ExprIR): GatheredSource | undefined => {
+    const owner = m.owner && bareOwner(m.owner);
+    const holds = ({ aggregate: a }: GatheredSource): boolean =>
+      a.name === owner || a.parts.some((x) => x.name === owner);
+    const [first] = rowReads(e, new Set(joins.map((j) => j.alias!)));
+    return rows.find(holds) ?? joins.find((j) => j.alias === first?.alias) ?? from;
+  };
+  // A select-less row is the source's own, which leaves a `secret` out; its
+  // filter still tells what it compared.
+  const secretsOf = projectionReads(p, host, contexts, secretToAll);
+  for (const e of exprs ?? (q?.filter ? [q.filter] : [])) {
+    for (const m of secretsOf(e, accept).values()) {
+      const row = rowOf(m, e);
+      const source = row?.aggregate.name ?? q?.source ?? p.name;
+      add(row?.role ?? "from", source, named(m, source), true);
+    }
+  }
+  // What a source's own filters compare tells of it as well.
+  for (const { role, aggregate } of rows)
+    for (const m of filterSecrets(aggregate, contexts, accept)) add(role, aggregate.name, m, true);
+  return { reads, waived };
+}
+
+/** The `secret`s the filters of `agg` compare. */
+function filterSecrets(
+  agg: AggregateIR,
+  contexts: readonly BoundedContextIR[],
+  accept: (e: ExprIR, label: ReadonlyMap<string, HiddenMember>) => void,
+): string[] {
   // A value object is read like a part: a row holds it whole.
   const held = contexts.flatMap((c) =>
     c.valueObjects.map((v) => ({ ...v, parentName: v.name, contains: [], operations: [] })),
   );
-  const secretsOf = (src: Source): Source => ({
-    ...src,
-    parts: [...(src.parts ?? []), ...held],
-  });
-  const labelsRead = (
-    src: Source,
-    masks: ReadonlyMap<string, ExprIR>,
-    of: readonly ExprIR[],
-  ): string[] => [...labels(src, masks, of, accept).keys()];
-  const membersRead = (src: Source, of: readonly ExprIR[]): string[] =>
-    labelsRead(src, allMaskPredicates(src), of);
-
-  const reads: MaskedProjectionRead[] = [];
-  const add = (role: "from" | "join", source: string, members: string[], secret = false): void => {
-    if (members.length > 0) reads.push({ role, source, members, secret });
-  };
-  // A select-less row is the source's own, which leaves a `secret` out; its
-  // filter still tells what it compared.
-  const secretExprs = exprs ?? (p.query?.filter ? [p.query.filter] : []);
-  const addSecrets = (role: "from" | "join", name: string, src: Source, of: ExprIR[]): void => {
-    const all = secretsOf(src);
-    add(role, name, labelsRead(all, allMaskPredicates(all, secretToAll), of), true);
-  };
-  const fromSource = (name: string, src: Source): void => {
-    // `projectionReadMasks` answers for these; here they only name what an
-    // `exposed(…)` waives.
-    membersRead(src, exprs ?? []);
-    // A select-less row, or one taken as a value, carries every member.
-    const whole = !exprs || exprs.some((e) => e.kind === "this");
-    add("from", name, whole ? [...allMaskPredicates(src).keys()] : []);
-  };
-
-  const q = p.query;
-  if (q?.source && q.sourceKind === "projection") {
-    const home = projectionSourceContext(p, host, contexts);
-    const fold = home?.projections.find((x) => x.name === q.source);
-    if (fold) {
-      const rows = { ...NO_MEMBERS, fields: fold.stateFields };
-      fromSource(fold.name, rows);
-      addSecrets("from", fold.name, rows, secretExprs);
-    }
-  }
-  if (q?.source && q.sourceKind === "workflow") {
-    const flow = host.workflows.find((w) => w.name === q.source);
-    const rows = { ...NO_MEMBERS, fields: flow?.stateFields ?? [] };
-    addSecrets("from", q.source, rows, secretExprs);
-  }
-  for (const s of gatheredRead(p, host, { contexts })) {
-    const agg = s.aggregate;
-    if (s.role === "from") {
-      fromSource(agg.name, agg);
-      addSecrets("from", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
-      continue;
-    }
-    membersRead({ ...NO_MEMBERS, parts: agg.parts }, exprs ?? []);
-    addSecrets("join", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
-  }
-  return { reads, waived };
+  const row = { ...agg, parts: [...agg.parts, ...held] };
+  const secrets = allMaskPredicates(row, secretToAll);
+  return loweredAggregate(agg).contextFilters.flatMap((f) => [
+    ...maskedMembersRead(row, f, accept, secrets).keys(),
+  ]);
 }

@@ -15,12 +15,9 @@
 // How a value carries the field is the label flow's.
 
 import { NOBODY } from "../enrich/mask-flow.js";
-import { NO_MEMBERS, type Source } from "../enrich/projection-read-masks.js";
-import type { BoundedContextIR, ExprIR, FieldIR, ProjectionIR, TypeIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, FieldIR, TypeIR } from "../types/loom-ir.js";
 import { fieldMask } from "../util/mask-of.js";
-import { projectionSourceContext } from "../util/projection-source.js";
 import { isNeverRead } from "../util/wire-access.js";
-import { gatheredRead } from "./gathered-read.js";
 import { labelledAnswers, servedDerivedFrom } from "./mask-answers.js";
 import { type Hides, maskScope } from "./mask-scope.js";
 import { followedStores } from "./mask-stores.js";
@@ -111,36 +108,3 @@ const servesValueObject = (
       .flatMap((r) => [r, ...(r.parts ?? [])])
       .some((r) => r.fields.some((f) => !isNeverRead(f) && valueObjectOf(f.type) === name)),
   );
-
-/** The rows a query-time projection reads its columns off, for the label flow: each
- *  with the value objects it may hold, which are read like parts. */
-export function projectionSources(
-  p: ProjectionIR,
-  host: BoundedContextIR,
-  contexts: readonly BoundedContextIR[],
-): { name: string; rows: Source }[] {
-  const held = contexts.flatMap((c) =>
-    c.valueObjects.map((v) => ({ ...v, parentName: v.name, contains: [], operations: [] })),
-  );
-  const home = projectionSourceContext(p, host, contexts);
-  const fold = home?.projections.find((x) => x.name === p.query?.source);
-  const flow = host.workflows.find((w) => w.name === p.query?.source);
-  const sources: { name: string; rows: Source }[] = [
-    ...(p.query?.sourceKind === "projection" && fold
-      ? [{ name: fold.name, rows: { ...NO_MEMBERS, fields: fold.stateFields } }]
-      : []),
-    ...(p.query?.sourceKind === "workflow" && flow
-      ? [{ name: flow.name, rows: { ...NO_MEMBERS, fields: flow.stateFields ?? [] } }]
-      : []),
-    // A joined row's members are read off its type, never as the source's own.
-    ...gatheredRead(p, host, { contexts }).map(({ role, aggregate: a }) => ({
-      name: a.name,
-      rows:
-        role === "from" ? a : { ...NO_MEMBERS, parts: [{ ...a, parentName: a.name }, ...a.parts] },
-    })),
-  ];
-  return sources.map(({ name, rows }) => ({
-    name,
-    rows: { ...rows, parts: [...(rows.parts ?? []), ...held] },
-  }));
-}

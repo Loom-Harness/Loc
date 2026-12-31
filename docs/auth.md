@@ -108,15 +108,15 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   frozen backend refuses it (`loom.target-frozen-unsupported`).
   When the sibling keeps its state in another database of the deployable, the
   read is two queries and a merge: the sibling's generated **read port**
-  (`src/ir/plan/read-port.ts`) applies the same contract inside its own folder
-  and hands over only the members the projection reads.  A masked member is
-  withheld there, and the answers equal the one-database read:
+  (`src/ir/plan/read-port.ts`) applies the producer's gate and row scope inside
+  its own folder and hands over only the members the projection reads.  What a
+  mask hides is nulled in the projection's row, as in the one-database read, and
+  the answers equal it:
 
   ```ts
   // orders' projection reader
   const rows = await repo.orderCard();                                         // Orders' database
-  const customerByIdRead = await customersReadPort.customerByIds(rows.map((r) => r.customer));
-  const seesCustomerEmail = !customerByIdRead.hidden.has("email");               // decided in the port
+  const customerById = await customersReadPort.customerByIds(rows.map((r) => r.customer));
   ```
   <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `test/fixtures/corpus/sibling-read-two-databases.ddd` -->
 
@@ -1621,7 +1621,7 @@ in phase ⑦:
 
 | Sink | What happens |
 | --- | --- |
-| a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
+| a `derived` that reads a masked field (directly, through another derived, or through a `function` or a domain service it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
 | the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged.  A refusal raised inside `with currentTenant = x { … }` or inside a block that runs as a service principal (`with currentUser = Janitor { … }`) carries no `params` at all, masked or not and whoever asks: the block may read what its caller may not.  A `fail` with a declared error answers the fields the model gives it there too, so a field filled from such a row is the author's disclosure |
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, or an `exists` over the masked aggregate in any of these (from another aggregate or another context) | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations.  What a query answers this caller is redacted already; what one answers inside `with currentUser = …` was redacted for that principal, so it is refused here |
@@ -1639,7 +1639,7 @@ in phase ⑦:
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
 | a predicate or a `sort:` over a dead letter's `payload`, when an event of the context has a hidden field | refused (`loom.mask-flow`): the field is `null` in the answer, and the database compares the event as stored.  `payload` is no `?sort=` key either |
 | a `unique (…)` key over a masked field | refused unless the create, and every operation that writes a member of the key (masked or not), requires the mask predicate or writes it inside an `if` on it — `loom.field-mask-unique-oracle` (a 409 answers whether another row holds the same values).  A call in a `with currentUser = …` block needs the predicate of its caller too: that principal's rights do not help |
-| a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression), or a masked field of a contained part, is `null`. |
+| a query-time projection's `join` | a `select` computed from a masked field of the joined row, or of a part of it, is `null` for a caller the predicate refuses, as for one of the source.  `exposed(…)` around the value answers it to everyone |
 | a query-time projection's `from` source, an aggregate or a folded projection | a `select` computed from a masked field — the field, an expression, a `derived` or `function` that reads one, an aggregation, or a value read through a join keyed by one — is `null` for a caller the predicate refuses.  A `where` or a `group by` that reads one is a leading `requires` (403), as on any read.  A query handler that reads the rows gets the same nulls and the same 403; rows it reads inside `with currentUser = …` are computed for that principal, so answering a masked field of one is refused (`loom.mask-flow`).  A field it takes off a row must be declared optional (`loom.projection-select-optional`).  A projection with no `select`, and a source whose capability `filter` compares a masked field, are refused (`loom.mask-flow`).  The frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
@@ -1706,6 +1706,28 @@ pay: int mask unless currentUser.role == hr
 operation setLevel(high: bool) { if high { pay := 100 } else { pay := 50 } }   // 403 without the mask
 operation reset() { pay := 0 }                                                  // open: the author's own write
 ```
+
+**Spelling makes no difference.** A field counts as read wherever its row is: behind
+parentheses, off one of two rows a condition picks, in a list, or in a domain
+service that is given the row.
+
+```ddd
+select pay   = (e).pay,                    // null for a caller the mask refuses
+       level = Grades.level(e),            // so is this: the service reads `of.pay`
+       title = Grades.title(e),            // it reads `of.name`: answered
+       shown = exposed(e.pay)              // accepted: answered to everyone
+```
+```ts
+// generated (Hono)
+const seesPay = currentUser !== null && (currentUser.role === "hr");
+return wire({
+  pay: seesPay ? (emp === undefined ? null : (emp).pay) : null,
+  level: seesPay ? (emp === undefined ? null : Grades.level(emp)) : null,
+  title: emp === undefined ? null : Grades.title(emp),
+  shown: emp === undefined ? null : (emp.pay),
+});
+```
+<!-- gate: `test/fixtures/corpus/projection-source-mask.ddd` -->
 
 A [named policy function](#named-policy-functions) called on a masked field is
 read as if its body stood there: its result is refused, hidden or gated like the

@@ -1,0 +1,8 @@
+system P { subdomain D { context C {
+    aggregate A {
+      count: int
+      stamped total: int
+      stamped twice: int
+      stamp onCreate { total := count + 1  twice := total * 2 }
+    }
+  } } }

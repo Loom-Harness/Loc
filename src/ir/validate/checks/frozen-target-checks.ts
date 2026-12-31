@@ -77,7 +77,7 @@ import {
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
-import { scopedReferences } from "../../plan/ref-scope.js";
+import { baseReferences, scopedReferences } from "../../plan/ref-scope.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -1334,11 +1334,12 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a projection over a masked aggregate",
     backend: (ctx, sys) => {
       const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-      return (ctx.projections ?? []).flatMap((p) =>
-        p.query?.rowMasks !== undefined ||
-        gatheredRead(p, ctx, { contexts }).some(
-          (r) => r.role === "from" && carriesFieldMask(r.aggregate),
-        )
+      return (ctx.projections ?? []).flatMap((p) => {
+        const read = gatheredRead(p, ctx, { contexts });
+        const masked = (role: "from" | "join") =>
+          read.some((r) => r.role === role && carriesFieldMask(r.aggregate));
+        // A masked aggregate it joins is `read:producerPolicy`'s to refuse.
+        return masked("from") || (p.query?.rowMasks !== undefined && !masked("join"))
           ? [
               {
                 what: `projection '${ctx.name}.${p.name}'`,
@@ -1346,8 +1347,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
                 origin: p.origin,
               },
             ]
-          : [],
-      );
+          : [];
+      });
     },
   },
   "read:membershipRole@principal": {
@@ -1490,6 +1491,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           },
         ];
       }),
+  },
+  "ref:base@aggregate": {
+    label: "a checked reference to a base type",
+    backend: (ctx) =>
+      ctx.aggregates
+        .filter((a) => !a.isAbstract)
+        .flatMap((a) =>
+          baseReferences(a, ctx.aggregates).map((r) => ({
+            what: `'${ctx.name}.${a.name}.${r.field}' (\`${r.target} id\`)`,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+        ),
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",

@@ -6,6 +6,15 @@
 //     (`PayTotals`), a folded projection's masked column (`StartRow`), a
 //     contained part's, read off the source (`PayRow.costs`) or through a join
 //     (`DeskRow.bossCosts`), and a sibling context's (`Reports.PayCard`);
+//   - so is one that reads a joined row (`DeskPay`): its field, an expression,
+//     a `derived` or a `function` of it, through an optional key, through a
+//     second join, and from another context (`Reports.DeskCard`).  A value
+//     object read that way leaves its `secret` field out (`DeskPay.badge`);
+//   - in any spelling (`SeatPay`): behind parentheses, off whichever of two rows, by
+//     a domain service that is given the row; a lambda's parameter named like a joined
+//     row is the lambda's.  The aggregate's own `derived` values that read the row
+//     that way (`base`, `level`) are redacted on every read of it.  A column under
+//     `exposed(…)` (`shown`) is answered to everyone;
 //   - a `where` (`WellPaid`) or a `group by` (`PayBand`) that reads one decides
 //     which rows come back, so that caller is refused (403).
 //
@@ -19,6 +28,7 @@ system ProjectionSourceMask {
 
   subdomain People {
     context Staff has handlers {
+      valueObject Badge { code: string  secret pin: string }
       aggregate Emp is optimisticallyConcurrent {
         name: string
         team: string
@@ -33,6 +43,8 @@ system ProjectionSourceMask {
         }
         operation claim(label: string, cost: int) { slips += Slip { label: label, cost: cost } }
         derived twice: int = pay * 2
+        derived base: int = (this).pay
+        derived level: string = Grades.level(this)
         function fee(): int = pay + 1
       }
       aggregate Desk is optimisticallyConcurrent {
@@ -42,6 +54,22 @@ system ProjectionSourceMask {
           name := name
           boss := boss
         }
+      }
+      aggregate Seat is optimisticallyConcurrent {
+        desk: Desk id
+        deputy: Emp id?
+        badge: Badge
+        create(desk: Desk id, deputy: Emp id?, badge: Badge) { }
+        contains stints: Stint[]
+        entity Stint { pay: int }
+        operation work(pay: int) { stints += Stint { pay: pay } }
+      }
+      domainService Grades {
+        operation level(of: Emp): string {
+          if of.pay > 50 { return "high" }
+          return "low"
+        }
+        operation title(of: Emp): string { return of.name }
       }
       event Hired { who: Emp id  start: int mask unless currentUser.role == hr }
       channel Hires { carries: Hired  delivery: broadcast  retention: ephemeral }
@@ -108,6 +136,59 @@ system ProjectionSourceMask {
         select name = d.name, bossCosts = e.slips.sum(s => s.cost)
       }
 
+      projection DeskPay {
+        name: string
+        pay: int?
+        band: string
+        twice: int?
+        fee: int?
+        deputyPay: int?
+        badge: Badge
+        from Seat as s
+        join Desk as d on s.desk
+        join Emp as e on d.boss
+        join Emp as p on s.deputy
+        select name = d.name,
+               pay = e.pay,
+               band = e.pay > 50 ? "high" : "low",
+               twice = e.twice,
+               fee = e.fee(),
+               deputyPay = p.pay,
+               badge = s.badge
+      }
+      projection SeatPay {
+        title: string?
+        pay: int?
+        either: int?
+        fee: int?
+        level: string?
+        shown: int?
+        stints: int
+        from Seat as s
+        join Desk as d on s.desk
+        join Emp as e on d.boss
+        join Emp as p on s.deputy
+        select title = Grades.title(e),
+               pay = (e).pay,
+               either = (d.name == "north" ? e : p).pay,
+               fee = (e).fee(),
+               level = Grades.level(e),
+               shown = exposed(e.pay),
+               stints = s.stints.sum(e => e.pay)
+      }
+      projection SeatBadge {
+        name: string
+        badge: Badge?
+        from Shift as f
+        join Seat as s on f.seat
+        select name = f.name, badge = s.badge
+      }
+      aggregate Shift is optimisticallyConcurrent {
+        name: string
+        seat: Seat id
+        create(name: string, seat: Seat id) { }
+      }
+
       query PayPage { }
       queryHandler PayPage(q: PayPage): PayRow paged {
         let r = PayRow.all()
@@ -132,6 +213,13 @@ system ProjectionSourceMask {
         pay: int
         from Staff.Emp as e
         select name = e.name, pay = e.pay
+      }
+      projection DeskCard {
+        name: string
+        pay: int?
+        from Staff.Desk as d
+        join Staff.Emp as e on d.boss
+        select name = d.name, pay = e.pay
       }
     }
   }
@@ -181,6 +269,33 @@ system ProjectionSourceMask {
     expect(PeopleApi.getStarts(key: ada.id).start).toBe(100)
     expect(PeopleApi.listDeskRow().items.first().bossCosts).toBe(42)
     expect(PeopleApi.listPayCard().items.where(r => r.name == "Ada").first().pay).toBe(100)
+    let bo = PeopleApi.listEmps(sortKey: "name", sortDir: "asc").items.where(e => e.name == "Bo").first()
+    let seat = PeopleApi.createSeat(desk: desk.id, deputy: bo.id, badge: { code: "N1", pin: "1234" })
+    let shift = PeopleApi.createShift(name: "early", seat: seat.id)
+    expect(PeopleApi.getSeatById(id: seat.id).badge.code).toBe("N1")
+    expect(PeopleApi.listSeats().total).toBe(1)
+    expect(PeopleApi.getShiftById(id: shift.id).name).toBe("early")
+    expect(PeopleApi.listShifts().total).toBe(1)
+    let paidDesk = PeopleApi.listDeskPay().items.first()
+    expect(paidDesk.pay).toBe(100)
+    expect(paidDesk.band).toBe("high")
+    expect(paidDesk.twice).toBe(200)
+    expect(paidDesk.fee).toBe(101)
+    expect(paidDesk.deputyPay).toBe(40)
+    expect(paidDesk.badge.code).toBe("N1")
+    PeopleApi.workSeat(id: seat.id, pay: 7)
+    let spelled = PeopleApi.listSeatPay().items.first()
+    expect(spelled.title).toBe("Ada")
+    expect(spelled.pay).toBe(100)
+    expect(spelled.either).toBe(100)
+    expect(spelled.fee).toBe(101)
+    expect(spelled.level).toBe("high")
+    expect(spelled.shown).toBe(100)
+    expect(spelled.stints).toBe(7)
+    expect(PeopleApi.getEmpById(id: ada.id).base).toBe(100)
+    expect(PeopleApi.getEmpById(id: ada.id).level).toBe("high")
+    expect(PeopleApi.listSeatBadge().items.first().badge.code).toBe("N1")
+    expect(PeopleApi.listDeskCard().items.first().pay).toBe(100)
     expect(PeopleApi.payPage().total).toBe(2)
     expect(PeopleApi.payroll().amount).toBe(140)
     expect(PeopleApi.wellPaidNames(min: 50).total).toBe(1)
@@ -200,6 +315,24 @@ system ProjectionSourceMask {
     expect(PeopleApi.listStartRow().items.where(r => r.who == ada.id).first().start).toBe(null)
     expect(PeopleApi.listDeskRow().items.first().bossCosts).toBe(null)
     expect(PeopleApi.listPayCard().items.where(r => r.name == "Ada").first().pay).toBe(null)
+    let hiddenDesk = PeopleApi.listDeskPay().items.first()
+    expect(hiddenDesk.name).toBe("north")
+    expect(hiddenDesk.pay).toBe(null)
+    expect(hiddenDesk.band).toBe(null)
+    expect(hiddenDesk.twice).toBe(null)
+    expect(hiddenDesk.fee).toBe(null)
+    expect(hiddenDesk.deputyPay).toBe(null)
+    expect(PeopleApi.listDeskCard().items.first().pay).toBe(null)
+    let hiddenSeat = PeopleApi.listSeatPay().items.first()
+    expect(hiddenSeat.title).toBe("Ada")
+    expect(hiddenSeat.pay).toBe(null)
+    expect(hiddenSeat.either).toBe(null)
+    expect(hiddenSeat.fee).toBe(null)
+    expect(hiddenSeat.level).toBe(null)
+    expect(hiddenSeat.shown).toBe(100)
+    expect(hiddenSeat.stints).toBe(7)
+    expect(PeopleApi.getEmpById(id: ada.id).base).toBe(null)
+    expect(PeopleApi.getEmpById(id: ada.id).level).toBe(null)
     expect(PeopleApi.payPage().total).toBe(2)
     expect(PeopleApi.payroll().people).toBe(2)
     expect(PeopleApi.payroll().amount).toBe(null)
@@ -222,5 +355,12 @@ language Domain {
   term WellPaid { plural: WellPaids }
   term DeskRow { plural: DeskRows }
   term PayCard { plural: PayCards }
+  term Seat { plural: Seats }
+  term Shift { plural: Shifts }
+  term DeskPay { plural: DeskPays }
+  term SeatPay { plural: SeatPays }
+  term Stint { plural: Stints }
+  term SeatBadge { plural: SeatBadges }
+  term DeskCard { plural: DeskCards }
   term Starts { plural: Startses }
 }

@@ -277,7 +277,7 @@ Deployable:
   'deployable' name=LooseName '{'
     'platform' ':' Platform ('{' realization-axes '}')?
     ( contexts: [...] | resources: [...] | channels: [...] | gathers: [...] | targets: Deployable
-    | serves: Api, ... | ui: Ui | ui: Ui { Param: Deployable, ... } | hosts: [Ui...]
+    | serves: Api | serves: [Api, ...] | serves: none | ui: Ui | ui: Ui { Param: Deployable, ... } | hosts: [Ui...]
     | port: INT | auth: required|ui | design: DesignPack | favicon: STRING )*
   '}'
 ```

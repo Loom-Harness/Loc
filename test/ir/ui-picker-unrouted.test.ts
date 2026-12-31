@@ -40,7 +40,7 @@ async function refused(routes: string, body: string): Promise<string[]> {
 describe("a form picker over an unrouted list", () => {
   it.each([
     "CreateForm { RunApi.createRun }",
-    "OperationForm { RunApi.moveRun }",
+    "OperationForm { RunApi.moveRun(id: id) }",
     "WorkflowForm { RunApi.startRerun }",
   ])("is refused in %s", async (body) => {
     expect(await refused(BY_ID, body)).toEqual(["loom.ui-aggregate-unserved"]);
@@ -48,7 +48,7 @@ describe("a form picker over an unrouted list", () => {
 
   it.each([
     "CreateForm { RunApi.createRun }",
-    "OperationForm { RunApi.moveRun }",
+    "OperationForm { RunApi.moveRun(id: id) }",
     "WorkflowForm { RunApi.startRerun }",
   ])("is admitted in %s where the api routes the list", async (body) => {
     expect(await refused(LIST, body)).toEqual([]);

@@ -35,7 +35,7 @@ const SYSTEM = (title: string): string =>
       page Detail(id: string) {
         route: "/p/:id"
         body: Modal {
-          OperationForm { ShopApi.archiveProduct },
+          OperationForm { ShopApi.archiveProduct(id: id) },
           ${title}
           trigger: Button { "Archive it" }
         }

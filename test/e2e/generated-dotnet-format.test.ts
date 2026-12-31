@@ -39,7 +39,7 @@ describe.skipIf(!ENABLED)(
       "examples/inventory.ddd",
       "examples/roster.ddd",
       "examples/lifecycle.ddd",
-      "examples/document.ddd",
+      "test/fixtures/dotnet-document.ddd",
       "examples/seeding.ddd",
     ])("%s — `dotnet format --verify-no-changes` exits 0", (example) => {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dotnet-fmt-"));

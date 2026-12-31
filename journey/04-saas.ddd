@@ -58,12 +58,9 @@ system Todo {
       aggregate Project is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete {
         name: string
         description: string?
-        archived: bool = false
+        protected archived: bool = false
 
-        create(name: string, description: string?) {
-          name := name
-          description := description
-        }
+        create(name: string, description: string?) { }
         operation update(name: string, description: string?) { patch(name, description) }
 
         invariant name.length > 0
@@ -83,16 +80,11 @@ system Todo {
       aggregate Task is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete {
         project: Project id
         title: string
-        status: Status = Open
+        protected status: Status = Open
         priority: Priority
         due: datetime?
 
-        create(project: Project id, title: string, priority: Priority, due: datetime?) {
-          project := project
-          title := title
-          priority := priority
-          due := due
-        }
+        create(project: Project id, title: string, priority: Priority, due: datetime?) { }
         operation update(project: Project id, title: string, priority: Priority, due: datetime?) {
           patch(project, title, priority, due)
         }

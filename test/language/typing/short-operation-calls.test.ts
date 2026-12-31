@@ -61,8 +61,8 @@ describe("a call of another deployable's operation", () => {
 });
 
 it.each([
-  ["addLine", "OperationForm { SalesApi.addLine }"],
-  ["confirm", "OperationForm { SalesApi.confirmOrder }"],
+  ["addLine", "OperationForm { SalesApi.addLine(id: id) }"],
+  ["confirm", "OperationForm { SalesApi.confirmOrder(id: id) }"],
 ])("a page form over the operation %s is refused with the call to write", async (op, written) => {
   const found = await errors("", `OperationForm { of: Order, op: ${op} }`);
   expect(found.map((d) => d.message).join("\n")).toContain(written);

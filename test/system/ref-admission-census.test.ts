@@ -45,6 +45,8 @@ import { corpusFeature } from "../fixtures/corpus/manifest.js";
 /** The corpus fixtures whose model persists a reference to a tenantOwned
  *  target.  A fixture that gains one is caught by the completeness case. */
 const FIXTURES = [
+  "base-reference",
+  "hand-written-tenant",
   "tenant-child-rows",
   "extern-write-rules",
   "foreign-id-check",
@@ -167,6 +169,8 @@ describe("reference admission census — every admitting save probes", () => {
 
 /** The corpus fixtures whose node deployable checks a foreign reference. */
 const FOREIGN_FIXTURES = [
+  "base-reference",
+  "hand-written-tenant",
   "cross-context-fk",
   "unchecked-reference",
   "foreign-id-check",
@@ -205,7 +209,11 @@ function askedOfNobody(files: ReadonlyMap<string, string>): string[] {
 }
 
 /** The corpus fixtures whose node deployable asks a read port. */
-const PORT_FIXTURES = ["foreign-id-two-databases", "sibling-read-two-databases"] as const;
+const PORT_FIXTURES = [
+  "base-reference",
+  "foreign-id-two-databases",
+  "sibling-read-two-databases",
+] as const;
 
 async function foreignCheckingAggregates(
   fixture: string,
@@ -232,6 +240,7 @@ async function foreignCheckingAggregates(
 /** The corpus fixtures whose node deployable checks a reference of a workflow's
  *  state or of a folded row, and the store files that do. */
 const STATE_FIXTURES = [
+  "base-reference",
   "es-tenant-mixed-log",
   "listener-cause",
   "membership-second-database",
