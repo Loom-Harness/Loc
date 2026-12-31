@@ -421,8 +421,9 @@ function renderLookups(asked: readonly Lookup[]): string[] {
   if (asked.length === 0) return [];
   return [
     "",
-    "/** What has to be read before a frame opens, answered by the stores `createApp`",
-    " *  binds.  Each runs on the `work` it is given: that transaction, that caller. */",
+    "/** What has to be read before a body runs for another caller, answered by the stores",
+    " *  (`platform/caller-lookups.ts`).  Each runs on the `work` it is given: that",
+    " *  transaction, that caller. */",
     "export interface CallerLookups {",
     ...asked.flatMap((l) => [`  /** ${l.doc} */`, `  ${l.signature}`]),
     "}",
@@ -431,7 +432,7 @@ function renderLookups(asked: readonly Lookup[]): string[] {
     "export function bindCallerLookups(lookups: CallerLookups): void {",
     "  bound = lookups;",
     "}",
-    "/** Unbound, no frame opens: nothing is let through unasked. */",
+    "/** Unbound, no block opens: nothing is let through unasked. */",
     "function lookups(): CallerLookups {",
     '  if (bound === null) throw new Error("the caller lookups are not bound");',
     "  return bound;",
@@ -527,12 +528,10 @@ function renderInTenant(plan: CallersPlan): string[] {
     ...(plan.asksRegistry
       ? [
           "  const state = await lookups().stateOf(work, target);",
-          '  if (state !== "open") {',
-          `    if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
-          `    else ${renderHonoStoreLogCall("orgUnknownDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
+          `  if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
+          `  if (state === "unknown") ${renderHonoStoreLogCall("orgUnknownDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
           // The refusal names the tenant: the delivery relay parks under it.
-          `    throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
-          "  }",
+          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
         ]
       : []),
     '  const enteredFrom = caller.kind === "anonymous" ? null : caller.tenant;',

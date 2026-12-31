@@ -25,7 +25,7 @@ import {
 } from "../../../src/ir/contract/frontend-contract.js";
 import { withSharedNames } from "../../../src/ir/plan/shared-names.js";
 import type { BoundedContextIR, EnrichedSystemIR } from "../../../src/ir/types/loom-ir.js";
-import { frozenContractOperations } from "../../../src/ir/util/derived-operations.js";
+import { deriveContextOperations } from "../../../src/ir/util/derived-operations.js";
 import {
   enumPool,
   findValueObjectInScope,
@@ -166,6 +166,9 @@ function serialize(
           }),
           gated: o.gated,
           clientGates: sourceFree(o.clientGates ?? null),
+          // A form never sends a blank over one of these it cannot show.
+          storedParams: o.storedParams ?? [],
+          keptParams: o.keptParams ?? [],
           // A form validates its request against these before sending.
           invariants: sourceFree(o.invariants),
         })),
@@ -234,7 +237,7 @@ async function cells(): Promise<Cell[]> {
         // The subject is the two adapters, so both models list the same
         // operations: every one the context declares, as the enriched side does.
         const contract = buildFrontendContract(model, sys, new Set(d.contextNames), (ctx) =>
-          frozenContractOperations(sys, ctx),
+          deriveContextOperations(ctx),
         );
         out.push({
           file,

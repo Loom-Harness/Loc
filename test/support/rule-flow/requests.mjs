@@ -351,6 +351,10 @@ export function requestGroup(i, seed, fixed) {
     delete: { method: "DELETE", path: `/${N("row")}/$row` },
   }[doing];
 
+  // A field a stamp sets is `stamped`, and takes its first value from a stamp too.
+  const st = stamp.includes("{ st ")
+    ? "stamped st: int  stamp onCreate { st := 0 }"
+    : "st: int = 0";
   const body = `
   context ${N("C")} has handlers {
     policy { read AuditEntry requires ${HR} }
@@ -360,7 +364,7 @@ export function requestGroup(i, seed, fixed) {
     event ${N("Made")} { tag: string  x: int }
     channel ${N("Live")} { carries: [${N("Ev")}, ${N("Made")}]  delivery: broadcast  retention: ephemeral }
     aggregate ${N("Row")} is changeAudited, optimisticallyConcurrent {
-      tag: string  n: int  m: int  st: int = 0  live: int = 0  tied: int = 0  sth: int? ${MASK}
+      tag: string  n: int  m: int  ${st}  live: int = 0  tied: int = 0  ${stamp.includes("{ sth") ? "stamped " : ""}sth: int? ${MASK}
       near: ${N("Row")} id?  boss: ${N("Row")} id? ${MASK}
       pay: int ${MASK}  paz: int ${MASK}
       secret tok: string  v: ${N("Vs")}

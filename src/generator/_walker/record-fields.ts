@@ -54,3 +54,9 @@ export function containedPart(
   const part = el.name.slice(0, -"Response".length);
   return partNames.has(part) ? { part, collection } : undefined;
 }
+
+/** The name of the one record a read answers as `t`, absent or not. */
+export function answeredName(t: TypeIR): string | undefined {
+  const one = t.kind === "optional" ? t.inner : t;
+  return one.kind === "entity" ? one.name : undefined;
+}

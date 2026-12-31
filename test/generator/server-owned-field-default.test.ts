@@ -1,6 +1,6 @@
 // M-T6.63 (#2864 D2) — a server-owned field's declared default at CONSTRUCTION.
 //
-// A field whose access modifier keeps it OFF the create input (`managed`,
+// A field whose access modifier keeps it OFF the create input (`protected`,
 // `internal`, `token`) still carries a declared default, and a default is a
 // CONSTRUCTION rule: no client param carries the field, so the `create` factory
 // is the only place its declared value can be materialized.
@@ -41,9 +41,9 @@ system D2 {
       name: string
       n: int = 5
       m: money = money("1.50")
-      managed nm: int = 7
+      protected nm: int = 7
       internal im: string = "hidden"
-      managed mm: money = money("2.50")
+      protected mm: money = money("2.50")
     }
   }
   storage primary { type: postgres }

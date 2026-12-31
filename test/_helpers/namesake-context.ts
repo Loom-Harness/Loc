@@ -43,8 +43,8 @@ function uiTypes(text: string): { at: number; name: string }[] {
  *  a namesake asks for (`loom.ambiguous-name`): the types of the claims, the
  *  aggregates `membership using` and `partnership using` bind, those of another
  *  context an `exists` quantifies, the event a timer fires, the read a route of an api
- *  answers, and the types of a ui.  The registry of
- *  `tenancy using` is found in its own subdomain, and stays bare. */
+ *  answers, the owner of a migration's column step, and the types of a ui.  The registry
+ *  of `tenancy using` is found in its own subdomain, and stays bare. */
 function qualified(source: string): string {
   const text = blank(source);
   const contextAt = (at: number): string | undefined =>
@@ -70,6 +70,13 @@ function qualified(source: string): string {
         at: header.index + m.index + m[0].length,
         name: m[1]!,
       })),
+    ),
+    ...[...text.matchAll(/^[ \t]*migration\s*\{/gm)].flatMap(({ index }) =>
+      [
+        ...text
+          .slice(index, blockEnd(text, index))
+          .matchAll(/(?<![\w.])(?=([A-Z]\w*)\.\w+\s*(?:->|:=))/g),
+      ].map((m) => ({ at: index + m.index, name: m[1]! })),
     ),
     ...uiTypes(text),
     ...[...text.matchAll(/\bexists (?=([A-Z]\w*)\s+as\b)/g)]

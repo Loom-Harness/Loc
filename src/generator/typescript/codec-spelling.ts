@@ -24,7 +24,7 @@ import {
 } from "../../ir/enrich/codec.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../ir/types/migrations-ir.js";
-import { FILE_REF_ZOD as FILE_REF_MEMBERS_ZOD } from "../../util/file-ref.js";
+import { FILE_REF_ZOD as FILE_REF_MEMBERS_ZOD, requestFileRefZod } from "../../util/file-ref.js";
 import { isLocalSchemaRef, soleRefName } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
@@ -236,6 +236,13 @@ export function tsEnvelopeInstant(dateExpr: string): string {
  *  anonymous inline object. */
 export const FILE_REF_ZOD = `${FILE_REF_MEMBERS_ZOD}.openapi("FileRef")`;
 
+/** A `File` in a request.  Its key has one shape, checked here because an address is
+ *  built from it, and not every value a client sends goes through a save that asks for
+ *  the file.  The published schema is the same. */
+export const REQUEST_FILE_REF_ZOD = `${requestFileRefZod(T.isFileKey)}.openapi("FileRef")`;
+
+const FILE_REF_ZODS: readonly string[] = [FILE_REF_ZOD, REQUEST_FILE_REF_ZOD];
+
 /** The registered response schema of an aggregate or a contained part, named in
  *  the file that declares it or imported into one that answers it. */
 const RESPONSE_SCHEMA_REF = /^\w+Response$/;
@@ -248,7 +255,7 @@ const RESPONSE_SCHEMA_REF = /^\w+Response$/;
  *  `oneOf: [$ref, null]`, and a refused value reports the schema's own issue,
  *  where a union would report `invalid_union`). */
 export function nullishZod(z: string): string {
-  if (z === FILE_REF_ZOD) return `z.union([${FILE_REF_ZOD}, z.null()]).optional()`;
+  if (FILE_REF_ZODS.includes(z)) return `z.union([${z}, z.null()]).optional()`;
   return isLocalSchemaRef(z) || RESPONSE_SCHEMA_REF.test(soleRefName(z) ?? z)
     ? `z.lazy(() => ${z}).nullish()`
     : `${z}.nullish()`;
@@ -256,5 +263,5 @@ export function nullishZod(z: string): string {
 
 /** Whether {@link nullishZod} already spelled `z` as nullable. */
 export function isNullishZod(z: string): boolean {
-  return z.endsWith(".nullish()") || z === nullishZod(FILE_REF_ZOD);
+  return z.endsWith(".nullish()") || FILE_REF_ZODS.some((file) => z === nullishZod(file));
 }

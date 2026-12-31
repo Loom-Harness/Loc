@@ -136,12 +136,12 @@ describe("`auditable` + a frontend — the principal is not a domain aggregate",
     expect(list).not.toContain("row.createdBy");
   });
 
-  it("the stamped fields stay out of the create form — they are `managed`, not inputs", async () => {
+  it("the stamped fields stay out of the create form — they are `stamped`, not inputs", async () => {
     const files = await generateSystemFiles(WITH_PRINCIPAL("react"));
     const create = files.get("web/src/pages/widgets/new.tsx")!;
     expect(create).toContain('name="code"');
     for (const managed of ["createdBy", "updatedBy", "createdAt", "updatedAt"]) {
-      expect(create, `\`${managed}\` is a managed stamp, never a form input`).not.toContain(
+      expect(create, `\`${managed}\` is a stamped field, never a form input`).not.toContain(
         `name="${managed}"`,
       );
     }

@@ -2,6 +2,7 @@
 // `FieldAccess` role.  A pure rule every layer reads; the
 // write-side filters live beside the wire projection (`enrich/wire-projection.ts`).
 
+import { isNeverRead as neverRead } from "../../util/field-access.js";
 import type { FieldAccess, TypeIR } from "../types/loom-ir.js";
 
 /** Any structure carrying a resolved access role.  Both `WireField`
@@ -14,14 +15,13 @@ export type WithAccess = { access?: FieldAccess };
  * Excludes:
  *   - `internal` — never exposed via API; views may still render it.
  *   - `secret`   — write-only, never disclosed in any read.
- * Everything else (editable, immutable, managed, token) is included. */
+ * Everything else (editable, immutable, protected, stamped, token) is included. */
 export function forApiRead<T extends WithAccess>(items: readonly T[]): T[] {
   return items.filter((f) => !isNeverRead(f));
 }
 
 /** A field no read discloses. */
-export const isNeverRead = (f: WithAccess): boolean =>
-  f.access === "internal" || f.access === "secret";
+export const isNeverRead = (f: WithAccess): boolean => neverRead(f.access);
 
 /** The members of a value object's one request-and-response schema: an
  *  `internal` one is in neither (phase ⑦ refuses such a value object as client

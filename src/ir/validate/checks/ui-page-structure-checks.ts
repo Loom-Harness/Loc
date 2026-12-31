@@ -24,6 +24,7 @@ import {
 } from "../../../util/walker-primitive-names.js";
 import { emitsRestDestroy } from "../../enrich/wire-projection.js";
 import { createRequestRecord } from "../../plan/create-request.js";
+import { formWriteOf, takesPageId } from "../../plan/form-write.js";
 import { internalActionOf } from "../../plan/internal-command.js";
 import type {
   ActionIR,
@@ -31,10 +32,12 @@ import type {
   ComponentIR,
   ExprIR,
   FindIR,
+  PageApiOpIR,
   PageIR,
   PayloadIR,
   StmtIR,
   StoreIR,
+  SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import { allHostBodies } from "../../util/bodies.js";
@@ -317,9 +320,19 @@ export function checkSubPrimitivePlacement(
 // fine.  A `component` has no route at all: `checkComponentRecordId` below.
 // -------------------------------------------------------------------------
 
+/** The aggregate whose record the write `op` names. */
+const recordOf = (
+  sys: Pick<SystemIR, "subdomains" | "apis">,
+  op: PageApiOpIR,
+): string | undefined => op.aggregate || formWriteOf(sys, op)?.subjects[0]?.aggregate;
+
 /** Reject a by-name `OperationForm` on a route with no `:id` to target. */
 
-export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void {
+export function checkOpFormRouteId(
+  page: PageIR,
+  sys: Pick<SystemIR, "subdomains" | "apis">,
+  diags: LoomDiagnostic[],
+): void {
   if (pageRouteHasParam(page.route)) return;
   const flagged = new Set<string>();
   for (const root of walkerRenderedExprs(page)) {
@@ -335,11 +348,11 @@ export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void 
       // `OperationForm { <Api>.<operation> }` names the operation the same way.
       const operand = e.args.find((_, i) => !names[i]);
       const apiOp =
-        operand?.kind === "call" && operand.callKind === "page-api-op" && operand.pageApiOp.bare
+        operand?.kind === "call" && operand.callKind === "page-api-op" && takesPageId(sys, operand)
           ? operand.pageApiOp
           : undefined;
       if (!apiOp && (of === undefined || op === undefined)) return;
-      const aggName = apiOp ? apiOp.aggregate : of?.kind === "ref" ? of.name : undefined;
+      const aggName = apiOp ? recordOf(sys, apiOp) : of?.kind === "ref" ? of.name : undefined;
       const opName = apiOp ? apiOp.verb : op?.kind === "ref" ? op.name : undefined;
       if (aggName === undefined || opName === undefined) return;
       const key = `${aggName}.${opName}`;
@@ -364,7 +377,11 @@ export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void 
 /** Reject a component body that reads the page's route `id`, itself or through a
  *  form that names an api write and no record: only a page binds that `id`, so
  *  the component does not compile.  A parameter named `id` supplies it. */
-export function checkComponentRecordId(comp: ComponentIR, diags: LoomDiagnostic[]): void {
+export function checkComponentRecordId(
+  comp: ComponentIR,
+  sys: Pick<SystemIR, "subdomains" | "apis">,
+  diags: LoomDiagnostic[],
+): void {
   if (comp.params.some((p) => p.name === "id")) return;
   const flagged = new Set<string>();
   const flag = (what: string, agg?: string, instead?: string): void => {
@@ -389,9 +406,10 @@ export function checkComponentRecordId(comp: ComponentIR, diags: LoomDiagnostic[
     if (e.kind !== "call" || e.callKind !== "free") return;
     if (e.name !== "OperationForm" && e.name !== "DestroyForm") return;
     const operand = e.args.find((_, i) => !e.argNames?.[i]);
-    if (operand?.kind !== "call" || operand.callKind !== "page-api-op" || !operand.pageApiOp.bare)
-      return;
-    const { apiName, aggregate, verb } = operand.pageApiOp;
+    if (operand?.kind !== "call" || operand.callKind !== "page-api-op") return;
+    if (e.name === "OperationForm" ? !takesPageId(sys, operand) : !operand.pageApiOp.bare) return;
+    const { apiName, verb } = operand.pageApiOp;
+    const aggregate = recordOf(sys, operand.pageApiOp) ?? "";
     const record = comp.params.find((p) => p.type.kind === "entity" && p.type.name === aggregate);
     flag(
       `${e.name} { ${apiName}.${operand.name} }`,

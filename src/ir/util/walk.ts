@@ -356,6 +356,7 @@ export function mapExprChildren(e: ExprIR, f: (child: ExprIR) => ExprIR): ExprIR
         ...(e.block ? { block: e.block.map((s) => mapStmtChildExprs(s, f)) } : {}),
       };
     case "new":
+      return { ...e, fields: e.fields.map((fl) => ({ ...fl, value: f(fl.value) })) };
     case "object":
       return { ...e, fields: e.fields.map((fl) => ({ ...fl, value: f(fl.value) })) };
     case "list":

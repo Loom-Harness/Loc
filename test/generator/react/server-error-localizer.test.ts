@@ -264,7 +264,9 @@ describe("React — server errors are localized by code", () => {
     const withResolver = forms.filter(([, s]) => s.includes("zodResolver("));
     expect(withResolver.length).toBeGreaterThan(0);
     for (const [path, s] of withResolver) {
-      expect(s, path).toMatch(/import \{ zodResolver \} from "(\.\.\/)+lib\/zod-resolver";/);
+      expect(s, path).toMatch(
+        /import \{ (refusingBlanks, )?zodResolver \} from "(\.\.\/)+lib\/zod-resolver";/,
+      );
     }
     const resolver = fileOf(files, "web/src/lib/zod-resolver.ts");
     expect(resolver).toContain("node.messageCode = code;");

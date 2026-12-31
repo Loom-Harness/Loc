@@ -512,8 +512,8 @@ describe("java renderJavaExpr — convert / match / list / lambda / object", () 
           kind: "new",
           partName: "LineItem",
           fields: [
-            { name: "qty", value: litInt("2") },
-            { name: "sku", value: litStr("ABC") },
+            { name: "qty", value: litInt("2"), defaulted: false },
+            { name: "sku", value: litStr("ABC"), defaulted: false },
           ],
         },
         { thisName: "this", agg },

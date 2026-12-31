@@ -19,7 +19,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const SANCTIONED = new Set([
   "src/util/principal.ts",
   "src/macros/expander.ts",
-  "src/diagnostics/messages/tenancy.ts",
+  "src/diagnostics/messages/sharing.ts",
   "src/util/post-freeze-constructs.ts",
 ]);
 

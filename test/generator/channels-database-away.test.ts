@@ -73,7 +73,7 @@ describe("a consumer whose database is away", () => {
     return {
       transport: createRedisTransport("redis://bus"),
       lost: () => lost.filter((e) => String(e).includes("discarded")).length,
-      publish: (id: number) => hand(ADDRESS, JSON.stringify({ id })),
+      publish: (id: number) => hand(ADDRESS, JSON.stringify({ id: String(id) })),
     };
   }
 
@@ -81,8 +81,8 @@ describe("a consumer whose database is away", () => {
     const away = await databaseAway();
     const { transport, publish, lost } = await redis();
     let up = false;
-    const applied: number[] = [];
-    await transport.subscribe(ADDRESS, null, async (e: { id: number }) => {
+    const applied: string[] = [];
+    await transport.subscribe(ADDRESS, null, async (e: { id: string }) => {
       if (!up) throw away;
       applied.push(e.id);
     });
@@ -92,7 +92,7 @@ describe("a consumer whose database is away", () => {
     expect(applied).toEqual([]);
     up = true;
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(applied).toEqual([1, 2]);
+    expect(applied).toEqual(["1", "2"]);
     expect(lost()).toBe(0);
   });
 

@@ -166,7 +166,7 @@ export function validateDapperSupport(sys: SystemIR, diags: LoomDiagnostic[]): v
         // Capability filters are supported too (spliced into every SELECT's
         // WHERE); a principal-referencing one lowers `currentUser.<claim>` to a
         // `@currentUser<Claim>` Dapper param bound from the same ambient principal.
-        // Access modifiers (`managed` / `token` / `internal` / `secret`) are
+        // Access modifiers (`protected` / `stamped` / `token` / `internal` / `secret`) are
         // wire-projection concerns handled by the shared Domain/CQRS layers
         // (create-input shaping, `forApiRead` response stripping) — the Dapper
         // column round-trips like any other field, so no gate.  Provenanced

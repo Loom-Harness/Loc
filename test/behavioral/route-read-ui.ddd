@@ -35,7 +35,7 @@ system RouteReadUiSystem {
     context Support has handlers, dashboard {
       aggregate Ticket is changeAudited, optimisticallyConcurrent, has crud {
         title: string
-        managed closed: bool = false
+        protected closed: bool = false
         operation close() when not closed {
           closed := true
         }

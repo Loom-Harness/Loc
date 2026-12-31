@@ -42,7 +42,7 @@ import {
 } from "../../ir/util/reachable-types.js";
 import { upperFirst } from "../../util/naming.js";
 import { type FormSpecEnv, formSpecEnvOf } from "../_frontend/form-spec.js";
-import { containedPart, recordDerivedFields, recordFields } from "./record-fields.js";
+import { answeredName, containedPart, recordDerivedFields, recordFields } from "./record-fields.js";
 
 /** One bounded context as the walker sees it: its name (the `<Ctx>` segment of
  *  an identity text key) and the enum and value-object declarations a type
@@ -110,6 +110,10 @@ export interface WalkerOperation {
   /** The params its form renders, with their declared defaults: a masked
    *  merge-patch key is left out. */
   readonly formParams: readonly WalkerParam[];
+  /** The params that change a stored field, and those of them a call may leave
+   *  out to keep it (`storedParams` / `keptParams` of the contract). */
+  readonly storedParams?: readonly string[];
+  readonly keptParams?: readonly string[];
   /** It has a `when` gate, probed at `GET /{id}/can_<op>`. */
   readonly gated: boolean;
   /** Its action gates when every one reads only `currentUser` and constants
@@ -181,6 +185,11 @@ export interface WalkerModel {
   /** The workflow instance the api operation `operation` answers, when it is a
    *  read of one (`instanceReadsOf`). */
   instanceRead(operation: string): WalkerInstanceRead | undefined;
+  /** The record an api read answers as `type`: its fields, and the aggregate
+   *  whose response it is.  Only a contract-built model answers it. */
+  answeredRecord?(
+    type: TypeIR,
+  ): { readonly aggregate?: string; readonly fields: readonly WalkerField[] } | undefined;
   /** The projections a client reads. */
   readonly readableProjectionSet: ReadonlySet<string>;
   /** The readable projections whose read answers a list of rows. */
@@ -395,6 +404,14 @@ export function walkerModelOfContract(
       }
       return undefined;
     },
+    answeredRecord: (type) => {
+      const name = answeredName(type);
+      if (name === undefined) return undefined;
+      const own = aggregates.get(name.replace(/Response$/, "")) ?? aggregates.get(name);
+      if (own) return { aggregate: own.agg.name, fields: own.agg.fields };
+      const record = w.records.find((r) => r.name === name);
+      return record && { fields: record.fields.map(asField) };
+    },
     readableProjectionSet: new Set(projections.map((p) => p.name)),
     listShapedProjections: new Set(projections.filter((p) => p.many).map((p) => p.name)),
     createRequestFields: (_home, aggregate) => {
@@ -509,6 +526,8 @@ function contractAggregateOf(
           gated: gated.has(o.opName),
           ...(o.clientGates ? { clientGates: o.clientGates } : {}),
           ...(o.maskedWrites ? { maskedWrites: o.maskedWrites } : {}),
+          ...(o.storedParams ? { storedParams: o.storedParams } : {}),
+          ...(o.keptParams ? { keptParams: o.keptParams } : {}),
           invariants: o.invariants ?? [],
         };
       }),

@@ -18,7 +18,7 @@ import { isProperty } from "../../../src/language/generated/ast.js";
 import { printStructural } from "../../../src/language/print/index.js";
 import { parseRawResult } from "../../_helpers/index.js";
 
-const MODIFIERS = ["immutable", "managed", "internal", "secret"] as const;
+const MODIFIERS = ["immutable", "protected", "stamped", "internal", "secret"] as const;
 // `token` covered separately so the type can be non-nullable
 // (validator forbids `T? token`).
 

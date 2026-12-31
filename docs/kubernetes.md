@@ -288,8 +288,11 @@ The service signs in as the owner while it starts and keeps `MIGRATOR_DATABASE_U
 its environment, so whoever controls the process has the owner too. A `cron:` timer's mark table is created by the owner and
 written by the app's role.
 
-On `persistence: mikroorm` there is one role, `DATABASE_URL`, and nothing is revoked:
-the app itself refuses to change such a row, the database does not.
+On `persistence: mikroorm` the second role is optional. With `MIGRATOR_DATABASE_URL`
+set, the owner migrates and seeds and gives the app's role the same rights as above,
+so the database refuses the change too. With `DATABASE_URL` alone there is one role
+and nothing is revoked: the app itself refuses to change such a row, the database does
+not, and the app starts all the same. The compose stack sets the one.
 
 ### Backup and restore
 

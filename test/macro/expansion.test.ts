@@ -167,7 +167,7 @@ describe("override-by-name", () => {
       wrap(`
         subdomain M { context C {
           aggregate Order is timestamped, attributed, optimisticallyConcurrent {
-            createdAt: datetime
+            stamped createdAt: datetime
             subject: string
           }
         }}

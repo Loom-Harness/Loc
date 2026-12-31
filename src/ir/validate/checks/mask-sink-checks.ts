@@ -28,6 +28,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
+import { PRINCIPAL_IS_SYSTEM } from "../../../util/principal.js";
 import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
 import { secretFilters } from "../../plan/mask-filters.js";
 import { maskedRefusals } from "../../plan/mask-refusals.js";
@@ -193,12 +194,44 @@ export function validateMaskSinks(
       code: "loom.field-mask-unique-oracle",
       message:
         writer === undefined
-          ? diagMessage("loom.field-mask-unique-oracle", { name, field })
-          : diagMessage("loom.field-mask-unique-oracle#written", { name, field, writer }),
+          ? diagMessage("loom.field-mask-unique-oracle", {
+              name,
+              field,
+              system: gateNamesSystem(ctx, `${name}.create`),
+            })
+          : diagMessage("loom.field-mask-unique-oracle#written", {
+              name,
+              field,
+              writer,
+              system: gateNamesSystem(ctx, writer),
+            }),
       source: `${ctx.name}/${name}.${field}`,
       origin,
     });
   }
+}
+
+/** Whether a `requires` of the body `unit` names (`MaskedRefusal.unit`) asks for
+ *  `currentUser.isSystem`, as one that a listener's command calls does.  It is no gate on
+ *  the mask, whose own text has to name the system for that. */
+function gateNamesSystem(ctx: BoundedContextIR, unit: string): boolean {
+  let found = false;
+  const look = (gate: ExprIR): void =>
+    walkExprDeep(gate, (e) => {
+      found ||=
+        e.kind === "member" &&
+        e.member === PRINCIPAL_IS_SYSTEM &&
+        e.receiver.kind === "ref" &&
+        e.receiver.refKind === "current-user";
+    });
+  eachContextBody(ctx, {}, (b) => {
+    if (b.form !== "stmts" && b.form !== "workflow") return;
+    const name = "name" in b.decl && b.decl.name;
+    const holder = b.workflow ?? b.aggregate;
+    if (unit !== name && unit !== entryName(b) && unit !== `${holder?.name}.${name}`) return;
+    for (const s of b.stmts) if (s.kind === "requires") look(s.expr);
+  });
+  return found;
 }
 
 /** A read whose predicate or order depends on a `secret`, or on a stored event
@@ -248,6 +281,7 @@ export function validateMaskedRefusals(
 ): void {
   for (const { unit, via, rule, secretKey } of maskedRefusals(ctx, contextsOf(sys, ctx)).found) {
     const source = `${ctx.name}/${unit}`;
+    const system = gateNamesSystem(ctx, unit);
     if (secretKey) {
       diags.push({
         severity: "error",
@@ -262,8 +296,8 @@ export function validateMaskedRefusals(
       code: "loom.mask-flow",
       message:
         rule === undefined
-          ? diagMessage("loom.mask-flow#refused", { unit, via })
-          : diagMessage("loom.mask-flow#rule-refuses", { unit, via, rule }),
+          ? diagMessage("loom.mask-flow#refused", { unit, via, system })
+          : diagMessage("loom.mask-flow#rule-refuses", { unit, via, rule, system }),
       source,
     });
   }

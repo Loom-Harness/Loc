@@ -14,14 +14,17 @@ import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { insertAllMember, markAdmitted, removeMethod, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
+import { pulledEvents } from "./raisable.js";
 import { type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import { domainClassType } from "./render-module-expr.js";
 import {
   contextFilterPredicate,
+  drizzlePartsReadMethod,
   findByIdMethod,
   findManyByIdsMethod,
   findQueryMethod,
   kindPredicate,
+  partsBelowFunction,
   reifiableCriterion,
   renderCriterionFn,
   repoTableName,
@@ -39,7 +42,7 @@ import {
 } from "./repository-guarded-write.js";
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
-import { rootProjection, saveMethod } from "./repository-save-builder.js";
+import { drizzleRowsBelow, rootProjection, saveMethod } from "./repository-save-builder.js";
 import { rowTenantOf } from "./row-tenant.js";
 import { allOf, drizzleDeleteLines, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
@@ -155,6 +158,7 @@ export function buildRepositoryFile(
     // (the generated TypeScript must stay erasable) and emit/value-objects.ts's renderValueObject.
     ...workMember(database),
     "",
+    ...drizzlePartsReadMethod(agg, ctx),
     findByIdM,
     "",
     getByIdM,
@@ -184,7 +188,8 @@ export function buildRepositoryFile(
   // outside the class but render the same Drizzle operators, so they are part
   // of "what this file spells".
   const admissionHelper = refAdmissionHelper(agg, ctx, foreign);
-  const renderedBody = `${criterionFns.join("\n")}\n${admissionHelper.join("\n")}\n${bodyStr}`;
+  const rowsBelow = [...drizzleRowsBelow(agg, ctx), ...partsBelowFunction(agg, ctx, true)];
+  const renderedBody = [...criterionFns, ...admissionHelper, ...rowsBelow, bodyStr].join("\n");
   const usesTx = renderedBody.includes(TX);
   return lines(
     ...repositoryHeader(agg),
@@ -198,6 +203,7 @@ export function buildRepositoryFile(
     criterionFns.length > 0 && "",
     // The refusal a reference-admission probe miss throws (ref-admission.ts).
     ...admissionHelper,
+    ...rowsBelow,
     bodyStr,
     "",
   );
@@ -299,11 +305,11 @@ function deleteObserve(
       ...(observerAppendTargets(agg, "delete").length > 0
         ? [
             `        const appended = ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal).slice(0, -1)};`,
-            `        const pendingEvents = persisted.pullEvents();`,
+            `        const pendingEvents = ${pulledEvents(agg, PERSISTED_NAME)};`,
           ]
         : [
             `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
-            `        const pendingEvents = persisted.pullEvents();`,
+            `        const pendingEvents = ${pulledEvents(agg, PERSISTED_NAME)};`,
           ]),
       `        ${raiseLine(agg, rowTenantOf(agg, PERSISTED_NAME), "pendingEvents", "id as string")}`,
       ...(observerAppendTargets(agg, "delete").length > 0

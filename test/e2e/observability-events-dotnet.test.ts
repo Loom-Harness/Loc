@@ -12,7 +12,7 @@ import { requireDocker } from "./support/docker-probe.js";
 // Observability events on the .NET backend — end-to-end regression guard.
 //
 // Sister to `observability-events.test.ts` (the Hono suite).  Generates
-// the .NET backend from examples/sales.ddd, brings up a throwaway
+// the .NET backend from test/fixtures/dotnet-sales.ddd, brings up a throwaway
 // postgres container, runs `dotnet run`, then asserts the structured
 // JSON lines we expect appear in stdout with the catalog envelope.
 //
@@ -145,7 +145,12 @@ describe.skipIf(!ENABLED)(
         }
 
         // 3. Generate the .NET project.
-        const outDir = generateBackendProject(repoRoot, "examples/sales.ddd", "dotnet", tmpDir);
+        const outDir = generateBackendProject(
+          repoRoot,
+          "test/fixtures/dotnet-sales.ddd",
+          "dotnet",
+          tmpDir,
+        );
 
         // 4. dotnet restore + build is implicit on `run`, but doing it
         //    explicitly upfront keeps the run-step output limited to

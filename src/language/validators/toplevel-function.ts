@@ -98,8 +98,8 @@ export function checkTopLevelFunctions(model: Model, accept: ValidationAcceptor)
         "error",
         diagMessage("loom.function-return-type-mismatch", {
           name: fn.name,
-          actual: typeToString(bad.type),
-          declared: typeToString(declared),
+          actual: typeToString(bad.type, declared),
+          declared: typeToString(declared, bad.type),
           branch: bad.branch,
         }),
         { node: fn, property: "body", code: "loom.function-return-type-mismatch" },

@@ -668,7 +668,7 @@ const sessionUser = (claims: UserClaims): string => encodeURIComponent([${sessio
 const LINK_ROUTE_PATHS: readonly RegExp[] = [${links.map(linkPattern).join(", ")}];
 
 function linkTenant(c: Context): string | undefined {
-  if (c.req.method !== "GET" || !LINK_ROUTE_PATHS.some((r) => r.test(c.req.path))) return undefined;
+  if ((c.req.method !== "GET" && c.req.method !== "HEAD") || !LINK_ROUTE_PATHS.some((r) => r.test(c.req.path))) return undefined;
   return c.req.query(${JSON.stringify(LINK_TENANT_PARAM)});
 }
 

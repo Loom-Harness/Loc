@@ -7,6 +7,9 @@
 // dispatcher alone: a listener left without one fails at its first registry
 // read, and no tenant gets its note.
 //
+// The tick is a shared event, so its listener may raise another one (`Swept`),
+// and that one's listener has no tenant either.
+//
 // The deployable platform is substituted per leg.
 system TimerEachTenant {
   user { id: string  tenantId: Org id  role: string }
@@ -23,12 +26,22 @@ system TimerEachTenant {
       }
 
       event NightFell { at: datetime }
+      event Swept { at: datetime }
       criterion Every of Org = this.name != ""
       workflow nightly {
         on(e: NightFell) {
           let every = Org.all(Every)
           for o in every {
             with currentTenant = o.id { send Work.AddNote { text: o.name } }
+          }
+          emit Swept { at: e.at }
+        }
+      }
+      workflow afterwards {
+        on(e: Swept) {
+          let every = Org.all(Every)
+          for o in every {
+            with currentTenant = o.id { send Work.AddNote { text: "Swept" } }
           }
         }
       }
@@ -63,10 +76,14 @@ system TimerEachTenant {
     expect(CoreApi.listOrgs().items.map(o => o.name).join("|")).toBe("Acme")
     expect(CoreApi.getOrgById(id: "a0000000-0000-4000-8000-000000000002")).toThrow(404)
     let before = CoreApi.listNotes().items.where(n => n.text == "Acme").count
+    let swept = CoreApi.listNotes().items.where(n => n.text == "Swept").count
     advance 25h
+    settle
     // One catch-up tick, so one note more, and only the tenant's own.
     expect(CoreApi.listNotes().items.where(n => n.text == "Acme").count).toBe(before + 1)
     expect(CoreApi.listNotes().items.where(n => n.text == "Globex").count).toBe(0)
+    // The event the listener raised reached its own listener, in each tenant.
+    expect(CoreApi.listNotes().items.where(n => n.text == "Swept").count).toBe(swept + 1)
     as { id: "bob", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
     let globex = CoreApi.listNotes().items.where(n => n.text == "Globex").first()
     expect(CoreApi.listNotes().items.where(n => n.text == "Globex").count).toBe(before + 1)

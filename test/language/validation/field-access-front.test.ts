@@ -31,7 +31,7 @@ describe("the access word in front of a field", () => {
     const r = await read(
       model(`note: string
 internal internal: string
-managed secret: int
+protected secret: int
 token: string
 immutable slug: string sensitive(pii) = "" check slug != ""`),
     );
@@ -39,7 +39,7 @@ immutable slug: string sensitive(pii) = "" check slug != ""`),
     expect(r.fields).toEqual([
       "note",
       "internal internal",
-      "managed secret",
+      "protected secret",
       "token",
       "immutable slug",
     ]);

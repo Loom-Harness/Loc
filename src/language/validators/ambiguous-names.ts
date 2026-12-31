@@ -9,6 +9,7 @@ import { projectNodes } from "../composed-roots.js";
 import {
   isAggregate,
   isBoundedContext,
+  isColumnStep,
   isEnumDecl,
   isExistsExpr,
   isIdType,
@@ -17,7 +18,7 @@ import {
   isValueObject,
   type Model,
 } from "../generated/ast.js";
-import { localDeclarations } from "../local-decl.js";
+import { localDeclarations, systemEnums } from "../local-decl.js";
 import { inFrontendDecl } from "../ui-value-object.js";
 import { modelContents } from "./model-contents.js";
 
@@ -102,5 +103,20 @@ export function checkExistsNames(model: Model, accept: ValidationAcceptor): void
     if (!name || name.includes(".") || localDeclarations(node, name).length > 0) continue;
     const declared = projectNodes(node).filter((n) => isAggregate(n) && n.name === name);
     refuseAmbiguous(name, declared.toArray(), { node, property: "aggregate" }, accept);
+  }
+}
+
+/** The owner of a migration's column step (`Kind.offer -> deal`, `Order.total := 0`) is
+ *  an aggregate or an enum of any context, read outside every one.  The bare name means
+ *  an enum of the system itself where there is one. */
+export function checkMigrationOwnerNames(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isColumnStep(node)) continue;
+    const name = node.owner?.$refText;
+    if (!name || name.includes(".") || systemEnums(node, name).length > 0) continue;
+    const declared = projectNodes(node).filter(
+      (n) => (isAggregate(n) || isEnumDecl(n)) && n.name === name,
+    );
+    refuseAmbiguous(name, declared.toArray(), { node, property: "owner" }, accept);
   }
 }

@@ -5,12 +5,18 @@
 // the caller works in (`link-tenant.ts`).  Whoever writes that answer then needs
 // the caller, as it does to redact a masked field.  Everywhere else an address
 // follows from the file's key.
+//
+// A file on a row of a tenant is in that tenant, whoever reads the row: a read with
+// `ignoring tenantOwned`, or in a `with currentTenant` block, answers rows of others
+// than the caller's.  Rows that are shared into other tenants are the exception
+// (`addressTenantField`): their reader opens the file from where the row is shared to.
 
 import { polymorphicReadFor } from "../enrich/read-scope.js";
 import type { AggregateIR, BoundedContextIR, EntityPartIR, TypeIR } from "../types/loom-ir.js";
 import { findValueObjectInScope } from "../util/reachable-types.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { aggregateWireMasked } from "./mask-points.js";
+import { rowTenantField } from "./tenant-tables.js";
 
 /** Whether an answer holding a value of type `t` names the caller's tenant. */
 export function linksFile(
@@ -66,6 +72,19 @@ export const fieldsLinkFile = (
 /** Whether a row of `ent`, an aggregate or a contained part, does. */
 export const rowLinksFile = (ent: AggregateIR | EntityPartIR, ctx: BoundedContextIR): boolean =>
   fieldsLinkFile(responseWireFor(ctx.payloads, ent), ctx);
+
+/** The field of `agg` naming the tenant the address of a row's file names, or undefined
+ *  where it names the one its reader works in: a row of no tenant, and a row that a
+ *  policy lets other tenants read, who are no members of the row's own. */
+export function addressTenantField(agg: AggregateIR, ctx: BoundedContextIR): string | undefined {
+  if (!ctx.linksNameTenant) return undefined;
+  const shared =
+    ctx.policyRowRules.some((r) => r.aggregate === agg.name) ||
+    [...ctx.policyReadLevels, ...ctx.policyWriteLevels].some(
+      (l) => l.aggregate === agg.name && l.level === "crossTenant",
+    );
+  return shared ? undefined : rowTenantField(agg)?.name;
+}
 
 /** Whether the answer of a row of `agg` depends on its caller: it redacts a field, or
  *  links a file. */

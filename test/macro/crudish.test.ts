@@ -108,7 +108,8 @@ describe("crud stdlib macro", () => {
 
   it.each([
     ["immutable", "string"],
-    ["managed", "datetime"],
+    ["protected", "datetime"],
+    ["stamped", "datetime"],
     ["internal", "bool"],
   ])("excludes user-declared fields marked %s from update params", async (modifier, ty) => {
     const { model, errors } = await parseString(
@@ -116,7 +117,8 @@ describe("crud stdlib macro", () => {
         subdomain M { context C {
           aggregate Order has crud {
             subject: string
-            ${modifier} ${modifier === "managed" ? `frozenAt` : modifier === "internal" ? `flag` : `slug`}: ${ty}
+            ${modifier} ${modifier === "protected" || modifier === "stamped" ? `frozenAt` : modifier === "internal" ? `flag` : `slug`}: ${ty}
+            ${modifier === "stamped" ? "stamp onCreate { frozenAt := now() }" : ""}
           }
         }}
       `),

@@ -24,7 +24,7 @@ import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
-import { routeRowsHookName } from "../_frontend/routes-module.js";
+import { routeHookName, routeRowsHookName } from "../_frontend/routes-module.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
 import { wholeListLocal } from "./js-target-helpers.js";
 import { nameFrom } from "./name-from.js";
@@ -370,4 +370,11 @@ export function renderRouteLink(
   const url = `\`\${${base}}${path}${search}\``;
   if (!op.tenantLink) return url;
   return `${nameOf("../lib/tenant", "tenantHref")}(${url})`;
+}
+
+/** The type of what the routed read `operation` answers, spelled off the hook
+ *  that reads it: a hand-written record has no exported type of its own. */
+export function answeredType(ctx: WalkContext, operation: string): string {
+  const hook = nameFrom(ctx, "../api/routes", routeHookName(operation));
+  return `NonNullable<ReturnType<typeof ${hook}>["data"]>`;
 }

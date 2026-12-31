@@ -488,7 +488,7 @@ function buildInsertEdit(
   // inserted member lands indented below them:
   //
   //     aggregate Order { subject: string
-  //       managed createdAt: datetime          ← inconsistent
+  //       protected createdAt: datetime          ← inconsistent
   //     }
   //
   // So when the block opens and closes on the SAME line, reflow it: the

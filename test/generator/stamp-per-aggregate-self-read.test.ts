@@ -30,13 +30,13 @@ const source = (platform: string, shape = ""): string => `system Desk {
       enum Priority { Low, Urgent }
       aggregate Note is optimisticallyConcurrent, has crud {
         body: string
-        managed author: string
+        stamped author: string
         stamp onCreate { author := currentUser.id }
       }
       aggregate Ticket has crud is timestamped, attributed, optimisticallyConcurrent {
         subject: string
         priority: Priority = Low
-        managed dueAt: datetime
+        stamped dueAt: datetime
         function slaHours(): int = match { priority == Urgent => 4, else => 72 }
         stamp onCreate { dueAt := now() + hours(slaHours()) }
       }

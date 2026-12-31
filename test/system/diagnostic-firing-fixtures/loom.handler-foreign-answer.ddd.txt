@@ -1,0 +1,20 @@
+system Q {
+  subdomain House {
+    context Rooms has handlers {
+      aggregate Badge is optimisticallyConcurrent has crud { label: string }
+      published query GetBadge { id: Badge id }
+      queryHandler GetBadge(q: GetBadge): Badge { return Badge.get(q.id) }
+    }
+    context Lockers has handlers {
+      aggregate Locker is optimisticallyConcurrent has crud { n: int }
+      query OneBadge { id: Rooms.Badge id }
+      queryHandler OneBadge(q: OneBadge): Rooms.Badge { let b = send Rooms.GetBadge { id: q.id }  return b }
+    }
+  }
+  api A has routes(of: House) { route GET "/lockers/badge/{id}" send Lockers.OneBadge }
+  storage pg { type: postgres }
+  resource s1 { for: Rooms, kind: state, use: pg }
+  resource s2 { for: Lockers, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Rooms, Lockers], resources: [s1, s2], serves: A, port: 3000 }
+}
+language Domain { term Badge { plural: Badges }  term Locker { plural: Lockers } }

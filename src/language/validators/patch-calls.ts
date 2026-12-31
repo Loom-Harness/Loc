@@ -3,6 +3,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { isNeverUpdated } from "../../util/field-access.js";
 import type {
   Aggregate,
   AssignOrCallStmt,
@@ -37,9 +38,6 @@ import {
 } from "../type-system.js";
 import { misfit } from "./branch-values.js";
 import { recordFieldTypes } from "./builder-call.js";
-
-/** The field access modifiers a request never writes on update. */
-const UNPATCHABLE = new Set(["immutable", "managed", "token", "internal"]);
 
 /** `patch(a, b)`: the body statement of `operation update`, naming every
  *  parameter once, each the same-named writable field.  A parameter left out
@@ -83,7 +81,7 @@ export function checkPatch(
     const field = aggregateChainProperty(agg, name);
     if (!field) {
       refuse(`'${agg.name}' has no field '${name}'`, arg);
-    } else if (field.access && UNPATCHABLE.has(field.access)) {
+    } else if (isNeverUpdated(field.access)) {
       refuse(`'${name}' is ${field.access}, which no update writes`, arg);
     }
     if (params.get(name)?.default) refuse(`parameter '${name}' has a default`, arg);
@@ -117,7 +115,7 @@ export function checkRowPatch(row: Ty, lv: LValue, env: Env, accept: ValidationA
       refuse(`field '${name}' of '${record.name}' names no field of '${agg.name}'`);
       continue;
     }
-    if (field.access && UNPATCHABLE.has(field.access)) {
+    if (isNeverUpdated(field.access)) {
       refuse(`'${name}' is ${field.access}, which no update writes`);
     }
     if (field.provenanced) refuse(`'${name}' is provenanced; write it through an operation`);
@@ -125,7 +123,7 @@ export function checkRowPatch(row: Ty, lv: LValue, env: Env, accept: ValidationA
     const value = type.kind === "optional" ? type.inner : type;
     if (expected.kind !== "unknown" && value.kind !== "unknown" && !isAssignable(value, expected)) {
       refuse(
-        `field '${name}' of '${record.name}' is ${typeToString(type)}, '${agg.name}.${name}' is ${typeToString(expected)}`,
+        `field '${name}' of '${record.name}' is ${typeToString(type, expected)}, '${agg.name}.${name}' is ${typeToString(expected, type)}`,
       );
     }
   }
@@ -187,7 +185,7 @@ export function checkPatchCall(
           !isAssignable(value, expected)
         ) {
           refuse(
-            `field '${name}' of '${record.name}' is ${typeToString(type)}, parameter '${name}' is ${typeToString(expected)}`,
+            `field '${name}' of '${record.name}' is ${typeToString(type, expected)}, parameter '${name}' is ${typeToString(expected, type)}`,
             only,
           );
         }

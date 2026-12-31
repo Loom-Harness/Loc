@@ -96,6 +96,10 @@ export interface DeclaredSystemIR {
  *  never "nobody chose one", and a {@link DeclaredSystemIR} is not assignable. */
 export interface SystemIR extends DeclaredSystemIR {
   tenancy: TenancyIR | undefined;
+  /** The contexts of this view that belong to no tenancy, where the system
+   *  declares several: no declaration there can be a tenant's.  Absent with at
+   *  most one tenancy, which every context belongs to. */
+  unjoined?: readonly string[];
 }
 
 /** Physical binding of a `channel` to a `storage` (channels.md).
