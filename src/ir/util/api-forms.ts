@@ -1,5 +1,5 @@
 // A form written on an api's operation (`CreateForm { SalesApi.createOrder }`,
-// `DestroyForm { SalesApi.destroyOrder }`) is the form of that operation's
+// `DestroyForm { SalesApi.destroyOrder(id: id) }`) is the form of that operation's
 // aggregate.  Lowering states the aggregate as the form's `of:`, so every form
 // consumer reads one shape; the operand stays as the form's positional argument,
 // which is how a validator tells the api spelling from a hand-written `of:`.
@@ -27,17 +27,25 @@ export function formTarget(
 export function formOperandOf(
   form: ExprIR,
 ): Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }> | undefined {
-  if (form.kind !== "call" || form.name !== "OperationForm") return undefined;
+  return form.kind === "call" && form.name === "OperationForm" ? apiOperandOf(form) : undefined;
+}
+
+function apiOperandOf(
+  form: Extract<ExprIR, { kind: "call" }>,
+): Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }> | undefined {
   const operand = form.args.find((_, i) => !form.argNames?.[i]);
   return operand?.kind === "call" && operand.callKind === "page-api-op" ? operand : undefined;
 }
 
-/** Mark every `OperationForm`'s api operand as named, not sent: the form sends
- *  it, with the values the call gives (`OperationForm { SalesApi.shipOrder(id:
- *  id) }`) and the ones it asks for. */
+/** Mark the api operand of every `OperationForm` and `DestroyForm` as named, not
+ *  sent: the form sends it, with the values the call gives (`OperationForm {
+ *  SalesApi.shipOrder(id: id) }`) and the ones it asks for. */
 function nameFormOperands(e: ExprIR): void {
-  const operand = formOperandOf(e);
-  if (operand) operand.pageApiOp.bare = true;
+  if (e.kind !== "call" || (e.name !== "OperationForm" && e.name !== "DestroyForm")) return;
+  const operand = apiOperandOf(e);
+  if (operand && (e.name === "OperationForm" || operand.pageApiOp.kind === "destroy")) {
+    operand.pageApiOp.bare = true;
+  }
 }
 
 /** Add `of: <Agg>` (or `runs: <Workflow>`) to every form in `body` whose operand

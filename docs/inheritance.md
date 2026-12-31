@@ -234,7 +234,7 @@ export const VehicleRowSchema = new EntitySchema<VehicleRow>({
   discriminatorMap: { "Car": CarRow, "Truck": TruckRow },
   properties: { /* id, kind, plate, tenant … */ },
   filters: {
-    "tenantOwned":  { name: "tenantOwned", cond: () => ({ tenant: requireCurrentUser().operatingTenant }), default: true },
+    "tenantOwned":  { name: "tenantOwned", cond: () => ({ tenant: userOf(this.#work.caller).operatingTenant }), default: true },
     "softDeletable": {
       name: "softDeletable", args: false, default: true,
       cond: (_args, _type, _em, _options, entity) => {

@@ -64,7 +64,7 @@ import {
   resourceClientModule,
   resourceModule,
 } from "./layout.js";
-import { openOnWork, openRepository } from "./open-repository.js";
+import { openOnWork } from "./open-repository.js";
 import { domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsEntry, tsTemplate } from "./ts-syntax.js";
@@ -99,12 +99,7 @@ export interface TsRenderContext {
    *  binding name to the text it renders as.  In TS a binding is an alias of
    *  the scrutinee, so this maps e.g. `o` → `outcome`. */
   matchBindings?: ReadonlyMap<string, string>;
-  /** The handle an in-app `exists` read constructs the quantified repository
-   *  over: `db` by default, the open transaction's handle (`tx`) inside a body
-   *  that already holds one — a read through the outer pool would wait on the
-   *  transaction's own connection. */
-  existsHandle?: string;
-  /** The `work` it reads on instead, in code that is handed one. */
+  /** The `work` an in-app `exists` reads on. */
   existsWork?: string;
   /** Read-repo handle expressions to PREPEND to a `domain-service` call's
    *  arguments (domain-services.md rev. 4 — the `reading` tier).  A
@@ -120,11 +115,7 @@ export interface TsRenderContext {
    *  read a repository. */
   queryMethod?: (retrieval: string) => string;
   /** Text a `current-user` ref renders as, overriding the default bare
-   *  `currentUser` parameter/local.  The persist-time audit-stamp helper (which
-   *  has no `currentUser` in scope) passes `requireCurrentUser()` so a declared
-   *  claim stamp (`createdByRole := currentUser.role`) materialises the real
-   *  attribute (`requireCurrentUser().role`) rather than collapsing to the
-   *  actor id. */
+   *  `currentUser` parameter/local, in code that holds the caller another way. */
   principalExpr?: string;
   /** Who recorded a row's snapshot, where the address of a file in it names their
    *  tenant.  Unset in a body that has no caller. */
@@ -445,16 +436,14 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // so unexpected uses still compile.
   list: (elements) => `[${elements.join(", ")}]`,
   // An in-app `exists` opens the quantified aggregate's repository in place: on the
-  // `work` of a gated function, or on the `db` + `events` a handler holds.
+  // `work` the body holds.
   existsRead: (e, args, ctx) => {
     const repository = importRef(
       tsNamed(repositoryModule(e.aggregate), `${e.aggregate}Repository`),
     );
-    const opened =
-      ctx.existsWork === undefined
-        ? openRepository(repository, ctx.existsHandle ?? "db", "events")
-        : openOnWork(repository, ctx.existsWork);
-    return `((await ${opened}.${e.read.find}(${args.join(", ")})) !== null)`;
+    if (ctx.existsWork === undefined)
+      throw new Error(`internal: an \`exists\` is read where no \`work\` is`);
+    return `((await ${openOnWork(repository, ctx.existsWork)}.${e.read.find}(${args.join(", ")})) !== null)`;
   },
 };
 

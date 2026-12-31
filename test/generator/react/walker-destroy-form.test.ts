@@ -35,7 +35,7 @@ const sys = (body: string, aggExtras = ""): string =>
 describe("DestroyForm — canonical destroy confirmation", () => {
   it("hoists useDelete<Agg>, confirms, deletes the route id, navigates to the list", async () => {
     const files = await generateSystemFiles(
-      withPlurals(sys(`DestroyForm { A.destroyOrder }`)).replace(
+      withPlurals(sys(`DestroyForm { A.destroyOrder(id: id) }`)).replace(
         "page OrderAdmin",
         'page OrderList { route: "/orders" body: Stack { } }  page OrderAdmin',
       ),
@@ -57,7 +57,9 @@ describe("DestroyForm — canonical destroy confirmation", () => {
   });
 
   it("disables the button while the delete runs", async () => {
-    const files = await generateSystemFiles(withPlurals(sys(`DestroyForm { A.destroyOrder }`)));
+    const files = await generateSystemFiles(
+      withPlurals(sys(`DestroyForm { A.destroyOrder(id: id) }`)),
+    );
     const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain("disabled={deleteOrder.isPending}");
   });
@@ -68,7 +70,9 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     // Otherwise the destroy button and its prompt would be the one English
     // island left in a fully translated app.
     const files = await generateSystemFiles(
-      withPlurals(sys(`Stack { Heading { "Danger zone" }, DestroyForm { A.destroyOrder } }`)),
+      withPlurals(
+        sys(`Stack { Heading { "Danger zone" }, DestroyForm { A.destroyOrder(id: id) } }`),
+      ),
     );
     const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('t("chrome.deleteConfirm.Order", "Delete this order?")');

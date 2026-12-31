@@ -282,7 +282,7 @@ const ADMIN_PAGE = `page ProductAdmin(id: Product id) {
           title: "SlotModalTriggerTitle",
           OperationForm { ShopApi.retireProduct(id: id) }
         },
-        DestroyForm { ShopApi.destroyProduct }
+        DestroyForm { ShopApi.destroyProduct(id: id) }
       }
     }`;
 

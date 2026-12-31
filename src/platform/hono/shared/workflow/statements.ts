@@ -14,11 +14,7 @@ import {
 } from "../../../../generator/_workflow/stmt-target.js";
 import { historyReaderRef } from "../../../../generator/typescript/emit/history-query.js";
 import { RECORD_OVERRIDE } from "../../../../generator/typescript/emit/history-store.js";
-import {
-  authModule,
-  historyStoreModule,
-  NODE_MODULES,
-} from "../../../../generator/typescript/layout.js";
+import { historyStoreModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { readHeld } from "../../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
@@ -353,12 +349,11 @@ export function honoWorkflowStmtTarget(
       if (!crossOrg.has(st)) return raise(`{ ${fieldList} }`);
       // Raised inside a `with` block: the event is raised in the block's tenant,
       // on behalf of the tenant the block was entered from, so the two must be
-      // partners (403 otherwise), and it keeps the block's origin for the
-      // delivery and dispatch that run after the block has closed.
-      const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
+      // partners (403 otherwise), and it keeps the block's origin: the body stores
+      // it after the block has closed.
       return [
-        `${indent}if (!(await ${mw("crossOrgAllowed")}(${WORK}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
-        ...raise(`${mw("raiseInFrame")}<${TT.Events}.DomainEvent>({ ${fieldList} })`),
+        `${indent}if (!(await ${T.mayRaise}(${WORK}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
+        ...raise(`${T.raisedIn}<${TT.Events}.DomainEvent>(${WORK}, { ${fieldList} })`),
       ];
     },
     factoryLet: (st, indent) => {

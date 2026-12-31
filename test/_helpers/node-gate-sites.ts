@@ -126,7 +126,7 @@ export function guardsOf(body: Body, calls: NodeCalls): Guard[] {
 const UNLESS_REACTION = 'work.caller.kind !== "reaction"';
 
 /** What a closure run as someone else calls whom it runs for
- *  (`runAsPrincipal(…, async (currentUser) => …)`, which a workflow's body calls). */
+ *  (`asPrincipal(…, async (work) => …)`, which a workflow's body calls). */
 const ACTS_AS = /^(?:currentUser|caller)$/;
 /** The two blocks that hand their body the `work` of another caller.  A transaction
  *  hands one on for the same caller. */

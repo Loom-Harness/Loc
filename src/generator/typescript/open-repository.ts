@@ -13,14 +13,6 @@ const repositorySymbol = (aggregate: string): ImportSymbol =>
 /** A reference to it. */
 export const repositoryRef = (aggregate: string): string => ref(repositorySymbol(aggregate));
 
-/** Open `repository` (its class, as the file spells it) in code that is handed no `work`
- *  yet: over the bridge, for whoever the ambient frame names, on `handle` and raising
- *  through `dispatcher`.  All three are expressions in the emitted code.  The module it
- *  lands in stands on `ON_THE_BRIDGE` (`store-imports.ts`). */
-export function openRepository(repository: string, handle: string, dispatcher: string): string {
-  return openOnWork(repository, `${T.ambientWork}(${handle}, ${dispatcher})`);
-}
-
 /** Open `repository` on `work`, an expression: the same caller, in the same
  *  transaction. */
 export function openOnWork(repository: string, work = "work"): string {

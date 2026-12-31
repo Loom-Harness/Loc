@@ -630,7 +630,7 @@ describe("pack-chrome i18n — select placeholder", () => {
         "react",
         "shadcn",
         `Heading { "Welcome" } }
-      page Remove(id: Order id) { route: "/orders/:id" body: DestroyForm { SalesApi.destroyOrder }`,
+      page Remove(id: Order id) { route: "/orders/:id" body: DestroyForm { SalesApi.destroyOrder(id: id) }`,
       ),
     );
     const catalog = catalogOf(files);
