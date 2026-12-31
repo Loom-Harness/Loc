@@ -265,6 +265,10 @@ system SalesSystem {
     let read = SalesApi.getOrderById(id: ord.id)
     expect(read.status).toBe(Confirmed)
     expect(read.lines.length).toBe(1)
+    expect(SalesApi.canShipOrder(id: ord.id).allowed).toBe(true)
+    SalesApi.shipOrder(id: ord.id)
+    expect(SalesApi.canCancelOrder(id: ord.id).allowed).toBe(false)
+    expect(SalesApi.getOrderById(id: ord.id).status).toBe(Shipped)
   }
 
   test e2e "place and confirm an order through the UI" against webApp verifies TC-003 {

@@ -370,7 +370,9 @@ system StorefrontSystem {
     expect(readOrd.status).toBe(Confirmed)
     expect(readOrd.lines.length).toBe(1)
     expect(readOrd.lines.first().unitPrice.amount).toBe("7.5000")
+    expect(StorefrontApi.canShipOrder(id: ord.id).allowed).toBe(true)
     StorefrontApi.shipOrder(id: ord.id)
+    expect(StorefrontApi.canCancelOrder(id: ord.id).allowed).toBe(false)
     let shipped = StorefrontApi.getOrderById(id: ord.id)
     expect(shipped.status).toBe(Shipped)
     expect(shipped.lines.length).toBe(1)
@@ -426,6 +428,17 @@ system StorefrontSystem {
       qty: 3)
     let charged = StorefrontApi.getWalletById(id: wallet.id)
     expect(charged.balance.amount).toBe("35.0000")
+
+    // Only an empty wallet can be closed.
+    expect(StorefrontApi.closeWallet(id: wallet.id)).toThrow()
+    StorefrontApi.debitWallet(id: wallet.id, amount: { amount: money("35.0"), currency: USD })
+    StorefrontApi.closeWallet(id: wallet.id)
+    expect(StorefrontApi.getWalletById(id: wallet.id).status).toBe(Closed)
+    expect(StorefrontApi.canCloseWallet(id: wallet.id).allowed).toBe(false)
+
+    let draft = StorefrontApi.createOrder(customerId: cust.id, placedAt: "2024-01-01T00:00:00Z")
+    StorefrontApi.cancelOrder(id: draft.id)
+    expect(StorefrontApi.getOrderById(id: draft.id).status).toBe(Cancelled)
   }
 }
 
