@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { loadMigratableSource } from "../../src/api/evolve.js";
 import { createFastHost } from "../../src/cli/fast/host.js";
-import { generateSystemsFromLoom } from "../../src/system/index.js";
+import { emissionFromLoom } from "../_helpers/generate.js";
 import { LEFT_BY_PURGE } from "../behavioral/left-by-purge.mjs";
 
 const A1 = "a0000000-0000-4000-8000-000000000001";
@@ -94,7 +94,7 @@ it("a purge leaves no row that names the tenant but history, shared data and the
     text.replace("\n}\n\nlanguage Domain {", `${E2E}\n}\n\nlanguage Domain {`),
   );
   if ("error" in loaded) throw new Error(JSON.stringify(loaded.error));
-  const emission = generateSystemsFromLoom(loaded.loom);
+  const emission = await emissionFromLoom(loaded.loom);
   const files = new Map(emission.files);
   const suite = [...files.keys()].find((f) => f.endsWith(".e2e.test.ts"))!;
   const emitted = files.get(suite)!;
