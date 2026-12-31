@@ -26,7 +26,6 @@ import { landingPage } from "../../ir/util/landing-page.js";
 import { forEachUiExpr } from "../../ir/util/model-exprs.js";
 import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
 import { namedTypes } from "../../ir/util/named-types.js";
-import { classifyPage } from "../../ir/util/page-kind.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
