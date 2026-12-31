@@ -796,8 +796,8 @@ Accept a filter only where a guess is hopeless: the hash of a long random token,
 
 ### `unchecked` — a reference stored as given
 
-`X id unchecked` (also `X id? unchecked`, `X id[] unchecked`) on an aggregate or
-entity-part field opts the reference out of the guarantees a checked `X id`
+`X id unchecked` (also `X id? unchecked`, `X id[] unchecked`) on a field of an
+aggregate, an entity part or a value object opts the reference out of the guarantees a checked `X id`
 carries: the save runs no existence probe and the database holds no foreign
 key, so the row it names may be missing or deleted afterwards. The wire type is
 unchanged.
@@ -807,6 +807,16 @@ aggregate Order is optimisticallyConcurrent, has crud {
   product: Catalog.Product id            // checked: 422 if missing, blocks the delete (409)
   legacy:  Catalog.Product id unchecked  // stored as given: no probe, no FK
 }
+```
+
+On a value object's field it holds wherever the value object is stored:
+
+```ddd
+valueObject Origin { order: Legacy.Order id unchecked  line: int }
+```
+
+```sql
+"origin_order_id" UUID NOT NULL,   -- on each table that stores an Origin: no FOREIGN KEY
 ```
 
 The word belongs to the field, not to its type: a declared

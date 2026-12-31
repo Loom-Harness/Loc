@@ -61,7 +61,12 @@ import {
 import { raisableEvents } from "../../../ir/plan/raisable-events.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
-import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
+import {
+  foreignReferences,
+  stateReferences,
+  storedReference,
+  workflowHolders,
+} from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
@@ -1925,7 +1930,8 @@ export function generateTypeScriptForContexts(
     return stateReferences(holder, ctx, sysContexts, deployment).flatMap((ref) => {
       const producer = contexts.find((c) => c.name === ref.context);
       const target = producer?.aggregates.find((a) => a.name === ref.target);
-      return producer && target ? [{ ref, target, producer }] : [];
+      const stored = () => storedReference(ref, holder, ctx).prop;
+      return producer && target ? [{ ref, target, producer, stored }] : [];
     });
   };
   const workflowStore = buildWorkflowStoreFile(merged, {

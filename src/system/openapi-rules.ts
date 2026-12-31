@@ -31,6 +31,7 @@
 
 import { type EntryRules, entryRules, refusal } from "../ir/plan/entry-rules.js";
 import { type Entry, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
+import { referencePath } from "../ir/plan/ref-scope.js";
 import type { BoundedContextIR, DeployableIR, SystemIR } from "../ir/types/loom-ir.js";
 
 type Json = Record<string, unknown>;
@@ -81,7 +82,7 @@ function renderRules(entry: Entry, rules: EntryRules, tenancy: boolean): Json {
   const references = rules.saves.flatMap((s) =>
     s.references.map((r) => ({
       aggregate: s.aggregate,
-      field: r.part ? `${r.part}.${r.field}` : r.field,
+      field: r.part ? `${r.part}.${referencePath(r)}` : referencePath(r),
       target: r.target,
       scope: r.scope,
     })),

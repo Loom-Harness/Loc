@@ -103,7 +103,7 @@ export function renderErrorAnswers(scope: ErrorLadderScope): string {
   const named = "...named, ";
   // A route may start a workflow, whose state's save refuses a reference too.
   const hasDangling =
-    writesCanTripDanglingReference(aggregates) || startsCanRefuseReference(contexts);
+    writesCanTripDanglingReference(contexts) || startsCanRefuseReference(contexts);
   const hasUniqueKeys = aggregatesHaveUniqueKeys(aggregates);
   const canConflict = aggregates.some((a) => aggregateCanConflict(a));
   const floorAnswer = contexts.some(nodeHasDomainFloorAnswer);

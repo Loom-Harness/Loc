@@ -12,7 +12,7 @@
 // reference to a row that does not exist.
 
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
-import { admittedReferences } from "../../../ir/plan/ref-scope.js";
+import { admittedFieldReferences } from "../../../ir/plan/ref-scope.js";
 import type { AggregateIR, BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { outboundReferenceFields } from "../../../ir/util/aggregate-flags.js";
 import { snake, upperFirst } from "../../../util/naming.js";
@@ -23,7 +23,7 @@ export function hasAdmittedReferences(
   agg: AggregateIR,
   ctx: BoundedContextIR | undefined,
 ): boolean {
-  return ctx !== undefined && admittedReferences(agg, ctx.aggregates).length > 0;
+  return ctx !== undefined && admittedFieldReferences(agg, ctx.aggregates).length > 0;
 }
 
 /** The pipe step that runs the probes on a changeset; empty when the
@@ -55,7 +55,7 @@ export function refAdmissionHelpers(
   ctx: BoundedContextIR | undefined,
 ): string {
   if (!ctx) return "";
-  const refs = admittedReferences(agg, ctx.aggregates);
+  const refs = admittedFieldReferences(agg, ctx.aggregates);
   if (refs.length === 0) return "";
   const table = aggregateTableName(agg, ctx.aggregates);
   const calls = refs.map((r) => {

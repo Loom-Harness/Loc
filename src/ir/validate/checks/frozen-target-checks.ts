@@ -77,7 +77,13 @@ import {
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
-import { baseReferences, scopedReferences } from "../../plan/ref-scope.js";
+import {
+  admittedReferences,
+  baseReferences,
+  inValueObject,
+  referencePath,
+  scopedReferences,
+} from "../../plan/ref-scope.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -1497,21 +1503,36 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       ctx.aggregates
         .filter((a) => !a.isAbstract)
         .flatMap((a) =>
-          baseReferences(a, ctx.aggregates).map((r) => ({
-            what: `'${ctx.name}.${a.name}.${r.field}' (\`${r.target} id\`)`,
+          baseReferences(a, ctx).map((r) => ({
+            what: `'${ctx.name}.${a.name}.${referencePath(r)}' (\`${r.target} id\`)`,
             source: `${ctx.name}/${a.name}`,
             origin: a.origin,
           })),
+        ),
+  },
+  "ref:valueObject@aggregate": {
+    label: "a checked reference inside a value object",
+    backend: (ctx) =>
+      ctx.aggregates
+        .filter((a) => !a.isAbstract)
+        .flatMap((a) =>
+          admittedReferences(a, ctx)
+            .filter(inValueObject)
+            .map((r) => ({
+              what: `'${ctx.name}.${a.name}.${referencePath(r)}' (\`${r.target} id\`)`,
+              source: `${ctx.name}/${a.name}`,
+              origin: a.origin,
+            })),
         ),
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",
     backend: (ctx) =>
       ctx.aggregates.flatMap((a) =>
-        scopedReferences(a, ctx.aggregates)
+        scopedReferences(a, ctx)
           .filter((r) => r.unchecked)
           .map((r) => ({
-            what: `'${ctx.name}.${a.name}.${r.field}'`,
+            what: `'${ctx.name}.${a.name}.${referencePath(r)}'`,
             source: `${ctx.name}/${a.name}`,
             origin: a.origin,
           })),

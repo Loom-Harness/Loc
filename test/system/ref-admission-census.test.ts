@@ -61,6 +61,7 @@ const FIXTURES = [
   "tenant-with",
   "ref-in-process-held",
   "ref-in-process-target",
+  "value-object-reference",
 ] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";
@@ -110,7 +111,7 @@ async function admittingAggregates(fixture: string): Promise<string[]> {
     ctx.aggregates
       .filter((a) => !a.isAbstract && !aggregateIsEventSourced(a))
       .filter((a) => (a.savingShape ?? "relational") === "relational")
-      .filter((a) => admittedReferences(a, ctx.aggregates).length > 0)
+      .filter((a) => admittedReferences(a, ctx).length > 0)
       .map((a) => a.name),
   );
 }

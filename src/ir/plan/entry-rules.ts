@@ -502,7 +502,7 @@ function aggregateSave(
       ...(writes.includes("update") ? savePreconditionsOf(agg, "update") : []),
       ...(writes.includes("delete") ? savePreconditionsOf(agg, "delete") : []),
     ],
-    references: stores ? scopedReferences(agg, ctx.aggregates) : [],
+    references: stores ? scopedReferences(agg, ctx) : [],
   };
 }
 

@@ -31,7 +31,8 @@ system ForeignValueHomeIds {
         item: Catalog.Item id
         grade: Catalog.Grade
         sku: Catalog.Sku
-        buyer: Crm.Customer id
+        // Nothing hosts `Crm`, so no save could check it.
+        buyer: Crm.Customer id unchecked
         units: int
       }
     }

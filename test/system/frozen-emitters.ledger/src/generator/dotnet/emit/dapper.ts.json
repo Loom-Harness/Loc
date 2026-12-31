@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. Also #6133: the shared migration now creates leaf columns for a single value object on an embedded root, so Dapper maps it through its existing leaf-column path instead of one JSON column.",
-  "reviewUntil": "2027-01-23",
-  "hash": "40be664f81c5faabf47bcc99957ec08a404fb347f93c392ad401644e4778d8ee"
+  "kind": "byte-identical",
+  "why": "Reads admittedFieldReferences, the references that are fields of the row or part: one inside a value object is refused for a frozen target.",
+  "reviewUntil": "2027-01-30",
+  "hash": "ad1fdfaf7d2c58f83903ab72835ab9c432ebc99b957208f192db1d2c0459a176"
 }

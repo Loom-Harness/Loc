@@ -14,7 +14,7 @@
 // arm both adapters read (EF's `DbUpdateException` wrapper is only the
 // database-raised form).
 
-import { admittedReferences, type ScopedReference } from "../../../ir/plan/ref-scope.js";
+import { admittedFieldReferences, type FieldReference } from "../../../ir/plan/ref-scope.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { type AggPool, isTphConcrete, rootBaseOf } from "../../../ir/util/inheritance.js";
 import { wireFixedDetail } from "../../../ir/util/wire-policy.js";
@@ -32,7 +32,7 @@ const REFUSAL = `throw new Npgsql.PostgresException(${JSON.stringify(wireFixedDe
  *  aggregate admits no reference. */
 export function efRefAdmissionLines(agg: AggregateIR, pool: AggPool): string[] {
   const out: string[] = [];
-  admittedReferences(agg, pool).forEach((r, i) => {
+  admittedFieldReferences(agg, pool).forEach((r, i) => {
     out.push(...collectLines(r, i));
     const target = pool.find((a) => a.name === r.target)!;
     const keyId = `${isTphConcrete(target, pool) ? rootBaseOf(target, pool).name : target.name}Id`;
@@ -64,10 +64,10 @@ export interface DapperProbe {
 export function dapperRefAdmissionLines(
   agg: AggregateIR,
   pool: AggPool,
-  probeOf: (ref: ScopedReference, target: AggregateIR) => DapperProbe,
+  probeOf: (ref: FieldReference, target: AggregateIR) => DapperProbe,
 ): string[] {
   const out: string[] = [];
-  admittedReferences(agg, pool).forEach((r, i) => {
+  admittedFieldReferences(agg, pool).forEach((r, i) => {
     out.push(...collectLines(r, i));
     const p = probeOf(r, pool.find((a) => a.name === r.target)!);
     out.push(
@@ -83,7 +83,7 @@ export function dapperRefAdmissionLines(
 
 /** `var __admitN = new HashSet<Guid>();` plus the adds for every value the row
  *  holds in the reference field (absent ones skipped, duplicates collapsed). */
-function collectLines(r: ScopedReference, i: number): string[] {
+function collectLines(r: FieldReference, i: number): string[] {
   const set = `__admitted_${i}`;
   const out = [`        var ${set} = new HashSet<Guid>();`, "        {"];
   let indent = "            ";

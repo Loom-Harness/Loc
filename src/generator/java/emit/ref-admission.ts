@@ -16,7 +16,7 @@
 // pending row it guards.  A write with no ambient principal (a seed, a system
 // write) is unprobed, as it is unstamped.
 
-import { admittedReferences, type ScopedReference } from "../../../ir/plan/ref-scope.js";
+import { admittedFieldReferences, type FieldReference } from "../../../ir/plan/ref-scope.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { wireFixedDetail } from "../../../ir/util/wire-policy.js";
 import { javaProjectRef } from "../../_imports/java.js";
@@ -35,13 +35,13 @@ export interface RefAdmissionCtx {
 
 /** True when `agg`'s save probes at least one reference. */
 export function hasAdmittedReferences(agg: AggregateIR, ctx: RefAdmissionCtx): boolean {
-  return admittedReferences(agg, ctx.pool ?? [agg]).length > 0;
+  return admittedFieldReferences(agg, ctx.pool ?? [agg]).length > 0;
 }
 
 /** The private `_admitReferences(aggregate)` method of the repository impl, at
  *  4-space indent.  Empty when the aggregate admits no reference. */
 export function refAdmissionMethod(agg: AggregateIR, ctx: RefAdmissionCtx): string[] {
-  const refs = admittedReferences(agg, ctx.pool ?? [agg]);
+  const refs = admittedFieldReferences(agg, ctx.pool ?? [agg]);
   if (refs.length === 0) return [];
   const out: string[] = [
     `    /** Refuses a reference outside the target's read scope exactly as one to a row`,
@@ -77,7 +77,7 @@ export function refAdmissionMethod(agg: AggregateIR, ctx: RefAdmissionCtx): stri
 
 /** The reference values the row holds, as a distinct set of typed ids with
  *  absent ones dropped. */
-function valuesExpr(r: ScopedReference): string {
+function valuesExpr(r: FieldReference): string {
   let expr = `java.util.stream.Stream.of(aggregate)`;
   for (const step of r.via) {
     const m = jid(step.contain);

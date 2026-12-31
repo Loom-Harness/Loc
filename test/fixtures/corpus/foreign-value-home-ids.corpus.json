@@ -2,7 +2,11 @@
   "title": "a value object of an UNHOSTED context naming the hosted context's ids, enum and value objects — the deployable declares them where the value object can read them",
   "doc": "language",
   "backends": [
-    "node",
+    "node"
+  ],
+  "note": "Node only: the frozen backends refuse an `unchecked` reference (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
     "java",
     "python",
     "vanilla"
@@ -16,22 +20,6 @@
       "route:DELETE /api/shelfs/{id}": "destroy",
       "route:GET /api/items": "autoFindAll",
       "route:GET /api/shelfs": "autoFindAll"
-    }
-  },
-  "behavioural": {
-    "xfail": {
-      "dotnet": {
-        "issue": "#7804",
-        "expect": "error",
-        "match": "CS0246.*'(ItemId|Grade|Sku)'",
-        "reason": "The .NET kernel project declares the foreign value object but not the hosted context's types it names, so the project does not build."
-      },
-      "dapper": {
-        "issue": "#7804",
-        "expect": "error",
-        "match": "CS0246.*'(ItemId|Grade|Sku)'",
-        "reason": "The .NET kernel project declares the foreign value object but not the hosted context's types it names, so the project does not build."
-      }
     }
   }
 }

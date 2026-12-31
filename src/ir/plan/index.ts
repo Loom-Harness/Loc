@@ -278,7 +278,7 @@ export {
   refScopeOf,
   type ScopedReference,
   scopedReferences,
-  subtypeReferences,
+  unkeyedReferences,
 } from "./ref-scope.js";
 export {
   bodyReachesDelete,

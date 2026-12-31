@@ -252,15 +252,15 @@ export function checkAmbiguousPartRefs(model: Model, accept: ValidationAcceptor)
   }
 }
 
-// `unchecked` belongs on a reference field of an aggregate or an entity part:
-// the one place a save probes and a table constrains.  Anywhere else it would
+// `unchecked` belongs on a reference field of an aggregate, an entity part or a
+// value object they store: the places a save probes and a table constrains.  Anywhere else it would
 // silently do nothing.
 export function checkUncheckedPlacement(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isProperty(node) || !node.unchecked) continue;
     const owner = node.$container;
-    const why = !(isAggregate(owner) || isEntityPart(owner))
-      ? "is outside an aggregate or an entity part"
+    const why = !(isAggregate(owner) || isEntityPart(owner) || isValueObject(owner))
+      ? "is outside an aggregate, an entity part and a value object"
       : !isIdType(node.type.base) || node.type.alternatives.length > 0
         ? "is not on an `X id` field"
         : undefined;

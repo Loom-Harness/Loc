@@ -4,15 +4,22 @@
 // `foreignReferences`).  Both raise the foreign-key-violation SQLSTATE, which
 // the router answers as the domain floor.
 
-import { scopedReferences } from "../../../ir/plan/ref-scope.js";
-import type { AggregateIR } from "../../../ir/types/loom-ir.js";
+import {
+  inValueObject,
+  type ReferenceScope,
+  scopedReferences,
+} from "../../../ir/plan/ref-scope.js";
 import { aggregateCanTripDanglingReference } from "../../../ir/util/aggregate-flags.js";
 
-export function writesCanTripDanglingReference(
-  aggregates: readonly AggregateIR[],
-  saved: readonly AggregateIR[] = aggregates,
-): boolean {
-  const named = new Set(aggregates.map((a) => a.name));
-  for (const a of saved) for (const r of scopedReferences(a, aggregates)) named.add(r.target);
-  return saved.some((a) => aggregateCanTripDanglingReference(a, named));
+/** Whether a save of an aggregate of `contexts` can. */
+export function writesCanTripDanglingReference(contexts: readonly ReferenceScope[]): boolean {
+  const saved = contexts.flatMap((ctx) =>
+    ctx.aggregates.map((agg) => ({ agg, refs: scopedReferences(agg, ctx) })),
+  );
+  const named = new Set(saved.flatMap(({ agg, refs }) => [agg.name, ...refs.map((r) => r.target)]));
+  return saved.some(
+    ({ agg, refs }) =>
+      aggregateCanTripDanglingReference(agg, named) ||
+      refs.some((r) => inValueObject(r) && !r.unchecked),
+  );
 }
