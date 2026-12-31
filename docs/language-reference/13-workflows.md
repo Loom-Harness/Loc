@@ -25,6 +25,52 @@ A workflow with no id-shaped state field keeps no instance row, so a command `cr
 
 Under a tenancy an instance is keyed by (tenant, correlation key), so the same key in two tenants is two instances. An instance carries the operating tenant of the request that started it, or the tenant of the starting event; an event with no tenant starts an instance with none.
 
+### A state field must have a first value
+
+A new instance has no input to take its state from, so the model says each field's first value, as it does for [a server-owned field](03-domain-modeling.md#a-server-owned-field-must-have-a-value) of an aggregate:
+
+| Write | A new instance holds |
+|---|---|
+| a default: `attempts: int = 0` | the default |
+| the body of the `create`: `phase := Packing` | the assigned value |
+| an optional type: `closedAt: datetime?` | `null` |
+
+A list starts empty, and the correlation field takes the key. Every `create` that starts the workflow must assign the field on every path; a branch that ends in `notFound` or `fail` starts nothing. A field without a first value, or one read before it has one (`count := count + 1`), is `loom.workflow-field-no-start`.
+
+```ddd
+workflow Fulfillment {
+  order: Order id
+  attempts: int = 3
+  size: int
+  create(e: OrderPlaced) by e.order { if e.big { size := 10 } else { size := 1 } }
+}
+```
+
+```ts
+// <context>/fulfillment.workflow.ts — node; `size` holds 0 only until the body assigns it
+const state: FulfillmentState = { order: __key, attempts: 3, size: 0 };
+```
+
+A `persistedAs: eventLog` workflow stores the events that its `create` emits, not the event that started it. So there the `apply` of an emitted event gives the value:
+
+```ddd
+workflow Fulfillment persistedAs: eventLog {
+  order: Order id
+  attempts: int = 3
+  size: int
+  create(e: OrderPlaced) by e.order { emit Sized { order: e.order, size: 10 } }
+  apply(s: Sized) { size := s.size }          // OrderPlaced itself is never folded
+}
+```
+
+```ts
+// host/workflows.store.ts — node
+const state: FulfillmentState = { order: key as Ids.OrderId, attempts: 3, size: 0 };
+for (const ev of events) applyFulfillment(state, ev);
+```
+
+A default that reads the caller is no first value, and in an event log neither is one that reads the clock. A frozen backend starts a field at its type's zero whatever the default says, so it refuses any other default that a `create` leaves standing (`loom.target-frozen-unsupported`).
+
 ### `requires` on the header — the instance-read gate
 
 The instance list and the by-id read are handlers that `has handlers` writes and `routes(of:)` serves at `GET /workflows/<workflow>/instances` and `…/instances/{id}`; an api that lists no route for them serves neither.
@@ -34,7 +80,7 @@ The instance list and the by-id read are handlers that `has handlers` writes and
 ```ddd
 workflow fulfillment requires currentUser.role == supervisor {
   orderId: Order id
-  attempts: int
+  attempts: int = 0
   …
 }
 ```
@@ -1237,7 +1283,7 @@ Mark a workflow `persistedAs: eventLog` and its truth becomes its own event stre
 ```ddd
 workflow settlement persistedAs: eventLog {
   orderId: Order id
-  paid: int
+  paid: int = 0
 
   create(placed: OrderPlaced) by placed.order {
     emit PaymentReceived { order: placed.order, amount: 0 }

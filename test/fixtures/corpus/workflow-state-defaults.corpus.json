@@ -1,0 +1,13 @@
+{
+  "title": "a new workflow instance starts at the declared defaults of its state, stored as a row or as a stream, and a declared token at its own",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

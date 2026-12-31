@@ -43,7 +43,7 @@ system NamedStarts {
       event Counted { item: Item id, n: int }
       workflow Tally persistedAs: eventLog {
         item: Item id
-        total: int
+        total: int = 0
         create(item: Item id) { emit Counted { item: item, n: 1 } }
         create recount(item: Item id, n: int) { emit Counted { item: item, n: n } }
         apply(c: Counted) { total := total + c.n }

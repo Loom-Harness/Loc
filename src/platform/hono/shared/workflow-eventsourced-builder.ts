@@ -20,6 +20,7 @@ import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import {
   eventSourcedWorkflows,
   foldedEventNames,
+  startDefault,
   stateZero,
   workflowStreamType,
 } from "../../../ir/plan/index.js";
@@ -64,8 +65,8 @@ export function stateTypeName(wf: WorkflowIR): string {
   return `${DOMAIN_NAMES.ts.type(wf.name)}State`;
 }
 
-/** A typed initial value for a required saga-state field at fold-from-zero —
- *  overwritten by the first applier that sets it, but needed so the state
+/** A typed placeholder for a required state field without a default — overwritten
+ *  by the applier of an event the `create` emits, but needed so the state
  *  literal satisfies its type.  Mirrors the state-based saga's
  *  `defaultLiteralFor`, but typed (enum → first value, money → `new
  *  Decimal(0)`, datetime → `new Date()`). */
@@ -237,15 +238,17 @@ export function emitWorkflowFoldHelpers(
   out.push(`  }`);
   out.push(`}`);
 
-  // fold<T> — fold-from-zero: seed the correlation key + typed defaults, then
-  // replay the stream.
-  const seeds = (wf.stateFields ?? [])
-    .filter((f) => !(f.optional || f.type.kind === "optional"))
-    .map((f) =>
-      f.name === corr
-        ? `${f.name}: key as ${renderModuleType(f.type)}`
-        : `${f.name}: ${initialValueFor(f.type, ctx)}`,
-    );
+  // fold<T> — seed the correlation key and the declared defaults, then replay the
+  // stream.  A required field without a default holds a placeholder until the
+  // events of the `create` assign it (`loom.workflow-field-no-start`).
+  const seeds = (wf.stateFields ?? []).flatMap((f) => {
+    if (f.name === corr) return [`${f.name}: key as ${renderModuleType(f.type)}`];
+    const declared = startDefault(f, "stream");
+    if (declared) return [`${f.name}: ${renderModuleExpr(declared)}`];
+    return f.optional || f.type.kind === "optional"
+      ? []
+      : [`${f.name}: ${initialValueFor(f.type, ctx)}`];
+  });
   out.push(`function fold${T}(key: string, events: ${TT.Events}.DomainEvent[]): ${T}State {`);
   out.push(`  const state: ${T}State = { ${seeds.join(", ")} };`);
   out.push(`  for (const ev of events) apply${T}(state, ev);`);

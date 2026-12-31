@@ -169,6 +169,8 @@ export function validateEventLogStarts(ctx: BoundedContextIR, diags: LoomDiagnos
  *  The correlation field takes the key the instance is started under. */
 export function validateWorkflowStarts(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const wf of ctx.workflows) {
+    // Without one the workflow keeps no instance (`loom.workflow-uncorrelated-state-write`).
+    if (!wf.correlationField) continue;
     const fields = wf.stateFields.filter((f) => f.name !== wf.correlationField);
     const effects = workflowCreateEffects(
       wf,
@@ -192,11 +194,16 @@ export function validateWorkflowStarts(ctx: BoundedContextIR, diags: LoomDiagnos
           message:
             gap === "read-early"
               ? diagMessage("loom.workflow-field-no-start#read-early", at)
-              : diagMessage("loom.workflow-field-no-start", {
-                  ...at,
-                  eventSourced: wf.eventSourced,
-                  perLoad: field.default !== undefined,
-                }),
+              : wf.eventSourced
+                ? diagMessage("loom.workflow-field-no-start#stream", {
+                    ...at,
+                    events: [...effect.raised].join(", "),
+                    perLoad: field.default !== undefined,
+                  })
+                : diagMessage("loom.workflow-field-no-start", {
+                    ...at,
+                    perLoad: field.default !== undefined,
+                  }),
           source: `${ctx.name}/${wf.name}`,
           origin: field.origin ?? wf.origin,
         });

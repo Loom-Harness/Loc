@@ -1,0 +1,101 @@
+// The first value of a workflow's state, stored as a row and as a stream, and of a token
+// the author declares: a default, what the starting `create` sets on every path, or null.
+//
+// Every default differs from the zero of its type, so an ignored one shows in the read.
+system Tracking {
+  subdomain Core {
+    context Desk has handlers {
+      enum Phase { Open, Busy, Closed }
+      event Started { item: Item id, size: int }
+      event Moved { item: Item id }
+
+      aggregate Item is optimisticallyConcurrent has crud {
+        code: string
+        token edition: int = 7
+      }
+
+      workflow Row {
+        item: Item id
+        left: int = 5
+        cap: decimal = 2.5
+        fee: money = money("1.25")
+        phase: Phase = Busy
+        live: bool = true
+        label: string? = "new"
+        seen: int
+        tags: string[]
+        closedBy: string?
+        create(item: Item id, big: bool) {
+          if big { seen := 10  left := left - 1 } else { seen := 1 }
+        }
+      }
+
+      workflow Log persistedAs: eventLog {
+        item: Item id
+        left: int = 5
+        phase: Phase = Busy
+        label: string? = "new"
+        size: int
+        closedBy: string?
+        create(item: Item id, size: int) {
+          if size > 3 { emit Started { item: item, size: size } }
+          else { emit Started { item: item, size: 3 }  emit Moved { item: item } }
+        }
+        apply(e: Started) { size := e.size }
+        apply(e: Moved) { left -= 1 }
+      }
+    }
+  }
+  api DeskApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  resource deskLog { for: Desk, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    resources: [deskState, deskLog]
+    serves: DeskApi
+    port: 4000
+  }
+
+  test e2e "a new row starts at its declared defaults" against d {
+    let a = DeskApi.createItem(code: "a")
+    expect(DeskApi.getItemById(id: a.id).edition).toBe(7)
+    DeskApi.startRow(item: a.id, big: false)
+    let small = DeskApi.getRowInstance(id: a.id)
+    expect(small.left).toBe(5)
+    expect(small.cap).toBe(2.5)
+    expect(small.fee).toBe(money("1.2500"))
+    expect(small.phase).toBe(Busy)
+    expect(small.live).toBe(true)
+    expect(small.label).toBe("new")
+    expect(small.seen).toBe(1)
+    expect(small.tags.length).toBe(0)
+    expect(small.closedBy).toBe(null)
+    let b = DeskApi.createItem(code: "b")
+    DeskApi.startRow(item: b.id, big: true)
+    let big = DeskApi.getRowInstance(id: b.id)
+    expect(big.left).toBe(4)
+    expect(big.seen).toBe(10)
+  }
+
+  test e2e "a stream folds onto its declared defaults" against d {
+    let a = DeskApi.createItem(code: "a")
+    DeskApi.startLog(item: a.id, size: 9)
+    let one = DeskApi.getLogInstance(id: a.id)
+    expect(one.size).toBe(9)
+    expect(one.left).toBe(5)
+    expect(one.phase).toBe(Busy)
+    expect(one.label).toBe("new")
+    expect(one.closedBy).toBe(null)
+    let b = DeskApi.createItem(code: "b")
+    DeskApi.startLog(item: b.id, size: 1)
+    let two = DeskApi.getLogInstance(id: b.id)
+    expect(two.size).toBe(3)
+    expect(two.left).toBe(4)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+}

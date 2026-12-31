@@ -83,6 +83,7 @@ describe("loom.unconstructible-server-field", () => {
       ["an internal string", "internal adminNotes: string"],
       ["a protected decimal", "protected score: decimal"],
       ["a protected bool", "protected flagged: bool"],
+      ["a token of the author's", "token revision: int"],
     ] as const)("%s", async (_label, field) => {
       expect(await refusedFields(field)).toHaveLength(1);
     });
@@ -100,6 +101,7 @@ describe("loom.unconstructible-server-field", () => {
     it.each([
       ["a datetime with a default", "protected placedAt: datetime = now()"],
       ["a counter with a default", "protected loginCount: int = 0"],
+      ["a token with a default", "token revision: int = 0"],
       ["a bool with a default", "internal flagged: bool = false"],
       ["a money with a default", 'protected total: money = money("0.00")'],
       ["an optional money", "protected total: money?"],

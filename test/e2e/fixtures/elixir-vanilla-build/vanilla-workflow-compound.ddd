@@ -26,8 +26,8 @@ system CompoundVanillaSys {
 
       workflow OrderFulfillment {
         orderId: Order id          // correlation field — one instance per order
-        attempts: int              // scalar int own-state (native `+`)
-        accrued: money             // scalar money own-state (Decimal.add/sub)
+        attempts: int = 0              // scalar int own-state (native `+`)
+        accrued: money = money("0.00")             // scalar money own-state (Decimal.add/sub)
 
         create(p: OrderPlaced) by p.order {
           attempts += 1

@@ -349,7 +349,7 @@ export {
   sortCollatesByCodePoint,
   sortKeyOf,
 } from "./sort-order.js";
-export { requiredStateFields, type StateZero, stateZero } from "./state-zero.js";
+export { isStateZero, requiredStateFields, type StateZero, stateZero } from "./state-zero.js";
 export {
   FROZEN_SYSTEM_TABLES,
   type SystemIndexRole,

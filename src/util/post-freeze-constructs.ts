@@ -75,6 +75,12 @@ const SORTED = [
    *  binding, the calls on it and their effect key render on the live
    *  targets only (`src/ir/plan/ports.ts`). */
   "decl:port@context",
+  /** A default that a new event-sourced aggregate starts a field at: the events of a
+   *  `create` leave the field to it (`startDefault`, `src/ir/plan/first-value.ts`). */
+  "default:firstValue@eventLog",
+  /** A default that a new workflow instance starts a state field at, other than the zero
+   *  of its type (`isStateZero`, `src/ir/plan/state-zero.ts`). */
+  "default:firstValue@workflowState",
   /** A value object as the initial value of a store field
    *  (`place: Place = Place { … }`, `src/ir/util/store-init.ts`). */
   "default:storeValueObject@ui",

@@ -46,8 +46,10 @@ export const messages = {
       ? `no 'apply' of what it emits (${p.events}) assigns the field on every path. `
       : `it emits no event. `) +
     (p.perLoad
-      ? `Its default reads the clock or the caller, so it would differ on every load of the stream. Assign the field there from the event, `
-      : `Assign it there, give it a default ('${p.field}: … = <expr>'), `) +
+      ? `Its default reads the clock or the caller, so it would differ on every load of the stream. `
+      : `Give it a default ('${p.field}: … = <expr>'), `) +
+    `${p.perLoad ? "Assign" : "assign"} it in the 'apply' of an event that '${p.create}' always emits ` +
+    `('apply(e: ${String(p.events || "Started").split(", ")[0]}) { ${p.field} := … }'), ` +
     `or make it optional ('${p.field}: …?').`,
   "loom.applier-field-no-start#read-early": (p: {
     name: unknown;

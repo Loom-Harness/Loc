@@ -3,10 +3,18 @@
 import { tsTodayCalendarDate } from "../../../../generator/typescript/codec-spelling.js";
 import { storedValueObject } from "../../../../generator/typescript/emit/value-objects.js";
 import { tsExact } from "../../../../generator/typescript/numeric-codec.js";
-import { domainTypeRef } from "../../../../generator/typescript/render-module-expr.js";
+import {
+  domainTypeRef,
+  renderModuleExpr,
+} from "../../../../generator/typescript/render-module-expr.js";
 import { sizeOf } from "../../../../ir/enrich/codec.js";
-import { requiredStateFields, stateZero } from "../../../../ir/plan/index.js";
-import type { BoundedContextIR, TypeIR, WorkflowIR } from "../../../../ir/types/loom-ir.js";
+import { requiredStateFields, startDefault, stateZero } from "../../../../ir/plan/index.js";
+import type {
+  BoundedContextIR,
+  FieldIR,
+  TypeIR,
+  WorkflowIR,
+} from "../../../../ir/types/loom-ir.js";
 import { typeIsFile } from "../../../../ir/util/file-field.js";
 import { findValueObjectInScope } from "../../../../ir/util/reachable-types.js";
 
@@ -15,9 +23,10 @@ export const reactionWhy = (wf: WorkflowIR, trigger: "on" | "create", event: str
   `${event} ${trigger === "create" ? "starts" : "continues"} ${wf.name}`;
 
 /** The object literal that allocates a fresh workflow instance: the correlation
- *  key plus a typed default for each required (non-optional) non-key saga state
- *  field, so the literal satisfies the state's type.  An optional field is
- *  `null`. */
+ *  key plus the declared default of each other state field.  Without one an
+ *  optional field is `null`, and a required one holds a typed placeholder, so the
+ *  literal satisfies the state's type: the body of the `create` assigns it
+ *  (`loom.workflow-field-no-start`). */
 export function allocateLiteral(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
@@ -28,12 +37,16 @@ export function allocateLiteral(
   // straight off the correlation param local, which is already domain-typed.
   const parts = [`${corr}: ${opts.keyExpr ?? "__key"}`];
   const required = requiredStateFields(wf);
+  const startOf = (f: FieldIR, otherwise: string): string => {
+    const declared = startDefault(f, "row");
+    return `${f.name}: ${declared ? renderModuleExpr(declared) : otherwise}`;
+  };
   for (const f of required) {
-    parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
+    parts.push(startOf(f, defaultLiteralFor(f.type, ctx)));
   }
   // The state type declares its nullable fields (`T | null`).
   for (const f of wf.stateFields ?? []) {
-    if (f.name !== corr && !required.includes(f)) parts.push(`${f.name}: null`);
+    if (f.name !== corr && !required.includes(f)) parts.push(startOf(f, "null"));
   }
   return `{ ${parts.join(", ")} }`;
 }

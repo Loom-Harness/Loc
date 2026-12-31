@@ -1,6 +1,5 @@
 // The state of an event-sourced aggregate before any event assigns it.  Each
-// field starts at its declared default, else `null` for `T?`, else its type's
-// zero, so a read answers and a `when` gate decides right after the create,
+// field starts at its declared default, else `null` for `T?`, so a read answers and a `when` gate decides right after the create,
 // though the only event so far assigns the title alone.
 //
 // `+=` and `-=` on a number are arithmetic in an applier, inside a branch too.
@@ -16,12 +15,12 @@ system Tallies {
       event Looked { tally: Tally id, by: string }
       aggregate Tally persistedAs: eventLog {
         title: string
-        total: money
-        entries: int
-        weight: decimal
-        late: int
+        total: money = money("0.00")
+        entries: int = 0
+        weight: decimal = 0
+        late: int = 0
         open: bool = true
-        settled: bool
+        settled: bool = false
         state: string = "new"
         lastSeenBy: string?
         note: string?
