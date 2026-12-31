@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { loadMigratableSource } from "../../src/api/evolve.js";
 import { createFastHost } from "../../src/cli/fast/host.js";
-import { generateSystemResult } from "../_helpers/generate.js";
+import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
+import { generateSystemsFromLoom } from "../../src/system/index.js";
 import { bodyGroup, KINDS } from "../support/rule-flow/bodies.mjs";
 import { CALL_KINDS, CALLS, callGroup } from "../support/rule-flow/calls.mjs";
 import { chainGroup } from "../support/rule-flow/chains.mjs";
@@ -17,7 +18,9 @@ import { shapeGroups } from "../support/rule-flow/shapes.mjs";
 
 const kit = {
   loadMigratableSource,
-  emit: (source: string) => generateSystemResult(source),
+  // The model as `loadMigratableSource` answered it, which has checked it: reading the source
+  // again takes as long as the whole boot.
+  emit: (_source: string, loom: EnrichedLoomModel) => generateSystemsFromLoom(loom),
   createFastHost,
 };
 
