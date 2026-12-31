@@ -38,6 +38,7 @@ import {
   type AggPool,
   baseOf,
   discriminatorValue,
+  isMiddleTphBase,
   isTpcBase,
   isTphBase,
   tpcConcretesOf,
@@ -436,8 +437,8 @@ export interface PolymorphicRead {
 /** The polymorphic read of `base` within `pool`, or undefined when `base` is
  *  no polymorphic read home.  The read homes are a TPH ROOT base and a TPC
  *  base, each with at least one concrete; an intermediate abstract TPH base
- *  owns no table.  The `ignoring` clause applies to the root and to every
- *  variant alike. */
+ *  owns no table and is read by `baseReadFor`.  The `ignoring` clause applies to
+ *  the root and to every variant alike. */
 export function polymorphicReadFor(
   base: AggregateIR,
   pool: AggPool,
@@ -463,6 +464,34 @@ export function polymorphicReadFor(
     restrictions: root?.restrictions ?? [],
     subtypeRestrictions: root?.subtypeRestrictions ?? [],
     variants,
+    order: readOrderFor(),
+  };
+}
+
+/** `polymorphicReadFor`, and the read of a base in the middle of a shared table: the
+ *  merge of the concretes below it, each under its own whole `scope` (its `kind`
+ *  included), so it states no restriction of its own.  The table has one identity, so
+ *  the middle base is read by id as its root is.  A frozen backend has no reader for it
+ *  (`read:middleBase@api`). */
+export function baseReadFor(
+  base: AggregateIR,
+  pool: AggPool,
+  opts: ReadScopeOptions = {},
+): PolymorphicRead | undefined {
+  if (!isMiddleTphBase(base, pool)) return polymorphicReadFor(base, pool, opts);
+  const concretes = tphConcretesOf(base, pool);
+  if (concretes.length === 0) return undefined;
+  return {
+    base: base.name,
+    layout: "sharedTable",
+    restrictions: [],
+    subtypeRestrictions: [],
+    variants: concretes.map((c) => ({
+      aggregate: c.name,
+      tag: c.name,
+      discriminator: c.name,
+      scope: readScopeFor(c, pool, opts),
+    })),
     order: readOrderFor(),
   };
 }
