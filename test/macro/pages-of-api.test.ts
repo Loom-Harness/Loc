@@ -485,6 +485,30 @@ language Domain { term Crate { plural: Crates } }`;
     expect(orders).not.toMatch(/page New|orders-list-create|SalesApi\.placeOrder/);
   });
 
+  // The author answers the warning with a page of their own.
+  it("says nothing where the author wrote the New page, and links it from the list", async () => {
+    const own = createdBy({
+      fields: "code: string, key: string",
+      binds: '{ key: header "X-Key" }',
+    }).replace(
+      PAGES,
+      'ui Web has pages(of: [SalesApi]), home { framework: react page OrderNew { route: "/orders/new" body: Text { "By phone" } } }',
+    );
+    const { warnings } = await parseString(own);
+    expect(warnings.filter((w) => w.includes("New page"))).toEqual([]);
+    expect(await uiOf(own)).toContain("orders-list-create");
+  });
+
+  it("does not warn of an api that lists the routes of `has handlers`", async () => {
+    const listed = system(PAGES).replace(
+      "routes(of: Sales)",
+      'routes(of: Sales) { route POST "/orders" send Ordering.CreateOrder }',
+    );
+    const { warnings } = await parseString(listed);
+    expect(warnings.filter((w) => w.includes("New page"))).toEqual([]);
+    expect(await uiOf(listed)).toContain("CreateForm { SalesApi.createOrder");
+  });
+
   it("renders the same app once `handlers` is unfolded", async () => {
     const written = system(PAGES).replace(
       "routes(of: Sales)",
