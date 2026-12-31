@@ -4,7 +4,7 @@
 import type { MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["stamp", "stamped"] as const;
+export const segments = ["stamp", "stamped", "protected"] as const;
 
 export const messages = {
   "loom.stamp-target-not-stamped": (p: {
@@ -21,9 +21,17 @@ export const messages = {
   "loom.stamped-without-stamp#on-create": (p: { agg: unknown; field: unknown }) =>
     `'${p.agg}.${p.field}' has no value when '${p.agg}' is created: it is stamped 'onUpdate' only. ` +
     `Stamp it 'onCreate' too, or make it optional.`,
-  "loom.stamped-without-stamp#reads-itself": (p: { field: unknown }) =>
-    `The first value of '${p.field}' is computed from '${p.field}', which has none yet. ` +
+  "loom.stamped-without-stamp#reads-itself": (p: { agg: unknown; field: unknown }) =>
+    `The first value of '${p.agg}.${p.field}' is computed from '${p.field}', which has none yet. ` +
     `Give 'stamp onCreate' a value of its own ('${p.field} := 0'), and count on in 'stamp onUpdate'.`,
+  "loom.stamp-reads-stamped": (p: { agg: unknown; field: unknown; other: unknown }) =>
+    `The stamp of '${p.agg}.${p.field}' reads '${p.other}', which a stamp of the same save sets. All stamps of a save are computed from the row before any of them is written, so it would read the old '${p.other}'. ` +
+    `Write the computation of '${p.other}' out here, or declare '${p.field}' as a 'derived' value.`,
+  "loom.stamp-compound-assign": (p: { field: unknown; op: unknown; value: unknown }) =>
+    `A stamp sets a value and takes no '${p.op}'. Write '${p.field} := ${p.field} ${String(p.op).charAt(0)} ${p.value}'.`,
+  "loom.protected-field-place": (p: { field: unknown; owner: unknown }) =>
+    `'${p.field}' cannot be 'protected' here: an operation changes fields of an aggregate or its parts only, and '${p.owner}' is built whole, also by a client. ` +
+    `Remove 'protected', and mark the field of the aggregate that holds the value.`,
   "loom.stamped-field-default": (p: { field: unknown }) =>
     `'${p.field}' takes no default: a 'stamped' field gets its value from its 'stamp' rule. ` +
     `Move the value there ('stamp onCreate { ${p.field} := … }').`,

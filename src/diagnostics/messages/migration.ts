@@ -64,6 +64,9 @@ export const messages = {
   "loom.seed-id-needs-raw":
     "An explicit `id` requires `seed raw { … }` — the domain create path mints ids. " +
     "Cross-references use explicit ids on the raw path.",
+  "loom.seed-server-field": (p: { agg: unknown; field: unknown; access: unknown }) =>
+    `A seed row cannot set '${p.agg}.${p.field}': it is '${p.access}', and a row is built as 'create' builds it. ` +
+    `Remove it, or write the row in a 'seed … raw { … }' block, which sets every column itself.`,
   "loom.seed-raw-column-invalid": (p: { name: unknown }) =>
     `Raw seed column '${p.name}' is a value object / nested record — raw rows ` +
     "support scalar / enum / id columns only; use the domain path for value objects.",

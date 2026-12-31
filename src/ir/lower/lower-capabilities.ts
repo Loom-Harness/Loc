@@ -1,3 +1,4 @@
+import type { AstNode } from "langium";
 import {
   type Aggregate,
   type BoundedContext,
@@ -319,7 +320,7 @@ export function resolveBypass(node: { bypassAll?: boolean; bypass?: string[] }):
  * import surface stays narrow. */
 interface StampDeclLike {
   events: Array<"onCreate" | "onUpdate">;
-  assignments: Array<{ target: { head: string }; value?: Expression }>;
+  assignments: Array<AstNode & { target: { head: string }; value?: Expression }>;
 }
 
 /** One `ContextStampIR` per listed join point (`stamp onCreate, onUpdate {…}`
@@ -336,6 +337,7 @@ function lowerStampDecl(s: StampDeclLike, env: Env): ContextStampIR[] {
     assignments: s.assignments.map((a) => ({
       field: a.target.head,
       value: a.value ? lowerExpr(a.value, env) : (lowerExpr(undefined, env) as never),
+      origin: originFor(a),
     })),
   }));
 }

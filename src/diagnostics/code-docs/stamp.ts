@@ -10,6 +10,11 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.stamped-without-stamp": "03-domain-modeling.md#protected-and-stamped--who-changes-a-field",
   "loom.stamped-field-default": "03-domain-modeling.md#protected-and-stamped--who-changes-a-field",
   "loom.stamped-field-place": "03-domain-modeling.md#protected-and-stamped--who-changes-a-field",
+  "loom.protected-field-place": "03-domain-modeling.md#protected-and-stamped--who-changes-a-field",
+  "loom.stamp-compound-assign":
+    "11-capabilities-filters-stamps.md#stamp-oncreateonupdate-----lifecycle-assignments",
+  "loom.stamp-reads-stamped":
+    "11-capabilities-filters-stamps.md#stamp-oncreateonupdate-----lifecycle-assignments",
   "loom.stamp-field-missing":
     "11-capabilities-filters-stamps.md#stamp-oncreateonupdate-----lifecycle-assignments",
   "loom.stamp-reads-aggregate-unsupported":
