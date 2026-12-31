@@ -100,7 +100,7 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
     expect(mod).toContain("export const DURABLE_CHANNEL_ROUTING: Record<string, string> = {");
     expect(mod).toContain('  OrderPlaced: "acme.Orders.Lifecycle",');
     expect(mod).toContain(
-      "if (!opts.fromRelay) return inner.dispatch(event); // outbox captures; relay publishes",
+      "if (!opts.fromRelay) return inner.dispatch(event, origin); // outbox captures; relay publishes",
     );
     // Relay-published envelopes reuse the outbox row id as the idempotency key.
     expect(mod).toContain("id: eventId ??");

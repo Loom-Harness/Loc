@@ -556,7 +556,7 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     expect(cli).not.toContain("schema.update(");
     expect(cli).toContain("await runSeeds(orm.em);");
     // Boot path runs the seeds (in bootApp) after the migrations.
-    expect(files.get("api/host/boot.ts")).toContain("await runSeeds(db);");
+    expect(files.get("api/host/boot.ts")).toContain("await asMigrator(db, runSeeds);");
     expect(files.get("api/host/index.ts")).toContain("await underBootLock(() => bootApp(db));");
   });
 });
@@ -1447,7 +1447,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(repo).not.toContain('{ kind: "CreditCard" }');
     // …with the containment child-table hydrate + diff-sync.
     expect(repo).toContain("ChargeRow");
-    expect(repo).toContain("const chargeRows = creditCard.charges.map((charge) =>");
+    expect(repo).toContain("charge: creditCard.charges.map((charge) =>");
     expect(repo).toContain("await em.upsertMany(ChargeRow, batch);");
     expect(repo).toContain("await em.nativeDelete(ChargeRow,");
   });

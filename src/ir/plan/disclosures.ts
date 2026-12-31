@@ -43,6 +43,7 @@ import type {
 } from "../types/loom-ir.js";
 import { aggregateArg, isQueryTimeProjection } from "../types/projection.js";
 import { declaredResponseFor } from "../util/declared-response.js";
+import { concretesOf } from "../util/inheritance.js";
 import { projectionSourceContext } from "../util/projection-source.js";
 import { findValueObjectInScope } from "../util/reachable-types.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -566,10 +567,7 @@ function disclosed(carried: Carried, contexts: readonly BoundedContextIR[]): Dis
 /** The concrete aggregates a row of `agg` can be: itself, or for an abstract
  *  base every aggregate that extends it, whose own response each row takes. */
 export function concretes(agg: AggregateIR, ctx: BoundedContextIR): AggregateIR[] {
-  if (!agg.isAbstract) return [agg];
-  return ctx.aggregates
-    .filter((a) => a.extendsAggregate === agg.name)
-    .flatMap((a) => concretes(a, ctx));
+  return concretesOf(agg, ctx.aggregates);
 }
 
 /** What a stored `event` can disclose where a read shows it: its tagged fields, and

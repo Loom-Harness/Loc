@@ -72,21 +72,24 @@
     },
     {
       "seq": 5,
-      "method": "POST",
-      "path": "/__test/clock",
+      "method": "GET",
+      "path": "/api/notes",
       "status": 200,
       "body": {
-        "status": "advanced"
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
       }
     },
     {
       "seq": 6,
       "method": "POST",
-      "path": "/__test/settle",
+      "path": "/__test/clock",
       "status": 200,
       "body": {
-        "parked": [],
-        "settled": true
+        "status": "advanced"
       }
     },
     {
@@ -101,21 +104,12 @@
     },
     {
       "seq": 8,
-      "method": "GET",
-      "path": "/api/notes",
+      "method": "POST",
+      "path": "/__test/settle",
       "status": 200,
       "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "Acme"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
+        "parked": [],
+        "settled": true
       }
     },
     {
@@ -129,11 +123,16 @@
             "id": "<volatile:key>",
             "rowVersion": 1,
             "text": "Acme"
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Swept"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
@@ -147,12 +146,17 @@
           {
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "text": "Globex"
+            "text": "Acme"
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Swept"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
@@ -166,17 +170,70 @@
           {
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "text": "Globex"
+            "text": "Acme"
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Swept"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
       "seq": 12,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Globex"
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Swept"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Globex"
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Swept"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -187,7 +244,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 15,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -204,7 +261,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "PATCH",
       "path": "/api/orgs",
       "status": 405,
@@ -218,7 +275,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -232,7 +289,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -246,7 +303,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 19,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

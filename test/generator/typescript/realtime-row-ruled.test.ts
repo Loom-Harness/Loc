@@ -70,8 +70,7 @@ async function pushed(source: string, event: Record<string, unknown>): Promise<u
     ([p]) => p.endsWith("/realtime.wire.ts") && p.startsWith("api/"),
   )!;
   const js = ts.transpileModule(
-    `const requestContext = () => ({ currentUser: { operatingTenant: "o1" } });
-const wire = (value: unknown) => value;
+    `const wire = (value: unknown) => value;
 ${frames.replace(/^import .*$/gm, "")}
 ${body}
 export function run(event: any): unknown {
@@ -79,7 +78,7 @@ export function run(event: any): unknown {
   const sub = (frame: any) => { out = JSON.parse(JSON.stringify(frameWire(frame))); };
   subscribers.add(sub);
   roomFor("o1").add(sub);
-  publishRealtimeInner(event);
+  publishRealtimeInner(event, { tenant: "o1" });
   return out;
 }`,
     { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },

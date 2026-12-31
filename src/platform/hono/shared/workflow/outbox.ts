@@ -276,10 +276,10 @@ function emitOutboxDispatcher(): string[] {
   return [
     `export function createOutboxDispatcher(inner: ${TT.DomainEventDispatcher}): ${TT.DomainEventDispatcher} {`,
     `  return {`,
-    `    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`,
+    `    async dispatch(event: ${TT.Events}.DomainEvent, origin: unknown): Promise<void> {`,
     `      if (DURABLE_EVENT_TYPES.has(event.type))`,
     "        throw new Error(`${event.type} is recorded with the write that raises it, not dispatched`);",
-    `      await inner.dispatch(event);`,
+    `      await inner.dispatch(event, origin);`,
     `    },`,
     `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown, origin: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
     `      await ${store("recordOutbox")}(tx as ${TT.Db}, events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((event) => deliveryRowsOf(event, origin)));`,
@@ -585,8 +585,8 @@ function emitRelay(
     `${DELIVERY_ENVELOPE.destinationKey}: message.destination`,
     `${DELIVERY_ENVELOPE.frameKey}: FRAME_DESTINATION[message.type] === message.destination`,
   ].join(", ");
-  const dispatched = (payload: string): string =>
-    `chain(work).dispatch({ ...decoded(message.type, ${payload}), ${marks} } as unknown as ${TT.Events}.DomainEvent)`;
+  const dispatched = (payload: string, origin: string): string =>
+    `chain(work).dispatch({ ...decoded(message.type, ${payload}), ${marks} } as unknown as ${TT.Events}.DomainEvent, ${origin})`;
   return [
     ...(pinned.length > 0
       ? [
@@ -642,9 +642,9 @@ function emitRelay(
           `      await ${T.runAsEventOrigin}(origin, () =>`,
           ...(received === "takeReceived"
             ? [
-                `        payload.${DELIVERY_ENVELOPE.receivedKey} === undefined ? ${dispatched("payload")} : takeReceived(work, message.messageId, payload.${DELIVERY_ENVELOPE.receivedKey} as Parameters<typeof takeReceived>[2], origin),`,
+                `        payload.${DELIVERY_ENVELOPE.receivedKey} === undefined ? ${dispatched("payload", "origin ?? null")} : takeReceived(work, message.messageId, payload.${DELIVERY_ENVELOPE.receivedKey} as Parameters<typeof takeReceived>[2], origin),`,
               ]
-            : [`        ${dispatched("payload")},`]),
+            : [`        ${dispatched("payload", "origin ?? null")},`]),
           `      );`,
         ]
       : [
@@ -654,7 +654,7 @@ function emitRelay(
                 `      if (kept !== undefined) return takeReceived(work, message.messageId, kept as Parameters<typeof takeReceived>[2]);`,
               ]
             : []),
-          `      await ${dispatched("message.payload")};`,
+          `      await ${dispatched("message.payload", "null")};`,
         ]),
     `    },`,
     `    failed(message, err) {`,

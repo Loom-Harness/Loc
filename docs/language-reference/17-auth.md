@@ -1171,7 +1171,7 @@ Three diagnostics follow from the rule:
 
 `user Janitor { role: janitor }` declares a service principal: a named non-human actor. It is a member of every tenant with its catalogue role, implied by the declaration — no membership row is written and no tenant admin can remove it. Its id is derived from the system and principal names, so it is stable across boots and deployables; records name it `service:Janitor`.
 
-`with currentUser = Janitor { … }` runs a block as it, in any workflow or handler body: inside, `currentUser.role` is `janitor` and `currentUser.permissions` are that role's grants. `with currentUser = cause { … }` runs a block as the user whose request raised the event, with their membership role in the frame's tenant (a timer tick, an event delivered from another tenant, and a tenant the cause did not work in, entered with `with currentTenant`, have no cause: the block's principal holds no role and no permission). A cause with no active membership there entered the tenant by a registry rule (`allow on <Registry> when …`), or may no longer enter it: the rule is re-read under the cause's copy (id, home tenant, role, permissions — a rule on any other claim refuses). Still admitted, the block runs with no role and the cause's token permissions; refused, the block fails, and a relayed event lands in the dead letters. Neither changes the operating tenant or `causedBy`, and neither is `isSystem`.
+`with currentUser = Janitor { … }` runs a block as it, in any workflow or handler body: inside, `currentUser.role` is `janitor` and `currentUser.permissions` are that role's grants. `with currentUser = cause { … }` runs a block as the user whose request raised the event, with their membership role in the frame's tenant (a timer tick, an event delivered from another tenant, and a tenant the cause did not work in, entered with `with currentTenant`, have no cause: the block's principal holds no role and no permission). A cause with no active membership there entered the tenant by a registry rule (`allow on <Registry> when …`), or may no longer enter it: the rule is re-read under the cause's copy (id, home tenant, role, permissions — a rule on any other claim refuses). Still admitted, the block runs with no role and the cause's token permissions; refused, the block fails, and a relayed event lands in the dead letters. Neither changes the operating tenant or `causedBy`, and neither is `isSystem`. So an event raised in a service principal's block has the user who asked as its cause: a listener's `with currentUser = cause` runs as them, not as `Janitor`.
 
 A gate in the block is judged for the block's principal, at the place it stands, and says nothing about the route's caller. The read policy of an aggregate the block reads is one of them, so a service principal needs a `read … requires` line that admits its role. One a service principal can never pass (another role, a permission its role does not grant, a claim it does not carry) is refused when the model is compiled: `loom.service-gate-unsatisfiable`. A save in the block that stores a reference to another context's row reads that row first, as the block's principal, so the row's read policy is one of these gates too; at run time a refused read answers like a missing row (422).
 
@@ -1318,7 +1318,7 @@ workflow closeDay {
 }
 ```
 
-A shared event is raised only by its timer, an operation of a shared aggregate, or a reaction to another shared event; no ui listens to one. A timer's tick is always shared: a timer fires with no tenant.
+A shared event is raised only by its timer, a shared aggregate (an operation, or an observer of it), or a reaction to another shared event (a timer's tick is one), and never inside a `with currentTenant` block; no ui listens to one. A timer's tick is always shared: a timer fires with no tenant.
 
 | Situation | Diagnostic |
 | --- | --- |
@@ -1328,7 +1328,7 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 | A deployable runs `for o in Org.all()` without hosting the registry | `loom.tenancy-registry-remote-unsupported` |
 | `as tenant o { … }` (removed; write the `with` form) | `loom.removed-as-tenant` |
 | A `timerSource`'s `for:` event carries a tenant (a timer fires with none: declare the tick tenant-less) | `loom.timer-event-tenant` |
-| A shared (tenant-less) event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
+| A shared (tenant-less) event raised from any other body, or inside a `with currentTenant` block | `loom.cross-tenant-event-raised` |
 | A ui listening to a shared (tenant-less) event that is not `published`, or that carries a masked field | `loom.cross-tenant-event-ui` |
 
 ## `sensitive(...)` — field tagging

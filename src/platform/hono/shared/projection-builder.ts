@@ -420,7 +420,7 @@ function emitProjectionTee(
   for (const p of projections) {
     for (const h of foldHandlers(p)) {
       const fn = `fold${eventIdent(h.event)}Into${N.type(p.name)}`;
-      const run = `await ${reacting}(on, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${eventIdent(h.event)}))`;
+      const run = `await ${reacting}(on, inner, "fold ${h.event} into ${p.name}", origin, (work) => ${fn}(work, event as ${TT.Events}.${eventIdent(h.event)}))`;
       // A relayed delivery row names the one fold it is for: that fold runs
       // and its failure fails the row, which the relay retries and parks.
       const dest = (delivery.get(h.event) ?? []).find(
@@ -478,7 +478,7 @@ function emitProjectionTee(
     ...(consumed ? [`  opts: { propagateFailures?: boolean } = {},`] : []),
     `): ${TT.DomainEventDispatcher} {`,
     `  return {`,
-    `    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`,
+    `    async dispatch(event: ${TT.Events}.DomainEvent, origin: unknown): Promise<void> {`,
     ...(consumed ? [`      let __failure: { err: unknown } | undefined;`] : []),
     ...(relayed
       ? [
@@ -493,7 +493,7 @@ function emitProjectionTee(
     out.push(`          break;`);
   }
   out.push(`      }`);
-  out.push(`      await inner.dispatch(event);`);
+  out.push(`      await inner.dispatch(event, origin);`);
   // Last, so one failing fold starves neither its siblings nor the reactors.
   if (consumed) {
     out.push(`      if (opts.propagateFailures && __failure) throw __failure.err;`);

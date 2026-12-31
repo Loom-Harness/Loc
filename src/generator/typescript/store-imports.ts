@@ -16,15 +16,7 @@ export const ON_THE_BRIDGE: readonly { readonly file: RegExp; readonly opens: st
  *  list only shrinks, and its length is pinned. */
 export const AMBIENT_READERS: readonly { readonly file: RegExp; readonly asks: string }[] = [
   {
-    file: /^host\/workflows\.ts$/,
-    asks: "the origin an event is delivered with",
-  },
-  { file: /^host\/channels\.ts$/, asks: "the origin an envelope carries" },
-  { file: /^[^/]+\/realtime\.ts$/, asks: "the room of a notice" },
-  {
     file: /^platform\/delivery\.ts$/,
     asks: "whether an event goes out in the frame it was raised in",
   },
-  { file: /^host\/reactions\.ts$/, asks: "the origin a reaction runs for" },
-  { file: /^host\/closed-orgs\.ts$/, asks: "the tenant whose events are dropped" },
 ];

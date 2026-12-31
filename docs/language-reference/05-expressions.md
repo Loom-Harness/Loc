@@ -936,7 +936,7 @@ Outside a query filter — a `.contains(x)` over an in-memory list — the same 
 
 ## Lambdas
 
-`x => expr` (single-expression body, the only form domain-logic backends render) or `x => { stmt* }` (block body — page event-handler territory, and even there an effect belongs in a named `action`, see `loom.effect-in-lambda` in [UI pages](15-ui-pages-structure.md#state--derived--action)). Lambdas are pure; their body renders with the outer `this` still in scope. They appear as the argument to a collection op (`l => l.amount` above) and in page event wiring.
+`x => expr` (single-expression body, the only form domain-logic backends render) or `x => { stmt* }` (block body — page event-handler territory, and even there an effect belongs in a named `action`, see `loom.effect-in-lambda` in [UI pages](15-ui-pages-structure.md#state--derived--action)). A block in a body of a context is refused (`loom.statement-in-lambda`), since no backend renders its statements: write an expression, or put the statements in a `for` loop. Lambdas are pure; their body renders with the outer `this` still in scope. They appear as the argument to a collection op (`l => l.amount` above) and in page event wiring.
 
 ```ddd
 derived grandTotal: money = lines.sum(l => l.amount)

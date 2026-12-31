@@ -183,7 +183,10 @@ export class TypeChecker {
       const reference = scan.referencedFiles[0];
       if (reference)
         throw new Error(`/// <reference path="${reference.fileName}"> is not followed`);
-      found = scan.importedFiles.map((f) => f.fileName);
+      // The scan does not parse: a quote in a regular expression inside a template
+      // (`/"/g`) reads to it as an open string, and it misses what follows.  `adapter.import("x")` is a method.
+      const dynamic = [...text.matchAll(/(?<![.\w$])import\("([^"\n]+)"\)/g)].map((m) => m[1]!);
+      found = [...new Set([...scan.importedFiles.map((f) => f.fileName), ...dynamic])];
       this.scanned.set(text, found);
     }
     return found;

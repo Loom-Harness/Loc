@@ -31,6 +31,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.can-args": "05-expressions.md#can--the-permission-query",
   "loom.handler-one-record": "03-domain-modeling.md#commandhandler--queryhandler",
   "loom.can-write-scope": "05-expressions.md#can--the-permission-query",
+  "loom.handler-foreign-answer": "03-domain-modeling.md#commandhandler--queryhandler",
   "loom.handler-unreachable": "03-domain-modeling.md#commandhandler--queryhandler",
   "loom.handler-duplicate": "03-domain-modeling.md#commandhandler--queryhandler",
   "loom.return-error": "06-behavior-and-statements.md#fail--the-declared-error",
@@ -55,6 +56,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.ignoring-clause-placement":
     "10-repositories-and-queries.md#ignoring--capability-filter-bypass",
+  "loom.statement-in-lambda": "05-expressions.md#lambdas",
   "loom.statement-receiver": "06-behavior-and-statements.md#call-statements",
   "loom.ignoring-read-after-write": "../tenancy.md#ignoring-and-the-tenant-filter",
   "loom.ignoring-create-missing-field":

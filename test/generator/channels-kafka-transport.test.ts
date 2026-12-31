@@ -139,7 +139,7 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
     expect(mod).toContain("export const DURABLE_CHANNEL_ROUTING: Record<string, string> = {");
     expect(mod).toContain('  OrderPlaced: "acme.Orders.Lifecycle",');
     expect(mod).toContain(
-      "if (!opts.fromRelay) return inner.dispatch(event); // outbox captures; relay publishes",
+      "if (!opts.fromRelay) return inner.dispatch(event, origin); // outbox captures; relay publishes",
     );
     // The envelope stamps partitionkey from the channel's key: field value.
     expect(mod).toContain("const keyValue = keyField ? data[keyField] : undefined;");

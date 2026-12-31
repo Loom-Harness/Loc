@@ -83,7 +83,6 @@ describe("the table", () => {
     "the caller is the `work`'s": {
       line: 'import { requestContext } from "../platform/obs/als";',
       admits: [
-        "host/closed-orgs.ts",
         "platform/auth/middleware.ts",
         "platform/obs/command.ts",
         "platform/ambient-work.ts",
@@ -91,7 +90,7 @@ describe("the table", () => {
     },
     "a module takes its caller from its `work`": {
       line: 'import { requireCurrentUser } from "../platform/auth/middleware";',
-      admits: ["host/reactions.ts", "platform/ambient-work.ts"],
+      admits: ["platform/delivery.ts", "platform/ambient-work.ts"],
     },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
@@ -122,8 +121,12 @@ describe("the table", () => {
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows": {
-      line: 'import { keep, kept } from "../platform/work";',
+      line: 'import { keepLoaded, keepSaved, updateKept } from "../platform/kept-rows";',
       admits: ["sales/order.repository.ts"],
+    },
+    "only `platform/kept-rows.ts` keeps rows": {
+      line: 'import { keep, kept } from "~/platform/work";',
+      admits: ["platform/kept-rows.ts"],
     },
     "only a gates module (`*.gates.ts`) says": {
       line: 'import { refusedTo } from "../platform/refused-params";',
@@ -139,6 +142,10 @@ describe("the table", () => {
     },
     "only `platform/gate.ts` runs a step": {
       line: 'import { afterwards } from "../platform/work";',
+      admits: ["platform/gate.ts"],
+    },
+    "only `platform/gate.ts` hears": {
+      line: 'import { onUndone } from "~/platform/work";',
       admits: ["platform/gate.ts"],
     },
     "only the by-id cache": {

@@ -158,13 +158,9 @@ export function renderTimerStore(
           "     *  migration. */",
           "    async prepare(): Promise<void> {",
           // The table is DDL: it is created as the migrator, which the runtime role is not.
-          ...(usingMikro
-            ? ddl.map((d) => `      ${run(d)};`)
-            : [
-                `      await ${T.asMigrator}(conn, async (migrator) => {`,
-                ...ddl.map((d) => `        ${run(d, "migrator")};`),
-                "      });",
-              ]),
+          `      await ${T.asMigrator}(conn, async (migrator) => {`,
+          ...ddl.map((d) => `        ${run(d, "migrator")};`),
+          "      });",
           "    },",
           "    /** Record `at` as `timer`'s first mark, unless it has one. */",
           "    async baseline(timer: string, at: Date): Promise<void> {",
@@ -247,7 +243,7 @@ function cronBlock(
         `          events.recordDurable ? events.recordDurable([event], tx, noOrigin) : [event],`,
         `        );`,
         `      },`,
-        `      (event) => events.dispatch(event),`,
+        `      (event) => events.dispatch(event, noOrigin),`,
         `      () => rows.lastFired(${queue}),`,
         `    );`,
         // Not awaited: a listener must not hold up the start of the app.
@@ -321,7 +317,7 @@ function intervalBlock(
     "  // per period across replicas and across deployables sharing the storage.",
     "  const raise = async (event: Events.DomainEvent): Promise<void> => {",
     "    // A durable tick is recorded; the relay delivers it.",
-    `    for (const rest of (await events.recordDurable?.([event], db, noOrigin)) ?? [event]) await events.dispatch(rest);`,
+    `    for (const rest of (await events.recordDurable?.([event], db, noOrigin)) ?? [event]) await events.dispatch(rest, noOrigin);`,
     "  };",
     "  const makeIntervalTick = (",
     "    name: Parameters<typeof rows.claim>[0],",
@@ -376,7 +372,7 @@ export function renderTimerScheduler(
           "  // A tick is raised by no request: its listeners' reads and gates get the",
           "  // system principal, with no tenant.",
           `  const events: ${TT.DomainEventDispatcher} = {`,
-          `    dispatch: (event) => ${ref(tsNamed(authModule("middleware"), "runAsEventOrigin"))}({ tenant: null, causedBy: null }, () => dispatcher.dispatch(event)),`,
+          `    dispatch: (event, origin) => ${ref(tsNamed(authModule("middleware"), "runAsEventOrigin"))}(noOrigin, () => dispatcher.dispatch(event, origin)),`,
           "    recordDurable: dispatcher.recordDurable?.bind(dispatcher),",
           "  };",
           "  const noOrigin = { tenant: null, causedBy: null };",

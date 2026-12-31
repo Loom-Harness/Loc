@@ -53,5 +53,6 @@ d: tenancy-floor on POST /api/members/{id}/revoke :: the model exposes no invite
 d: tenancy-floor on POST /api/orders :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/orders/{id}/archive :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/orders/{id}/file :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/orders/{id}/flash :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/orders/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/orgs/{id}/update :: no member of any role satisfies (currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3")

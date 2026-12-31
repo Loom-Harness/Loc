@@ -16,7 +16,7 @@ export function renderDelivery(plan: WorkPlan): string {
     "",
     "/** The part of an event dispatcher a `work` uses. */",
     "export interface Dispatcher<E> {",
-    "  dispatch(event: E): Promise<void>;",
+    "  dispatch(event: E, origin: unknown): Promise<void>;",
     "  recordDurable?(events: readonly E[], tx: unknown, origin: unknown): Promise<E[]>;",
     "}",
     "",
@@ -54,7 +54,7 @@ export function renderDelivery(plan: WorkPlan): string {
     "    deliver({ event, origin, on }) {",
     `      if (on) ${renderHonoStoreLogCall("eventDispatched", "event_type: event.type, aggregate: on.aggregate, id: on.id", T.requestLog)}`,
     "      return within(origin, () =>",
-    "        events.dispatch(event as E),",
+    "        events.dispatch(event as E, origin),",
     "      );",
     "    },",
     "    // The dispatcher decides itself which listener's failure to log.",
@@ -71,7 +71,8 @@ export function renderDelivery(plan: WorkPlan): string {
 
 /** `host/reactions.ts`: opens the `work` of one reaction. */
 export function renderReactions(plan: WorkPlan): string {
-  const origin = plan.signIn ? `${T.currentEventOrigin}()` : "null";
+  const origin = plan.signIn ? "origin" : "_origin";
+  const from = plan.signIn ? `origin as ${TT.EventOrigin} | null` : "null";
   return `${lines(
     "// Auto-generated.",
     "// A reaction to a delivered event starts here: its `work` runs for the system, in the",
@@ -80,14 +81,15 @@ export function renderReactions(plan: WorkPlan): string {
     `import { deliveryOf, type Dispatcher } from "${NODE_MODULES.delivery}";`,
     `import { isWork, type ReactsOn, withWork, type Work } from "${NODE_MODULES.work}";`,
     "",
-    "/** Run `body` for the event delivered in this frame.  What it raises goes to `events`. */",
+    "/** Run `body` for an event from `origin`.  What it raises goes to `events`. */",
     "export function reacting<E extends { readonly type: string }, T>(",
     "  on: ReactsOn,",
     "  events: Dispatcher<E>,",
     "  why: string,",
+    `  ${origin}: unknown,`,
     "  body: (work: Work<StoreCaller>) => Promise<T>,",
     "): Promise<T> {",
-    `  const caller = reactionTo(${origin}, why);`,
+    `  const caller = reactionTo(${from}, why);`,
     "  if (isWork(on)) return on.enter(caller, deliveryOf(events), body);",
     `  return withWork(${plan.several ? `(name) => ${T.onDatabase}(name as never, on)` : "on"}, caller, deliveryOf(events), body);`,
     "}",

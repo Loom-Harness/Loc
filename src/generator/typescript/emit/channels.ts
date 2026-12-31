@@ -88,13 +88,14 @@ function consumeLines(o: {
   streams: boolean;
 }): string[] {
   const delivered = o.streams ? "delivered" : "event";
+  const origin = o.carriesOrigin ? "origin" : "null";
   const run = o.queues
-    ? `async () => {\n          if (!(await queue?.(event, envelope${o.carriesOrigin ? ", origin" : ""}))) await dispatcher.dispatch(${delivered});${
+    ? `async () => {\n          if (!(await queue?.(event, envelope${o.carriesOrigin ? ", origin" : ""}))) await dispatcher.dispatch(${delivered}, ${origin});${
         o.streamsQueued
-          ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`
+          ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event, ${origin});`
           : ""
       }\n        }`
-    : `() => dispatcher.dispatch(${delivered})`;
+    : `() => dispatcher.dispatch(${delivered}, ${origin})`;
   if (o.carriesOrigin)
     return [
       "        const origin = originOf(envelope);",
@@ -102,7 +103,7 @@ function consumeLines(o: {
     ];
   return o.queues
     ? [`        await (${run})();`]
-    : [`        await dispatcher.dispatch(${delivered});`];
+    : [`        await dispatcher.dispatch(${delivered}, ${origin});`];
 }
 export function renderChannelsModule(
   bindings: BrokerBinding[],
@@ -143,6 +144,7 @@ export function renderChannelsModule(
   keepsUnknown = false,
 ): string {
   const topo = topologyOf(bindings);
+  const given = carriesOrigin ? `, origin as ${TT.EventOrigin} | null` : "";
   const sharedCarried = carriedEvents
     .map((e) => e.name)
     .filter((n) => orgless.has(n))
@@ -1073,6 +1075,7 @@ export function renderChannelsModule(
       "function envelopeFor(",
       `  event: ${TT.DomainEvent} & { readonly ${DELIVERY_ENVELOPE.eventIdKey}?: string; readonly ${DELIVERY_ENVELOPE.destinationKey}?: string; readonly ${DELIVERY_ENVELOPE.frameKey}?: boolean },`,
       "  address: string,",
+      ...(carriesOrigin ? [`  origin: ${TT.EventOrigin} | null,`] : []),
       "): EventEnvelope {",
       `  const { type, ${DELIVERY_ENVELOPE.eventIdKey}, ${DELIVERY_ENVELOPE.destinationKey}: _destination, ${DELIVERY_ENVELOPE.frameKey}: _frame, ...fields } = event;`,
       "  const data: Record<string, unknown> = fields;",
@@ -1110,8 +1113,8 @@ export function renderChannelsModule(
       ...(carriesOrigin
         ? [
             sharedCarried.length === 0
-              ? `    ...originAttributes(${T.currentEventOrigin}()),`
-              : `    ...originAttributes(${JSON.stringify(sharedCarried)}.includes(type) ? ${T.orglessOrigin}(${T.currentEventOrigin}()) : ${T.currentEventOrigin}()),`,
+              ? "    ...originAttributes(origin),"
+              : `    ...originAttributes(${JSON.stringify(sharedCarried)}.includes(type) ? ${T.orglessOrigin}(origin) : origin),`,
           ]
         : []),
       ...(hasKafka
@@ -1195,7 +1198,7 @@ export function renderChannelsModule(
       "  opts: { fromRelay?: boolean } = {},",
       `): ${TT.DomainEventDispatcher} {`,
       "  return {",
-      `    async dispatch(event: ${TT.DomainEvent}): Promise<void> {`,
+      `    async dispatch(event: ${TT.DomainEvent}, origin: unknown): Promise<void> {`,
       // A relayed channel row names the address it is published to; a relayed
       // listener row names no channel and re-enters the local chain.
       `      const destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -1205,10 +1208,10 @@ export function renderChannelsModule(
       "          : CHANNEL_BINDINGS.some((b) => b.address === destination)",
       "            ? destination",
       "            : undefined;",
-      "      if (destination !== undefined && durableAddress === undefined) return inner.dispatch(event);",
+      "      if (destination !== undefined && durableAddress === undefined) return inner.dispatch(event, origin);",
       "      if (durableAddress) {",
-      "        if (!opts.fromRelay) return inner.dispatch(event); // outbox captures; relay publishes",
-      "        const envelope = envelopeFor(event, durableAddress);",
+      "        if (!opts.fromRelay) return inner.dispatch(event, origin); // outbox captures; relay publishes",
+      `        const envelope = envelopeFor(event, durableAddress${given});`,
       "        try {",
       "          await transportForAddress(transports, durableAddress).publish(durableAddress, envelope);",
       "        } catch (err) {",
@@ -1234,8 +1237,8 @@ export function renderChannelsModule(
       "        return;",
       "      }",
       "      const address = CHANNEL_ROUTING[event.type];",
-      "      if (!address) return inner.dispatch(event);",
-      "      const envelope = envelopeFor(event, address);",
+      "      if (!address) return inner.dispatch(event, origin);",
+      `      const envelope = envelopeFor(event, address${given});`,
       "      // An ephemeral channel is at-most-once and runs after the command",
       "      // committed: a broker that is down loses the envelope, never the",
       "      // command's answer.",
@@ -1478,8 +1481,8 @@ export function renderChannelsModule(
             "        // A refused envelope is reported by the listeners' consumer.",
             "        if (event === null) return;",
             carriesOrigin
-              ? `        await ${T.runAsEventOrigin}(originOf(envelope), async () => ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event));`
-              : `        ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`,
+              ? `        ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event, originOf(envelope));`
+              : `        ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event, null);`,
             "      }),",
             "    );",
           ]

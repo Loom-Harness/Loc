@@ -64,7 +64,7 @@ import { mikroRowVersionDeleteMethod } from "./mikroorm-guarded-write.js";
 import { rowRef } from "./mikroorm-shared.js";
 import {
   mikroWorkMembers,
-  PENDING_EVENTS,
+  pendingEventsLine,
   queryLines,
   saveTransactionLines,
   WORK_USER,
@@ -326,7 +326,7 @@ export function renderMikroDocumentRepository(
     saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
     ...attach,
     versioned && savedVersionDecl("    "),
-    PENDING_EVENTS,
+    pendingEventsLine(agg),
     ...saveTransactionLines(agg, [
       `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
       ...saveLines,

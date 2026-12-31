@@ -55,6 +55,7 @@ import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
+import { validateForeignAnswers } from "./checks/foreign-answer-checks.js";
 import { validateFrozenTargets, warnExperimentalTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
@@ -69,6 +70,7 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateMemberThroughId } from "./checks/id-member-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
+import { validateLambdaBlocks } from "./checks/lambda-block-checks.js";
 import { validateLateWidenedReads } from "./checks/late-widened-read-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
 import { validateLostPartWrites } from "./checks/lost-part-checks.js";
@@ -625,6 +627,7 @@ function validateLoomModelIn(
     validateDeclaredCreateParams(c, diags);
     validateEventSourcedDiscipline(c, diags);
     validateApplierBodies(c, diags);
+    validateLambdaBlocks(c, diags);
     validateEventLogStarts(c, diags);
     validatePartConstructionOwner(c, diags);
     validateProjections(c, diags, systemOfContext.get(c));
@@ -647,6 +650,7 @@ function validateLoomModelIn(
     validateApplicationHandlers(c, diags);
     // A `command` / `query` record has at most one handler, sent or not.
     validateOneHandlerPerRecord(c, diags);
+    validateForeignAnswers(c, diags);
     // A repository read a handler body runs only on some paths, which lowering
     // cannot hoist into a `let` (the workflow bodies get it inside
     // `validateWorkflows`).
