@@ -18,12 +18,22 @@ system Desk {
           sum := sum - n
           return sum
         }
+        operation take(n: money) requires currentUser.role == chief { sum := sum - n  precondition sum >= 0.00 }
         operation spend(n: money): bool or Short {
           if n > sum { fail Short { missing: n - sum } }
           sum := sum - n
           return true
         }
         function short(): string = label
+      }
+      // Only its owner sees a key.
+      aggregate Key {
+        label: string
+        stamped owner: string
+        filter this.owner == currentUser.id
+        stamp onCreate { owner := currentUser.id }
+        create(label: string) { label := label }
+        operation close() requires currentUser.role == clerk { label := "closed" }
       }
       criterion Labelled(text: string) of Slip = label == text
       // Reads the store: a test awaits it, with the repository it reads.
@@ -120,6 +130,21 @@ system Desk {
         let found = Slip.get(t.id)
         expect(found.sum).toBe(9.00)
       }
+      test "a row refused once is refused again, and then takes a call that fits" as { id: "ada", role: "chief" } {
+        let s = Slip.create(label: "coffee", sum: 10.00)
+        expect(s.take(99.00)).toThrow()
+        expect(s.take(99.00)).toThrow()
+        s.take(1.00)
+        expect(s.take(99.00)).toThrow()
+        let found = Slip.get(s.id)
+        expect(found.sum).toBe(9.00)
+      }
+      test "a caller who cannot see the row is refused, and the test keeps its copy" as { id: "carl", role: "clerk" } {
+        let k = Key.create(label: "front")
+        as { id: "eve", role: "guest" }
+        expect(k.close()).toThrow()
+        expect(k.label).toBe("front")
+      }
       test "a create inside an expectation is stored" as { id: "ada", role: "chief" } {
         expect(Slip.create(label: "tea", sum: 1.00).label).toBe("tea")
         let all = Slip.all()
@@ -135,4 +160,5 @@ system Desk {
 
 language Domain {
   term Slip { plural: Slips }
+  term Key { plural: Keys }
 }
