@@ -50,7 +50,7 @@ action put(h: H id, by: int) { n := by }   // React: the second parameter is los
 expect(Peek.size(k.id)).toBe(1)            // `test` calling a service that reads: does not build
 ```
 
-**2. Run our existing models under a second setting every night (3 hours, before v1).** Against: feature pairs, wrong declaration, adapters (66 issues; this reaches perhaps 25). Settings: each context in its own database (#8792, #8808, #8843, #9190, #9192), and a second context with the same names (#8976, #9026, #9040, #9106, #9123). I tried the databases today with 63 models: 54 gave the same answers as before, 3 need a broker I did not have, and 6 differed (see "Open points").
+**2. Run our existing models under a second setting every night (3 hours, before v1).** Against: feature pairs, wrong declaration, adapters (66 issues; this reaches perhaps 25). Settings: each context in its own database (#8792, #8808, #8843, #9190, #9192), and a second context with the same names (#8976, #9026, #9040, #9106, #9123). I tried the databases today with 63 models: 54 gave the same answers as before, 5 differed (see "Open points"), and 4 did not run (2 need a broker, 1 went over the memory limit, 1 I did not reach).
 
 **3. One shared answer to "what does this body read and change?" (5 hours, before v1).** Against: checks that see one spelling (26 issues). It follows functions, derived fields and operations. A helper exists (`walkReachedExprs`), but only one check file uses it. Evidence: #8866, #9002, #9061, #9119, #9145, #9152.
 
@@ -87,8 +87,8 @@ After these changes, one evaluation app in a new subject and one more day of cli
 
 ## Open points
 
-- **A decision:** with two databases, a row can be deleted while a row in the other database still refers to it. With one database the answer is 409. I found nothing about it in the language reference. Document it, or refuse the delete? It explains at least two of the six differences, probably three.
-- **`per-tenant-job`** does not build with two databases. That is the known #9192. **`timer-each-tenant`** differs only because `ddd test` cannot run two databases.
+- **A decision:** with two databases, a row can be deleted while a row in the other database still refers to it. With one database the answer is 409. I found nothing about it in the language reference. Document it, or refuse the delete? It seems to explain three of the five differences.
+- **`per-tenant-job`** does not build with two databases. That is the known #9192.
 - **`tenant-closed`** stops answering with two databases on Drizzle and the in-memory test database. On MikroORM with a real Postgres it passes. I did not find the cause.
 
 ## How sure is this?
