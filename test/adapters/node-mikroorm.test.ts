@@ -1169,10 +1169,10 @@ describe("mikroorm — persist-time audit stamping", () => {
       stamp onUpdate { updatedAt := now()  updatedBy := currentUser }
       aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
-        createdAt: datetime
-        createdBy:  guid
-        updatedAt: datetime
-        updatedBy:  guid
+        stamped createdAt: datetime
+        stamped createdBy: guid
+        stamped updatedAt: datetime
+        stamped updatedBy: guid
       }
     }
   }
@@ -1447,7 +1447,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(repo).not.toContain('{ kind: "CreditCard" }');
     // …with the containment child-table hydrate + diff-sync.
     expect(repo).toContain("ChargeRow");
-    expect(repo).toContain("const chargeRows = creditCard.charges.map((charge) =>");
+    expect(repo).toContain("charge: creditCard.charges.map((charge) =>");
     expect(repo).toContain("await em.upsertMany(ChargeRow, batch);");
     expect(repo).toContain("await em.nativeDelete(ChargeRow,");
   });

@@ -1,11 +1,8 @@
 block-bindings
-change-audited
 extern-caller
 membership-second-database
-observe-command
 read-audit-tenant
 refusal-params-in-blocks
-row-rules-without-tenant
 service-principal
 support-cause
 support-permission

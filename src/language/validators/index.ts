@@ -100,6 +100,7 @@ export { checkRoles } from "./roles.js";
 export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";
 export { checkStampFields } from "./stamp-fields.js";
+export { checkStampedFields } from "./stamped-fields.js";
 export {
   checkAssignOrCall,
   checkCallStmt,

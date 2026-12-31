@@ -13,7 +13,7 @@ system CanUiSystem {
       aggregate Ticket is optimisticallyConcurrent {
         title: string
         owner: string
-        managed closed: bool = false
+        protected closed: bool = false
         operation close() when not closed {
           closed := true
         }

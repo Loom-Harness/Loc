@@ -964,9 +964,7 @@ system Ledger {
   "loom.assign-through-local": orderOps('operation p() { let t = tag\n t.label := "x" }'),
   "loom.assign-to-derived": orderOps('operation p() { label := "x" }'),
   "loom.assign-to-id": orderOps("operation p(o: Order id) { this.id := o }"),
-  "loom.assign-to-immutable": orderOps(
-    'immutable code: string\n operation p() { code := "x" }\n stamp onUpdate { code := "y" }',
-  ),
+  "loom.assign-to-immutable": orderOps('immutable code: string\n operation p() { code := "x" }'),
   "loom.assign-to-local": orderOps("operation p(n: int) { n := 2 }"),
   "loom.assign-type-mismatch": orderOps("operation p() { name := 1 }"),
 
@@ -5307,7 +5305,7 @@ system P {
   subdomain D { context Orders has handlers {
     aggregate Order has crud {
       qty: int
-      managed total: int
+      stamped total: int
       function doubled(): int = qty * 2
       stamp onCreate { total := doubled() }
     }
@@ -6519,11 +6517,11 @@ system S {
   deployable d { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
 }`,
 
-  // A `money managed` field: off the create input, no `= <default>`, no stamp,
+  // A `protected` money field: off the create input, no `= <default>`, no stamp,
   // and `money` is the one scalar with NO language-defined absent value — a
   // `Decimal` has no agreed zero, so node's create factory emitted `total:
   // null` into a non-nullable slot while .NET persisted a fabricated `0`.
-  // Deliberately `money` and not `int`: an `int managed` IS constructible (the
+  // Deliberately `money` and not `int`: an `int` one IS constructible (the
   // seed is `0`) and must stay silent, which is what keeps this fixture
   // honest about what the gate refuses.
   "loom.unconstructible-server-field": `
@@ -6531,7 +6529,7 @@ system Unconstructible {
   subdomain S { context Billing has handlers {
     aggregate Invoice has crud {
       reference: string
-      managed total: money
+      protected total: money
     }
   } }
 }`,

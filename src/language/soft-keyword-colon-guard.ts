@@ -86,8 +86,9 @@ export const GUARDED_SOFT_KEYWORDS: readonly string[] = [
   // FieldAccess, in front of a name: `secret: string` is a field named so
   "immutable",
   "internal",
-  "managed",
+  "protected",
   "secret",
+  "stamped",
   "token",
   // TypeRef suffix: `rows: Row paged`
   "paged",

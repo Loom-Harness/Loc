@@ -139,7 +139,7 @@ language Domain {
 `;
 
 /** Loaded before the app: appends each statement the app's `pg` client sends to `file`. */
-const recorder = (file) => `
+export const recorder = (file) => `
 import { appendFileSync } from "node:fs";
 import { createRequire } from "node:module";
 let pg;

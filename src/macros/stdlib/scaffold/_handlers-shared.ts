@@ -63,6 +63,7 @@ import { isGrammarKeyword, isSoftKeyword } from "../../../language/soft-keywords
 import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { builtinAggregate } from "../../../util/builtin-aggregates.js";
+import { isNeverRead } from "../../../util/field-access.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -848,7 +849,7 @@ export function instanceRecordFields(
 ): readonly { readonly name: string; readonly type: TypeRef }[] {
   const rest = workflow.members
     .filter(isProperty)
-    .filter((p) => p !== key && p.type && p.access !== "internal" && p.access !== "secret");
+    .filter((p) => p !== key && p.type && !isNeverRead(p.access));
   return [key, ...rest].map((p) => ({ name: p.name, type: p.type! }));
 }
 

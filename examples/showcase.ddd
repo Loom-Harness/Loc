@@ -82,7 +82,7 @@ system DevPlatform {
     // `with` is the sugar twin. Adds `createdByRole`, a read filter, and an
     // onCreate stamp to every implementor.
     capability ownerStamped {
-        createdByRole: string
+        stamped createdByRole: string
         // SelfType — `Self id` resolves to the implementor's own id type.
         supersededBy: Self id?
         filter this.createdByRole == currentUser.role

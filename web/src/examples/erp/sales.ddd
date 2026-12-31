@@ -39,7 +39,8 @@ subdomain Sales {
       customerId: Customer id
       status: SalesOrderStatus = Draft
       priority: Priority = Normal
-      managed placedAt: datetime
+      stamped placedAt: datetime
+      stamp onCreate { placedAt := now() }
       shipTo: Address
       contains lines: SalesOrderLine[]
 

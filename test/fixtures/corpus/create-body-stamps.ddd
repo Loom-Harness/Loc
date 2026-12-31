@@ -6,7 +6,7 @@
 //     event it emits see it — not the factory's placeholder;
 //   - a self-reading stamp (`slug := "s-" + title`) is on the instance after the
 //     save, so a handler reading `p.slug` answers what the row holds;
-//   - a `managed` field with a value-object literal default is constructed with
+//   - a `protected` field with a value-object literal default is constructed with
 //     it;
 //   - a named `precondition` that lives only in a `create` body answers the
 //     domain floor.
@@ -33,10 +33,10 @@ system CreateBodyStamps {
 
       aggregate Proposal is optimisticallyConcurrent {
         title: string
-        managed slug: string
-        managed requestedBy: Directory.Member id unchecked
-        managed decision: Decision = Decision { code: Pending }
-        managed labels: string[] = ["new"]
+        stamped slug: string
+        stamped requestedBy: Directory.Member id unchecked
+        protected decision: Decision = Decision { code: Pending }
+        protected labels: string[] = ["new"]
         stamp onCreate {
           slug := "s-" + title
           requestedBy := currentUser.memberId

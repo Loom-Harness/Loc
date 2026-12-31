@@ -29,11 +29,10 @@ import { isDerivedGate } from "../../util/op-gates.js";
 // with no modifier is DECLARED `editable`, and whether `update` takes it would
 // no longer be readable off the field, only off every operation body.
 //
-// THE REMEDY is to leave `has crud`: it is for a record without a lifecycle,
-// and a gated transition is one.  The aggregate then writes its own `create`
-// and `update`, without the field.  No access word closes the bypass and keeps
-// the transition: an `immutable` field is given once, at creation, and
-// `approve()` could not assign it (`loom.assign-to-immutable`).
+// THE REMEDY is the word `protected`: clients read the field, neither input
+// takes it, and only an operation that assigns it by name changes it.  An
+// `immutable` field is given once, at creation, and `approve()` could not
+// assign it (`loom.assign-to-immutable`).
 //
 // SCOPE — an operation that GATES the field.  Three gate shapes count, each
 // a declared claim by the author that the field moves only under a condition:
@@ -57,8 +56,8 @@ import { isDerivedGate } from "../../util/op-gates.js";
 // ordinary editable data and never fires.
 //
 // CREATE.  The field is on the create input too (every update-writable field
-// is), so a client can also seed any state at `POST /<plural>`.  Writing the
-// `create` by hand closes that half as well.
+// is), so a client can also seed any state at `POST /<plural>`.  `protected`
+// closes that half as well.
 //
 // SEVERITY — a counted WARNING, not an advisory hint.  Each trigger is a
 // real bypass of a gate the author wrote, and none has a legitimate reading

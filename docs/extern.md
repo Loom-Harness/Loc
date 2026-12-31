@@ -549,6 +549,9 @@ operations and no field you can assign (`order.ship("DHL")` and `order.code = "x
 not compile), and a repository takes back only what a gated function returned.
 The repository checks that when the body runs, too, so a cast or an `any` fails with a 500
 and stores nothing. The same goes for a row whose operation threw partway: load it again.
+Code that catches a failed `save` or `saveAll` loads the rows again, too, all of them for a
+`saveAll`: the repository undid the whole call. An act on the old object throws, and so does a
+save of it. A row that was new has to be made again.
 Reading a row twice in one request answers the same object, with the changes made on it;
 saving it a second time with no act in between does nothing.
 

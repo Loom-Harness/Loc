@@ -4,6 +4,7 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
+import { isNeverSent } from "../../util/field-access.js";
 import { contextMembers } from "../builtin-libraries.js";
 import { isInferredContainment } from "../containment.js";
 import type { DddServices } from "../ddd-module.js";
@@ -490,10 +491,10 @@ function resolveAggregateByName(name: string, from: AstNode, model: Model): Aggr
 // `loom.create-unknown-field` / `loom.create-server-field` — validate the
 // argument NAMES of an aggregate factory call `Agg.create(x: a, …)`.  The
 // generated factory input is the aggregate's create-input contract — declared
-// `Property` members whose access is NOT `managed`/`token`/`internal` (the same
+// `Property` members whose access is NOT `protected`/`stamped`/`token`/`internal` (the same
 // `forCreateInput` matrix the wire DTO and every backend's `create(...)` derive
 // from).  Passing a server-owned field (`Task.create(createdAt: now())` where
-// `createdAt` is `managed`, or a capability-injected `tenantId`/`version`) or a
+// `createdAt` is `stamped`, or a capability-injected `tenantId`/`version`) or a
 // typo'd name would emit a call the emitted project's OWN `tsc`/`vitest`
 // refuses (the field isn't on the factory input type).  This closes that gap at
 // the call site — the factory twin of `loom.unknown-construction-field` for
@@ -503,8 +504,6 @@ function resolveAggregateByName(name: string, from: AstNode, model: Model): Aggr
 // construction.  A writable field a declared `create(…)` leaves out is
 // `loom.create-args`.
 // ---------------------------------------------------------------------------
-
-const SERVER_OWNED_ACCESS: ReadonlySet<string> = new Set(["managed", "token", "internal"]);
 
 export function checkFactoryCreateFields(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
@@ -518,8 +517,7 @@ export function checkFactoryCreateFields(model: Model, accept: ValidationAccepto
     const writable = new Set<string>(factoryInputFieldNames(agg));
     const serverOwned = new Map<string, string>();
     for (const m of chainProperties(agg)) {
-      const access = typeof m.access === "string" ? m.access : "";
-      if (SERVER_OWNED_ACCESS.has(access)) serverOwned.set(m.name, access);
+      if (m.access && isNeverSent(m.access)) serverOwned.set(m.name, m.access);
     }
 
     for (const arg of fc.call.args) {
@@ -672,15 +670,14 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
     // Create-input contract mapped to declared types: the declared
     // `create(…)` parameters when there are any, else the `Property` members
     // (inherited ones included) whose access is NOT server-owned
-    // (`managed`/`token`/`internal`), the same set `checkFactoryCreateFields` admits by name.
+    // (`protected`/`stamped`/`token`/`internal`), the same set `checkFactoryCreateFields` admits by name.
     const createInput = new Map<string, Ty>();
     const params = declaredCreateParams(agg, fc.call.member);
     if (params) {
       for (const p of params) createInput.set(p.name, resolveTypeRef(p.type));
     } else {
       for (const m of chainProperties(agg)) {
-        const access = typeof m.access === "string" ? m.access : "";
-        if (!SERVER_OWNED_ACCESS.has(access)) createInput.set(m.name, resolveTypeRef(m.type));
+        if (!isNeverSent(m.access)) createInput.set(m.name, resolveTypeRef(m.type));
       }
     }
 

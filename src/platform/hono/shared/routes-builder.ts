@@ -263,7 +263,7 @@ export function buildRoutesFile(
   // The create schema + route are gated on `hasCreate`: an aggregate
   // that declares no create (explicit/`crud` → `canonicalCreate`) is
   // not constructible over HTTP and emits neither.  `forCreateInput`
-  // excludes server-controlled fields (`managed`, `token`, `internal`)
+  // excludes server-controlled fields (`protected`, `stamped`, `token`, `internal`)
   // from the client-supplied payload, keeping `immutable` (settable on
   // create) and `secret`.  Matches the .NET CreateRequest shape.
   // Event-sourced aggregates (appliers A2.2) are constructed from their
@@ -356,7 +356,7 @@ export function buildRoutesFile(
         agg.invariants,
         // Only fields present in the create input can be validated at the
         // wire boundary — an invariant over a field excluded from create
-        // (e.g. a `managed` collection) is enforced in the domain layer,
+        // (e.g. a `protected` collection) is enforced in the domain layer,
         // not here.  Passing the create-input set drops those refines so
         // the schema never references an absent field.
         new Set(requiredFields.map((f) => f.name)),

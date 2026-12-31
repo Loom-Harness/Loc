@@ -2,7 +2,7 @@
 // factory materializes itself.
 //
 // A `field: T = <expr>` the create input does not carry — kept off it by its
-// access modifier (`managed` / `internal` / `token`) or left out of a narrowed
+// access modifier (`protected` / `stamped` / `internal` / `token`) or left out of a narrowed
 // declared `create(…)` — still carries a declared default, and a default is a
 // CONSTRUCTION rule: no client param carries the field, so the public `create`
 // factory is the only place its value can be materialized.  Miss it and the
@@ -43,7 +43,7 @@ export function isConstructionSeedableDefault(e: ExprIR): boolean {
 /**
  * Fields the `create` factory must seed with their declared default because
  * they are outside the create-input set (`inputNames` — the aggregate's
- * `createInputFields`: `forCreateInput` drops `token`/`managed`/`internal`,
+ * `createInputFields`: `forCreateInput` drops `token`/`protected`/`stamped`/`internal`,
  * and a narrowed declared `create(…)` drops every field its list leaves out)
  * yet their default is {@link isConstructionSeedableDefault}.
  *
@@ -67,8 +67,8 @@ export function constructionSeededFields<T extends WithAccess & FieldWithDefault
 /**
  * Fields the `create` factory seeds with their LANGUAGE-DEFINED absent value
  * (`src/ir/util/server-init-seed.ts`): outside the create input, not optional,
- * and carrying no construction-seedable default — `managed openedAt: datetime`
- * is created at now, `managed hits: int` at 0, `managed labels: string[]` at
+ * and carrying no construction-seedable default — `protected openedAt: datetime`
+ * is created at now, `protected hits: int` at 0, `protected labels: string[]` at
  * `[]`.
  *
  * The seed table decides WHICH types have a value; this decides WHICH fields

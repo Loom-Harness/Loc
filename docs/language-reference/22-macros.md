@@ -84,16 +84,16 @@ Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prel
 
 | Capability | Adds |
 |---|---|
-| `timestamped` | `createdAt` / `updatedAt` (`managed`) + the `onCreate` / `onUpdate` stamp rules |
-| `attributed` | `createdBy` / `updatedBy` (`managed`) + the principal stamp rules |
-| `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter not this.isDeleted` |
+| `timestamped` | `createdAt` / `updatedAt` (`stamped`) + the `onCreate` / `onUpdate` stamp rules |
+| `attributed` | `createdBy` / `updatedBy` (`stamped`) + the principal stamp rules |
+| `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`protected`) + `filter not this.isDeleted` |
 | `tenantOwned` | `tenant` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
 | `optimisticallyConcurrent` | `token rowVersion: int = 1` — the optimistic-concurrency marker |
 
 ## `crud`
 
-`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `managed` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `timestamped`) and any field targeted by a `stamp onCreate` / `stamp onUpdate` are skipped regardless of access.
+`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `protected` / `stamped` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `timestamped`) are skipped regardless of access.
 
 Pass `updateOnly: true` to suppress `create`/`destroy` — for composing with a macro or capability that owns the create/delete lifecycle.
 
@@ -104,7 +104,7 @@ aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   price: decimal
   immutable sku: string        // create-only: dropped from update
-  managed createdAt: datetime  // server-seeded: dropped from both
+  protected sold: int = 0      // an operation changes it: dropped from both
 }
 ```
 == expanded
@@ -113,9 +113,9 @@ aggregate Product is optimisticallyConcurrent {
   name: string
   price: decimal
   immutable sku: string
-  managed createdAt: datetime
+  protected sold: int = 0
 
-  operation update(name: string, price: decimal) {   // sku, createdAt absent
+  operation update(name: string, price: decimal) {   // sku, sold absent
     name := name
     price := price
   }
@@ -347,7 +347,7 @@ An operation with a `when` guard whose gates read no parameter gets a **permissi
 context Support has handlers {
   aggregate Ticket is optimisticallyConcurrent {
     owner: string
-    managed closed: bool = false
+    protected closed: bool = false
     operation close() when not closed { closed := true }
     operation reassign(to: string) requires to != owner when not closed { owner := to }
   }
@@ -469,7 +469,7 @@ const ProductTotalsResponse = ProductTotalsRow.openapi("ProductTotalsResponse");
 
 > **Not macros.** The audit columns ship as built-in capabilities — apply them with `is`, not a `has` item.
 
-`timestamped` adds `createdAt` / `updatedAt`, `attributed` adds `createdBy: User id` / `updatedBy: User id` (all `managed`), each with its `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). See [Capabilities](11-capabilities-filters-stamps.md).
+`timestamped` adds `createdAt` / `updatedAt`, `attributed` adds `createdBy: User id` / `updatedBy: User id` (all `stamped`), each with its `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). See [Capabilities](11-capabilities-filters-stamps.md).
 
 ## Validation gates
 

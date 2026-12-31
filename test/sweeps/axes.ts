@@ -414,7 +414,7 @@ const PRINCIPAL: Readonly<Record<string, Point>> = {
     body: "aggregate K is optimisticallyConcurrent has crud { who: string = currentUser.name }",
   },
   createStamp: {
-    body: "aggregate K is optimisticallyConcurrent has crud { managed who: string n: int stamp onCreate { who := currentUser.name } }",
+    body: "aggregate K is optimisticallyConcurrent has crud { stamped who: string n: int stamp onCreate { who := currentUser.name } }",
   },
   fieldMask: {
     body: "aggregate K is optimisticallyConcurrent has crud { pay: int mask unless currentUser.permissions.contains(permissions.manage) }",

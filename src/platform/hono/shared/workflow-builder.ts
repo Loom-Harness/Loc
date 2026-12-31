@@ -895,11 +895,18 @@ function emitDispatcherFactory(
   out.push(`  ${hasHandlers ? "opts" : "_opts"}: InProcessDispatchOptions = {},`);
   out.push(`): ${TT.DomainEventDispatcher} {`);
   out.push(`  const dispatcher: ${TT.DomainEventDispatcher} = {`);
-  out.push(`    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`);
+  out.push(
+    `    async dispatch(event: ${TT.Events}.DomainEvent${hasHandlers ? ", origin: unknown" : ""}): Promise<void> {`,
+  );
   out.push(`      switch (event.type) {`);
   for (const [event, fns] of byEvent) {
     out.push(`        case "${event}": {`);
     out.push(`          const raised = opts.raise?.(dispatcher) ?? dispatcher;`);
+    const from = orgless.has(event) ? "from" : "origin";
+    if (orgless.has(event))
+      out.push(
+        `          const from = ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(origin as ${TT.EventOrigin} | null);`,
+      );
     if (destinations)
       out.push(
         `          const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -907,15 +914,15 @@ function emitDispatcherFactory(
     for (const fn of fns) {
       const command = commands.get(fn);
       const reacting = ref(tsNamed(NODE_MODULES.reactions, "reacting"));
-      const reaction = `${reacting}(on, raised, ${JSON.stringify(whys.get(fn))}, (work) => ${calls.get(fn)}(work, event))`;
+      const reaction = `${reacting}(on, raised, ${JSON.stringify(whys.get(fn))}, ${from}, (work) => ${calls.get(fn)}(work, event))`;
       const call =
         command === undefined
           ? reaction
           : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${reaction})`;
       const frame = orgless.has(event)
-        ? `${T.runAsEventOrigin}(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${T.currentEventOrigin}()), () => ${call})`
+        ? `${T.runAsEventOrigin}(from, () => ${call})`
         : systemFrame(event)
-          ? `${T.runAsEventOrigin}(${T.currentEventOrigin}(), () => ${call})`
+          ? `${T.runAsEventOrigin}(origin as ${TT.EventOrigin} | null, () => ${call})`
           : call;
       const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;
       if (!destinations) {

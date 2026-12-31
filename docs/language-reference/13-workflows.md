@@ -992,16 +992,16 @@ async function fulfillmentOnPaymentReceivedApply(work: Work<StoreCaller>, paid: 
 // `work` of its own: for the system, in the tenant the event was raised in
 export function createInProcessDispatcher(db: NodePgDatabase<typeof schema>): DomainEventDispatcher {
   const dispatcher: DomainEventDispatcher = {
-    async dispatch(event: Events.DomainEvent): Promise<void> {
+    async dispatch(event: Events.DomainEvent, origin: unknown): Promise<void> {
       switch (event.type) {
         case "PaymentReceived": {
-          await reacting(db, dispatcher, "PaymentReceived continues fulfillment", (work) => fulfillmentOnPaymentReceived(work, event));
-          await reacting(db, dispatcher, "PaymentReceived continues settlement", (work) => settlementOnPaymentReceived(work, event));
+          await reacting(db, dispatcher, "PaymentReceived continues fulfillment", origin, (work) => fulfillmentOnPaymentReceived(work, event));
+          await reacting(db, dispatcher, "PaymentReceived continues settlement", origin, (work) => settlementOnPaymentReceived(work, event));
           break;
         }
         case "OrderPlaced": {
-          await reacting(db, dispatcher, "OrderPlaced starts fulfillment", (work) => fulfillmentStartOrderPlaced(work, event));
-          await reacting(db, dispatcher, "OrderPlaced starts settlement", (work) => settlementStartOrderPlaced(work, event));
+          await reacting(db, dispatcher, "OrderPlaced starts fulfillment", origin, (work) => fulfillmentStartOrderPlaced(work, event));
+          await reacting(db, dispatcher, "OrderPlaced starts settlement", origin, (work) => settlementStartOrderPlaced(work, event));
           break;
         }
         default: break;
@@ -1298,7 +1298,7 @@ The records `has handlers` writes are named after the operation ([Handler names]
 
 A workflow changes aggregates **only** by sending a `command` record to the one handler that catches it (`loom.workflow-changes-aggregate`), and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`).
 
-Every block of a workflow (`create`, `on(e) by key`, `on(cmd) by key`) is one transaction: the sends into the workflow's own database, its state write and the outbox rows of its `emit`s commit together, and a failure keeps none of them. There are no steps in `version 1`: `step`, `undo` and `final` belong to a later language version and are refused, and a sequence of stages is written as reactions to events, with compensation as an explicit reaction to the failure event ([`../workflow.md`](../workflow.md#sequences-and-compensation)).
+Every block of a workflow (`create`, `on(e) by key`) is one transaction: the sends into the workflow's own database, its state write and the outbox rows of its `emit`s commit together, and a failure keeps none of them. There are no steps in `version 1`: `step`, `undo` and `final` belong to a later language version and are refused, and a sequence of stages is written as reactions to events, with compensation as an explicit reaction to the failure event ([`../workflow.md`](../workflow.md#sequences-and-compensation)).
 
 ```ddd
 workflow PlaceOrder {

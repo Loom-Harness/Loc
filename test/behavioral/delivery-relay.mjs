@@ -112,10 +112,10 @@ export async function run() {
     let noQueueFor;
     const chain = (h) => {
       const next = projectionTee(h, createInProcessDispatcher(h));
-      return { ...next, dispatch: async (e) => {
+      return { ...next, dispatch: async (e, origin) => {
         if (e.label === "unsayable" && e.__destination === "Ledger/create/Audit.Ledger.Posted") throw new Error("a \\0 byte" + "x".repeat(5000));
         if (e.__destination === noQueueFor) throw Object.assign(new Error("no queue is bound"), { name: "UnroutedEventError" });
-        return next.dispatch(e);
+        return next.dispatch(e, origin);
       } };
     };
     const relay = (n = 1) => {

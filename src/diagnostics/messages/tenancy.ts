@@ -21,10 +21,14 @@ export const segments = [
 ] as const;
 
 export const messages = {
-  "loom.tenant-moved": (p: { agg: unknown; operation: unknown; field: unknown }) =>
-    `operation '${p.operation}' of '${p.agg}' assigns '${p.field}', the tenant the row belongs to. A row stays ` +
+  "loom.tenant-moved": (p: { agg: unknown; body: unknown; field: unknown }) =>
+    `${p.body} of '${p.agg}' assigns '${p.field}', the tenant the row belongs to. A row stays ` +
     `with the tenant it was created in: remove the assignment, and create the row in the other tenant instead ` +
-    `(\`with tenant (…) { … }\` in a handler).`,
+    `(\`with currentTenant = … { … }\` in a handler).`,
+  "loom.tenant-moved#stamp": (p: { agg: unknown; event: unknown; field: unknown }) =>
+    `the \`stamp ${p.event}\` of '${p.agg}' sets '${p.field}', the tenant the row belongs to. A row belongs to the ` +
+    `tenant it is created in, and stays with it: remove the assignment, and create the row in the other tenant ` +
+    `instead (\`with currentTenant = … { … }\` in a handler).`,
   "loom.tenant-field-collision": (p: { name: unknown }) =>
     `aggregate '${p.name}' is tenant data, so 'tenantOwned' gives it a field 'tenant': the tenant a row belongs to. ` +
     `Rename this member, or delete it if it means the row's own tenant.`,

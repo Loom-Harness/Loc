@@ -378,14 +378,14 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
           name: string
           internal tenantId: string
           secret apiKey: string
-          managed deletedAt: datetime?
+          protected deletedAt: datetime?
           token revision: int
         }
       }
     }
   `;
 
-  it("scalarColumnsForAggregate drops internal + secret, keeps managed", async () => {
+  it("scalarColumnsForAggregate drops internal + secret, keeps stamped", async () => {
     const { model, errors } = await parseString(withPlurals(withAccessFields));
     expect(errors).toEqual([]);
     const widget = findNode(model, "Aggregate", "Widget");

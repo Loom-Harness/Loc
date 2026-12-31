@@ -17,10 +17,6 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 (R1–R5); data visibility is flat by
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
-> **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
-> - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
-> - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
-
 ## Surface
 
 ```ddd
@@ -419,16 +415,23 @@ stays, as the standing record that this read crosses the boundary.
 ## A row stays with its tenant
 
 The create stamps `tenant`, and nothing changes it afterwards: the rows below the
-row and the references to it carry the same tenant. An operation that assigns another
-one is refused, `loom.tenant-moved`:
+row and the references to it carry the same tenant. A body that assigns another one is
+refused, `loom.tenant-moved`: an operation, a `destroy`, an `apply`, and a `stamp`,
+whether `onCreate` or `onUpdate`, of the aggregate, its context or a capability. That
+includes `tenant := currentTenant`, which only a `stamp onCreate` may say: whoever writes a
+shared row later may work in another tenant.
 
 ```ddd
 operation move(to: Org id) { tenant := to }   // error: loom.tenant-moved
+stamp onUpdate { tenant := owner }            // error: loom.tenant-moved
 ```
 
 To hand data to another tenant, a handler creates a new row there
-([`with tenant`](#the-with-statement)). The assignment in a `create` is refused too
+([`with currentTenant = …`](#the-with-statement)). The assignment in a `create` is refused too
 (`loom.create-param-overwritten`), since the stamp replaces it.
+
+On node, a [hand-written operation](extern.md) that sets the row's `_tenant` is refused when the
+row is saved: the transaction rolls back and the request answers 500.
 
 ## Unique keys are per tenant
 

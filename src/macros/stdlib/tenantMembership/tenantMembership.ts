@@ -16,7 +16,7 @@
 //   user (optional until bound), role, name, email, invitedAt,
 //   status (`HStatus`: invited | active | left | revoked | erased; default
 //   invited)
-//   `tenant`, the field `tenantOwned` declares, is `managed` here and not
+//   `tenant`, the field `tenantOwned` declares, is `stamped` here and not
 //     `internal`: a caller reads their rows of every tenant, so each names its own
 //   create(email, role) — the invite, whose request carries only these two
 //     (the bind writes `user`): `requires currentUser.isSystem or
@@ -365,12 +365,10 @@ export default defineMacro({
         maskUnless: mask(),
       }),
       field("invitedAt", primType("datetime", { optional: true }), {
-        access: "managed",
-        default: nowExpr(),
+        access: "stamped",
       }),
-      field("status", namedType(n.status), { access: "managed", default: status("invited") }),
-      // The invite's time, which the expiry and the revocation rule read.  A
-      // stamp, because the create factory has no clock for a field default.
+      field("status", namedType(n.status), { access: "protected", default: status("invited") }),
+      // The invite's time, which the expiry and the revocation rule read.
       ...contextStamp({ onCreate: [{ field: "invitedAt", value: nowExpr() }] }),
       create(
         [param("email", primType("string", { optional: true })), param("role", primType("string"))],

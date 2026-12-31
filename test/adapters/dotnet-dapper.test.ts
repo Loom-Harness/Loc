@@ -1202,8 +1202,8 @@ describe("dapper capability filters", () => {
   });
 
   it("applies lifecycle stamps as bound upsert params: onUpdate in the SET, onCreate INSERT-only", async () => {
-    const body = `createdAt: datetime
-        updatedAt: datetime
+    const body = `stamped createdAt: datetime
+        stamped updatedAt: datetime
         stamp onCreate { createdAt := now()  updatedAt := now() }
         stamp onUpdate { updatedAt := now() }`;
     const { files, errors } = await emit(sys("dapper", body));

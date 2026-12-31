@@ -35,6 +35,7 @@ import type {
   Property,
   StringLit,
 } from "../language/generated/ast.js";
+import { isNeverRead, isWrittenBySave } from "./field-access.js";
 
 /** Whether this aggregate carries the DERIVED `history(id)` read — the
  *  macro-/validator-time (AST) mirror of the enrichment's `aggServesHistory`
@@ -51,7 +52,7 @@ import type {
  *      skips them);
  *    - the audit target — the three change observers (`isChangeAudited`);
  *    - at least one diffable field, so the timeline could say something.  The
- *      declared non-`internal`/`secret`/`managed`/`token` properties are a
+ *      declared non-`internal`/`secret`/`stamped`/`token` properties are a
  *      SUBSET of the IR's `historyDiffFields` (which also counts derived +
  *      containments), so a false here is a safe under-emit;
  *    - an author-declared `find history(...)` WINS over the derived read
@@ -116,9 +117,9 @@ function namesHost(agg: Aggregate, e: AstNode): boolean {
 
 /** A declared property that could carry a per-entry field change: the API-read
  *  set (`forApiRead`) minus the server-lifecycle stamp churn `forHistoryDiff`
- *  drops (`managed` / `token`). */
+ *  drops (`stamped` / `token`). */
 function isHistoryDiffProperty(m: { $type: string }): boolean {
   if (m.$type !== "Property") return false;
   const access = (m as Property).access;
-  return access !== "internal" && access !== "secret" && access !== "managed" && access !== "token";
+  return !isNeverRead(access) && !isWrittenBySave(access);
 }

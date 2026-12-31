@@ -58,7 +58,7 @@ system Rs43 {
         }
       }
       aggregate Ticket {
-        managed hits: int = 0
+        protected hits: int = 0
         create() { }
       }
     }
