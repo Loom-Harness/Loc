@@ -27,10 +27,14 @@ system ExternShowcase {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order is optimisticallyConcurrent, has crud {
+      // An order has a lifecycle, so it writes its own create and operations
+      // instead of `has crud`.
+      aggregate Order is optimisticallyConcurrent {
         reference: string
-        status: OrderStatus
+        protected status: OrderStatus = Draft
         riskScore: int check riskScoreMustBeFromZeroToOneHundred: riskScore >= 0 and riskScore <= 100
+
+        create(reference: string, riskScore: int) { }
 
         invariant referenceIsRequired: reference.trim().length > 0
         derived display: string = reference
