@@ -6394,9 +6394,10 @@ const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   optimisticallyConcurrent: [ROW_VERSION_COLUMN],
 };
 
-/** The value an EXISTING row unambiguously holds for a capability column the
- *  capability adds to a populated table, as a Postgres literal.  Only
- *  `softDeletable`'s flag qualifies: a row that existed before the capability
+/** The value an EXISTING row unambiguously holds for a capability column that
+ *  arrives on a populated table without a default, as a Postgres literal: an
+ *  aggregate may declare the member itself, without the capability's `= false`.
+ *  Only `softDeletable`'s flag qualifies: a row that existed before the capability
  *  was never soft-deleted, so it is `false` and nothing else.  Every other
  *  capability column is deliberately absent:
  *    - `tenantOwned.tenant_id` — which tenant owns a pre-tenancy row is a
