@@ -1,4 +1,5 @@
 {
+  "//": "Gate for D-REF-ADMISSION (docs/decisions): a reference an event of an event-sourced aggregate holds.",
   "title": "the events of an event-sourced aggregate hold references its save checks",
   "doc": "tenancy",
   "backends": [
