@@ -30,6 +30,9 @@ import type {
 export interface Raised {
   readonly event: { readonly type: string };
   readonly origin: unknown;
+  /** It is for another tenant than the one its cause began in, so its listeners log in a
+   *  frame of their own. */
+  readonly crosses?: true;
   /** The row it was raised on, for the log. */
   readonly on?: { readonly aggregate: string; readonly id: string };
 }

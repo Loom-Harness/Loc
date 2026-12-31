@@ -94,9 +94,10 @@ async function load(app: Map<string, string>): Promise<Loaded> {
   const at = (path: string) => import(/* @vite-ignore */ pathToFileURL(join(dir, path)).href);
   return {
     ...(await at("platform/ambient-work.mjs")),
+    ...(await at("platform/delivery.mjs")),
     ...(await at("platform/auth/callers.mjs")),
     ...(await at("platform/store.mjs")),
-    requestContext: (await at("platform/obs/als.mjs")).requestContext,
+    ...(await at("platform/obs/als.mjs")),
     principalCopy: (await at("platform/auth/principal-copy.mjs")).principalCopy,
     systemPrincipalFor: (await at("platform/auth/middleware.mjs")).systemPrincipalFor,
     /** The ambient frame, which a generated test and the log still use. */
@@ -567,7 +568,7 @@ describe("a body in blocks", async () => {
   /** Who it is, where it works and has its home, who the log names, what an event it raises
    *  carries, and what the reaction to one it raises on a row of `initech` carries on. */
   const seen = async (work: Loaded, actor: string | null, blocks: readonly Block[]) =>
-    m.logFrame(actor, () =>
+    m.runInOwnContext(actor, () =>
       within(m, work, blocks, async ({ caller }) => {
         const carried = (o: Loaded) =>
           `${o.tenant} cause ${o.causedBy ?? "-"}/${o.cause?.id ?? "-"} from ${o.sentFrom ?? "-"}`;
@@ -869,6 +870,75 @@ describe("what blocks look up", () => {
   });
 });
 
+// An event for another tenant leaves the user behind, in its listeners' log lines too.
+describe("the log of a delivery", async () => {
+  // The first has blocks of a cause, the second events between partners.
+  const m = await load(await project("service-principal"));
+  const partners = await load(await project("tenant-links"));
+  m.bindCallerLookups?.({ stateOf: async () => "open" });
+  partners.bindCallerLookups({ stateOf: async () => "open", isPartner: async () => true });
+  const ann = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
+  const tick = workOf(m.reactionTo(null, "every night"));
+
+  /** Whose lines a listener of `raised` writes, and whether they are the request's. */
+  const logged = async (raised: Loaded, by: Loaded = m): Promise<string> => {
+    let said = "";
+    await by.runInOwnContext("ann", async () => {
+      const request = by.requestContext().correlationId;
+      const listener = async () => {
+        const { correlationId, actorId } = by.requestContext();
+        said = `${correlationId === request ? "the request's" : "its own"}, of ${actorId ?? "nobody"}`;
+      };
+      await by.deliveryOf({ dispatch: listener }).deliver(raised);
+    });
+    return said;
+  };
+  const raisedIn = (work: Loaded, blocks: readonly Block[]) =>
+    within(m, work, blocks, async ({ caller }) => m.raisedBy(caller, [Paid])[0]);
+
+  it.each<[string, readonly Block[]]>([
+    ["its own tenant", []],
+    ["a block of its own tenant", [{ in: "acme" }]],
+    ["a block of a cause", [cause]],
+    ["a block of a cause in its own tenant", [{ in: "acme" }, cause]],
+  ])("is the request's for an event of %s", async (_, blocks) => {
+    expect(await logged(await raisedIn(ann, blocks))).toBe("the request's, of ann");
+  });
+
+  it.each<[string, readonly Block[]]>([
+    ["another tenant", [{ in: "globex" }]],
+    ["a cause in another tenant", [{ in: "globex" }, cause]],
+    ["another tenant as the cause", [cause, { in: "globex" }]],
+    ["a third tenant", [{ in: "globex" }, { in: "initech" }]],
+  ])("is its own for an event of %s", async (_, blocks) => {
+    expect(await logged(await raisedIn(ann, blocks))).toBe("its own, of nobody");
+  });
+
+  it("is its own for a row of another tenant, a named one and a tick's", async () => {
+    const own = "its own, of nobody";
+    expect(await logged(m.raisedBy(ann.caller, [Paid], "globex")[0])).toBe(own);
+    const named = partners.raisedInto("globex", { type: "Told" });
+    expect(await logged(partners.raisedBy(ann.caller, [named])[0], partners)).toBe(own);
+    expect(await logged(await raisedIn(tick, [{ in: "globex" }]))).toBe(own);
+    expect(await logged(await raisedIn(tick, []))).toBe("the request's, of ann");
+  });
+
+  it("names the user for an event every tenant shares", async () => {
+    expect(await logged(m.sharedBy(ann.caller, [Paid])[0])).toBe("its own, of ann");
+  });
+
+  it("goes by where each event of a body was raised", async () => {
+    const told = await within(partners, ann, [{ in: "globex" }], async (w) =>
+      partners.raisedIn(w, { type: "Told" }),
+    );
+    const [abroad, home] = partners.raisedBy(ann.caller, [told, Paid]);
+    expect([await logged(abroad, partners), await logged(home, partners)]).toEqual([
+      "its own, of nobody",
+      "the request's, of ann",
+    ]);
+  });
+});
+
 describe("the bridge of a generated test", async () => {
   const m = await load(await project("service-principal"));
   const { ambient } = m;
@@ -906,7 +976,7 @@ describe("the bridge of a generated test", async () => {
     const work = m.ambientWork({ transaction: null }, { dispatch: async () => {} });
     expect(work.caller).toEqual({ kind: "anonymous" });
     expect(m.stampedBy(work.caller)).toEqual({ currentUser: null, actorId: null });
-    const nobody = await m.logFrame(null, async () => work.caller);
+    const nobody = await m.runInOwnContext(null, async () => work.caller);
     expect(nobody).toEqual({ kind: "anonymous" });
     expect(() => m.stampedTenant(nobody, "no organization")).toThrow("no organization");
   });

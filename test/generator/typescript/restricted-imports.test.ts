@@ -90,7 +90,7 @@ describe("the table", () => {
     },
     "a module takes its caller from its `work`": {
       line: 'import { requireCurrentUser } from "../platform/auth/middleware";',
-      admits: ["platform/delivery.ts", "platform/ambient-work.ts"],
+      admits: ["platform/ambient-work.ts"],
     },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
@@ -190,7 +190,9 @@ describe("a module that is handed its caller", () => {
       'import { requireCurrentUser } from "~/platform/auth/middleware";',
       'import { currentEventOrigin } from "~/platform/auth/middleware";',
     ])
-      expect(write(file, line), line).toThrow(/only shrinks/);
+      expect(write(file, line), line).toThrow(
+        /the caller is the `work`'s|takes its caller from its `work`/,
+      );
   });
 });
 

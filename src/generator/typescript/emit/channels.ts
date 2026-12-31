@@ -99,7 +99,7 @@ function consumeLines(o: {
   if (o.carriesOrigin)
     return [
       "        const origin = originOf(envelope);",
-      `        await ${T.runAsEventOrigin}(origin, ${run});`,
+      `        await ${T.runInOwnContext}(origin?.causedBy ?? null, ${run});`,
     ];
   return o.queues
     ? [`        await (${run})();`]
@@ -118,8 +118,7 @@ export function renderChannelsModule(
   valueObjects: readonly ValueObjectIR[] = [],
   /** The deployable carries auth: every envelope carries the raising frame's
    *  EVENT ORIGIN (`tenantid` / `causedby`, ruling D1)
-   *  and the consumer delivers each event inside the system principal of
-   *  that origin (`auth/middleware.ts` `runAsEventOrigin`), so a reactor in
+   *  and the consumer hands each event on with that origin, so a reactor in
    *  this deployable runs in the tenant that raised the event elsewhere. */
   carriesOrigin = false,
   /** The tenant-less (shared) events (`orglessEventNames`): their envelope names

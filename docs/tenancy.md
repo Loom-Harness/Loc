@@ -968,11 +968,9 @@ rows no tenant command owns. In a tenant system, a fold over tenant events
 **tenant-scoped**:
 
 - **Stamp.** The fold reads the event's tenant from its metadata — the event
-  origin of the frame the event is dispatched in (the raising request, the
-  stream tenant's frame for an event-sourced append, the row tenant's frame
-  for a state `tenantOwned` row a principal of another tenant wrote through a
-  write share, or the frame the outbox relay / broker consumer opens from
-  `tenantid`) — and stamps the row's
+  origin it carries: the tenant of the raising request, of the stream for an
+  event-sourced append, of the row for a state `tenantOwned` row a principal of
+  another tenant wrote through a write share, or the envelope's `tenantid` — and stamps the row's
   `tenant_id`, the column a `tenantOwned` table carries. An event with no
   tenant (raised outside any principal) folds into no row.
 - **Key.** The row is keyed by `(tenant_id, <key>)`, so two tenants folding
@@ -997,12 +995,11 @@ projection Totals key: acct {
 
 ```ts
 // node — host/projections.ts
-const origin = currentEventOrigin();
-const tenant = origin?.tenant;
+const tenant = work.caller.tenant; // the event's
 if (tenant == null) return;
-const state = (await loadTotals(db, key, tenant)) ?? { acct: key, tenantId: tenant };
+await foldIntoTotals(work, e.acct, …, (state) => { state.paid = e.amount; });
 // GET /projections/totals
-const rows = await db.select().from(schema.totalses).where(eq(schema.totalses.tenantId, String(requireCurrentUser().tenantId)));
+openTotals(work).all(); // the rows of `work.caller.tenant`
 ```
 
 ```sql
@@ -1233,8 +1230,8 @@ and writes in the event's tenant too
 ([`channels.md` § Event origin](channels.md#event-origin--the-reactors-tenant-across-the-outbox-and-the-broker)).
 
 ```ts
-// node — the stream's reactors run in the stream's tenant
-await runAsEventOrigin({ tenant: aggregate.tenant, causedBy: origin?.causedBy ?? null }, dispatchAll);
+// node — a listener starts from the origin the event carries
+await reacting(on, raised, "Paid starts Bill", origin, (work) => billStartPaid(work, event));
 ```
 
 ## The registry — `is tenantRegistry`

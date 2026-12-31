@@ -67,8 +67,8 @@ describe("reactor binds the system principal (ruling D1)", () => {
   it("node: runs in the event's frame and every emitted symbol is bound", async () => {
     const files = await generateSystemFiles(system("node", GATE));
     const relay = files.get("api/host/outbox.ts") ?? "";
-    // The reaction runs in its event's frame, whose caller is the system principal.
-    expect(relay).toContain("await runAsEventOrigin(origin, () =>");
+    // The reaction is handed its event's origin, whose caller is the system principal.
+    expect(relay).toContain(" as unknown as Events.DomainEvent, origin ?? null)");
     expect(files.get("api/ord/order.gates.ts") ?? "").toContain(
       "(work.caller.user.isSystem === true) ||",
     );

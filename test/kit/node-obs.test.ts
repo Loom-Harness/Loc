@@ -7,6 +7,7 @@ import {
   requestContextStore,
   requestLog,
   runInChildContext,
+  runInOwnContext,
   traceIds,
 } from "~/platform/obs/als";
 import { baseLogger } from "~/platform/obs/log";
@@ -53,5 +54,15 @@ describe("node kit: request context", () => {
 
   it("runInChildContext outside a request just runs the function", async () => {
     expect(await runInChildContext(async () => requestContext())).toBeUndefined();
+  });
+
+  it("a frame of its own takes nothing from the one it was opened in", async () => {
+    const asked = frame({ currentUser: { id: "ann" }, actorId: "ann", locale: "de" });
+    const seen = await requestContextStore.run(asked, () =>
+      runInOwnContext("sam", async () => requestContext()!),
+    );
+    expect(seen).toMatchObject({ currentUser: null, actorId: "sam", locale: "en", parentId: null });
+    expect([seen.correlationId, seen.scopeId]).not.toContain("c1");
+    expect(seen.traceId).toBe("");
   });
 });

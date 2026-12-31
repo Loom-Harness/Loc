@@ -23,7 +23,6 @@ import {
   obsFile,
   obsModule,
 } from "./layout.js";
-import { AMBIENT_READERS } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -134,8 +133,6 @@ const KINDS = {
   /** Runs the bodies of handlers and workflows, whose `with` blocks work for another
    *  caller. */
   withBlocks: (path) => /^[^/]+\/(?:dispatch|[^/]+\.workflow)\.ts$/.test(path),
-  /** Still asks the ambient frame who the caller is. */
-  ambientReader: (path) => AMBIENT_READERS.some((m) => m.file.test(path)),
   /** The log's frame: ids, the logger and the running command. */
   obs: (path) => path.startsWith(obsFile("x").slice(0, -"x.ts".length)),
 } as const satisfies Record<string, (path: string) => boolean>;
@@ -285,13 +282,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     from: (module) => `~/${module}` === obsModule("als"),
     names: ["requestContext", "requestContextStore"],
     only: ["auth", "obs", "bridge"],
-    why: "the caller is the `work`'s; the list of those that read the ambient frame only shrinks",
+    why: "the caller is the `work`'s, not the ambient frame's",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),
     names: ["requireCurrentUser", "currentEventOrigin"],
-    only: ["ambientReader", "bridge"],
-    why: "a module takes its caller from its `work`; the list of those that ask the frame only shrinks",
+    only: ["bridge"],
+    why: "a module takes its caller from its `work`",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),

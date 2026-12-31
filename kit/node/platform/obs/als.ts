@@ -84,6 +84,24 @@ export function runInChildContext<T>(fn: () => Promise<T>): Promise<T> {
   return requestContextStore.run(child, fn);
 }
 
+/** Run `fn` in a frame with ids of its own, for work no request waits for: a delivered
+ *  event, a timer's tick.  Its lines name `actorId`, the user behind that work. */
+export function runInOwnContext<T>(actorId: string | null, fn: () => Promise<T>): Promise<T> {
+  const own: RequestContext = {
+    correlationId: randomUUID(),
+    currentUser: null,
+    actorId,
+    locale: "en",
+    startedAt: Date.now(),
+    scopeId: randomUUID(),
+    parentId: null,
+    traceId: "",
+    spanId: "",
+    log: baseLogger,
+  };
+  return requestContextStore.run(own, fn);
+}
+
 /** Resolve the request-scoped logger.  Falls back to the process-level
  *  `baseLogger` when called outside a request (boot, shutdown, ad-hoc
  *  tests) so the call never throws and lines outside a request still

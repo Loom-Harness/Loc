@@ -114,7 +114,7 @@ function get(files: Map<string, string>, suffix: string): string {
 
 describe("event origin rides the outbox row and the envelope (ruling D1, item 3d)", () => {
   describe("node", () => {
-    it("platform/auth/middleware.ts: origin snapshot, origin → system principal, and the delivery frame", async () => {
+    it("platform/auth/middleware.ts: origin snapshot, and origin → system principal", async () => {
       const mw = get(await gen("node"), "ship_api/platform/auth/middleware.ts");
       expect(mw).toContain("export function currentEventOrigin(): EventOrigin | null {");
       expect(mw).toContain("    tenant: user.operatingTenant ?? null,");
@@ -127,32 +127,28 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       expect(mw).toContain(
         '    tenantId: (origin?.tenant ?? null) as unknown as UserClaims["tenantId"],',
       );
-      expect(mw).toContain("export function runAsEventOrigin<T>(");
-      expect(mw).toContain("      currentUser: systemPrincipalFor(origin ?? null),");
     });
 
-    it("producer: the outbox row records the origin; the relay re-opens it before publishing", async () => {
+    it("producer: the outbox row records the origin; the relay hands it on", async () => {
       const wf = get(await gen("node"), "sales_api/host/outbox.ts");
       // The writer is handed the origin and asks no frame for it.
       expect(wf).not.toContain("currentEventOrigin");
       expect(wf).toContain("deliveryRowsOf(event, origin)");
       expect(wf).toContain("const payload = { ...event, type, __origin: origin };");
       expect(wf).toContain("const { __origin: origin, ...payload } = message.payload");
-      expect(wf).toContain("await runAsEventOrigin(origin, () =>");
+      expect(wf).toContain("await runInOwnContext(origin?.causedBy ?? null, () =>");
       expect(wf).toContain(" as unknown as Events.DomainEvent, origin ?? null)");
-      expect(wf).toContain(
-        'import {\n  type EventOrigin,\n  runAsEventOrigin,\n} from "../platform/auth/middleware";',
-      );
+      expect(wf).toContain('import type { EventOrigin } from "../platform/auth/middleware";');
     });
 
-    it("envelope carries tenantid / causedby; the consumer delivers inside the origin", async () => {
+    it("envelope carries tenantid / causedby; the consumer hands it on", async () => {
       const ch = get(await gen("node"), "ship_api/host/channels.ts");
       expect(ch).toContain("  tenantid?: string;");
       expect(ch).toContain("    ...originAttributes(origin),");
       expect(ch).not.toContain("currentEventOrigin");
       expect(ch).toContain("        const origin = originOf(envelope);");
       expect(ch).toContain(
-        "        await runAsEventOrigin(origin, async () => {\n          if (!(await queue?.(event, envelope, origin))) await dispatcher.dispatch(event, origin);",
+        "        await runInOwnContext(origin?.causedBy ?? null, async () => {\n          if (!(await queue?.(event, envelope, origin))) await dispatcher.dispatch(event, origin);",
       );
       expect(ch).toContain("  return { tenant: tenantid ?? null, causedBy: causedby ?? null };");
       // Absence check: the envelope carries no hierarchy-path attribute.
