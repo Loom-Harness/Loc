@@ -326,10 +326,8 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           });
           continue;
         }
-        // A create or a destroy named by its own form, with nothing given.
-        if (c.resolved.args.length === 0 && (op.kind === "create" || op.kind === "destroy")) {
-          continue;
-        }
+        // A create named by its own form, with nothing given.
+        if (c.resolved.args.length === 0 && op.kind === "create") continue;
       }
       // A link reaches any GET route; a read (`QueryView`, `use`, `match
       // await`) only one that answers a JSON body.  `match await` also sends a
@@ -484,20 +482,26 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         }
       });
       // A form asks for what the call leaves out, but an aggregate's operation
-      // is sent to a record's address, which its form has no input for.
-      const sentTo = op.kind === "operation" ? "id" : undefined;
+      // or destroy is sent to a record's address, which its form has no input for.
+      const sentTo = op.kind === "operation" || op.kind === "destroy" ? "id" : undefined;
       for (const p of spec) {
         if (given.has(p.name) || !p.required) continue;
         if (op.bare && p.name !== sentTo) continue;
         once({
           severity: "error",
           code: "loom.api-call-argument",
-          message: diagMessage("loom.api-call-argument#missing", {
-            site: c.site,
-            api: c.api,
-            operation: c.operation,
-            arg: p.name,
-          }),
+          message: op.bare
+            ? diagMessage("loom.api-call-argument#form-record", {
+                site: c.site,
+                form: op.kind === "destroy" ? "DestroyForm" : "OperationForm",
+                call: `${c.api}.${c.resolved.name}`,
+              })
+            : diagMessage("loom.api-call-argument#missing", {
+                site: c.site,
+                api: c.api,
+                operation: c.operation,
+                arg: p.name,
+              }),
           source: `${ui.name}/${c.site}`,
         });
       }
