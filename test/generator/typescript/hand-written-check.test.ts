@@ -104,8 +104,8 @@ describe("a hand-written file", () => {
   });
 
   it.each([
-    ['import { actAsUser } from "../platform/auth/middleware";', "actAsUser"],
-    ['import { runAsUser as run } from "../platform/auth/middleware.js";', "runAsUser"],
+    ['import { principalOf } from "../platform/auth/middleware";', "principalOf"],
+    ['import { callerOf as run } from "../platform/auth/callers.js";', "callerOf"],
     ['import * as auth from "../platform/auth/middleware";', "*"],
     ['import { requestWork } from "../platform/auth/callers";', "requestWork"],
     ['import { registerUserVerifier } from "../platform/auth/verifier";', "registerUserVerifier"],

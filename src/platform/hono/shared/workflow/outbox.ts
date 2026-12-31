@@ -652,7 +652,7 @@ function emitRelay(
           `      const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = message.payload as Record<string, unknown> & {`,
           `        ${DELIVERY_ENVELOPE.originKey}?: ${TT.EventOrigin} | null;`,
           `      };`,
-          `      await ${T.runAsEventOrigin}(origin, () =>`,
+          `      await ${T.runInOwnContext}(origin?.causedBy ?? null, () =>`,
           ...(received === "takeReceived"
             ? [
                 `        payload.${DELIVERY_ENVELOPE.receivedKey} === undefined ? ${dispatched("payload", "origin ?? null")} : takeReceived(work, message.messageId, payload.${DELIVERY_ENVELOPE.receivedKey} as Parameters<typeof takeReceived>[2], origin),`,

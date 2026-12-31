@@ -27,7 +27,9 @@ import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
 import { AccountRepository } from ${J(join(deplDir, "books/account.repository.ts"))};
 import { depositAccount } from ${J(join(deplDir, "books/account.gates.ts"))};
-import { ambientWork } from ${J(join(deplDir, "platform/ambient-work.ts"))};
+import { deliveryOf } from ${J(join(deplDir, "platform/delivery.ts"))};
+import { anonymousScope } from ${J(join(deplDir, "platform/store.ts"))};
+import { withWork } from ${J(join(deplDir, "platform/work.ts"))};
 
 export async function run() {
   const pglite = new PGlite();
@@ -51,25 +53,25 @@ export async function run() {
 
     const id = (await call("POST", "/api/accounts", {})).body.id;
     await call("POST", "/api/accounts/" + id + "/deposit", { amount: 5 });
-    const events = { dispatch: async () => {} };
-    const work = ambientWork(db, events);
-    const stale = await new AccountRepository(work).getById(id);
+    await withWork(db, anonymousScope(), deliveryOf({ dispatch: async () => {} }), async (work) => {
+      const stale = await new AccountRepository(work).getById(id);
 
-    const destroyed = await call("DELETE", "/api/accounts/" + id);
-    const read = await call("GET", "/api/accounts/" + id);
-    check("removed: the stream is gone and the row is not found",
-      destroyed.status === 204 && read.status === 404 && (await count(id)) === 0,
-      { destroyed, read: read.status, rows: await count(id) });
+      const destroyed = await call("DELETE", "/api/accounts/" + id);
+      const read = await call("GET", "/api/accounts/" + id);
+      check("removed: the stream is gone and the row is not found",
+        destroyed.status === 204 && read.status === 404 && (await count(id)) === 0,
+        { destroyed, read: read.status, rows: await count(id) });
 
-    const changed = await depositAccount(work, stale, 1);
-    let refused;
-    try {
-      await db.transaction(async (tx) => { await new AccountRepository(ambientWork(tx, events)).save(changed); });
-    } catch (err) {
-      refused = err.constructor.name;
-    }
-    check("no revival: a handle folded before the destroy cannot append",
-      refused === "ConcurrencyError" && (await count(id)) === 0, { refused, rows: await count(id) });
+      const changed = await depositAccount(work, stale, 1);
+      let refused;
+      try {
+        await work.transaction((tx) => new AccountRepository(tx).save(changed));
+      } catch (err) {
+        refused = err.constructor.name;
+      }
+      check("no revival: a handle folded before the destroy cannot append",
+        refused === "ConcurrencyError" && (await count(id)) === 0, { refused, rows: await count(id) });
+    });
   } finally {
     await pglite.close();
   }

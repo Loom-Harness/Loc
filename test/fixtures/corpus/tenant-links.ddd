@@ -14,6 +14,9 @@
 //     tenants: it passes while the two tenants are partners and its reaction runs
 //     in `x`; between tenants that are not partners it is refused (403) and
 //     nothing is raised.  The link's own `PartnerUnlinked` notice is exempt.
+//   - A nested block compares with where the entry began: the tenants between do
+//     not count, and an event raised back at home crosses nothing.  An operation's
+//     own block goes by the same tenant, and `cause` by the one they worked in.
 //   - An aggregate operation raises an event in another tenant the same way:
 //     its save checks the partner rows on its own transaction, so a tell to a
 //     partner reacts in the partner's tenant and a tell to a stranger is refused
@@ -42,6 +45,7 @@ system TenantLinks {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
         operation announce(to: Org id, text: string) { emit Announced { to: to, text: text } }
+        operation passOn(to: Org id, text: string) { emit PassedOn { to: to, text: text } }
       }
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Acme" }
@@ -49,8 +53,10 @@ system TenantLinks {
         Org { id: "a0000000-0000-4000-8000-000000000003", name: "Initech" }
       }
       published event Announced { to: Org id  text: string }
+      published event PassedOn { to: Org id  text: string }
       // Ephemeral, so the reaction is started in the app at once, not by the relay.
       channel Announcements { carries: Announced  delivery: broadcast  retention: ephemeral }
+      channel Passing { carries: PassedOn  delivery: broadcast  retention: ephemeral }
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
@@ -81,6 +87,15 @@ system TenantLinks {
         }
         return 1
       }
+      command PingThrough { by: Orgs.Org id, to: Orgs.Org id, text: string }
+      commandHandler PingThroughHandler(cmd: PingThrough): int {
+        with currentTenant = cmd.by {
+          with currentTenant = cmd.to {
+            emit Pinged { text: cmd.text }
+          }
+        }
+        return 1
+      }
       workflow Notify {
         on(e: Pinged) {
           send CreateNotice { text: e.text }
@@ -108,6 +123,21 @@ system TenantLinks {
           send CreateHeard { text: e.text }
         }
       }
+      command TellThrough { by: Orgs.Org id, to: Orgs.Org id, text: string }
+      commandHandler TellThroughHandler(cmd: TellThrough): int {
+        with currentTenant = cmd.by {
+          let b = Bulletin.create(text: cmd.text)
+          b.tell(cmd.to)
+        }
+        return 1
+      }
+      workflow PassOn {
+        on(e: Orgs.PassedOn) {
+          with currentUser = cause {
+            with currentTenant = e.to { emit Told { text: e.text } }
+          }
+        }
+      }
       workflow TellOn {
         on(e: Orgs.Announced) {
           with currentTenant = e.to { emit Told { text: e.text } }
@@ -132,6 +162,8 @@ system TenantLinks {
     route POST "/partners/link" send Links.LinkPartner
     route POST "/partners/unlink" send Links.UnlinkPartner
     route POST "/ping" send Directory.Ping
+    route POST "/ping-through" send Directory.PingThrough
+    route POST "/tell-through" send Directory.TellThrough
   }
   storage primary { type: postgres }
   resource orgsState { for: Orgs, kind: state, use: primary }
@@ -203,6 +235,25 @@ system TenantLinks {
     expect(OpsApi.listNotices().total).toBe(1)
   }
 
+  test e2e "an event raised in a nested block is checked from where the entry began" against d {
+    // acme and globex are not partners, however often globex is entered.
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [] }
+    expect(OpsApi.pingThroughHandler(by: "a0000000-0000-4000-8000-000000000002", to: "a0000000-0000-4000-8000-000000000002", text: "twice")).toThrow(403)
+    // Through globex into initech, which is acme's partner; and back home.
+    expect(OpsApi.pingThroughHandler(by: "a0000000-0000-4000-8000-000000000002", to: "a0000000-0000-4000-8000-000000000003", text: "through")).toBe(1)
+    expect(OpsApi.pingThroughHandler(by: "a0000000-0000-4000-8000-000000000002", to: "a0000000-0000-4000-8000-000000000001", text: "home")).toBe(1)
+    let home = OpsApi.listNotices().items.where(x => x.text == "home").first()
+    expect(home.createdBy).toBe("ann")
+    // A partner entered twice: no user crosses.
+    expect(OpsApi.pingThroughHandler(by: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000003", text: "again")).toBe(1)
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
+    expect(OpsApi.listNotices().items.where(x => x.text == "twice").count).toBe(0)
+    as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk", permissions: [] }
+    expect(OpsApi.listNotices().items.where(x => x.text == "through").count).toBe(1)
+    let again = OpsApi.listNotices().items.where(x => x.text == "again").first()
+    expect(again.createdBy).toBe("00000000-0000-0000-0000-000000000000")
+  }
+
   test e2e "an operation raises an event in a partner tenant only, and it reacts there" against d {
     // acme tells initech, its partner: the event reacts in initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [] }
@@ -229,6 +280,31 @@ system TenantLinks {
     expect(OpsApi.listHeards().items.where(h => h.text == "for all").count).toBe(0)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
     expect(OpsApi.listHeards().items.where(h => h.text == "for all").count).toBe(1)
+  }
+
+  test e2e "an operation's own block goes by where the entry began" against d {
+    // initech has two partners, acme and globex, which are none of each other's.
+    as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
+    OpsApi.linkPartnerHandler(a: "a0000000-0000-4000-8000-000000000003", b: "a0000000-0000-4000-8000-000000000002")
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [] }
+    expect(OpsApi.tellThroughHandler(by: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000002", text: "round")).toThrow(403)
+    expect(OpsApi.tellThroughHandler(by: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000001", text: "back")).toBe(1)
+    expect(OpsApi.listHeards().items.where(h => h.text == "back").count).toBe(1)
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
+    expect(OpsApi.listHeards().items.where(h => h.text == "round").count).toBe(0)
+    as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
+    OpsApi.unlinkPartnerHandler(a: "a0000000-0000-4000-8000-000000000003", b: "a0000000-0000-4000-8000-000000000002")
+  }
+
+  test e2e "the cause of a shared event raises from their own tenant" against d {
+    as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
+    OpsApi.passOnOrg(id: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000002", text: "passed")
+    OpsApi.passOnOrg(id: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000001", text: "passed")
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
+    expect(OpsApi.listHeards().items.where(h => h.text == "passed").count).toBe(0)
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [] }
+    let h = OpsApi.listHeards().items.where(x => x.text == "passed").first()
+    expect(h.createdBy).toBe("00000000-0000-0000-0000-000000000000")
   }
 
   test e2e "a delivery between tenants carries the sending tenant and no user" against d {

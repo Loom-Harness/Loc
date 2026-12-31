@@ -54,6 +54,6 @@ describe("audited routes defer dispatch past their own transaction", () => {
     expect(src).toMatch(
       /await work\.join\(async \(work\) => \{\n\s+const parcelRepository: HandedParcelRepository = new ParcelRepository\(work\);/,
     );
-    expect(src).not.toMatch(/\bevents\b|ambientWork/);
+    expect(src).not.toMatch(/\bevents\b/);
   });
 });

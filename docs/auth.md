@@ -458,9 +458,10 @@ commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
 
 ```ts
 // node, sales/dispatch.ts
-await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (currentUser) => {
+await asPrincipal(work, { service: "Janitor" }, { site: "Sales:1663" }, async (work) => {
+  const orders = new OrderRepository(work);
   const o = await orders.getById(cmd.order);
-  // … the archive operation, its gate reading the janitor role's grants
+  await orders.save(await archiveOrder(work, o)); // its gate reads the janitor role's grants
 });
 ```
 
@@ -564,7 +565,7 @@ A `queryHandler` runs it with `Order.all(OrdersMine())`:
 
 ```ts
 // <context>/order.repository.ts (Hono)
-const ordersMineCriterion = () => eq(schema.orders.customerId, requireCurrentUser().customerId);
+const ordersMineCriterion = (__caller) => eq(schema.orders.customerId, userOf(__caller).customerId);
 
 async findMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
   let query = this.db.select().from(schema.orders).where(ordersMineCriterion()).orderBy(asc(schema.orders.id)).$dynamic();
@@ -1245,7 +1246,7 @@ context Sales has handlers {                       // no `tenancy` in the system
 // sales/read-scopes.ts, node
 export function orderScope(_use: ScopeUse = {}): SQL | undefined {
   return and(
-    or((requireCurrentUser().isSystem === true ? sql`true` : sql`false`), or(or(and((requireCurrentUser().role === "buyer" ? sql`true` : sql`false`), eq(schema.orders.createdBy, requireCurrentUser().id)), (requireCurrentUser().role === "admin" ? sql`true` : sql`false`)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), eq(schema.orders.open, true)))),
+    or((userOf(caller).isSystem === true ? sql`true` : sql`false`), or(or(and((userOf(caller).role === "buyer" ? sql`true` : sql`false`), eq(schema.orders.createdBy, userOf(caller).id)), (userOf(caller).role === "admin" ? sql`true` : sql`false`)), and((userOf(caller).role === "clerk" ? sql`true` : sql`false`), eq(schema.orders.open, true)))),
   );
 }
 ```

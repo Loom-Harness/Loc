@@ -1259,8 +1259,8 @@ const PLANNED_REFUSALS: readonly (readonly [
   [
     "whether the tenant entered is closed",
     "tenant-closed",
-    /auth\/middleware\.ts$/,
-    /throw new ForbiddenError/,
+    /auth\/callers\.ts$/,
+    /the tenant cannot be entered/,
   ],
 ];
 

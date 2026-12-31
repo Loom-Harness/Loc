@@ -20,9 +20,9 @@
   OperationForm { SalesApi.shipOrder(id: id) }                       // a generated operation: the same
   ```
 
-- `OperationForm` takes nothing from the page by itself: the record it writes to
-  is a value the call gives. A generated operation is sent to its record's
-  address, so its `id` is always given.
+- `OperationForm` and `DestroyForm` take nothing from the page by itself: the
+  record they write to is a value the call gives. A generated operation or
+  destroy is sent to its record's address, so its `id` is always given.
 - The fields never depend on what the handler's body does. A hand-written
   command has the form a generated operation has.
 - There is no fallback that walks the aggregate's fields, and no per-form

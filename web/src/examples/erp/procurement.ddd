@@ -25,17 +25,21 @@ subdomain Procurement {
       derived display: string = name
     }
 
-    aggregate PurchaseOrder is optimisticallyConcurrent, has crud {
+    // A purchase order has a lifecycle, so it writes its own create and operations
+    // instead of `has crud`.
+    aggregate PurchaseOrder is optimisticallyConcurrent {
       reference: string
       supplierId: Supplier id
-      status: PurchaseOrderStatus = Draft
+      protected status: PurchaseOrderStatus = Draft
       priority: Priority = Normal
       expectedAt: datetime
       // `provenanced`: every write to `total` is captured as a rule
       // snapshot, and the Hono backend records a runtime trace per write
       // (two write-sites below: addLine and applyDiscount).
-      total: money provenanced
+      protected total: money provenanced = 0
       contains lines: PurchaseOrderLine[]
+
+      create(reference: string, supplierId: Supplier id, priority: Priority, expectedAt: datetime) { }
 
       derived lineCount: int = lines.count
       derived display: string = reference
@@ -44,6 +48,7 @@ subdomain Procurement {
 
       function isMutable(): bool = status == Draft
 
+      // The unit cost is a parameter on purpose: it is the price the supplier quoted.
       operation addLine(productRef: string, qty: int, unitCost: Money) {
         precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
         precondition quantityMustBePositive: qty > 0
@@ -73,6 +78,8 @@ subdomain Procurement {
         status := Received
       }
 
+      operation close() when status == Received { status := Closed }
+
       operation cancel(reason: string) {
         precondition purchaseOrderCannotAlreadyBeReceived: status != Received
         precondition purchaseOrderCannotBeClosed: status != Closed
@@ -91,10 +98,8 @@ subdomain Procurement {
         let po = PurchaseOrder.create(
           reference: "PO-TEST-1",
           supplierId: "00000000-0000-0000-0000-000000000001",
-          status: Draft,
           priority: Normal,
-          expectedAt: "2026-01-15T00:00:00Z",
-          total: money("0")
+          expectedAt: "2026-01-15T00:00:00Z"
         )
         po.addLine("PRD-1", 3, Money { amount: 4.00, currency: USD })
         expect(po.lineCount).toBe(1)

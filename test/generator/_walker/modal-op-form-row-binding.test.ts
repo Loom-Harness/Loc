@@ -144,7 +144,9 @@ describe("the sibling shape that MUST keep working — a single-record data bind
 
   it("react renders the dialog + the op-form module for a detail-page modal", async () => {
     const out = allFiles(await generateSystemFiles(detailModalSystem));
-    expect(out).toContain('<ConfirmOrderDialog mutation={ confirm } id={ id ?? "" } />');
+    expect(out).toContain(
+      '<ConfirmOrderDialog mutation={ confirm } id={ order.data?.id ?? "" } />',
+    );
     expect(out).toContain("useConfirmOrder");
     expect(out).not.toContain("codegen:unrendered");
   });

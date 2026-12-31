@@ -68,6 +68,19 @@ export async function formWriteProbe(browser, origin) {
   await closed("add-line");
   expect("the stored total", (await read(`/orders/${order}`)).total, "7.5000");
 
+  // A form on a record writes to that record, not to the one of the page's address.
+  const milk = (await post("/products", { name: "milk", price: "1.00" })).id;
+  await page.goto(`${origin}/swap/${tea}/${milk}`);
+  await at("swap-update").click();
+  await asked("swap-update");
+  await at("swap-update-input-name").fill("oat");
+  expect("the update went to", (await submit("swap-update")).path, `/api/products/${milk}/update`);
+  await closed("swap-update");
+  page.once("dialog", (d) => d.accept());
+  const deleted = page.waitForRequest((r) => r.method() === "DELETE", { timeout: 15_000 });
+  await at("swap-destroy").click();
+  expect("the delete went to", new URL((await deleted).url()).pathname, `/api/products/${milk}`);
+
   // Nothing given: every field.
   await page.goto(`${origin}/bench/${order}`);
   await at("orders-op-importOrder").click();

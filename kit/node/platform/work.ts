@@ -30,6 +30,9 @@ import type {
 export interface Raised {
   readonly event: { readonly type: string };
   readonly origin: unknown;
+  /** It is for another tenant than the one its cause began in, so its listeners log in a
+   *  frame of their own. */
+  readonly crosses?: true;
   /** The row it was raised on, for the log. */
   readonly on?: { readonly aggregate: string; readonly id: string };
 }
@@ -114,7 +117,7 @@ interface Apart {
   readonly write: () => Promise<void>;
 }
 
-const newEntry = (id: object = {}): Entry => ({ id, open: undefined });
+const newEntry = (): Entry => ({ id: {}, open: undefined });
 
 const unit = (
   entry: Entry,
@@ -152,8 +155,8 @@ class Handed<out Caller> {
   /** Whose rows.  Assigning or defining it again throws, past a cast too. */
   declare readonly caller: Caller;
 
-  constructor(caller: Caller, asked?: () => Caller) {
-    Object.defineProperty(this, "caller", { enumerable: true, ...(asked ? { get: asked } : { value: caller }) });
+  constructor(caller: Caller) {
+    Object.defineProperty(this, "caller", { enumerable: true, value: caller });
     void this.#handed;
   }
 }
@@ -208,9 +211,8 @@ class Work<out Caller> extends Handed<Caller> {
     delivery: Delivery,
     within: Unit,
     at = within,
-    asked?: () => Caller,
   ) {
-    super(caller, asked);
+    super(caller);
     this.#stands = at;
     this.#connections = connections;
     this.#delivery = delivery;
@@ -798,10 +800,8 @@ export const mayWrite = (work: Handed<unknown>): boolean => Work.mayWrite(own(wo
 /** Runs `body` once the transaction `work` stands in has settled (`Work.afterwards`). */
 export const afterwards = (work: Handed<unknown>, body: () => Promise<void>): Promise<void> => own(work).afterwards(body);
 /** The body `work` was handed to: the same object for every `work` it makes for another
- *  caller, one of its own for a handler, which opens a transaction.  Undefined for code
- *  without an entry, whose `work` has no end. */
-export const bodyOf = (work: Handed<unknown>): object | undefined =>
-  entryOf(work) === NO_ENTRY ? undefined : Work.body(own(work));
+ *  caller, one of its own for a handler, which opens a transaction. */
+export const bodyOf = (work: Handed<unknown>): object => Work.body(own(work));
 
 /** Notes the calls that run in `body` (`bodyOf`) now, and answers whether one of them still
  *  does. */
@@ -919,104 +919,4 @@ function begin<T>(
       ? handle.fork({ keepTransactionContext: true }).transactional(body, options)
       : handle.transaction!(body, options)
   ) as Promise<T>;
-}
-
-/** The `work` of code that no entry hands one to.
- *
- *  Nothing bounds it, so it never ends, and every call is a unit of its own: two
- *  transactions side by side on one are two transactions.  `caller` is asked at each
- *  use.  `db` may already be an open transaction, which this cannot see, so nothing is
- *  written apart from here. */
-export function unboundedWork<Caller>(
-  db: Db,
-  caller: () => Caller,
-  delivery: Delivery,
-  several?: Several,
-): Work<Caller> {
-  return new Unbounded({ db, name: undefined }, caller, delivery, several);
-}
-
-/** The databases of an app with several. */
-interface Several {
-  /** The handle a body of database `name` runs on: `db`, when it is that one's. */
-  readonly own: (name: string) => Db;
-  /** The connection of database `name`, whatever is open here. */
-  readonly connection: (name: string) => Db;
-}
-
-/** Code without an entry stands in this one. */
-const NO_ENTRY = {};
-
-class Unbounded<out Caller> extends Work<Caller> {
-  readonly #caller: () => Caller;
-  readonly #open: <Other>(caller: Other) => Work<Other>;
-  readonly #on: (name: string) => Work<Caller>;
-
-  constructor(
-    at: { readonly db: Db; readonly name: string | undefined },
-    caller: () => Caller,
-    delivery: Delivery,
-    several?: Several,
-  ) {
-    const connections = several?.connection ?? at.db;
-    super(connections, undefined as Caller, delivery, unit(newEntry(NO_ENTRY), at.name, at.db), undefined, caller);
-    this.#caller = caller;
-    this.#open = (caller) => new Work(connections, caller, delivery, unit(newEntry(NO_ENTRY), at.name, at.db));
-    this.#on = (name) => {
-      if (name === at.name) return this;
-      if (several === undefined) return this.#open(caller()).on(name);
-      // Beside a body of one database, another's is its connection.
-      const db = at.name === undefined ? several.own(name) : several.connection(name);
-      return new Unbounded({ db, name }, caller, delivery, several);
-    };
-  }
-
-  override run<T>(body: (db: Db) => Promise<T>): Promise<T> {
-    return this.#open(undefined).run(body);
-  }
-
-  override transaction<T>(
-    body: (work: Work<Caller>) => Promise<T>,
-    at?: string | { readonly unlessOpen: string },
-  ): Promise<T> {
-    return this.#open(this.#caller()).transaction(body, at);
-  }
-
-  override join<T>(
-    body: (work: Work<Caller>) => Promise<T>,
-    at?: string | { readonly unlessOpen: string },
-  ): Promise<T> {
-    return this.transaction(body, at);
-  }
-
-  override calling<T>(
-    body: (work: Work<Caller>) => Promise<T>,
-    at?: string | { readonly unlessOpen: string },
-  ): Promise<T> {
-    return this.#open(this.#caller()).calling(body, at);
-  }
-
-  override async request(): Promise<never> {
-    throw new Error("a request is an entry: it has a `work` of its own");
-  }
-
-  override recording(body: (work: Work<Caller>) => Promise<void>): Promise<void> {
-    return this.transaction(body);
-  }
-
-  override raise(raised: readonly Raised[]): Promise<void> {
-    return this.#open(undefined).raise(raised);
-  }
-
-  override as<Other>(caller: Other): Work<Other> {
-    return this.#open(caller);
-  }
-
-  override on(name: string): Work<Caller> {
-    return this.#on(name);
-  }
-
-  override async apart(): Promise<void> {
-    throw new Error("nothing is written apart before the entry opens its `work`");
-  }
 }

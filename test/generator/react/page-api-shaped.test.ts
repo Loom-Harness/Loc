@@ -95,7 +95,7 @@ describe("aggregate-shaped calls on a page", () => {
   it("refuses a form that names its aggregate, and takes the api's operation", async () => {
     const forms: [string, string][] = [
       ["CreateForm { of: Order }", "CreateForm { SalesApi.createOrder }"],
-      ["DestroyForm { of: Order }", "DestroyForm { SalesApi.destroyOrder }"],
+      ["DestroyForm { of: Order }", "DestroyForm { SalesApi.destroyOrder(id: id) }"],
       [
         "OperationForm { of: Order, op: confirm }",
         "OperationForm { SalesApi.confirmOrder(id: id) }",
@@ -113,7 +113,7 @@ describe("aggregate-shaped calls on a page", () => {
   it("renders the api-named form as it rendered the aggregate-named one", async () => {
     for (const [written, api] of [
       ["CreateForm { of: Order }", "CreateForm { SalesApi.createOrder }"],
-      ["DestroyForm { of: Order }", "DestroyForm { SalesApi.destroyOrder }"],
+      ["DestroyForm { of: Order }", "DestroyForm { SalesApi.destroyOrder(id: id) }"],
       ["WorkflowForm { runs: Ship }", "WorkflowForm { SalesApi.startShip }"],
     ]) {
       const page = async (body: string) =>

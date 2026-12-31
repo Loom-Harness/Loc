@@ -920,7 +920,12 @@ export function scaffoldDetailsParts(
   if (opts.withWrites && destroys && !softDeletes(agg))
     dataExtras.push(
       callExpr("DestroyForm", [
-        { value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name))) },
+        {
+          value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name)), {
+            call: true,
+            namedArgs: [{ name: "id", value: nameRefExpr("id") }],
+          }),
+        },
         { name: "testid", value: stringLit(`${slug}-destroy`) },
       ]),
     );

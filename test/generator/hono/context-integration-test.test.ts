@@ -43,7 +43,7 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     expect(f).toContain(
       'await migrate(drizzle(pool, { schema: schema }), { migrationsFolder: "./migrations" });',
     );
-    expect(f).toContain("repos = { order: new OrderRepository(work) };");
+    expect(f).toContain("repos = { order: new OrderRepository(opened) };");
     expect(f).toContain('describe("Ordering (integration)"');
   });
 

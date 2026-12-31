@@ -1,0 +1,52 @@
+// A generated test starts a reaction that works in another tenant.  The block asks the
+// registry and the memberships first; there is no app to bind them, so the test does.
+system BlocksInTests {
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
+    permissions { membersManage }
+    sensitivity { pii }
+    context People has handlers {
+      policy Readers(): bool = currentUser.email != null
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.id == "ann" }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      event Filed is tenantOwned { note: Note id  to: Org id  text: string }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
+        text: string
+        operation file(to: Org id) { emit Filed { note: id, to: to, text: text } }
+      }
+      aggregate Echo is tenantOwned, optimisticallyConcurrent has crud { text: string }
+      workflow Answer {
+        note: Note id
+        create(e: Filed) by e.note {
+          with currentTenant = e.to { send CreateEcho { text: e.text } }
+        }
+      }
+
+      test "a reaction enters a tenant that is there" as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" } {
+        let o = Org.create(name: "Globex")
+        let n = Note.create(text: "hello")
+        n.file(to: o.id)
+        let own = Echo.all()
+        expect(own.count).toBe(0)
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource st { for: People, kind: state, use: primary }
+  deployable api { platform: node contexts: [People] resources: [st] serves: PeopleApi port: 4000 auth: required tenant: user.tenantId }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Note { plural: Notes }
+  term Echo { plural: Echos }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

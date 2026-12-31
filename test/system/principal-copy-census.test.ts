@@ -92,7 +92,7 @@ describe("principalCopy census", () => {
       [...m[1]!.matchAll(/^\s*(\w+):/gm)].map((k) => k[1]),
     );
     expect(objects).toEqual([[...PRINCIPAL_COPY_FIELDS], [...PRINCIPAL_COPY_FIELDS]]);
-    expect(files.get("api/platform/auth/middleware.ts")).toMatch(/actor: principalCopy\(/);
+    expect(files.get("api/platform/auth/callers.ts")).toMatch(/const copy = principalCopy\(user/);
     for (const p of ["api/platform/auth/principal-copy.ts"])
       expect(files.get(p), p).not.toMatch(/nickname/);
   });
