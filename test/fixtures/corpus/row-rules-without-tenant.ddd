@@ -6,6 +6,8 @@
 //
 //   * `own` is the rows the caller created, `local` every row, and a `where`
 //     narrows either.  A caller no `when` admits reads nothing.
+//   * A `where` may ask for a row of another aggregate (`Loan`: the member it is
+//     lent to signs in as the caller), for a read and for a write.
 //   * No `ignoring` drops the rules: there is no tenant in them to drop.
 //   * The system principal reads every row, so a listener loads what another
 //     user wrote.
@@ -35,6 +37,14 @@ system RowRulesWithoutTenant {
         operation file() { emit Filed { refund: id, order: order, memo: memo } }
       }
       aggregate Memo is attributed, optimisticallyConcurrent has crud { body: string }
+
+      aggregate Member is optimisticallyConcurrent has crud { account: string  suspended: bool }
+      aggregate Loan is optimisticallyConcurrent has crud {
+        borrower: Member id
+        title: string
+        renewed: bool
+        operation renew() { renewed := true }
+      }
 
       criterion AnyOrder of Order = this.note != ""
       criterion Known of Refund = exists Order as o where o.id == this.order
@@ -72,6 +82,12 @@ system RowRulesWithoutTenant {
         allow write own on Order when currentUser.role == buyer
         allow write local on Order when currentUser.role == admin
         allow own on Memo when currentUser.role == buyer
+        allow local on Loan as l when currentUser.role == buyer
+          where exists Member as m where m.id == l.borrower and m.account == currentUser.id
+        allow local on Loan when currentUser.role == admin
+        allow write local on Loan as l when currentUser.role == buyer
+          where exists Member as m where m.id == l.borrower and m.account == currentUser.id and not m.suspended
+        allow write local on Loan when currentUser.role == admin
         allow local on Memo when currentUser.role == admin
       }
     }
@@ -182,6 +198,27 @@ system RowRulesWithoutTenant {
     expect(ShopApi.getFollowInstance(id: r.id).memo).toBe(m.id)
   }
 
+  test e2e "a level reads and writes the rows another aggregate's row admits" against d {
+    as { id: "ada", role: "admin" }
+    let ann = ShopApi.createMember(account: "ann", suspended: false)
+    let bob = ShopApi.createMember(account: "bob", suspended: true)
+    let a = ShopApi.createLoan(borrower: ann.id, title: "Emma", renewed: false)
+    let b = ShopApi.createLoan(borrower: bob.id, title: "Ulysses", renewed: false)
+    expect(ShopApi.listLoans().total).toBe(2)
+    as { id: "ann", role: "buyer" }
+    expect(ShopApi.listLoans().total).toBe(1)
+    expect(ShopApi.getLoanById(id: a.id).title).toBe("Emma")
+    expect(ShopApi.getLoanById(id: b.id)).toThrow(404)
+    expect(ShopApi.renewLoan(id: b.id)).toThrow(404)
+    ShopApi.renewLoan(id: a.id)
+    expect(ShopApi.getLoanById(id: a.id).renewed).toBe(true)
+    as { id: "bob", role: "buyer" }
+    expect(ShopApi.getLoanById(id: b.id).title).toBe("Ulysses")
+    expect(ShopApi.renewLoan(id: b.id)).toThrow(404)
+    as { id: "eve", role: "buyer" }
+    expect(ShopApi.listLoans().total).toBe(0)
+  }
+
   test e2e "a workflow's state holds a row the caller who starts it may read" against d {
     as { id: "ann", role: "buyer" }
     let m = ShopApi.createMemo(body: "ann")
@@ -201,6 +238,8 @@ language Domain {
   term Order { plural: Orders }
   term Refund { plural: Refunds }
   term Memo { plural: Memos }
+  term Member { plural: Members }
+  term Loan { plural: Loans }
   term Settle { plural: Settles }
   term Watch { plural: Watches }
   term Follow { plural: Follows }
