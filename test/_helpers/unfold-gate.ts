@@ -38,6 +38,12 @@ const NOT_OFFERED: Readonly<Record<string, string>> = {
   partnership: "applied by `tenancy using`",
 };
 
+/** The calls unfold refuses for what they say, by the reason it gives. */
+const REFUSALS = [
+  /names its tenancy, and the 'is tenantOwned' it writes cannot/,
+  /An 'ignoring \w+' in this file names the capability/,
+];
+
 const HOST_KIND: Readonly<Record<string, string>> = {
   Aggregate: "aggregate",
   Api: "api",
@@ -93,9 +99,16 @@ async function outcomeOf(source: string): Promise<Outcome> {
   return { errors, warnings, files: await generateSystemFiles(source) };
 }
 
-/** Every macro call of `source` with the text its unfold leaves; `text` is absent
- *  where unfold offers nothing. */
-const unfolds = (source: string): Promise<{ macro: string; at: string; text?: string }[]> =>
+interface Unfolded {
+  macro: string;
+  at: string;
+  text?: string;
+  refused?: string;
+}
+
+/** Every macro call of `source` with the text its unfold leaves, or the reason it
+ *  refuses; both are absent where unfold offers nothing. */
+const unfolds = (source: string): Promise<Unfolded[]> =>
   withSharedDocument(
     source,
     ({ doc }) =>
@@ -107,7 +120,9 @@ const unfolds = (source: string): Promise<{ macro: string; at: string; text?: st
           macro: call.name,
           at: `${call.name} on ${host.$type} ${host.name}`,
           ...(result &&
-            "edits" in result && { text: TextDocument.applyEdits(doc.textDocument, result.edits) }),
+            ("edits" in result
+              ? { text: TextDocument.applyEdits(doc.textDocument, result.edits) }
+              : { refused: result.refused })),
         };
       }),
     { register: true },
@@ -176,9 +191,16 @@ const SURROUNDINGS: Readonly<Record<string, RegExp>> = {
   eventLog: /\bpersistedAs\s*:?\s*eventLog\b/,
   frame: /\bframe:/,
   membership: /\bmembership using\b/,
+  foreignId: /:\s*[A-Z]\w*\.[A-Z]\w* id\b/,
+  gatedOperation: /\boperation \w+\([^)]*\)[^{]*\bwhen\b/,
+  instances: /\bworkflow \w+[^{]*\{\s*\w+: [A-Z][\w.]* id\s/,
+  language: /\blanguage (?!Domain)\w+/,
+  locales: /\bi18n\s*\{/,
+  multiWordGated: /\boperation [a-z]+[A-Z]\w*\([^)]*\)[^{]*\bwhen\b/,
   multiWordOperation: /\boperation [a-z]+[A-Z]\w*\(/,
   attributed: /\bis\b[^{]*\battributed\b/,
   part: /\bentity \w+ \{/,
+  partParameter: /\bcreate\([^)]*: [A-Z]\w*\[\]/,
   policy: /\bpolicy\b/,
   projection: /\bprojection\b/,
   ui: /\bui \w+/,
@@ -293,9 +315,9 @@ export function unfoldGate(k: number, n: number): void {
           const what =
             u.text !== undefined
               ? changes(before, await outcomeOf(u.text))
-              : NOT_OFFERED[u.macro]
+              : NOT_OFFERED[u.macro] || REFUSALS.some((why) => why.test(u.refused ?? ""))
                 ? []
-                : ["no unfold offered"];
+                : [u.refused ?? "no unfold offered"];
           if (what.length > 0) found[u.at] = what;
         }
         const all = changes(before, await outcomeOf(await unfoldAll(source)));
