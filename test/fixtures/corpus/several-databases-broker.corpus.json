@@ -1,0 +1,16 @@
+{
+  "title": "one deployable with two databases and a broker channel: the outbox of each database is relayed",
+  "doc": "channels",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "deployables": [
+    "shop"
+  ]
+}
