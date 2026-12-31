@@ -230,6 +230,41 @@ function recordDiagnostic(doc: LangiumDocument, d: ExpansionDiagnostic): void {
  *  the synthesised members.  An edit parses a new root, which expands afresh. */
 const _expandedRoots = new WeakSet<AstNode>();
 
+/** The order of the expansion: when each call ran, and during which call each spliced
+ *  node was written. */
+let _clock = 0;
+const _ranAt = new WeakMap<object, number>();
+const _writtenAt = new WeakMap<object, number>();
+
+/** Runs `body` over the project as it was when `call` expanded: what that call and the
+ *  ones after it wrote is taken out, and put back afterwards.  A macro reads what it
+ *  finds beside it, so a second run (`unfold`) writes the same only from the same
+ *  start. */
+export function asBefore<T>(call: MacroCall, body: () => T): T {
+  const ran = _ranAt.get(call);
+  if (ran === undefined) return body();
+  const taken: { owner: Record<string, unknown>; key: string; list: unknown[] }[] = [];
+  const root = AstUtils.findRootNode(call) as Model;
+  for (const r of [root, ...composedFor(root)]) {
+    for (const node of [...AstUtils.streamAst(r)]) {
+      const owner = node as unknown as Record<string, unknown>;
+      for (const key of ["members", "routes", "statuses"]) {
+        const list = owner[key];
+        if (!Array.isArray(list)) continue;
+        const kept = list.filter((m) => (_writtenAt.get(m) ?? 0) < ran);
+        if (kept.length === list.length) continue;
+        taken.push({ owner, key, list });
+        owner[key] = kept;
+      }
+    }
+  }
+  try {
+    return body();
+  } finally {
+    for (const { owner, key, list } of taken) owner[key] = list;
+  }
+}
+
 export function registerMacroExpander(shared: LangiumSharedServices): void {
   // Ensure stdlib is registered before the first document is built.
   shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, async (docs) => {
@@ -896,6 +931,7 @@ function expandOneCall(
 ): void {
   const name = call.name;
   if (!name) return;
+  _ranAt.set(call, ++_clock);
   if (name === RETIRED_AUDITABLE) {
     recordDiagnostic(doc, {
       severity: "error",
@@ -1583,6 +1619,7 @@ function mergeStatuses(api: object, incoming: unknown[]): void {
     node.$container = api;
     node.$containerProperty = "statuses";
     node.$containerIndex = list.length;
+    _writtenAt.set(m, _clock);
     list.push(m);
   }
 }
@@ -1672,6 +1709,7 @@ function mergeScopedMembers(
     (m as Record<string, unknown>).$container = container;
     (m as Record<string, unknown>).$containerProperty = key;
     (m as Record<string, unknown>).$containerIndex = at;
+    _writtenAt.set(m as object, _clock);
     list[at] = m;
   };
   const append = (m: unknown): void => put(m, list.length);

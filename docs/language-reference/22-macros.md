@@ -586,7 +586,9 @@ aggregate Product is optimisticallyConcurrent {
 }
 ```
 
-> **Two limits.** Unfold resolves the host kind from the AST node and only handles `aggregate` / `ui` / `context` — the two `api`-target macros (`routes`, `pagedRoute`) offer no code action. And because unfold re-runs `expand` against the **already-expanded** document, a macro that skips work it sees present (`dashboard`'s "this projection already exists" guard) ejects nothing; read its source-equivalent from [`../scaffold-macros.md`](../scaffold-macros.md) instead.
+> **It changes no meaning.** The unfolded source parses, validates and generates the same tree; only the order inside a file can differ, because unfold writes at the end of the body. `routes(of: …)` and the scaffolded pages reach a handler by its name, whoever wrote it. Unfold runs the macro on the project as it was when the macro first ran, so nothing written later changes the result. `attributed` writes the `user { id }` type for `createdBy`. `test/macro/unfold-same-meaning-*.test.ts` holds this for every macro.
+>
+> **Limits.** The `api` macros (`routes`, `pagedRoute`, `getRoute`, `disclosuresRoute`) offer no unfold, and neither does `multitenancy(<Registry>)`, whose registry `is tenantOwned` cannot name. Under `enforcement: denyByDefault` a handler in the source states its own `requires`, so an unfolded `handlers` asks for one on each (`loom.default-deny-ungated`).
 
 ## Cross-references
 

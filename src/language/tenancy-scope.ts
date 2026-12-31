@@ -156,11 +156,16 @@ function candidatesOf(
 const contextNameOf = (a: Aggregate): string | undefined =>
   AstUtils.getContainerOfType(a, isBoundedContext)?.name;
 
-/** `agg` is tenant data: `is tenantOwned` on it, or a `has multitenancy` context. */
+/** `agg` is tenant data: `is tenantOwned` on it or on its context, which is what
+ *  the context's `has multitenancy` writes. */
 export function isTenantData(agg: Aggregate): boolean {
-  if (headerCalls(agg.header).some((c) => c.name === "tenantOwned")) return true;
+  const owned = (c: { name: string }): boolean => c.name === "tenantOwned";
+  if (headerCalls(agg.header).some(owned)) return true;
   const context = agg.$container;
-  return isBoundedContext(context) && headerCalls(context.header).some((c) => c.name === JOIN);
+  return (
+    isBoundedContext(context) &&
+    headerCalls(context.header).some((c) => c.name === JOIN || owned(c))
+  );
 }
 
 /** The aggregate that plays `part` in `t`, by context and name.  Where the name is
