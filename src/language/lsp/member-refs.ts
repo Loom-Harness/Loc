@@ -36,6 +36,7 @@ import {
   type ValueObject,
 } from "../generated/ast.js";
 import { isAnyOperation } from "../operation-decl.js";
+import { writtenNodes } from "../page-macro-sites.js";
 import {
   envForNode,
   iterateEntityMembers,
@@ -280,7 +281,7 @@ export function collectMemberUsages(doc: LangiumDocument, target: AstNode): CstN
   const root = doc.parseResult?.value;
   if (!root) return [];
   const out: CstNode[] = [];
-  for (const node of AstUtils.streamAllContents(root)) {
+  for (const node of writtenNodes(root)) {
     if (isMemberSuffix(node)) {
       // Qualified enum access (`Status.Open`) before the receiver-type walk —
       // the head enum NAME types as `unknown`, so `stepIntoNode` misses it.

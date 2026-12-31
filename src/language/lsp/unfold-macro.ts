@@ -28,7 +28,7 @@
 // structural printer roundtrip guarantees from the print-roundtrip
 // test, the unfolded output re-parses to a working program.
 
-import { type AstNode, AstUtils, type LangiumDocument } from "langium";
+import { type AstNode, AstUtils, CstUtils, type LangiumDocument } from "langium";
 import type { TextEdit } from "vscode-languageserver";
 import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
 import { _withOrigin, cloneTypeRef } from "../../macros/api/factories.js";
@@ -63,7 +63,8 @@ import {
   type Ui,
 } from "../generated/ast.js";
 import { projectLanguage } from "../language-terms.js";
-import { atColumn, joinDecls, printStructural } from "../print/index.js";
+import { type PageMacroSite, pageMacroSites } from "../page-macro-sites.js";
+import { atColumn, joinDecls, printExpr, printStructural } from "../print/index.js";
 
 /** A declaration whose macros unfold. */
 type MacroHost = Aggregate | Ui | BoundedContext;
@@ -709,12 +710,75 @@ function renderArgValue(v: unknown): string {
   return "?";
 }
 
+/** `text` with every line but the first indented by `prefix`. */
+const indentRest = (text: string, prefix: string): string =>
+  text.replace(/\n(?=.|$)/g, `\n${prefix}`);
+
 /** Indent every line of `text` by `prefix`. */
 function indent(text: string, prefix: string): string {
   return text
     .split("\n")
     .map((line) => (line.length > 0 ? prefix + line : line))
     .join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Unfold of a macro inside a page body (`columns(of: Order)`): the entries it
+// writes take the place of the call, one level, so a `cards(…)` leaves the
+// `columns(…)` and `fields(…)` it is made of.
+// ---------------------------------------------------------------------------
+
+export function unfoldPageMacro(
+  document: LangiumDocument,
+  site: PageMacroSite,
+): UnfoldResult | undefined {
+  const cst = site.call.$cstNode;
+  if (!cst) return undefined;
+  const text = document.textDocument.getText();
+  const lineStart = text.lastIndexOf("\n", cst.offset - 1) + 1;
+  const pad = /^[ \t]*/.exec(text.slice(lineStart))![0];
+  const origin: OriginToken = {
+    _kind: "macro-origin",
+    macroName: site.macro,
+    callNode: site.call,
+  };
+  const entries = inLanguageOf(projectLanguage(site.call), () =>
+    atColumn(pad.length, () => _withOrigin(origin, site.write).map((e) => printExpr(e))),
+  );
+  const title = `Unfold macro '${site.macro}'`;
+  // A comment inside the call stays, in front of what the call wrote.
+  const comments = CstUtils.flattenCst(cst)
+    .filter((leaf) => leaf.hidden && leaf.tokenType.name.endsWith("COMMENT"))
+    .map((leaf) => leaf.text)
+    .toArray();
+  const said = comments.map((c) => `${c}\n`).join("");
+  if (entries.length > 0) {
+    const printed = indent(said + entries.join(",\n"), pad).slice(pad.length);
+    return { title, edits: [{ range: cst.range, newText: printed }] };
+  }
+  // Nothing to write: the call goes, and the comma after it.  The last entry takes the
+  // comma before it, unless the entry there is a page macro too, whose own that is.
+  const edit = (from: number, to: number, newText = ""): TextEdit => ({
+    range: {
+      start: document.textDocument.positionAt(from),
+      end: document.textDocument.positionAt(to),
+    },
+    newText,
+  });
+  const trivia = /^(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*/.exec(text.slice(cst.end))![0].length;
+  const comma = cst.end + trivia;
+  if (text[comma] === ",") {
+    const space = /^\s*/.exec(text.slice(comma + 1))![0].length;
+    return trivia === 0
+      ? { title, edits: [edit(cst.offset, comma + 1 + space, indentRest(said, pad))] }
+      : { title, edits: [edit(cst.offset, cst.end, said.trimEnd()), edit(comma, comma + 1)] };
+  }
+  const before = /,\s*$/.exec(text.slice(0, cst.offset))?.[0].length ?? 0;
+  const previous = cst.offset - before;
+  const shared = pageMacroSites(document.parseResult.value).some(
+    (other) => other.call.$cstNode?.end === previous,
+  );
+  return { title, edits: [edit(shared ? cst.offset : previous, cst.end, said.trimEnd())] };
 }
 
 // ---------------------------------------------------------------------------

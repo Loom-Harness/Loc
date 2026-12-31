@@ -45,6 +45,7 @@ import {
   type LanguageTerm,
   type SendTarget,
 } from "../generated/ast.js";
+import { pageMacroSites, writtenNodes } from "../page-macro-sites.js";
 import { envForNode } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
 import { changeableDecl } from "../typing/ty.js";
@@ -126,7 +127,29 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
   const nameIn = (cst: CstNode | undefined): CstNode | undefined =>
     cst && CstUtils.flattenCst(cst).toArray().at(-1);
 
-  for (const node of AstUtils.streamAllContents(root)) {
+  // `columns(of: Order, except: [notes])` in a page body
+  for (const site of pageMacroSites(root)) {
+    // `Ordering.Task.Phase`: the last name is the declaration's, the ones before it name
+    // what it stands in.
+    const path = site.of.$cstNode
+      ? CstUtils.flattenCst(site.of.$cstNode)
+          .filter((leaf) => leaf.text !== "." && !leaf.hidden)
+          .toArray()
+      : [];
+    path.forEach((leaf, i) => {
+      if (leaf.text !== name) return;
+      const last = i === path.length - 1;
+      if (
+        last
+          ? site.declaration === target
+          : AstUtils.hasContainerOfType(site.declaration, (n) => n === target)
+      )
+        push(leaf);
+    });
+    if (memberNamed(site.declaration, name) !== target) continue;
+    for (const left of site.except) if (left.name === name) push(left.at.$cstNode);
+  }
+  for (const node of writtenNodes(root)) {
     if (!node.$cstNode) continue; // macro-written: no source token
     if (isMacroCall(node)) {
       // `with <capability>` names the declaration by its call name.
