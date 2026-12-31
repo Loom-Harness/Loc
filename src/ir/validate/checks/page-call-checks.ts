@@ -484,17 +484,20 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       // A form asks for what the call leaves out, but an aggregate's operation
       // or destroy is sent to a record's address, which its form has no input for.
       const sentTo = op.kind === "operation" || op.kind === "destroy" ? "id" : undefined;
+      const unnamed = c.resolved.args.some((_, i) => !names[i]);
       for (const p of spec) {
         if (given.has(p.name) || !p.required) continue;
-        if (op.bare && p.name !== sentTo) continue;
+        if (op.bare && (unnamed || p.name !== sentTo)) continue;
         once({
           severity: "error",
           code: "loom.api-call-argument",
           message: op.bare
             ? diagMessage("loom.api-call-argument#form-record", {
                 site: c.site,
-                form: op.kind === "destroy" ? "DestroyForm" : "OperationForm",
+                form: c.form ?? "OperationForm",
                 call: `${c.api}.${c.resolved.name}`,
+                inComponent: c.site.startsWith("component "),
+                aggregate: op.aggregate,
               })
             : diagMessage("loom.api-call-argument#missing", {
                 site: c.site,
