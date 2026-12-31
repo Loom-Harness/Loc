@@ -87,6 +87,6 @@ export const unaskedOf = (claims: readonly string[] | undefined): string =>
         ? "  A role outside `roles { }` passes no mask, but a branch means what it says: name the " +
           "roles it admits, `(currentUser.role == … or currentUser.role == …) and …`."
         : `  A caller without \`currentUser.${claim}\` passes no mask that compares it, but a branch means what it ` +
-          `says: write \`currentUser.${claim} != null and …\` there.`,
+          `says: write \`currentUser.${claim} != null and …\` right beside that comparison.`,
     )
     .join("");

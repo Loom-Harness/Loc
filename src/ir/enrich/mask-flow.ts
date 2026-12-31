@@ -1553,6 +1553,8 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return plus(either(left, flowOf(e.fallback, inBranch(f, whole(left)))), whole(left));
     }
     case "paren": {
+      // A permission query is decided as the gates it answers for are.
+      if (e.can) return { own: gateLabel(e.inner, f) };
       const inner = flowOf(e.inner, f);
       if (e.exposed && f.choosing && whole(inner).size > 0 && ofTheCaller(e.inner))
         return { own: f.written?.accepts(e) ?? whole(inner) };

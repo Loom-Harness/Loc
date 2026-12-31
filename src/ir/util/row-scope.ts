@@ -596,7 +596,7 @@ function known(e: ExprIR, want: boolean, k: Known): ExprIR {
       const shown = want ? other : negate(other);
       return {
         ...k,
-        held: new Set([...k.held, ...shownPresent(shown)]),
+        held: new Set([...k.held, ...shownPresent(shown, reading)]),
         heldRefs: new Set([...k.heldRefs, ...(k.refs?.shown(shown) ?? [])]),
       };
     };
@@ -675,17 +675,20 @@ function failsWhenAbsent(e: ExprIR, k: Known): boolean {
   );
 }
 
-/** The claims that are there wherever `e` is true, read off its conjuncts. */
-function shownPresent(e: ExprIR): string[] {
-  if (e.kind === "paren") return shownPresent(e.inner);
+/** The claims that are there wherever `e` is true, read off its conjuncts.  A null test shows
+ *  only that the token carries the claim: a role outside the catalogue passes one, and still
+ *  counts as absent. */
+function shownPresent(e: ExprIR, reading: ClaimReading): string[] {
+  if (e.kind === "paren") return shownPresent(e.inner, reading);
   if (e.kind !== "binary") return [];
-  if (e.op === "&&") return [...shownPresent(e.left), ...shownPresent(e.right)];
+  if (e.op === "&&") return [...shownPresent(e.left, reading), ...shownPresent(e.right, reading)];
   const sides = [e.left, e.right];
   const claim = sides.find(isClaim);
   const other = sides.find((s) => s !== claim);
   if (claim === undefined || other?.kind !== "literal") return [];
   const isNull = other.lit === "null";
-  return (e.op === "!=" && isNull) || (e.op === "==" && !isNull) ? [claim.member] : [];
+  const shows = isNull ? e.op === "!=" && asksAboutAbsence(reading.present(claim)) : e.op === "==";
+  return shows ? [claim.member] : [];
 }
 
 /** Definitely-true (`want`) or definitely-false (`!want`) as a two-valued

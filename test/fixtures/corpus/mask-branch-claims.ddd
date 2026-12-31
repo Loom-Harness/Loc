@@ -19,6 +19,7 @@ system MaskBranchClaims {
         limit: int mask unless currentUser.desk != "north"
         score: int mask unless currentUser.role != clerk
         operation close() requires currentUser.desk != "north" when name != "closed" { name := "closed" }
+        operation rate(): int requires currentUser.role != null and currentUser.role != clerk { return score }
         operation peek(): int { precondition currentUser.desk != "north"  return limit }
         operation adopt() { precondition currentUser.desk == null  name := "adopted" }
       }
@@ -87,9 +88,11 @@ system MaskBranchClaims {
     expect(ShopApi.raise(card: c.id)).toBe(9)
     expect(ShopApi.shown(card: c.id)).toBe(9)
     expect(ShopApi.adoptCard(id: c.id)).toThrow(422)
+    expect(ShopApi.rateCard(id: c.id)).toBe(1)
     as { id: "nia", role: "clerk", desk: "north" }
     expect(ShopApi.peekCard(id: c.id)).toThrow(422)
     as { id: "una", role: "stranger" }
+    expect(ShopApi.rateCard(id: c.id)).toThrow(403)
     expect(ShopApi.peekCard(id: c.id)).toThrow(422)
     expect(ShopApi.raise(card: c.id)).toThrow(422)
     expect(ShopApi.shown(card: c.id)).toThrow(422)

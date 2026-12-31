@@ -1704,7 +1704,10 @@ claim; a branch means what it says. A `requires`, and a `precondition` that read
 `currentUser`, are gates: `precondition currentUser.desk != "north"` refuses a caller without
 a desk, and holds the mask by the same text. In a ternary, a `match` or an `if`,
 `!= "north"` is true without a claim, so a branch holds the mask only when it rules out a
-missing claim too. Otherwise the model is refused (`loom.mask-flow`), and the error names the claim.
+missing claim too. Write the test right beside the comparison:
+`(currentUser.desk != null and currentUser.desk != "north") or currentUser.role == hr`. A
+`precondition` over a parameter that was given the claim is a condition on that value, not a
+gate: `precondition d != "north"` in a called body passes for a null `d`. Otherwise the model is refused (`loom.mask-flow`), and the error names the claim.
 A role outside `roles { }` is ruled out by naming the roles.
 
 ```ddd

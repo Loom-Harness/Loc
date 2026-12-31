@@ -209,6 +209,41 @@ describe("a role outside the catalogue", () => {
   });
 });
 
+describe("a gate on a role outside the catalogue", () => {
+  const mask = "currentUser.role != staff";
+  const written = "currentUser.role != null and currentUser.role != staff";
+  const names = '"value":"hr"';
+
+  it("names the roles, though it asks for null itself", async () => {
+    const loom = await loomOf({
+      mask: written,
+      members: `operation peek(): int requires ${written} { return hist }`,
+      context: query("return R { h: null }").replace("let o", `precondition ${written}  let o`),
+    });
+    const [sys] = loom.systems;
+    const [ctx] = claimAwareView(deployableView(sys!, sys!.deployables[0]!)).subdomains[0]!
+      .contexts;
+    const [agg] = ctx!.aggregates;
+    const slots = {
+      requires: agg!.operations.find((o) => o.name === "peek")!.statements[0],
+      precondition: ctx!.queryHandlers.find((h) => h.name === "Q")!.statements[0],
+      mask: agg!.fields.find((f) => f.name === "hist"),
+    };
+    for (const [slot, at] of Object.entries(slots))
+      expect(JSON.stringify(at), slot).toContain(names);
+  });
+
+  it("answers `can` over the field by the gate that leads the operation", async () => {
+    for (const m of [mask, NOT_X])
+      expect(
+        await refusals({
+          mask: m,
+          members: `operation close() requires ${m} when hist > 3 { note := "c" }`,
+        }),
+      ).toEqual([]);
+  });
+});
+
 describe("a write under a branch", () => {
   const gates = async (cond: string): Promise<number> => {
     const loom = await loomOf({
