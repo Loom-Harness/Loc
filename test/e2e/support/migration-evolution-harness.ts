@@ -2170,8 +2170,8 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
       /WHERE \(?is_deleted = false\)?$/,
     );
     // The capability column backfilled itself: the v1 row is still readable
-    // (the `!isDeleted` read filter admits it) and holds `false`, and the
-    // transient DEFAULT is gone again (the column matches a fresh CREATE).
+    // (the `!isDeleted` read filter admits it) and holds `false`, the default
+    // the capability declares, which a fresh CREATE gives the column too.
     const aliceRead = await fetch(`${v2.base}/api/accounts/${alice.id}`);
     expect(aliceRead.status, `v2: the v1 row survives: ${await aliceRead.clone().text()}`).toBe(
       200,
@@ -2188,8 +2188,8 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
         `SELECT coalesce(column_default, '<none>') || ' ' || is_nullable FROM information_schema.columns
           WHERE table_name = 'accounts' AND column_name = 'is_deleted'`,
       ),
-      "v2: is_deleted ends NOT NULL with no lingering default",
-    ).toBe("<none> NO");
+      "v2: is_deleted ends NOT NULL with its declared default",
+    ).toBe("false NO");
 
     // crud's DELETE on a softDeletable aggregate: a HARD delete (documented).
     const doomed = await postFor(v2.base, "accounts", { number: "ACC-DEL", owner: "zed" });

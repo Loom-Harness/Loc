@@ -219,6 +219,25 @@ system BaseReference {
     expect(CrmApi.startCase(who: p.id, firm: null)).toThrow(422)
     expect(CrmApi.startAudit(who: p.id, firm: null)).toThrow(422)
   }
+
+  test e2e "a base in the middle is read as the rows below it" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let theirs = CrmApi.createFirm(name: "Theirs", size: 2, vat: "t")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let p = CrmApi.createPerson(name: "Pat", nick: "p")
+    let before = CrmApi.listCompanies().total
+    let firm = CrmApi.createFirm(name: "Ours", size: 1, vat: "f")
+    let next = CrmApi.createFirm(name: "Next", size: 3, vat: "n")
+    expect(CrmApi.listCompanies().total).toBe(before + 2)
+    expect(CrmApi.listCompanies(page: before + 2, pageSize: 1).items.count).toBe(1)
+    expect(CrmApi.listCompanies(page: before + 3, pageSize: 1).items.count).toBe(0)
+    expect(CrmApi.getCompanyById(id: firm.id).size).toBe(1)
+    expect(CrmApi.getCompanyById(id: p.id)).toThrow(404)
+    expect(CrmApi.getCompanyById(id: theirs.id)).toThrow(404)
+    as { id: "tim", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "temp" }
+    expect(CrmApi.listCompanies()).toThrow(403)
+    expect(CrmApi.getCompanyById(id: firm.id)).toThrow(403)
+  }
 }
 language Domain {
   term Org { plural: Orgs }

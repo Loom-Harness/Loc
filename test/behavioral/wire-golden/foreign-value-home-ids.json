@@ -45,6 +45,23 @@
     },
     {
       "seq": 3,
+      "method": "POST",
+      "path": "/api/shelfs",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/shelfs",
+        "params": {
+          "type": "Catalog.Shelf"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 4,
       "method": "PATCH",
       "path": "/api/items",
       "status": 405,
@@ -58,7 +75,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 5,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -72,7 +89,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 6,
       "method": "POST",
       "path": "/api/items",
       "status": 400,

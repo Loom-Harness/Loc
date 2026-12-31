@@ -20,6 +20,7 @@ import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { hydrateValueExpr } from "../../../generator/typescript/repository-find-hydrate.js";
 import {
   admitStateLines,
+  probedFields,
   type StateProbe,
   stateRefHelpers,
 } from "../../../generator/typescript/state-ref-admission.js";
@@ -32,6 +33,7 @@ import {
 } from "../../../ir/enrich/fold-tenancy.js";
 import { foldParts } from "../../../ir/plan/fold-parts.js";
 import { foldRowHoldsValue, inboxClaimSql } from "../../../ir/plan/index.js";
+import { rowFieldOf } from "../../../ir/plan/ref-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
 import type { EnrichedBoundedContextIR, ProjectionIR } from "../../../ir/types/loom-ir.js";
@@ -304,7 +306,7 @@ function renderStore(
           dedupe,
           answers: noticed?.has(p.name) ?? false,
           probes: partTenancy
-            ? refsOf(p).filter((r) => part.stateFields.some((f) => f.name === r.ref.field))
+            ? refsOf(p).filter((r) => part.stateFields.some((f) => f.name === rowFieldOf(r.ref)))
             : [],
         });
       }),
@@ -343,7 +345,7 @@ function renderFold(a: {
   // The references the row held before this event, which are not asked again: none
   // for a row this fold starts.
   const checks = a.probes.length > 0;
-  const fields = [...new Set(a.probes.map((p) => p.ref.field))];
+  const fields = probedFields(a.probes);
   const heldLine = checks
     ? [
         `const held = started ? undefined : { ${fields.map((f) => `${f}: state.${f}`).join(", ")} };`,
@@ -353,6 +355,7 @@ function renderFold(a: {
     work: "work",
     state: "state",
     held: "held",
+    flat: true,
     pad: "",
   });
   const body = usingMikro

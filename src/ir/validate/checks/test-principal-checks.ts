@@ -26,6 +26,7 @@ import { seatFills } from "../../plan/test-members.js";
 import { e2ePrincipalsOfTest } from "../../plan/test-principal.js";
 import type {
   DeclaredSystemIR,
+  DeployableIR,
   FieldIR,
   LoomModel,
   SystemIR,
@@ -124,6 +125,8 @@ function checkClaims(
 interface DeployableTenancy {
   readonly sys: SystemIR;
   readonly plan: MembershipRolePlan;
+  /** The deployable a context `test` runs in. */
+  readonly host?: DeployableIR;
 }
 
 /** `as { role: clerk }` where roles are memberships: the suite seats the person
@@ -187,13 +190,36 @@ function membersOf(sys: DeclaredSystemIR, deployable: string): DeployableTenancy
  *  system hosting its context (none for a context outside every system). */
 export function validateTestPrincipals(loom: LoomModel, diags: LoomDiagnostic[]): void {
   const userOf = new Map<string, UserIR | undefined>();
+  const hostsOf = new Map<string, DeployableTenancy[]>();
   for (const sys of loom.systems) {
     for (const sd of sys.subdomains) for (const c of sd.contexts) userOf.set(c.name, sys.user);
+    for (const d of sys.deployables) {
+      const tenancy = membersOf(sys, d.name);
+      if (!tenancy) continue;
+      for (const c of d.contextNames)
+        hostsOf.set(c, [...(hostsOf.get(c) ?? []), { ...tenancy, host: d }]);
+    }
   }
   for (const c of allContexts(loom)) {
     for (const t of c.tests) {
       for (const p of e2ePrincipalsOfTest(t)) {
-        checkClaims(p, userOf.get(c.name), `${c.name}/${t.name}`, diags, false);
+        const source = `${c.name}/${t.name}`;
+        const hosts = hostsOf.get(c.name) ?? [];
+        checkClaims(p, userOf.get(c.name), source, diags, false, hosts[0]);
+        const role = p.claims.find((claim) => claim.name === PRINCIPAL_ROLE);
+        // The test writes the membership itself, so its project holds the table.
+        const apart = hosts.find((h) => !h.host?.contextNames.includes(h.plan.context.name));
+        if (role && apart)
+          diags.push({
+            severity: "error",
+            code: "loom.e2e-principal-member",
+            source,
+            origin: role.origin ?? p.origin,
+            message: diagMessage("loom.e2e-principal-member#hosted", {
+              deployable: apart.host!.name,
+              aggregate: apart.plan.aggregate.name,
+            }),
+          });
       }
     }
   }

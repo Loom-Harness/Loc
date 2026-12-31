@@ -125,7 +125,8 @@ export interface CallersPlan {
   /** This deployable hosts a registry whose tenants can be closed. */
   readonly closable: boolean;
   /** This deployable asks its registry whether a tenant may be entered
-   *  (`hostedAskedRegistry`): a tenant can be closed, or a hosted body enters one. */
+   *  (`hostedAskedRegistry`): a tenant can be closed, or a hosted body enters one or raises
+   *  an event in one. */
   readonly asksRegistry: boolean;
   /** An event may be raised in another tenant, for a partner. */
   readonly crossTenant: boolean;
@@ -497,23 +498,25 @@ function renderMayRaise(plan: CallersPlan): string[] {
     "",
     "/** May an event of `type` be raised, into the tenant the caller works in, or into",
     " *  `into`, which an operation's own block names?  It goes from the tenant the caller",
-    " *  acts from, however many blocks lie between.  A closed tenant takes none.  Within one tenant, or from none, yes;",
+    " *  acts from, however many blocks lie between.  A tenant that is closed, or has no",
+    " *  registry row, takes none, whoever sends it.  Within one tenant, or from none, yes;",
     " *  between two while the receiving one holds a partner row naming the sender, as",
     " *  the rows stand in this transaction.  An admitted crossing is audited on the",
     " *  sending side, so the line names the user the event leaves behind. */",
     "export async function mayRaise(work: Work<Anyone>, type: string, into?: unknown): Promise<boolean> {",
     "  const { caller } = work;",
-    '  if (caller.kind === "anonymous") return true;',
-    "  const from = beganIn(caller);",
-    "  const to = into !== undefined ? String(into) : caller.tenant;",
+    '  const at = caller.kind === "anonymous" ? null : caller.tenant;',
+    "  const to = into !== undefined ? String(into) : at;",
     "  if (to === null) return true;",
-    "  const here = to === caller.tenant;",
-    ...(plan.closable
+    "  const here = to === at;",
+    ...(plan.asksRegistry
       ? [
           "  // A tenant block has asked already.",
-          '  if (!here && (await lookups().stateOf(work, to)) === "closed") return false;',
+          '  if (!here && (await lookups().stateOf(work, to)) !== "open") return false;',
         ]
       : []),
+    '  if (caller.kind === "anonymous") return true;',
+    "  const from = beganIn(caller);",
     '  if (from === null || from === "" || to === from) return true;',
     "  const there = !here",
     '    ? work.as(reactionTo(delivered(null, from, to), "the partner check of an event"))',

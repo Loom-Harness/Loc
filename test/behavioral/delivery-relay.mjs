@@ -36,6 +36,9 @@
 //                 rows commit together; when its one commit
 //                 fails after its earlier writes ran, nothing
 //                 persists and nothing is delivered          → workflowWritePoint
+//   retention     with DEAD_LETTER_RETENTION_DAYS the older
+//                 letters go, with one log line that counts
+//                 them by event; without it none goes        → expireLetters
 //
 //   node delivery-relay.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -87,6 +90,7 @@ ${adapter.imports}
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
 import { createInProcessDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
 import { startOutboxRelay } from ${J(join(deplDir, "host/outbox.ts"))};
+import { baseLogger } from ${J(join(deplDir, "platform/obs/log.ts"))};
 import { projectionTee } from ${J(join(deplDir, "host/projections.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -306,6 +310,39 @@ export async function run() {
     }));
     check("end-commit: a failure after a delete keeps the row", untag.status === 404 && (await tags("s1")) === 1, { status: untag.status, tags: await tags("s1") });
     stopRelays();
+
+    // retention: letters of two events, three days old and one day old.
+    await q("delete from d.__outbox");
+    for (const [type, days] of [["Ledger.Posted", 3], ["Ledger.Posted", 3], ["Old.Gone", 3], ["Ledger.Posted", 1]])
+      await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, dead_at) values (gen_random_uuid(), now(), '" + type + "', '{}', 3, now() - interval '" + days + " days')");
+    const purging = async (days) => {
+      if (days === undefined) delete process.env.DEAD_LETTER_RETENTION_DAYS;
+      else process.env.DEAD_LETTER_RETENTION_DAYS = days;
+      relays.push(startOutboxRelay(db, chain, { intervalMs: 10, maxAttempts: 3, purgeMs: 20 }));
+      await sleep(1500);
+      stopRelays();
+      await sleep(100);
+      return (await q("select count(*)::int as n from d.__outbox where dead_at is not null"))[0].n;
+    };
+    const logged = [];
+    const warn = baseLogger.warn;
+    baseLogger.warn = (line) => logged.push(line);
+    const unset = await purging(undefined);
+    const young = await purging("4");
+    const stops = [];
+    for (const days of ["1.5", "1e3", "30abc", "0", "-1"]) {
+      process.env.DEAD_LETTER_RETENTION_DAYS = days;
+      try { relay(); } catch (err) { stops.push(err.message); }
+    }
+    stopRelays();
+    const quiet = logged.length;
+    const left = await purging("2");
+    baseLogger.warn = warn;
+    delete process.env.DEAD_LETTER_RETENTION_DAYS;
+    check("retention: a letter stays without DEAD_LETTER_RETENTION_DAYS and until its age, then goes with one log line that counts by event; no other value starts",
+      unset === 4 && young === 4 && stops.length === 5 && stops.every((m) => m.startsWith("DEAD_LETTER_RETENTION_DAYS is '")) && quiet === 0 && left === 1 &&
+        JSON.stringify(logged) === JSON.stringify([{ event: "dead_letters_expired", count: 3, events: { "Ledger.Posted": 2, "Old.Gone": 1 } }]),
+      { unset, young, stops, left, logged });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

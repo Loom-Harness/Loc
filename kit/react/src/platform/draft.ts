@@ -94,6 +94,7 @@ const leavesOpen = (err: unknown): boolean =>
  *  reason. */
 const isUnclear = (err: unknown): boolean =>
   err instanceof ApiError &&
+  !isDeclaredError(err) &&
   (err.status === 403 || err.status === 409) &&
   (codeOf(err) ?? REQUEST_KEY_TAKEN) === REQUEST_KEY_TAKEN;
 

@@ -7,6 +7,7 @@
 //
 //   - `Home` and the scaffolded list of `Notice` (`read Notice requires true`,
 //     whose gate the scaffold puts on the page) are public;
+//   - a `Notice` keeps two lists that only an agent reads;
 //   - `Desk` has no gate and `Boss` has one: both need sign-in;
 //   - the scaffolded frame wraps all of them, so its menu and its session button
 //     are on screen for a visitor too; `area Kiosk` has a frame of its own;
@@ -24,6 +25,8 @@ system PublicPagesUi {
     context Board has handlers {
       aggregate Notice is optimisticallyConcurrent, has crud {
         title: string
+        marks: string[] mask unless currentUser.roles.contains(agent)
+        votes: int[] mask unless currentUser.roles.contains(agent)
         derived display: string = title
       }
       aggregate Task is optimisticallyConcurrent, has crud {

@@ -146,6 +146,26 @@ root's restrictions plus each concrete's own, root-hosted and guarded by its
 discriminator (`kind <> 'Car' OR <pred>`); under TPC each concrete's full scope,
 unioned or merged in the global order.
 
+A base in the middle of a shared table (`abstract aggregate Company extends Party`) is
+read as the rows of the concretes below it (`baseReadFor`): each concrete's own read
+applies its whole scope, `kind` included, and the reader merges them. A frozen backend
+has no reader for it: it derives no route, and a written one, or a test or page that
+calls one, is refused (`loom.target-frozen-unsupported`).
+
+```ddd
+abstract aggregate Party { name: string }
+abstract aggregate Company extends Party { size: int }
+aggregate Firm extends Company { vat: string  create(name: string, size: int, vat: string) { … } }
+```
+
+```ts
+// node: company.repository.ts, findPage(), serving GET /api/companies
+const found = await Promise.all([
+  this.#query(async (conn) => ({ total: …, ids: (await conn.select({ id: schema.parties.id }).from(schema.parties).where(firmScope({ by: this.#work.caller }))…).map((r) => r.id) })),
+]);
+```
+<!-- gate: `test/fixtures/corpus/base-reference.ddd` -->
+
 On the wire the read is `GET /api/<bases>?page=&pageSize=` answering the paged
 envelope (`items`, `page`, `pageSize`, `total`, `totalPages`), each item the
 tagged-union shape of [`payloads.md`](payloads.md): `{ "type": "Car", …Car's own
@@ -385,6 +405,7 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |
 | `loom.es-tph-forced-own-table` | a document / embedded concrete under a TPH base must carry an `ownTable` entry (D-EMBEDDED-TPH); an event-sourced concrete is `ownTable` by derivation |
+| `loom.inheritance-shared-below-own` | a `sharedTable` entry below an `ownTable` root: the shared table of a hierarchy is its root's, and this root has none |
 | (storage gate) | a `sharedTable` (TPH) hierarchy whose context has no node/Hono, .NET, Phoenix, Python, or Java host |
 
 ## Capabilities and inheritance — a base's capabilities apply to every subtype

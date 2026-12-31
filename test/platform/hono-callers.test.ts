@@ -784,11 +784,12 @@ describe("an event out of an entry that began in no tenant", async () => {
 
 // What a block asks before it opens, as whom, and what it makes of the answer.
 describe("what blocks look up", () => {
-  /** Who holds which role where, which tenant is closed, whom the registry's rules admit,
+  /** Who holds which role where, which tenant is closed or missing, whom the registry's rules admit,
    *  and which tenant has which partner. */
   interface World {
     readonly roles?: Readonly<Record<string, string>>;
     readonly closed?: string;
+    readonly missing?: string;
     readonly admitted?: string;
     readonly partners?: Readonly<Record<string, string>>;
   }
@@ -815,7 +816,7 @@ describe("what blocks look up", () => {
     m.bindCallerLookups({
       stateOf: async (_work: Loaded, org: string) => {
         asked.push(`state of ${org}`);
-        return world.closed === org ? "closed" : "open";
+        return world.closed === org ? "closed" : world.missing === org ? "unknown" : "open";
       },
       roleIn: async (work: Loaded, user: string) => {
         asked.push(`role of ${user} ${as(work)}`);
@@ -946,6 +947,18 @@ describe("what blocks look up", () => {
     }
   });
 
+  it("is whether the registry holds the tenant an operation names, whoever sends", async () => {
+    const m = await load(await project("tenant-links"));
+    const told = (caller: Loaded, missing?: string) =>
+      asks(m, { partners: { globex: "acme" }, ...(missing ? { missing } : {}) }, caller, [], (w) =>
+        m.mayRaise(w, "Paid", "globex"),
+      );
+    for (const caller of [m.callerOf(claims), m.reactionTo(null, "tick"), m.anonymousScope()]) {
+      expect((await told(caller)).at(-1)).toBe(true);
+      expect(await told(caller, "globex")).toEqual(["state of globex", false]);
+    }
+  });
+
   it("is the partner row for an event that crosses", async () => {
     const m = await load(await project("tenant-links"));
     const partners = { globex: "acme" };
@@ -973,11 +986,13 @@ describe("what blocks look up", () => {
           false,
         ],
         [
+          "state of globex",
           "partner acme as */-[] in globex",
           true,
         ],
         [
           "state of globex",
+          "state of acme",
           true,
         ],
         [

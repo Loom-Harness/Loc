@@ -1,32 +1,12 @@
 // ---------------------------------------------------------------------------
-// The language-defined value a SERVER-OWNED field takes when nothing writes it.
-// For a `stamped` field it is a placeholder: the save's `stamp onCreate` replaces it.
+// What a create factory puts in a field nothing has written yet.
 //
-// A `protected` / `internal` field is off the create input, so the create factory
-// must still name it in its all-fields state literal.  For most scalar types
-// there is an obvious, universally-agreed value to put there — and the question
-// "is there one?" is the whole of `loom.unconstructible-server-field`: a field
-// WITH a seed is constructible and every backend can emit the same one; a field
-// WITHOUT one has no input anywhere and the aggregate genuinely cannot be
-// created.
-//
-// MEASURED, not assumed.  On `main`, the same model
-// (`protected loginCount: int`, `internal adminNotes: string`,
-// `protected total: money`) emitted:
-//
-//   | field                      | node          | python          | java / dotnet    |
-//   |----------------------------|---------------|-----------------|------------------|
-//   | `protected loginCount: int`  | `0`           | `0`             | unassigned → 0   |
-//   | `internal adminNotes: string` | `""`       | `""`            | unassigned → NULL|
-//   | `protected total: money`     | `null` into a non-nullable `Decimal`       |     |
-//
-// Two different failures hide in that table.  The `money` row is the real
-// unconstructible one — there is no zero for a `Decimal`, so `null` goes into a
-// non-nullable slot on EVERY backend.  The `string` row is a PARITY defect:
-// node and python fabricate `""` while java and dotnet leave the field
-// unassigned and insert NULL into a NOT NULL column.  The first is refused
-// here; the second is closed by having every backend render the same seed,
-// which is why this table lives at the IR layer instead of inside one emitter.
+// The factory names every field in its all-fields state literal, also one whose
+// value arrives later: a `stamped` field takes the save's `stamp onCreate`, and
+// a `protected` / `internal` field the assignment in the `create` body.  Those
+// slots hold the placeholder below until then.  It is never an author's value:
+// `loom.unconstructible-server-field` refuses a field nothing writes, except a
+// collection, whose absent value is the empty collection.
 //
 // The kinds are NEUTRAL (`"now"`, not `new Date()`): each backend spells them
 // in its own language, and no backend may add a kind of its own — a type
@@ -35,13 +15,12 @@
 
 import type { TypeIR } from "../types/loom-ir.js";
 
-/** The language-defined absent value for a server-owned field, or `null` when
- *  the type has none. */
+/** The placeholder for an unwritten server-owned field; `empty-collection` is
+ *  also a value, the one a collection starts with. */
 export type ServerInitSeed = "now" | "zero" | "false" | "empty-string" | "empty-collection";
 
-/** The seed for `t`, or `null` when the type has no language-defined absent
- *  value — `money` (no `Decimal` zero anyone agreed on), `json`, an enum (no
- *  member is privileged), a value object, an `X id` (there is no null id), a
+/** The placeholder for `t`, or `null` when the type has none — `money` (no
+ *  `Decimal` zero anyone agreed on), `json`, an enum (no member is privileged), a value object, an `X id` (there is no null id), a
  *  `guid` (no uuid is "absent": `""` is not one, and the nil uuid is a real
  *  value a client could be told).
  *
@@ -68,8 +47,8 @@ export function serverInitSeed(t: TypeIR): ServerInitSeed | null {
     default:
       // `money`, `json`, and anything the primitive vocabulary grows later.
       // Defaulting to a seed would be the fabrication this module exists to
-      // avoid, so a new primitive is unconstructible-as-server-owned until
-      // someone decides what its absent value IS.
+      // avoid, so a new primitive has no placeholder until someone
+      // decides what it is.
       return null;
   }
 }

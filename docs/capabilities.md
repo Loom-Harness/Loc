@@ -10,7 +10,7 @@ stringly-typed surface (`implements "X"` / `filter for "X"` /
 
 ```ddd
 capability softDeletable {
-  internal isDeleted: bool
+  internal isDeleted: bool = false
   protected deletedAt: datetime?
   filter not this.isDeleted            // behaviour the capability provides
 }

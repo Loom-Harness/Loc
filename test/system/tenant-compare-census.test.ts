@@ -139,7 +139,8 @@ describe("a tenant compare is false without a tenant", () => {
         openCompares(c.id, await buildLoomModel(corpusSourceFor(c.id, "node")), found);
     expect(found.open).toEqual([]);
     expectReach("tenant compares", found.compares, 20);
-  });
+    // An eighth of the corpus takes 10 to 25 s on a CI runner.
+  }, 120_000);
 
   it("of two references that can both be absent", async () => {
     const found: Found = { compares: 0, pairs: 0, open: [] };
@@ -175,7 +176,6 @@ const REVIEWED: Record<string, Record<string, string>> = {
   "src/platform/hono/shared/auth-callers.ts": {
     "tenant === beganIn(caller":
       "picks the log frame of a delivery, which grants nothing; two times no tenant is one frame",
-    "=== caller.tenant": "the named tenant is always one: a caller in none does not equal it",
     "homeTenant !== org": "the tenant asked about is always one",
   },
   "src/platform/hono/shared/auth-emit.ts": {

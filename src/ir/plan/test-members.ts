@@ -8,9 +8,12 @@
 // membership with that role in the tenant its claims name.  The suite seats the
 // member through a test hook before the block's next request; a backend serves
 // the hook only under the test reset's opt-in, and only when a test needs it.
+//
+// A context `test` that names a `role` holds the same two things.  It runs in the
+// project's own process, so it writes the membership itself, in its transaction.
 
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
-import type { FieldIR, SystemIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, FieldIR, SystemIR } from "../types/loom-ir.js";
 import { type MembershipRolePlan, membershipRole } from "./membership-role.js";
 import { e2ePrincipalsOfTest } from "./test-principal.js";
 
@@ -27,6 +30,16 @@ export function servesSeatMember(sys: SystemIR, hostedContextNames: readonly str
   const plan = membershipRole(sys);
   return plan !== undefined && hostedContextNames.includes(plan.context.name) && seatsMembers(sys);
 }
+
+/** Some context `test` of `ctx` seats a member. */
+export const contextTestsSeatMember = (
+  sys: SystemIR,
+  ctx: Pick<BoundedContextIR, "tests">,
+): boolean =>
+  membershipRole(sys) !== undefined &&
+  ctx.tests.some((t) =>
+    e2ePrincipalsOfTest(t).some((p) => p.claims.some((c) => c.name === PRINCIPAL_ROLE)),
+  );
 
 /** What a seated row holds in a column no membership fact fills. */
 export type SeatFill = "now" | "user";

@@ -154,9 +154,14 @@ export function tsInstantWire(dateExpr: string): string {
   return `${dateExpr}.toISOString().replace(/\\.${"0".repeat(w.fractionDigits)}Z$/, "Z")`;
 }
 
+/** A `Date` expression → its UTC calendar date as the `YYYY-MM-DD` wire string. */
+export function tsCalendarDate(dateExpr: string): string {
+  return `${dateExpr}.toISOString().slice(0, 10)`;
+}
+
 /** Today's UTC calendar date as its `YYYY-MM-DD` wire string. */
 export function tsTodayCalendarDate(): string {
-  return "new Date().toISOString().slice(0, 10)";
+  return tsCalendarDate("new Date()");
 }
 
 /** The money ingress grammar as a JS regex literal.  `\d` is ASCII-only in a

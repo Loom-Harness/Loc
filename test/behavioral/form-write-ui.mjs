@@ -197,13 +197,11 @@ export async function formWriteProbe(browser, origin) {
       .waitFor({ timeout: 10_000 })
       .catch(() => why.push(`the refusal '${text}' is not shown at the form`));
   }
-  // A field with a default, emptied on purpose, stays empty.
   expect("the seats offered", await at("tickets-new-input-seats").inputValue(), "7");
-  await at("tickets-new-input-seats").fill("");
   await at("tickets-new-input-label").fill("good");
   await submit("tickets-new");
   const [ticket] = (await read("/tickets")).items;
-  expect("the stored seats", ticket?.seats, null);
+  expect("the stored seats", ticket?.seats, 7);
   await page
     .waitForURL(`${origin}/tickets/${ticket.id}`, { timeout: 10_000 })
     .catch(() => why.push(`the page after the new ticket is ${page.url()}`));

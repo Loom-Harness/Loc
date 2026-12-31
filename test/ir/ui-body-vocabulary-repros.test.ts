@@ -159,7 +159,7 @@ describe("frontend-body register repros — each is refused at `ddd parse`", () 
 
 describe("a ui reads a record as the api answers it", () => {
   const HIDDEN =
-    "aggregate Vault has crud { name: string  internal code: string  secret pin: string }";
+    'aggregate Vault has crud { name: string  internal code: string = ""  secret pin: string }';
   const read = (field: string) =>
     onePage(
       "react",

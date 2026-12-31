@@ -337,21 +337,20 @@ export function fillBlock(
   ctx: AnyTypeScope,
   testId: string,
   selectStyle: SelectStyle = "combobox",
-  /** The live frontend: an optional flag is a choice of three, and a file of a
-   *  record is picked, not typed. */
+  /** The live frontend: an optional flag is a choice of three, a file is picked, not
+   *  typed, and a json input holds the text of its value. */
   live = false,
 ): string[] {
   const inner = unwrapOpt(t);
   const lines: string[] = [];
   const accessor = `${inputVar}.${path}`;
+  if (live && inner.kind === "primitive" && inner.name === "File") return [];
 
   if (inner.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, inner.name);
     if (vo) {
       lines.push(`if (${accessor} !== undefined) {`);
       for (const vf of vo.fields) {
-        const type = unwrapOpt(vf.type);
-        if (live && type.kind === "primitive" && type.name === "File") continue;
         const sub = fillBlock(
           `${accessor}!`,
           vf.name,
@@ -380,6 +379,8 @@ export function fillBlock(
       lines.push(`  if (__cur !== ${accessor}) {`);
       lines.push(`    await this.page.getByTestId("${testId}").click();`);
       lines.push(`  }`);
+    } else if (live && inner.name === "json") {
+      lines.push(...robustFill(testId, `JSON.stringify(${accessor})`));
     } else if (inner.name === "datetime") {
       // The form renders a plain `<input type="datetime-local">` with no
       // `step`, so the control is minute-precision: the browser rejects a

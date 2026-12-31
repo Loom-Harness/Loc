@@ -129,8 +129,9 @@ export const OUTBOX_PENDING_PREDICATE = "dispatched_at IS NULL AND dead_at IS NU
 
 /** Outbox retention: every relay deletes DISPATCHED rows older than this many
  *  days (env `OUTBOX_RETENTION_DAYS`; a missing, non-numeric or
- *  non-positive value falls back to the default).  Dead-lettered rows are
- *  never purged — they wait for an operator's replay or delete. */
+ *  non-positive value falls back to the default).  Dead-lettered rows wait for
+ *  an operator's replay or delete; node's relay deletes those older than
+ *  `DEAD_LETTER_RETENTION_DAYS`, where a deployment sets it. */
 export const OUTBOX_RETENTION_ENV = RUNTIME_ENV.outboxRetentionDays;
 export const OUTBOX_RETENTION_DEFAULT_DAYS = 7;
 

@@ -516,6 +516,7 @@ function rowStore(
             work: onDatabaseOf(wf, args),
             state: "state",
             held: "held",
+            flat: false,
             pad: "      ",
           }),
         ]

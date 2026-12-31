@@ -132,8 +132,7 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
     };
     const spare = await upload(ann);
     await holds("a column", (f) => relWith({ main: f }));
-    // MikroORM cannot write a list of files (#4321).
-    if (persistence !== "mikroorm") await holds("a list of files", (f) => relWith({ many: [spare, f] }));
+    await holds("a list of files", (f) => relWith({ many: [spare, f] }));
     await holds("a value object", (f) => relWith({ att: { note: "n", file: f } }));
     await holds("a list of value objects", (f) => relWith({ atts: [{ note: "n", file: spare }, { note: "n", file: f }] }));
     await holds("a part", (f) => act("/api/rels/" + rel + "/add_page", { scan: f, att: { note: "n", file: spare } }));
@@ -183,7 +182,7 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
     const at = (path, body) => async (f) => path + "/" + (await create(ann, path, body(f)));
     const newRel = (fields) => at("/api/rels", (f) => ({ title: "r", many: [], atts: [], ...fields(f) }));
     const plain = await facts("a column", newRel((f) => ({ main: f })), (r) => r.main);
-    if (persistence !== "mikroorm") await facts("a list of files", newRel((f) => ({ many: [spare, f] })), (r) => r.many?.[1]);
+    await facts("a list of files", newRel((f) => ({ many: [spare, f] })), (r) => r.many?.[1]);
     await facts("a value object", newRel((f) => ({ att: { note: "n", file: f } })), (r) => r.att?.file);
     await facts("a list of value objects", newRel((f) => ({ atts: [{ note: "n", file: f }] })), (r) => r.atts?.[0]?.file);
     const added = (path, id, body) => async (f) => { await act(path + "/" + id + "/add_page", body(f)); return path + "/" + id; };

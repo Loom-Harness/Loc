@@ -550,6 +550,8 @@ export const tsxTarget: LiveWalkerTarget = {
    *  parses as an OBJECT LITERAL with an invalid property and the page
    *  never compiles (F2-CFE-3).  The fragment is self-contained, so it is
    *  valid in both. */
+  renderMaybeAbsentList: (list) => `(${list} ?? [])`,
+
   renderForEach(
     coll: string,
     itemVar: string,

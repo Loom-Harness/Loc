@@ -9,6 +9,7 @@
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import type {
+  AggregateIR,
   ApiIR,
   BoundedContextIR,
   CommandHandlerIR,
@@ -17,6 +18,7 @@ import type {
 } from "../types/loom-ir.js";
 import { aggregateSegment, explicitRouteSlot, routeSlot } from "../util/api-surface.js";
 import { handlerAction } from "../util/handler-action.js";
+import { isMiddleTphBase } from "../util/inheritance.js";
 import { routeContext, routeHandlerName } from "./route-handler.js";
 
 /** The route slot of the base read `h` is, or undefined when `h` is no base
@@ -55,6 +57,15 @@ export function isBaseReadRoute(route: RouteIR, ctx: BoundedContextIR): boolean 
   const name = routeHandlerName(route, ctx);
   const h = (ctx.queryHandlers ?? []).find((q) => q.name === name);
   return h !== undefined && baseReadSlot(h, ctx) === explicitRouteSlot(route);
+}
+
+/** The base in the middle of a shared table a written base read of `ctx` reads. */
+export function middleBaseReadBy(route: RouteIR, ctx: BoundedContextIR): AggregateIR | undefined {
+  if (!isBaseReadRoute(route, ctx)) return undefined;
+  const name = routeHandlerName(route, ctx);
+  const h = (ctx.queryHandlers ?? []).find((q) => q.name === name);
+  const base = h && handlerAction(h, ctx)?.aggregate;
+  return base && isMiddleTphBase(base, ctx.aggregates) ? base : undefined;
 }
 
 /** `api` without the routes the base reader serves, their slots kept on

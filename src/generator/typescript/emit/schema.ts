@@ -31,6 +31,7 @@ import { tableTenantReadField } from "../../../ir/plan/tenant-index.js";
 import {
   eventLogTenantClass,
   rowTenantField,
+  sharedTableRequires,
   type TenantClass,
 } from "../../../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
@@ -979,7 +980,8 @@ const tenantColumn = (name: string): string => drizzleRuntimeColumn(tenantColumn
 /** TPH shared table (aggregate-inheritance.md, sharedTable): one table for
  *  the whole hierarchy.  Columns are `id`, the `kind` discriminator, the
  *  abstract base's own columns (keeping their declared nullability), then
- *  every concrete subtype's own columns forced nullable (a row is only ever
+ *  every concrete subtype's own columns forced nullable but for the tenant
+ *  column every subtype fills (`sharedTableRequires`; a row is only ever
  *  one `kind`, so the other kinds' columns are null).  Concrete columns are
  *  de-duplicated by name (first declaration wins) — a later validator can
  *  tighten clashing redeclarations.  v1 covers scalar / value-object / enum /
@@ -1006,10 +1008,11 @@ function emitTphTable(
   for (const concrete of tphConcretesOf(base, ctx.aggregates)) {
     for (const f of ownFieldsOf(concrete, base)) {
       // A list takes no column, so it leaves the name to a sibling's field.
-      const columns = storedColumns({ ...f, optional: true }, ctx, "tables");
+      // Only rows of this concrete's `kind` populate it, unless every kind has it.
+      const required = sharedTableRequires(base, ctx.aggregates, f);
+      const columns = storedColumns(required ? f : { ...f, optional: true }, ctx, "tables");
       if (columns.length === 0 || seen.has(f.name)) continue;
       seen.add(f.name);
-      // Force nullable: only rows of this concrete's `kind` populate it.
       lines.push(...columnLines(columns, enums));
     }
   }

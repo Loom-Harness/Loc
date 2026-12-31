@@ -18,6 +18,7 @@ import {
   type EntryRules,
   entryRules,
   type RuleGate,
+  referencePath,
   refusal,
 } from "../ir/plan/entry-rules.js";
 import { type Entry, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
@@ -400,7 +401,7 @@ function saveLines(s: AggregateSave): string[] {
   }
   const dangling = refusal("dangling-reference");
   for (const ref of s.references) {
-    const field = code(ref.part ? `${ref.part}.${ref.field}` : ref.field);
+    const field = code(ref.part ? `${ref.part}.${referencePath(ref)}` : referencePath(ref));
     if (ref.scope === "row-tenant") {
       out.push(
         `- ${field} must name a ${code(ref.target)} row in the same tenant as this row; one outside it is refused exactly like a missing one: ${dangling.status} \`${dangling.code}\`.`,
