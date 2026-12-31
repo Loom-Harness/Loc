@@ -197,6 +197,12 @@ const REFUSED: [string, string, string[]][] = [
     ),
     ["projection 'Pr'"],
   ],
+  [
+    "a projection a handler reads, over rows scoped to the caller",
+    sys(`projection Pr { name: string from Ref select name = this.name }
+      ${query("let p = Pr.all()  return p.count")}`),
+    ["the row filter on 'Ref'"],
+  ],
 ];
 
 const ACCEPTED: [string, string][] = [
@@ -242,7 +248,46 @@ const ACCEPTED: [string, string][] = [
   ],
 ];
 
+/** `Desk`'s one projection is open to visitors and reads `Shelf.Doc`. */
+const across = (projection: string, filter: string) => `system M {
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D {
+    context Shelf has handlers {
+      aggregate Pass { who: string  filter this.who == currentUser.id }
+      aggregate Doc has crud { title: string  filter ${filter} }
+    }
+    context Desk has handlers {
+      aggregate Request { doc: Shelf.Doc id  create(doc: Shelf.Doc id) requires true { doc := doc } }
+      ${projection}
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource s1 { for: Shelf, kind: state, use: pg }
+  resource s2 { for: Desk, kind: state, use: pg }
+  deployable d { platform: node contexts: [Shelf, Desk] resources: [s1, s2] serves: A port: 4000 auth: required }
+}`;
+const JOINED =
+  "projection Lines requires true { from Request as r join Shelf.Doc as d on r.doc select id = r.id, title = d.title }";
+
 describe("`currentUser` on a route answered without sign-in", () => {
+  it.each([
+    ["joins", JOINED, "this.title == currentUser.id"],
+    ["joins, scoped by an `exists`,", JOINED, "exists Pass as p where p.who == this.title"],
+    [
+      "reads",
+      "projection Lines requires true { from Shelf.Doc as d select title = d.title }",
+      "this.title == currentUser.id",
+    ],
+  ])("refuses a projection that %s another context's caller-scoped rows", async (_n, p, filter) => {
+    expect(await reads(across(p, filter))).toEqual(["the row filter on 'Doc'"]);
+  });
+
+  it("accepts it where the other context's rows ask for no caller", async () => {
+    expect(await errors(across(JOINED, `this.title != ""`))).toEqual([]);
+  });
+
   it.each(REFUSED)("refuses %s", async (_name, source, sites) => {
     expect(await reads(source)).toEqual(sites);
   });
