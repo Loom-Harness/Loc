@@ -354,7 +354,7 @@ export function renderCallers(plan: CallersPlan): string {
     " *  block?  The tenant a block was entered from stands for it. */",
     `function crossing(caller: Anyone, origin: ${N.EventOrigin} | null): Pick<Raised, "crosses"> {`,
     "  if (origin === null) return {};",
-    '  const began = caller.kind === "anonymous" ? null : caller.enteredFrom === undefined ? caller.tenant : caller.enteredFrom;',
+    '  const began = caller.kind === "anonymous" ? null : caller.enteredFrom !== undefined ? caller.enteredFrom : caller.tenant;',
     "  return origin.tenant === began ? {} : { crosses: true };",
     "}",
     "",
