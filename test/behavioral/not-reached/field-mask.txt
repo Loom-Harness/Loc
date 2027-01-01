@@ -1,1 +1,0 @@
-d GET /api/employees/by_national_id (no row)
