@@ -202,8 +202,8 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 function sameVersion(held: object, row: object): void {
-  const version = versions.get(row);
-  if (version !== undefined) versions.set(held, version);
+  const rowVersion = versions.get(row);
+  if (rowVersion !== undefined) versions.set(held, rowVersion);
 }
 
 /** Records that a store on `work` loaded `row`; `field` names its tenant.  Answers the
@@ -459,19 +459,19 @@ export function loadedTenant<T = string>(row: object): T {
   return records.get(row)!.owner!.stored as T;
 }
 
-/** `row`, an instance made of a stored row or just stored, as the `version` the row has.
+/** `row`, an instance made of a stored row or just stored, as the `rowVersion` the row has.
  *  Every save raises that by one.  Only a store may import it. */
-export function atVersion<Row extends object>(row: Row, version: number): Row {
-  versions.set(row, version);
+export function atVersion<Row extends object>(row: Row, rowVersion: number): Row {
+  versions.set(row, rowVersion);
   return row;
 }
 
 /** The version `row` was loaded at, or last stored at, which its UPDATE and its DELETE
  *  expect.  Only a store may import it. */
 export function loadedVersion(row: object): number {
-  const version = versions.get(row);
-  if (version === undefined) throw new UngatedRow("a store does not take this row: it was not loaded");
-  return version;
+  const rowVersion = versions.get(row);
+  if (rowVersion === undefined) throw new UngatedRow("a store does not take this row: it was not loaded");
+  return rowVersion;
 }
 
 /** The tenant `row` is stored under: the one it was loaded with, or `stamped`, the one the

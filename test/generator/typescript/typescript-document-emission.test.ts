@@ -54,7 +54,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     // ConcurrencyError — matching the relational repo, so `repo.save(agg,
     // expectedVersion)` from the versioned `update` route type-checks.
     expect(repo).toContain("async save(row: ChangedCart, expectedVersion?: number)");
-    expect(repo).toContain("const expected = expectedVersion ?? cart.rowVersion;");
+    expect(repo).toContain("const expected = expectedVersion ?? loadedVersion(cart);");
     expect(repo).toContain("rowVersion: expected + 1");
     expect(repo).toContain('throw new ConcurrencyError("Cart", cart.id as string)');
   });

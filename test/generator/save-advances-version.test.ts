@@ -48,8 +48,7 @@ function tsSave(repo: string): string {
 /** Assert the TS save records the counter on each branch and applies it after
  *  the write (the apply line comes after the update branch's bump). */
 function expectTsAdvances(save: string): void {
-  expect(save).toContain("let savedVersion = req.rowVersion;");
-  expect(save).toContain("savedVersion = 1;");
+  expect(save).toContain("let savedVersion = 1;");
   expect(save).toContain("savedVersion = expected + 1;");
   expect(save).toContain("req._applyVersion(savedVersion);");
   expect(save.indexOf("req._applyVersion(savedVersion);")).toBeGreaterThan(

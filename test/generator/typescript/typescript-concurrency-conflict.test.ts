@@ -1,16 +1,6 @@
-// ---------------------------------------------------------------------------
-// Hono / Drizzle backend — the `versioned` capability turns the unconditional
-// upsert into an optimistic-lock guarded write: an UPDATE conditioned on the
-// client's expected `version` (threaded from the `If-Match` header, think-time
-// CAS), 0 rows affected → `ConcurrencyError` → 409 Conflict with a distinct
-// `conflict` catalog event.  As of M-T3.4 versioning is DEFAULT-ON: every plain
-// (non-event-sourced) aggregate gains this guarded write with no `with
-// versioned` in source, so the feature is present whether or not the capability
-// is spelled out.
-//
-// Sibling of test/system/unique-index.test.ts (the 23505 → 409 mapping); this
-// is the version-token → 409 mapping.
-// ---------------------------------------------------------------------------
+// The `optimisticallyConcurrent` capability on node/Drizzle: the client sees the version of the
+// row, sends it back as `If-Match`, and a save that finds another version answers 409 with the
+// `conflict` event.  Without the capability nothing of it reaches the client.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -55,7 +45,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
     expect(repo).toContain(
       "async save(row: ChangedCustomer, expectedVersion?: number): Promise<void> {",
     );
-    expect(repo).toContain("const expected = expectedVersion ?? customer.rowVersion;");
+    expect(repo).toContain("const expected = expectedVersion ?? loadedVersion(customer);");
 
     // Fresh row: plain insert seeding version: 1.
     expect(repo).toContain(
@@ -70,8 +60,8 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
     expect(repo).toContain(".returning({ id: schema.customers.id })");
 
     // 0 rows → the CAS lost the race.
-    expect(repo).toContain(
-      'if (updated.length === 0) throw new ConcurrencyError("Customer", customer.id as string);',
+    expect(repo).toMatch(
+      /if \(updated\.length === 0\) \{[\s\S]*?throw new ConcurrencyError\("Customer", customer\.id as string\);/,
     );
   });
 
@@ -124,12 +114,12 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
     expect(updateReq).not.toContain("rowVersion");
   });
 
-  it("an aggregate without `is optimisticallyConcurrent` writes unguarded", async () => {
+  it("without `is optimisticallyConcurrent` the client is told nothing of the counter", async () => {
     const files = await generateSystemFiles(withPlurals(nodeSystem("")));
-    const repo = fileEndingWith(files, "/customer.repository.ts");
-    const answers = fileEndingWith(files, "platform/error-answers.ts");
-    expect(repo).not.toContain("expectedVersion");
-    expect(repo).not.toContain("rowVersion");
-    expect(answers).not.toContain("ConcurrencyError");
+    expect(fileEndingWith(files, "/customer.repository.ts")).not.toContain("expectedVersion");
+    expect(fileEndingWith(files, "platform/error-answers.ts")).not.toContain("ConcurrencyError");
+    expect(fileEndingWith(files, "-api/routes.ts")).not.toContain("if-match");
+    for (const shown of ["/customer.ts", "customer.schemas.ts", "customer.wire.ts"])
+      expect(fileEndingWith(files, shown), shown).not.toMatch(/row_?version/i);
   });
 });

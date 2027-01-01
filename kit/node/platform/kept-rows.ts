@@ -1,8 +1,8 @@
 // The rows below an aggregate's root (its parts and lists), kept from its load to its save,
 // which then compares with them and reads no table again, and to the next load.
 //
-//   const kept = keptBelow(work, "Store.Order", id, version);                    // a load
-//   keepLoaded(work, "Store.Order", id, version, kept, () => rowsBelow(order));  // its end
+//   const kept = keptBelow(work, "Store.Order", id, rowVersion);                    // a load
+//   keepLoaded(work, "Store.Order", id, rowVersion, kept, () => rowsBelow(order));  // its end
 //   const rows = keptAt(work, "Store.Order", id, expected);                      // a save
 //   keepSaved(work, "Store.Order", id, expected + 1, rowsBelow(order));          // its end
 //
@@ -29,7 +29,7 @@ import {
 
 interface Kept {
   /** The version of the root the rows belong to. */
-  readonly version: number;
+  readonly rowVersion: number;
   readonly rows: object;
   /** They are the rows as the database answered them, in its order. */
   readonly read: boolean;
@@ -56,19 +56,19 @@ function copied(value: unknown): unknown {
 const held = (work: HandedWork<unknown>, aggregate: string, id: string): Kept | undefined =>
   kept(work, aggregate, id) as Kept | undefined;
 
-/** What is kept of a row whose root was just read at `version`. */
+/** What is kept of a row whose root was just read at `rowVersion`. */
 export function keptBelow<Rows>(
   work: HandedWork<unknown>,
   aggregate: string,
   id: string,
-  version: number,
+  rowVersion: number,
 ): KeptBelow<Rows> {
   const entry = held(work, aggregate, id);
-  const holds = entry?.read === true && entry.version === version;
+  const holds = entry?.read === true && entry.rowVersion === rowVersion;
   return { entry, rows: holds ? (copied(entry.rows) as Rows) : undefined };
 }
 
-/** Keeps the `rows` a load has read below a root it read at `version`.  The root has to be read
+/** Keeps the `rows` a load has read below a root it read at `rowVersion`.  The root has to be read
  *  first: a save that commits between the two reads then shows as another version.  They are the
  *  rows as read, never those of a copy a body has changed.  `before` is what the load found
  *  kept; where a save has replaced that since, its rows stay. */
@@ -76,39 +76,39 @@ export function keepLoaded(
   work: HandedWork<unknown>,
   aggregate: string,
   id: string,
-  version: number,
+  rowVersion: number,
   before: KeptBelow<unknown>,
   rows: () => object,
 ): void {
   if (before.rows !== undefined || !mayWrite(work)) return;
   if (held(work, aggregate, id) !== before.entry) return;
-  keep(work, aggregate, id, { version, rows: copied(rows()) as object, read: true } satisfies Kept);
+  keep(work, aggregate, id, { rowVersion, rows: copied(rows()) as object, read: true } satisfies Kept);
 }
 
-/** The rows the tables below a root hold, for a save that has just found it at `version`;
+/** The rows the tables below a root hold, for a save that has just found it at `rowVersion`;
  *  undefined where the save has to read them. */
 export function keptAt<Rows>(
   work: HandedWork<unknown>,
   aggregate: string,
   id: string,
-  version: number,
+  rowVersion: number,
 ): Rows | undefined {
   const entry = held(work, aggregate, id);
-  return entry?.version === version ? (entry.rows as Rows) : undefined;
+  return entry?.rowVersion === rowVersion ? (entry.rows as Rows) : undefined;
 }
 
-/** Keeps the `rows` a save has just stored, whose root is at `version` now. */
+/** Keeps the `rows` a save has just stored, whose root is at `rowVersion` now. */
 export function keepSaved(
   work: HandedWork<unknown>,
   aggregate: string,
   id: string,
-  version: number,
+  rowVersion: number,
   rows: object,
 ): void {
   const before = held(work, aggregate, id);
   const unchanged = before?.read === true && same(before.rows, rows) ? before.rows : undefined;
   keep(work, aggregate, id, {
-    version,
+    rowVersion,
     rows: unchanged ?? (copied(rows) as object),
     read: unchanged !== undefined,
   } satisfies Kept);

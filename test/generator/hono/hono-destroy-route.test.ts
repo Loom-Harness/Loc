@@ -72,9 +72,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
   it("deletes by id behind `remove` on the crud aggregate's repository", async () => {
     const files = await build();
     const repo = find(files, /widget\.repository\.ts$/i);
-    expect(repo).toContain(
-      "async #delete(id: Ids.WidgetId, expectedVersion?: number): Promise<void>",
-    );
+    expect(repo).toContain("async #delete(id: Ids.WidgetId, expected: number): Promise<void>");
     expect(repo).toContain("tx.delete(schema.widgets).where(and(eq(schema.widgets.id, id), ");
   });
 

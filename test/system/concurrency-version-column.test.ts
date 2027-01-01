@@ -1,13 +1,8 @@
-// The state table of an aggregate that applies `optimisticallyConcurrent` carries a
-// `version INTEGER NOT NULL DEFAULT 1` column (optimistic concurrency), whether
-// or not it writes `is optimisticallyConcurrent` — the expander auto-applies the capability.
-// The column is derived ONCE in the shared MigrationsIR builder
-// (migrations-builder.ts, gated on `aggregateIsVersioned`) and rendered by every
-// backend that owns schema migrations: Postgres DDL via `sql-pg` (TS/.NET/Java/
-// Python) and the Ecto migration for Phoenix.  The `DEFAULT 1` is what keeps the
-// ADD COLUMN non-destructive (a NOT NULL add WITH a default doesn't trip the
-// destructive-migration gate).  Only event-sourced aggregates lack the state
-// column — the (stream_id, version) stream is their concurrency control.
+// The table of an aggregate's root has a `row_version INTEGER NOT NULL DEFAULT 1` column: on
+// node always, on a frozen backend where the aggregate is `optimisticallyConcurrent`.  The
+// column is derived once in the shared MigrationsIR builder (`stampCapabilityColumns`) and
+// rendered as Postgres DDL (`sql-pg`) and as the Ecto migration.  Its default keeps the ADD
+// COLUMN on a table that holds rows non-destructive.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
@@ -73,9 +68,9 @@ describe("versioned → Postgres version column DDL", () => {
     expect(sqlOf(files)).toMatch(/"?row_version"? INTEGER NOT NULL DEFAULT 1/);
   });
 
-  it("emits no version column without the capability", async () => {
+  it("emits the same column without the capability", async () => {
     const files = await generateSystemFiles(nodeSystem(""));
-    expect(sqlOf(files)).not.toContain("row_version");
+    expect(sqlOf(files)).toMatch(/"?row_version"? INTEGER NOT NULL DEFAULT 1/);
   });
 });
 

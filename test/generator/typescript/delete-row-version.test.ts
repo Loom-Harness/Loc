@@ -47,22 +47,20 @@ describe("node delete of a versioned aggregate", () => {
     const files = await generateSystemFiles(source(""));
     for (const name of ["doc", "memo"]) {
       const body = deleteBody(file(files, `docs/${name}.repository.ts`));
-      expect(body, name).toContain("expectedVersion?: number");
-      expect(body, name).toContain(".rowVersion, expectedVersion)");
+      expect(body, name).toContain("expected: number");
+      expect(body, name).toContain(".rowVersion, expected)");
       expect(body, name).toContain("throw new ConcurrencyError(");
     }
     expect(file(files, "docs/doc.repository.ts")).toContain(
-      "await removed(row, this.#delete(row.id, expectedVersion ?? row.rowVersion));",
+      "await removed(row, this.#delete(row.id, expectedVersion ?? loadedVersion(row)));",
     );
   });
 
   it("carries it in the MikroORM delete, root before children", async () => {
     const files = await generateSystemFiles(source(" { persistence: mikroorm }"));
     const doc = deleteBody(file(files, "docs/doc.repository.ts"));
-    expect(doc).toContain("{ rowVersion: expectedVersion }");
+    expect(doc).toContain("rowVersion: expected }");
     expect(doc.indexOf("ConcurrencyError")).toBeLessThan(doc.indexOf("LineRow"));
-    expect(deleteBody(file(files, "docs/memo.repository.ts"))).toContain(
-      "{ rowVersion: expectedVersion }",
-    );
+    expect(deleteBody(file(files, "docs/memo.repository.ts"))).toContain("rowVersion: expected }");
   });
 });
