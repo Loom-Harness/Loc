@@ -48,12 +48,13 @@ export interface ConformOptions {
   readonly log?: (line: string) => void;
 }
 
-/** A connection per request.  The server closes an idle one after a few seconds; a gate
- *  that was busy meanwhile would send its next request on it, and that request fails. */
-export const gateFetch = (url: string, init: RequestInit): Promise<Response> => {
-  const headers = new Headers(init.headers);
-  headers.set("connection", "close");
-  return fetch(url, { ...init, headers });
+/** `fetch`, once the event loop has seen which connections the server closed.  It closes
+ *  an idle one after a few seconds; a gate that was busy meanwhile has not noticed, and
+ *  would send its next request on it, which fails.  One turn may be the rest of the
+ *  current one, so it takes two. */
+export const gateFetch = async (url: string, init: RequestInit): Promise<Response> => {
+  for (let turn = 0; turn < 2; turn++) await new Promise((done) => setImmediate(done));
+  return fetch(url, init);
 };
 
 /** Run the gate for `loom` against the server `opts.config` names. */
