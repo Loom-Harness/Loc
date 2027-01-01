@@ -1,0 +1,4 @@
+{
+  "test/language/lsp/reexpansion.test.ts#4847288b40 :: nobody-knows": {"n": 12, "why": "the document imports the api from `sales.ddd`, which this pass does not load: `SalesApi` and what its calls answer have no type here"},
+  "test/language/lsp/reexpansion.test.ts#4847288b40 :: unknown{unresolved-name}": {"n": 12, "why": "the document imports the api from `sales.ddd`, which this pass does not load: `SalesApi` and what its calls answer have no type here"}
+}

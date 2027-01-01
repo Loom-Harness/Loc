@@ -1,0 +1,5 @@
+{
+  "test/language/lsp/reexpansion.test.ts#28cf9cd346 :: nobody-knows": {"n": 5, "why": "the document imports the api from `sales.ddd`, which this pass does not load: `SalesApi` and the rows of its read have no type here"},
+  "test/language/lsp/reexpansion.test.ts#28cf9cd346 :: unknown{contextual-lambda}": {"n": 3, "why": "the document imports the api from `sales.ddd`, which this pass does not load: `SalesApi` and the rows of its read have no type here"},
+  "test/language/lsp/reexpansion.test.ts#28cf9cd346 :: unknown{unresolved-name}": {"n": 2, "why": "the document imports the api from `sales.ddd`, which this pass does not load: `SalesApi` and the rows of its read have no type here"}
+}

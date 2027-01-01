@@ -84,5 +84,15 @@
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate"
   },
-  "typing": {}
+  "typing": {
+    "ir-differs": {
+      "n": 4,
+      "why": "bare `null` literals, one written (`currentUser.email != null`) and three in code a macro writes: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 5,
+      "why": "the five seed rows (two `Org`, three `Member`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
 }
