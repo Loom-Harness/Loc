@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Db, principalScope, sqlOf, systemScope, tenantScope } from "~/platform/store";
-import { type Delivery, onPlatform, type Work, withWork } from "~/platform/work";
+import { callAs, type Delivery, type Work, withWork } from "~/platform/work";
 import { dependencySet, ensureModules, fastCacheDir } from "../../src/cli/fast/modules.js";
 
 vi.mock("~/platform/obs/service", () => ({ SERVICE_NAME: "test", ROWS_SECURED: true }));
@@ -117,7 +117,7 @@ beforeEach(async () => {
   await pg.query("truncate app.rows");
   sent = [];
   logged.length = 0;
-  await onPlatform(handle(), system, (db) =>
+  await callAs(handle(), system, (db) =>
     sqlOf<Handle>(db).execute(`insert into app.rows values ('${A}', 'a'), ('${B}', 'b')`),
   );
   sent = [];
@@ -182,6 +182,50 @@ describe("a statement runs as the caller of its work", () => {
       outer.transaction(async (work) => [await notes(work.across()), await notes(work)]),
     );
     expect(answer).toEqual([["a", "b"], ["a"]]);
+  });
+
+  /** A store call that asks as `other` in its middle, as a save that checks a reference. */
+  const asking = (work: Work<unknown>, other: Work<unknown>): Promise<unknown[]> =>
+    work.run(async (db) => {
+      const read = () => sqlOf<Handle>(db).execute("select note from app.rows order by note");
+      const names = (rows: unknown[]) => rows.map((row) => (row as { note: string }).note).join("");
+      return [names(await read()), (await notes(other)).join(""), names(await read())];
+    });
+
+  it("when a store call makes one for another caller, and goes on as its own", async () => {
+    const answer = await entry(acme, (outer) =>
+      outer.transaction((work) => asking(work, work.across())),
+    );
+    expect(answer).toEqual(["a", "ab", "a"]);
+  });
+
+  it("when several such calls start at once, among others", async () => {
+    const answer = await entry(acme, (outer) =>
+      outer.transaction((work) => {
+        const other = work.as(globex);
+        return Promise.all([
+          asking(work, work.across()),
+          asking(other, work),
+          notes(work),
+          asking(work, work),
+          asking(work.as(system), other),
+        ]);
+      }),
+    );
+    expect(answer).toEqual([
+      ["a", "ab", "a"],
+      ["b", "a", "b"],
+      ["a"],
+      ["a", "a", "a"],
+      ["ab", "b", "ab"],
+    ]);
+  });
+
+  it("when the call in the middle fails, and the error is its own", async () => {
+    const run = entry(acme, (outer) =>
+      outer.transaction((work) => work.run(() => sql(work.across(), "select 1 / 0"))),
+    );
+    await expect(run).rejects.toThrow(/zero/);
   });
 
   it("the database refuses a row of another tenant, and the log says so", async () => {

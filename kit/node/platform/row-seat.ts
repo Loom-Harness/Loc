@@ -7,6 +7,7 @@
 //
 // Both are set for one transaction only (`set_config(…, true)`), so a connection goes back
 // to the pool as it came.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { baseLogger } from "~/platform/obs/log";
 import type { Db } from "~/platform/store";
 
@@ -41,41 +42,74 @@ type Handle = {
   flush?: () => Promise<void>;
 };
 
+/** One store call that runs, and what ends with it. */
+interface Call {
+  readonly seat: Seat;
+  over: Promise<void>;
+  end: () => void;
+}
+
+/** The call a statement is made in. */
+const within = new AsyncLocalStorage<Call>();
+
 /** The seat of one transaction, its savepoints included. */
 export class Seating {
   /** Undefined where the database may say something else: before the first statement, and
    *  after a savepoint was rolled back. */
   #now: Seat | undefined;
-  /** The statements that run in it. */
-  readonly #running = new Set<Promise<void>>();
+  /** The calls whose statements run in it. */
+  readonly #running = new Set<Call>();
   #turn: Promise<void> = Promise.resolve();
 
-  /** Runs `body` on `db` in `seat`.  Statements of one seat run side by side; one of
-   *  another waits for them. */
+  /** Runs `body` on `db` in `seat`.  Calls of one seat run side by side; one of another
+   *  waits for them.  A call made inside another does not wait for that one: it takes the
+   *  seat over while the other waits for its answer, and gives it back. */
   async take<T>(seat: Seat, db: Db, body: () => Promise<T>): Promise<T> {
-    let over!: () => void;
-    const running = new Promise<void>((resolve) => {
-      over = resolve;
-    });
+    const store = within.getStore();
+    const around = store !== undefined && this.#running.has(store) ? store : undefined;
+    if (around !== undefined && same(around.seat, seat)) return body();
+    if (around !== undefined) this.#leave(around);
+    const call: Call = { seat, over: Promise.resolve(), end: () => undefined };
+    let answer: T;
+    try {
+      await this.#sit(call, db);
+      try {
+        answer = await within.run(call, body);
+      } finally {
+        this.#leave(call);
+      }
+    } catch (error) {
+      // The transaction may be over, and then takes no seat either: the first error is the answer.
+      if (around !== undefined) await this.#sit(around, db).catch(() => undefined);
+      throw error;
+    }
+    if (around !== undefined) await this.#sit(around, db);
+    return answer;
+  }
+
+  /** `call` may send its statements once this is over. */
+  #sit(call: Call, db: Db): Promise<void> {
     const turn = this.#turn.then(async () => {
-      if (!same(this.#now, seat)) {
-        await Promise.all(this.#running);
+      if (!same(this.#now, call.seat)) {
+        await Promise.all([...this.#running].map(({ over }) => over));
         const handle = db as unknown as Handle;
         if (this.#now !== undefined) await handle.flush?.();
         this.#now = undefined;
-        await handle.execute(sitting(seat));
-        this.#now = seat;
+        await handle.execute(sitting(call.seat));
+        this.#now = call.seat;
       }
-      this.#running.add(running);
+      call.over = new Promise((resolve) => {
+        call.end = resolve;
+      });
+      this.#running.add(call);
     });
     this.#turn = turn.catch(() => undefined);
-    try {
-      await turn;
-      return await body();
-    } finally {
-      this.#running.delete(running);
-      over();
-    }
+    return turn;
+  }
+
+  #leave(call: Call): void {
+    this.#running.delete(call);
+    call.end();
   }
 
   /** A savepoint was rolled back, and the database went back to what it had before. */
