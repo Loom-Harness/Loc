@@ -146,6 +146,8 @@ export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDia
       if (!ctx) continue;
       // It says the schema of everything the context stores (`resolveContextSchema`).
       if (ds.kind === "state" && ds.schema !== undefined) continue;
+      // And whether the database keeps its rows apart (`contextRowSecurity`).
+      if (ds.kind === "state" && ds.rowSecurity !== undefined) continue;
       const reason = coverageGapReason(ds.kind, ctx);
       if (!reason) continue;
       diags.push({

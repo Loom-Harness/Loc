@@ -50,9 +50,7 @@ describe("runtime kit census", () => {
       if (f.startsWith("platform/outbox/")) continue;
       // The policies ship with a model that has `rowSecurity:`; their verbatim-copy check
       // is in test/system/row-policies.test.ts.
-      if (f === "platform/row-policies.ts") continue;
-      // No emitter asks for the seat of a transaction yet (#8827).
-      if (f === "platform/row-seat.ts") continue;
+      if (f === "platform/row-policies.ts" || f === "platform/row-seat.ts") continue;
       // The batch helpers ship with a drizzle project; checked below.
       if (f === "platform/batch.ts") continue;
       // The guarded fetch ships with a project that binds an adapter; checked below.

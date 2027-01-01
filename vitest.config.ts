@@ -45,6 +45,7 @@ import WeightedShardSequencer from "./test/_helpers/weighted-shard-sequencer.ts"
  *  per-file isolation. */
 const MOCKED = [
   "test/e2e/support/mix-workspace.test.ts",
+  "test/kit/node-row-seat.test.ts",
   "test/language/builtin-library-origin.test.ts",
   "test/language/validation/validator-fault-isolation.test.ts",
   "test/platform/pack-render-reachability.test.ts",

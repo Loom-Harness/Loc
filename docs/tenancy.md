@@ -1053,6 +1053,13 @@ an administrator has to run. Before PostgreSQL 16 the login also needs
 superuser, one with `BYPASSRLS`, one that owns such a table or has its owner's rights, and one
 that has the platform role's rights without taking it.
 
+**What a statement runs as.** Each statement runs for the caller of its `work`: a request or a
+listener with its tenant set, the app's own work (the relay, the tenant gate) on the platform
+role. Inside `with currentTenant = x { … }` that is `x`. An `ignoring tenantOwned` read takes
+the platform role for that read alone. All of it ends with the transaction, so nothing stays on
+a pooled connection. A statement the policies refuse answers 500 and is logged as
+`row_security_refused`. The cost is a round trip whenever the caller of a transaction changes.
+
 **Turning it off** is written, not deleted: `rowSecurity: off` takes the policies away. The
 migration chain records the switch, so `ddd migrate add` follows every change of it, and a
 model that stops saying it is refused (`loom.migration-row-security-dropped`): the policies
