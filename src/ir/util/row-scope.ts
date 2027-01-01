@@ -356,6 +356,8 @@ export interface ClaimReading {
   mayLack(claim: string): boolean;
   /** Holds exactly where the caller has the claim. */
   present(claim: ExprIR): ExprIR;
+  /** Whether a caller whose claim equals `value`, which is not null, has the claim. */
+  shownBy(claim: string, value: ExprIR): boolean;
 }
 
 /** How a condition's tenant compares read (`plan/tenant-compare.ts`): a reference to the
@@ -656,11 +658,14 @@ function quantified(e: ExprIR, want: boolean, k: Known): ExprIR | undefined {
   return want ? list : notExpr(list);
 }
 
-/** `<claim> == <value that is never null>`: false for a caller without it. */
+/** `<claim> == <value that is never null>`: false for a caller without it, where the value
+ *  is one that only a present claim equals. */
 function failsWhenAbsent(e: ExprIR, k: Known): boolean {
   if (e.kind !== "binary" || e.op !== "==") return false;
-  const isLackable = (x: ExprIR): boolean =>
-    x.kind === "paren" ? isLackable(x.inner) : isClaim(x) && k.reading.mayLack(x.member);
+  const isLackable = (x: ExprIR, value: ExprIR): boolean =>
+    x.kind === "paren"
+      ? isLackable(x.inner, value)
+      : isClaim(x) && k.reading.mayLack(x.member) && k.reading.shownBy(x.member, value);
   const never = (x: ExprIR, t: TypeIR | undefined): boolean =>
     x.kind === "paren"
       ? never(x.inner, t)
@@ -670,8 +675,8 @@ function failsWhenAbsent(e: ExprIR, k: Known): boolean {
           t.kind !== "optional" &&
           absentableClaims(x, k.reading, k.locals).length === 0;
   return (
-    (isLackable(e.left) && never(e.right, e.rightType)) ||
-    (isLackable(e.right) && never(e.left, e.leftType))
+    (isLackable(e.left, e.right) && never(e.right, e.rightType)) ||
+    (isLackable(e.right, e.left) && never(e.left, e.leftType))
   );
 }
 
@@ -687,7 +692,9 @@ function shownPresent(e: ExprIR, reading: ClaimReading): string[] {
   const other = sides.find((s) => s !== claim);
   if (claim === undefined || other?.kind !== "literal") return [];
   const isNull = other.lit === "null";
-  const shows = isNull ? e.op === "!=" && asksAboutAbsence(reading.present(claim)) : e.op === "==";
+  const shows = isNull
+    ? e.op === "!=" && asksAboutAbsence(reading.present(claim))
+    : e.op === "==" && reading.shownBy(claim.member, other);
   return shows ? [claim.member] : [];
 }
 

@@ -2370,7 +2370,8 @@ it as the trailing argument to the aggregate method.
 catalogue counts as absent too. What an authorization predicate asks of a claim
 that is not there is **unknown**, and a grant admits only on **true**: the test
 refuses the caller however it is written. Only `== null` and `!= null` ask
-whether the claim is there. It holds in a body `precondition` that reads `currentUser`, and in every gate (`requires` on an
+whether the claim is there. `currentUser.role == clerk` shows a known role; `currentUser.role == r`, for a
+parameter, a field or another value, does not, so it asks for one of the catalogue too. It holds in a body `precondition` that reads `currentUser`, and in every gate (`requires` on an
 operation, a create, a destroy, a handler, a workflow start or a page), in
 `policy { read X requires … }`, in a rule's `when` and `where`, in
 `mask unless`, and through a policy function, a criterion or a local that is

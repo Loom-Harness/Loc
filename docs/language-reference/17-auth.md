@@ -379,7 +379,7 @@ A bare name resolves against the catalogues by where it stands. Beside `currentU
 
 A bare name followed directly by an empty `{ }` body reads as a builder call (`agent { }`), so a gate that ends in a role name before an empty body is parenthesised: `requires (currentUser.role == agent) { }`.
 
-A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown`. A string where a role or permission belongs — `currentUser.role == "clerk"`, `contains("ordersRead")` — is `loom.removed-string-role` / `loom.removed-string-permission`; the message names the bare spelling.
+A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown`. A string where a role or permission belongs — `currentUser.role == "clerk"`, `contains("ordersRead")` — is `loom.removed-string-role` / `loom.removed-string-permission`; the message names the bare spelling. A string outside `roles { }` that reaches a compare with the role another way, as the argument of a policy, function, operation or domain service, in a `let` or in a list (`policy Is(r: string): bool = currentUser.role == r`, called as `Is("boss")`), is `loom.role-unknown`.
 
 ## `requires` — the authorization gate (HTTP 403)
 
@@ -628,7 +628,7 @@ Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor)
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
 - A read rule never widens the write scope: a mutation loads its row through the read scope AND the write scope.
 
-**Absent claims.** A claim the token does not carry (or a role outside `roles { }`) is unknown in every authorization predicate. Only `== null` and `!= null` ask whether it is there; otherwise a grant, reach, gate or mask admits only on true, and a `deny` removes rows unless it is false (node; frozen targets compare with null). See [`../auth.md`](../auth.md#a-caller-without-an-optional-claim).
+**Absent claims.** A claim the token does not carry (or a role outside `roles { }`) is unknown in every authorization predicate. Only a compare with a name of the catalogue shows that the caller has a known role; one with a parameter, a field or any other value asks for a known role as well. Only `== null` and `!= null` ask whether it is there; otherwise a grant, reach, gate or mask admits only on true, and a `deny` removes rows unless it is false (node; frozen targets compare with null). See [`../auth.md`](../auth.md#a-caller-without-an-optional-claim).
 
 **Writing a registry row.** `write <Registry> requires <expr>` admits a rename or delete by the caller's role in the tenant they operate in, and the registry row's own filter keeps it visible to its own tenant only. `allow write on <Registry> when …` is the registry rung above: it opens every tenant's row.
 
