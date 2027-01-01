@@ -59,7 +59,14 @@ const ON = ", rowSecurity: on";
 const MIKRO = "node { persistence: mikroorm }";
 
 interface Manifest {
-  secured: { schema: string; table: string; using: string; check: string }[];
+  secured: {
+    schema: string;
+    table: string;
+    using: string;
+    check: string;
+    shownToOthers?: string;
+    changedByOthers?: string;
+  }[];
   open: { schema: string; table: string }[];
 }
 
@@ -95,6 +102,18 @@ describe("row-security.json", () => {
   it.each(["node", MIKRO])("is not there when the model says nothing (%s)", async (platform) => {
     const files = await generateSystemFiles(model("", platform));
     expect([...files.keys()].filter((f) => /row-(security|policies)/.test(f))).toEqual([]);
+  });
+
+  // Wiring: no test that boots an app has a migration which fails on a policy.
+  it.each([
+    "node",
+    MIKRO,
+  ])("the migrator frees the columns policies read (%s)", async (platform) => {
+    const migrator = async (clause: string) =>
+      (await generateSystemFiles(model(clause, platform))).get("api/platform/migrate.ts")!;
+    for (const clause of [ON, ", rowSecurity: off"])
+      expect(await migrator(clause)).toContain("await freeColumns(rowPolicyQuery(tx), stmt);");
+    expect(await migrator("")).not.toContain("freeColumns");
   });
 
   it("gives MikroORM a login of its own, which the app checks at the start", async () => {
@@ -238,6 +257,25 @@ describe("on a database", () => {
     security({ open: [rows] });
     await migrated();
     await as("app_login", async () => expect(await notes()).toEqual(["b"]));
+  });
+
+  it("opens the rows others may reach, to read and to write apart", async () => {
+    const other = { shownToOthers: "note <> 'c'", changedByOthers: "note = 'b'" };
+    await query(`insert into app.rows values ('${B}', 'c'), ('${B}', 'd')`);
+    security({ secured: [{ ...rows, using: own, check: own, ...other }] });
+    await migrated();
+    await as("app_login", async () => {
+      await query("begin");
+      await query(`select set_config('loom.tenant', '${A}', true)`);
+      expect(await notes()).toEqual(["a", "b", "d"]);
+      const touched = async (statement: string): Promise<unknown[]> =>
+        (await query(`${statement} returning note`)).map((r) => (r as { note: string }).note);
+      expect(await touched("update app.rows set note = note")).toEqual(["a", "b"]);
+      expect(await touched("delete from app.rows where note in ('b', 'c', 'd')")).toEqual(["b"]);
+      await expect(query(`insert into app.rows values ('${B}', 'd')`)).rejects.toThrow(
+        /row-level security/,
+      );
+    });
   });
 
   describe("a migration of a column a policy reads", () => {

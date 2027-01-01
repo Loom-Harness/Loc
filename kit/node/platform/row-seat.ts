@@ -2,38 +2,49 @@
 // lets its statements touch.  `Work` is the only module that uses this, so a statement
 // reaches the database as its `work.caller` and as nobody else.
 //
-//   a caller's work    the app's own login, with the caller's tenant set
+//   a caller's work    the app's own login, with the caller's tenant set, and the claims
+//                      the policies of shared rows ask for
 //   the system's work  the role `<login>_platform`, which sees every tenant's rows
 //
 // Both are set for one transaction only (`set_config(…, true)`), so a connection goes back
 // to the pool as it came.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { baseLogger } from "~/platform/obs/log";
+import { ROW_CLAIMS } from "~/platform/obs/service";
 import type { Db } from "~/platform/store";
 
-/** What a statement runs as: the platform role, or the login with one tenant, or none. */
-export type Seat = { readonly platform: true } | { readonly tenant: string | null };
+/** What a statement runs as: the platform role, or the login with what is set of its caller:
+ *  the tenant, then each of `ROW_CLAIMS`, as text.  The empty text is none. */
+export type Seat = { readonly platform: true } | { readonly says: readonly string[] };
 
 export const PLATFORM: Seat = { platform: true };
 
+const SETTINGS = ["loom.tenant", ...ROW_CLAIMS.map((claim) => `loom.claim.${claim}`)];
+
 /** The seat of a `work.caller`.  A caller of no known kind sees the rows of no tenant. */
 export function seatOf(caller: unknown): Seat {
-  const { kind, tenant } = (caller ?? {}) as { kind?: unknown; tenant?: unknown };
+  const { kind, tenant, user } = (caller ?? {}) as {
+    kind?: unknown;
+    tenant?: unknown;
+    user?: Readonly<Record<string, unknown>>;
+  };
   if (kind === "system") return PLATFORM;
-  return { tenant: typeof tenant === "string" ? tenant : null };
+  const claims = ROW_CLAIMS.map((claim) => user?.[claim]);
+  return { says: [typeof tenant === "string" ? tenant : "", ...claims.map((value) => String(value ?? ""))] };
 }
 
 const same = (a: Seat | undefined, b: Seat): boolean =>
-  a !== undefined && ("platform" in a ? "platform" in b : "tenant" in b && a.tenant === b.tenant);
+  a !== undefined &&
+  ("platform" in a ? "platform" in b : "says" in b && a.says.every((value, i) => value === b.says[i]));
 
 const text = (value: string): string => `'${value.replaceAll("'", "''")}'`;
 
 /** One statement, so it costs one round trip.  The platform role is named after the login
  *  that may take it (platform/row-policies.ts). */
 const sitting = (seat: Seat): string =>
-  "platform" in seat
-    ? "select set_config('role', session_user || '_platform', true), set_config('loom.tenant', '', true)"
-    : `select set_config('role', 'none', true), set_config('loom.tenant', ${text(seat.tenant ?? "")}, true)`;
+  `select set_config('role', ${"platform" in seat ? "session_user || '_platform'" : "'none'"}, true), ${SETTINGS.map(
+    (name, i) => `set_config('${name}', ${text("platform" in seat ? "" : seat.says[i]!)}, true)`,
+  ).join(", ")}`;
 
 /** Both adapters' handles take a statement as text.  MikroORM writes what it holds back at
  *  a flush, which has to happen in the seat it was changed in. */

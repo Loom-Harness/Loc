@@ -76,6 +76,9 @@ import { signIns } from "./principals.mjs";
 import { runDbMigrateChecks } from "./db-migrate.mjs";
 import { runOneConnectionChecks } from "./one-connection.mjs";
 import { runRowSeatChecks } from "./row-seats.mjs";
+import { runRowShareChecks } from "./row-shares.mjs";
+import { asAppLogin, secureRows } from "./row-security.mjs";
+import { parseShard, partition } from "./shard.mjs";
 
 // A delivery that waits for its next try would outlast the checks: at the default of 12
 // tries it parks after half an hour, at 5 after 15 seconds.
@@ -90,11 +93,20 @@ optInTestReset();
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
-const WORK = join(HERE, ".work-mikroorm");
+const PORT = Number(process.env.LOOM_BH_MIKRO_PORT ?? "8125");
+// LOOM_BH_SHARD=i/N runs a slice of the corpus (shard.mjs).
+const SHARD = parseShard(process.env.LOOM_BH_SHARD);
+// LOOM_BH_PERSISTENCE=drizzle runs the corpus on the other adapter.
+const PERSISTENCE = process.env.LOOM_BH_PERSISTENCE ?? "mikroorm";
+/** Whose registers and waivers hold for the run (registers.mjs). */
+const LEG = PERSISTENCE === "mikroorm" ? "mikroorm" : "node";
+// LOOM_BH_ROW_SECURITY=on turns `rowSecurity: on` in each context that holds rows of a
+// tenant, and starts the app on a login that owns nothing (row-security.mjs).
+const ROW_SECURITY = process.env.LOOM_BH_ROW_SECURITY === "on";
+const WORK = join(HERE, `.work-${PERSISTENCE === "mikroorm" ? "" : "pg-"}${PERSISTENCE}${ROW_SECURITY ? "-rows" : ""}-${PORT}`);
 
 const DATABASE_URL =
   process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app";
-const PORT = Number(process.env.LOOM_BH_MIKRO_PORT ?? "8125");
 // LOOM_BH_MIKRO_BASE: dispatch against an ALREADY-running node/mikroorm backend
 // instead of booting one (skips npm install + tsx boot). The obs-style external
 // hook — used to run the tier against a manually-booted server.
@@ -199,6 +211,9 @@ async function prepareExtraDatabases(deplDir) {
   return env;
 }
 
+/** The case on the adapter this run asks for. */
+const onAdapter = (src) => (PERSISTENCE === "mikroorm" ? forceMikroorm(src) : src);
+
 /** Inject a `persistence: mikroorm` realization clause onto the `platform: node`
  *  deployable so the SAME corpus source generates the MikroORM db/ layer instead
  *  of the default drizzle.  The corpus fixtures declare no explicit persistence
@@ -219,13 +234,14 @@ function forceMikroorm(src) {
   return out;
 }
 
-/** The one `platform: node` deployable dir: has host/index.ts + mikro-orm.config.ts
- *  (the MikroORM server entry + config the generated boot imports). */
+/** The one `platform: node` deployable dir: has host/index.ts beside the adapter's
+ *  configuration. */
 function findNodeDeployable(genDir) {
-  const configs = walk(genDir, (p) => p.endsWith("/mikro-orm.config.ts")).map((p) => dirname(p));
+  const config = PERSISTENCE === "mikroorm" ? "/mikro-orm.config.ts" : "/drizzle.config.ts";
+  const configs = walk(genDir, (p) => p.endsWith(config)).map((p) => dirname(p));
   const dirs = [...new Set(configs)].filter((d) => existsSync(join(d, "host/index.ts")));
   if (dirs.length !== 1) {
-    throw new Error(`expected exactly one node (mikroorm) deployable, found ${dirs.length}: ${dirs.join(", ")}`);
+    throw new Error(`expected exactly one node (${PERSISTENCE}) deployable, found ${dirs.length}: ${dirs.join(", ")}`);
   }
   return dirs[0];
 }
@@ -337,7 +353,7 @@ async function runCase(c) {
   let fakes = null;
   try {
     const srcPath = join(workDir, "system.ddd");
-    writeCaseSource(srcPath, forceMikroorm(c.source), c.locales);
+    writeCaseSource(srcPath, onAdapter(c.source), c.locales);
     copyHatches(c.hatches, genDir);
     // Only a model with an extern member or a test case has files to scaffold;
     // `generate` refuses a missing extern file.
@@ -386,6 +402,7 @@ async function runCase(c) {
       // DATABASE_URL's on the same server and cleaned the same way.
       extraDbEnv = await prepareExtraDatabases(deplDir);
 
+      const databases = { DATABASE_URL, ...extraDbEnv };
       // Boot the generated Hono server (`npm run dev`).  `schema.update()` runs
       // before serve(), so a listening port implies a migrated schema.
       // Nothing may still be listening on PORT: `waitForPort` below cannot tell
@@ -399,7 +416,7 @@ async function runCase(c) {
         cwd: deplDir,
         stdio: "pipe",
         detached: true, // own process group so we can SIGTERM tsx + its child
-        env: { ...process.env, DATABASE_URL, ...extraDbEnv, PORT: String(PORT), ...oidcEnv, ...fakes.env },
+        env: { ...process.env, ...(ROW_SECURITY ? await asAppLogin(databases) : databases), PORT: String(PORT), ...oidcEnv, ...fakes.env },
       });
       let serverLog = "";
       server.stdout.on("data", (d) => { serverLog += d; });
@@ -467,8 +484,13 @@ const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
 // the api tier gates here: the unit tier is pure-domain (persistence-independent)
 // and already covered by run.mjs.  A case that emits no `test e2e` suite is
 // skipped (nothing for the api tier to dispatch).
-const allCases = [...(await featureCases("node", "node", WORK, "mikroorm")), ...sharedSystemCases("node")];
-const corpus = allCases.filter((c) => only.length === 0 || only.includes(c.name));
+const allCases = [...(await featureCases("node", "node", WORK, LEG)), ...sharedSystemCases("node")];
+const dealt = only.length > 0 ? allCases.filter((c) => only.includes(c.name)) : partition(allCases, SHARD.count)[SHARD.index];
+const corpus = [];
+for (const c of dealt) {
+  const source = ROW_SECURITY ? await secureRows(c.source) : c.source;
+  if (source !== undefined) corpus.push({ ...c, source });
+}
 
 // Ratchet on the register itself: a MIKRO_SKIP key that names no COLLECTED case
 // is dead weight — the entry keeps CLAIMING a checked gap while nothing runs.
@@ -493,7 +515,7 @@ for (const key of Object.keys(MIKRO_SKIP)) {
 // Drop the tracked mikroorm-gap cases (unless one is named explicitly, so a fix
 // can be re-checked with `node run-mikroorm.mjs value-collections`).
 const skipped = only.length === 0 ? corpus.filter((c) => c.name in MIKRO_SKIP) : [];
-const active = corpus.filter((c) => only.length > 0 || !(c.name in MIKRO_SKIP));
+const active = corpus.filter((c) => only.length > 0 || !(LEG === "mikroorm" && c.name in MIKRO_SKIP));
 for (const c of skipped) {
   process.stdout.write(`\n▶ ${c.name}  [mikroorm]\n  ⤼ SKIPPED (tracked gap): ${MIKRO_SKIP[c.name]}\n`);
 }
@@ -505,12 +527,16 @@ oidc = await startMockIssuer();
 // must not change the WIRE: this leg is byte-compared against the SAME
 // canonical golden the default-adapter legs are, so an adapter that serializes
 // a decimal/absence/enum differently fails here, per-PR.
-const wire = makeWireGate("mikroorm", WORK);
-const loop = makeCaseLoop("mikroorm", wire);
+const wire = makeWireGate(LEG, WORK, { sharded: SHARD.count > 1 || ROW_SECURITY });
+const loop = makeCaseLoop(LEG, wire);
 for (const c of active) {
-  await loop.run(c, runCase, { header: `mikroorm → ${BASE}`, compareWire: declaresE2e(c.source) });
+  await loop.run(c, runCase, { header: `${PERSISTENCE}${ROW_SECURITY ? ", rowSecurity: on" : ""} → ${BASE}`, compareWire: declaresE2e(c.source) });
 }
 
+
+// The checks below bring models of their own, most of them on both adapters, so they are no
+// part of a slice, of the other adapter's run or of one with the switch on.
+if (only.length === 0 && (SHARD.count > 1 || PERSISTENCE !== "mikroorm" || ROW_SECURITY)) process.exit(loop.finish(await wire.finish()) ? 1 : 0);
 
 // The file-access checks (file-access.mjs): who is answered an uploaded file,
 // which a `test e2e` block cannot upload.
@@ -604,6 +630,11 @@ let rowSeatsBad = false;
 if (!EXTERNAL_BASE && (only.length === 0 || only.includes("row-seats"))) {
   process.stdout.write("\n▶ row-seats  [drizzle and mikroorm]\n");
   rowSeatsBad = !reportChecks(await runRowSeatChecks(DATABASE_URL));
+}
+// The rows a share opens beyond their tenant (row-shares.mjs), on both adapters.
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("row-shares"))) {
+  process.stdout.write("\n▶ row-shares  [drizzle and mikroorm]\n");
+  rowSeatsBad = !reportChecks(await runRowShareChecks(DATABASE_URL)) || rowSeatsBad;
 }
 
 let hangingBad = false;

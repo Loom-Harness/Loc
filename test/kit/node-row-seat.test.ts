@@ -11,7 +11,11 @@ import { type Db, principalScope, sqlOf, systemScope, tenantScope } from "~/plat
 import { callAs, type Delivery, type Work, withWork } from "~/platform/work";
 import { dependencySet, ensureModules, fastCacheDir } from "../../src/cli/fast/modules.js";
 
-vi.mock("~/platform/obs/service", () => ({ SERVICE_NAME: "test", ROWS_SECURED: true }));
+vi.mock("~/platform/obs/service", () => ({
+  SERVICE_NAME: "test",
+  ROWS_SECURED: true,
+  ROW_CLAIMS: ["id"],
+}));
 const logged = vi.hoisted(() => [] as unknown[]);
 vi.mock("~/platform/obs/log", () => ({
   baseLogger: { error: (line: unknown) => logged.push(line) },
@@ -84,8 +88,11 @@ const sql = (work: Work<unknown>, statement: string): Promise<unknown[]> =>
   work.run((db) => sqlOf<Handle>(db).execute(statement));
 /** What the connection is left with. */
 const left = async (): Promise<unknown> =>
-  (await pg.query("select current_user as role, current_setting('loom.tenant', true) as tenant"))
-    .rows[0];
+  (
+    await pg.query(
+      "select current_user as role, current_setting('loom.tenant', true) as tenant, current_setting('loom.claim.id', true) as id",
+    )
+  ).rows[0];
 const boom = new Error("boom");
 
 beforeAll(async () => {
@@ -105,6 +112,14 @@ beforeAll(async () => {
     "alter table app.rows enable row level security",
     `create policy loom_tenant on app.rows to app using (${own}) with check (${own})`,
     "create policy loom_platform on app.rows to app_platform using (true) with check (true)",
+    // A row its holder sees from any tenant, as a membership is.
+    "create table app.held (tenant_id uuid, holder text)",
+    "alter table app.held enable row level security",
+    `create policy loom_tenant on app.held to app using (${own}) with check (${own})`,
+    "create policy loom_shared on app.held for select to app using (holder = nullif(current_setting('loom.claim.id', true), ''))",
+    "create policy loom_platform on app.held to app_platform using (true) with check (true)",
+    `insert into app.held values ('${A}', 'ann'), ('${B}', 'ann'), ('${B}', 'bo'), ('${B}', '')`,
+    "grant select on app.held to app, app_platform",
     "grant usage on schema app to app, app_platform",
     "grant select, insert, update, delete, truncate on app.rows to app, app_platform",
     "set session authorization app",
@@ -182,6 +197,24 @@ describe("a statement runs as the caller of its work", () => {
       outer.transaction(async (work) => [await notes(work.across()), await notes(work)]),
     );
     expect(answer).toEqual([["a", "b"], ["a"]]);
+  });
+
+  it("with the claims the policies ask for, each caller its own", async () => {
+    const held = async (work: Work<unknown>): Promise<number> =>
+      (await sql(work, "select from app.held")).length;
+    const answer = await entry(acme, (outer) =>
+      outer.transaction(async (work) => [
+        await held(work),
+        // Of one tenant, and not one person.
+        await held(work.as(principalScope({ id: "cy" }, A))),
+        await held(work.as(principalScope({ id: null }, A))),
+        await held(work.as(tenantScope(A, "a test"))),
+        await held(work.as(principalScope({ id: "ann" }, null))),
+        await held(work.as(system)),
+        await held(work),
+      ]),
+    );
+    expect(answer).toEqual([2, 1, 1, 1, 2, 4, 2]);
   });
 
   /** A store call that asks as `other` in its middle, as a save that checks a reference. */
@@ -267,7 +300,7 @@ describe("a statement runs as the caller of its work", () => {
 });
 
 describe("the platform role is not left behind", () => {
-  const clean = { role: "app", tenant: "" };
+  const clean = { role: "app", tenant: "", id: "" };
   /** On the same connection: what is left on it, and what a tenant's request then sees. */
   const nothingLeft = async (): Promise<void> => {
     expect(await left()).toEqual(clean);

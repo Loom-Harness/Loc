@@ -21,6 +21,10 @@ login does it run on, and who says so?
   caller hands over to it, and goes on as its own caller.
 - **A read of every tenant says so**: `work.across()`, for that one read. The row filters stay
   in every query, with the switch on or off.
+- **What the model opens beyond a tenant has a policy of its own** (`src/ir/plan/row-openings.ts`):
+  shared rows with what belongs to them, share records, memberships. It is made from the rule
+  and may be wider, never narrower. A record is read under its own policies; Postgres refuses
+  policies that read each other's tables, and `loom.policy-row-cycle` refuses such rules.
 - **Outside a `work`** (the tenant gate, the request keys, the upload cleanup) a store that
   names a tenant runs through `callAs`, in a short transaction of its own.
 - **Off is written.** `rowSecurity: off` removes the policies. The migration chain remembers
@@ -41,4 +45,4 @@ no more protection, since SQL that can say `RESET ROLE` can set the tenant as we
 *The setting for a whole session*: it stays on a pooled connection when a request fails.
 *A policy read from the model at each start*: `off` would leave the policies of the last `on`.
 
-**Enforced by:** `test/system/node-row-seat-census.test.ts`, `test/kit/node-row-seat.test.ts`, `test/system/row-policies.test.ts`, `test/system/row-security-switch.test.ts`, `test/behavioral/row-seats.mjs`
+**Enforced by:** `test/system/node-row-seat-census.test.ts`, `test/kit/node-row-seat.test.ts`, `test/system/row-policies.test.ts`, `test/system/row-openings.test.ts`, `test/system/row-security-switch.test.ts`, `test/behavioral/row-seats.mjs`, `test/behavioral/row-shares.mjs`

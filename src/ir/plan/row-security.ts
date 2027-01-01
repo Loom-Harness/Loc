@@ -7,6 +7,7 @@
 // event log are one migration chain.  The filters in the queries are the guarantee
 // either way; the policies are a second layer under them.
 
+import { PROVENANCE_TABLE } from "../../util/provenance-table.js";
 import { TENANT_COLUMN } from "../../util/tenant-names.js";
 import type {
   DataSourceIR,
@@ -17,6 +18,7 @@ import type {
 import type { ColumnType } from "../types/migrations-ir.js";
 import type { ChainHistory } from "./migration-chains.js";
 import { finalTables, type TableName } from "./ops-jobs.js";
+import { claimsAsked, contextRowOpenings, type RowOpenings } from "./row-openings.js";
 import type { SystemTables } from "./system-tables.js";
 import { contextTenantTables, systemTableClass } from "./tenant-tables.js";
 
@@ -46,13 +48,19 @@ export function holdsTenantRows(
 /** The setting of a transaction that names the tenant whose rows it may touch. */
 export const TENANT_SETTING = "loom.tenant";
 
+/** The setting that holds the caller's claim `name` (`kit/node/platform/row-seat.ts`). */
+export const claimSetting = (name: string): string => `loom.claim.${name}`;
+
 /** A table under policies: its class, and the type its tenant column has. */
 export interface SecuredTable extends TableName {
   readonly class: "tenant" | "mixed";
   readonly tenantType: ColumnType;
-  /** The app may add a row for any tenant, and reads back only its own: the outbox,
-   *  where an event for another tenant is written by whoever raises it. */
+  /** The app may add a row for any tenant, and reads back only its own: the outbox, where
+   *  an event for another tenant is written by whoever raises it, and the lineage records,
+   *  which a save through a share writes in the row's tenant. */
   readonly anyTenantWrites?: true;
+  /** Its rows a caller of another tenant may reach too. */
+  readonly openings?: RowOpenings;
 }
 
 export interface RowSecurityPlan {
@@ -60,6 +68,8 @@ export interface RowSecurityPlan {
   /** The tables an earlier model may have left policies on, with the switch off now, or
    *  with rows that belong to no tenant any more. */
   readonly open: readonly TableName[];
+  /** The caller's claims the policies ask for, beside the tenant. */
+  readonly claims: readonly string[];
 }
 
 /** The tables of a deployable that go under row-level security, as its migration chains
@@ -68,7 +78,7 @@ export interface RowSecurityPlan {
  *  The system tables are the deployable's, and hold rows of each of its contexts, so one
  *  context that has it on puts them under it. */
 export function rowSecurityPlan(
-  sys: Pick<SystemIR, "tenancy" | "dataSources">,
+  sys: Pick<SystemIR, "tenancy" | "dataSources" | "subdomains">,
   contexts: readonly EnrichedBoundedContextIR[],
   histories: readonly ChainHistory[],
   systemTables: SystemTables,
@@ -78,9 +88,27 @@ export function rowSecurityPlan(
   const ofDeployable = any.includes("on") ? "on" : any.includes("off") ? "off" : undefined;
   if (ofDeployable === undefined) return undefined;
   const classes = new Map(contexts.map((c) => [c.name, contextTenantTables(c, sys)] as const));
+  const tables = finalTables(histories);
+  const openings = new Map(
+    contexts
+      .filter((c) => says.get(c.name) === "on")
+      .map((c) => {
+        const own = tables.filter(
+          ({ chain }) => chain.kind !== "deployable" && chain.name === c.name,
+        );
+        return [
+          c.name,
+          contextRowOpenings(
+            c,
+            sys,
+            own.map(({ table }) => table),
+          ),
+        ] as const;
+      }),
+  );
   const secured: SecuredTable[] = [];
   const open: TableName[] = [];
-  for (const { table, chain } of finalTables(histories)) {
+  for (const { table, chain } of tables) {
     const system = chain.kind === "deployable";
     const said = system ? ofDeployable : says.get(chain.name);
     if (said === undefined) continue;
@@ -92,16 +120,21 @@ export function rowSecurityPlan(
     if (said === "off" || tenancy === undefined || tenancy === "none") open.push({ schema, name });
     else {
       if (!column) throw new Error(`internal: '${name}' holds tenant rows and no ${TENANT_COLUMN}`);
+      const opened = system ? undefined : openings.get(chain.name)?.get(name);
       secured.push({
         schema,
         name,
         class: tenancy,
         tenantType: column.type,
-        ...(system && name === systemTables.name.outbox ? { anyTenantWrites: true as const } : {}),
+        ...(name === (system ? systemTables.name.outbox : PROVENANCE_TABLE)
+          ? { anyTenantWrites: true as const }
+          : {}),
+        ...(opened ? { openings: opened } : {}),
       });
     }
   }
-  return { secured, open };
+  const claims = claimsAsked(secured.flatMap((t) => t.openings ?? []));
+  return { secured, open, claims };
 }
 
 /** Whether a deployable that hosts `contextNames` sets the tenant on its transactions. */

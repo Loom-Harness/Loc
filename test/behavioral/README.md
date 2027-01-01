@@ -135,6 +135,11 @@ the runner's RSS.
   `services: postgres` sidecar). Needs `node` + a reachable `DATABASE_URL`
   (plain `postgres://` form); run: `node run-mikroorm.mjs`. `LOOM_BH_MIKRO_BASE`
   dispatches at an already-running server (skips the npm install + boot).
+  `LOOM_BH_ROW_SECURITY=on` runs the cases with a tenancy with `rowSecurity: on`, the app
+  on a login the policies hold (`row-security.mjs`), against the same goldens;
+  `LOOM_BH_PERSISTENCE=drizzle` runs them on the other adapter, and `LOOM_BH_SHARD=i/N` a
+  slice. Each slice needs its own database and `LOOM_BH_MIKRO_PORT`. These runs leave the
+  hand-written checks out.
 - **pagination** — the M-T1.1 / M-T2.6 runtime acceptance capstone
   (`pagination.mjs`, fixture `pagination.ddd`). Boots the generated Hono
   backend on PGlite (same in-process boot as `run.mjs`), then **seeds 1000

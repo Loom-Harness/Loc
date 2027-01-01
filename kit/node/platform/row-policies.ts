@@ -6,7 +6,9 @@
 // Two roles are named in them:
 //
 //   the app's login     sees the rows its `loom_tenant` policy lets through: those of the
-//                       tenant set on the transaction (`loom.tenant`)
+//                       tenant set on the transaction (`loom.tenant`).  A table with rows
+//                       that are shared beyond their tenant, or held by a user in
+//                       several, has `loom_shared…` policies beside it
 //   <login>_platform    sees every row.  Nobody signs in as it: the login may take it
 //                       (`SET ROLE`), and has none of its rights until it does
 import { readFileSync } from "node:fs";
@@ -16,8 +18,16 @@ import { join } from "node:path";
 export type Query = (statement: string) => Promise<readonly unknown[]>;
 
 interface RowSecurity {
-  /** Under policies.  `using`: which rows are seen; `check`: which may be written. */
-  secured: { schema: string; table: string; using: string; check: string }[];
+  /** Under policies.  `using`: which rows are seen; `check`: which may be written.  Of the
+   *  rows of another tenant, the caller sees `shownToOthers` and writes `changedByOthers`. */
+  secured: {
+    schema: string;
+    table: string;
+    using: string;
+    check: string;
+    shownToOthers?: string;
+    changedByOthers?: string;
+  }[];
   /** Under none: `rowSecurity: off` takes away what was there. */
   open: { schema: string; table: string }[];
 }
@@ -48,6 +58,12 @@ export const platformRoleOf = (login: string): string => `${login}_platform`;
 const wanted = (t: RowSecurity["secured"][number], login: string): ReadonlyMap<string, string> =>
   new Map([
     ["loom_tenant", `TO ${id(login)} USING (${t.using}) WITH CHECK (${t.check})`],
+    ...(t.shownToOthers === undefined
+      ? []
+      : [["loom_shared", `FOR SELECT TO ${id(login)} USING (${t.shownToOthers})`] as const]),
+    ...(t.changedByOthers === undefined
+      ? []
+      : [["loom_shared_write", `TO ${id(login)} USING (${t.changedByOthers}) WITH CHECK (${t.changedByOthers})`] as const]),
     ["loom_platform", `TO ${id(platformRoleOf(login))} USING (true) WITH CHECK (true)`],
   ]);
 
