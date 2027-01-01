@@ -341,6 +341,10 @@ export const messages = {
   "loom.migration-rename-unmade": (p: { module: unknown; changes: unknown }) =>
     `migration for module "${p.module}" declares renames that one migration cannot make:\n${p.changes}\n` +
     `Free a name first: rename it to one nothing uses, and record that alone with \`ddd migrate add\`. Then add the other steps, and record them.`,
+  "loom.migration-row-security-dropped": (p: { module: unknown }) =>
+    `context "${p.module}" had \`rowSecurity:\` on its state resource, or takes over a table of a context that has, and now says nothing about it. ` +
+    `The policies stay in the database until a migration takes them away, and an app that does not set the tenant would read no rows. ` +
+    `Write \`rowSecurity: off\` there and record it with \`ddd migrate add\`: the next start removes the policies.`,
   "loom.migration-contained-rows": (p: { module: unknown; changes: unknown }) =>
     `migration for module "${p.module}" changes \`contains\` clauses whose parts are stored:\n${p.changes}\n` +
     `To delete the parts, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,

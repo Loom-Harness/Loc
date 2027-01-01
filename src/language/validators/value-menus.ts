@@ -40,6 +40,7 @@ export const VALUE_MENUS: Readonly<Record<string, Readonly<Record<string, Menu>>
       label: "kind",
       values: ["state", "eventLog", "cache", "objectStore", "queue", "api", "mailer"],
     },
+    rowSecurity: { label: "rowSecurity", values: ["on", "off"] },
   },
   ShapeEntry: { shape: { label: "shape", values: SHAPES } },
   Ui: {

@@ -54,6 +54,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "../migrations.md#a-shared-tables-subtypes--loommigration-shared-table-rows",
   "loom.migration-rename-unmade":
     "../migrations.md#a-rename-one-migration-cannot-make--loommigration-rename-unmade",
+  "loom.migration-row-security-dropped": "../tenancy.md#row-level-security--rowsecurity-on",
   "loom.migration-contained-rows":
     "../migrations.md#a-contains-clause-that-changes--loommigration-contained-rows",
   "loom.migration-stored-event":

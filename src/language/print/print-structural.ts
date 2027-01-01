@@ -457,6 +457,7 @@ function printDataSource(node: import("../generated/ast.js").Resource): string {
   if (node.ttl) items.push(`ttl: ${node.ttl}`);
   if (node.isolationLevel) items.push(`isolationLevel: ${node.isolationLevel}`);
   if (node.readonly) items.push(`readonly: true`);
+  if (node.rowSecurity) items.push(`rowSecurity: ${node.rowSecurity}`);
   if (node.shapes.length > 0) {
     items.push(`shape: { ${node.shapes.map((e) => `${e.aggregate}: ${e.shape}`).join(", ")} }`);
   }

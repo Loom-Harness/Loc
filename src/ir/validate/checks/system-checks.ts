@@ -24,6 +24,7 @@ export {
   validateContextSingleHost,
   validateDataSourceCoverage,
   validateFileFieldObjectStorage,
+  validateRowSecurity,
   validateSavingShapeSupport,
   validateSingleStoragePerType,
   validateVanillaDocumentScope,

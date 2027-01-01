@@ -254,6 +254,19 @@ export const messages = {
     `context's name.`,
   "loom.resource-knob-kind-mismatch#isolation": (p: { name: unknown; kind: unknown }) =>
     `resource '${p.name}': 'isolationLevel' has no effect on kind: ${p.kind}. A context's level is read from its 'kind: state' resource; a command handler or a workflow can also name its own.`,
+  "loom.resource-knob-kind-mismatch#row-security": (p: { name: unknown; kind: unknown }) =>
+    `resource '${p.name}': 'rowSecurity' is set on the context's kind: state resource, and covers ` +
+    `every table of the context, its event log included. Got kind: ${p.kind}.`,
+  "loom.resource-knob-storage-mismatch#row-security": (p: {
+    name: unknown;
+    storageType: unknown;
+  }) =>
+    `resource '${p.name}': 'rowSecurity' needs a postgres storage, whose row-level security it ` +
+    `turns on. Got '${p.storageType}'.`,
+  "loom.resource-row-security-no-tenant": (p: { name: unknown; context: unknown }) =>
+    `resource '${p.name}': 'rowSecurity: on' keeps rows to their tenant, and context ` +
+    `'${p.context}' stores no row that belongs to one. Drop the clause, or mark the context ` +
+    `'has multitenancy'.`,
   "loom.resource-knob-storage-mismatch#schema": (p: { name: unknown; storageType: unknown }) =>
     `resource '${p.name}': 'schema' is only meaningful on a relational storage (postgres / mysql / sqlite / inMemory). Got '${p.storageType}'.`,
   "loom.resource-knob-storage-mismatch#key-prefix": (p: { name: unknown; storageType: unknown }) =>

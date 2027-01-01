@@ -217,6 +217,7 @@ import {
   validateReactIdReferences,
   validateRelayTargetNotSubscribed,
   validateResourceConfig,
+  validateRowSecurity,
   validateSavingShapeSupport,
   validateSingleStoragePerType,
   validateStampSupport,
@@ -425,6 +426,7 @@ function validateLoomModelIn(
     validateGatewayParts(sys, diags);
     perTenancy(sys, diags, validateDuplicateTables);
     validateDataSourceCoverage(sys, diags);
+    validateRowSecurity(sys, diags);
     validateSingleStoragePerType(sys, diags);
     validateContextSingleHost(sys, diags);
     perTenancy(sys, diags, validateCacheReads);

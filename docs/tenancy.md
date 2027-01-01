@@ -999,6 +999,34 @@ A read of a `shape: document` aggregate asks for the tenant in its query, on the
 `tenant_id`; the rest of its filter runs over the loaded documents. A read with `ignoring
 tenantOwned` asks for none.
 
+## Row-level security — `rowSecurity: on`
+
+A context can have PostgreSQL check the tenant as well:
+
+```ddd
+resource billingState { for: Billing, kind: state, use: primary, rowSecurity: on }   // default: off
+```
+
+- **The filters are the guarantee**, with the switch on or off. The policies are a second
+  layer: they stop a query that forgot its filter, in generated code or in a hand-written
+  handler.
+- **They do not stop hostile SQL.** Whoever can run any statement on the app's login can
+  also name another tenant, or take the platform role. Row-level security is no answer to
+  an SQL injection.
+- **The switch covers the whole context**: its aggregates and their parts, workflow
+  instances, folded projections and event log.
+
+It is refused on another kind of resource (`loom.resource-knob-kind-mismatch`), on a storage
+other than postgres (`loom.resource-knob-storage-mismatch`), on a context that stores no
+tenant's row (`loom.resource-row-security-no-tenant`), and on a frozen backend
+(`loom.target-frozen-unsupported`).
+
+**Turning it off** is written, not deleted: `rowSecurity: off` takes the policies away. The
+migration chain records the switch, so `ddd migrate add` follows every change of it, and a
+model that stops saying it is refused (`loom.migration-row-security-dropped`): the policies
+would stay in the database, and an app that sets no tenant would read no rows. The same holds
+for a context that takes over a table of such a context.
+
 ## Workflow instances — rows carry the starter's tenant
 
 Under a tenancy a workflow instance is keyed by `(tenant, correlation key)`
