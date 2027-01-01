@@ -156,7 +156,10 @@ describe("on a database", () => {
     ({ PGlite } = createRequire(join(modules, "package.json"))("@electric-sql/pglite"));
     root = mkdtempSync(join(tmpdir(), "row-policies-"));
   }, 120_000);
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  afterAll(async () => {
+    await db?.close();
+    rmSync(root, { recursive: true, force: true });
+  });
 
   beforeEach(async () => {
     await db?.close();
@@ -167,7 +170,6 @@ describe("on a database", () => {
     await query(`insert into app.rows values ('${A}', 'a'), ('${B}', 'b')`);
     security({ secured: [{ ...rows, using: own, check: own }] });
   }, 60_000);
-  afterAll(async () => db?.close());
 
   it("the login sees the rows of the tenant that is set, and none without one", async () => {
     await migrated();
