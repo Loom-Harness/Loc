@@ -488,7 +488,7 @@ fails the fast suite.
 | `behavioral-heex-ui-e2e.yml` | `npm run test:behavioral-heex-ui`, then `npm run test:behavioral-heex-i18n` (add `LOOM_HEX_MIRROR=1` behind a TLS-fingerprint proxy) | pg, mirror |
 | `conformance-parity.yml` | `LOOM_E2E=1 LOOM_E2E_PARITY_ONLY=1 LOOM_E2E_STRICT_PARITY=1 npx vitest run test/e2e/e2e.test.ts` (the showcase generated once per backend, each booted as its own stack in turn; every served OpenAPI document against the reference and pairwise; `LOOM_E2E_PLATFORMS=node,python` narrows the set), then `npm run test:shared-storage` (the generated compose stack with deployables on two storages, then the multi-backend harness on `node,python`: the same model booted as one stack per backend, each held to the same wire) | — |
 | `conformance-full.yml` | `LOOM_E2E=1 npm run test:e2e` | docker |
-| `conformance-attack-nightly.yml` | `npm run test:leaks`, then `LOOM_CONFORMANCE_DATABASE_URL=postgres://… npm run test:conformance-gate` | docker, pg |
+| `conformance-attack-nightly.yml` | `npm run test:leaks`, then `LOOM_CONFORMANCE_DATABASE_URL=postgres://… npm run test:conformance-gate`; its `row-security` job: the same two with `rowSecurity: on`, then the behavioural corpus on both adapters (the commands: [`conformance.md`](conformance.md#the-attack-sweep)) | docker, pg |
 | `mock-runtime.yml` | `npm run test:mock-runtime` | — |
 | `differential-report.yml` | `LOOM_DIFF_REPORT=1 npx vitest run test/e2e/e2e.test.ts` | docker |
 | `schema-load.yml` | `npm run test:schema-load` (or point `LOOM_MIGRATION_PG_URL` at a running pg) | docker |
