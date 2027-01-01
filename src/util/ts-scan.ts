@@ -98,8 +98,11 @@ function withoutComments(src: string, literals: Literals): string {
       continue;
     }
     // After `=>` too; a lone `>` ends a tag or compares.
-    const opens = prev === "" || REGEX_PRECEDERS.has(prev) || (prev === ">" && /=>\s*$/.test(out));
-    if (c === "/" && opens) {
+    // `out` is read only at a `/`: testing it per character is quadratic in the file.
+    const opens =
+      c === "/" &&
+      (prev === "" || REGEX_PRECEDERS.has(prev) || (prev === ">" && /=>\s*$/.test(out)));
+    if (opens) {
       const close = regexEnd(src, i);
       if (close >= 0) {
         out += literals === "keep" ? src.slice(i, close + 1) : "//";

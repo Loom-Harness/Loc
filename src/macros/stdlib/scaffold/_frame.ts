@@ -20,7 +20,7 @@
 
 import { type AstNode, AstUtils } from "langium";
 import { apiContexts } from "../../../language/api-subdomain.js";
-import { projectNodes } from "../../../language/composed-roots.js";
+import { projectDeclarations } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Aggregate,
@@ -173,7 +173,7 @@ function sessionMenu(visitors: boolean): UiMember {
 
 /** The system's name, linking to the landing page when the ui has one. */
 function brand(ui: Ui, pages: readonly SitePage[]): Expression {
-  const system = projectNodes(ui).find(isSystem);
+  const system = projectDeclarations(ui).find(isSystem);
   const name = stringLit(humanize(system?.name ?? ui.name));
   const landing = pages.find((p) => pageRoute(p.page) === "/" && opens(p) && nameable(ui, p));
   return landing
@@ -189,7 +189,7 @@ function orgSwitch(ui: Ui, opts: { apis: readonly Api[]; facts?: MacroFacts }): 
   const byPath = uiHosts(ui).some((d) => {
     const target = d.targets?.$refText;
     const backend = target
-      ? projectNodes(ui).find(
+      ? projectDeclarations(ui).find(
           (n) => n.$type === "Deployable" && (n as { name?: string }).name === target,
         )
       : d;
@@ -335,7 +335,7 @@ function menuSections(ui: Ui, pages: readonly SitePage[]): MenuSection[] {
       ]);
     return [{ path, link }];
   };
-  const all = projectNodes(ui).toArray();
+  const all = projectDeclarations(ui);
   // Of two declarations of one name, the pages are of the one they read.
   const shown = <T extends Aggregate | Workflow>(
     declared: readonly T[],

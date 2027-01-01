@@ -4,7 +4,7 @@
 // `canonical-form.ts` writes names as resolved, so both agree on what a name means.
 
 import type { AstNode } from "langium";
-import { projectNodes } from "./composed-roots.js";
+import { projectDeclarations } from "./composed-roots.js";
 import {
   type DomainService,
   isAggregate,
@@ -49,7 +49,7 @@ export function callableInScope(n: AstNode, name: string): AstNode | undefined {
     }
     if (isBoundedContext(c)) break;
   }
-  return projectNodes(n).find(
+  return projectDeclarations(n).find(
     (m) =>
       isFunctionDecl(m) && m.name === name && (isModel(m.$container) || isSystem(m.$container)),
   );
@@ -90,7 +90,7 @@ export function memberDeclaration(suffix: MemberSuffix): AstNode | undefined {
 /** The domain service `head` names, when nothing in scope has its name. */
 export function serviceNamed(head: NameRef): DomainService | undefined {
   if (envForNode(head).resolve(head.name)) return undefined;
-  return projectNodes(head).find(
+  return projectDeclarations(head).find(
     (m): m is DomainService => isDomainService(m) && m.name === head.name,
   );
 }

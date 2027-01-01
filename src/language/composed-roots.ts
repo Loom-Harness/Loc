@@ -6,7 +6,14 @@
 // typing session and the AST-level binding reader depend on it without
 // depending on each other.
 
-import { type AstNode, AstUtils, type LangiumDocument, type Stream, stream } from "langium";
+import {
+  type AstNode,
+  AstUtils,
+  isAstNode,
+  type LangiumDocument,
+  type Stream,
+  stream,
+} from "langium";
 import {
   type BoundedContext,
   isBoundedContext,
@@ -14,6 +21,7 @@ import {
   isSystem,
   type Model,
 } from "./generated/ast.js";
+import { oncePerRun } from "./read-run.js";
 
 /** How to find the other documents of a root's import closure, keyed by the
  *  root itself (`registerTypingRoot`, called by `createDddServices` as each
@@ -37,9 +45,9 @@ export function registerTypingRoot(
 
 /** The other roots of `root`'s import closure (empty when `root` is not bound
  *  to a workspace). */
-export function composedFor(root: Model): Model[] {
-  return composedRootsOf.get(root)?.(root) ?? [];
-}
+export const composedFor = oncePerRun(
+  (root: Model): readonly Model[] => composedRootsOf.get(root)?.(root) ?? [],
+);
 
 /** Let `to`, another parse of the document `from` was parsed from, find its project the
  *  same way. */
@@ -87,6 +95,37 @@ export function rootToRead(doc: LangiumDocument): Model | undefined {
 export function projectNodes(node: AstNode): Stream<AstNode> {
   const root = AstUtils.findRootNode(node) as Model;
   return stream([root, ...composedFor(root)]).flatMap((r) => AstUtils.streamAllContents(r));
+}
+
+/** The declarations of the project `node` belongs to, its own document's first and each
+ *  document's in document order: what stands in the members of a system, a subdomain, a
+ *  context, a ui or an area, and in the members of a declaration there.  Nothing below a
+ *  body, a type or an expression is looked at, so this costs a small part of
+ *  `projectNodes`, and is what a lookup of a declaration by kind or by name asks. */
+export function projectDeclarations(node: AstNode): readonly AstNode[] {
+  return declarationsOfProject(AstUtils.findRootNode(node) as Model);
+}
+
+const declarationsOfProject = oncePerRun((root: Model): readonly AstNode[] =>
+  [root, ...composedFor(root)].flatMap(declarationsIn),
+);
+
+/** The declarations of one document (`projectDeclarations`). */
+export function declarationsIn(root: Model): AstNode[] {
+  const out: AstNode[] = [];
+  const visit = (owner: AstNode): void => {
+    const { members, contexts } = owner as { members?: unknown; contexts?: unknown };
+    for (const list of [members, contexts]) {
+      if (!Array.isArray(list)) continue;
+      for (const member of list) {
+        if (!isAstNode(member)) continue;
+        out.push(member);
+        visit(member);
+      }
+    }
+  };
+  visit(root);
+  return out;
 }
 
 /** The contexts among `decls`, and in the systems and subdomains there, in document

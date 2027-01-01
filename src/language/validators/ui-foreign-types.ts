@@ -12,7 +12,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { projectNodes } from "../composed-roots.js";
+import { projectDeclarations } from "../composed-roots.js";
 import {
   type BoundedContext,
   isAggregate,
@@ -85,7 +85,7 @@ export function checkUiForeignTypes(model: Model, accept: ValidationAcceptor): v
     }
     const ui = AstUtils.getContainerOfType(node, isUi);
     // A root-level component is generated into every frontend.
-    const uis = ui ? [ui] : projectNodes(node).filter(isUi).toArray();
+    const uis = ui ? [ui] : projectDeclarations(node).filter(isUi);
     const unserved = (namesVariant(node) ? [] : uis)
       .flatMap((u) => uiHosts(u).map((d) => ({ ui: u, deployable: d, backend: backendOf(d) })))
       .find(({ backend }) => !backend.contextRefs.some((c) => c.$refText === context));
@@ -127,14 +127,13 @@ function checkBareConstruction(call: PostfixChain, model: Model, accept: Validat
   if (!ui || !isNameRef(call.head) || !isCallSuffix(call.suffixes[0])) return;
   const { name } = call.head;
   // What the page may call by that name before a value object.
-  const nearer = projectNodes(model).some(
+  const nearer = projectDeclarations(model).some(
     (n) =>
       (isComponent(n) || isUiFunction(n) || isFunctionDecl(n)) && n.name === name && !homeOf(n),
   );
   if (nearer) return;
-  const homes = projectNodes(model)
+  const homes = projectDeclarations(model)
     .filter((n): n is ValueObject => isValueObject(n) && n.name === name)
-    .toArray()
     .flatMap((v) => homeOf(v)?.name ?? []);
   for (const d of uiHosts(ui)) {
     const hosted = homes.filter((h) => backendOf(d).contextRefs.some((c) => c.$refText === h));
@@ -171,7 +170,7 @@ const namesVariant = (node: AstNode): boolean => node.$container?.$containerProp
 /** The names of the contexts declaring each type name. */
 function contextsByTypeName(model: Model): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
-  for (const n of projectNodes(model)) {
+  for (const n of projectDeclarations(model)) {
     const home = isUiType(n) ? homeOf(n) : undefined;
     if (!home || !isUiType(n)) continue;
     out.set(n.name, (out.get(n.name) ?? new Set()).add(home.name));
