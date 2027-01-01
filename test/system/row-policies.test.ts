@@ -16,7 +16,6 @@ import {
 } from "../../kit/node/platform/row-policies.js";
 import { dependencySet, ensureModules, fastCacheDir } from "../../src/cli/fast/modules.js";
 import { generateSystemFiles } from "../_helpers/index.js";
-import { withPlurals } from "../_helpers/plurals.js";
 
 interface Database {
   query(sql: string): Promise<{ rows: unknown[] }>;
@@ -27,7 +26,12 @@ const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
 
 const model = (clause: string, node = "node") =>
-  withPlurals(`
+  `
+language Domain {
+  term Invoice { plural: Invoices }
+  term Line { plural: Lines }
+  term Chase { plural: Chases }
+}
 system Billder {
   user { id: string  org: Org id }
   auth { provider: keycloak  enforcement: opt }
@@ -48,7 +52,7 @@ system Billder {
     resources: [accountState, billingState]  serves: none  port: 3000
     auth: required  tenant: user.org
   }
-}`);
+}`;
 
 const ON = ", rowSecurity: on";
 const MIKRO = "node { persistence: mikroorm }";
@@ -94,8 +98,10 @@ describe("row-security.json", () => {
   it("gives MikroORM a login of its own, which the app checks at the start", async () => {
     const files = await generateSystemFiles(model(ON, MIKRO));
     expect(files.get("api/platform/row-policies.ts")).toBe(
-      readFileSync(new URL("../../kit/node/platform/row-policies.ts", import.meta.url), "utf8")
-        .replaceAll('"~/platform/', '"./'),
+      readFileSync(
+        new URL("../../kit/node/platform/row-policies.ts", import.meta.url),
+        "utf8",
+      ).replaceAll('"~/platform/', '"./'),
     );
     expect(files.get("docker-compose.yml")).toContain("postgres://api_runtime:api_runtime@db");
     expect(files.get("api/host/index.ts")).toContain("await requireBoundLogin(rowPolicyQuery(db)");
