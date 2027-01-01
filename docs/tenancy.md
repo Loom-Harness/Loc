@@ -13,6 +13,9 @@ report — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filte
 below).  It is not silent: every read that drops a tenancy filter raises
 `loom.tenancy-filter-bypass`, in every `auth { enforcement: }` mode.
 
+PostgreSQL can check the tenant a second time, under these filters, for a context that
+says so: [row-level security](#row-level-security--rowsecurity-on).
+
 Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/multi-tenancy-design-note.md)
 (R1–R5); data visibility is flat by
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
@@ -1014,7 +1017,8 @@ resource billingState { for: Billing, kind: state, use: primary, rowSecurity: on
   also name another tenant, or take the platform role. Row-level security is no answer to
   an SQL injection.
 - **The switch covers the whole context**: its aggregates and their parts, workflow
-  instances, folded projections and event log.
+  instances, folded projections and event log. The generated `docs/tables.md` lists every
+  table, whose rows it holds and whether it is under policies.
 
 It is refused on another kind of resource (`loom.resource-knob-kind-mismatch`), on a storage
 other than postgres (`loom.resource-knob-storage-mismatch`), on a context that stores no
@@ -1085,6 +1089,17 @@ the platform role for that read alone, and so does the history of a row the call
 answered, which may be another tenant's. All of it ends with the transaction, so nothing stays on
 a pooled connection. A statement the policies refuse answers 500 and is logged as
 `row_security_refused`. The cost is a round trip whenever the caller of a transaction changes.
+Store calls that a hand-written handler makes at once may share one transaction then, and a
+statement that fails ends it for the others, also where the handler catches the error.
+
+**In another stack.** The [skeleton](skeleton.md#row-level-security) of a deployable carries
+the policies as `schema/row-security.sql`. They hold a server that opens each request's
+transaction with the tenant set.
+
+**What proves it.** The conformance gate and the attack sweep run with the switch on against
+servers whose tenant filter was taken out, and must find nothing
+([conformance.md](conformance.md#the-attack-sweep)). It is the second proof of
+[promise P-1](promises.md).
 
 **In `ddd test` and the playground** the app's database runs inside its process, where its
 login is a superuser and no policy holds it. The row filters are at work there, the policies

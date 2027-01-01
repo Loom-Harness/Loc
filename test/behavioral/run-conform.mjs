@@ -14,6 +14,10 @@
 // entry that no longer fails.
 //
 //   LOOM_CONFORM_JOBS=4      models at once
+//   LOOM_CONFORM_ROW_SECURITY=on  judge the models with a tenancy with `rowSecurity: on`,
+//                            each on databases of its own on the Postgres DATABASE_URL
+//                            names, signed in as a login the policies hold
+//   LOOM_CONFORM_SHARD=1/4   the first of four parts, which together are every model
 //   LOOM_CONFORM_JSON=<file> also write every report as JSON
 
 import { build } from "esbuild";
@@ -25,6 +29,7 @@ import { MIGRATOR_IMPORT, applyMigrationsStmt, databasesOfDeployable } from "./e
 import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
 import { cases, generateHere } from "./generated-app.mjs";
+import { freshDatabases, onNodePg, secureRows } from "./row-security.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -37,6 +42,8 @@ const { serviceSlug } = await OUT("util/service-slug.js");
 const { setDeclaredPlurals } = await OUT("util/naming.js");
 
 const JOBS = Number(process.env.LOOM_CONFORM_JOBS ?? 4);
+const ROW_SECURITY = process.env.LOOM_CONFORM_ROW_SECURITY === "on";
+const PG_URL = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/postgres";
 const WORK = mkdtempSync(join(HERE, ".conform-"));
 const known = JSON.parse(readFileSync(join(HERE, "known-conform.json"), "utf8"));
 
@@ -59,7 +66,13 @@ async function conformCase(c) {
   const gen = join(work, "gen");
   mkdirSync(gen, { recursive: true });
   const text = readFileSync(c.path, "utf8");
-  const own = withAuthBlock(text.replaceAll("__PLATFORM__", "node"));
+  const named = text.replaceAll("__PLATFORM__", "node");
+  // Of several files, the model is not rewritten.
+  const secured = ROW_SECURITY && !/^\s*import\s+"/m.test(text) ? await secureRows(named) : undefined;
+  if (ROW_SECURITY && secured === undefined) return [{ skipped: "no rows of a tenant" }];
+  // Its `/ready` asks for the policies, which hold no login on PGlite.
+  if (!ROW_SECURITY && /\browSecurity: on\b/.test(text)) return [{ skipped: "runs with LOOM_CONFORM_ROW_SECURITY=on" }];
+  const own = withAuthBlock(secured ?? named);
   let src = c.path;
   if (own !== text) {
     // A copy beside its imports would be needed, and the source tree is not ours.
@@ -78,10 +91,13 @@ async function conformCase(c) {
   // The gate reads one system: the first.
   for (const d of parsed.loom.systems[0].deployables.filter(node)) {
     const fakes = await startSidecars(src, own, { genDir: gen, caseName: c.name });
+    let databases;
     try {
+      const dir = join(gen, serviceSlug(d.name));
+      if (ROW_SECURITY) databases = await freshDatabases(dir, PG_URL, { appLogin: true });
       const bundle = join(work, `${d.name}.mjs`);
       const entry = join(work, `${d.name}.entry.mts`);
-      writeFileSync(entry, entrySource(join(gen, serviceSlug(d.name))));
+      writeFileSync(entry, entrySource(dir, databases));
       await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "error" });
       fakes.backendStarting();
       const port = await freePort();
@@ -98,8 +114,9 @@ async function conformCase(c) {
           baseUrl: `http://127.0.0.1:${port}`,
           server: {
             command: `exec node ${JSON.stringify(bundle)}`,
-            cwd: work,
-            env: { ...fakes.env, PORT: String(port), OIDC_ISSUER: "{issuer}", OIDC_CLIENT_ID: "{clientId}", OIDC_AUDIENCE: "{audience}", OIDC_CLIENT_SECRET: "conform", SECURE_TRANSPORT: "false", SCRAPE_TOKEN: "conform", LOG_LEVEL: "silent" },
+            // `/ready` compares the policies with the app's own list of them.
+            cwd: dir,
+            env: { ...fakes.env, ...databases?.env, PORT: String(port), OIDC_ISSUER: "{issuer}", OIDC_CLIENT_ID: "{clientId}", OIDC_AUDIENCE: "{audience}", OIDC_CLIENT_SECRET: "conform", SECURE_TRANSPORT: "false", SCRAPE_TOKEN: "conform", LOG_LEVEL: "silent" },
             readyPath: "/ready",
             readyTimeoutMs: 60_000,
           },
@@ -109,6 +126,7 @@ async function conformCase(c) {
     } catch (e) {
       reports.push({ app: `${c.name}/${d.name}`, error: e.message });
     } finally {
+      await databases?.drop();
       await fakes.stop();
     }
   }
@@ -116,22 +134,29 @@ async function conformCase(c) {
   return reports;
 }
 
-function entrySource(dir) {
+function entrySource(dir, databases) {
   const J = JSON.stringify;
   const dbs = databasesOfDeployable(dir);
   const names = dbs.length > 0 ? dbs : [undefined];
   const more = names.slice(1).map((n, i) => `${J(n)}: dbs[${i + 1}]`).join(", ");
-  return `
-${MIGRATOR_IMPORT}
-import { serve } from "@hono/node-server";
+  const store = databases
+    ? onNodePg(dir, names, databases)
+    : {
+        imports: `
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
-import * as schema from ${J(join(dir, "host/schema.ts"))};
+import * as schema from ${J(join(dir, "host/schema.ts"))};`,
+        open: `const pglites = [${names.map(() => "new PGlite()").join(", ")}];
+${!existsSync(join(dir, "migrations")) ? "" : names.map((n, i) => `{ const pg = pglites[${i}]; ${applyMigrationsStmt(dir, "pg", n)} }`).join("\n")}`,
+        connect: "const dbs = pglites.map((pg) => drizzle(pg, { schema }));",
+      };
+  return `
+${MIGRATOR_IMPORT}
+import { serve } from "@hono/node-server";${store.imports}
 import { bootApp } from ${J(join(dir, "host/boot.ts"))};
 
-const pglites = [${names.map(() => "new PGlite()").join(", ")}];
-${!existsSync(join(dir, "migrations")) ? "" : names.map((n, i) => `{ const pg = pglites[${i}]; ${applyMigrationsStmt(dir, "pg", n)} }`).join("\n")}
-const dbs = pglites.map((pg) => drizzle(pg, { schema }));
+${store.open}
+${store.connect}
 const { app } = await bootApp(dbs[0], { ${more ? `databases: { ${more} }, ` : ""}infra: "in-process" });
 serve({ fetch: app.fetch, port: Number(process.env.PORT) });
 process.on("SIGTERM", () => process.exit(0));
@@ -167,7 +192,11 @@ function judge(app, failures) {
   ];
 }
 
-const queue = cases(process.argv.slice(2));
+const [shard, shards] = (process.env.LOOM_CONFORM_SHARD ?? "1/1").split("/").map(Number);
+if (!(Number.isInteger(shard) && Number.isInteger(shards) && shard >= 1 && shard <= shards)) {
+  throw new Error(`LOOM_CONFORM_SHARD is part/parts, as in 1/4: ${process.env.LOOM_CONFORM_SHARD}`);
+}
+const queue = cases(process.argv.slice(2)).filter((_, i) => i % shards === shard - 1);
 const results = [];
 const started = Date.now();
 await Promise.all(

@@ -74,7 +74,7 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateMemberThroughId } from "./checks/id-member-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
-import { validateLambdaBlocks } from "./checks/lambda-block-checks.js";
+import { validateLambdaBodies } from "./checks/lambda-block-checks.js";
 import { validateLateWidenedReads } from "./checks/late-widened-read-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
 import { validateLostPartWrites } from "./checks/lost-part-checks.js";
@@ -643,7 +643,7 @@ function validateLoomModelIn(
     validateDeclaredCreateParams(c, diags);
     validateEventSourcedDiscipline(c, diags);
     validateApplierBodies(c, diags);
-    validateLambdaBlocks(c, diags);
+    validateLambdaBodies(c, diags);
     validateEventLogStarts(c, diags);
     validateWorkflowStarts(c, diags);
     validatePartConstructionOwner(c, diags);

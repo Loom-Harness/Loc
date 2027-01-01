@@ -759,6 +759,8 @@ function derivedDocs(ctx: SystemReadmeContext): string[] {
   if (has(ARTIFACT_PATHS.traceability)) docs.push("requirement traceability");
   if (has(ARTIFACT_PATHS.coverage) || has(ARTIFACT_PATHS.gaps))
     docs.push("coverage and gaps reports");
+  if (has(ARTIFACT_PATHS.tables))
+    docs.push("every table and whose rows it holds (`docs/tables.md`)");
   if (has(ARTIFACT_PATHS.domainDiagram)) docs.push("Mermaid diagrams (`docs/diagrams/`)");
   if (has(ARTIFACT_PATHS.c4Model)) docs.push("a LikeC4 architecture model");
   const contracts: string[] = [];

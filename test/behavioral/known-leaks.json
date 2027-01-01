@@ -2,6 +2,11 @@
   "leaks": [],
   "declared": [
     {
+      "app": "projection-source-mask/d",
+      "finding": "mask read Emp.pay GET /api/projections/seat_pay",
+      "why": "`SeatPay.shown` is `exposed(e.pay)`: the column is answered to everyone"
+    },
+    {
       "app": "extern-write-rules/d",
       "finding": "tenancy read Crate GET /api/crates/anywhere",
       "why": "the handler reads `ignoring tenantOwned`"

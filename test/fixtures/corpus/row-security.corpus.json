@@ -1,0 +1,98 @@
+{
+  "title": "`rowSecurity: on` — the database checks the tenant too, and shares, memberships, listeners, folds, a tenant block and a read of every tenant answer as without it",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the frozen backends refuse the switch (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:POST /api/member_erasures": "create",
+      "route:GET /api/member_erasures/{id}": "getById",
+      "route:GET /api/member_erasures": "autoFindAll",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/members/{id}": "getById",
+      "route:POST /api/members": "create",
+      "route:POST /api/members/{id}/leave": "domainOp",
+      "route:POST /api/members/{id}/erase": "domainOp",
+      "route:POST /api/members/{id}/change_role": "domainOp",
+      "route:POST /api/members/{id}/revoke": "domainOp",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/members": "autoFindAll",
+      "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
+      "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
+      "route:GET /api/projections/my_org": "unwritten",
+      "route:GET /api/doc_shares/{id}": "getById",
+      "route:GET /api/heards/{id}": "getById",
+      "route:POST /api/heards": "create",
+      "route:GET /api/workflows/following/instances/{id}": "getById"
+    }
+  },
+  "authzGate": {
+    "create POST /api/doc_shares": "sharedTenancyIdentity",
+    "create POST /api/docs": "sharedTenancyIdentity",
+    "create POST /api/heards": "sharedTenancyIdentity",
+    "create POST /api/member_erasures": "requestDataGate",
+    "create POST /api/members": "sharedTenancyIdentity",
+    "explicitHandler GET /api/doc_shares": "sharedTenancyIdentity",
+    "explicitHandler GET /api/doc_shares/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/everywhere": "tenancyProvenByFixture",
+    "explicitHandler GET /api/heards": "sharedTenancyIdentity",
+    "explicitHandler GET /api/heards/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/members": "sharedTenancyIdentity",
+    "explicitHandler GET /api/members/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler POST /api/docs/{id}/extend": "sharedTenancyIdentity",
+    "explicitHandler POST /api/hear-in": "tenancyProvenByFixture",
+    "explicitHandler POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/leave": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "find GET /api/doc_shares": "sharedTenancyIdentity",
+    "find GET /api/docs": "sharedTenancyIdentity",
+    "find GET /api/heards": "sharedTenancyIdentity",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "find GET /api/members": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/doc_shares/{id}": "sharedTenancyIdentity",
+    "getById GET /api/docs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/heards/{id}": "sharedTenancyIdentity",
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "getById GET /api/members/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/docs/{id}/extend": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/leave": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 4,
+      "why": "bare `null` literals, one written (`currentUser.email != null`) and three in code a macro writes: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 5,
+      "why": "the five seed rows (two `Org`, three `Member`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

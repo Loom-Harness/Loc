@@ -226,6 +226,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.valueobject-recursive": (p: { path: unknown }) =>
     `A value object is stored in the columns of its owner, and this one holds itself: ${p.path}. Keep the inner one on an entity part, or refer to it by an 'X id'.`,
+  "loom.valueobject-recursive#default": (p: { path: unknown }) =>
+    `The default builds a record that leaves the same field out, which takes the default again, without end: ${p.path}. Write the field in the default, or default it to something that builds no such record (\`[]\` for a list).`,
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
   "loom.id-target-not-identity": (p: { name: unknown; kind: unknown; hint: unknown }) =>
     `'${p.name} id' names ${p.kind} '${p.name}', which has no identity — only aggregates and entity parts carry an id. ` +

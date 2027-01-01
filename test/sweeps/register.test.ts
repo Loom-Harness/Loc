@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   type Cell,
   contextCells,
+  filledCells,
+  lambdaCells,
   nodeTypeCells,
   portCells,
   principalCells,
@@ -35,6 +37,8 @@ const CELLS: readonly Cell[] = [
   ...principalCells(),
   ...contextCells(),
   ...portCells(),
+  ...lambdaCells(),
+  ...filledCells(),
 ];
 
 const GROUP: KnownFailure = {

@@ -377,6 +377,29 @@ describe("the attack sweep", () => {
     });
   }
 
+  it("takes another tenant's id for a reference, but not in a field declared `string`", async () => {
+    /** The app, whose rename by tenant B stores the id of a row of tenant A. */
+    const storing = (): SweepHost => {
+      const app = fakeApp();
+      let theirs: string | undefined;
+      return {
+        ...app,
+        async send(caller, req) {
+          const swap = theirs && caller.tenant === "B" && req.path.endsWith("/rename");
+          const a = await app.send(caller, swap ? { ...req, body: { name: theirs } } : req);
+          if (caller.tenant === "A" && req.path === "/emps" && a.status === 201)
+            theirs ??= (JSON.parse(a.body) as { id: string }).id;
+          return a;
+        },
+      };
+    };
+    const f = await facts();
+    const key = "reference write Emp.name POST /emps/{id}/rename";
+    expect((await runSweep(f, storing())).findings.map(findingKey)).not.toContain(key);
+    const untyped = { ...f, tables: f.tables.map(({ texts: _, ...t }) => t) };
+    expect((await runSweep(untyped, storing())).findings.map(findingKey)).toContain(key);
+  });
+
   describe("the reference a caller gives an event", () => {
     const EVENTS = MODEL.replace(
       "context Work has handlers {",
@@ -887,6 +910,63 @@ describe("the attack sweep", () => {
     expect(asked.length).toBeLessThan(asker.callers.length);
   });
 
+  it("tells the types of one table apart over HTTP, and watches each through its own list", async () => {
+    const f = await facts(
+      MODEL.replace(
+        "aggregate Emp is tenantOwned, optimisticallyConcurrent {",
+        `abstract aggregate Party { name: string }
+      aggregate Person extends Party is tenantOwned { nick: string  create(name: string, nick: string) { } }
+      aggregate Firm extends Party is tenantOwned { vatNo: string  create(name: string, vatNo: string) { } }
+      aggregate Emp is tenantOwned, optimisticallyConcurrent {`,
+      ),
+    );
+    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    const lists: Record<string, object[]> = {
+      "/parties": [
+        { type: "Person", id: id(1), name: "pat", nick: "p" },
+        { type: "Firm", id: id(2), name: "acme", vatNo: "v" },
+      ],
+      "/persons": [{ id: id(1), name: "pat", nick: "p" }],
+      "/firms": [
+        { id: id(2), name: "acme", vatNo: "v" },
+        { id: id(3), name: "initech", vatNo: "w" },
+      ],
+    };
+    const look = async (paths: readonly string[], made?: string) => {
+      const host = httpSweepHost({
+        baseUrl: "http://app.test",
+        openapi: {
+          paths: Object.fromEntries(paths.map((p) => [p, { get: {}, post: {} }])),
+        } as unknown as OpenApiDoc,
+        facts: f,
+        tokens: { mint: async () => "", bad: async () => "" },
+        toClaims: (c) => ({ ...c }),
+        fetch: async () => new Response(JSON.stringify({ id: made }), { status: 201 }),
+      });
+      const caller: SweepCaller = { name: "A", tenant: "A", claims: {} };
+      if (made) await host.send(caller, { method: "POST", path: "/firms", body: { vatNo: "v" } });
+      const seen = await host.snapshot({
+        callers: [caller],
+        ask: async (_, req) => ({
+          status: 200,
+          headers: {},
+          body: JSON.stringify(lists[req.path]),
+        }),
+      });
+      const rows = [...(seen.get("parties") ?? [])].sort(([a], [b]) => (a < b ? -1 : 1));
+      return { kinds: rows.map(([, r]) => r.kind), rows, unwatched: host.unwatched };
+    };
+    const all = await look(["/parties", "/persons", "/firms"]);
+    expect(all.kinds).toEqual(["Person", "Firm", "Firm"]);
+    expect(all.rows[1]![1]).toMatchObject({ name: "acme", vat_no: "v" });
+    expect((await look(["/parties"])).kinds).toEqual(["Person", "Firm"]);
+    expect((await look(["/persons", "/firms"])).kinds).toEqual(["Person", "Firm", "Firm"]);
+    expect((await look(["/emps"])).unwatched).toEqual(expect.arrayContaining(["Person", "Firm"]));
+    // A list that answers a firm among the persons does not make it a person.
+    lists["/persons"]!.push({ id: id(2), name: "acme", nick: null });
+    expect((await look(["/persons", "/firms"], id(2))).kinds).toEqual(["Person", "Firm", "Firm"]);
+  });
+
   it("blames no caller for a row an event writes, over HTTP", async () => {
     const f = await facts();
     const late = f.tables.map((t) => (t.owner === "Emp" ? { ...t, byEvents: true as const } : t));
@@ -944,6 +1024,67 @@ describe("the attack sweep", () => {
     expect(mergedDocument(doc("/a"), undefined).documents.served).toBe(false);
   });
 
+  it("fills a required date or date-time parameter with one", async () => {
+    const app = fakeApp();
+    const asked: URLSearchParams[] = [];
+    const param = (name: string, format: string) => ({
+      name,
+      in: "query",
+      required: true,
+      schema: { type: "string", format },
+    });
+    await runSweep(await facts(), {
+      ...app,
+      openapi: {
+        ...app.openapi,
+        paths: {
+          ...app.openapi.paths,
+          "/late": { get: { parameters: [param("at", "date-time"), param("day", "date")] } },
+        },
+      } as unknown as OpenApiDoc,
+      async send(caller, req) {
+        const url = new URL(req.path, "http://app.test");
+        if (url.pathname !== "/late") return app.send(caller, req);
+        if (url.search) asked.push(url.searchParams);
+        return { status: 200, headers: {}, body: "[]" };
+      },
+    });
+    expect(asked.length).toBeGreaterThan(0);
+    for (const q of asked) {
+      expect(q.get("at")).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+      expect(q.get("day")).toMatch(/^\d{4}-\d\d-\d\d$/);
+    }
+  });
+
+  it("tries one stored text after another in a query parameter", async () => {
+    const app = fakeApp();
+    // The texts each caller sends before anything else is asked.
+    let visit = new Map<string, Set<string>>();
+    let most = 0;
+    const name = { name: "name", in: "query", required: true, schema: { type: "string" } };
+    await runSweep(await facts(), {
+      ...app,
+      openapi: {
+        ...app.openapi,
+        paths: { ...app.openapi.paths, "/emps/named": { get: { parameters: [name] } } },
+      } as unknown as OpenApiDoc,
+      async send(caller, req) {
+        const url = new URL(req.path, "http://app.test");
+        if (url.pathname !== "/emps/named") {
+          visit = new Map();
+          return app.send(caller, req);
+        }
+        const texts = visit.get(caller.name) ?? new Set();
+        const text = url.searchParams.get("name");
+        visit.set(caller.name, text ? texts.add(text) : texts);
+        most = Math.max(most, texts.size);
+        return { status: 404, headers: {}, body: "" };
+      },
+    });
+    // A route is filled twelve times at most, and each fill takes the next text.
+    expect(most).toBeGreaterThanOrEqual(12);
+  });
+
   it("does not run over HTTP where a claim alone does not enter a tenant", async () => {
     const f = await facts();
     expect(notSweepable(f)).toBeUndefined();
@@ -960,8 +1101,8 @@ describe("the attack sweep", () => {
     // gate, so a user who may not create a line can cause one (D-GATED-WRITES).
     // Six are the service-principal fixtures: public routes whose author runs the block
     // as a principal the gate admits.
-    { list: "known-leaks.json", leaks: 0, declared: 34 },
-    { list: "known-leaks.mikroorm.json", leaks: 0, declared: 26 },
+    { list: "known-leaks.json", leaks: 0, declared: 35 },
+    { list: "known-leaks.mikroorm.json", leaks: 0, declared: 27 },
   ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {
     const known = JSON.parse(readFileSync(join(BEHAVIORAL, list), "utf8")) as {
       leaks: { app: string; finding: string; issue: string }[];

@@ -46,3 +46,60 @@ jobs:
         env:
           LOOM_CONFORMANCE_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
         run: npm run test:conformance-gate
+
+  # The tenant tests with the second layer on (docs/tenancy.md, "Row-level security"): each
+  # model with a tenant's rows says `rowSecurity: on`, and its app signs in as a login that
+  # owns nothing.  The job above proves the filters alone, this one the policies under them.
+  row-security:
+    runs-on: ubuntu-latest
+    # docs/ci-gating.md, "Sizing a job's `timeout-minutes`": 1.5 times the one measured run
+    # (48m44s, 2027-01-01), rounded up to 5 minutes.  Re-derive it from ten green runs.
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: ./.github/actions/restore-loom-build
+      - run: npm ci
+      - run: npm ci
+        working-directory: test/behavioral
+      - name: Attack sweep, rowSecurity on
+        env:
+          LOOM_SWEEP_ROW_SECURITY: 'on'
+        run: npm run test:leaks
+      - name: Conformance gate exit check, rowSecurity on
+        if: ${{ !cancelled() }}
+        env:
+          LOOM_CONFORMANCE_ROW_SECURITY: 'on'
+          LOOM_CONFORMANCE_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+        run: npm run test:conformance-gate
+      - name: Behavioural corpus on MikroORM, rowSecurity on
+        if: ${{ !cancelled() }}
+        working-directory: test/behavioral
+        env:
+          LOOM_BH_ROW_SECURITY: 'on'
+        run: node run-mikroorm.mjs
+      - name: Behavioural corpus on Drizzle, rowSecurity on
+        if: ${{ !cancelled() }}
+        working-directory: test/behavioral
+        env:
+          LOOM_BH_ROW_SECURITY: 'on'
+          LOOM_BH_PERSISTENCE: drizzle
+        run: node run-mikroorm.mjs

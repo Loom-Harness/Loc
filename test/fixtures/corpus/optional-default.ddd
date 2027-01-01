@@ -113,15 +113,16 @@ system OptionalDefault {
     expect(StockApi.getShelfById(id: three.id).slots).toBe(3)
     expect(StockApi.putShelfNow(label: "put zero", slots: 0)).toThrow(422)
     settle
-    // The rest of the body reads a field left out as `null`.
-    let noted = StockApi.listEntries().items
+    // The rest of the body reads a field left out as `null`.  The notes are written side
+    // by side, so they are read in the order of their labels.
+    let noted = StockApi.listEntries(sortKey: "label", sortDir: "asc").items
     expect(noted.where(e => e.label == "put out").first.empty).toBe(true)
     expect(noted.where(e => e.label == "put none").first.empty).toBe(true)
     expect(noted.where(e => e.label == "put three").first.empty).toBe(false)
   }
 
   test e2e "so does a workflow that hands the field on" against d {
-    // One at a time, so that the notes the deliveries write have an order.
+    // Listeners write side by side, so each list is read in the order of its labels.
     StockApi.orderShelf(label: "ordered out")
     settle
     StockApi.orderShelf(label: "ordered none", slots: null)
@@ -138,7 +139,7 @@ system OptionalDefault {
     settle
     StockApi.startNoting(label: "noted none", slots: null)
     settle
-    let shelves = StockApi.listShelves(pageSize: 100).items
+    let shelves = StockApi.listShelves(pageSize: 100, sortKey: "label", sortDir: "asc").items
     expect(shelves.where(s => s.label == "ordered out").first.slots).toBe(7)
     expect(shelves.where(s => s.label == "ordered none").first.slots).toBeNull()
     expect(shelves.where(s => s.label == "ordered three").first.slots).toBe(3)
@@ -147,7 +148,7 @@ system OptionalDefault {
     expect(shelves.where(s => s.label == "asked three").first.slots).toBe(3)
     expect(shelves.where(s => s.label == "noted out").first.slots).toBe(7)
     expect(shelves.where(s => s.label == "noted none").first.slots).toBeNull()
-    let noted = StockApi.listEntries(pageSize: 100).items
+    let noted = StockApi.listEntries(pageSize: 100, sortKey: "label", sortDir: "asc").items
     expect(noted.where(e => e.label == "noted out seen").first.empty).toBe(true)
     expect(noted.where(e => e.label == "noted none seen").first.empty).toBe(true)
   }
@@ -166,8 +167,8 @@ system OptionalDefault {
   test e2e "a send that leaves the field out takes the default" against d {
     StockApi.askShelfNow(label: "asked")
     settle
-    expect(StockApi.listShelves(pageSize: 100).items.where(s => s.label == "asked").first.slots).toBe(7)
-    expect(StockApi.listShelves(pageSize: 100).items.where(s => s.label == "by hand").first.slots).toBe(7)
+    expect(StockApi.listShelves(pageSize: 100, sortKey: "label", sortDir: "asc").items.where(s => s.label == "asked").first.slots).toBe(7)
+    expect(StockApi.listShelves(pageSize: 100, sortKey: "label", sortDir: "asc").items.where(s => s.label == "by hand").first.slots).toBe(7)
   }
 }
 

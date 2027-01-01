@@ -359,6 +359,7 @@ export {
   systemTablesOfHost,
 } from "./system-tables.js";
 export { valueObjectBorne, valueObjectParams } from "./value-object-params.js";
+export { type WaitingCall, waitingCall } from "./waiting-call.js";
 export {
   type RemoteApiOpRef,
   type ResourceCalls,

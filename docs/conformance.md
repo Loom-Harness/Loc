@@ -160,6 +160,7 @@ A gate that fails a correct server is as useless to a team as one that passes a 
 ```bash
 npm run test:conform-corpus                              # every model
 npm run test:conform-corpus -- field-mask path/to/model.ddd   # by name or file
+LOOM_CONFORM_SHARD=1/4 npm run test:conform-corpus      # one of four parts, which together are every model
 ```
 
 A generated server is taken to be correct, so each failure is a fault of the gate or a bug of the server. A `served document:` note counts as a failure here, because the document of a generated server is the compiler's. What is known to fail is in `test/behavioral/known-conform.json`: a server or contract bug with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink: a failure outside it fails the run, and so does an entry that no longer fails. Findings the attack sweep already lists in `known-leaks.json` are not repeated there.
@@ -185,6 +186,18 @@ cd test/behavioral && npm ci && node run-leaks.mjs            # every corpus fix
 node run-leaks.mjs field-mask path/to/model.ddd               # by name or file, listing what was not reached
 DATABASE_URL=postgres://… LOOM_SWEEP_PERSISTENCE=mikroorm node run-leaks.mjs   # the same apps on MikroORM
 ```
+
+**With `rowSecurity: on`** ([tenancy.md](tenancy.md#row-level-security--rowsecurity-on)) the same runs prove the second layer; the `row-security` job of `conformance-attack-nightly.yml` runs all but `test:conform-corpus` every night, the sweep on Drizzle alone. Each puts the switch on every context with a tenant's rows, and the app signs in as a login that owns nothing:
+
+```bash
+export DATABASE_URL=postgres://…
+LOOM_SWEEP_ROW_SECURITY=on npm run test:leaks            # also with LOOM_SWEEP_PERSISTENCE=mikroorm
+LOOM_CONFORM_ROW_SECURITY=on npm run test:conform-corpus
+LOOM_CONFORMANCE_ROW_SECURITY=on LOOM_CONFORMANCE_DATABASE_URL=$DATABASE_URL npm run test:conformance-gate
+LOOM_BH_ROW_SECURITY=on node run-mikroorm.mjs            # in test/behavioral; LOOM_BH_PERSISTENCE=drizzle for the other adapter
+```
+
+A planted defect that drops a tenant filter (`stoppedByTheDatabase`) must then find nothing, and every other one must still be caught. One that drops it from deliveries of no tenant is still caught: the policies show such rows to every caller.
 
 MikroORM's driver needs a real Postgres, so that run creates a database per app on the server `DATABASE_URL` names, whose user must be a superuser, and drops it afterwards. Its lists are its own, `known-leaks.mikroorm.json` and `not-reached.mikroorm/`, because the adapter refuses some models the default one renders. A refused model is counted as skipped, and only the default run covers it.
 

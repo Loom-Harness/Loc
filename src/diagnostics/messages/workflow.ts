@@ -167,10 +167,12 @@ export const messages = {
     record: string;
     aggName: string;
     op: string;
+    /** `t.close()`; unset for `t.close` read as a value. */
+    called: boolean;
     hidden: string | undefined;
     element: string;
   }) =>
-    `\`${p.record}.${p.op}(…)\` is no call a page can make: the '${p.aggName}' a page holds is what the api answered, ` +
+    `${p.called ? `\`${p.record}.${p.op}(…)\` is no call a page can make` : `\`${p.record}.${p.op}\` is no value a page can use`}: the '${p.aggName}' a page holds is what the api answered, ` +
     `and an answer has no operations. ${p.hidden ? `'${p.op}' is ${p.hidden}, so no page reaches it: call it from an operation a page can offer.` : offerOnRecord(p)}`,
 
   // src/ir/validate/checks/workflow-checks.ts

@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import { Worker } from "node:worker_threads";
 // The probe executor and the gate's tiers (`src/conformance/run.ts`,
 // `gate.ts`, `wire.ts`), driven against an in-memory server.  These pin the
 // gate's own decisions — how a verdict is reached, which tier a failure
@@ -6,6 +8,7 @@
 // exit proof's (`exit-proof.test.ts`).
 
 import { describe, expect, it } from "vitest";
+import { gateFetch } from "../../src/cli/conform/index.js";
 import { renderGateReport, runGate } from "../../src/conformance/gate.js";
 import type { OpenApiDoc, Probe, ProbeSet } from "../../src/conformance/probes.js";
 import { type RunEnv, runProbe } from "../../src/conformance/run.js";
@@ -427,4 +430,53 @@ describe("the server's own OpenAPI document", () => {
     expect((await notesOf(served({ id: uuid, name: nullable }))).notes).toEqual([]);
     expect((await notesOf(undefined)).notes).toEqual([]);
   });
+});
+
+describe("the gate's connection to the server", () => {
+  /** A server on a thread of its own, so it runs while the test blocks. */
+  async function serving(use: (url: string) => Promise<void>): Promise<void> {
+    const server = new Worker(
+      `const { createServer } = require("node:http");
+       const server = createServer((req, res) => {
+         // Refuses an upload before it has read it.
+         if (req.url === "/files") return res.writeHead(401).end();
+         req.resume().on("end", () => res.end());
+       });
+       server.keepAliveTimeout = 3000;
+       server.listen(0, "127.0.0.1", () => {
+         require("node:worker_threads").parentPort.postMessage(server.address().port);
+       });`,
+      { eval: true },
+    );
+    try {
+      const [port] = await once(server, "message");
+      await use(`http://127.0.0.1:${port}`);
+    } finally {
+      await server.terminate();
+    }
+  }
+
+  it("is not one the server closed while the gate was busy", async () => {
+    await serving(async (url) => {
+      const post = async () => (await gateFetch(url, { method: "POST", body: "{}" })).text();
+      // `fetch` itself minds the server's limit, but only while the event loop turns,
+      // and only the second wait hits the moment it does not.
+      for (let wait = 0; wait < 2; wait++) {
+        await post();
+        const until = Date.now() + 4300;
+        while (Date.now() < until);
+        await expect(post()).resolves.toBe("");
+      }
+    });
+  }, 30_000);
+
+  it("stays open until an upload the server refuses early is sent", async () => {
+    await serving(async (url) => {
+      for (let i = 0; i < 50; i++) {
+        const body = new FormData();
+        body.append("file", new Blob(["x".repeat(2000)]), "a.txt");
+        expect((await gateFetch(`${url}/files`, { method: "POST", body })).status).toBe(401);
+      }
+    });
+  }, 15_000);
 });

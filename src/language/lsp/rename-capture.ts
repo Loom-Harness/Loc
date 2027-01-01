@@ -30,7 +30,7 @@ import { declarationsOnPath, isLinkPosition, resolvePageLink } from "../page-lin
 import { writtenNodes } from "../page-macro-sites.js";
 import { envForNode } from "../type-system.js";
 import { apisInScope } from "../ui-apis.js";
-import { nameRefDecl } from "./member-refs.js";
+import { lvalueDecl, nameRefDecl } from "./member-refs.js";
 import { pageNavigatedTo } from "./name-refs.js";
 import type { Problem } from "./rename-check.js";
 
@@ -133,10 +133,9 @@ const written = (use: BareName): string =>
  *  `src/ir/lower/lower-expr.ts`): a call takes a policy or a criterion of the context
  *  ahead of a local or a member of that name, and a plain name takes them after. */
 function named(use: BareName): AstNode | undefined {
+  if (!isNameRef(use)) return lvalueDecl(use);
   const name = written(use);
-  const own =
-    envForNode(use).resolve(name)?.origin ?? (isNameRef(use) ? nameRefDecl(use) : undefined);
-  if (!isNameRef(use)) return own;
+  const own = envForNode(use).resolve(name)?.origin ?? nameRefDecl(use);
   const members = AstUtils.getContainerOfType(use, isBoundedContext)?.members ?? [];
   const predicate =
     members.find((m) => isPolicyDecl(m) && m.returnType !== undefined && m.name === name) ??

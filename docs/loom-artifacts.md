@@ -27,6 +27,7 @@ generator never reads them back.
 │   ├── architecture.c4
 │   ├── briefs/<deployable>/     # one page per unit of work, plus README.md
 │   ├── resources.md
+│   ├── tables.md            # every table, and whose rows it holds
 │   ├── traceability.md
 │   ├── traceability-matrix.md
 │   ├── traceability.json
@@ -72,6 +73,7 @@ visibility on wire contracts or traceability coverage.
 | File | Producer | What it is |
 |---|---|---|
 | `resources.md` | `src/system/resources.ts` → `renderDataSourcesMd` | Per-system Markdown view of how `resource` declarations route domain contexts to physical storage.  Two sections: per-deployable routing (context → kind → storage with effective schema / table-prefix), and per-storage usage roll-up.  Catches accidental "primary" sharing and unused bindings at PR-review time. |
+| `tables.md` | `src/system/tables.ts` → `renderTablesMd` | Every table the migrations of each `node` deployable make, with its class: `tenant` (every row belongs to a tenant), `mixed` (to a tenant or to none) or `none`. Child tables name the table they are part of. Where a context says `rowSecurity`, a column shows which tables are under policies ([tenancy.md](tenancy.md#row-level-security--rowsecurity-on)). |
 
 ## Eventing
 

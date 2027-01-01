@@ -108,6 +108,9 @@ export const LIST_PLUS_ITEM = "plusItem";
  *  its parameter, applied to `x`, which is evaluated once.  No op of a list either. */
 export const COPY_WITH = "copyWith";
 
+/** The parameter a computed value is bound to while its copy is built. */
+export const COPIED = "__copied__0";
+
 /** `lines.get(id)` on a containment: the part of that id, as a reference the body may write
  *  through; an unknown id answers 404.  No row of the catalogue: any other list has no `get`. */
 export const PART_GET = "get";

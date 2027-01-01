@@ -270,7 +270,7 @@ describe("rename — a name that is read where another declaration has it", () =
     ],
     [
       "a field to a parameter",
-      model("operation finish(n: string) { title := n }"),
+      model("operation finish(n: string) { title := title + n }"),
       "O.Task.title",
       "n",
     ],
@@ -337,6 +337,124 @@ describe("rename — a name that is read where another declaration has it", () =
     );
     for (const name of ["extra", "n"])
       expect(await rename(asRoot(source), "O.Task.count", name)).toHaveProperty("edits");
+  });
+});
+
+describe("rename — what the rename provider answers alone", () => {
+  let models = 0;
+  /** `source` after renaming the name `‸` stands before; throws the refusal. */
+  async function renamed(marked: string, newName: string): Promise<string> {
+    const text = asRoot(marked);
+    const offset = text.indexOf("‸");
+    const own = createDddServices(EmptyFileSystem);
+    const d = own.shared.workspace.LangiumDocumentFactory.fromString<Model>(
+      text.replace("‸", ""),
+      URI.parse(`memory:///alone${models++}.ddd`),
+    );
+    own.shared.workspace.LangiumDocuments.addDocument(d);
+    await own.shared.workspace.DocumentBuilder.build([d], { validation: true });
+    const uri = d.textDocument.uri;
+    const edit = await own.Ddd.lsp.RenameProvider!.rename(d, {
+      textDocument: { uri },
+      position: d.textDocument.positionAt(offset),
+      newName,
+    });
+    const out = TextDocument.applyEdits(d.textDocument, edit!.changes![uri]!);
+    expect(await errorsOf(out)).toEqual([]);
+    return out;
+  }
+
+  const task = (members: string, beside = ""): string => `system S { subdomain D { context O {
+    ${beside} aggregate Task has crud(updateOnly: true) { title: string  ${members} } } } }`;
+
+  it.each([
+    [
+      "the parameter of a create",
+      task("note: string?  create(title: string, ‸note: string?) { note := note }"),
+      "create(title: string, memo: string?) { note := memo }",
+    ],
+    [
+      "the field a create writes",
+      task("‸note: string?  create(title: string, note: string?) { note := note }"),
+      "memo: string?  create(title: string, note: string?) { memo := note }",
+    ],
+    [
+      "that field, from the assignment",
+      task("note: string?  create(title: string, note: string?) { ‸note := note }"),
+      "memo: string?  create(title: string, note: string?) { memo := note }",
+    ],
+    [
+      "that parameter, from its use",
+      task("note: string?  create(title: string, note: string?) { note := ‸note }"),
+      "create(title: string, memo: string?) { note := memo }",
+    ],
+    [
+      "the parameter of an operation",
+      task("note: string?  operation jot(‸note: string) { note := note }"),
+      "operation jot(memo: string) { note := memo }",
+    ],
+    [
+      "a `let` beside the field it is written to",
+      task('note: string?  operation jot() { let ‸note = "x"  note := note }'),
+      'let memo = "x"  note := memo',
+    ],
+    [
+      "the parameter of an operation of a part",
+      task(
+        "contains ls: L[]  entity L { note: string  operation jot(‸note: string) { note := note } }",
+      ),
+      "operation jot(memo: string) { note := memo }",
+    ],
+    [
+      "a field renamed to the parameter it is assigned",
+      task("‸note: string?  operation jot(memo: string) { note := memo }"),
+      "memo: string?  operation jot(memo: string) { memo := memo }",
+    ],
+  ])("%s keeps its namesake", async (_, source, want) => {
+    expect(await renamed(source, "memo")).toContain(want);
+  });
+
+  const e2e = (fields: string, body: string, member = ""): string => `system S {
+    subdomain D { context O has handlers {
+      error Refused { why: string }
+      valueObject Size { ${member || "w: int"} }
+      aggregate Task has crud { ${fields}  size: Size  contains lines: Line[]  entity Line { qty: int }
+        derived loud: string = title
+        operation close(): Task or Refused { return this } }
+    } }
+    api A has routes(of: D) { httpStatus Refused -> 409 }
+    storage pg { type: postgres }
+    resource st { for: O, kind: state, use: pg }
+    deployable d { platform: node contexts: [O] resources: [st] serves: A port: 4000 }
+    test e2e "t" against d {
+      let p = A.createTask(title: "a", size: { w: 1 })
+      let read = A.getTaskById(id: p.id)
+      ${body}
+    }
+  }
+  language L { term Task { plural: Tasks } }`;
+
+  it.each([
+    ["a field", e2e("‸title: string", 'expect(read.title).toBe("a")'), "expect(read.memo)"],
+    [
+      "a field, from the read",
+      e2e("title: string", 'expect(read.‸title).toBe("a")'),
+      "expect(read.memo)",
+    ],
+    [
+      "a field of a row of a page",
+      e2e("‸title: string", 'let all = A.listTasks()  expect(all.items.first.title).toBe("a")'),
+      "expect(all.items.first.memo)",
+    ],
+    [
+      "a field one variant of an answer has",
+      e2e("‸title: string", 'let c = A.closeTask(id: p.id)  expect(c.title).toBe("a")'),
+      "expect(c.memo)",
+    ],
+  ])("%s follows its read in a `test e2e`", async (_, source, want) => {
+    const out = await renamed(source, "memo");
+    expect(out).toContain(want);
+    expect(out).not.toMatch(/\.title\b/);
   });
 });
 

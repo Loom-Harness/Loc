@@ -5,7 +5,10 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import pg from "pg";
+
+/** `pg` is installed here and not at the root, where the gate's tests read this module. */
+const connectionTo = async (connectionString) =>
+  new (await import("pg")).default.Client({ connectionString });
 
 const { validate } = await import(new URL("../../out/api/index.js", import.meta.url).href);
 
@@ -28,9 +31,11 @@ function withStateBeside(source) {
 }
 
 /** `authored` with the switch on wherever it stands for something; undefined where no context
- *  of it holds rows of a tenant. */
+ *  of it holds rows of a tenant, or the compiler refuses the model. */
 export async function secureRows(authored) {
   if (!/\btenancy using\b/.test(authored)) return undefined;
+  // A model that says it itself is run as written.
+  if (/\browSecurity: on\b/.test(authored)) return authored;
   const source = withStateBeside(authored);
   const on = (names) => source.replace(STATE, (all, clause, name) => (names && !names.has(name) ? all : `${clause}, rowSecurity: on`));
   const tried = on();
@@ -38,10 +43,19 @@ export async function secureRows(authored) {
   const { diagnostics } = await validate(tried);
   const errors = diagnostics.filter((d) => d.severity === "error");
   const other = errors.find((d) => d.code !== NO_TENANT);
+  // A model that is refused without the switch too has nothing to run.
+  if (other && (await validate(authored)).diagnostics.some((d) => d.severity === "error")) return undefined;
   if (other) throw new Error(`the case does not take \`rowSecurity: on\`: ${other.message}`);
   const refused = errors.map((d) => /resource '(\w+)'/.exec(d.message)[1]);
   const names = new Set([...source.matchAll(STATE)].map((m) => m[2]).filter((name) => !refused.includes(name)));
   return names.size === 0 ? undefined : on(names);
+}
+
+/** Whether the app generated at `dir` has tables under policies: it starts on no login they
+ *  do not hold. */
+export function securesRows(dir) {
+  const file = join(dir, "migrations", "row-security.json");
+  return existsSync(file) && JSON.parse(readFileSync(file, "utf8")).secured.length > 0;
 }
 
 /** The variables of an app on `databases` (the variable that names each → the owner's URL)
@@ -51,7 +65,7 @@ export async function asAppLogin(databases) {
   for (const [variable, owner] of Object.entries(databases)) {
     const url = new URL(owner);
     const role = `app_${url.pathname.slice(1)}`;
-    const client = new pg.Client({ connectionString: owner });
+    const client = await connectionTo(owner);
     await client.connect();
     try {
       const made = await client.query("select from pg_roles where rolname = $1", [role]);
@@ -74,7 +88,7 @@ export async function freshDatabases(dir, server, { appLogin }) {
   const variables = declared.length > 0 ? declared : ["DATABASE_URL"];
   const names = variables.map(() => `loom_${randomUUID().replaceAll("-", "")}`);
   const asAdmin = async (sql) => {
-    const admin = new pg.Client({ connectionString: server });
+    const admin = await connectionTo(server);
     await admin.connect();
     try { for (const q of names.map(sql)) await admin.query(q); } finally { await admin.end(); }
   };

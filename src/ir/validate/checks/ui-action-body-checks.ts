@@ -6,9 +6,24 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { ActionIR, AggregateIR, ExprIR, StmtIR, StoreIR, UiIR } from "../../types/loom-ir.js";
+import type {
+  ActionIR,
+  AggregateIR,
+  ComponentIR,
+  ExprIR,
+  PageIR,
+  StmtIR,
+  StoreIR,
+  UiIR,
+} from "../../types/loom-ir.js";
+import { allHostBodies } from "../../util/bodies.js";
 import { sessionEffect } from "../../util/session-effects.js";
-import { walkExprChildren, walkStmtChildren } from "../../util/walk.js";
+import {
+  walkExprChildren,
+  walkExprDeep,
+  walkStmtChildren,
+  walkStmtExprsDeep,
+} from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { refuseEffectArgs, refuseEffectPosition } from "./session-effect-diagnostics.js";
 import { ACTION_HANDLER_SLOTS, namedArg, VIEW_EFFECT_BUILTINS } from "./ui-checks-shared.js";
@@ -145,7 +160,6 @@ export function checkBody(e: ExprIR | undefined, ctx: BodyCheckCtx, diags: LoomD
       // Fix 5 — a remote/mutating backend command in action-body position
       // needs an `await` marker (Proposal B) that doesn't exist yet.
       if (ctx.inActionBody) checkMissingEffectMarker(e, ctx, diags);
-      checkRecordWrite(e, ctx, diags);
       descend(e, ctx, diags);
       return;
     }
@@ -812,39 +826,92 @@ function checkMissingEffectMarker(
   });
 }
 
-/** A record as it is written: `t`, `row.task`. */
+/** A record as it is written: `t`, `row.task`, `t.lines.first`. */
 const recordPath = (e: ExprIR): string =>
   e.kind === "ref"
     ? e.name
-    : e.kind === "member"
+    : e.kind === "member" || (e.kind === "method-call" && e.args.length === 0)
       ? `${recordPath(e.receiver)}.${e.member}`
       : "<record>";
 
-/** `t.close()` on a record a page holds, wherever it stands: the record is an api answer,
- *  which has no operations, whatever their visibility.  The message names the spelling that
- *  offers this one. */
-function checkRecordWrite(
-  call: Extract<ExprIR, { kind: "method-call" }>,
-  ctx: BodyCheckCtx,
+type RecordMember = Extract<ExprIR, { kind: "member" | "method-call" }>;
+
+/** What the record types of a model declare that no answer carries. */
+export interface RecordTypes {
+  aggByName: ReadonlyMap<string, AggregateIR>;
+  /** The `function`s of every aggregate, part and value object, by the type's name. */
+  functionsByType: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+/** What a page, component, frame or store asks of a record it holds: a record is an api
+ *  answer, which has the declared fields, and neither operations nor functions. */
+export function checkRecordUses(
+  host: PageIR | ComponentIR | StoreIR,
+  where: string,
+  types: RecordTypes,
   diags: LoomDiagnostic[],
 ): void {
-  const t = call.receiverType.kind === "optional" ? call.receiverType.inner : call.receiverType;
-  const agg = t.kind === "entity" ? ctx.aggByName.get(t.name) : undefined;
+  // `Action { t.close }` names the operation it runs.
+  const runs = new Set<ExprIR>();
+  const visit = (e: ExprIR): void => {
+    if (e.kind === "call" && e.callKind === "free" && RUNS_ON_A_RECORD.has(e.name) && e.args[0])
+      runs.add(e.args[0]);
+    if ((e.kind !== "member" && e.kind !== "method-call") || runs.has(e)) return;
+    checkRecordWrite(e, where, types, diags);
+    if (e.kind === "method-call") checkRecordFunction(e, where, types, diags);
+  };
+  allHostBodies(host, (b) => {
+    if (b.form === "expr") walkExprDeep(b.expr, visit);
+    else if (b.form === "stmts") for (const s of b.stmts) walkStmtExprsDeep(s, visit);
+  });
+}
+
+/** The aggregate and the operation, `create` or `destroy` that `t.close` or `t.close()`
+ *  names on a record `t`. */
+function recordOperation(e: ExprIR, aggByName: ReadonlyMap<string, AggregateIR>) {
+  if (e.kind !== "member" && e.kind !== "method-call") return undefined;
+  const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
+  const agg = t.kind === "entity" ? aggByName.get(t.name) : undefined;
   // The aggregate's own name is no record of it (`checkMissingEffectMarker`).
-  if (!agg || (call.receiver.kind === "ref" && ctx.aggByName.has(call.receiver.name))) return;
-  const op = call.member;
-  const named = (o: { name: string }): boolean => o.name === op;
+  if (!agg || (e.receiver.kind === "ref" && aggByName.has(e.receiver.name))) return undefined;
+  const named = (o: { name: string }): boolean => o.name === e.member;
+  // `h.create` reads a field of that name, which the answer carries.
+  if (e.kind === "member" && [...agg.fields, ...agg.contains, ...agg.derived].some(named))
+    return undefined;
   const operation = agg.operations.find(named);
   const create = agg.creates.some(named);
-  if (!operation && !create && !agg.destroys.some(named)) return;
+  if (!operation && !create && !agg.destroys.some(named)) return undefined;
+  return { agg, operation, create };
+}
+
+/** Whether `e` names an operation on a record, which `checkRecordWrite` refuses. */
+export const namesRecordOperation = (
+  e: ExprIR,
+  aggByName: ReadonlyMap<string, AggregateIR>,
+): boolean => recordOperation(e, aggByName) !== undefined;
+
+/** `t.close()`, or `t.close` as a value, on a record a page holds, wherever it stands: the
+ *  record is an api answer, which has no operations, whatever their visibility.  The
+ *  message names the spelling that offers this one. */
+function checkRecordWrite(
+  e: RecordMember,
+  where: string,
+  types: RecordTypes,
+  diags: LoomDiagnostic[],
+): void {
+  const found = recordOperation(e, types.aggByName);
+  if (!found) return;
+  const { agg, operation, create } = found;
+  const op = e.member;
   const hidden = operation && operation.visibility !== "public" ? operation.visibility : undefined;
   diags.push({
     severity: "error",
     code: "loom.missing-effect-marker",
     message: diagMessage("loom.missing-effect-marker#on-record", {
-      record: recordPath(call.receiver),
+      record: recordPath(e.receiver),
       aggName: agg.name,
       op,
+      called: e.kind === "method-call",
       hidden,
       element: !operation
         ? create
@@ -854,7 +921,32 @@ function checkRecordWrite(
           ? "OperationForm"
           : "Action",
     }),
-    source: ctx.where,
+    source: where,
+  });
+}
+
+/** `t.shout()` on a record or a value a page holds: it is what the api answered, which
+ *  carries the declared fields and no `function`. */
+function checkRecordFunction(
+  call: Extract<ExprIR, { kind: "method-call" }>,
+  where: string,
+  types: RecordTypes,
+  diags: LoomDiagnostic[],
+): void {
+  const t = call.receiverType.kind === "optional" ? call.receiverType.inner : call.receiverType;
+  if (t.kind !== "entity" && t.kind !== "valueobject") return;
+  if (!types.functionsByType.get(t.name)?.has(call.member)) return;
+  diags.push({
+    severity: "error",
+    code: "loom.unknown-member",
+    message: diagMessage("loom.unknown-member#ui-record-function", {
+      record: recordPath(call.receiver),
+      type: t.name,
+      fn: call.member,
+      on: t.kind === "entity" ? `'${t.name}'` : `the aggregate that holds the '${t.name}'`,
+      given: call.args.length > 0,
+    }),
+    source: where,
   });
 }
 

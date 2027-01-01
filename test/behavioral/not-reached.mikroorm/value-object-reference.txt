@@ -1,0 +1,2 @@
+d GET /api/persons/{id} (no row)
+d POST /api/orgs (refused)

@@ -18,7 +18,8 @@
 //   briefs/…             one page per unit of work, with its index
 //   tests/e2e/…          the model's backend `test e2e` suite (vitest + fetch)
 //   schema/…             the deployable's migration chains as plain Postgres SQL,
-//                        with `manifest.json` giving the apply order
+//                        with `manifest.json` giving the apply order, and
+//                        `row-security.sql` where a context has `rowSecurity: on`
 //   docs/…               traceability evidence and the Mermaid / LikeC4 views
 //   harness/…            the harness contract and an example config
 //
@@ -34,14 +35,20 @@ import {
 import { chainFolder } from "../generator/_persistence/chain-folders.js";
 import { renderPgStep, splitPgStatements } from "../generator/sql-pg.js";
 import { migrationTag } from "../generator/typescript/emit/migrations.js";
-import { chainPasses } from "../ir/plan/migration-chains.js";
+import { callerSettings, renderRowSecuritySql } from "../generator/typescript/emit/row-security.js";
+import { chainPasses, passHistories } from "../ir/plan/migration-chains.js";
+import { finalTables } from "../ir/plan/ops-jobs.js";
+import { deployableRowSecurity, type RowSecurityPlan } from "../ir/plan/row-security.js";
+import { systemTablesOf } from "../ir/plan/system-tables.js";
 import type { DeclaredSystemIR, EnrichedSystemIR, SystemIR } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
+import { columnNamingOf, withColumnNaming } from "../ir/util/column-name.js";
 import { splitTransactionalSteps } from "../ir/util/migration-steps.js";
 import { descriptorFor } from "../platform/metadata.js";
 import { platformFor } from "../platform/registry.js";
 import type { SkeletonShell } from "../platform/surface.js";
 import { emissionSink } from "../util/emission-sink.js";
+import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { TOOLCHAIN_VERSION } from "../util/toolchain-version.js";
 import { ARTIFACT_PATHS, openApiPath } from "./artifact-paths.js";
@@ -161,6 +168,7 @@ const EVIDENCE = [
   "traceabilityJson",
   "coverage",
   "gaps",
+  "tables",
   "traceabilityDiagram",
   "domainDiagram",
   "workflowsDiagram",
@@ -178,6 +186,15 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
   for (const s of input.sources) out.set(`${SKELETON_MODEL_DIR}/${s.path}`, s.text);
   for (const { from, to } of picks(files, slug)) out.set(to, files.get(from)!);
   for (const [p, text] of renderSchema(sys, input.migrations)) out.set(p, text);
+  const security = rowSecurityOf(input);
+  if (security) {
+    const histories = passHistories(chainPasses(sys, input.migrations));
+    const schemas = new Set(finalTables(histories).map(({ table }) => table.schema ?? "public"));
+    out.set(
+      ROW_SECURITY_SQL,
+      renderRowSecuritySql(security, runtimeLogin(deployable), [...schemas]),
+    );
+  }
   const shell = input.form === "c" ? renderShell(input, out) : undefined;
   for (const [p, text] of shell?.files ?? []) out.set(p, text);
   out.set(
@@ -186,7 +203,7 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
   );
   out.set(SKELETON_FILES.harnessReadme, renderHarnessReadme());
   out.set(SKELETON_FILES.harnessExample, renderHarnessExample(deployable, input.form === "c"));
-  out.set(SKELETON_FILES.readme, renderReadme(input, out));
+  out.set(SKELETON_FILES.readme, renderReadme(input, out, security));
   const listed = [...out.keys(), SKELETON_FILES.manifest].sort();
   out.set(
     SKELETON_FILES.manifest,
@@ -371,7 +388,63 @@ function renderHarnessReadme(): string {
   ].join("\n");
 }
 
-function renderReadme(input: SkeletonInput, bundle: ReadonlyMap<string, string>): string {
+/** The policies, run after the chains. */
+const ROW_SECURITY_SQL = "schema/row-security.sql";
+
+/** The login the policies name, as the generated compose stack spells it. */
+const runtimeLogin = (deployable: string): string => `${serviceSlug(deployable)}_runtime`;
+
+function rowSecurityOf({
+  sys,
+  deployable,
+  migrations,
+}: SkeletonInput): RowSecurityPlan | undefined {
+  const d = sys.deployables.find((x) => x.name === deployable)!;
+  const contexts = sys.subdomains
+    .flatMap((s) => s.contexts)
+    .filter((c) => d.contextNames.includes(c.name));
+  return inLanguageOf(sys, () =>
+    withColumnNaming(columnNamingOf(d), () =>
+      deployableRowSecurity(sys, contexts, migrations, systemTablesOf(d)),
+    ),
+  );
+}
+
+/** What a server in another stack has to do for the policies to hold it. */
+function rowSecurityReadme(plan: RowSecurityPlan, login: string): string[] {
+  if (plan.secured.length === 0) {
+    return [
+      "## Row-level security",
+      "",
+      `The model turned it off: \`${ROW_SECURITY_SQL}\`, run once as the owner of the tables, takes the policies of an earlier version away.`,
+      "",
+    ];
+  }
+  const settings = callerSettings(plan);
+  return [
+    "## Row-level security",
+    "",
+    `**Open the request's transaction with the tenant set.** The policies of \`${ROW_SECURITY_SQL}\` show a statement the rows of that tenant beside those of no tenant:`,
+    "",
+    "```sql",
+    "BEGIN;",
+    `SELECT ${settings.map((s, i) => `set_config('${s}', $${i + 1}, true)`).join(", ")};`,
+    "```",
+    "",
+    settings.length > 1
+      ? `\`$1\` is the tenant the request works in; the others are the caller's claims of those names, which the rules for shared rows compare. Each is text, and empty where there is none. The \`true\` ends it with the transaction, so nothing stays on a pooled connection.`
+      : "`$1` is the tenant the request works in, as text. The `true` ends it with the transaction, so nothing stays on a pooled connection.",
+    "",
+    `Sign in as \`${login}\`, a login that owns nothing and has the rights your server needs on the tables. Work for every tenant (an outbox relay, a sign-in lookup) runs \`SET LOCAL ROLE "${login}_platform"\` in a transaction of its own. Keep the tenant filter in every query: the policies are a second layer under it.`,
+    "",
+  ];
+}
+
+function renderReadme(
+  input: SkeletonInput,
+  bundle: ReadonlyMap<string, string>,
+  security: RowSecurityPlan | undefined,
+): string {
   const { sys, deployable } = input;
   const has = (prefix: string) => [...bundle.keys()].some((p) => p.startsWith(prefix));
   const slug = serviceSlug(deployable);
@@ -390,6 +463,11 @@ function renderReadme(input: SkeletonInput, bundle: ReadonlyMap<string, string>)
   if (bundle.has(SKELETON_SCHEMA_MANIFEST)) {
     rows.push(
       '| `schema/` | The database schema as a migration chain in plain Postgres SQL. `schema/manifest.json` lists the chains in apply order, each with its files; a file marked `"transaction": false` runs outside a transaction, one statement at a time. |',
+    );
+  }
+  if (security) {
+    rows.push(
+      `| \`${ROW_SECURITY_SQL}\` | The row-level security policies, run as the owner of the tables after the chains (below). |`,
     );
   }
   if (has("briefs/")) {
@@ -424,6 +502,12 @@ function renderReadme(input: SkeletonInput, bundle: ReadonlyMap<string, string>)
     "",
   ];
   if (input.form === "c") lines.push(...shellReadme(input.entry));
+  if (security) {
+    lines.push(...rowSecurityReadme(security, runtimeLogin(deployable)));
+    if (input.form === "c") {
+      lines.push(`The shell applies the chains alone: run \`${ROW_SECURITY_SQL}\` yourself.`, "");
+    }
+  }
   if (has("tests/e2e/")) {
     lines.push(
       "## Running the model's tests",

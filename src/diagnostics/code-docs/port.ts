@@ -12,6 +12,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.adapter-use-not-rest": PORTS,
   "loom.port-ambiguous": PORTS,
   "loom.port-call-placement": PORTS,
+  "loom.waiting-call-in-lambda": "05-expressions.md#lambdas",
   "loom.port-op-kind": PORTS,
   "loom.port-type-not-allowed": PORTS,
   "loom.port-unbound": PORTS,

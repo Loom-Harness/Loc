@@ -128,6 +128,7 @@ import { renderSmap } from "./smap.js";
 import { memorySnapshotStore } from "./snapshot.js";
 import { renderSourceMap } from "./sourcemap.js";
 import { renderSourceMapV3 } from "./sourcemap-v3.js";
+import { renderTablesMd } from "./tables.js";
 import { renderTraceabilityArtifacts } from "./traceability.js";
 import { renderUIE2EFile } from "./ui-e2e-render.js";
 
@@ -575,6 +576,11 @@ function emitSystem(
   // declarations route domain contexts to physical storage.  Pairs
   // with the resource validators.  See `resources.ts`.
   out.set(ARTIFACT_PATHS.dataSources, renderDataSourcesMd(sys));
+  // Whose rows each table holds.  See `tables.ts`.
+  out.set(
+    ARTIFACT_PATHS.tables,
+    renderTablesMd(sys, (d) => migrationsForDeployable(d, migrations, sys)),
+  );
   // AsyncAPI view of `channel` declarations (channels.md).
   // Realises the BC-model's "events as channels" placeholder.
   out.set(ARTIFACT_PATHS.asyncApi, renderAsyncApi(sys));

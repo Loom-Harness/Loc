@@ -51,6 +51,8 @@ export interface PromiseDef {
   readonly statement: string;
   /** The probe rule kinds that prove it; empty while `fence` is set. */
   readonly ruleKinds: readonly ProbeRuleKind[];
+  /** What holds and proves it again, under the generated code. */
+  readonly secondProof?: string;
   /** Set exactly when no probe proves the promise yet. */
   readonly fence?: PromiseFence;
   /** The model declares something this promise governs. */
@@ -72,6 +74,8 @@ export const PROMISES: readonly PromiseDef[] = [
     statement:
       "A principal only sees rows inside the tenant floor, through every entry; writes obey the mirror; only a share or an anchored cross-tenant allowance adds a row; deny wins; an absent claim never admits.",
     ruleKinds: ["tenancy", "reference"],
+    secondProof:
+      "with [`rowSecurity: on`](tenancy.md#row-level-security--rowsecurity-on) the database holds the tenant floor too: the same probes find nothing in a server whose tenant filter was taken out",
     usedBy: hasTenancy,
   },
   {

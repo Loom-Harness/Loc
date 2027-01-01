@@ -208,7 +208,8 @@ that every listed binding actually routes data, and that knob/kind/
 storage triples are coherent.
 
 A derived view of the resolved routing is emitted to
-`docs/resources.md` — see [`loom-artifacts.md`](loom-artifacts.md).
+`docs/resources.md`, and the tables with whose rows each holds to
+`docs/tables.md` — see [`loom-artifacts.md`](loom-artifacts.md).
 
 
 ## UI consumer

@@ -10,10 +10,12 @@ import {
   MAX_FENCE_DAYS,
   PROMISE_OF_RULE_KIND,
   PROMISES,
+  type ProbeRuleKind,
   promiseDef,
 } from "../../src/ir/plan/promises.js";
 import { renderPromisesMarkdown } from "../../src/system/promises-doc.js";
 import { loadFixture, probesOf } from "../conformance/_load.js";
+import { MEMBER_PLANTED_LEAKS, PLANTED_LEAKS } from "../conformance/planted-leaks.js";
 
 const DAY = 86_400_000;
 
@@ -63,6 +65,18 @@ describe("promise register", () => {
     for (const [kind, id] of Object.entries(PROMISE_OF_RULE_KIND)) {
       if (id) expect(promiseDef(id).ruleKinds).toContain(kind);
     }
+  });
+
+  // The proof itself is the gate run with LOOM_CONFORMANCE_ROW_SECURITY=on, which takes the
+  // filters out; this holds that the plants it stops are breaks of the promise that says so.
+  it("the leaks the database stops break the promise with a second proof", () => {
+    const broken = [...PLANTED_LEAKS, ...MEMBER_PLANTED_LEAKS]
+      .filter((l) => l.stoppedByTheDatabase)
+      .map((l) => PROMISE_OF_RULE_KIND[l.rule!.split(":")[0] as ProbeRuleKind]);
+    expect(broken.length).toBeGreaterThan(0);
+    expect([...new Set(broken)]).toEqual(
+      PROMISES.filter((p) => p.secondProof !== undefined).map((p) => p.id),
+    );
   });
 
   it("renders docs/promises.md", () => {

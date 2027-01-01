@@ -21,6 +21,7 @@ import { WALKER_PRIMITIVE_SLOTS } from "../../../util/walker-primitive-names.js"
 import { gridRouteRead, walksPages } from "../../plan/grid-read.js";
 import { PAGED_ITEMS_MEMBER, PAGED_META_MEMBERS } from "../../stdlib/generics.js";
 import type {
+  AggregateIR,
   ComponentIR,
   ExprIR,
   PageIR,
@@ -49,6 +50,7 @@ import {
   walkStmtExprsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { namesRecordOperation } from "./ui-action-body-checks.js";
 import { isUnresolvedCall, namedArg, walkerRenderedExprs } from "./ui-checks-shared.js";
 
 // -------------------------------------------------------------------------
@@ -720,7 +722,7 @@ const argFormWords = (f: PrimitiveArgForm): string => {
 };
 
 function hasForm(arg: ExprIR, f: PrimitiveArgForm, stateNames: ReadonlySet<string>): boolean {
-  if (f.form === "handler") return arg.kind !== "literal";
+  if (f.form === "handler") return arg.kind === "action-ref" || arg.kind === "lambda";
   if (f.form === "cols") {
     const one = (a: ExprIR): boolean => hasForm(a, { form: "int", min: 1 }, stateNames);
     return arg.kind === "list"
@@ -740,6 +742,7 @@ function hasForm(arg: ExprIR, f: PrimitiveArgForm, stateNames: ReadonlySet<strin
 export function checkPrimitiveArgForms(
   host: PageIR | ComponentIR,
   where: string,
+  aggByName: ReadonlyMap<string, AggregateIR>,
   diags: LoomDiagnostic[],
 ): void {
   const stateNames = new Set(host.state.map((s) => s.name));
@@ -758,6 +761,12 @@ export function checkPrimitiveArgForms(
           walkerPrimitiveArgValues(e.name, name)
         )
           return;
+        if (form.form === "handler") {
+          // `loom.unresolved-action-ref` and `checkRecordWrite` say more.
+          if (arg.kind === "ref" && (arg.refKind === "unknown" || arg.refKind === "store-field"))
+            return;
+          if (namesRecordOperation(arg, aggByName)) return;
+        }
         diags.push({
           severity: "error",
           code: "loom.page-primitive-arg-form",
