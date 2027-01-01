@@ -9,6 +9,7 @@
 // deployable sends, runs through the server's scheduler — the one place that
 // decides whose turn it is on PGlite's single session.
 
+import { PLATFORM_ROLE_SQL } from "../../../src/util/platform-role-sql.js";
 import { pgliteAssetUrl, pgliteModuleUrl, RUNTIME_VERSIONS } from "../bundle/plugin.js";
 import { fnv1a32 } from "../util/hash.js";
 import type {
@@ -114,6 +115,7 @@ async function open(options: HostInitOptions): Promise<Opened> {
     const opts = seed ? { ...assets, loadDataDir: seed } : assets;
     const pg = dataDir ? new PGlite(dataDir, opts) : new PGlite(opts);
     await pg.waitReady;
+    await pg.exec(PLATFORM_ROLE_SQL);
     return pg;
   };
   let pg: Pglite & PgliteSession;
