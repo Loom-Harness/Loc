@@ -15,8 +15,8 @@ import type {
   EnrichedBoundedContextIR,
   SystemIR,
 } from "../types/loom-ir.js";
-import type { ColumnType } from "../types/migrations-ir.js";
-import type { ChainHistory } from "./migration-chains.js";
+import type { ColumnType, MigrationsIR } from "../types/migrations-ir.js";
+import { type ChainHistory, chainPasses, passHistories } from "./migration-chains.js";
 import { finalTables, type TableName } from "./ops-jobs.js";
 import { claimsAsked, contextRowOpenings, type RowOpenings } from "./row-openings.js";
 import type { SystemTables } from "./system-tables.js";
@@ -77,7 +77,7 @@ export interface RowSecurityPlan {
  *
  *  The system tables are the deployable's, and hold rows of each of its contexts, so one
  *  context that has it on puts them under it. */
-export function rowSecurityPlan(
+function rowSecurityPlan(
   sys: Pick<SystemIR, "tenancy" | "dataSources" | "subdomains">,
   contexts: readonly EnrichedBoundedContextIR[],
   histories: readonly ChainHistory[],
@@ -136,6 +136,17 @@ export function rowSecurityPlan(
   const claims = claimsAsked(secured.flatMap((t) => t.openings ?? []));
   return { secured, open, claims };
 }
+
+/** The same, of a deployable that renders the generations `migrations`. */
+export const deployableRowSecurity = (
+  sys: Pick<SystemIR, "tenancy" | "dataSources" | "subdomains" | "deployables">,
+  contexts: readonly EnrichedBoundedContextIR[],
+  migrations: readonly MigrationsIR[],
+  systemTables: SystemTables,
+): RowSecurityPlan | undefined =>
+  migrations.length === 0
+    ? undefined
+    : rowSecurityPlan(sys, contexts, passHistories(chainPasses(sys, migrations)), systemTables);
 
 /** Whether a deployable that hosts `contextNames` sets the tenant on its transactions. */
 export const deployableSecuresRows = (

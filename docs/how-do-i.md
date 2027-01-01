@@ -51,6 +51,7 @@ toolchain does today.
 | Share one row with a person of its organisation, or with a partner organisation | `has sharing`, `has sharing(partners: P)` | [`auth.md`](auth.md), [`tenancy.md`](tenancy.md) |
 | Hide a field from some roles | `mask unless` | [`auth.md`](auth.md) |
 | Keep each customer's data apart | `tenancy using …` and `tenantOwned` | [`tenancy.md`](tenancy.md) |
+| Have the database check the tenant too | `rowSecurity: on` on the context's `kind: state` resource | [`tenancy.md`](tenancy.md#row-level-security--rowsecurity-on) |
 | Model organisations and switch between them | The flat tenant registry and `currentTenant` | [`tenancy.md`](tenancy.md) |
 | Record who changed what | `attributed` | [`audit.md`](audit.md) |
 | Delete without losing the row | `softDeletable` | [`capabilities.md`](capabilities.md) |

@@ -48,4 +48,4 @@ no more protection, since SQL that can say `RESET ROLE` can set the tenant as we
 **On a running app.** `row-seats.mjs`, `row-shares.mjs` and `row-rollout.mjs` in
 `test/behavioral`, which the MikroORM behavioural leg runs on both adapters.
 
-**Enforced by:** `test/system/node-row-seat-census.test.ts`, `test/kit/node-row-seat.test.ts`, `test/system/row-policies.test.ts`, `test/system/row-openings.test.ts`, `test/system/row-security-switch.test.ts`
+**Enforced by:** `test/system/node-row-seat-census.test.ts`, `test/kit/node-row-seat.test.ts`, `test/system/row-policies.test.ts`, `test/system/row-openings.test.ts`, `test/system/row-security-switch.test.ts`, `test/system/row-security-bundle.test.ts`
