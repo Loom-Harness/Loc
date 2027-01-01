@@ -76,6 +76,37 @@ describe("node: save() advances the instance's version", () => {
   }
 });
 
+describe("node: a save precondition beside the capability", () => {
+  const both = (persistence: string) => `
+system S {
+  subdomain D {
+    context C has handlers {
+      error Locked { }
+      aggregate Policy is optimisticallyConcurrent, has crud {
+        title: string
+        precondition onUpdate persisted.title != "locked" else Locked
+      }
+    }
+  }
+  api A has routes(of: D) { httpStatus Locked -> 409 }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node${persistence}, contexts: [C], resources: [st], serves: A, port: 4000 }
+}`;
+
+  it.each([
+    "",
+    " { persistence: mikroorm }",
+  ])("the member follows the row%s", async (persistence) => {
+    const files = await generateSystemFiles(both(persistence));
+    const save = [...files].find(([p]) => p.endsWith("/policy.repository.ts"))![1];
+    expect(save).toContain("savedVersion = storedAt + 1;");
+    expect(save).toContain("policy._applyVersion(savedVersion);");
+    const domain = [...files].find(([p]) => p.endsWith("/policy.ts"))![1];
+    expect(domain).toContain("_applyVersion(next: number): void");
+  });
+});
+
 describe("python: save() advances the instance's version", () => {
   for (const [label, shape] of [
     ["relational", ""],

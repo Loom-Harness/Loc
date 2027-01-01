@@ -13,8 +13,9 @@
 // has succeeded, so an undone save leaves it as it was.  Its next save in the same request
 // then expects the version this one left.
 
-import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { countsRowVersion, rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import type { AggregateIR, BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
+import { aggregateIsVersioned } from "../../ir/util/versioned-capability.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { allOf, drizzleStoredRow, mikroStoredRow, namesTenant } from "./stored-row.js";
 import { T } from "./ts-symbols.js";
@@ -36,11 +37,16 @@ export const savedVersionDecl = (indent: string): string => `${indent}let savedV
 export const savedVersionOnUpdate = (indent: string, local = "expected"): string =>
   `${indent}savedVersion = ${local} + 1;`;
 
+/** True when `agg` has the member `rowVersion`, which then follows the row's version.  One with
+ *  save-time preconditions has it too, though its routes take no `If-Match`. */
+export const showsVersion = (agg: AggregateIR): boolean =>
+  countsRowVersion(agg) && aggregateIsVersioned(agg);
+
 /** Applied once the write (and its transaction) has succeeded. */
 export const applySavedVersion = (agg: AggregateIR, indent: string): string =>
   [
     `${indent}${T.atVersion}(aggregate, savedVersion);`,
-    ...(rowVersionGuarded(agg) ? [`${indent}aggregate._applyVersion(savedVersion);`] : []),
+    ...(showsVersion(agg) ? [`${indent}aggregate._applyVersion(savedVersion);`] : []),
   ].join("\n");
 
 /** The refusal of a lost check.  A client that holds the version has to load the row again;

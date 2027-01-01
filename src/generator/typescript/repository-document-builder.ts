@@ -1,5 +1,4 @@
 import { sizeOf } from "../../ir/enrich/codec.js";
-import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { tenantFilterOf } from "../../ir/plan/tenant-compare.js";
 import { rowTenantField } from "../../ir/plan/tenant-tables.js";
@@ -68,7 +67,12 @@ import { rowVersionDeleteMethod } from "./repository-guarded-write.js";
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { drizzleVersionedUpdate, STAMP, saveTransaction } from "./repository-save-builder.js";
-import { applySavedVersion, clientVersionParam, savedVersionDecl } from "./saved-version.js";
+import {
+  applySavedVersion,
+  clientVersionParam,
+  savedVersionDecl,
+  showsVersion,
+} from "./saved-version.js";
 import { drizzleStoredRow } from "./stored-row.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
@@ -737,7 +741,7 @@ export function entityFromDocFn(
   const fnName = `${N.stem(entity.name)}FromDoc`;
   // The version is the COLUMN's: the document's own copy is from before the save that raised it.
   const isRoot = entity === agg;
-  const versionedRoot = isRoot && rowVersionGuarded(agg);
+  const versionedRoot = isRoot && showsVersion(agg);
   const entries: string[] = [`id: ${T.Ids}.${entity.name}Id(d.id)`];
   if (!isRoot) entries.push(`parentId: ${T.Ids}.${parentName}Id(d.parentId)`);
   for (const f of entity.fields) {
