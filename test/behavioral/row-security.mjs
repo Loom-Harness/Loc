@@ -31,6 +31,8 @@ function withStateBeside(source) {
  *  of it holds rows of a tenant, or the compiler refuses the model. */
 export async function secureRows(authored) {
   if (!/\btenancy using\b/.test(authored)) return undefined;
+  // A model that says it itself is run as written.
+  if (/\browSecurity: on\b/.test(authored)) return authored;
   const source = withStateBeside(authored);
   const on = (names) => source.replace(STATE, (all, clause, name) => (names && !names.has(name) ? all : `${clause}, rowSecurity: on`));
   const tried = on();
@@ -44,6 +46,13 @@ export async function secureRows(authored) {
   const refused = errors.map((d) => /resource '(\w+)'/.exec(d.message)[1]);
   const names = new Set([...source.matchAll(STATE)].map((m) => m[2]).filter((name) => !refused.includes(name)));
   return names.size === 0 ? undefined : on(names);
+}
+
+/** Whether the app generated at `dir` has tables under policies: it starts on no login they
+ *  do not hold. */
+export function securesRows(dir) {
+  const file = join(dir, "migrations", "row-security.json");
+  return existsSync(file) && JSON.parse(readFileSync(file, "utf8")).secured.length > 0;
 }
 
 /** The variables of an app on `databases` (the variable that names each → the owner's URL)

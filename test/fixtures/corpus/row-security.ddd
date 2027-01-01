@@ -1,0 +1,172 @@
+// `rowSecurity: on` (docs/tenancy.md → "Row-level security"): the database checks the
+// tenant as well, and each statement tells it who asks.  Every answer here is the one the
+// filters give without the switch.
+//
+//   - a tenant reads and writes its own rows, parts and folded rows included
+//   - a share opens a row of another tenant to read, and a write share to change, with the
+//     parts and the lineage of it; the event raised so is heard in the row's tenant
+//   - a member finds their membership of every tenant they belong to
+//   - `with currentTenant` writes in the tenant it names, and the caller reads on in its own
+//   - an `ignoring tenantOwned` read counts the rows of every tenant
+//
+// On PGlite the app signs in as a superuser, which no policy holds.  The leg on a real
+// Postgres (`test/behavioral/run-mikroorm.mjs`) gives it a login of its own.
+system RowSecurity {
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+    permissions { membersManage }
+    sensitivity { pii }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context People has handlers, multitenancy {
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is optimisticallyConcurrent { }
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000001", tenant: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenant: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenant: "00000000-0000-4000-8000-0000000000b2", user: "bob", role: "admin", name: "Bob", status: "active" }
+      }
+    }
+    context Work has handlers, multitenancy {
+      aggregate Doc is optimisticallyConcurrent {
+        title: string provenanced
+        contains lines: Line[]
+        entity Line { text: string }
+        create(title: string) { title := title }
+        operation extend(text: string) {
+          title := title + "!"
+          lines += Line { text: text }
+          emit Extended { doc: this.id, text: text }
+        }
+      }
+      aggregate DocShare is optimisticallyConcurrent {
+        doc: Doc id
+        grantee: Directory.Org id
+        write: bool
+        create(doc: Doc id, grantee: Directory.Org id, write: bool) requires exists Doc for write as d where d.id == doc {
+          doc := doc
+          grantee := grantee
+          write := write
+        }
+      }
+      aggregate Heard is optimisticallyConcurrent {
+        text: string
+        create(text: string) { text := text }
+      }
+      event Extended { doc: Doc id  text: string }
+      policy {
+        allow on DocShare as s where s.grantee == currentTenant
+        allow on Doc as d where exists DocShare as s where s.doc == d.id and s.tenant == d.tenant and s.grantee == currentTenant
+        allow write on Doc as d where exists DocShare as s where s.doc == d.id and s.tenant == d.tenant and s.grantee == currentTenant and s.write
+      }
+      projection Extensions key: doc {
+        doc: Doc id
+        times: int
+        on(e: Extended) { times := times + 1 }
+      }
+      command Hear { text: string }
+      commandHandler Hear(cmd: Hear) { let h = Heard.create(text: cmd.text) }
+      workflow Following {
+        doc: Doc id
+        create(e: Extended) by e.doc { send Hear { text: e.text } }
+      }
+      // In another tenant, then a count of the caller's own.
+      command HearIn { org: Directory.Org id, text: string }
+      commandHandler HearIn(cmd: HearIn): int {
+        with currentTenant = cmd.org {
+          requires currentUser.role == admin
+          let h = Heard.create(text: cmd.text)
+        }
+        let own = Heard.all(Any())
+        return own.count
+      }
+      criterion Any() of Heard = this.text != ""
+      query Everywhere { }
+      queryHandler Everywhere(q: Everywhere): int {
+        let all = Heard.all(Any()) ignoring tenantOwned
+        return all.count
+      }
+    }
+  }
+  api CoreApi has routes(of: Core) {
+    route POST "/hear-in" send Work.HearIn
+    route GET "/everywhere" send Work.Everywhere
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource peopleState { for: People, kind: state, use: primary, rowSecurity: on }
+  resource workState { for: Work, kind: state, use: primary, rowSecurity: on }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, People, Work]
+    resources: [directoryState, peopleState, workState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "each caller reaches its tenant's rows, and what the model opens beyond it" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    let read = CoreApi.createDoc(title: "read")
+    let written = CoreApi.createDoc(title: "written")
+    let kept = CoreApi.createDoc(title: "kept")
+    CoreApi.createDocShare(doc: read.id, grantee: "00000000-0000-4000-8000-0000000000b2", write: false)
+    CoreApi.createDocShare(doc: written.id, grantee: "00000000-0000-4000-8000-0000000000b2", write: true)
+
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2" }
+    expect(CoreApi.listDocs().total).toBe(2)
+    expect(CoreApi.listDocShares().total).toBe(2)
+    expect(CoreApi.getDocById(id: kept.id)).toThrow(404)
+    expect(CoreApi.extendDoc(id: read.id, text: "no")).toThrow(404)
+    CoreApi.extendDoc(id: written.id, text: "by bob")
+    settle
+    expect(CoreApi.getDocById(id: written.id).lines.length).toBe(1)
+    // Heard, followed and folded in the row's tenant.
+    expect(CoreApi.listHeards().total).toBe(0)
+    expect(CoreApi.getExtensions(key: written.id)).toThrow(404)
+
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    expect(CoreApi.listDocs().total).toBe(3)
+    expect(CoreApi.listHeards().total).toBe(1)
+    expect(CoreApi.getExtensions(key: written.id).times).toBe(1)
+    expect(CoreApi.listExtensions().total).toBe(1)
+    expect(CoreApi.listFollowingInstances().items.length).toBe(1)
+
+    // The registry shows a member every tenant they belong to.
+    expect(CoreApi.searchOrgs(q: "glo").total).toBe(1)
+    expect(CoreApi.myMemberships().length).toBe(2)
+    expect(CoreApi.hearIn(org: "00000000-0000-4000-8000-0000000000b2", text: "from acme")).toBe(1)
+    expect(CoreApi.listHeards().total).toBe(1)
+    expect(CoreApi.everywhere()).toBe(2)
+    in { tenant: globex }
+    expect(CoreApi.listHeards().total).toBe(1)
+
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2" }
+    expect(CoreApi.searchOrgs(q: "acm").total).toBe(0)
+    expect(CoreApi.myMemberships().length).toBe(1)
+    expect(CoreApi.listHeards().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term Doc { plural: Docs }
+  term Line { plural: Lines }
+  term DocShare { plural: DocShares }
+  term Heard { plural: Heards }
+  term Extensions { plural: Extensionses }
+  term Following { plural: Followings }
+}

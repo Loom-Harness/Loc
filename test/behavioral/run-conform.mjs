@@ -69,6 +69,8 @@ async function conformCase(c) {
   // Of several files, the model is not rewritten.
   const secured = ROW_SECURITY && !/^\s*import\s+"/m.test(text) ? await secureRows(named) : undefined;
   if (ROW_SECURITY && secured === undefined) return [{ skipped: "no rows of a tenant" }];
+  // Its `/ready` asks for the policies, which hold no login on PGlite.
+  if (!ROW_SECURITY && /\browSecurity: on\b/.test(text)) return [{ skipped: "runs with LOOM_CONFORM_ROW_SECURITY=on" }];
   const own = withAuthBlock(secured ?? named);
   let src = c.path;
   if (own !== text) {

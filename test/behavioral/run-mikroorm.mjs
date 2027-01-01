@@ -78,7 +78,7 @@ import { runOneConnectionChecks } from "./one-connection.mjs";
 import { runRowSeatChecks } from "./row-seats.mjs";
 import { runRowRolloutChecks } from "./row-rollout.mjs";
 import { runRowShareChecks } from "./row-shares.mjs";
-import { asAppLogin, secureRows } from "./row-security.mjs";
+import { asAppLogin, secureRows, securesRows } from "./row-security.mjs";
 import { parseShard, partition } from "./shard.mjs";
 
 // A delivery that waits for its next try would outlast the checks: at the default of 12
@@ -417,7 +417,7 @@ async function runCase(c) {
         cwd: deplDir,
         stdio: "pipe",
         detached: true, // own process group so we can SIGTERM tsx + its child
-        env: { ...process.env, ...(ROW_SECURITY ? await asAppLogin(databases) : databases), PORT: String(PORT), ...oidcEnv, ...fakes.env },
+        env: { ...process.env, ...(securesRows(deplDir) ? await asAppLogin(databases) : databases), PORT: String(PORT), ...oidcEnv, ...fakes.env },
       });
       let serverLog = "";
       server.stdout.on("data", (d) => { serverLog += d; });
