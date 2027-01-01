@@ -139,13 +139,13 @@ describe("on a database", () => {
     );
   const own = `"tenant_id" = nullif(current_setting('loom.tenant', true), '')::uuid`;
   const rows = { schema: "app", table: "rows" };
-  const migrated = async (login = "app_login"): Promise<void> => {
+  const migrated = async (login = "app_login"): Promise<string[]> => {
     await preparePlatformRole(query, login);
     for (const role of [login, `${login}_platform`]) {
       await query(`grant usage on schema app to ${role}`);
       await query(`grant select, insert, update, delete on all tables in schema app to ${role}`);
     }
-    await applyRowPolicies(query, root, ["app"], login);
+    return applyRowPolicies(query, root, ["app"], login);
   };
   const policies = async (): Promise<unknown[]> =>
     (await query(
@@ -215,6 +215,13 @@ describe("on a database", () => {
     expect(await policies()).not.toEqual(before);
     await query("insert into app.rows values (null, 'nobody')");
     await as("app_login", async () => expect(await notes()).toEqual(["nobody"]));
+  });
+
+  it("says which tables it closed, once", async () => {
+    expect(await migrated()).toEqual(["app.rows"]);
+    expect(await migrated()).toEqual([]);
+    security({ secured: [{ ...rows, using: `(${own})`, check: own }] });
+    expect(await migrated()).toEqual([]);
   });
 
   it("off takes the app's policies away, and leaves somebody else's in force", async () => {

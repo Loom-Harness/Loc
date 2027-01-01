@@ -1031,7 +1031,9 @@ migration's own transaction, so a migration that fails leaves the policies as th
 **Turning it on, and changing it, in a running system.** Stop the old version first. An app
 without the switch sets no tenant, so from the moment the policies stand it reads no rows of a
 tenant and its writes fail, while its `/ready` still answers 200. This holds from the migrate
-of the new version on, until the last old instance is gone. A rolling deploy is safe only when
+of the new version on, until the last old instance is gone. `ddd migrate add` warns of it when it records the
+switch (`loom.migration-row-security-on`), and the migrator logs `row_security_turned_on` with
+the tables. A rolling deploy is safe only when
 both versions have the switch on.
 
 **What the policies let through**, beside the rows of the caller's tenant:

@@ -132,14 +132,16 @@ export async function freeColumns(query: Query, statement: string): Promise<void
 }
 
 /** Brings the policies in line with the model, on the tables of `schemas`.  As the owner.
- *  A table that is in line is left alone: each of these statements locks its table. */
+ *  A table that is in line is left alone: each of these statements locks its table.
+ *  Answers the tables that were open until now. */
 export async function applyRowPolicies(
   query: Query,
   root: string,
   schemas: readonly string[],
   login: string,
-): Promise<void> {
+): Promise<string[]> {
   const { secured, open } = readRowSecurity(root);
+  const closed: string[] = [];
   const now = await found(query);
   const clear = async (t: { schema: string; table: string }): Promise<void> => {
     for (const { name } of now.get(named(t))?.policies ?? [])
@@ -155,6 +157,7 @@ export async function applyRowPolicies(
       await query(`COMMENT ON POLICY ${id(name)} ON ${named(t)} IS ${text(clauses)}`);
     }
     await query(`ALTER TABLE ${named(t)} ENABLE ROW LEVEL SECURITY`);
+    if (!table?.enabled) closed.push(`${t.schema}.${t.table}`);
   }
   for (const t of open.filter((t) => schemas.includes(t.schema))) {
     const table = now.get(named(t));
@@ -164,6 +167,7 @@ export async function applyRowPolicies(
     if (table.policies.every((p) => p.name.startsWith(OURS)))
       await query(`ALTER TABLE ${named(t)} DISABLE ROW LEVEL SECURITY`);
   }
+  return closed;
 }
 
 /** Refuses a login the policies do not hold.  `url` and `migratorUrl` are the variables

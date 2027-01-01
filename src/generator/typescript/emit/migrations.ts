@@ -14,6 +14,7 @@ import { TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { kitFile } from "../../_kit/kit.js";
+import { renderHonoBaseLogCall } from "../../_obs/render-hono.js";
 import {
   CHAIN_MANIFEST,
   chainFolder,
@@ -416,6 +417,12 @@ export const rowPolicyQuery = (db: ${d.db}): ${refType(tsNamed(NODE_MODULES.rowP
 
 `;
 
+/** The log line of a migrate that turned row-level security on. */
+const turnedOn = renderHonoBaseLogCall("rowSecurityTurnedOn", "tables: closed").replace(
+  "baseLogger",
+  T.baseLogger,
+);
+
 /** What the runner uses of it. */
 const policy = (name: string): string => ref(tsNamed(NODE_MODULES.rowPolicies, name));
 
@@ -516,7 +523,13 @@ ${
     }${
       security
         ? `
-    await ${policy("applyRowPolicies")}(${secured ? "query" : "rowPolicyQuery(owner)"}, root, schemas, role);`
+    ${secured ? "const closed = " : ""}await ${policy("applyRowPolicies")}(${secured ? "query" : "rowPolicyQuery(owner)"}, root, schemas, role);${
+      secured
+        ? `
+    // A version of the app without \`rowSecurity: on\` reads no tenant's rows of these from here on.
+    if (closed.length > 0) ${turnedOn}`
+        : ""
+    }`
         : ""
     }
   });
