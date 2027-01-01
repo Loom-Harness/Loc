@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { kitFile } from "../../src/generator/_kit/kit.js";
 import { Metrics } from "../../src/generator/_obs/metrics.js";
 import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
 import { REDIRECT_NOT_ALLOWED_CODE } from "../../src/ir/util/routed-handler.js";
@@ -50,6 +51,8 @@ describe("runtime kit census", () => {
       // The policies ship with a model that has `rowSecurity:`; their verbatim-copy check
       // is in test/system/row-policies.test.ts.
       if (f === "platform/row-policies.ts") continue;
+      // No emitter asks for the seat of a transaction yet (#8827).
+      if (f === "platform/row-seat.ts") continue;
       // The batch helpers ship with a drizzle project; checked below.
       if (f === "platform/batch.ts") continue;
       // The guarded fetch ships with a project that binds an adapter; checked below.
@@ -188,6 +191,7 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/known-input.ts"), "utf8"),
     );
     expect(files.has("d/platform/reply.ts")).toBe(false);
+    // `work` has a part that only an app with `rowSecurity: on` gets.
     for (const f of ["row", "gate", "work"])
       expectOfKit(
         files.get(`d/platform/${f}.ts`),

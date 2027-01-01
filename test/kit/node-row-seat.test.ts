@@ -7,14 +7,8 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  type Db,
-  principalScope,
-  sqlOf,
-  systemScope,
-  tenantScope,
-} from "../../kit/node/platform/store.js";
-import { type Delivery, onPlatform, type Work, withWork } from "../../kit/node/platform/work.js";
+import { type Db, principalScope, sqlOf, systemScope, tenantScope } from "~/platform/store";
+import { type Delivery, onPlatform, type Work, withWork } from "~/platform/work";
 import { dependencySet, ensureModules, fastCacheDir } from "../../src/cli/fast/modules.js";
 
 vi.mock("~/platform/obs/service", () => ({ SERVICE_NAME: "test", ROWS_SECURED: true }));
