@@ -1,4 +1,4 @@
-// `rowSecurity: on` for a server in another stack: the SQL of a skeleton bundle
+// D-ROW-SECURITY.  `rowSecurity: on` for a server in another stack: the SQL of a skeleton bundle
 // (`schema/row-security.sql`) makes the policies node's migrator makes, and the line its
 // README gives is enough to work under them.  And `docs/tables.md`, which lists the tables.
 
