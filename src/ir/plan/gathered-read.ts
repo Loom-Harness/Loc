@@ -22,10 +22,10 @@
 import type {
   AggregateIR,
   BoundedContextIR,
-  DataSourceIR,
   DeployableIR,
   ExprIR,
   ProjectionIR,
+  ResourceIR,
   SystemIR,
 } from "../types/loom-ir.js";
 import { DATABASE_RESOURCE_KINDS } from "../util/databases.js";
@@ -46,12 +46,12 @@ export interface StorageGroup {
 /** The `state` resource that keeps context `ctx`'s state in deployable `dep`:
  *  one of the deployable's own bindings. */
 export function stateBinding(
-  dep: Pick<DeployableIR, "dataSourceNames">,
-  sys: Pick<SystemIR, "dataSources">,
+  dep: Pick<DeployableIR, "resourceNames">,
+  sys: Pick<SystemIR, "resources">,
   ctx: string,
-): DataSourceIR | undefined {
-  return sys.dataSources.find(
-    (d) => d.contextName === ctx && d.kind === "state" && dep.dataSourceNames.includes(d.name),
+): ResourceIR | undefined {
+  return sys.resources.find(
+    (d) => d.contextName === ctx && d.kind === "state" && dep.resourceNames.includes(d.name),
   );
 }
 
@@ -59,8 +59,8 @@ export function stateBinding(
  *  binding names, in hosting order.  A context with no state binding in the
  *  deployable is in no group. */
 export function sameStorage(
-  dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">,
-  sys: Pick<SystemIR, "dataSources">,
+  dep: Pick<DeployableIR, "contextNames" | "resourceNames">,
+  sys: Pick<SystemIR, "resources">,
 ): StorageGroup[] {
   const groups = new Map<string, string[]>();
   for (const ctx of dep.contextNames) {
@@ -76,8 +76,8 @@ export function sameStorage(
 /** Whether contexts `a` and `b` keep their state on the same storage in `dep`;
  *  undefined when either has no state binding there. */
 export function sharesStorage(
-  dep: Pick<DeployableIR, "dataSourceNames">,
-  sys: Pick<SystemIR, "dataSources">,
+  dep: Pick<DeployableIR, "resourceNames">,
+  sys: Pick<SystemIR, "resources">,
   a: string,
   b: string,
 ): boolean | undefined {
@@ -91,14 +91,14 @@ export function sharesStorage(
  *  `state` binding's, else, for one that keeps only an event log, the deployable's
  *  first.  Undefined when the deployable binds neither for it. */
 function homeStorage(
-  dep: Pick<DeployableIR, "dataSourceNames">,
-  sys: Pick<SystemIR, "dataSources">,
+  dep: Pick<DeployableIR, "resourceNames">,
+  sys: Pick<SystemIR, "resources">,
   ctx: string,
 ): string | undefined {
   const state = stateBinding(dep, sys, ctx);
   if (state) return state.storageName;
-  const bound = dep.dataSourceNames.flatMap((name) => {
-    const d = sys.dataSources.find((x) => x.name === name);
+  const bound = dep.resourceNames.flatMap((name) => {
+    const d = sys.resources.find((x) => x.name === name);
     return d && DATABASE_RESOURCE_KINDS.has(d.kind) ? [d] : [];
   });
   return bound.some((d) => d.contextName === ctx) ? bound[0]!.storageName : undefined;
@@ -107,8 +107,8 @@ function homeStorage(
 /** Whether hosted contexts `a` and `b` live in the same database of `dep`, an event
  *  log's context included; undefined when `dep` keeps nothing of either. */
 export function sharesDatabase(
-  dep: Pick<DeployableIR, "dataSourceNames">,
-  sys: Pick<SystemIR, "dataSources">,
+  dep: Pick<DeployableIR, "resourceNames">,
+  sys: Pick<SystemIR, "resources">,
   a: string,
   b: string,
 ): boolean | undefined {
@@ -155,8 +155,8 @@ export interface GatherScope<C extends Ctx = BoundedContextIR> {
   /** Subdomain of each context, by context name. */
   subdomainOf?: (ctx: string) => string | undefined;
   deployment?: {
-    sys: Pick<SystemIR, "dataSources">;
-    dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">;
+    sys: Pick<SystemIR, "resources">;
+    dep: Pick<DeployableIR, "contextNames" | "resourceNames">;
   };
 }
 

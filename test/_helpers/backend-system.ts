@@ -87,7 +87,7 @@ export function withBackendSystem(
     `  resource ${lowerFirst(c)}State { for: ${c}, kind: state, use: db${opts.layout ? `, ${opts.layout}` : ""} }`,
     ...(eventLog ? [`  resource ${lowerFirst(c)}Log { for: ${c}, kind: eventLog, use: db }`] : []),
   ]);
-  const dataSources = names.flatMap((c) => [
+  const resourceNames = names.flatMap((c) => [
     `${lowerFirst(c)}State`,
     ...(eventLog ? [`${lowerFirst(c)}Log`] : []),
   ]);
@@ -103,7 +103,7 @@ export function withBackendSystem(
     `  deployable ${deployable} {`,
     `    platform: ${platform}`,
     `    contexts: [${names.join(", ")}]`,
-    `    resources: [${dataSources.join(", ")}]`,
+    `    resources: [${resourceNames.join(", ")}]`,
     `    serves: [${names.map((c) => `${c}Api`).join(", ")}]`,
     "  }",
     "}",

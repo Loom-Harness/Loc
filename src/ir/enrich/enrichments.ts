@@ -24,7 +24,6 @@ import type {
   CodeRefKind,
   CommandHandlerIR,
   CriterionIR,
-  DataSourceKind,
   DeclaredSystemIR,
   DeployableIR,
   DerivedIR,
@@ -57,6 +56,7 @@ import type {
   QueryHandlerIR,
   RawLoomModel,
   RepositoryIR,
+  ResourceKind,
   RetrievalIR,
   SortTermIR,
   StmtIR,
@@ -471,7 +471,7 @@ function enrichSystem(
 function deriveResourceInterfaces(sys: SystemIR): Record<string, LoomInterface> {
   const storeType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
   const out: Record<string, LoomInterface> = {};
-  for (const r of sys.dataSources) {
+  for (const r of sys.resources) {
     const sourceType = storeType.get(r.storageName);
     if (!sourceType) continue;
     const iface = defaultInterfaceFor(sourceType, r.kind);
@@ -522,7 +522,7 @@ function deriveNeeds(subdomains: EnrichedSubdomainIR[]): NeedIR[] {
       // `expr-let` — must still derive its need) so `validateNeedCapabilities`
       // never misses one (audit finding: this walked only two statement shapes,
       // and only workflow bodies — not command/query handlers or domain services).
-      const byKind = new Map<DataSourceKind, Set<string>>();
+      const byKind = new Map<ResourceKind, Set<string>>();
       const noteResourceOp = (e: ExprIR): void => {
         if (e.kind === "call" && e.callKind === "resource-op" && e.resourceOp) {
           const { resourceKind, capability } = e.resourceOp;

@@ -455,7 +455,7 @@ export function renderHttpIndex(
      *  absent → byte-identical to the pre-A2 output. */
     explicitRouters?: readonly ExplicitRouterMount[];
     /** File upload/download wiring.  Present iff the deployable hosts
-     *  a `File`-bearing aggregate AND binds an `objectStore` dataSource;
+     *  a `File`-bearing aggregate AND binds an `objectStore` resource;
      *  `resource` is that binding's name, `sourceType` its storage type (the
      *  `resources/<sourceType>.ts` module exposing `<resource>$putBytes` /
      *  `<resource>$getBytes`).  Absent → no `/files` routes emitted

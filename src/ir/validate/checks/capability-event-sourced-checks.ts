@@ -1,7 +1,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isTenancyStampAssignment } from "../../enrich/stream-tenancy.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../types/loom-ir.js";
-import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { aggregateIsEventSourced } from "../../util/resolve-resource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------

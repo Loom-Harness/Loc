@@ -1352,7 +1352,7 @@ system Shop {
     expect(dup[0]!.message).toContain("public.orders");
   });
 
-  it("accepts the same shape once each context has its own dataSource schema", async () => {
+  it("accepts the same shape once each context has its own resource schema", async () => {
     const loom = await buildLoomModel(
       withPlurals(`
 system Shop {

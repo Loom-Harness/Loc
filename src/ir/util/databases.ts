@@ -36,7 +36,7 @@ import type { DeployableIR } from "../types/deployment.js";
 import type { SystemIR } from "../types/system.js";
 
 type Topology = Pick<SystemIR, "deployables">;
-type Bindings = Pick<SystemIR, "dataSources" | "storages">;
+type Bindings = Pick<SystemIR, "resources" | "storages">;
 
 /** The resource kinds whose rows live in a deployable's database. */
 export const DATABASE_RESOURCE_KINDS: ReadonlySet<string> = new Set(["state", "eventLog"]);
@@ -64,8 +64,8 @@ export function databaseOf(_sys: Topology, d: DeployableIR): DatabaseBinding | u
 function databaseStorages(sys: Partial<Bindings>, d: DeployableIR): string[] {
   const typeOf = new Map((sys.storages ?? []).map((s) => [s.name, s.type]));
   const out: string[] = [];
-  for (const dsName of d.dataSourceNames ?? []) {
-    const ds = (sys.dataSources ?? []).find((x) => x.name === dsName);
+  for (const dsName of d.resourceNames ?? []) {
+    const ds = (sys.resources ?? []).find((x) => x.name === dsName);
     if (!ds || !DATABASE_RESOURCE_KINDS.has(ds.kind)) continue;
     if (typeOf.get(ds.storageName) !== "postgres") continue;
     if (!out.includes(ds.storageName)) out.push(ds.storageName);
@@ -95,9 +95,8 @@ export function contextDatabase(
   ctx: string,
 ): DatabaseBinding | undefined {
   const all = databasesOf(sys, d);
-  const state = (sys.dataSources ?? []).find(
-    (x) =>
-      x.contextName === ctx && x.kind === "state" && (d.dataSourceNames ?? []).includes(x.name),
+  const state = (sys.resources ?? []).find(
+    (x) => x.contextName === ctx && x.kind === "state" && (d.resourceNames ?? []).includes(x.name),
   );
   return all.find((db) => state !== undefined && db.storage === state.storageName) ?? all[0];
 }

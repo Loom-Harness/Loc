@@ -553,10 +553,10 @@ export function renderConfiguration(
   agg: EnrichedAggregateIR,
   ns: string,
   ctx: BoundedContextIR,
-  /** Per-aggregate dataSource config — `schema` flows into a two-arg
+  /** Per-aggregate resource config — `schema` flows into a two-arg
    *  `builder.ToTable("orders", "tenant_a")`; `tablePrefix` prepends the
    *  snake-case plural ("tenant_a_orders").  Absent today on systems
-   *  that don't declare any dataSource bindings — output stays
+   *  that don't declare any resource bindings — output stays
    *  byte-identical when both fields are undefined. */
   options: {
     schema?: string;
@@ -615,7 +615,7 @@ export function renderConfiguration(
   const tableKeyLines = isTphConcreteCfg
     ? []
     : [
-        // dataSource-driven table mapping.  `tablePrefix` lands first (it
+        // resource-driven table mapping.  `tablePrefix` lands first (it
         // shifts the local table name); `schema` is the second arg when set.
         // Both default to undefined → byte-identical single-arg `ToTable`.
         `        builder.ToTable(${renderTableArgs(aggregateTableName(agg, ctx.aggregates), options)});`,
@@ -1169,7 +1169,7 @@ function fieldConfigLines(
    *  set only for the `versioned` capability's synthetic `version` field. */
   concurrencyToken = false,
   /** The owning aggregate's Postgres schema (the owning context's schema, from
-   *  the resolved dataSource).  Threaded so the owned VO-array child table's
+   *  the resolved resource).  Threaded so the owned VO-array child table's
    *  `ToTable` is schema-qualified to match the migration DDL — an unqualified
    *  `ToTable("invoice_line_items")` while the migration created
    *  `"invoicing"."invoice_line_items"` yields `relation … does not exist`. */
@@ -1560,7 +1560,7 @@ function containmentConfigLines(
     `${indent}// private backing field instead.`,
     `${indent}${builderVar}.Ignore(x => x.${upperFirst(c.name)});`,
     `${indent}${builderVar}.OwnsMany<${c.partName}>("_${c.name}", ${childVar} => {`,
-    // Containment part tables inherit the aggregate's dataSource
+    // Containment part tables inherit the aggregate's resource
     // schema + prefix — both halves of the parent / part live in
     // the same physical store.
     `${inner}${childVar}.ToTable(${renderTableArgs(partTable, options)});`,
@@ -1584,7 +1584,7 @@ function containmentConfigLines(
 /** Compose the argument list for an EF Core `.ToTable(...)` call.
  *  Pure — does not touch the IR; takes the local table name (caller
  *  already plural-cased it) and the optional `schema` / `tablePrefix`
- *  from a resolved dataSource binding.  Output forms:
+ *  from a resolved resource binding.  Output forms:
  *
  *    no options       → `"orders"`
  *    schema only      → `"orders", "tenant_a"`

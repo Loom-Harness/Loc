@@ -231,7 +231,7 @@ export function synthDDL(
 
   // Postgres schemas first — the generated repositories query
   // schema-qualified tables (`from "sales"."products"`) whenever the
-  // source's context resolves a dataSource, so the matching
+  // source's context resolves a resource, so the matching
   // `CREATE SCHEMA` must run before any qualified CREATE TABLE.
   // Without this the tables land in `public`, boot succeeds, and
   // every query 500s on a missing `sales.*` relation.  Collected from

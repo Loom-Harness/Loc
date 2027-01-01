@@ -21,7 +21,7 @@ import { aggregateTableName } from "../../ir/enrich/storage-names.js";
 import { accessRecord } from "../../ir/plan/access-record.js";
 import type { SystemIR } from "../../ir/types/loom-ir.js";
 import { columnNamed } from "../../ir/util/column-name.js";
-import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
+import { resolveContextSchema } from "../../ir/util/resolve-resource.js";
 import { ACCESS_RECORD_FIELDS as F } from "../../util/principal.js";
 
 export type AccessRecordParam = "org" | "actor" | "reason";

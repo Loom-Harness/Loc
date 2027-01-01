@@ -145,7 +145,7 @@ function evictingMethods(sys: SystemIR, read: CachedByIdRead): string[] {
 /** `cache/by-id-cache.ts`, or null when the deployable caches nothing. */
 export function renderByIdCacheModule(
   sys: SystemIR,
-  deployable: Pick<DeployableIR, "dataSourceNames">,
+  deployable: Pick<DeployableIR, "resourceNames">,
   reads: readonly CachedByIdRead[],
 ): string | null {
   if (reads.length === 0) return null;

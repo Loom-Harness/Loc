@@ -43,7 +43,7 @@ import { listMembership } from "../../ir/util/list-membership.js";
 import { isParamTerm } from "../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
-import { isEmbeddedShaped } from "../../ir/util/resolve-datasource.js";
+import { isEmbeddedShaped } from "../../ir/util/resolve-resource.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { runtimeTableStore, servedPerContext } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";

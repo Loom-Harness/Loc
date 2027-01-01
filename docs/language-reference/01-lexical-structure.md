@@ -221,7 +221,7 @@ The words that are **not** field names today: `and`, `apply`, `as`, `AuditEntry`
 context Orders {
   aggregate Order is optimisticallyConcurrent {
     state: string      // `state` is the page-DSL state-block keyword — soft as a field
-    kind: string       // `kind` is a DataSource clause key — soft as a field
+    kind: string       // `kind` is a `resource` clause key — soft as a field
     payload: string    // `payload` begins a PayloadDecl at context level — soft as a field
     parent: Order id?  // `parent` is the requirement-hierarchy keyword — soft as a field
     money: int         // even `money` (a primitive type / MoneyLit) is soft as a name

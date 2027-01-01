@@ -52,7 +52,7 @@ async function realtimeWarnings(source: string): Promise<string[]> {
 // deployable whose ui names it), `feliz`, or `flutter`.
 function sys(frontend: string, backendPlatform: string): string {
   const selfHosted = frontend === "feliz" || frontend === "flutter";
-  const backendDataSources = backendPlatform === "elixir" ? "" : " resources: [st]";
+  const backendResources = backendPlatform === "elixir" ? "" : " resources: [st]";
   return bindUiApis(`
 system RtGate {
   subdomain Shipping {
@@ -70,7 +70,7 @@ system RtGate {
     on Fulfillment.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
-  deployable backend { platform: ${platformSource(backendPlatform)} contexts: [Fulfillment] serves: FulfillmentApi${backendDataSources} port: 3000 }
+  deployable backend { platform: ${platformSource(backendPlatform)} contexts: [Fulfillment] serves: FulfillmentApi${backendResources} port: 3000 }
   deployable webApp { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: backend ui: WebApp port: 3001 }
 }
 `);

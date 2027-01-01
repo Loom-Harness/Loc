@@ -302,7 +302,7 @@ export const messages = {
   }) =>
     `Deployable '${p.name}' hosts aggregate '${p.ctxName}.${p.aggName}' ` +
     `which has a \`File\` field ('${p.fileField}'), but binds no object-store ` +
-    `dataSource.  A \`File\` stores its bytes in an object store — declare a ` +
+    `resource.  A \`File\` stores its bytes in an object store — declare a ` +
     `\`storage <s> { type: localDisk }\` (or \`s3\`), a ` +
     // `resource` is the declaration; `resources:` is the deployable's clause.
     `\`resource <ds> { for: ${p.ctxName}, kind: objectStore, use: <s> }\`, and ` +

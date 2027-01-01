@@ -1,7 +1,7 @@
 // End-to-end coverage for `resource X { isolationLevel: <level> }`
 // flowing into the .NET BeginTransactionAsync call and the Phoenix
 // Ash.transaction `isolation_level:` opt.  The resolver helper is
-// unit-tested in `test/ir/resolve-datasource.test.ts`; this gate
+// unit-tested in `test/ir/resolve-resource.test.ts`; this gate
 // proves the value actually shows up in the generated source.
 
 import { describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ async function emit(src: string) {
 }
 
 describe("resource isolationLevel — end-to-end emit", () => {
-  it(".NET workflow handler picks up the dataSource's isolationLevel when the workflow doesn't set its own", async () => {
+  it(".NET workflow handler picks up the resource's isolationLevel when the workflow doesn't set its own", async () => {
     const files = await emit(`
       system Sys {
         subdomain M {
@@ -168,7 +168,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const body = files.get(wf!)!;
     // The vanilla foundation runs the body inside plain Ecto's
     // `Repo.transaction/1`.  Ecto has no `isolation_level:` opt, so the
-    // resolved level (here the dataSource's `repeatableRead`) is set with a
+    // resolved level (here the resource's `repeatableRead`) is set with a
     // `SET TRANSACTION ISOLATION LEVEL …` query as the first statement inside
     // the transaction fn.
     expect(body).toMatch(/Repo\.transaction\(fn ->/);
@@ -223,7 +223,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
 
   // node: the drizzle and MikroORM adapters spell the level differently, but
   // both must resolve it the same way the other backends do — the workflow's
-  // own `transactional: <level>`, else its context's state dataSource default.
+  // own `transactional: <level>`, else its context's state resource default.
   // String tier: the isolation option is wiring no booted leg observes.
   const nodeModel = (platform: string, workflowHeader: string, dsIsolation = "serializable") =>
     bindUiApis(`
@@ -255,34 +255,34 @@ describe("resource isolationLevel — end-to-end emit", () => {
     return workflowText(await emit(src));
   };
 
-  it("node (drizzle) transactional workflow picks up the dataSource's isolationLevel", async () => {
+  it("node (drizzle) transactional workflow picks up the resource's isolationLevel", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional: default"));
     expect(body).toMatch(/work\.join\(async \(work\) => \{[\s\S]*\}, "serializable"\)/);
   });
 
-  it("node (mikroorm) transactional workflow picks up the dataSource's isolationLevel", async () => {
+  it("node (mikroorm) transactional workflow picks up the resource's isolationLevel", async () => {
     const body = await nodeWorkflows(
       nodeModel("node { persistence: mikroorm }", "bumpCredit transactional: default"),
     );
     expect(body).toMatch(/\}, "serializable"\)/);
   });
 
-  it("node workflow's explicit isolation overrides the dataSource default", async () => {
+  it("node workflow's explicit isolation overrides the resource default", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional: repeatableRead"));
     expect(body).toMatch(/\}, "repeatable read"\)/);
     expect(body).not.toMatch(/"serializable"/);
   });
 
-  it("node non-transactional workflow ignores the dataSource isolationLevel", async () => {
+  it("node non-transactional workflow ignores the resource isolationLevel", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit"));
     expect(body).toMatch(/work\.join\(/);
     expect(body).not.toMatch(/"serializable"/);
   });
 
-  // One rule on every backend: the dataSource default applies only to a
+  // One rule on every backend: the resource default applies only to a
   // declared `transactional` workflow.  java and python run every request in a
   // transaction anyway, and elixir opens one for a write-scope re-check — none
-  // of those pins the dataSource level.  Each pair below checks the transactional
+  // of those pins the resource level.  Each pair below checks the transactional
   // workflow DOES pin it, so the absence on the plain one is not vacuous.
   // String tier: the isolation option is wiring no booted leg observes.
   const allFiles = async (platform: string, header: string) => [
@@ -294,7 +294,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     ["elixir", /SET TRANSACTION ISOLATION LEVEL SERIALIZABLE/],
   ];
   for (const [platform, pinned] of cases) {
-    it(`${platform}: only a transactional workflow pins the dataSource isolationLevel`, async () => {
+    it(`${platform}: only a transactional workflow pins the resource isolationLevel`, async () => {
       const tx = await allFiles(platform, "bumpCredit transactional: default");
       expect(tx.some(([, body]) => pinned.test(body))).toBe(true);
       const plain = await allFiles(platform, "bumpCredit");

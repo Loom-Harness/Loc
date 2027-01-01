@@ -539,7 +539,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   {
     code: "loom.saving-shape-unsupported",
     kind: "seam",
-    site: "src/ir/validate/checks/datasource-checks.ts#validateSavingShapeSupport",
+    site: "src/ir/validate/checks/resource-coverage-checks.ts#validateSavingShapeSupport",
     what:
       "re-classified from a live latent seam to a dormant one: every platform key already in " +
       "PLATFORM_SAVING_SHAPES (dotnet/node/elixir/python/java) lists all three SavingShape values, so `supported.includes(shape)` cannot " +
@@ -671,7 +671,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   {
     code: "loom.vanilla-document-unsupported",
     kind: "scope",
-    site: "src/ir/validate/checks/datasource-checks.ts#validateVanillaDocumentScope",
+    site: "src/ir/validate/checks/resource-coverage-checks.ts#validateVanillaDocumentScope",
     what:
       "elixir `shape: document`, the residue after CRUD + scalar finds/ops landed: a PROVENANCED " +
       "op, or a body/find predicate reading a dereferenced cross-aggregate entity, a " +

@@ -235,7 +235,7 @@ export function renderEventRecordConfiguration(
   const cls = `${upperFirst(ctxName)}EventRecordConfiguration`;
   const record = eventRecordClass(ctxName);
   const tableName = eventLogTable(ctxName);
-  // `schema` set (the context's dataSource schema) → two-arg ToTable; undefined
+  // `schema` set (the context's resource schema) → two-arg ToTable; undefined
   // → single-arg, byte-identical with the unqualified default.
   const toTableArgs = schema ? `"${tableName}", "${schema}"` : `"${tableName}"`;
   return (

@@ -70,14 +70,14 @@ async function loadModel(srcPath) {
 export function plannedFakes(loom, storageFakes = STORAGE_FAKES, systemFakes = SYSTEM_FAKES) {
   const out = [];
   for (const sys of loom.systems ?? []) {
-    const hosted = new Set(sys.deployables.flatMap((d) => d.dataSourceNames ?? []));
+    const hosted = new Set(sys.deployables.flatMap((d) => d.resourceNames ?? []));
     // A broker reached only through a channel binding (`channelSource`) is a
     // storage the deployable never lists as a data source; it needs its
     // sidecar all the same, with the binding's env.
     const bound = new Set(sys.deployables.flatMap((d) => d.channelSourceNames ?? []));
     for (const storage of sys.storages) {
       if (!storageFakes[storage.type]) continue;
-      const resources = sys.dataSources.filter((ds) => ds.storageName === storage.name && hosted.has(ds.name));
+      const resources = sys.resources.filter((ds) => ds.storageName === storage.name && hosted.has(ds.name));
       const channelSources = (sys.channelSources ?? []).filter(
         (cs) => cs.storageName === storage.name && bound.has(cs.name),
       );

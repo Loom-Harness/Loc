@@ -1950,7 +1950,7 @@ every schema change, `generate system` refuses until `ddd migrate add` records i
 <!-- gate: `test/system/file-index.test.ts` -->
 
 **Schema qualification.** Each table is stamped with its owning context's Postgres
-schema (`snake(context.name)` by default, or the dataSource `schema:` override).
+schema (`snake(context.name)` by default, or the resource `schema:` override).
 The SQL renderer emits `CREATE SCHEMA IF NOT EXISTS` and qualifies table/FK/index
 references. `undefined` means the unqualified `public` schema.
 

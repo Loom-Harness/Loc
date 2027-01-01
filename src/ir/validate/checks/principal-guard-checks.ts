@@ -23,7 +23,7 @@ import { loweredFind, loweredProjectionQuery } from "../../types/lowered.js";
 import type { OriginRef } from "../../types/origin.js";
 import { type BodyExclusions, eachContextBody } from "../../util/bodies.js";
 import { fieldMask } from "../../util/mask-of.js";
-import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
+import { isDocumentShaped, resolveResourceConfig } from "../../util/resolve-resource.js";
 import { stampValueReadsAggregate } from "../../util/stamp-self-read.js";
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -394,7 +394,7 @@ export function documentStampSelfRead(
   ctx: BoundedContextIR,
   sys: SystemIR,
 ): { field: string } | undefined {
-  if (!isDocumentShaped(agg, resolveDataSourceConfig(agg, ctx, sys))) return undefined;
+  if (!isDocumentShaped(agg, resolveResourceConfig(agg, ctx, sys))) return undefined;
   return (agg.contextStamps ?? [])
     .flatMap((r) => r.assignments)
     .find((a) => stampValueReadsAggregate(a.value));

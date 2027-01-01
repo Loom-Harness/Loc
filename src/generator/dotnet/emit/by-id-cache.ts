@@ -145,7 +145,7 @@ export function renderCacheRepositoryRegistration(
 /** `Infrastructure/Caching/ByIdCache.cs`, or null when the deployable caches nothing. */
 export function renderByIdCacheModule(
   sys: SystemIR,
-  deployable: Pick<DeployableIR, "dataSourceNames">,
+  deployable: Pick<DeployableIR, "resourceNames">,
   reads: readonly CachedByIdRead[],
   ns: string,
 ): string | null {

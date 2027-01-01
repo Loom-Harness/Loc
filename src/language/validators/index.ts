@@ -36,9 +36,9 @@ export { checkCreateArgs } from "./create-args.js";
 export { checkCriteria } from "./criterion.js";
 export {
   checkDeployable,
-  checkDeployableDataSources,
   checkDeployableDesignPack,
   checkDeployablePlatform,
+  checkDeployableResources,
   checkDeployableServes,
   checkDeployableUiCompose,
 } from "./deployable.js";
@@ -96,7 +96,7 @@ export { checkRequiresPlacement } from "./requires-placement.js";
 export { checkReservedMemberNames } from "./reserved-member-names.js";
 export { checkReservedAggregateVerbs, checkReservedBuiltinNames } from "./reserved-names.js";
 export { checkReservedTypeNames } from "./reserved-type-names.js";
-export { checkDataSource, checkStorageType } from "./resource.js";
+export { checkResource, checkStorageType } from "./resource.js";
 export { checkRoles } from "./roles.js";
 export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";

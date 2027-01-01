@@ -16,7 +16,7 @@
 //
 // The repo's standing rule is that a capability no backend emits gets a NAMED
 // error rather than silence (`docs/decisions.md`, and the capability-table
-// rows in `target-capability-checks.ts`, which do exactly this for `DataSourceIR`).  What was
+// rows in `target-capability-checks.ts`, which do exactly this for `ResourceIR`).  What was
 // missing is the general home: every new inert surface invented its own code,
 // or — far more often — none at all.
 //

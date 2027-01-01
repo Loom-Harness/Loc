@@ -139,7 +139,7 @@ import { createBodyWrites } from "../../util/op-gates.js";
 import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
 import { handlesVisitors } from "../../util/principal-presence.js";
-import { aggregateIsEventSourced, effectiveSavingShape } from "../../util/resolve-datasource.js";
+import { aggregateIsEventSourced, effectiveSavingShape } from "../../util/resolve-resource.js";
 import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
 import { type SessionEffect, sessionEffectHosts } from "../../util/session-effects.js";
@@ -665,7 +665,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   "clause:rowSecurity@resource": {
     label: "`rowSecurity:`",
     backend: (ctx, sys) =>
-      sys.dataSources
+      sys.resources
         .filter((r) => r.contextName === ctx.name && r.rowSecurity !== undefined)
         .map((r) => ({ what: `resource '${r.name}'`, source: r.name })),
   },
@@ -981,7 +981,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a read gate on a resource (`policy { read <resource> requires … }`)",
     backend: (ctx, sys) => {
       const resources = new Set(
-        sys.dataSources.filter((d) => d.contextName === ctx.name).map((d) => d.name),
+        sys.resources.filter((d) => d.contextName === ctx.name).map((d) => d.name),
       );
       return (ctx.policyReadGates ?? [])
         .filter((g) => resources.has(g.aggregate))

@@ -135,7 +135,7 @@ export function renderByIdCache(
   appName: string,
   appModule: string,
   sys: SystemIR,
-  deployable: Pick<DeployableIR, "dataSourceNames">,
+  deployable: Pick<DeployableIR, "resourceNames">,
   reads: readonly CachedByIdRead[],
 ): { path: string; content: string; children: string[]; usesRedis: boolean } | null {
   if (reads.length === 0) return null;

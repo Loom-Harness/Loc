@@ -1,5 +1,5 @@
 // -------------------------------------------------------------------------
-// DataSource coverage, file-field object-storage, saving-shape support, and
+// Resource coverage, file-field object-storage, saving-shape support, and
 // the vanilla-document (Phoenix/Ecto document-shaped) op-body support gate.
 // -------------------------------------------------------------------------
 
@@ -17,8 +17,6 @@ import { sharedFileStorage } from "../../plan/upload-records.js";
 import type {
   AggregateIR,
   BoundedContextIR,
-  DataSourceIR,
-  DataSourceKind,
   DeclaredSystemIR,
   DeployableIR,
   EnrichedAggregateIR,
@@ -26,6 +24,8 @@ import type {
   ExprIR,
   FunctionIR,
   OperationIR,
+  ResourceIR,
+  ResourceKind,
   StmtIR,
   SystemIR,
 } from "../../types/loom-ir.js";
@@ -35,20 +35,20 @@ import { aggregateFileField } from "../../util/file-field.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import { opHasProvSite } from "../../util/prov-id.js";
 import {
-  dataSourceKindForAggregate,
   effectiveSavingShape,
   isDocumentShaped,
   layoutOrigin,
-  resolveDataSourceConfig,
-} from "../../util/resolve-datasource.js";
+  resolveResourceConfig,
+  resourceKindForAggregate,
+} from "../../util/resolve-resource.js";
 import { tenancyOfContext } from "../../util/tenancy-view.js";
 import { walkStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { resourceOpSitePolicy } from "./resource-op-positions.js";
 
 // ---------------------------------------------------------------------------
-// DataSource coverage — every backend deployable must declare a
-// matching `dataSource` for every (context, persistence-kind) pair it
+// Resource coverage — every backend deployable must declare a
+// matching `resource` for every (context, persistence-kind) pair it
 // hosts.  A stateBased aggregate needs `kind: state`; an eventSourced
 // aggregate needs `kind: eventLog`.  Without a binding, the emitter
 // has no schema / connection routing config to emit — so the omission
@@ -56,13 +56,13 @@ import { resourceOpSitePolicy } from "./resource-op-positions.js";
 //
 // Only fires for backend deployables (dotnet, node, phoenix).
 // Frontend-only platforms (react, static) own no database and can't
-// have a dataSource to point at.
+// have a resource to point at.
 // ---------------------------------------------------------------------------
 
 /** `rowSecurity: on` needs rows that name a tenant. */
 export function validateRowSecurity(sys: EnrichedDeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
-  for (const d of sys.dataSources) {
+  for (const d of sys.resources) {
     if (d.rowSecurity !== "on" || d.kind !== "state") continue;
     const ctx = contexts.find((c) => c.name === d.contextName);
     if (!ctx || holdsTenantRows(ctx, { tenancy: tenancyOfContext(sys, ctx.name) })) continue;
@@ -78,30 +78,30 @@ export function validateRowSecurity(sys: EnrichedDeclaredSystemIR, diags: LoomDi
   }
 }
 
-export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+export function validateResourceCoverage(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
-  const dsByName = new Map<string, DataSourceIR>();
-  for (const d of sys.dataSources) dsByName.set(d.name, d);
+  const dsByName = new Map<string, ResourceIR>();
+  for (const d of sys.resources) dsByName.set(d.name, d);
 
   for (const dep of sys.deployables) {
     if (!platformOwnsBackend(dep.platform)) continue;
-    // Resolve the listed dataSources to their (ctx, kind) coverage set.
+    // Resolve the listed resources to their (ctx, kind) coverage set.
     const covered = new Set<string>();
-    for (const dsName of dep.dataSourceNames ?? []) {
+    for (const dsName of dep.resourceNames ?? []) {
       const ds = dsByName.get(dsName);
       if (!ds) continue;
       covered.add(`${ds.contextName}:${ds.kind}`);
     }
-    // For every hosted aggregate, demand a matching dataSource entry.
+    // For every hosted aggregate, demand a matching resource entry.
     for (const ctxName of dep.contextNames) {
       const ctx = ctxByName.get(ctxName);
       if (!ctx) continue;
       for (const agg of ctx.aggregates) {
         // A built-in's rows live in the deployable's runtime tables, not in a
-        // dataSource of its context.
+        // resource of its context.
         if (agg.builtin && runtimeTableStore(agg.name)) continue;
-        const kind = dataSourceKindForAggregate(agg as EnrichedAggregateIR);
+        const kind = resourceKindForAggregate(agg as EnrichedAggregateIR);
         const key = `${ctxName}:${kind}`;
         if (covered.has(key)) continue;
         diags.push({
@@ -124,7 +124,7 @@ export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDia
 
     checkBodiesResourcesListed(dep, ctxByName, sys, diags);
 
-    // Inverse direction: a dataSource listed on a deployable but
+    // Inverse direction: a resource listed on a deployable but
     // covering nothing in the hosted contexts is dead config.  An
     // `eventLog` binding against a context that has only stateBased
     // aggregates routes no data; a `state` binding when every
@@ -135,12 +135,12 @@ export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDia
     // aggregate they're about to add — but we still want it on the
     // Problems panel.
     const hostedContexts = new Set(dep.contextNames);
-    for (const dsName of dep.dataSourceNames ?? []) {
+    for (const dsName of dep.resourceNames ?? []) {
       const ds = dsByName.get(dsName);
       if (!ds) continue;
       if (!hostedContexts.has(ds.contextName)) continue;
       // The 'for: <ctx> not in contexts:' error is already raised by
-      // the AST validator (checkDeployableDataSources); skip here so
+      // the AST validator (checkDeployableResources); skip here so
       // the user gets one diagnostic per mistake, not two.
       const ctx = ctxByName.get(ds.contextName);
       if (!ctx) continue;
@@ -180,8 +180,8 @@ export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDia
 // ---------------------------------------------------------------------------
 
 export function validateSingleStoragePerType(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
-  const dsByName = new Map<string, DataSourceIR>();
-  for (const d of sys.dataSources) dsByName.set(d.name, d);
+  const dsByName = new Map<string, ResourceIR>();
+  for (const d of sys.resources) dsByName.set(d.name, d);
   const typeOf = new Map(sys.storages.map((s) => [s.name, s.type]));
 
   for (const dep of sys.deployables) {
@@ -189,7 +189,7 @@ export function validateSingleStoragePerType(sys: DeclaredSystemIR, diags: LoomD
     const byType = new Map<string, Map<string, string[]>>();
     /** Context → Postgres storage → the resources binding it there. */
     const byContext = new Map<string, Map<string, string[]>>();
-    for (const dsName of dep.dataSourceNames ?? []) {
+    for (const dsName of dep.resourceNames ?? []) {
       const ds = dsByName.get(dsName);
       const type = ds ? typeOf.get(ds.storageName) : undefined;
       if (!ds || type === undefined || !DATABASE_RESOURCE_KINDS.has(ds.kind)) continue;
@@ -281,7 +281,7 @@ export function validateContextSingleHost(sys: DeclaredSystemIR, diags: LoomDiag
 // wire-only: it stores a `FileRef` reference in the row (JSONB), while the
 // bytes live in an object store.  A backend deployable that hosts a
 // File-bearing aggregate must therefore bind at least one `objectStore`
-// dataSource (an `s3` / `localDisk` storage), or the upload/download
+// resource (an `s3` / `localDisk` storage), or the upload/download
 // endpoints have nowhere to put the bytes.  Frontend-only platforms own no
 // storage and can't bind one, so they're skipped (a react frontend serves
 // the wire shape, not the object).
@@ -293,8 +293,8 @@ export function validateFileFieldObjectStorage(
 ): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
-  const dsByName = new Map<string, DataSourceIR>();
-  for (const d of sys.dataSources) dsByName.set(d.name, d);
+  const dsByName = new Map<string, ResourceIR>();
+  for (const d of sys.resources) dsByName.set(d.name, d);
 
   // One warning per storage, on the first deployable that keeps its uploads for
   // sharing it.
@@ -315,7 +315,7 @@ export function validateFileFieldObjectStorage(
         origin: dep.origin,
       });
     }
-    const hasObjectStore = (dep.dataSourceNames ?? []).some(
+    const hasObjectStore = (dep.resourceNames ?? []).some(
       (n) => dsByName.get(n)?.kind === "objectStore",
     );
     if (hasObjectStore) continue;
@@ -379,7 +379,7 @@ export function validateSavingShapeSupport(sys: SystemIR, diags: LoomDiagnostic[
       if (!ctx) continue;
       for (const agg of ctx.aggregates) {
         const enriched = agg as EnrichedAggregateIR;
-        const shape = effectiveSavingShape(enriched, resolveDataSourceConfig(enriched, ctx, sys));
+        const shape = effectiveSavingShape(enriched, resolveResourceConfig(enriched, ctx, sys));
         if (supported.includes(shape)) continue;
         diags.push({
           severity: "error",
@@ -734,7 +734,7 @@ export function documentResidue(
   const out: { agg: AggregateIR; bits: string }[] = [];
   for (const agg of ctx.aggregates) {
     const enriched = agg as EnrichedAggregateIR;
-    if (!isDocumentShaped(enriched, resolveDataSourceConfig(enriched, ctx, sys))) continue;
+    if (!isDocumentShaped(enriched, resolveResourceConfig(enriched, ctx, sys))) continue;
     // A pure `function` call is emittable only when every function on the
     // aggregate is itself doc-safe (they render in the same `docMap` mode —
     // reading the jsonb `data` map); if any is not, a body that calls one is
@@ -806,7 +806,7 @@ function checkBodiesResourcesListed(
   sys: DeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {
-  const reported = new Set(dep.dataSourceNames ?? []);
+  const reported = new Set(dep.resourceNames ?? []);
   for (const ctxName of dep.contextNames) {
     const ctx = ctxByName.get(ctxName);
     if (!ctx) continue;
@@ -833,7 +833,7 @@ function checkBodiesResourcesListed(
 
 /** Why a database or cache binding of `ctx` holds nothing.  The other kinds are
  *  used by calls, not by what the context stores. */
-function coverageGapReason(kind: DataSourceKind, ctx: BoundedContextIR): string | undefined {
+function coverageGapReason(kind: ResourceKind, ctx: BoundedContextIR): string | undefined {
   if (kind !== "state" && kind !== "eventLog" && kind !== "cache") return undefined;
   const aggs = ctx.aggregates;
   // A workflow's instances and a folded projection's rows are stored too.

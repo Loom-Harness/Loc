@@ -3,7 +3,7 @@
 // `FieldIR`, `WireField`, `AggregateIR`, `UniqueKeyIR`,
 // `OperationIR`, `FindIR`, `ProjectionQueryIR`, `WorkflowIR`, `EventIR`,
 // `EnumIR`, `ValueObjectIR`, `PayloadIR`,
-// `DataSourceIR`, `ProjectionIR`,
+// `ResourceIR`, `ProjectionIR`,
 // `ProjectionOnIR` and `DeclaredSystemIR` are the types everything outside
 // `src/ir/` holds.  They do not name the members declared here, so a generator
 // that reads one does not compile: what it needs is the answer of a function
@@ -17,7 +17,7 @@
 
 import type { AggregateIR, ObserverIR, SavePreconditionIR } from "./aggregate.js";
 import type { EnumIR, EventIR, FindIR, PayloadIR, ReadGated, ValueObjectIR } from "./context.js";
-import type { DataSourceIR } from "./deployment.js";
+import type { ResourceIR } from "./deployment.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, OperationIR, ParamIR, UniqueKeyIR, WireField } from "./members.js";
 import type { ProjectionIR, ProjectionOnIR, ProjectionQueryIR } from "./projection.js";
@@ -150,7 +150,7 @@ export interface LoweredEventIR extends EventIR, Published {
 export const loweredEvent = (e: EventIR): LoweredEventIR => e;
 
 /** A resource binding as lowering builds it. */
-export interface LoweredDataSourceIR extends DataSourceIR {
+export interface LoweredResourceIR extends ResourceIR {
   /** A cache resource's `keyPrefix:`.  Read through `src/ir/plan/cache.ts`. */
   keyPrefix?: string;
   /** Cache TTL in seconds (the source's duration literal, converted).
@@ -159,7 +159,7 @@ export interface LoweredDataSourceIR extends DataSourceIR {
   ttl?: number;
 }
 
-export const loweredDataSource = (d: DataSourceIR): LoweredDataSourceIR => d;
+export const loweredResource = (d: ResourceIR): LoweredResourceIR => d;
 
 /** A fold handler as lowering builds it. */
 export interface LoweredProjectionOnIR extends ProjectionOnIR {

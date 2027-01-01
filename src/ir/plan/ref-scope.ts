@@ -420,8 +420,8 @@ export function foreignReferences(
   ctx: ReferenceScope,
   contexts: readonly BoundedContextIR[],
   deployment: {
-    sys: Pick<SystemIR, "dataSources">;
-    dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">;
+    sys: Pick<SystemIR, "resources">;
+    dep: Pick<DeployableIR, "contextNames" | "resourceNames">;
   },
 ): ForeignReference[] {
   const out: ForeignReference[] = [];

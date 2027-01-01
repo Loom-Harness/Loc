@@ -28,8 +28,8 @@ import { foreignValueObjects } from "../util/reachable-types.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,
-  resolveDataSourceConfig,
-} from "../util/resolve-datasource.js";
+  resolveResourceConfig,
+} from "../util/resolve-resource.js";
 import { isValueCollectionType, valueCollectionsFor } from "../util/value-collections.js";
 import { workflowEmits } from "../util/walk.js";
 import { commandStarts } from "../util/workflow-command-route.js";
@@ -200,7 +200,7 @@ export function fileTables(
   ctx: EnrichedBoundedContextIR,
   sys: SystemIR,
 ): FileTable[] {
-  const ds = resolveDataSourceConfig(agg, ctx, sys);
+  const ds = resolveResourceConfig(agg, ctx, sys);
   if (agg.persistedAs === "eventLog") {
     const folded = new Set(foldedEventNames(agg));
     const files = ctx.events
@@ -332,13 +332,13 @@ function columnsOf(
 /** The deployable mounts the file routes: it hosts an aggregate with a `File`
  *  field, its own or a value object's, and binds an objectStore for its bytes. */
 export function servesFiles(
-  d: Pick<DeployableIR, "dataSourceNames">,
+  d: Pick<DeployableIR, "resourceNames">,
   contexts: readonly FileHolderContext[],
-  sys: Pick<SystemIR, "dataSources" | "storages">,
+  sys: Pick<SystemIR, "resources" | "storages">,
 ): boolean {
   if (!contexts.some((c) => c.aggregates.some((a) => holdsFiles(a, c)))) return false;
-  const wired = new Set(d.dataSourceNames);
-  const store = sys.dataSources.find((r) => wired.has(r.name) && r.kind === "objectStore");
+  const wired = new Set(d.resourceNames);
+  const store = sys.resources.find((r) => wired.has(r.name) && r.kind === "objectStore");
   return !!store && sys.storages.some((s) => s.name === store.storageName);
 }
 

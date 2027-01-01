@@ -81,10 +81,10 @@ function resourceEnv({ deployable, sys }: EnvContractArgs): EnvRequirement[] {
     need: "deploy",
   }));
   const transports = channelTransportStorageNames(sys);
-  for (const name of deployable.dataSourceNames) {
-    const r = sys.dataSources.find((x) => x.name === name);
+  for (const name of deployable.resourceNames) {
+    const r = sys.resources.find((x) => x.name === name);
     if (!r?.storageName) continue;
-    const isCache = cacheStoragesOf(sys, { dataSourceNames: [r.name] }).some(
+    const isCache = cacheStoragesOf(sys, { resourceNames: [r.name] }).some(
       (c) => c.storageType === "redis",
     );
     if (r.kind !== "mailer" && r.kind !== "queue" && !isCache) continue;
@@ -127,8 +127,8 @@ const RESOURCE_CLIENT_KINDS: ReadonlySet<string> = new Set([
  *  mailer's sender (and an SES mailer's region). */
 function resourceKnobs({ deployable, sys }: EnvContractArgs): EnvRequirement[] {
   const out: EnvRequirement[] = [];
-  for (const name of deployable.dataSourceNames) {
-    const r = sys.dataSources.find((x) => x.name === name);
+  for (const name of deployable.resourceNames) {
+    const r = sys.resources.find((x) => x.name === name);
     if (!r || !RESOURCE_CLIENT_KINDS.has(r.kind)) continue;
     const type = sys.storages.find((s) => s.name === r.storageName)?.type;
     const host = type ? resourceHostEnvVar(type, r.name) : undefined;

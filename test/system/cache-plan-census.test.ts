@@ -119,7 +119,7 @@ describe("cache plan census", () => {
 
   it("bites on each forbidden shape", () => {
     const seeded = [
-      'const caches = sys.dataSources.filter((d) => d.kind === "cache");',
+      'const caches = sys.resources.filter((d) => d.kind === "cache");',
       'c.header("x-cache-status", "hit");',
       'const read = { evictOn: ["save"] };',
     ].map((text, i) => ({ path: `seed${i}.ts`, text }));

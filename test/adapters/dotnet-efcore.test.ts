@@ -63,7 +63,7 @@ describe("efcore PersistenceAdapter (real)", () => {
   it("is a REAL adapter, not a reserved stub (no stub-throw)", () => {
     // The block this replaces probed `efcore.supports(...)` across eight
     // (storage, kind, strategy) triples.  Nothing in src/ ever called that
-    // method: the real kind↔storage gate is `checkDataSource`, driven by the
+    // method: the real kind↔storage gate is `checkResource`, driven by the
     // sourceType registry.  The probes therefore only tested the adapter's own
     // boolean expression.  What is worth pinning is that efcore resolves as a
     // real, non-stub adapter, which is what "no stub-throw" meant.

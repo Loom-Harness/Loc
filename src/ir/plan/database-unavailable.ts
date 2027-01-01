@@ -8,7 +8,7 @@
 // that loses its database answers the internal error, because part of it may
 // have happened.
 
-import type { BoundedContextIR, DataSourceIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, ResourceIR } from "../types/loom-ir.js";
 
 export const DATABASE_UNAVAILABLE = {
   status: 503,
@@ -20,7 +20,7 @@ export const DATABASE_UNAVAILABLE = {
 } as const;
 
 /** The resource kinds a request reaches over a client of their own. */
-const OUTSIDE_KINDS: ReadonlySet<DataSourceIR["kind"]> = new Set([
+const OUTSIDE_KINDS: ReadonlySet<ResourceIR["kind"]> = new Set([
   "objectStore",
   "queue",
   "api",
@@ -32,7 +32,7 @@ const OUTSIDE_KINDS: ReadonlySet<DataSourceIR["kind"]> = new Set([
  *  hand-written code, which may call anything. */
 export function callsOtherSystems(
   contexts: readonly BoundedContextIR[],
-  wired: { readonly resourceKinds: readonly DataSourceIR["kind"][]; readonly apiClients: boolean },
+  wired: { readonly resourceKinds: readonly ResourceIR["kind"][]; readonly apiClients: boolean },
 ): boolean {
   return (
     wired.apiClients ||

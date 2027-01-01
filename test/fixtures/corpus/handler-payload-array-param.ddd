@@ -33,7 +33,7 @@ system HandlerPayloadArrayParam {
   test e2e "an array of value objects and a field named body reach the handler" against d {
     expect(DeskApi.import(rows: [{ name: "a", weight: 1 }, { name: "b", weight: 2 }])).toBe(2)
     expect(DeskApi.echo(body: "hi")).toBe("hi")
-    // The derived routes of the aggregate that backs the datasource.
+    // The derived routes of the aggregate that backs the resource.
     let n = DeskApi.createNote(text: "x")
     DeskApi.updateNote(id: n.id, text: "y")
     expect(DeskApi.getNoteById(id: n.id).text).toBe("y")

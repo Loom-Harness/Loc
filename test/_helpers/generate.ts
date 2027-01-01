@@ -456,7 +456,7 @@ const LANGUAGE_BLOCK = /^[ \t]*language\s+\w+\s*\{(?:[^{}]|\{[^{}]*\})*\}/gm;
  * blocks, through the orchestrator the CLI runs.
  *
  * `ddd generate system` needs a `system` that hosts each context on a backend
- * deployable bound to a datasource.  This wraps the contexts in the smallest
+ * deployable bound to a resource.  This wraps the contexts in the smallest
  * such system — one subdomain, one api, one postgres `state` resource per
  * context (plus an `eventLog` one when the fixture declares an event-sourced
  * aggregate), one deployable — and asserts phases ①/④/⑤/⑥/⑦ on the result,
@@ -498,7 +498,7 @@ export async function generateBackendFiles(
     `  resource ${c}State { for: ${c}, kind: state, use: pg }`,
     ...(eventLog ? [`  resource ${c}Log { for: ${c}, kind: eventLog, use: pg }`] : []),
   ]);
-  const dataSources = names.flatMap((c) => [`${c}State`, ...(eventLog ? [`${c}Log`] : [])]);
+  const resourceNames = names.flatMap((c) => [`${c}State`, ...(eventLog ? [`${c}Log`] : [])]);
   const source = [
     "system Fixture {",
     ...(userBlock ? [`  ${userBlock.trim()}`] : []),
@@ -511,7 +511,7 @@ export async function generateBackendFiles(
     "  deployable app {",
     `    platform: ${platformSource(platform)}`,
     `    contexts: [${names.join(", ")}]`,
-    `    resources: [${dataSources.join(", ")}]`,
+    `    resources: [${resourceNames.join(", ")}]`,
     "    serves: FixtureApi",
     "  }",
     "}",

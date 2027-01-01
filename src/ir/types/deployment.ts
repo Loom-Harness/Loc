@@ -53,21 +53,21 @@ export type RowSecurity = "on" | "off";
 /** D-STORAGE-SPLIT: a per-(context, kind) binding from a domain
  *  context to a physical `storage`.  Carries per-kind config
  *  validated against the resolved storage's `type`. */
-export interface DataSourceIR extends Sourced {
+export interface ResourceIR extends Sourced {
   name: string;
   /** Name of the BoundedContext the binding applies to. */
   contextName: string;
   /** Which datalogue kind this binding satisfies for the context. */
-  kind: DataSourceKind;
+  kind: ResourceKind;
   /** Name of the physical `storage` declaration this binding routes to.
    *  Empty when the binding targets an in-system `api` instead — see
-   *  {@link DataSourceIR.apiName}. */
+   *  {@link ResourceIR.apiName}. */
   storageName: string;
   /** Name of the in-system `api` this binding routes to, when `use:` names an
    *  `Api` rather than a `Storage` (M-T4.8).  The address and the operation
    *  set are then DERIVED from the deployable that `serves:` it, so no
    *  `baseUrl` is authored and the emitted client is typed.  Mutually
-   *  exclusive with {@link DataSourceIR.storageName} — exactly one is
+   *  exclusive with {@link ResourceIR.storageName} — exactly one is
    *  non-empty on a well-formed binding, which `loom.resource-api-target-kind`
    *  and the IR store checks pin. */
   apiName?: string;
@@ -112,7 +112,7 @@ export interface ManualIndexIR {
   columns: readonly string[];
 }
 
-export type DataSourceKind =
+export type ResourceKind =
   | "state"
   | "eventLog"
   | "cache"
@@ -137,7 +137,7 @@ export interface NeedIR {
   /** The bounded context that has the need. */
   contextName: string;
   /** The required (surface) kind — the `(context, kind)` routing key. */
-  kind: DataSourceKind;
+  kind: ResourceKind;
   /** Capabilities the context requires within that kind. */
   capabilities: readonly string[];
 }
@@ -199,12 +199,12 @@ export interface DeployableIR extends Sourced {
   /** The adapters this deployable binds, one per hosted port
    *  (target-language.md §10). */
   adapterNames?: string[];
-  /** Names of dataSource declarations the deployable wires up.
+  /** Names of resource declarations the deployable wires up.
    *  Empty for frontend-only deployables.  Validator enforces that
-   *  every listed dataSource's `for:` is one of `contextNames`. */
-  dataSourceNames: string[];
+   *  every listed resource's `for:` is one of `contextNames`. */
+  resourceNames: string[];
   /** Names of channelSource declarations the deployable wires up — the
-   *  messaging twin of `dataSourceNames` (channels.md §"Surface — transport
+   *  messaging twin of `resourceNames` (channels.md §"Surface — transport
    *  binding").  Listing a binding routes the channel's
    *  events over its broker for this deployable (producer and/or consumer
    *  side is derived from the hosted contexts).  Empty ⇒ the channel's

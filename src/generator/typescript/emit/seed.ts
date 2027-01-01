@@ -108,7 +108,7 @@ export function emitMikroSeeds(
   );
 }
 
-/** Postgres schema an aggregate's table lives in (its dataSource's), or
+/** Postgres schema an aggregate's table lives in (its resource's), or
  *  `undefined` for a system that routes everything through `public`.  The RAW
  *  seed path builds its INSERT as a string, so — unlike the domain path, which
  *  goes through the drizzle table object and is qualified by construction — it
@@ -279,7 +279,7 @@ function renderDatasetFn(
   const saveLines = entries.map((e, i) =>
     e.raw
       ? // raw path (D-SEED-XREF): direct INSERT with explicit id + FK columns,
-        // qualified with the aggregate's dataSource schema (see `SchemaFor`).
+        // qualified with the aggregate's resource schema (see `SchemaFor`).
         rawInsert(
           renderSeedRowInsert(
             e.table,

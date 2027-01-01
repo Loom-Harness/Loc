@@ -117,7 +117,7 @@ describe("handlerHatch", () => {
     const user = {} as NonNullable<SystemIR["user"]>;
     const host = (required: boolean, withUser: boolean): HatchHost => ({
       deployable: { auth: { required } } as unknown as DeployableIR,
-      sys: { user: withUser ? user : undefined, tenancy: undefined, dataSources: [] },
+      sys: { user: withUser ? user : undefined, tenancy: undefined, resources: [] },
     });
     expect(handlerHatch(h, ctx, host(true, true))!.ctx.principal).toBe(true);
     expect(handlerHatch(h, ctx, host(true, false))!.ctx.principal).toBe(false);

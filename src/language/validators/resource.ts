@@ -1,6 +1,6 @@
-// DataSource declaration checks — kind ↔ storage.type compatibility
+// Resource declaration checks — kind ↔ storage.type compatibility
 // and config-knob ↔ (kind, storage.type) compatibility.  See the
-// DataSourceIR fields documented in `src/ir/types/loom-ir.ts`.
+// ResourceIR fields documented in `src/ir/types/loom-ir.ts`.
 //
 // Layering note: these are AST-layer (Langium-resolved cross-refs)
 // because the storage cross-reference is already wired by the
@@ -8,7 +8,7 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import type { DataSourceKind } from "../../ir/types/loom-ir.js";
+import type { ResourceKind } from "../../ir/types/loom-ir.js";
 import { nearestName } from "../../util/edit-distance.js";
 import {
   isCacheStore,
@@ -45,13 +45,13 @@ export function checkStorageType(storage: Storage, accept: ValidationAcceptor): 
   );
 }
 
-/** Validate one DataSource declaration in place.  Emits diagnostics
- *  against the dataSource node itself; mismatch on a referenced
+/** Validate one Resource declaration in place.  Emits diagnostics
+ *  against the resource node itself; mismatch on a referenced
  *  storage points at the `use:` property so the squiggle is local. */
-export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void {
+export function checkResource(ds: Resource, accept: ValidationAcceptor): void {
   // An unknown kind is reported once, by `checkValueMenus`.
   const kind = VALUE_MENUS.Resource.kind.values.includes(ds.kind ?? "")
-    ? (ds.kind as DataSourceKind)
+    ? (ds.kind as ResourceKind)
     : undefined;
   // `use:` binds either a physical `storage` or an in-system `api`
   // (M-T4.8).  NARROW it — the old `as Storage` cast silently mistyped an
@@ -78,10 +78,10 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
 
   // (1) kind ↔ storage.type compatibility — only when both are
   // present.  Missing-required-field diagnostics live elsewhere
-  // (a separate "every dataSource needs for/kind/use" pass would
+  // (a separate "every resource needs for/kind/use" pass would
   // be a sibling slice; for now we soft-skip).
   if (kind && storage?.type) {
-    if (!supportsSurfaceKind(storage.type, kind as DataSourceKind)) {
+    if (!supportsSurfaceKind(storage.type, kind as ResourceKind)) {
       accept(
         "error",
         diagMessage("loom.resource-kind-storage-mismatch", {
@@ -89,7 +89,7 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
           kind,
           storageName: storage.name,
           storageType: storage.type,
-          requires: formatList(sourceTypesForSurfaceKind(kind as DataSourceKind)),
+          requires: formatList(sourceTypesForSurfaceKind(kind as ResourceKind)),
         }),
         { node: ds, property: "use", code: "loom.resource-kind-storage-mismatch" },
       );

@@ -63,8 +63,8 @@ import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,
-  resolveDataSourceConfig,
-} from "../../ir/util/resolve-datasource.js";
+  resolveResourceConfig,
+} from "../../ir/util/resolve-resource.js";
 import { hasValueObjectInvariants } from "../../ir/util/value-object-invariants.js";
 import {
   aggregateRouteTypes,
@@ -420,7 +420,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // Resource verb clients (resources.md): async client modules for the
   // objectStore / queue / api resources this deployable wires.  Workflow
   // / saga `resource-call`s import the verb helpers from these.
-  const resources = emitPyResourceFiles(args.sys, args.deployable.dataSourceNames);
+  const resources = emitPyResourceFiles(args.sys, args.deployable.resourceNames);
   for (const [path, content] of resources.files) out.set(path, content);
   // Typed in-system api clients (M-T4.8).  Emitted alongside the sourceType
   // adapters, not through them: an api-bound resource has no `storage`, so the
@@ -450,9 +450,9 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       out.set(PY_FILES.fileRef, renderPyFileRefModel());
     }
     if (hasFileField) {
-      const wired = new Set(args.deployable.dataSourceNames);
+      const wired = new Set(args.deployable.resourceNames);
       const storeType = new Map(args.sys.storages.map((s) => [s.name, s.type] as const));
-      const objStore = args.sys.dataSources.find(
+      const objStore = args.sys.resources.find(
         (r) => wired.has(r.name) && r.kind === "objectStore",
       );
       const st = objStore ? storeType.get(objStore.storageName) : undefined;
@@ -584,9 +584,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   const hasQueryProjections = merged.projections.some(isQueryTimeProjection);
   const resolveDs = (agg: import("../../ir/types/loom-ir.js").AggregateIR) => {
     const owning = args.contexts.find((c) => c.aggregates.some((a) => a.name === agg.name));
-    return owning
-      ? resolveDataSourceConfig(agg as EnrichedAggregateIR, owning, args.sys)
-      : undefined;
+    return owning ? resolveResourceConfig(agg as EnrichedAggregateIR, owning, args.sys) : undefined;
   };
   // The read-scope hook (`app/host/read_scope.py`): every declared read
   // restriction rides one ORM `do_orm_execute` listener.  It names every

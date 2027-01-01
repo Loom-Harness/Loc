@@ -119,7 +119,7 @@ directory). An importer outside that is not seen.
 `ddd new <name>` is the on-ramp: it writes a small, **already-valid**
 starter into `./<name>/` (or `--out <dir>`) so a newcomer goes from
 nothing to an editable model without hand-assembling `system` /
-`deployable` / `dataSource` wiring.
+`deployable` / `resource` wiring.
 
 ```bash
 ddd new acme                                   # hono backend + React (shadcn), crud template

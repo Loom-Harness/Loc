@@ -36,7 +36,7 @@ import type {
 import type { OriginRef } from "../../ir/types/origin.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
-import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
+import { resolveContextSchema } from "../../ir/util/resolve-resource.js";
 import { reactorNeedsPrincipal } from "../../ir/util/system-principal.js";
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "../../ir/util/walk.js";
 import { workflowBodyUsesOwnState } from "../../ir/util/workflow-own-state.js";

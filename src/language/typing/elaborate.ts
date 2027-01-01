@@ -13,7 +13,7 @@
 // elaboration (literal promotion, enum retargeting) is the cutover slices'.
 
 import { type AstNode, AstUtils } from "langium";
-import type { DataSourceKind, PrimitiveName } from "../../ir/types/loom-ir.js";
+import type { PrimitiveName, ResourceKind } from "../../ir/types/loom-ir.js";
 import { operationBaseName } from "../../macros/stdlib/scaffold/_operation-names.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { CURRENCY } from "../../util/builtin-type-names.js";
@@ -2633,7 +2633,7 @@ export class Elaborator {
           const op = this.apiOperationType(api, name, scope);
           if (op) return op;
         }
-        const verb = kind ? findVerb(kind as DataSourceKind, name) : undefined;
+        const verb = kind ? findVerb(kind as ResourceKind, name) : undefined;
         if (!verb) return Ty.unknown("unresolved-member");
         switch (verb.result) {
           case "json":

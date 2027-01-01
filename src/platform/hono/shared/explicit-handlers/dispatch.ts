@@ -301,7 +301,7 @@ export function entryHandlerBody(
   /** False in a deployable that resolves no caller (`requiresSignIn`). */
   principal = true,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
-  sys?: Pick<SystemIR, "tenancy" | "dataSources">,
+  sys?: Pick<SystemIR, "tenancy" | "resources">,
   /** The route answers the loaded row's version as its `ETag`.  It is carried
    *  out of the transaction and set on the success answer alone. */
   sendsETag = false,

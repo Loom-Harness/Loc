@@ -180,5 +180,5 @@ describe("Architecture integration — full Acme example", () => {
 
   // The legacy "primary storage missing" validation is gone — per
   // D-STORAGE-SPLIT, the equivalent check (a state-based aggregate's
-  // context needs a `kind: state` dataSource) lives at the IR layer.
+  // context needs a `kind: state` resource) lives at the IR layer.
 });

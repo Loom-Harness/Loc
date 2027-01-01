@@ -137,8 +137,6 @@ import type {
   ConfigEntryIR,
   ConnectionSourceIR,
   CriterionIR,
-  DataSourceIR,
-  DataSourceKind,
   DeclaredSystemIR,
   DeployableIR,
   DomainServiceIR,
@@ -163,6 +161,8 @@ import type {
   RenameIntentIR,
   RepositoryIR,
   RequirementIR,
+  ResourceIR,
+  ResourceKind,
   RetrievalIR,
   RoleDeclIR,
   RouteBindIR,
@@ -192,10 +192,10 @@ import type {
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
 import type {
   LoweredAggregateIR,
-  LoweredDataSourceIR,
   LoweredEnumIR,
   LoweredEventIR,
   LoweredPayloadIR,
+  LoweredResourceIR,
   LoweredSystemIR,
   LoweredValueObjectIR,
 } from "../types/lowered.js";
@@ -975,10 +975,10 @@ function lowerSystem(
         config: s.config.map(lowerConfigEntry),
       }),
     );
-  const dataSources = members
+  const resources = members
     // A resource of an unknown kind is already an error; it binds nothing.
     .filter((m): m is Resource => m.$type === "Resource" && menuValue(m, "kind") !== undefined)
-    .map((d): LoweredDataSourceIR => {
+    .map((d): LoweredResourceIR => {
       // `use:` binds a physical `storage` OR an in-system `api` (M-T4.8).
       // Discriminate here rather than writing the ref name into
       // `storageName` for both — a storage lookup keyed by an api's name
@@ -990,7 +990,7 @@ function lowerSystem(
         name: d.name,
         origin: originFor(d),
         contextName: d.context?.ref?.name ?? "",
-        kind: menuValue(d, "kind") as DataSourceKind,
+        kind: menuValue(d, "kind") as ResourceKind,
         storageName: apiTarget ? "" : (useRef?.name ?? ""),
         ...(apiTarget ? { apiName: apiTarget.name } : {}),
         ...(d.schema ? { schema: d.schema } : {}),
@@ -998,26 +998,26 @@ function lowerSystem(
         ...(d.ttl ? { ttl: Math.max(1, Math.round(parseDurationMs(d.ttl) / 1000)) } : {}),
         ...(menuValue(d, "isolationLevel")
           ? {
-              isolationLevel: d.isolationLevel as DataSourceIR["isolationLevel"],
+              isolationLevel: d.isolationLevel as ResourceIR["isolationLevel"],
             }
           : {}),
         ...(d.readonly ? { readonly: true } : {}),
         ...(menuValue(d, "rowSecurity")
-          ? { rowSecurity: d.rowSecurity as DataSourceIR["rowSecurity"] }
+          ? { rowSecurity: d.rowSecurity as ResourceIR["rowSecurity"] }
           : {}),
         ...(d.shapes.length === 0
           ? {}
           : {
               shapes: Object.fromEntries(
                 d.shapes.flatMap((e) => (menuValue(e, "shape") ? [[e.aggregate, e.shape]] : [])),
-              ) as NonNullable<DataSourceIR["shapes"]>,
+              ) as NonNullable<ResourceIR["shapes"]>,
             }),
         ...(d.layouts.length === 0
           ? {}
           : {
               inheritanceLayouts: Object.fromEntries(
                 d.layouts.flatMap((e) => (menuValue(e, "layout") ? [[e.aggregate, e.layout]] : [])),
-              ) as NonNullable<DataSourceIR["inheritanceLayouts"]>,
+              ) as NonNullable<ResourceIR["inheritanceLayouts"]>,
             }),
         manualIndexes: d.indexes.map((spec) => ({
           entity: spec.entity,
@@ -1068,7 +1068,7 @@ function lowerSystem(
     uis,
     apis,
     storages,
-    dataSources,
+    resources,
     channelSources,
     timerSources,
     ...(adapters.length > 0 ? { adapters } : {}),
@@ -1586,7 +1586,7 @@ function lowerContext(
   // the `system { }` block plus the deployment members declared at the root
   // of any file — so a root-level `resource` binds exactly as a nested one;
   // without it (the structural pre-pass) the syntactic container is read.
-  const resources = new Map<string, DataSourceKind>();
+  const resources = new Map<string, ResourceKind>();
   // Which of those handles is an in-system api binding (M-T4.8) — the subset
   // whose `.op(...)` calls resolve against a served api's operation set rather
   // than the closed per-kind verb registry.
@@ -1594,7 +1594,7 @@ function lowerContext(
   const members = systemMembers ?? AstUtils.getContainerOfType(ctx, isSystem)?.members ?? [];
   for (const m of members) {
     if (isResource(m) && m.context?.ref === ctx && m.kind) {
-      resources.set(m.name, m.kind as DataSourceKind);
+      resources.set(m.name, m.kind as ResourceKind);
       const target = m.use?.ref;
       if (m.kind === "api" && target && isApi(target)) {
         resourceApis.set(m.name, target.name);

@@ -6,14 +6,14 @@
 // resource the deployable wires.  No call-sites — domain logic reaches
 // these clients through a workflow-level surface designed later
 // (RFC §).  kind/sourceType compatibility is checked by
-// `checkDataSource` against the sourceType registry (`util/source-types.ts`),
+// `checkResource` against the sourceType registry (`util/source-types.ts`),
 // the one source of truth.  These adapters carry no `supports()` mirror of it —
 // see `generator/_adapters/persistence-surface.ts` for why.
 
 import type { Lines, ResourceAdapter } from "../../../../generator/_adapters/index.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { PORT_CALL_TIMEOUT_MS } from "../../../../ir/plan/index.js";
-import type { DataSourceIR, StorageIR } from "../../../../ir/types/loom-ir.js";
+import type { ResourceIR, StorageIR } from "../../../../ir/types/loom-ir.js";
 import {
   RESOURCE_HOST_ENV,
   resourceEnvBase,
@@ -103,14 +103,14 @@ function envVar(resourceName: string): string {
 }
 
 /** Resolve each resource to the physical store it `use:`s. */
-function storeOf(resource: DataSourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
+function storeOf(resource: ResourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
   return stores.find((s) => s.name === resource.storageName);
 }
 
 /** The fallback connection URL for a sidecar-backed resource: the address
  *  compose gives the bound STORAGE's service (H-27 — the resource name is not
  *  a host). */
-function sidecarUrl(r: DataSourceIR, type: "smtp" | "rabbitmq"): string {
+function sidecarUrl(r: ResourceIR, type: "smtp" | "rabbitmq"): string {
   return resourceSidecarUrl(type, r.storageName) as string;
 }
 
@@ -442,14 +442,14 @@ export const restApiResourceAdapter: ResourceAdapter = {
 
 /** The `from:` sender address for a mailer resource — env-overridable,
  *  defaulting to the `from` config on the bound storage. */
-function mailFromLine(r: DataSourceIR, stores: readonly StorageIR[]): string {
+function mailFromLine(r: ResourceIR, stores: readonly StorageIR[]): string {
   const from = cfg(storeOf(r, stores), "from") ?? "no-reply@example.test";
   return `export const ${r.name}From = process.env.${envBase(r.name)}_FROM || ${JSON.stringify(from)};`;
 }
 
 /** A mailer's `$send`.  A recipient the mailer refuses and a mail it cannot
  *  deliver fail as any other call on an outside system does. */
-function mailSendFunction(r: DataSourceIR, send: readonly string[]): Lines {
+function mailSendFunction(r: ResourceIR, send: readonly string[]): Lines {
   return verb(r.name, "send", "(to: string, subject: string, body: string): Promise<void>", send);
 }
 

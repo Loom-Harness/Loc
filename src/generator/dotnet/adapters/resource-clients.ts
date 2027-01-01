@@ -8,7 +8,7 @@
 // 4c is hono-parity: same closed verb vocabulary, vendor-neutral source
 // → C# emission.  `supports()` delegates to the sourceType registry.
 
-import type { DataSourceIR, StorageIR } from "../../../ir/types/loom-ir.js";
+import type { ResourceIR, StorageIR } from "../../../ir/types/loom-ir.js";
 import { emissionSink } from "../../../util/emission-sink.js";
 import { upperFirst } from "../../../util/naming.js";
 import {
@@ -28,7 +28,7 @@ export interface DotnetResourceAdapter {
   /** A C# static helper class (full file body) for the resources of this
    *  kind the deployable wires.  `ns` is the project root namespace. */
   emitClientClass(
-    resources: readonly DataSourceIR[],
+    resources: readonly ResourceIR[],
     stores: readonly StorageIR[],
     ns: string,
   ): string;
@@ -58,7 +58,7 @@ const csJsonHelper: readonly string[] = [
 
 const envVar = resourceEnvUrlVar;
 
-function storeOf(resource: DataSourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
+function storeOf(resource: ResourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
   return stores.find((s) => s.name === resource.storageName);
 }
 
@@ -410,7 +410,7 @@ const restApiDotnetAdapter: DotnetResourceAdapter = {
   },
 };
 
-function mailFrom(r: DataSourceIR, stores: readonly StorageIR[]): string {
+function mailFrom(r: ResourceIR, stores: readonly StorageIR[]): string {
   return cfg(storeOf(r, stores), "from") ?? "no-reply@example.test";
 }
 
@@ -591,15 +591,15 @@ export function dotnetResourceAdapterFor(sourceType: string): DotnetResourceAdap
  *  (objectStore / queue / api) are emitted; persistence resources are
  *  ignored here.  Returns empty when the system wires none. */
 export function emitDotnetResourceFiles(
-  sys: { dataSources: readonly DataSourceIR[]; storages: readonly StorageIR[] } | undefined,
+  sys: { resources: readonly ResourceIR[]; storages: readonly StorageIR[] } | undefined,
   ns: string,
 ): { files: Map<string, string>; nugetDeps: Record<string, string> } {
   const files = emissionSink("generator/dotnet/adapters/resource-clients");
   const nugetDeps: Record<string, string> = {};
   if (!sys) return { files, nugetDeps };
   const storeType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
-  const bySourceType = new Map<string, DataSourceIR[]>();
-  for (const r of sys.dataSources) {
+  const bySourceType = new Map<string, ResourceIR[]>();
+  for (const r of sys.resources) {
     if (r.kind !== "objectStore" && r.kind !== "queue" && r.kind !== "api" && r.kind !== "mailer")
       continue;
     const st = storeType.get(r.storageName);

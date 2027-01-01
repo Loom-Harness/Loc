@@ -11,7 +11,7 @@
 import { type Feature, type FeatureTuple, tupleFeatures } from "../../util/target-capabilities.js";
 import type { AggregateIR } from "../types/loom-ir.js";
 import { type AggPool, baseOf, effectiveLayout } from "./inheritance.js";
-import { aggregateIsEventSourced } from "./resolve-datasource.js";
+import { aggregateIsEventSourced } from "./resolve-resource.js";
 
 type AtomDetector = (agg: AggregateIR, pool: AggPool) => boolean;
 

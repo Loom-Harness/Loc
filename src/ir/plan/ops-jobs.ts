@@ -231,14 +231,14 @@ export function agedTables(histories: readonly ChainHistory[]): InDatabases<Aged
 /** Where data of a tenant may be that its purge neither deletes nor finds, in
  *  words: the job prints this list, so an operator knows what is left to do. */
 export function uncoveredPlaces(
-  sys: Pick<SystemIR, "dataSources" | "storages" | "deployables">,
-  deployable: Pick<DeployableIR, "name" | "dataSourceNames">,
+  sys: Pick<SystemIR, "resources" | "storages" | "deployables">,
+  deployable: Pick<DeployableIR, "name" | "resourceNames">,
   histories: readonly ChainHistory[],
   systemTables: SystemTables,
   brokerChannels: readonly string[],
 ): string[] {
   const tables = finalTables(histories).map((t) => t.table);
-  const wired = sys.dataSources.filter((r) => deployable.dataSourceNames.includes(r.name));
+  const wired = sys.resources.filter((r) => deployable.resourceNames.includes(r.name));
   const storageType = (name: string): string | undefined =>
     sys.storages.find((s) => s.name === name)?.type;
   const resource = (r: (typeof wired)[number]): string | undefined => {

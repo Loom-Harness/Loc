@@ -77,7 +77,7 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 //               context route events through the outbox" test.
 //               → use `hasDurableEvents`.
 //   isolation   a call to `resolveWorkflowIsolation` — the per-backend choice
-//               of when a dataSource's `isolationLevel:` applies — or a read
+//               of when a resource's `isolationLevel:` applies — or a read
 //               of a body's `.isolation` in a generator or a platform
 //               package (by property, element or destructuring) — a backend
 //               resolving a body's level itself.
@@ -1264,7 +1264,7 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 
-  it("no backend decides on its own when a dataSource isolation level applies (use bodyIsolation)", () => {
+  it("no backend decides on its own when a resource isolation level applies (use bodyIsolation)", () => {
     const hits = violations.filter((v) => v.rule === "isolation");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });

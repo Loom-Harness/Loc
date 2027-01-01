@@ -1221,7 +1221,7 @@ language Domain { term Order { plural: Orders } }
   });
 
   // -------------------------------------------------------------------
-  // DataSource declaration checks — kind ↔ storage.type compatibility
+  // Resource declaration checks — kind ↔ storage.type compatibility
   // and per-knob compatibility.  See
   // src/language/validators/resource.ts.
   // -------------------------------------------------------------------
@@ -1316,7 +1316,7 @@ language Domain { term A { plural: As } }
       
 language Domain { term A { plural: As } }
 `);
-      expect(errors.filter((e) => /dataSource/.test(e))).toEqual([]);
+      expect(errors.filter((e) => /resource/.test(e))).toEqual([]);
     });
 
     it("rejects 'ttl' on kind: state", async () => {
@@ -2563,10 +2563,10 @@ language Domain { term Order { plural: Orders } }
   // -------------------------------------------------------------------
   // resource coverage — every backend deployable must declare a
   // matching resource per (hosted-context, persistenceStrategy→kind)
-  // pair.  See validateDataSourceCoverage in src/ir/validate/validate.ts.
+  // pair.  See validateResourceCoverage in src/ir/validate/validate.ts.
   // -------------------------------------------------------------------
 
-  it("rejects a backend deployable that hosts a state-based aggregate without a kind:state dataSource", async () => {
+  it("rejects a backend deployable that hosts a state-based aggregate without a kind:state resource", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
@@ -2588,7 +2588,7 @@ language Domain { term A { plural: As } }
     ).toBe(true);
   });
 
-  it("rejects a backend deployable that hosts an eventSourced aggregate without a kind:eventLog dataSource", async () => {
+  it("rejects a backend deployable that hosts an eventSourced aggregate without a kind:eventLog resource", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context C has handlers {
@@ -2616,7 +2616,7 @@ language Domain { term Invoice { plural: Invoices } }
     ).toBe(true);
   });
 
-  it("accepts when every hosted (context, kind) has a matching dataSource", async () => {
+  it("accepts when every hosted (context, kind) has a matching resource", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
@@ -2746,7 +2746,7 @@ language Domain { term A { plural: As } }
 `);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
     expect(
-      warnings.filter((d) => /lists dataSource/.test(d.message)),
+      warnings.filter((d) => /lists resource/.test(d.message)),
       JSON.stringify(warnings),
     ).toEqual([]);
   });
@@ -2773,7 +2773,7 @@ language Domain { term A { plural: As } term B { plural: Bs } }
     // The advisory `Suggestions:` channel rides at warning severity but is not
     // a verdict on this model (neither `A` nor `B` is constructible — they are
     // here to be HOSTED, not created), so it is out of scope for a
-    // dataSource-matching assertion.
+    // resource-matching assertion.
     const warnings = validateLoomModel(loom).filter(
       (d) => d.severity === "warning" && !isAdvisoryCode(d.code),
     );
@@ -2788,7 +2788,7 @@ language Domain { term A { plural: As } term B { plural: Bs } }
   // believe a no-op value has effect.
   // -------------------------------------------------------------------
 
-  it("accepts 'ttl' on a kind: cache dataSource where the backend caches (node)", async () => {
+  it("accepts 'ttl' on a kind: cache resource where the backend caches (node)", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
@@ -2834,7 +2834,7 @@ language Domain { term A { plural: As } }
     ).toEqual([]);
   });
 
-  it("accepts a wired kind: cache dataSource with keyPrefix on every backend", async () => {
+  it("accepts a wired kind: cache resource with keyPrefix on every backend", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }

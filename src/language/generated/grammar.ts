@@ -3080,7 +3080,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                           },
                           {
                             "$type": "Assignment",
-                            "feature": "dataSourceRefs",
+                            "feature": "resourceRefs",
                             "operator": "+=",
                             "terminal": {
                               "$type": "CrossReference",
@@ -3107,7 +3107,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                               },
                               {
                                 "$type": "Assignment",
-                                "feature": "dataSourceRefs",
+                                "feature": "resourceRefs",
                                 "operator": "+=",
                                 "terminal": {
                                   "$type": "CrossReference",
@@ -3141,7 +3141,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                       },
                       {
                         "$type": "Assignment",
-                        "feature": "dataSourceRefs",
+                        "feature": "resourceRefs",
                         "operator": "+=",
                         "terminal": {
                           "$type": "CrossReference",
@@ -5232,7 +5232,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
     },
     {
       "$type": "ParserRule",
-      "name": "DataSourceKind",
+      "name": "ResourceKind",
       "dataType": "string",
       "definition": {
         "$type": "RuleCall",

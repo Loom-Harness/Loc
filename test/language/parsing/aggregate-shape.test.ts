@@ -1,7 +1,7 @@
 // `shape: { Agg: relational|embedded|document }` saving-shape map on a
 // `resource` binding (D-DOCUMENT-AXIS).  Surface + IR coverage: the map parses,
 // the AST reader (`declaredShapeOf`) answers from it, and it threads through to
-// `AggregateIR.savingShape` / `DataSourceIR.shapes`.
+// `AggregateIR.savingShape` / `ResourceIR.shapes`.
 
 import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
@@ -79,7 +79,7 @@ describe("binding shape: { … } saving shape (D-DOCUMENT-AXIS)", () => {
   });
 });
 
-describe("shape threads to the IR (aggregate + dataSource)", () => {
+describe("shape threads to the IR (aggregate + resource)", () => {
   // The knob applies to state-stored aggregates (an entry naming a
   // `persistedAs: eventLog` aggregate is `loom.resource-layout-on-event-sourced`),
   // so `Cart` carries the saving shape and `Ledger` the event-log persistence the
@@ -115,9 +115,9 @@ system Sys {
     expect(ledger.savingShape).toBeUndefined();
   });
 
-  it("DataSourceIR.shape === embedded for a `shape: embedded` state binding", async () => {
+  it("ResourceIR.shape === embedded for a `shape: embedded` state binding", async () => {
     const loom = lowerModel(await parseValid(SRC));
-    const ds = loom.systems[0]!.dataSources.find((d) => d.name === "cartState")!;
+    const ds = loom.systems[0]!.resources.find((d) => d.name === "cartState")!;
     expect(ds.shapes).toEqual({ Cart: "document" });
   });
 });

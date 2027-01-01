@@ -155,7 +155,7 @@ describe("gatheredRead", () => {
     expect(alone.map((s) => s.form)).toEqual(["sql", "api"]);
     const split = {
       ...sys,
-      dataSources: sys.dataSources.map((d) =>
+      resources: sys.resources.map((d) =>
         d.contextName === "Customers" ? { ...d, storageName: "other" } : d,
       ),
     };
@@ -200,7 +200,7 @@ describe("readPorts", () => {
   ];
   const split = (sys: SystemIR): SystemIR => ({
     ...sys,
-    dataSources: sys.dataSources.map((d) =>
+    resources: sys.resources.map((d) =>
       d.contextName === "Customers" ? { ...d, storageName: "other" } : d,
     ),
   });

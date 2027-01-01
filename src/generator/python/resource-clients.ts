@@ -1,5 +1,5 @@
 import { resourceCalls } from "../../ir/plan/index.js";
-import type { DataSourceIR, StorageIR, SystemIR, WorkflowStmtIR } from "../../ir/types/loom-ir.js";
+import type { ResourceIR, StorageIR, SystemIR, WorkflowStmtIR } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { snake } from "../../util/naming.js";
@@ -43,7 +43,7 @@ interface PyResourceAdapter {
   /** Dev-only deps (type stubs) merged into pyproject's dev group. */
   devDeps(): string[];
   /** Full `app/platform/resources/<sourceType>.py` body for the wired resources. */
-  emitModule(resources: readonly DataSourceIR[], stores: readonly StorageIR[]): string;
+  emitModule(resources: readonly ResourceIR[], stores: readonly StorageIR[]): string;
 }
 
 function cfg(store: StorageIR | undefined, key: string): string | undefined {
@@ -55,7 +55,7 @@ function cfg(store: StorageIR | undefined, key: string): string | undefined {
  *  the injected name and the read name cannot drift. */
 const envVar = resourceEnvBase;
 
-function storeOf(resource: DataSourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
+function storeOf(resource: ResourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
   return stores.find((s) => s.name === resource.storageName);
 }
 
@@ -366,7 +366,7 @@ const restApiAdapter: PyResourceAdapter = {
   },
 };
 
-function mailFrom(r: DataSourceIR, stores: readonly StorageIR[]): string {
+function mailFrom(r: ResourceIR, stores: readonly StorageIR[]): string {
   return cfg(storeOf(r, stores), "from") ?? "no-reply@example.test";
 }
 
@@ -536,16 +536,16 @@ export interface PyResourceEmission {
  *  grouped by sourceType.  Persistence resources are ignored. */
 export function emitPyResourceFiles(
   sys: SystemIR,
-  dataSourceNames: readonly string[],
+  resourceNames: readonly string[],
 ): PyResourceEmission {
   const files = emissionSink("generator/python/resource-clients");
   const deps: string[] = [];
   const devDeps: string[] = [];
   const modules: string[] = [];
-  const wired = new Set(dataSourceNames);
+  const wired = new Set(resourceNames);
   const storeType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
-  const bySourceType = new Map<string, DataSourceIR[]>();
-  for (const r of sys.dataSources) {
+  const bySourceType = new Map<string, ResourceIR[]>();
+  for (const r of sys.resources) {
     if (!wired.has(r.name)) continue;
     if (r.kind !== "objectStore" && r.kind !== "queue" && r.kind !== "api" && r.kind !== "mailer")
       continue;
@@ -575,7 +575,7 @@ export function resourceVerbImport(
   resourceName: string,
   verb: string,
 ): { module: string; fn: string } | undefined {
-  const r = sys.dataSources.find((d) => d.name === resourceName);
+  const r = sys.resources.find((d) => d.name === resourceName);
   if (!r) return undefined;
   const sourceType = sys.storages.find((s) => s.name === r.storageName)?.type;
   if (!sourceType || !pyResourceAdapterFor(sourceType)) return undefined;

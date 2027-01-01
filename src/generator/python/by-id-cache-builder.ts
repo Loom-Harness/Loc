@@ -114,7 +114,7 @@ export function renderPyCacheStore(
 /** `app/host/by_id_cache.py`, or null when the deployable caches nothing. */
 export function renderPyByIdCacheModule(
   sys: SystemIR,
-  deployable: Pick<DeployableIR, "dataSourceNames">,
+  deployable: Pick<DeployableIR, "resourceNames">,
   reads: readonly CachedByIdRead[],
 ): string | null {
   if (reads.length === 0) return null;

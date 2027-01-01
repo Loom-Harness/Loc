@@ -11,7 +11,7 @@ import {
 import { pendingMigrations, recordPendingMigrations } from "../../src/system/migration-diff.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
-const model = (billingOn: string, dataSources: string) => `
+const model = (billingOn: string, resources: string) => `
 system P {
   subdomain D {
     context Sales has handlers {
@@ -26,7 +26,7 @@ system P {
   storage ledger { type: postgres }
   resource ss { for: Sales, kind: state, use: main }
   resource bs { for: Billing, kind: state, use: ${billingOn} }
-  deployable shop { platform: node, contexts: [Sales, Billing], serves: DApi, resources: [${dataSources}], port: 3000 }
+  deployable shop { platform: node, contexts: [Sales, Billing], serves: DApi, resources: [${resources}], port: 3000 }
 }`;
 
 async function recorded(src: string) {

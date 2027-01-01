@@ -16,7 +16,7 @@
 import { emitsRestDestroy } from "../enrich/wire-projection.js";
 import { hasSavePreconditions } from "../plan/save-preconditions.js";
 import type { AggregateIR, TypeIR } from "../types/loom-ir.js";
-import { aggregateIsEventSourced } from "./resolve-datasource.js";
+import { aggregateIsEventSourced } from "./resolve-resource.js";
 import { aggregateIsVersioned } from "./versioned-capability.js";
 
 /** True when some aggregate needs the optimistic-concurrency (HTTP 409)

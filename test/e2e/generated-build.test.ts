@@ -357,7 +357,7 @@ describe.skipIf(!ENABLED)(
 
     // File primitive (M-T1.2 / M-T4.6 §5.3) — a `File` field on a node
     // deployable bound to a `localDisk` object store.  System-mode only
-    // (storage / objectStore dataSource / endpoints are system-level).  Gates:
+    // (storage / objectStore resource / endpoints are system-level).  Gates:
     // the `File` field serialises as the fixed FileRef object in the aggregate
     // Request/Response zod, stores as a JSONB column, hydrates back through the
     // FileRef cast, and the app-level `POST /files` + `GET /files/:key` routes

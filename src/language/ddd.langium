@@ -410,7 +410,7 @@ Deployable:
             // `for:` is one of `contexts:`; (b) per (context, kind) uniqueness;
             // (c) every aggregate's required kind has a matching resource for
             // its hosting context.
-          | ('resources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
+          | ('resources' ':' ('[' resourceRefs+=[Resource:LooseName] (',' resourceRefs+=[Resource:LooseName])* ','? ']' | resourceRefs+=[Resource:LooseName]) ','?)
             // The hand-written adapter bound to each port of the hosted
             // contexts, one per port (target-language.md §10).
           | ('adapters' ':' ('[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' | adapters+=[Adapter:ID]) ','?)
@@ -519,7 +519,7 @@ Resource:
     'resource' name=LooseName '{'
         (
           ('for'  ':' context=[BoundedContext:ID] ','?)
-          | ('kind' ':' kind=DataSourceKind ','?)
+          | ('kind' ':' kind=ResourceKind ','?)
           | ('use'  ':' use=[ResourceTarget:LooseName] ','?)
           | ('schema'         ':' schema=STRING ','?)
           | ('keyPrefix'      ':' keyPrefix=STRING ','?)
@@ -558,7 +558,7 @@ LayoutEntry:
 IndexSpec:
     entity=ID '.' ('(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
 
-DataSourceKind returns string:
+ResourceKind returns string:
     Word;
 
 // The dropped kinds: they still parse so the error names the kind the author
@@ -1244,7 +1244,7 @@ InheritanceLayout returns string:
 
 // The aggregate's primary truth kind, a header colon modifier (replaces the
 // former body `persistenceStrategy:` clause).  Values align to the
-// `dataSource` `kind` set so the IR→binding mapping is an identity.  Default
+// `resource` `kind` set so the IR→binding mapping is an identity.  Default
 // (absent) is `state`.
 TruthKind returns string:
     Word;
@@ -1681,7 +1681,7 @@ ChannelRetention returns string:
     Word;
 
 // ChannelSource — the physical binding for a channel, system-scope, the
-// messaging twin of `dataSource`/`Resource`.  `for:` names the channel
+// messaging twin of `Resource`.  `for:` names the channel
 // (bare name), `use:` the `storage` that realises it.  The channel<->storage
 // compatibility matrix is enforced by the validator.
 ChannelSource:
@@ -1831,7 +1831,7 @@ CorrelationExpr infers Expression:
 // SQL-92 isolation levels, for `transactional: <level>` on a workflow and
 // `isolationLevel: <level>` on a command handler.  The default (when omitted, or
 // `transactional: default`) is
-// the state dataSource's `isolationLevel:`, else the connection's level
+// the state resource's `isolationLevel:`, else the connection's level
 // (Postgres = read committed; SQL Server = read committed).
 IsolationLevel returns string:
     Word;
@@ -2368,7 +2368,7 @@ Parameter:
 // position: a field name (`Property.name`), a parameter / object-field /
 // call-arg name (`LooseName`), and a bare name-ref in expression position
 // (`Name`).  These are the purely-defensive keywords (payload family,
-// storage / dataSource keys, page-metadata, tenancy, retrieval, capability,
+// storage / resource keys, page-metadata, tenancy, retrieval, capability,
 // generic carriers, …) that carry structural meaning ONLY at their own
 // declaration site and must never steal a domain identifier.  Factored here
 // (M-T5.18 Track A) so a new such keyword is admitted ONCE instead of threaded

@@ -68,14 +68,14 @@ describe("effects", () => {
     const loom = {
       systems: [
         {
-          deployables: [{ dataSourceNames: ["st", "crm", "mail", "mail2"] }],
+          deployables: [{ resourceNames: ["st", "crm", "mail", "mail2"] }],
           storages: [
             { name: "pg", type: "postgres" },
             { name: "api", type: "restApi" },
             { name: "box", type: "smtp" },
             { name: "files", type: "s3" },
           ],
-          dataSources: [
+          resources: [
             { name: "st", storageName: "pg" },
             { name: "crm", storageName: "api" },
             { name: "mail", storageName: "box" },
@@ -98,12 +98,12 @@ describe("effects", () => {
     const loom = {
       systems: [
         {
-          deployables: [{ dataSourceNames: [], channelSourceNames: ["lifecycleBus"] }],
+          deployables: [{ resourceNames: [], channelSourceNames: ["lifecycleBus"] }],
           storages: [
             { name: "bus", type: "rabbitmq" },
             { name: "other", type: "redis" },
           ],
-          dataSources: [],
+          resources: [],
           channelSources: [
             { name: "lifecycleBus", channelName: "Lifecycle", storageName: "bus" },
             { name: "unbound", channelName: "Audit", storageName: "other" },

@@ -13,7 +13,7 @@
   framework + storage, with per-aggregate binding deferred to v2 as
   override-only.
 
-**Decision.** **Per-context for v1, all kinds.** A `dataSource`
+**Decision.** **Per-context for v1, all kinds.** A `resource`
 binds at granularity `(context, kind)`. All aggregates in a context
 share the same primary store (state or eventLog), the same derived
 stores (cache, snapshot, replica), and the same per-kind config
@@ -42,14 +42,14 @@ primary form).
 
 **Validator rules implied.**
 
-- `dataSource.for:` references a context, never an aggregate.
+- `resource.for:` references a context, never an aggregate.
   Parser/validator rejects an aggregate-qualified `for:` in v1 with
   a diagnostic that links to this decision.
 - "Two aggregates in the same context bind to different physical
   stores" is unrepresentable in v1.
 - ES + state-based aggregates may coexist in one context, each
   resolving to the context's `kind: eventLog` or `kind: state`
-  dataSource respectively.
+  resource respectively.
 
 **Affects.**
 
@@ -60,4 +60,4 @@ primary form).
 - `bounded-context-model.md` — §"Per-aggregate storage" still
   accurately frames v1 + v2; this decision pins it.
 
-**Enforced by:** none, tracked by #6013 — no test refuses an aggregate-qualified `dataSource for:`; only the (context, kind) duplicate check exists
+**Enforced by:** none, tracked by #6013 — no test refuses an aggregate-qualified `resource for:`; only the (context, kind) duplicate check exists

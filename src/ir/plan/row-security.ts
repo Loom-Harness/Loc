@@ -10,9 +10,9 @@
 import { PROVENANCE_TABLE } from "../../util/provenance-table.js";
 import { TENANT_COLUMN } from "../../util/tenant-names.js";
 import type {
-  DataSourceIR,
   DeclaredSystemIR,
   EnrichedBoundedContextIR,
+  ResourceIR,
   SystemIR,
 } from "../types/loom-ir.js";
 import type { ColumnType, MigrationsIR } from "../types/migrations-ir.js";
@@ -25,14 +25,14 @@ import { contextTenantTables, systemTableClass } from "./tenant-tables.js";
 /** The `kind: state` binding of context `name`, which carries the switch. */
 const stateBinding = (
   name: string,
-  sys: Pick<DeclaredSystemIR, "dataSources">,
-): DataSourceIR | undefined =>
-  sys.dataSources.find((d) => d.contextName === name && d.kind === "state");
+  sys: Pick<DeclaredSystemIR, "resources">,
+): ResourceIR | undefined =>
+  sys.resources.find((d) => d.contextName === name && d.kind === "state");
 
 /** What the model says for context `name`; undefined when it says nothing. */
 export function contextRowSecurity(
   name: string,
-  sys: Pick<DeclaredSystemIR, "dataSources">,
+  sys: Pick<DeclaredSystemIR, "resources">,
 ): "on" | "off" | undefined {
   return stateBinding(name, sys)?.rowSecurity;
 }
@@ -78,7 +78,7 @@ export interface RowSecurityPlan {
  *  The system tables are the deployable's, and hold rows of each of its contexts, so one
  *  context that has it on puts them under it. */
 function rowSecurityPlan(
-  sys: Pick<SystemIR, "tenancy" | "dataSources" | "subdomains">,
+  sys: Pick<SystemIR, "tenancy" | "resources" | "subdomains">,
   contexts: readonly EnrichedBoundedContextIR[],
   histories: readonly ChainHistory[],
   systemTables: SystemTables,
@@ -139,7 +139,7 @@ function rowSecurityPlan(
 
 /** The same, of a deployable that renders the generations `migrations`. */
 export const deployableRowSecurity = (
-  sys: Pick<SystemIR, "tenancy" | "dataSources" | "subdomains" | "deployables">,
+  sys: Pick<SystemIR, "tenancy" | "resources" | "subdomains" | "deployables">,
   contexts: readonly EnrichedBoundedContextIR[],
   migrations: readonly MigrationsIR[],
   systemTables: SystemTables,
@@ -151,5 +151,5 @@ export const deployableRowSecurity = (
 /** Whether a deployable that hosts `contextNames` sets the tenant on its transactions. */
 export const deployableSecuresRows = (
   contextNames: readonly string[],
-  sys: Pick<DeclaredSystemIR, "dataSources">,
+  sys: Pick<DeclaredSystemIR, "resources">,
 ): boolean => contextNames.some((name) => contextRowSecurity(name, sys) === "on");

@@ -1002,7 +1002,7 @@ workflow TransferCredit transactional: serializable { … }
 The level is the level of **every** transaction the workflow opens: its
 command `create`s, its reactions (`on(e: …)` reactors and event-started
 `create`s).  Without a level of its own, a
-`transactional` workflow takes its state dataSource's `isolationLevel:`; a
+`transactional` workflow takes its state resource's `isolationLevel:`; a
 workflow without `transactional` pins none, and its reactions run at the
 connection default.  The plan's `bodyIsolation` states the level of each body, so no backend
 decides it.

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { parseString } from "../../_helpers/parse.js";
 
-const model = (contexts: string, dataSources: string, index: string) => `
+const model = (contexts: string, resources: string, index: string) => `
 system S {
   subdomain M {
     context C has handlers { aggregate Order has crud { code: string } }
@@ -17,7 +17,7 @@ system S {
   deployable d {
     platform: node
     contexts: ${contexts}
-    resources: ${dataSources}
+    resources: ${resources}
     serves: A
     port: 4000
   }
@@ -29,7 +29,7 @@ describe("bare one-item list", () => {
       const { model: ast, errors } = await parseString(src);
       expect(errors).toEqual([]);
       const [sys] = lowerModel(ast).systems;
-      return sys!.deployables.map((d) => [d.contextNames, d.dataSourceNames]);
+      return sys!.deployables.map((d) => [d.contextNames, d.resourceNames]);
     };
     const bare = await lower(model("C", "st", "Order.code"));
     expect(bare).toEqual(await lower(model("[C]", "[st]", "[Order.code]")));

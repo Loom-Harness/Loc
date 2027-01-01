@@ -20,15 +20,6 @@ export {
   validateFilterBypassSupport,
   validateTenancyFilterBypass,
 } from "./context-filter-checks.js";
-export {
-  validateContextSingleHost,
-  validateDataSourceCoverage,
-  validateFileFieldObjectStorage,
-  validateRowSecurity,
-  validateSavingShapeSupport,
-  validateSingleStoragePerType,
-  validateVanillaDocumentScope,
-} from "./datasource-checks.js";
 export { validateDefaultDeny } from "./default-deny-checks.js";
 export { validateDapperSupport } from "./orm-adapter-checks.js";
 export {
@@ -48,6 +39,15 @@ export {
   validateNeedCapabilities,
   validateResourceConfig,
 } from "./resource-capability-checks.js";
+export {
+  validateContextSingleHost,
+  validateFileFieldObjectStorage,
+  validateResourceCoverage,
+  validateRowSecurity,
+  validateSavingShapeSupport,
+  validateSingleStoragePerType,
+  validateVanillaDocumentScope,
+} from "./resource-coverage-checks.js";
 export {
   backendPlatformsHostingEachContext,
   validateEventSourcedStorage,

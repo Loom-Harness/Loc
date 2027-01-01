@@ -236,7 +236,7 @@ describe("the composer actually varies with the new axes", () => {
     ).not.toContain("Thing: ownTable");
   });
 
-  it("an event-sourced subject under inheritance gets the base's state dataSource", () => {
+  it("an event-sourced subject under inheritance gets the base's state resource", () => {
     for (const inheritance of ["tph", "tpc"] as const) {
       const src = composeSource({ ...base, inheritance, shape: "eventLog" });
       expect(src, `${inheritance}`).toContain("resource mainBase { for: Main, kind: state");

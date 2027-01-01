@@ -4,12 +4,12 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import {
-  dataSourceKindForAggregate,
   isDocumentShaped,
-  resolveDataSourceConfig,
-  resolveDataSourceForAggregate,
+  resolveResourceConfig,
+  resolveResourceForAggregate,
   resolveWorkflowIsolation,
-} from "../../src/ir/util/resolve-datasource.js";
+  resourceKindForAggregate,
+} from "../../src/ir/util/resolve-resource.js";
 import { parseValid } from "../_helpers/parse.js";
 
 const SRC = `
@@ -44,54 +44,54 @@ system Sys {
 }
 `;
 
-describe("dataSourceKindForAggregate", () => {
+describe("resourceKindForAggregate", () => {
   it("maps stateBased + (default) to `state`", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(SRC)));
     const ctx = loom.systems[0]!.subdomains[0]!.contexts.find((c) => c.name === "Orders")!;
     const order = ctx.aggregates.find((a) => a.name === "Order")!;
-    expect(dataSourceKindForAggregate(order)).toBe("state");
+    expect(resourceKindForAggregate(order)).toBe("state");
   });
 
   it("maps eventSourced to `eventLog`", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(SRC)));
     const ctx = loom.systems[0]!.subdomains[0]!.contexts.find((c) => c.name === "Orders")!;
     const invoice = ctx.aggregates.find((a) => a.name === "Invoice")!;
-    expect(dataSourceKindForAggregate(invoice)).toBe("eventLog");
+    expect(resourceKindForAggregate(invoice)).toBe("eventLog");
   });
 });
 
-describe("resolveDataSourceForAggregate", () => {
-  it("resolves a stateBased aggregate to its kind:state dataSource", async () => {
+describe("resolveResourceForAggregate", () => {
+  it("resolves a stateBased aggregate to its kind:state resource", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(SRC)));
     const sys = loom.systems[0]!;
     const ctx = sys.subdomains[0]!.contexts.find((c) => c.name === "Orders")!;
     const order = ctx.aggregates.find((a) => a.name === "Order")!;
-    const ds = resolveDataSourceForAggregate(order, ctx, sys);
+    const ds = resolveResourceForAggregate(order, ctx, sys);
     expect(ds?.name).toBe("ordersState");
     expect(ds?.schema).toBe("orders");
   });
 
-  it("resolves an eventSourced aggregate to its kind:eventLog dataSource", async () => {
+  it("resolves an eventSourced aggregate to its kind:eventLog resource", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(SRC)));
     const sys = loom.systems[0]!;
     const ctx = sys.subdomains[0]!.contexts.find((c) => c.name === "Orders")!;
     const invoice = ctx.aggregates.find((a) => a.name === "Invoice")!;
-    const ds = resolveDataSourceForAggregate(invoice, ctx, sys);
+    const ds = resolveResourceForAggregate(invoice, ctx, sys);
     expect(ds?.name).toBe("ordersEventLog");
     // Its tables follow the context's state resource.
-    expect(resolveDataSourceConfig(invoice, ctx, sys)?.schema).toBe("orders");
+    expect(resolveResourceConfig(invoice, ctx, sys)?.schema).toBe("orders");
   });
 
-  it("resolves a different context's aggregate to its own dataSource", async () => {
+  it("resolves a different context's aggregate to its own resource", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(SRC)));
     const sys = loom.systems[0]!;
     const ctx = sys.subdomains[0]!.contexts.find((c) => c.name === "Billing")!;
     const receipt = ctx.aggregates.find((a) => a.name === "Receipt")!;
-    const ds = resolveDataSourceForAggregate(receipt, ctx, sys);
+    const ds = resolveResourceForAggregate(receipt, ctx, sys);
     expect(ds?.name).toBe("receiptsState");
     // No schema declared on this binding → raw IR value is undefined.
-    // (The defaulting to `snake(ctx.name)` lives in resolveDataSourceConfig,
-    // not the raw resolver — see resolveDataSourceConfig tests below.)
+    // (The defaulting to `snake(ctx.name)` lives in resolveResourceConfig,
+    // not the raw resolver — see resolveResourceConfig tests below.)
     expect(ds?.schema).toBeUndefined();
   });
 
@@ -102,17 +102,17 @@ describe("resolveDataSourceForAggregate", () => {
     const billingCtx = sys.subdomains[0]!.contexts.find((c) => c.name === "Billing")!;
     const order = ordersCtx.aggregates.find((a) => a.name === "Order")!;
     // Order belongs to Orders, not Billing → no match.
-    expect(resolveDataSourceForAggregate(order, billingCtx, sys)).toBeUndefined();
+    expect(resolveResourceForAggregate(order, billingCtx, sys)).toBeUndefined();
   });
 });
 
-describe("resolveDataSourceConfig (with implicit defaults)", () => {
+describe("resolveResourceConfig (with implicit defaults)", () => {
   it("passes the DSL `schema:` through verbatim when set", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(SRC)));
     const sys = loom.systems[0]!;
     const ctx = sys.subdomains[0]!.contexts.find((c) => c.name === "Orders")!;
     const order = ctx.aggregates.find((a) => a.name === "Order")!;
-    const cfg = resolveDataSourceConfig(order, ctx, sys);
+    const cfg = resolveResourceConfig(order, ctx, sys);
     expect(cfg?.schema).toBe("orders");
     expect(cfg?.name).toBe("ordersState");
   });
@@ -122,7 +122,7 @@ describe("resolveDataSourceConfig (with implicit defaults)", () => {
     const sys = loom.systems[0]!;
     const ctx = sys.subdomains[0]!.contexts.find((c) => c.name === "Billing")!;
     const receipt = ctx.aggregates.find((a) => a.name === "Receipt")!;
-    const cfg = resolveDataSourceConfig(receipt, ctx, sys);
+    const cfg = resolveResourceConfig(receipt, ctx, sys);
     // Billing context, no DSL schema → defaulted to "billing".
     expect(cfg?.schema).toBe("billing");
   });
@@ -142,7 +142,7 @@ system Sys {
     const sys = loom.systems[0]!;
     const ctx = sys.subdomains[0]!.contexts[0]!;
     const order = ctx.aggregates[0]!;
-    expect(resolveDataSourceConfig(order, ctx, sys)).toBeUndefined();
+    expect(resolveResourceConfig(order, ctx, sys)).toBeUndefined();
   });
 
   it("snake-cases a multi-word context name for the default", async () => {
@@ -159,7 +159,7 @@ system Sys {
     const sys = loom.systems[0]!;
     const ctx = sys.subdomains[0]!.contexts[0]!;
     const agg = ctx.aggregates[0]!;
-    const cfg = resolveDataSourceConfig(agg, ctx, sys);
+    const cfg = resolveResourceConfig(agg, ctx, sys);
     // OrderHistory → order_history.
     expect(cfg?.schema).toBe("order_history");
   });
@@ -167,7 +167,7 @@ system Sys {
 
 // ---------------------------------------------------------------------------
 // resolveWorkflowIsolation — workflow.transactional: <level> overrides the
-// state-kind dataSource's `isolationLevel:` default; otherwise the dataSource
+// state-kind resource's `isolationLevel:` default; otherwise the resource
 // value flows through; otherwise undefined.
 // ---------------------------------------------------------------------------
 
@@ -240,7 +240,7 @@ system Sys {
     expect(resolveWorkflowIsolation(wf, ctx, sys)).toBeUndefined();
   });
 
-  it("only consults the state-kind dataSource, not eventLog/cache/etc.", async () => {
+  it("only consults the state-kind resource, not eventLog/cache/etc.", async () => {
     // A source cannot say this: `isolationLevel:` on an event log is refused.
     const { sys, ctx } = await build(`
 system Sys {
@@ -261,11 +261,11 @@ system Sys {
 }
 }`);
     const wf = ctx.workflows[0]!;
-    const dataSources = sys.dataSources.map((d) =>
+    const resources = sys.resources.map((d) =>
       d.kind === "eventLog" ? { ...d, isolationLevel: "serializable" as const } : d,
     );
-    expect(dataSources.some((d) => d.isolationLevel)).toBe(true);
-    expect(resolveWorkflowIsolation(wf, ctx, { dataSources })).toBeUndefined();
+    expect(resources.some((d) => d.isolationLevel)).toBe(true);
+    expect(resolveWorkflowIsolation(wf, ctx, { resources })).toBeUndefined();
   });
 });
 
@@ -295,7 +295,7 @@ system Sys {
 }
 }`);
     const a = agg(ctx, "A");
-    expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(false);
+    expect(isDocumentShaped(a, resolveResourceConfig(a, ctx, sys))).toBe(false);
   });
 
   it("is a document when the state binding names the aggregate `document`", async () => {
@@ -308,7 +308,7 @@ system Sys {
 }
 }`);
     const a = agg(ctx, "A");
-    expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(true);
+    expect(isDocumentShaped(a, resolveResourceConfig(a, ctx, sys))).toBe(true);
   });
 
   it("is a document through a binding no deployable lists", async () => {
@@ -321,7 +321,7 @@ system Sys {
   resource cState { for: C, kind: state, use: pg, shape: { A: document } }
 }`);
     const a = agg(ctx, "A");
-    expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(true);
+    expect(isDocumentShaped(a, resolveResourceConfig(a, ctx, sys))).toBe(true);
   });
 
   it("is relational when the binding's entry says `relational`", async () => {
@@ -334,7 +334,7 @@ system Sys {
 }
 }`);
     const a = agg(ctx, "A");
-    expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(false);
+    expect(isDocumentShaped(a, resolveResourceConfig(a, ctx, sys))).toBe(false);
   });
 
   it("leaves an aggregate the map does not name relational", async () => {
@@ -347,6 +347,6 @@ system Sys {
 }
 }`);
     const b = agg(ctx, "B");
-    expect(isDocumentShaped(b, resolveDataSourceConfig(b, ctx, sys))).toBe(false);
+    expect(isDocumentShaped(b, resolveResourceConfig(b, ctx, sys))).toBe(false);
   });
 });

@@ -128,7 +128,7 @@ export interface HandlerHatch {
  *  resolved; `undefined` when the handler is emitted with no host (no caller). */
 export interface HatchHost {
   readonly deployable: DeployableIR;
-  readonly sys: Pick<SystemIR, "user" | "tenancy" | "unjoined" | "dataSources">;
+  readonly sys: Pick<SystemIR, "user" | "tenancy" | "unjoined" | "resources">;
 }
 
 /** The contract of `h` in `ctx`, or `undefined` when `h` is not hand-written. */

@@ -51,7 +51,7 @@ function planTestStubsIn(loom: EnrichedLoomModel, against?: string): TestStubPla
   let target = against;
   if (target === undefined) {
     const backends = deployables.filter(
-      (d) => d.targetName === undefined && d.dataSourceNames.length > 0,
+      (d) => d.targetName === undefined && d.resourceNames.length > 0,
     );
     if (backends.length !== 1) {
       return {

@@ -11,7 +11,7 @@
 // platform adapters keyed by sourceType name.
 //
 // Layering: a foundational vocabulary module (`util/` altitude) — it
-// type-imports only the IR vocabulary (`DataSourceKind`/`StorageKind`/
+// type-imports only the IR vocabulary (`ResourceKind`/`StorageKind`/
 // `LoomInterface`) and is read across the pipeline: the language
 // validators (`resource.ts`), IR enrichment + validation, system
 // composition, and the platform/generator resource-client adapters.
@@ -27,7 +27,7 @@
 // hardcoded compatibility matrix exactly (relational stores back
 // state; kv stores back cache; append stores back eventLog).
 
-import type { DataSourceKind, LoomInterface } from "../ir/types/loom-ir.js";
+import type { LoomInterface, ResourceKind } from "../ir/types/loom-ir.js";
 
 export type { LoomInterface } from "../ir/types/loom-ir.js";
 
@@ -80,21 +80,19 @@ export interface SourceTypeDescriptor {
  *  the refining capability (if any) it implies.  Keeping the surface
  *  keyword fine-grained while the registry reasons in infra kinds is
  *  the Phase-1 decision (RFC §3.5; plan "keep fine-grained kinds"). */
-export const SURFACE_KIND_MAP: Record<
-  DataSourceKind,
-  { infraKind: InfraKind; capability?: string }
-> = {
-  state: { infraKind: "database", capability: "state" },
-  eventLog: { infraKind: "eventLog" },
-  cache: { infraKind: "cache" },
-  objectStore: { infraKind: "objectStore" },
-  queue: { infraKind: "queue" },
-  api: { infraKind: "api" },
-  // Surface `kind: mailer` → infra kind `email`.  The user-facing keyword
-  // avoids the `email`-field/expression collision (see the email-resource
-  // plan §1); the registry reasons in the coarse infra kind `email`.
-  mailer: { infraKind: "email" },
-};
+export const SURFACE_KIND_MAP: Record<ResourceKind, { infraKind: InfraKind; capability?: string }> =
+  {
+    state: { infraKind: "database", capability: "state" },
+    eventLog: { infraKind: "eventLog" },
+    cache: { infraKind: "cache" },
+    objectStore: { infraKind: "objectStore" },
+    queue: { infraKind: "queue" },
+    api: { infraKind: "api" },
+    // Surface `kind: mailer` → infra kind `email`.  The user-facing keyword
+    // avoids the `email`-field/expression collision (see the email-resource
+    // plan §1); the registry reasons in the coarse infra kind `email`.
+    mailer: { infraKind: "email" },
+  };
 
 const set = <T>(...xs: T[]): ReadonlySet<T> => new Set(xs);
 
@@ -270,7 +268,7 @@ seedBuiltins();
 // ── Lookups ──────────────────────────────────────────────────────────
 
 /** Does a storage of `sourceType` support the user-facing `kind`? */
-export function supportsSurfaceKind(sourceType: string, kind: DataSourceKind): boolean {
+export function supportsSurfaceKind(sourceType: string, kind: ResourceKind): boolean {
   const descriptor = REGISTRY.get(sourceType);
   if (!descriptor) return false;
   const { infraKind, capability } = SURFACE_KIND_MAP[kind];
@@ -281,7 +279,7 @@ export function supportsSurfaceKind(sourceType: string, kind: DataSourceKind): b
 
 /** The sorted list of registered sourceTypes that support `kind` —
  *  used to render the "kind X requires a storage of type …" diagnostic. */
-export function sourceTypesForSurfaceKind(kind: DataSourceKind): string[] {
+export function sourceTypesForSurfaceKind(kind: ResourceKind): string[] {
   return [...REGISTRY.keys()].filter((name) => supportsSurfaceKind(name, kind)).sort();
 }
 
@@ -300,10 +298,7 @@ export function isCacheStore(sourceType: string): boolean {
 
 /** The valid interfaces for `kind` on `sourceType` (empty when
  *  unsupported). */
-export function interfacesFor(
-  sourceType: string,
-  kind: DataSourceKind,
-): ReadonlySet<LoomInterface> {
+export function interfacesFor(sourceType: string, kind: ResourceKind): ReadonlySet<LoomInterface> {
   const descriptor = REGISTRY.get(sourceType);
   if (!descriptor) return new Set();
   return descriptor.supports[SURFACE_KIND_MAP[kind].infraKind]?.interfaces ?? new Set();
@@ -329,7 +324,7 @@ const INTERFACE_PREFERENCE: readonly LoomInterface[] = [
  *  `undefined` when the kind is unsupported. */
 export function defaultInterfaceFor(
   sourceType: string,
-  kind: DataSourceKind,
+  kind: ResourceKind,
 ): LoomInterface | undefined {
   const valid = interfacesFor(sourceType, kind);
   return INTERFACE_PREFERENCE.find((i) => valid.has(i));
@@ -338,7 +333,7 @@ export function defaultInterfaceFor(
 /** The capabilities a `sourceType` offers for `kind` (empty when
  *  unsupported) — the set a need's required capabilities must be a
  *  subset of (RFC §5). */
-export function capabilitiesFor(sourceType: string, kind: DataSourceKind): ReadonlySet<string> {
+export function capabilitiesFor(sourceType: string, kind: ResourceKind): ReadonlySet<string> {
   const descriptor = REGISTRY.get(sourceType);
   if (!descriptor) return new Set();
   return descriptor.supports[SURFACE_KIND_MAP[kind].infraKind]?.capabilities ?? new Set();

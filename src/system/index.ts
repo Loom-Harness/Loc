@@ -123,7 +123,7 @@ import { migrationIntents, pendingMigrations, removedContextHosts } from "./migr
 import { buildMigrations, deltaPending, type MigrationWarning } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
-import { renderDataSourcesMd } from "./resources.js";
+import { renderResourcesMd } from "./resources.js";
 import { renderSmap } from "./smap.js";
 import { memorySnapshotStore } from "./snapshot.js";
 import { renderSourceMap } from "./sourcemap.js";
@@ -572,10 +572,10 @@ function emitSystem(
   // That renderer is gone, so the sidecar was pure weight in every generated
   // project — a second serialisation of a model nothing reads.
   out.set(ARTIFACT_PATHS.c4Model, renderC4Model(sys));
-  // DataSource routing — derived markdown view of how `dataSource`
+  // Resource routing — derived markdown view of how `resource`
   // declarations route domain contexts to physical storage.  Pairs
   // with the resource validators.  See `resources.ts`.
-  out.set(ARTIFACT_PATHS.dataSources, renderDataSourcesMd(sys));
+  out.set(ARTIFACT_PATHS.resources, renderResourcesMd(sys));
   // Whose rows each table holds.  See `tables.ts`.
   out.set(
     ARTIFACT_PATHS.tables,
@@ -1648,10 +1648,10 @@ function sidecarResourceBindings(
 ): { envVar: string; url: string; slug: string }[] {
   const transportStorages = channelTransportStorageNames(sys);
   const out: { envVar: string; url: string; slug: string }[] = [];
-  for (const name of d.dataSourceNames) {
-    const resource = sys.dataSources.find((r) => r.name === name);
+  for (const name of d.resourceNames) {
+    const resource = sys.resources.find((r) => r.name === name);
     if (!resource?.storageName) continue;
-    const isCache = cacheStoragesOf(sys, { dataSourceNames: [resource.name] }).length > 0;
+    const isCache = cacheStoragesOf(sys, { resourceNames: [resource.name] }).length > 0;
     if (resource.kind !== "mailer" && resource.kind !== "queue" && !isCache) continue;
     const storage = sys.storages.find((s) => s.name === resource.storageName);
     if (!storage) continue;
@@ -1676,8 +1676,8 @@ function s3SidecarBindings(
   sys: DeclaredSystemIR,
 ): { envVar: string; url: string; slug: string }[] {
   const out: { envVar: string; url: string; slug: string }[] = [];
-  for (const name of d.dataSourceNames) {
-    const resource = sys.dataSources.find((r) => r.name === name);
+  for (const name of d.resourceNames) {
+    const resource = sys.resources.find((r) => r.name === name);
     if (resource?.kind !== "objectStore" || !resource.storageName) continue;
     const storage = sys.storages.find((s) => s.name === resource.storageName);
     if (storage?.type !== "s3" || s3DeclaredEndpoint(storage)) continue;
@@ -1716,11 +1716,11 @@ function renderStorageSidecars(sys: DeclaredSystemIR): { services: string[][]; v
   const transportStorages = channelTransportStorageNames(sys);
   // A redis storage a wired `kind: cache` resource reads through gets the
   // same Valkey image, without a password: it holds only cache entries.
-  const wired = new Set(sys.deployables.flatMap((d) => d.dataSourceNames));
+  const wired = new Set(sys.deployables.flatMap((d) => d.resourceNames));
   const cacheStorages = new Set(
-    sys.dataSources
+    sys.resources
       .filter(
-        (r) => wired.has(r.name) && cacheStoragesOf(sys, { dataSourceNames: [r.name] }).length > 0,
+        (r) => wired.has(r.name) && cacheStoragesOf(sys, { resourceNames: [r.name] }).length > 0,
       )
       .map((r) => r.storageName),
   );

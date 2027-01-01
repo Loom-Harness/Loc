@@ -235,7 +235,7 @@ describe("Python typed in-system api client", () => {
 
   it("does NOT give the caller /files routes it has no object store for (F7)", async () => {
     // The shared TypedDict is all the caller needs.  Mounting the upload
-    // endpoints would need an objectStore dataSource it never binds.
+    // endpoints would need an objectStore resource it never binds.
     const files = await emit(fileSystem());
     expect(pyHas(files, "shipping_svc/app/http/files_routes.py")).toBe(false);
     expect(files.get("shipping_svc/pyproject.toml") ?? "").not.toContain("python-multipart");

@@ -2,7 +2,7 @@ import type { ThrowKindName } from "../../util/intrinsic-matchers.js";
 import type { RepoOp } from "../../util/repository-contract.js";
 import type { DurationUnit } from "../../util/temporal.js";
 import type { Bypassing, BypassReadIR, KeyLookupIR } from "./context.js";
-import type { DataSourceKind, LoomInterface } from "./deployment.js";
+import type { LoomInterface, ResourceKind } from "./deployment.js";
 import type { CalledOperation } from "./members.js";
 import type { OriginRef, Written } from "./origin.js";
 import type { PageApiOpIR } from "./page-api.js";
@@ -621,7 +621,7 @@ export type RefTarget =
       /** The resource's declared name and infra kind, so a `.verb(...)` call on it can lower to a
        *  `resource-op` without re-resolving. */
       resourceName: string;
-      resourceKind: DataSourceKind;
+      resourceKind: ResourceKind;
       /** Set when the resource binds an in-system `api` — a `.op(...)` call on it resolves
        *  against that api's derived operation set, not the closed per-kind verb registry. */
       resourceApiName?: string;
@@ -676,7 +676,7 @@ export type CallTarget =
        *  `ResourceAdapter.emitOperation` renders the call. */
       resourceOp: {
         resourceName: string;
-        resourceKind: DataSourceKind;
+        resourceKind: ResourceKind;
         verb: string;
         capability: string;
         interface?: LoomInterface;
