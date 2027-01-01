@@ -36,10 +36,10 @@ describe("blankTsLiterals", () => {
 
 describe("the cost of a scan", () => {
   it("reads what it has written only where a `/` may open a regex", () => {
-    const test = vi.spyOn(RegExp.prototype, "test");
+    const tested = vi.spyOn(RegExp.prototype, "test");
     blankTsLiterals("a > b;\n".repeat(50));
-    const arrows = test.mock.contexts.filter((re) => (re as RegExp).source.startsWith("=>"));
-    test.mockRestore();
+    const arrows = tested.mock.contexts.filter((re) => (re as RegExp).source.startsWith("=>"));
+    tested.mockRestore();
     expect(arrows).toHaveLength(0);
   });
 });
