@@ -138,7 +138,7 @@ export function bodyActs(env: ActEnv): BodyActs {
   };
   const names = (agg: string) => gateNames(aggregate(agg), ctx);
   // What the body does to a row whose parts it has read is held to those parts.
-  const readByLists = rowsReadByLists(statements, ctx.aggregates);
+  const readByLists = rowsReadByLists(statements, ctx);
   const judged = (agg: string, row: string, indent: string): string[] =>
     readByLists.has(row) && savesAsRead(aggregate(agg))
       ? [`${indent}${T.judgedByLists}(${N.binding(row)});`]

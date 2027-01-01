@@ -40,6 +40,11 @@ system S { subdomain D { context C {
     destroy requires lines.count == 0 { }
     operation shrink(to: int) { capacity := to }
     operation rename(to: string) { title := to }
+    fee: int = 0
+    operation add(price: int, called: string) { lines += Line { price: price }  total := total + price  title := called }
+    operation charge() { fee := total * 2 }
+    operation closeIf() { precondition total == 0  opens := 0 }
+    operation refee(to: int) { fee := to }
     operation count(by: int) { total := total + by }
   }
   aggregate Plain { name: string  destroy { } }
@@ -50,6 +55,18 @@ system S { subdomain D { context C {
     if read.size == 0 { read.rename("x") }
     unread.rename(unread.title)
   }
+  criterion Without(tag: string) of Cart = not this.tags.contains(tag)
+  criterion Called(title: string) of Cart = this.title == title
+  command Sweep { tag: string }
+  commandHandler Sweep(c: Sweep) {
+    let bare = Cart.all(Without(c.tag))
+    for b in bare { b.rename("x") }
+    let same = Cart.all(Called(c.tag))
+    for s in same { s.rename("x") }
+    if let one = Cart.find(Without(c.tag)) { one.rename("x") }
+  }
+  command Settle { cart: Cart id }
+  commandHandler Settle(c: Settle) { let t = Cart.get(c.cart)  if t.total == 0 { t.rename("x") } }
 } } }
 language D { term Cart { plural: Carts } term Plain { plural: Plains } term Line { plural: Lines } }
 `;
@@ -60,16 +77,19 @@ const named = async (name: string) => (await context()).aggregates.find((a) => a
 it("an operation that reads one by any way, or assigns what an invariant ties to one or to a total", async () => {
   const agg = await named("Cart");
   const judging = agg.operations.filter((op) => judgesByLists(agg, op)).map((op) => op.name);
-  expect(judging).toEqual([
-    "sum",
-    "viaDerived",
-    "viaFunction",
-    "viaCall",
-    "inBranch",
+  expect(judging.sort()).toEqual([
+    "add",
+    "charge",
+    "closeIf",
+    "count",
     "gated",
+    "inBranch",
     "raise",
     "shrink",
-    "count",
+    "sum",
+    "viaCall",
+    "viaDerived",
+    "viaFunction",
   ]);
 });
 
@@ -84,10 +104,25 @@ it("a destroy whose rule reads one", async () => {
 it("a handler that reads one of a row, by the name it gives the row", async () => {
   const ctx = await context();
   const seal = ctx.commandHandlers.find((h) => h.name === "Seal")!;
-  expect([...rowsReadByLists(seal.statements, ctx.aggregates)]).toEqual(["read"]);
+  expect([...rowsReadByLists(seal.statements, ctx)]).toEqual(["read"]);
+});
+
+it("a handler that reads a stored total, or found the row by a query over a list", async () => {
+  const ctx = await context();
+  const rows = (name: string) =>
+    [...rowsReadByLists(ctx.commandHandlers.find((h) => h.name === name)!.statements, ctx)].sort();
+  expect(rows("Settle")).toEqual(["t"]);
+  expect(rows("Sweep")).toEqual(["b", "bare", "one"]);
 });
 
 it("ties the plain fields of an invariant, but not one kept in step with the parts", async () => {
   const groups = plainFieldGroups(await named("Cart")).map((g) => g.map((f) => f.name));
-  expect(groups).toEqual([["title"], ["total"], ["capacity"], ["limit"], ["opens", "closes"]]);
+  expect(groups).toEqual([
+    ["title"],
+    ["total"],
+    ["capacity"],
+    ["limit"],
+    ["opens", "closes"],
+    ["fee"],
+  ]);
 });

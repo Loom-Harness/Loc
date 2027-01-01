@@ -247,7 +247,7 @@ export function honoWorkflowStmtTarget(
     return arg === undefined ? undefined : renderArg(arg);
   };
   // A workflow changes no row itself: it sends, and the handler loads a copy of its own.
-  const readByLists = acts ? new Set<string>() : rowsReadByLists(gates.statements, ctx.aggregates);
+  const readByLists = acts ? new Set<string>() : rowsReadByLists(gates.statements, ctx);
   const sentByLists = (row: string, aggName: string, indent: string): string[] => {
     const agg = readByLists.has(row) && ctx.aggregates.find((a) => a.name === aggName);
     return agg && savesAsRead(agg)

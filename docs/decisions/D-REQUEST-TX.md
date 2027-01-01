@@ -48,9 +48,9 @@ commits it before the answer goes out.
   - A write that changes a part or a list, or was decided by one, is refused with 409
     `problem.concurrent-write`: written beside a change it has not seen, it would take that
     back.  `src/ir/plan/list-judged.ts` says which are decided so: an operation or a `destroy`
-    that reads a part or a list, an operation that assigns a field an invariant ties to them
-    or to a stored total of them, and what a handler or a workflow does to a row whose parts
-    its body read.
+    that reads a part, a list or a stored total of them, an operation that assigns such a
+    total or a field an invariant ties to any of these, and what a handler or a workflow does
+    to a row whose parts its body read, or which it found by a query over a list.
   - Any other save writes the plain fields it has changed and no more, so the last write wins
     for each of them, and a total the other request stored beside its part stays.  Fields an
     invariant ties together are written together.

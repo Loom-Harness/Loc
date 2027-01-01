@@ -51,6 +51,9 @@ const aggregate = (name) => `
         operation sell(qty: int) { precondition open: not closed  targets += ${name}Target { label: "s", hits: qty }  total := total + qty }
         operation raise(limit: int) { this.limit := limit }
         operation nothing() { emit ${name}Poked { row: id } }
+        operation surcharge(n: int) { total := total + n }
+        operation closeTotal() { precondition unpaid: total == 0  closed := true }
+        operation greet(peer: Peer id) { precondition open: not closed  peers += peer }
         operation recount() { total := targets.sum(t => t.hits) }
         operation close() { precondition empty: targets.count == 0  closed := true }
         operation seal() { closed := true }
@@ -74,6 +77,12 @@ const aggregate = (name) => `
       workflow Hear${name} { on(e: ${name}Pinged) { send Append${name} { row: e.row, label: e.label } } }
       workflow Start${name} { create(row: ${name} id, label: string) { send Append${name} { row: row, label: label } } }
       criterion ${name}Titled(title: string) of ${name} = this.title == title
+      criterion ${name}Missing(title: string, peer: Peer id) of ${name} = this.title == title and not this.peers.contains(peer)
+      command ShutAll${name} { title: string  peer: Peer id }
+      commandHandler ShutAll${name}(c: ShutAll${name}) {
+        let found = ${name}.all(${name}Missing(c.title, c.peer))
+        for r in found { r.seal() }
+      }
       command AppendAll${name} { title: string  label: string }
       commandHandler AppendAll${name}(c: AppendAll${name}) {
         let found = ${name}.all(${name}Titled(c.title))
@@ -92,7 +101,7 @@ system ParallelAppends {
     }
   }
   api AdsApi has routes(of: Sales) {
-    ${names.map((n) => `route POST "/add_all/${n.toLowerCase()}" send Ads.AppendAll${n}  route POST "/seal/${n.toLowerCase()}" send Ads.Finish${n}`).join("\n    ")}
+    ${names.map((n) => `route POST "/add_all/${n.toLowerCase()}" send Ads.AppendAll${n}  route POST "/shut_all/${n.toLowerCase()}" send Ads.ShutAll${n}  route POST "/seal/${n.toLowerCase()}" send Ads.Finish${n}`).join("\n    ")}
   }
   storage primary { type: postgres }
   resource state { for: Ads, kind: state, use: primary, shape: { ${names.map((n) => `${n}: ${SHAPES[n]}`).join(", ")} } }
@@ -273,6 +282,7 @@ const checkAppends = (databaseUrl, persistence) =>
       await beside("a field an invariant ties to the total: the total agrees with the parts,", "raise", () => ({ limit: 5 }), (row, raised) => apart(row) || (ok(raised) && row.limit !== 5));
       await beside("a recount: the total agrees with the parts,", "recount", () => ({}), apart);
       await beside("a close of an empty row: no closed row has a part", "close", () => ({}), shut);
+      await beside("a close at a total of nothing: no closed row has a part", "close_total", () => ({}), shut);
       await beside("a handler that read the parts: no sealed row has a part", `/seal/${name.toLowerCase()}`, (id) => ({ row: id }), shut);
       await beside("a workflow that read the parts: no sealed row has a part", `/workflows/shutting_${name.toLowerCase()}`, (id) => ({ row: id }), shut);
       await rounds("a part added beside a delete of an empty row: not both", async (noted, at) => {
@@ -282,6 +292,26 @@ const checkAppends = (databaseUrl, persistence) =>
         noted(results.filter((r) => ![403, 404].includes(r.status)));
         return results.filter(ok).length === 1 ? undefined : { results };
       });
+
+      await rounds("a surcharge beside a part that is added: the total holds every success", async (noted) => {
+        const id = await made();
+        const results = noted(await together([[`${path}/${id}/sell`, { qty: 5 }], [`${path}/${id}/surcharge`, { n: 1 }]]));
+        const row = await read(id);
+        const due = (ok(results[0]) ? 5 : 0) + (ok(results[1]) ? 1 : 0);
+        return row.total === due && row.targets.length === (ok(results[0]) ? 1 : 0) ? undefined : { row, results };
+      });
+      // A query over an `X id[]` of an embedded aggregate fails by itself (#9384).
+      if (SHAPES[name] !== "embedded")
+        await rounds("a handler that picked rows by a list: no shut row has what it was picked without", async (noted, at) => {
+          const id = await made();
+          const title = `picked ${at}`;
+          await post(`${path}/${id}/rename`, { title });
+          const sent = [[`${path}/${id}/greet`, { peer: peers[0] }], [`/shut_all/${name.toLowerCase()}`, { title, peer: peers[0] }]];
+          const results = await together(at % 2 ? sent.reverse() : sent);
+          noted(results.filter((r) => r.status !== 422));
+          const row = await read(id);
+          return row.closed && row.peers.length > 0 ? { row, results } : undefined;
+        });
 
       const renames = await rounds("plain fields alone: every rename is answered with success", async (noted) => {
         const id = await made(["a"]);
