@@ -5,7 +5,10 @@
 // (`event-stream` in the corpus); no fixture reaches the other two.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finalizeTsModule } from "../../../src/generator/_imports/ts.js";
-import { renderHistoryWire } from "../../../src/generator/typescript/emit/audit-history.js";
+import {
+  renderAuditHistoryModule,
+  renderHistoryWire,
+} from "../../../src/generator/typescript/emit/audit-history.js";
 import { renderEventStreamWire } from "../../../src/generator/typescript/event-stream-read.js";
 import { renderInstanceWire } from "../../../src/generator/typescript/instance-wire.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -106,7 +109,7 @@ beforeAll(async () => {
   project = tsProject("reader-wires");
   for (const [rel, text] of await generateSystemFiles(SOURCE)) {
     if (
-      /^d\/(sales\/(value-objects|ids|events)|kernel\/.*|host\/events|platform\/audit\/history|platform\/auth\/user-types)\.ts$/.test(
+      /^d\/(sales\/(value-objects|ids|events)|kernel\/.*|host\/events|platform\/auth\/user-types)\.ts$/.test(
         rel,
       )
     )
@@ -115,6 +118,8 @@ beforeAll(async () => {
   const emit = (file: string, text: string) => project.write(file, finalize(text, file));
   emit("host/track.wire.ts", renderInstanceWire(workflow("Track"), ctx)!);
   emit("host/ledger.wire.ts", renderInstanceWire(workflow("Ledger"), ctx)!);
+  // Whole: the app ships of it what its own readers use.
+  emit("platform/audit/history.ts", renderAuditHistoryModule(false));
   emit("sales/order.history.wire.ts", renderHistoryWire(ctx, aggregate("Order")));
   emit(
     "sales/account.events.wire.ts",

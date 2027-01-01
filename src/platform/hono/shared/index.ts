@@ -63,6 +63,7 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
       sys,
       migrations,
       emitTrace,
+      wholeHelpers,
       styleAdapter,
       sourcemap,
     }): Map<string, string> {
@@ -75,7 +76,7 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
           contexts,
           pins,
           { deployable, sys, migrations, styleAdapter },
-          { emitTrace, sourcemap },
+          { emitTrace, wholeHelpers, sourcemap },
         ),
       );
     },

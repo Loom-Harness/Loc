@@ -41,12 +41,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { importRepositories } from "./repositories.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
 /** Aggregate → how its rows are stored. */
@@ -409,7 +409,7 @@ async function runInApp(model, entryOf, adapter, urls) {
   try {
     const src = join(genDir, "system.ddd");
     writeFileSync(src, model);
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(genDir, "out")], { stdio: "pipe" });
+    await generateWithHelpers(src, join(genDir, "out"));
     const dir = join(genDir, "out", "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
     const { resetDatabase } = await import("./cases.mjs");

@@ -45,7 +45,11 @@ describe("read audit on node", () => {
   }, 60_000);
 
   it("ships the kit verbatim, and only with a read observer", async () => {
-    expect(files.get(KIT)).toBe(readFileSync("kit/node/platform/recording-reads.ts", "utf8"));
+    // The app takes the declarations it reads, each as the kit has it.
+    const kit = new Set(readFileSync("kit/node/platform/recording-reads.ts", "utf8").split("\n"));
+    const shipped = files.get(KIT)!.split("\n");
+    expect(shipped.filter((l) => !kit.has(l) && !l.startsWith("import "))).toEqual([]);
+    expect(shipped.join("\n")).toContain("export async function recordingReads");
     const plain = await generateSystemFiles(model("", "is changeAudited"));
     expect([plain.has(KIT), plain.has(RECORDER)]).toEqual([false, false]);
     expect([...plain.values()].join("\n")).not.toMatch(/ServedRows|recordingReads|runRead/);

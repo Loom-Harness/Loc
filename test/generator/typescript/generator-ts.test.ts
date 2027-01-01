@@ -196,8 +196,8 @@ language Domain { term Cart { plural: Carts } }
       const als = files.get("platform/obs/als.ts")!;
       // Non-HTTP code (repository, dispatcher, domain on --trace) resolves
       // the ambient RequestContext (correlation id, principal, locale,
-      // scope id, logger) through `requestContext()` / `requestLog()`,
-      // which read Node's AsyncLocalStorage — wired by the request-id
+      // scope id, logger) through `requestLog()`, which reads Node's
+      // AsyncLocalStorage — wired by the request-id
       // middleware.
       expect(als).toMatch(/from "node:async_hooks"/);
       expect(als).toMatch(/export interface RequestContext \{/);
@@ -207,7 +207,6 @@ language Domain { term Cart { plural: Carts } }
       expect(als).toMatch(
         /export const requestContextStore = new AsyncLocalStorage<RequestContext>/,
       );
-      expect(als).toMatch(/export function requestContext\(\): RequestContext \| undefined/);
       // Outside-request fallback to baseLogger so the helper never throws.
       expect(als).toMatch(/export function requestLog\(\): RequestLogger \{[\s\S]+baseLogger/);
     });

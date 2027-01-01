@@ -32,6 +32,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resetDatabase } from "./cases.mjs";
 import { applyMigrationsStmt, databasesOfDeployable, MIGRATOR_IMPORT } from "./emitted-schema.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -301,7 +302,7 @@ async function runModel(model, label, mikro, entrySource) {
       mkdirSync(join(genDir, "shop", "adapters"), { recursive: true });
       writeFileSync(join(genDir, "shop", "adapters", "fake-bank.ts"), BANK);
     }
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    await generateWithHelpers(src, genDir);
     const dir = join(genDir, "shop");
     // The harness installs drizzle and PGlite; MikroORM is the generated project's.
     if (mikro) {
