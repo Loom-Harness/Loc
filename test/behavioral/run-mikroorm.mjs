@@ -75,6 +75,7 @@ import { startMockIssuer } from "./oidc-mock.mjs";
 import { signIns } from "./principals.mjs";
 import { runDbMigrateChecks } from "./db-migrate.mjs";
 import { runOneConnectionChecks } from "./one-connection.mjs";
+import { runRowSeatChecks } from "./row-seats.mjs";
 
 // A delivery that waits for its next try would outlast the checks: at the default of 12
 // tries it parks after half an hour, at 5 after 15 seconds.
@@ -597,6 +598,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("one-connection"))) {
   oneConnectionBad = !reportChecks(await runOneConnectionChecks(DATABASE_URL));
 }
 
+// With `rowSecurity: on` each statement runs as its caller, and nothing of it stays on a
+// pooled connection (row-seats.mjs), on both adapters.
+let rowSeatsBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("row-seats"))) {
+  process.stdout.write("\n▶ row-seats  [drizzle and mikroorm]\n");
+  rowSeatsBad = !reportChecks(await runRowSeatChecks(DATABASE_URL));
+}
+
 let hangingBad = false;
 if (!EXTERNAL_BASE && (only.length === 0 || only.includes("hanging-calls"))) {
   process.stdout.write("\n▶ hanging-calls  [mikroorm]\n");
@@ -723,7 +732,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || oneConnectionBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0 || keptBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || oneConnectionBad || rowSeatsBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0 || keptBad > 0
     ? 1
     : 0,
 );

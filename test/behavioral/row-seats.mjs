@@ -11,18 +11,23 @@
 //   block     `with currentTenant = x` writes in x, and the caller reads on in its own
 //   across    an `ignoring tenantOwned` read answers every tenant's rows
 //   timer     a timer's listener works in each tenant in turn
+//   uploads   the cleanup deletes an unheld upload of any tenant, and keeps a held one
 //   pool      nothing of it stays on the one pooled connection
 //
 //   DATABASE_URL=… node row-seats.mjs      (from test/behavioral)
 //
 // `run-mikroorm.mjs` runs it after the corpus.
 
+import { execFile } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { bearer, startTestIssuer } from "../support/bearer.mjs";
 import { booted, query } from "./keyed-isolation.mjs";
 import { reportChecks } from "./mikro-app.mjs";
+
+const execute = promisify(execFile);
 
 const A = "a0000000-0000-4000-8000-000000000001";
 const B = "a0000000-0000-4000-8000-000000000002";
@@ -58,6 +63,7 @@ system Seats {
           emit Noted { text: text }
         }
       }
+      aggregate Paper is optimisticallyConcurrent { scan: File  create(scan: File) { scan := scan } }
       aggregate Echo is optimisticallyConcurrent { text: string  create(text: string) { text := text } }
       event Noted { text: string }
       channel Hearing { carries: Noted  delivery: queue  retention: work }
@@ -89,10 +95,12 @@ system Seats {
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource workState { for: Work, kind: state, use: primary, rowSecurity: on }
+  storage disk { type: localDisk }
+  resource scans { for: Work, kind: objectStore, use: disk }
   timerSource tick { for: Ticked, every: 5s }
   deployable d {
     platform: __PLATFORM__  contexts: [Directory, Work]
-    resources: [directoryState, workState]  serves: CoreApi  port: 4000
+    resources: [directoryState, workState, scans]  serves: CoreApi  port: 4000
     auth: required  tenant: user.tenantId
   }
 }
@@ -101,7 +109,24 @@ language Domain {
   term Note { plural: Notes }
   term Echo { plural: Echoes }
   term Mark { plural: Marks }
+  term Paper { plural: Papers }
 }
+`;
+
+/** One look of the upload cleanup, which the server takes at its start and every hour. */
+const LOOK = {
+  drizzle: `
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+const db = drizzle(new pg.Pool({ connectionString: process.env.DATABASE_URL }));`,
+  mikroorm: `
+import { MikroORM } from "@mikro-orm/postgresql";
+import config from "./mikro-orm.config";
+const db = (await MikroORM.init(config)).em;`,
+};
+const LOOK_BODY = `
+import { cleanUploads } from "./host/upload-cleanup";
+await cleanUploads(db as never).then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });
 `;
 
 /** Takes the tenant filter out of every read of the app at `dir`: what a query that forgot
@@ -118,7 +143,12 @@ function forgetFilters(dir, persistence) {
 }
 
 const run = (databaseUrl, persistence) => {
-  const write = (dir) => forgetFilters(dir, persistence);
+  let app;
+  const write = (dir) => {
+    app = dir;
+    forgetFilters(dir, persistence);
+    writeFileSync(join(dir, "look.ts"), LOOK[persistence] + LOOK_BODY);
+  };
   return booted(databaseUrl, persistence, SOURCE, { dir: "d", name: "row_seats", ownRole: true, pool: 1, write }, async ({ url, env, check, log }) => {
     const call = async (tenantId, method, path, body, key) => {
       const res = await fetch(`http://127.0.0.1:${env.PORT}/api${path}`, {
@@ -177,6 +207,26 @@ const run = (databaseUrl, persistence) => {
     const all = await call(A, "GET", "/everywhere");
     const [{ total }] = await query(url, "select count(*)::int as total from work.notes");
     check("across: an `ignoring tenantOwned` read answers every tenant's rows", all.status === 200 && all.body >= total - 2 && total > n, { all, total });
+
+    const upload = async (tenantId) => {
+      const form = new FormData();
+      form.set("file", new Blob(["bytes"], { type: "text/plain" }), "a.txt");
+      const res = await fetch(`http://127.0.0.1:${env.PORT}/api/files`, {
+        method: "POST",
+        headers: { authorization: bearer({ id: tenantId === A ? "ann" : "bob", tenantId, role: "clerk" }) },
+        body: form,
+      });
+      return res.json();
+    };
+    const files = [await upload(A), await upload(A), await upload(B)];
+    const paper = await call(A, "POST", "/papers", { scan: files[0] });
+    // Each look counts an upload's age, and the time since the look before it.
+    for (let i = 0; i < 2; i++) {
+      await query(url, "update d.__upload set uploaded_at = now() - interval '9 days', unheld_at = unheld_at - interval '9 hours'");
+      await execute("npx", ["tsx", "look.ts"], { cwd: app, env, timeout: 60_000 });
+    }
+    const kept = (await query(url, "select key from d.__upload")).map((r) => r.key);
+    check("uploads: the cleanup deletes an unheld one of any tenant, and keeps a held one", paper.status === 201 && kept.join() === files[0].key, { paper, files, kept, log: log() });
 
     const [{ login }] = await query(env.DATABASE_URL, "select session_user as login");
     const left = await until(async () => (await query(url, "select 1 from public.seen")).length > 3);
