@@ -51,7 +51,6 @@ import { tsProvSibling } from "./prov-names.js";
 import { pulledEvents } from "./raisable.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownValue } from "./render-expr.js";
-import { domainClassType } from "./render-module-expr.js";
 import { storedRowRead } from "./repository-find-builder.js";
 import { drizzleKindPredicate, repoTableName } from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
@@ -382,7 +381,7 @@ function saveObserveLines(
   return {
     before: onUpdate
       ? [
-          `    const persisted = isNew ? null : ((await ${storedRowRead(agg, ctx)}(aggregate.id)) as unknown as ${domainClassType(agg)} | null);`,
+          `    const persisted = isNew ? null : ${T.instanceOf}(await ${storedRowRead(agg, ctx)}(aggregate.id));`,
         ]
       : [],
     inTx: [
