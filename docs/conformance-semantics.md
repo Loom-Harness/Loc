@@ -1929,19 +1929,21 @@ the conforming backends, and the fix that established it.
   to and its save appends the versions after it, so a stream some other append
   has moved past rejects the first re-used version on the `(stream_type,
   stream_id, version)` key. The losing save answers the RS-40 409 and keeps
-  nothing.
+  nothing. Node checks an aggregate without the capability as well, and answers a lost
+  check with `problem.concurrent-write`
+  ([Concurrent saves](language-reference/03-domain-modeling.md#concurrent-saves));
+  a frozen backend does not check it.
 - **One copy per body.** Two reads that answer the same row in one body (by id, a
   `find`, a list, an `if let`, inside `with currentTenant` too) answer the same copy.
   What each variable changes adds up, one save stores it, and a `precondition` judges
-  the row with the changes made before it. With two copies the later save would undo
-  the earlier one where the aggregate has no version, and be a conflict with the
-  request's own write where it has one. Three limits:
+  the row with the changes made before it. With two copies the later save would
+  be a conflict with the request's own write. Three limits:
   - a query still asks the database, so a filter does not see a change that is not
     saved yet;
   - a handler a workflow sends to is a body of its own. A read after the `send`
     answers what the handler stored, and a row read before it stays as it was read;
   - a row somebody else changed between the two reads is a new copy, and saving the
-    first is the RS-40 409.
+    first is refused as a lost check.
 - **What a caller may do is asked per act, not per copy.** An act asks the write rules
   for its own caller, whichever read made the copy, and a mask is applied for the
   caller an answer goes to.

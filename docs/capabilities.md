@@ -57,16 +57,16 @@ never appear as form inputs, and a scaffolded list/detail page renders them as
 read-only stamped values rather than as links to an aggregate detail route.
 
 `optimisticallyConcurrent` lets the client see the version of a row and send it back.
-On node every row has the version and every save raises it, with or without the
-capability; the rule is
-[Concurrent saves](language-reference/03-domain-modeling.md#concurrent-saves):
+On node every save is checked against the row's version, with or without it: the rule is
+[Concurrent saves](language-reference/03-domain-modeling.md#concurrent-saves). The
+capability decides what the client takes part in:
 
 | | with `optimisticallyConcurrent` | without |
 |---|---|---|
 | `rowVersion` on the wire | yes, and as the `ETag` of a by-id read | no |
 | `If-Match` on a write | read | not read |
-| a stale write | 409 `problem.version-conflict` | the last write wins |
-| a frozen backend | has the column | has no column, except for a `shape: document` table |
+| a lost check | 409 `problem.version-conflict` | 409 `problem.concurrent-write` |
+| a frozen backend | has the column and checks | does not check; the last write wins |
 
 It is opt-in: write it last in the `is` list of each row-stored aggregate that needs it
 (or on a context). `ddd new` writes it and no macro adds it. It adds a single
@@ -84,7 +84,7 @@ java maps the column plainly and drives the bump itself rather than delegating t
 
 `countsRowVersion()` (`src/ir/enrich/version-check.ts`) says whether a row is counted on
 node, and `rowVersionGuarded()` beside it whether the client sees the version; the frozen
-backends count only the rows of the second. The counter's spellings come from one place,
+backends check only the rows of the second. The counter's spellings come from one place,
 `src/util/row-version.ts`.
 
 The counter is deliberately **not** called `version`: `version` is an ordinary
@@ -111,11 +111,13 @@ was *looking at*, and the client sends that as an `If-Match` entity-tag. The tag
 is **quoted** (RFC 9110 §8.8.3): `If-Match: "3"`, byte-identical to the `ETag`
 the read answered with. All five backends parse it; with the header absent each
 falls back to the version it just loaded, so the write-time guard still runs and
-the think-time one silently does not.
+the think-time one silently does not. That is all an aggregate without the capability
+has on node.
 
 **Which write paths check which version** is one derived fact,
 `checksVersion` (`src/ir/enrich/version-check.ts`), that the emitters render
-rather than decide:
+rather than decide. It is about what the client can send; a row whose aggregate lacks
+the capability is checked on node at its loaded version and not on a frozen backend:
 
 | Write path | `checksVersion` | Guard |
 |---|---|---|

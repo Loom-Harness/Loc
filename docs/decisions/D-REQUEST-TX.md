@@ -29,10 +29,14 @@ commits it before the answer goes out.
   has ended and before the answer goes out.  A read that fails records nothing.
 - **A cached by-id answer** is stored only when the cache was asked before the transaction
   opened: the snapshot may be older than the mark the cache gives.
-- **A root is written by id and tenant**, the tenant its row was loaded in.  A write that
-  matches no row answers 409.  Without a version it is `problem.concurrent-write`, the
-  answer to a transaction the database refused because a row was changed under it: the
-  request can be sent again, and then finds what is there.
+- **A root is written by id, tenant and version**: the tenant its row was loaded in, and the
+  version the save expects ([ch 03 § Concurrent saves](../language-reference/03-domain-modeling.md#concurrent-saves)).
+  A write that matches no row because another request changed it answers 409.  Where the
+  client does not see the version it is `problem.concurrent-write`, the answer to a
+  transaction the database refused because a row was changed under it: the request can be
+  sent again, and then finds what is there.  A row that was deleted, or that the database's
+  row security keeps from the writer, answers 404; of a tenant's row that is gone nobody can
+  tell whether it was deleted or moved, so that is a 409 as well.
 - **A row whose save failed or was undone is spent.**  Hand-written code that catches the
   failure of a `save` or a `saveAll` loads each of its rows again: an act on the old object, or
   a save of it, throws.  Its fields, version and events belong to a write that is not there.

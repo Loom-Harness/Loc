@@ -5,8 +5,9 @@
 // synthetic field, `token rowVersion: int = 1`: the client sees the version of the
 // row and can send it back as `If-Match`.
 //
-// On node every row has the counter and every save raises it (`countsRowVersion` in
-// `ir/enrich/version-check.ts`).  The frozen backends have the `row_version` column and the guarded write (`UPDATE … WHERE id = $1 AND
+// That is all it decides on node, where every row has the counter and every save is
+// checked (`countsRowVersion` in `ir/enrich/version-check.ts`).  The frozen backends
+// have the `row_version` column and the guarded write (`UPDATE … WHERE id = $1 AND
 // row_version = $2`, 409 when it matches no row) only for an aggregate with it.
 //
 // It lives at IR level (`ir/util/`) so the validator, the system migrations

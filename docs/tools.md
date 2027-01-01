@@ -1672,7 +1672,10 @@ What an operator should know:
 A request whose transaction Postgres refuses because another one was changing the
 same rows (a serialization failure, `40001`, or a deadlock, `40P01`) answers **409**
 (`problem.concurrent-write`) without `Retry-After`, and logs `conflict`. Nothing of
-it is stored and the app does not retry it; the client may send it again. Where the
+it is stored and the app does not retry it; the client may send it again. A save that
+finds its row changed since it was loaded is answered the same way, unless the aggregate
+`is optimisticallyConcurrent`
+([Concurrent saves](language-reference/03-domain-modeling.md#concurrent-saves)). Where the
 route may already have done something outside the database (sent a mail, changed a
 stored file, queued a job, called another service, run `extern` code), the answer
 names it.

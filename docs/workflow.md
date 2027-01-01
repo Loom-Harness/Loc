@@ -556,8 +556,8 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   `with currentTenant` block too: what each variable changes adds up, and is stored
   by one save. A query still asks the database, so a
   filter does not see a change that is not saved yet. A row somebody else changed
-  between two reads is a new copy; saving the first is then a version conflict, where
-  the aggregate is `optimisticallyConcurrent`.
+  between two reads is a new copy; saving the first then answers 409
+  ([Concurrent saves](language-reference/03-domain-modeling.md#concurrent-saves)).
 
   ```ddd
   commandHandler Twice(cmd: Twice) {
@@ -901,20 +901,24 @@ await work.join(async (work) => { … });                    // no savepoint of 
 <!-- gate: `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts` -->
 
 An `UPDATE` or a `DELETE` of an aggregate's root names the tenant its row was loaded in
-beside its id:
+beside its id and [the version it expects](language-reference/03-domain-modeling.md#concurrent-saves).
+For `aggregate Job is tenantOwned { code: string  closed: bool = false }`:
 
 ```ts
-// node — ordering/order.repository.ts
-const updated = await tx.update(schema.orders).set(rootRow)
-  .where(and(eq(schema.orders.id, aggregate.id), eq(schema.orders.tenantId, loadedTenant(aggregate))))
-  .returning({ id: schema.orders.id });
-if (updated.length === 0) throw new LostRow("Order", aggregate.id as string);
+// node — desk/job.repository.ts
+const expected = loadedVersion(job);
+const updated = await tx.update(schema.jobs).set(stampUpdateJob({ ...jobToRow(job), rowVersion: expected + 1 }, stampedBy(this.#work.caller)))
+  .where(and(eq(schema.jobs.id, job.id), eq(schema.jobs.tenant, loadedTenant(job)), eq(schema.jobs.rowVersion, expected)))
+  .returning({ id: schema.jobs.id });
+// … no row matched
+throw new LostRow("Job", job.id as string);
 ```
 
-Where another request has deleted the row or moved it to another tenant since, nothing is
-stored and the answer is 409: `problem.version-conflict` on a versioned aggregate,
-`problem.concurrent-write` on any other.  A row that belongs to no tenant can only have
-been deleted, and its save answers 404.
+Where another request has saved the row, deleted it or moved it to another tenant since,
+nothing is stored and the answer is 409: `problem.version-conflict` where the aggregate
+`is optimisticallyConcurrent`, `problem.concurrent-write` on any other.  A row of such an
+aggregate that belongs to no tenant and is gone can only have been deleted: its save
+answers 404, and its delete has nothing left to do.
 
 <!-- gate: `test/kit/node-refused-commit.test.ts`, `test/kit/node-row.test.ts` -->
 
