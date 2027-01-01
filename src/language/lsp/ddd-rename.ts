@@ -139,7 +139,11 @@ export class DddRenameProvider extends DefaultRenameProvider {
     edit: WorkspaceEdit,
   ): WorkspaceEdit | undefined {
     const documents = this.projectDocuments(document);
-    const texts = documents.map((d) => d.textDocument.getText().toLowerCase());
+    // A name that no word of the edited text spells has no use left to rewrite.  An api's
+    // operation spells a handler's name in another case.
+    const left = new Set(
+      edited.flatMap((d) => d.textDocument.getText().toLowerCase().match(/\w+/g) ?? []),
+    );
     const pairs = documents.map(
       (d, i): Edited => [d.parseResult.value, edited[i]!.parseResult.value],
     );
@@ -151,7 +155,7 @@ export class DddRenameProvider extends DefaultRenameProvider {
     // The edited project's build put its own plurals in place.
     inLanguageOf(projectLanguage(document.parseResult.value), () => {
       for (const { declaration, oldName, newName } of derivedRenames(pairs)) {
-        if (!texts.some((t) => t.includes(oldName.toLowerCase()))) continue;
+        if (!left.has(oldName.toLowerCase())) continue;
         for (const doc of documents) {
           const { uri } = doc.textDocument;
           if (isRenameableMember(declaration))

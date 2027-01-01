@@ -426,3 +426,13 @@ describe("rename of an error an api maps to a status", () => {
     expect(await rename(model("Refused", "§"), "Denied")).toBe(model("Denied"));
   });
 });
+
+describe("rename of a parameter read off the command a workflow starts on", () => {
+  it("rewrites the read", async () => {
+    const model = (by: string, at = ""): string => `system S { subdomain D { context O has handlers {
+  aggregate Task has crud { title: string  operation ship(${at}${by}: string) { title := ${by} } }
+  workflow W { create(c: CreateTask, x: string) { let m = c.title } create go(c: ShipTask, n: int) { let m = c.${by} } }
+} } }`;
+    expect(await rename(model("carrier", "§"), "via")).toBe(model("via"));
+  });
+});

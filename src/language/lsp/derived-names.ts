@@ -23,7 +23,8 @@ export function derivedRenames(documents: readonly Edited[]): DerivedRename[] {
     if (!was.$cstNode && oldName && newName && oldName !== newName)
       out.push({ declaration: was, oldName, newName });
     for (const [property, value] of Object.entries(was)) {
-      if (property.startsWith("$")) continue;
+      // What a macro writes into a body is used in that body alone.
+      if (property.startsWith("$") || property === "body") continue;
       const before = nodesIn(value);
       const after = nodesIn((is as unknown as Record<string, unknown>)[property]);
       if (before.length !== after.length) continue;
