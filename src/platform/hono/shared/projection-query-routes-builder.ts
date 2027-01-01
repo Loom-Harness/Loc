@@ -30,6 +30,7 @@ import {
   tsLongRange,
 } from "../../../generator/typescript/codec-spelling.js";
 import { databaseArmLines } from "../../../generator/typescript/database-arms.js";
+import { acrossTenants } from "../../../generator/typescript/emit/database-handle.js";
 import {
   mikroBypassedFilters,
   whereToMikroFilter,
@@ -90,6 +91,7 @@ import {
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { gateStatements, tsNot, tsPlain } from "../../../generator/typescript/ts-syntax.js";
 import { sizeOf } from "../../../ir/enrich/codec.js";
+import { dropsTenant } from "../../../ir/plan/cross-tenant-writes.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import {
   type GatheredRecord,
@@ -268,6 +270,8 @@ export function buildQueryProjectionsFile(
   /** Receives the query of each projection whose `from` source lives in another
    *  database: the producer's read port runs it (`emit/read-port.ts`). */
   portSources: PortSourceRead[] = [],
+  /** Row-level security is on: a read of every tenant says so to the database. */
+  rowsSecured = false,
 ): { routes: string; readers: string; wires: string | null } | null {
   const projections = (ctx.projections ?? []).filter(isQueryTimeProjection);
   if (projections.length === 0) return null;
@@ -450,6 +454,7 @@ export function buildQueryProjectionsFile(
       usingMikro,
       databaseOf(p),
       portSources,
+      rowsSecured,
     );
     routeParts.set(p.name, parts);
     readers.push(...parts.reader, "");
@@ -464,6 +469,7 @@ export function buildQueryProjectionsFile(
       usingMikro,
       databaseOf(p),
       portSources,
+      rowsSecured,
       true,
     );
     readers.push(...page.reader, "");
@@ -634,6 +640,8 @@ function emitQueryProjectionRoute(
   /** The projection's database, on a deployable with several. */
   database?: string,
   portSources: PortSourceRead[] = [],
+  /** Row-level security is on. */
+  rowsSecured = false,
   /** Render the reader of one page instead of the whole list. */
   paged = false,
 ): ProjectionParts {
@@ -699,7 +707,14 @@ function emitQueryProjectionRoute(
       return query;
     }
     // A page is cut from the whole read, which already gave the port its query.
-    if (!paged) portSources.push({ projection: p.name, params, setup, query });
+    if (!paged)
+      portSources.push({
+        projection: p.name,
+        params,
+        setup,
+        query,
+        everyTenant: dropsTenant(p.query),
+      });
     const args = [WORK, ...params.map((q) => wireToDomainExpr(q.name, q.type, ctx))].join(", ");
     return `${readPortRef(fromPort.context)}.${sourceMethod(p.name)}(${args})`;
   };
@@ -849,7 +864,7 @@ function emitQueryProjectionRoute(
       ...(params.length > 0 ? [`  const { ${params.map((q) => q.name).join(", ")} } = args;`] : []),
       ...(names(body, "db")
         ? [
-            `  return ${there}.run(async (__handle) => {`,
+            `  return ${acrossTenants(rowsSecured && dropsTenant(p.query), there)}.run(async (__handle) => {`,
             `    const db = ${handle};`,
             ...read.flatMap((l) => l.split("\n")).map((l) => (l === "" ? l : `  ${l}`)),
             "  });",

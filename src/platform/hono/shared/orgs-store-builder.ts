@@ -35,6 +35,8 @@ import { lines } from "../../../util/code-builder.js";
 export interface OrgsStoreOptions {
   readonly sys: SystemIR;
   readonly usingMikro: boolean;
+  /** Row-level security is on. */
+  readonly rowsSecured: boolean;
   /** Set when this deployable asks whether a tenant may be entered. */
   readonly asked: AskedRegistry | undefined;
   /** Set when the deployable admits a tenant other than the caller's own. */
@@ -51,7 +53,7 @@ const TENANT_PAGE = 200;
 export function renderOrgsStore(o: OrgsStoreOptions): string {
   const methods = [
     ...(o.asked ? stateOf(o.sys, o.asked, o.usingMikro) : []),
-    ...(o.admission?.recorded ? recordEntry(o.sys, o.usingMikro) : []),
+    ...(o.admission?.recorded ? recordEntry(o.sys, o.usingMikro, o.rowsSecured) : []),
     ...(o.listsTenants ? openTenants(o.sys, o.asked, o.usingMikro) : []),
   ];
   return lines(
@@ -158,7 +160,7 @@ function stateOf(sys: SystemIR, plan: AskedRegistry, usingMikro: boolean): strin
 
 /** One transaction holding an advisory lock on the (tenant, actor, reason, UTC day)
  *  key, so two concurrent first entries of a day make one row. */
-function recordEntry(sys: SystemIR, usingMikro: boolean): string[] {
+function recordEntry(sys: SystemIR, usingMikro: boolean, rowsSecured: boolean): string[] {
   const st = accessRecordStatements(sys);
   if (!st) return [];
   const text = (t: string, param: string): string => t.replace(/\{(org|actor|reason)\}/g, param);
@@ -170,7 +172,7 @@ function recordEntry(sys: SystemIR, usingMikro: boolean): string[] {
     "    /** Record that `actor` entered `org`, giving `reason`: one row per day, counted. */",
     "    async recordEntry(actor: string, org: string, reason: string): Promise<void> {",
     usingMikro
-      ? "      await conn.fork().transactional(async (em) => {"
+      ? `      await conn.fork(${rowsSecured ? "{ keepTransactionContext: true }" : ""}).transactional(async (em) => {`
       : "      await conn.transaction(async (tx) => {",
     `        await ${run(st.lock, "run")};`,
     `        const updated = (await ${run(st.update, "all")})${usingMikro ? "" : ".rows"} as unknown[];`,

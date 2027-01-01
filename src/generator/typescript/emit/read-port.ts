@@ -44,6 +44,7 @@ import {
 } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNot, tsPlain } from "../ts-syntax.js";
+import { acrossTenants } from "./database-handle.js";
 import { eventRowClassOf, rowClassOf } from "./mikroorm-entities.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -95,6 +96,8 @@ export interface PortSourceRead {
   /** Statements ahead of `query`; `db` is the producer's handle. */
   setup: readonly string[];
   query: string;
+  /** The projection reads `ignoring tenantOwned`. */
+  everyTenant?: boolean;
 }
 
 /** The port's method running projection `projection`'s `from` query. */
@@ -117,6 +120,8 @@ interface PortEmission {
   /** An aggregate's reads evaluate its scope in its repository (event-sourced,
    *  `shape: document`), so the port reads through that. */
   inProcess: (agg: EnrichedAggregateIR) => boolean;
+  /** Row-level security is on: the database shows a caller no row of another tenant. */
+  rowsSecured?: boolean;
 }
 
 /** The text of `port`'s module; `sources` holds the query of each
@@ -161,12 +166,17 @@ export function byIdThroughRepository(
 }
 
 /** `read`, which names its handle `db`, on the producer's own database as the caller. */
-function onOwnDatabase(e: PortEmission, read: readonly string[]): string[] {
+function onOwnDatabase(
+  e: PortEmission,
+  read: readonly string[],
+  /** It asks about rows of every tenant. */
+  everyTenant = false,
+): string[] {
   const handle = e.usingMikro
     ? `${symbolRef(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${T.sqlOf}<${TT.EntityManager}>(__handle), ${WORK}.caller)`
     : `${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(__handle)`;
   return [
-    `    return ${WORK}.on(${JSON.stringify(e.database)}).run(async (__handle) => {`,
+    `    return ${acrossTenants(everyTenant && e.rowsSecured, `${WORK}.on(${JSON.stringify(e.database)})`)}.run(async (__handle) => {`,
     `      const db = ${handle};`,
     ...read.map((l) => `  ${l}`),
     "    });",
@@ -309,9 +319,13 @@ function rivalLines(a: PortAggregate, e: PortEmission): string[] {
         ]),
     "    const rest = ids.filter((id) => !found.has(id));",
     "    if (rest.length === 0) return false;",
-    ...onOwnDatabase(e, [
-      `    return ${rowTenantsExpr(agg, e.ctx, "rest", e.usingMikro)}.some((tenant) => tenant !== ${WORK}.caller.tenant);`,
-    ]),
+    ...onOwnDatabase(
+      e,
+      [
+        `    return ${rowTenantsExpr(agg, e.ctx, "rest", e.usingMikro)}.some((tenant) => tenant !== ${WORK}.caller.tenant);`,
+      ],
+      true,
+    ),
     "  },",
   ];
 }
@@ -355,7 +369,7 @@ function sourceLines(s: PortSourceRead, e: PortEmission): string[] {
     `  async ${s.method ?? sourceMethod(s.projection)}(${[`${WORK}: ${STORE_WORK}`, ...s.params.map((p) => `${p.name}: ${paramType(p.type)}`)].join(", ")}) {`,
     ...(usesCaller ? [`    const currentUser = ${T.userOf}(${WORK}.caller);`] : []),
     // A repository works on its own database by itself.
-    ...(s.method ? text : onOwnDatabase(e, text)),
+    ...(s.method ? text : onOwnDatabase(e, text, s.everyTenant)),
     "  },",
   ];
 }

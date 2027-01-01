@@ -891,13 +891,16 @@ export async function withWork<Caller, T>(
 }
 
 // <row-security>
-/** Run `body`, which opens a store of platform rows, where no `work` is at hand: ahead of a
- *  request's own, and in a loop of the host. */
-export const onPlatform = <T>(db: Db, why: SystemScope, body: (db: Db) => Promise<T>): Promise<T> =>
-  withWork(db, why, NO_DELIVERY, (work) => work.run(body));
+/** Run `body`, which opens a store for `caller` where no `work` is at hand: ahead of a
+ *  request's own, and in a loop of the host.  In one short transaction, as `caller`. */
+export const callAs = <Caller, T>(
+  db: Db,
+  caller: Caller,
+  body: (db: Db, caller: Caller) => Promise<T>,
+): Promise<T> => withWork(db, caller, NO_DELIVERY, (work) => work.run((db) => body(db, caller)));
 
 const raisesNothing = (): never => {
-  throw new Error("a store of platform rows raises no events");
+  throw new Error("a store call of its own raises no events");
 };
 const NO_DELIVERY: Delivery = {
   record: raisesNothing,
