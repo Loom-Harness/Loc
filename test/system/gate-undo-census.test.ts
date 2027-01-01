@@ -147,7 +147,7 @@ function censusOf(app: App, files: ReadonlyMap<string, string>): string[] {
   const gates = gateFacts(app.model);
   const masks = maskSweep(app.variant, files, maskFacts(app.model), ["Org", "Order", "Hold"]);
   return [
-    ...unappliedGates(gates, gateSites(app.variant, files)),
+    ...unappliedGates(gates, gateSites(app.variant, files), app.variant),
     ...nodeCallFindings(files, gates, app.model),
     ...scopeFilterSweep(app.variant, files, aggregateFacts(app.model)).findings.map(
       (f) => `${f.problem} ${f.aggregate}@${f.scope}`,

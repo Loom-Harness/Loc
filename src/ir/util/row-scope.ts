@@ -789,7 +789,7 @@ function isIsSystem(e: ExprIR): boolean {
 
 /** Constant-fold the boolean skeleton: true / false where it is decided,
  *  undefined where it still depends on something. */
-function foldConst(e: ExprIR): boolean | undefined {
+export function foldConst(e: ExprIR): boolean | undefined {
   if (e.kind === "paren") return foldConst(e.inner);
   if (e.kind === "literal" && e.lit === "bool") return e.value === "true";
   if (e.kind === "unary" && e.op === "!") {
