@@ -216,6 +216,7 @@ import { resolvePageLink } from "../page-link.js";
 import { answeredEntity } from "../response-entity.js";
 import { sendAnswer } from "../send-result.js";
 import { isServedOperation } from "../served-operation.js";
+import { stateAround } from "../state-around.js";
 import { stdFunction } from "../stdlib.js";
 import { tenantIdTargetAt } from "../tenant-type.js";
 import { headsApiMember } from "../ui-apis.js";
@@ -589,15 +590,20 @@ export class Elaborator {
     // member (`this._name = …`), so typing `name := name` against the
     // shadowing parameter accepted a write its own target language rejects
     // (TS2322 / CS0029).  An explicit `this.` already skips the lexical scope.
+    // The state of a component, page, store, workflow or projection is written the
+    // same way (`stateAround`).
     const owner = scope.frame.owner;
     const headIsMember =
       !lv.call &&
       owner !== undefined &&
       (isAggregate(owner) || isEntityPart(owner)) &&
       declaresDataMember(owner, lv.head);
+    const state =
+      lv.call || lv.thisRef ? undefined : stateAround(lv).find((f) => f.name === lv.head);
     data.forEach((seg, i) => {
-      cur =
-        i === 0 && !lv.thisRef && !headIsMember ? this.synthName(seg, scope, lv) : step(cur, seg);
+      if (i === 0 && state) cur = this.resolveType(state.type, scope);
+      else if (i === 0 && !lv.thisRef && !headIsMember) cur = this.synthName(seg, scope, lv);
+      else cur = step(cur, seg);
       // What the path goes through is read, so a test before the write narrows it.
       const through =
         i < data.length - 1 || (lv.call && cur.kind === "optional" && isPartTy(cur.inner));

@@ -33,7 +33,7 @@ import {
   returnStmt,
   rowsOf,
 } from "../../api/index.js";
-import { contractRecords, idField } from "./_contracts-shared.js";
+import { contractRecords, fieldsFromParams, idField } from "./_contracts-shared.js";
 import {
   canHandlerName,
   canRecordName,
@@ -343,12 +343,7 @@ export default defineMacro({
     );
     const queryTimeRecords = queryTimeReads
       .filter(({ params }) => params.length > 0)
-      .map(({ handler, params }) =>
-        query(
-          queryRecordName(handler),
-          params.map((p) => field(p.name, cloneTypeRef(p.type))),
-        ),
-      );
+      .map(({ handler, params }) => query(queryRecordName(handler), fieldsFromParams(params)));
     const queryTimeHandlers = queryTimeReads.map(({ projection: p, shape, handler, params }) => {
       const read = memberAccess(
         params.length > 0

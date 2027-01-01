@@ -1,4 +1,5 @@
 import type { AggregateMember, NamedType, TypeRef } from "../../language/generated/ast.js";
+import { writtenFrom } from "../../language/macro-origin.js";
 import {
   assignStmt,
   callExpr,
@@ -120,7 +121,7 @@ export default defineMacro({
     const updateFields = writableUpdateFields(target).filter(hasType);
     // Per-field positional parameters; once input-type synthesis
     // lands this collapses to a single `input: <Name>Input` param.
-    const updateParams = updateFields.map((f) => param(f.name, cloneType(f.type)));
+    const updateParams = updateFields.map((f) => writtenFrom(param(f.name, cloneType(f.type)), f));
     // Per-field assignment statements: `<field> := <field>`.  The
     // bare lvalue resolves to the aggregate's field; the RHS is a
     // bare name reference resolving to the parameter of the same
@@ -149,7 +150,9 @@ export default defineMacro({
       // (settable at creation), so it uses createInputProperties — a
       // superset of the update params for any aggregate with immutables.
       const createFields = createInputProperties(target, { inherited: true }).filter(hasType);
-      const createParams = createFields.map((f) => param(f.name, cloneType(f.type)));
+      const createParams = createFields.map((f) =>
+        writtenFrom(param(f.name, cloneType(f.type)), f),
+      );
       members.push(create(createParams, assignBody(createFields)));
       // Canonical hard delete — no params, body is the gate alone (or
       // empty when ungated).

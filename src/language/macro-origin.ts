@@ -33,6 +33,30 @@ export interface OriginToken {
   readonly callNode: MacroCall | PostfixChain;
 }
 
+const WRITTEN_FROM = "$writtenFrom" as const;
+
+/** Say that a macro wrote `node` from the declaration `source` and gave it that name: the
+ *  field of a request record from the parameter it carries.  Renaming the one renames the
+ *  other, which only the macro knows. */
+export function writtenFrom<T extends AstNode>(node: T, source: AstNode): T {
+  (node as Record<string, unknown>)[WRITTEN_FROM] = source;
+  return node;
+}
+
+/** The declaration in the source whose name `node` carries: itself, or what a macro wrote
+ *  it from, through every macro in between (a field, the parameter `has crud` writes from
+ *  it, the field of the command that carries the parameter). */
+export function namedAfter(node: AstNode): AstNode {
+  let at = node;
+  for (
+    let from: unknown = at;
+    from;
+    from = (at as unknown as Record<string, unknown>)[WRITTEN_FROM]
+  )
+    at = from as AstNode;
+  return at;
+}
+
 /** Read the origin token off a node, if any.  Walks the `$container` chain
  * so a property buried inside a synthesised operation body still reports
  * its origin. */

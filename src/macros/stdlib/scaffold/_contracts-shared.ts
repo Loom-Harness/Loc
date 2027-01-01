@@ -26,6 +26,7 @@ import type {
   Property,
 } from "../../../language/generated/ast.js";
 import { isAggregate, isEntityPart } from "../../../language/generated/ast.js";
+import { writtenFrom } from "../../../language/macro-origin.js";
 import {
   apiReadFields,
   apiReadFieldsOf,
@@ -156,11 +157,17 @@ function fieldsFromProps(props: readonly (Property | Parameter)[]): Property[] {
   return props
     .filter((p) => p.type != null)
     .map((p) =>
-      field(p.name, cloneTypeRef(p.type), p.default ? { default: cloneExpr(p.default) } : {}),
+      writtenFrom(
+        field(p.name, cloneTypeRef(p.type), p.default ? { default: cloneExpr(p.default) } : {}),
+        p,
+      ),
     );
 }
 
-/** Clone a list of `Parameter`s (operation / find params) into request fields. */
-function fieldsFromParams(params: readonly Parameter[]): Property[] {
-  return params.filter((p) => p.type != null).map((p) => field(p.name, cloneTypeRef(p.type)));
+/** Clone a list of `Parameter`s (of an operation, a projection, a criterion) into request
+ *  fields. */
+export function fieldsFromParams(params: readonly Parameter[]): Property[] {
+  return params
+    .filter((p) => p.type != null)
+    .map((p) => writtenFrom(field(p.name, cloneTypeRef(p.type)), p));
 }

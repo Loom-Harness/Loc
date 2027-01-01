@@ -1,11 +1,9 @@
 import { isRepository } from "../../../language/generated/ast.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
-import type { BoundedContext, Expression, TypeRef } from "../../api/index.js";
+import type { BoundedContext, Expression, } from "../../api/index.js";
 import {
   callExpr,
-  cloneTypeRef,
   defineMacro,
-  field,
   letStmt,
   memberAccess,
   namedType,
@@ -17,6 +15,7 @@ import {
   returnStmt,
   rowsOf,
 } from "../../api/index.js";
+import { fieldsFromParams } from "./_contracts-shared.js";
 import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
 import { criterionAggName, type PagedReadSource, pagedHandlerName } from "./_paged-shared.js";
 
@@ -95,7 +94,7 @@ export default defineMacro({
     const handlerName = pagedHandlerName(aggName, read.name);
     const recordName = queryRecordName(handlerName);
     const readParams = read.params.filter((p) => p.type != null);
-    const fields = readParams.map((p) => field(p.name, cloneTypeRef(p.type as TypeRef)));
+    const fields = fieldsFromParams(readParams);
     const fromQuery = (name: string) => memberAccess(nameRef(QUERY_PARAM), name) as Expression;
     const body = [
       // `requires <Policy>()` — the handler's authorization gate; the

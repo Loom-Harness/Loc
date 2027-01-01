@@ -51,8 +51,10 @@ import {
   isWithExpr,
   type LanguageTerm,
   type RecordRef,
+  type Route,
   type SendTarget,
 } from "../generated/ast.js";
+import { namedAfter } from "../macro-origin.js";
 import { declarationsOnPath, isLinkPosition, resolvePageLink } from "../page-link.js";
 import { pageMacroSites, writtenNodes } from "../page-macro-sites.js";
 import { envForNode } from "../type-system.js";
@@ -263,7 +265,7 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       if (record === target) push(at(node, "record"));
       if (isSendRhs(node.$container))
         for (const field of node.$container.fields)
-          if (field.name === name && memberNamed(record, name) === target) push(at(field, "name"));
+          if (field.name === name && carries(record, name, target)) push(at(field, "name"));
     } else if (isRecordRef(node)) {
       // `route POST "/orders/{id}/ship" send Ordering.ShipOrder`
       const record = sentRecord(node);
@@ -271,11 +273,11 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       // `{ payload: raw body }` fills a field of the record
       if (record && isRoute(node.$container))
         for (const bind of node.$container.binds)
-          if (bind.field === name && memberNamed(record, name) === target) push(at(bind, "field"));
+          if (bind.field === name && carries(record, name, target)) push(at(bind, "field"));
       // `{task}` in the path of a route fills the field of that name, unless it is the wire
       // name of a binding (`job: path "task"`)
       const route = node.$container;
-      if (record && isRoute(route) && memberNamed(record, name) === target) {
+      if (record && isRoute(route) && carries(record, name, target)) {
         const path = at(route, "path");
         const wire = route.binds.some((b) => b.source === "path" && b.wire === name);
         if (path && !wire) {
@@ -321,18 +323,22 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
   return [...out, ...collectApiCallSites(root, target, newName)];
 }
 
-/** The routes of `root` whose path has a `{newName}` that `target`, a field of the record they
- *  send, does not fill: under that name the placeholder would fill it. */
+/** The routes of `root` whose path has a `{newName}` that the field of the record
+ *  they send that is `target`, or is written from it, does not fill: under that name the placeholder would fill it. */
 export function routesTaking(root: AstNode, target: AstNode, newName: string): AstNode[] {
   const name = (target as { name?: unknown }).name;
-  if (typeof name !== "string" || !isPayloadDecl(target.$container)) return [];
+  if (typeof name !== "string") return [];
+  const filled = (route: Route): boolean => {
+    const record = sentRecord(route.sends);
+    return record !== undefined && carries(record, name, target);
+  };
   return AstUtils.streamAst(root)
     .filter(isRoute)
     .filter(
       (route) =>
         !!route.$cstNode && // macro-written: its path follows the new name
         route.path.includes(`{${newName}}`) &&
-        sentRecord(route.sends) === target.$container &&
+        filled(route) &&
         !route.binds.some((b) => b.field === name && b.source === "path" && b.wire === newName),
     )
     .toArray();
@@ -417,6 +423,13 @@ function projectDecl(from: AstNode, name: string, type: string): AstNode | undef
       AstUtils.getContainerOfType(n, (c): c is AstNode => c.$type === "BoundedContext") === context,
   );
   return local ?? all[0];
+}
+
+/** Whether the field `name` of the request `record` is `target`, or is written from it (the
+ *  command of an operation has a field per parameter). */
+function carries(record: AstNode, name: string, target: AstNode): boolean {
+  const field = memberNamed(record, name);
+  return field !== undefined && namedAfter(field) === target;
 }
 
 function typeRefTarget(type: unknown): AstNode | undefined {

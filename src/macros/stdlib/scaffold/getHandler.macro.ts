@@ -1,7 +1,8 @@
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { isProperty, isRepository, type Statement } from "../../../language/generated/ast.js";
+import { writtenFrom } from "../../../language/macro-origin.js";
 import { FIND_ABSENT_DETAIL, repoOpVerb } from "../../../util/repository-contract.js";
-import type { Aggregate, BoundedContext, Expression, TypeRef } from "../../api/index.js";
+import type { Aggregate, BoundedContext, Expression, } from "../../api/index.js";
 import {
   callExpr,
   cloneTypeRef,
@@ -21,6 +22,7 @@ import {
   rowsOf,
   targetFields,
 } from "../../api/index.js";
+import { fieldsFromParams } from "./_contracts-shared.js";
 import { getHandlerName, getReadSource } from "./_get-shared.js";
 import { QUERY_PARAM, queryRecordName, recordLocal } from "./_handlers-shared.js";
 
@@ -121,7 +123,7 @@ export default defineMacro({
       // The criterion's declared params → the record's fields, cloned through
       // the factories so a `Money` / `X id` type keeps its resolved type.
       const critParams = src.criterion.params.filter((p) => p.type != null);
-      fields = critParams.map((p) => field(p.name, cloneTypeRef(p.type as TypeRef)));
+      fields = fieldsFromParams(critParams);
       const lookup = memberAccess(
         rowsOf(src.aggName, repo.name),
         repoOpVerb("select-one", "criterion"),
@@ -152,7 +154,7 @@ export default defineMacro({
         // field is optional.
         const type = cloneTypeRef(f.type);
         type.optional = false;
-        return field(c, type);
+        return writtenFrom(field(c, type), f);
       });
       read = [
         letStmt(
