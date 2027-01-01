@@ -120,6 +120,27 @@ describe("rename of what a generated command takes its field from", () => {
     expect(await rename(model("§title", "carrier"), "heading")).toBe(model("heading", "carrier"));
   });
 
+  describe("where the aggregate writes its own create", () => {
+    const own = (field: string, param: string): string => {
+      const [f, p] = [field, param].map((n) => n.replace("§", ""));
+      return `system S {
+  subdomain D { context O has handlers {
+    aggregate Entry { ${field}: string  create(${param}: string) { ${f} := ${p} } }
+    workflow W { create(x: string) { send CreateEntry { ${p}: x } } }
+  } }
+  api A has routes(of: D) { route POST "/mk/{${p}}" send O.CreateEntry }
+}`;
+    };
+
+    it("leaves the command when the field is renamed: it carries the parameter", async () => {
+      expect(await rename(own("§who", "who"), "label")).toBe(own("label", "who"));
+    });
+
+    it("rewrites the uses of the create's parameter", async () => {
+      expect(await rename(own("who", "§who"), "label")).toBe(own("who", "label"));
+    });
+  });
+
   it("rewrites the placeholder of a parameter a criterion's or a projection's read takes", async () => {
     const reads = (param: string, max: string): string => `system S {
   subdomain D { context O has handlers, pagedHandler(of: Titled) {
