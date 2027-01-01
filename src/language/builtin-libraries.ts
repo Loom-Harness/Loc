@@ -58,12 +58,14 @@ import { moneyMembers, namesMoney } from "./builtin-money.js";
 import { callsParseMethod, parseMembers, wire } from "./builtin-parse.js";
 import { namesCanResult, permissionQueryMembers } from "./builtin-permission-query.js";
 import { callsQueueStats, queueStatsMembers } from "./builtin-queue-stats.js";
+import { contextsAmong } from "./composed-roots.js";
 import { headerCalls } from "./decl-header.js";
 import {
   type BoundedContext,
   isAggregate,
   isBoundedContext,
   isEnumDecl,
+  isModel,
   type Model,
 } from "./generated/ast.js";
 import type { BoundDecl } from "./tenancy-scope.js";
@@ -265,10 +267,7 @@ export function builtinEnumsDeclaring(name: string, from: AstNode | undefined): 
  *  that gathers every name the model can resolve. */
 export function builtinsUsedIn(roots: readonly AstNode[]): readonly AstNode[] {
   const used = new Set<Library>();
-  for (const root of roots) {
-    for (const n of AstUtils.streamAst(root)) {
-      if (isBoundedContext(n)) for (const l of librariesSeenFrom(n)) used.add(l);
-    }
-  }
+  for (const ctx of contextsAmong(roots.flatMap((r) => (isModel(r) ? r.members : [r]))))
+    for (const l of librariesSeenFrom(ctx)) used.add(l);
   return [...used].flatMap((l) => l.ctx.members);
 }

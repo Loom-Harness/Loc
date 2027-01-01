@@ -5,14 +5,15 @@
 // whole project because one OpenAPI document can carry several apis, and the
 // handler name is the operationId.
 
-import { type AstNode, AstUtils } from "langium";
+import type { AstNode } from "langium";
 import { contextMembers } from "../../../language/builtin-libraries.js";
-import { composedFor } from "../../../language/composed-roots.js";
+import { composedFor, contextsAmong, declarationsIn } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Aggregate,
   type BoundedContext,
   isAggregate,
+  isApi,
   isBoundedContext,
   isCommandHandler,
   isCreate,
@@ -21,7 +22,6 @@ import {
   isModel,
   isOperation,
   isPayloadDecl,
-  isRoute,
   type MacroCall,
   type Model,
 } from "../../../language/generated/ast.js";
@@ -64,8 +64,7 @@ function isFree(name: string, opName: string, agg: Aggregate): boolean {
   const root = modelOf(agg);
   if (!root) return false;
   for (const model of scopeOf(root)) {
-    for (const node of AstUtils.streamAllContents(model)) {
-      if (!isBoundedContext(node)) continue;
+    for (const node of contextsAmong(model.members)) {
       for (const member of contextMembers(node)) {
         // A declaration the author wrote under this name keeps it.
         const own = (member as { name?: string }).name;
@@ -157,13 +156,15 @@ function sentByAuthor(ctx: BoundedContext, name: string): boolean {
   const root = modelOf(ctx);
   if (!root) return false;
   return scopeOf(root).some((model) =>
-    AstUtils.streamAllContents(model).some(
-      (n) =>
-        isRoute(n) &&
-        originOf(n) === undefined &&
-        n.sends?.record === name &&
-        n.sends.context.$refText === ctx.name,
-    ),
+    declarationsIn(model)
+      .filter(isApi)
+      .flatMap((api) => api.routes)
+      .some(
+        (r) =>
+          originOf(r) === undefined &&
+          r.sends?.record === name &&
+          r.sends.context.$refText === ctx.name,
+      ),
   );
 }
 

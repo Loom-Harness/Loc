@@ -67,7 +67,9 @@ function soleRecordParam(params: readonly ParamIR[], kind: RecordKind): string |
   return t?.kind === "entity" && t.declKind === kind ? t.name : undefined;
 }
 
-function bindings(ctx: CommandBusContext): HandlerBinding[] {
+/** Every declaration of `ctx` that catches a record, or with `only` the ones that catch
+ *  that record: a reader that asks per route builds nothing for the others. */
+function bindings(ctx: CommandBusContext, only?: string): HandlerBinding[] {
   const out: HandlerBinding[] = [];
   const bind = (
     kind: RecordKind,
@@ -75,7 +77,7 @@ function bindings(ctx: CommandBusContext): HandlerBinding[] {
     handler: HandlerRef,
     returnType?: TypeIR,
   ): void => {
-    if (record === undefined) return;
+    if (record === undefined || (only !== undefined && record !== only)) return;
     out.push({
       kind,
       context: ctx.name,
@@ -110,7 +112,7 @@ function bindings(ctx: CommandBusContext): HandlerBinding[] {
       });
     }
   }
-  for (const { workflow, create, record } of implicitStartRecords(ctx)) {
+  for (const { workflow, create, record } of implicitStartRecords(ctx, only)) {
     bind("command", record.name, {
       form: "workflow-create",
       name: create.name ?? "create",
@@ -142,8 +144,12 @@ export function workflowStartOperation(wf: WorkflowIR): OpIdTokens {
 /** The implicit record of each command-triggered `create` that takes its
  *  parameters positionally (`Start<W>`, `<Name><W>` for a named one): a
  *  `command` record of those parameters, in order.  A context that declares a
- *  record of that name keeps its own, and that create catches none. */
-export function implicitStartRecords(ctx: CommandBusContext): readonly {
+ *  record of that name keeps its own, and that create catches none.  With `only`, the
+ *  one of that name. */
+export function implicitStartRecords(
+  ctx: CommandBusContext,
+  only?: string,
+): readonly {
   readonly workflow: WorkflowIR;
   readonly create: CreateIR;
   readonly record: PayloadIR;
@@ -157,6 +163,7 @@ export function implicitStartRecords(ctx: CommandBusContext): readonly {
     for (const create of creates.filter((c) => c.triggerKind === "command")) {
       if (soleRecordParam(create.params, "command") !== undefined) continue;
       const name = startRecordName(workflow.name, create.name);
+      if (only !== undefined && name !== only) continue;
       if ((ctx.payloads ?? []).some((p) => p.name === name)) continue;
       const fields: FieldIR[] = create.params.map((p) => ({
         name: p.name,
@@ -176,7 +183,7 @@ export function sentRecord(ctx: CommandBusContext, name: string): PayloadIR | un
   return (
     (ctx.payloads ?? []).find(
       (p) => p.name === name && (p.kind === "command" || p.kind === "query"),
-    ) ?? implicitStartRecords(ctx).find((s) => s.record.name === name)?.record
+    ) ?? implicitStartRecords(ctx, name)[0]?.record
   );
 }
 
@@ -188,7 +195,7 @@ export function workflowCommandPath(workflow: string, createName: string | null 
 /** Every declaration that catches `record`, in declaration order: command
  *  handlers, then query handlers, then workflow creates. */
 export function handlersOf(ctx: CommandBusContext, record: string): HandlerBinding[] {
-  return bindings(ctx).filter((b) => b.record === record);
+  return bindings(ctx, record);
 }
 
 /** The one handler that catches `record`; undefined when none or several do

@@ -18,7 +18,7 @@
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { checkCron, cronEquivalentOf, MIN_INTERVAL_MS, parseDurationMs } from "../../util/timer.js";
-import { projectNodes } from "../composed-roots.js";
+import { projectDeclarations } from "../composed-roots.js";
 import { isEventDecl, isTimerSource, type Model } from "../generated/ast.js";
 import { refuseAmbiguous } from "./ambiguous-names.js";
 import { modelContents } from "./model-contents.js";
@@ -30,9 +30,7 @@ export function checkTimers(model: Model, accept: ValidationAcceptor): void {
     const event = ts.event?.$refText ?? "";
     refuseAmbiguous(
       event,
-      projectNodes(ts)
-        .filter((n) => isEventDecl(n) && n.name === event)
-        .toArray(),
+      projectDeclarations(ts).filter((n) => isEventDecl(n) && n.name === event),
       { node: ts, property: "event" },
       accept,
     );
