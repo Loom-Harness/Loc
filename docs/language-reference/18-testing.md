@@ -662,6 +662,8 @@ The spec is written to `<frontend-deployable>/e2e/<SystemName>.ui.spec.ts`, next
 
 Assert against a **`getById`-bound** read, as above. A locator assertion taken straight off a `ui` `create` result (`let o = ui.orders.create({…})` … `expect(o.reference).toHaveText("…")`) lowers to that same read inlined — `(await new OrderDetailPage(page, o.id).goto()).field("reference")` — because the submitted form returns only `{ id }`: the row is re-opened, never read off the create result. (The `api` side has no such rewrite — see the response-read check above.)
 
+A field is read through the `let` that holds the row. Read straight off the call (`ui.orders.getById(ord).status`) it is refused: `loom.e2e-ui-read-unbound`.
+
 `ui.workflows.<name>(…)` resolves through the generated workflow page object. The page objects (`web_app/e2e/pages/<agg>.ts`) are emitted from the same UI shape under [`src/generator/_frontend/`](../../src/generator/_frontend/) and shared across the frontends.
 
 ## Automatic api-vs-ui dispatch

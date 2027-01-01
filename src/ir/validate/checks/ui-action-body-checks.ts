@@ -841,6 +841,9 @@ export interface RecordTypes {
   aggByName: ReadonlyMap<string, AggregateIR>;
   /** The `function`s of every aggregate, part and value object, by the type's name. */
   functionsByType: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The `derived` fields of every value object, by its name.  An aggregate and a part
+   *  answer theirs; the answer of a value object is its declared fields. */
+  derivedByValue: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** What a page, component, frame or store asks of a record it holds: a record is an api
@@ -859,6 +862,7 @@ export function checkRecordUses(
     if ((e.kind !== "member" && e.kind !== "method-call") || runs.has(e)) return;
     checkRecordWrite(e, where, types, diags);
     if (e.kind === "method-call") checkRecordFunction(e, where, types, diags);
+    else checkValueDerived(e, where, types, diags);
   };
   allHostBodies(host, (b) => {
     if (b.form === "expr") walkExprDeep(b.expr, visit);
@@ -945,6 +949,28 @@ function checkRecordFunction(
       fn: call.member,
       on: t.kind === "entity" ? `'${t.name}'` : `the aggregate that holds the '${t.name}'`,
       given: call.args.length > 0,
+    }),
+    source: where,
+  });
+}
+
+/** `t.p.dbl` on a value object a page holds, where `dbl` is `derived`: the answer carries
+ *  the fields a value object declares. */
+function checkValueDerived(
+  read: Extract<ExprIR, { kind: "member" }>,
+  where: string,
+  types: RecordTypes,
+  diags: LoomDiagnostic[],
+): void {
+  const t = read.receiverType.kind === "optional" ? read.receiverType.inner : read.receiverType;
+  if (t.kind !== "valueobject" || !types.derivedByValue.get(t.name)?.has(read.member)) return;
+  diags.push({
+    severity: "error",
+    code: "loom.unknown-member",
+    message: diagMessage("loom.unknown-member#ui-value-derived", {
+      record: recordPath(read.receiver),
+      type: t.name,
+      field: read.member,
     }),
     source: where,
   });

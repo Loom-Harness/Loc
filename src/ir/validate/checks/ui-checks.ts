@@ -115,6 +115,10 @@ function namesFor(loom: EnrichedLoomModel, contexts: readonly EnrichedBoundedCon
       for (const f of d.functions) known.add(f.name);
       functionsByType.set(d.name, known);
     }
+  const derivedByValue = new Map<string, Set<string>>();
+  for (const c of contexts)
+    for (const v of c.valueObjects)
+      derivedByValue.set(v.name, new Set(v.derived.map((d) => d.name)));
   const payloads = contexts.flatMap((c) => c.payloads);
   // The api-hook detector (`tryDetectApiHook`, patterns A–G) resolves a
   // method-call receiver rooted at a declared aggregate / workflow name, or
@@ -196,6 +200,7 @@ function namesFor(loom: EnrichedLoomModel, contexts: readonly EnrichedBoundedCon
   return {
     aggByName,
     functionsByType,
+    derivedByValue,
     payloads,
     aggNames,
     workflowNames,
@@ -282,6 +287,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       const {
         aggByName,
         functionsByType,
+        derivedByValue,
         payloads,
         aggNames,
         workflowNames,
@@ -353,7 +359,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         valueObjects: new Set(allContexts(loom).flatMap((c) => c.valueObjects.map(declaredName))),
         functions: new Set((ui.functions ?? []).map((f) => f.name)),
       };
-      const recordTypes = { aggByName, functionsByType };
+      const recordTypes = { aggByName, functionsByType, derivedByValue };
       const storesByName = new Map(ui.stores.map((s) => [s.name, s]));
       const pageRoutes = new Map(ui.pages.map((p) => [p.name, p.route ?? ""]));
       const refHeads = new Set([...handles, ...projectionNames, ...enumNames]);

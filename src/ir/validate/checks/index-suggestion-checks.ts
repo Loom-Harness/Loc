@@ -37,19 +37,38 @@ import type {
 } from "../../types/loom-ir.js";
 import { loweredAggregate, loweredUniqueKey } from "../../types/lowered.js";
 import { manualIndexObstacle } from "../../util/index-column.js";
+import { listMembership } from "../../util/list-membership.js";
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
 import { tenantFieldName } from "../../util/tenant-field.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { walkExpr } from "./shared.js";
 
-/** Aggregate-field names read as `this.<field>` anywhere in a filter
- *  predicate (a find `where`, a reified `filter`, a `criterion` body or a
- *  `retrieval` `where`) — the columns a query filters on. */
+const COMPARISONS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">="]);
+
+/** The field `e` reads as it is stored: `this.<field>`, or its bare name. */
+function storedField(e: ExprIR): string | undefined {
+  if (e.kind === "paren") return storedField(e.inner);
+  if (e.kind === "member" && e.receiver.kind === "this") return e.member;
+  return e.kind === "ref" && e.refKind === "this-prop" ? e.name : undefined;
+}
+
+/** The fields a filter predicate (a find `where`, a reified `filter`, a `criterion`
+ *  body or a `retrieval` `where`) compares as they are stored, or looks up in a list.
+ *  A field read through a function (`this.title.contains(q)` is `strpos(title, …)`) or
+ *  an operator is not one: an index on the column holds the column's values. */
 function collectFilterColumns(expr: ExprIR | undefined, out: Set<string>): void {
+  const add = (e: ExprIR): void => {
+    const field = storedField(e);
+    if (field) out.add(field);
+  };
   walkExpr(expr, (n) => {
-    if (n.kind === "member" && n.receiver.kind === "this") out.add(n.member);
-    else if (n.kind === "ref" && n.refKind === "this-prop") out.add(n.name);
+    if (n.kind === "binary" && COMPARISONS.has(n.op)) {
+      add(n.left);
+      add(n.right);
+    }
+    const listed = listMembership(n);
+    if (listed) add(listed.value);
   });
 }
 

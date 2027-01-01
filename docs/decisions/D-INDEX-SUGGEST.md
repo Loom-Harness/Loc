@@ -13,7 +13,8 @@ chose, and an index is an ops decision.
 **advisory warning** — `loom.index-suggestion` (`validateIndexSuggestions`,
 `src/ir/validate/checks/index-suggestion-checks.ts`) — pointing at a
 frequently-filtered column with no covering index, and the author opts in via the
-manual `index:` hatch (D-INDEX-INFRA). Advisory, never an error; never changes
+manual `index:` hatch (D-INDEX-INFRA). A column read only through a function
+(`this.title.contains(q)`) gets none: an index on the column does not serve it. Advisory, never an error; never changes
 emitted schema on its own.
 
 **Affects.** `uniqueness-and-indexes.md` §11 (canonical); `../resources.md`.

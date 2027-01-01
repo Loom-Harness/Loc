@@ -2065,6 +2065,24 @@ system S {
   }
 }`),
 
+  // The field is read off the call, which the test has to wait for.
+  "loom.e2e-ui-read-unbound": withPlurals(`
+system S {
+  subdomain D { context C has handlers {
+    aggregate Order is optimisticallyConcurrent has crud { code: string }
+  } }
+  api A has routes(of: D)
+  ui W has pages(of: [A]), home { }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], resources: [st], serves: A, port: 4000 }
+  deployable w { platform: web, design: shadcn, targets: d, ui: W { A: d }, port: 4001 }
+  test e2e "t" against w {
+    let o = ui.orders.create({ code: "A-1" })
+    expect(ui.orders.getById(o).code).toBe("A-1")
+  }
+}`),
+
   // `Order` declares no `create`, so it has no New page to drive.
   "loom.e2e-unrouted-verb": withPlurals(`
 system S {

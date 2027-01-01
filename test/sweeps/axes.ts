@@ -610,6 +610,7 @@ export function pageCells(): Cell[] {
     operationCall: "h.close()",
     function: "h.shout()",
     valueFunction: "h.p.twice()",
+    valueDerived: "h.p.dbl",
     partFunction: "h.ls.first.fn()",
   }).flatMap(([use, x]) =>
     Object.entries({
@@ -623,7 +624,9 @@ export function pageCells(): Cell[] {
         `record.${place}.${use}`,
         `component Bar(h: H) { ${body} } ${at("body: QueryView { of: A.getHById(id: id), data: r => Bar { h: r } }")}`,
         "p: P contains ls: L[] entity L { s: string function fn(): string = s } create: string destroy: string derived loud: string = name function shout(): string = name operation close() { name := name }",
-        { body: "valueObject P { a: string function twice(): string = a }" },
+        {
+          body: "valueObject P { a: string derived dbl: string = a + a function twice(): string = a }",
+        },
       ),
     ),
   );

@@ -41,6 +41,7 @@ function checkUiCall(
   source: string,
   diags: LoomDiagnostic[],
 ): void {
+  if (e.kind === "member" || e.kind === "method-call") checkReadOffCall(e, source, diags);
   if (e.kind !== "method-call") return;
   const verb = e.member;
   if (isUiRoot(e.receiver)) {
@@ -131,6 +132,31 @@ function checkUiCall(
     code: "loom.e2e-call-arity",
     source,
     message: diagMessage("loom.e2e-call-arity#row", { slug, verb }),
+  });
+}
+
+/** `ui.bills.getById(b).note`: the call walks pages and the test waits for it, so what it
+ *  opens is read through the `let` that holds it. */
+function checkReadOffCall(
+  read: Extract<ExprIR, { kind: "member" | "method-call" }>,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  if (read.kind === "method-call" && read.isIntrinsicMatcher) return;
+  const call = read.receiver.kind === "paren" ? read.receiver.inner : read.receiver;
+  if (call.kind !== "method-call" || call.receiver.kind !== "member") return;
+  if (!isUiRoot(call.receiver.receiver)) return;
+  const slug = call.receiver.member;
+  diags.push({
+    severity: "error",
+    code: "loom.e2e-ui-read-unbound",
+    source,
+    message: diagMessage("loom.e2e-ui-read-unbound", {
+      slug: slug === "workflows" ? "<aggregate>" : slug,
+      call: `ui.${slug}.${call.member}`,
+      member: read.member,
+      opens: slug !== "workflows" && (call.member === "getById" || call.member === "create"),
+    }),
   });
 }
 

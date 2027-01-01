@@ -43,6 +43,7 @@ import { listMembership } from "../../ir/util/list-membership.js";
 import { isParamTerm } from "../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
+import { isEmbeddedShaped } from "../../ir/util/resolve-datasource.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { runtimeTableStore, servedPerContext } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
@@ -449,6 +450,7 @@ export function lowerToDrizzle(
     // `this.<refColl>.contains(x)` — membership over a reference
     // collection.  Lowers to a subquery over the field's join table:
     // the owner row is matched iff a (owner, target=x) pair exists.
+    // An embedded row holds the list itself, as a json array of ids.
     if (
       e.kind === "method-call" &&
       e.member === "contains" &&
@@ -462,8 +464,14 @@ export function lowerToDrizzle(
         ? associationsOf(owner).find((x) => x.fieldName === fieldName)
         : undefined;
       // A bound value, or a column of an enclosing `exists … as <row>`.
-      const arg = renderValue(e.args[0]!) ?? renderColumnRef(e.args[0]!);
-      if (!assoc || arg === null) return null;
+      const bound = renderValue(e.args[0]!);
+      const arg = bound ?? renderColumnRef(e.args[0]!);
+      if (!owner || !assoc || arg === null) return null;
+      // No `exists` reads an embedded row (`loom.exists-unsupported`), so its member is bound.
+      if (isEmbeddedShaped(owner))
+        return bound === null
+          ? null
+          : `${T.sql}\`\${${rowTable}.${assoc.fieldName}} @> \${JSON.stringify([${bound}])}::jsonb\``;
       const joinConst = joinTableConstName(assoc);
       const ownerCol = joinColumnName(assoc.ownerFk);
       const targetCol = joinColumnName(assoc.targetFk);

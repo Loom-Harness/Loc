@@ -3,7 +3,12 @@
 // file store whether the writer may take a new key (`host/files.store.ts`).
 
 import { type FilePath, filePaths, raisedFilePaths } from "../../ir/plan/file-columns.js";
-import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
+import { addressTenantField } from "../../ir/plan/file-links.js";
+import type {
+  BoundedContextIR,
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+} from "../../ir/types/loom-ir.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { openAside } from "./open-repository.js";
 import { T } from "./ts-symbols.js";
@@ -15,6 +20,17 @@ export const memberNames = (paths: readonly FilePath[]): string[][] =>
 /** The paths as the domain class spells its members. */
 const rowPaths = (paths: readonly FilePath[]): string[][] =>
   paths.map((p) => p.map((s) => DOMAIN_NAMES.ts.prop(s.name)));
+
+/** `expr`, an instance built from a stored row of `agg`, its files remembered as the ones of
+ *  the row's tenant: a handler or a projection may answer one without the row, and its
+ *  address still names the tenant it opens in. */
+export function filesKept(agg: EnrichedAggregateIR, ctx: BoundedContextIR, expr: string): string {
+  const tenant = addressTenantField(agg, ctx);
+  const paths = tenant === undefined ? [] : filePaths(agg, ctx);
+  return tenant === undefined || paths.length === 0
+    ? expr
+    : `${T.filesKept}(${expr}, ${JSON.stringify(DOMAIN_NAMES.ts.prop(tenant))}, ${JSON.stringify(rowPaths(paths))})`;
+}
 
 /** `digest`: how a key names its tenant and its uploader, in the file store that
  *  mints keys and in the purge that finds a tenant's files by them.  `createHash` is
