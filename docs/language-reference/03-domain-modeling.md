@@ -125,7 +125,7 @@ Ten are in stock, and two people press *sell* in the same moment. Both requests 
 - Parts that several requests add at once are all stored, as are references added to an `X id[]`. A save writes only the parts its request added, changed or removed.
 - A list of value objects or plain values, and a part the aggregate holds only one of, is as the last save that changed it left it.
 - With `shape: embedded` or `shape: document` the parts are inside the record, so the last save replaces them all.
-- Each request's removal and addition are kept apart. Two requests that move the same line from `open` to `done` at once both answer success, and `done` then holds it twice, because each added a new part. A double click is enough for that.
+- Each request's removal and addition are kept apart. Two requests that move the same line from `open` to `done` at once both answer success, and `done` then holds it twice, because each added a new part. A double click is enough for that. With the capability the second request is refused, and the line moves once.
 - Rules over several values are not safe: an invariant such as `lines.count <= 3`, or a total kept beside the parts, is checked against what the request loaded, and can be false once two requests have saved.
 - A delete is the exception. A record deleted since it was loaded stays deleted, and the save answers **404**. So does a save that changes a part, or adds something to a part, that another request deleted.
 
