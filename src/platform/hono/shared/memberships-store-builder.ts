@@ -26,10 +26,9 @@ import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import { seatFills } from "../../../ir/plan/test-members.js";
-import type { SystemIR } from "../../../ir/types/loom-ir.js";
+import type { AggregateIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { columnNamed } from "../../../ir/util/column-name.js";
 import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
-import { aggregateIsVersioned } from "../../../ir/util/versioned-capability.js";
 import { lines } from "../../../util/code-builder.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
 
@@ -47,6 +46,10 @@ export interface MembershipsStoreOptions {
   readonly cached?: CachedByIdRead;
 }
 
+/** Whether the rows of `agg` hold the counter every save raises. */
+const countsSaves = (agg: AggregateIR): boolean =>
+  agg.fields.some((f) => f.name === ROW_VERSION_FIELD && f.access === "token");
+
 export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   const { plan, usingMikro, rowsSecured } = o;
   const { bind: b } = plan;
@@ -61,7 +64,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   const table = `${T.schema}.${tsTableConst(plan.aggregate.name)}`;
   const cutoff = `new Date(Date.now() - ${b.ttlDays * 24 * 60 * 60 * 1000})`;
   // A statement beside the save raises the version of its row as a save does.
-  const raised = !aggregateIsVersioned(plan.aggregate)
+  const raised = !countsSaves(plan.aggregate)
     ? ""
     : `, ${ROW_VERSION_FIELD}: ${
         usingMikro
@@ -170,7 +173,7 @@ function renderSeatMember(o: MembershipsStoreOptions): string[] {
     [plan.statusField, `'${plan.activeValue}'`],
     ...fills.map((f): [string, string] => [f.field, f.fill === "now" ? "now()" : "{user}"]),
   ];
-  const raised = aggregateIsVersioned(plan.aggregate)
+  const raised = countsSaves(plan.aggregate)
     ? `, ${ROW_VERSION_COLUMN} = ${ROW_VERSION_COLUMN} + 1`
     : "";
   const held =
