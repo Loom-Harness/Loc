@@ -234,8 +234,6 @@ describe("rename — from a use site", () => {
   it.each([
     ["a page a bare `navigate` would confuse with another", "navigate(About)", "About", "Faq"],
     ["a page of an area that takes the name `navigate` reads", "page Terms {", "Terms", "About"],
-    ["a state field a local hides", "last := e.total", "last", "z"],
-    ["a local to the state field it is read beside", "let z =", "z", "last"],
     [
       "a state field that hides an outer name",
       "receipt: Receipt id\n        last",
@@ -244,6 +242,14 @@ describe("rename — from a use site", () => {
     ],
   ])("refuses %s", async (_, line, name, newName) => {
     await expect(renameAt(tokenIn(line, name), newName)).rejects.toThrow(/would name another/);
+  });
+
+  // The assignment is to the state, but is typed as one to the local.
+  it.each([
+    ["a state field to a local of another type", "last := e.total", "last", "z"],
+    ["a local to a state field of another type", "let z =", "z", "last"],
+  ])("refuses %s", async (_, line, name, newName) => {
+    await expect(renameAt(tokenIn(line, name), newName)).rejects.toThrow(/Cannot assign/);
   });
 
   it("refuses a name whose declaration it cannot find, naming the site", async () => {

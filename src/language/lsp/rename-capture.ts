@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // The uses a rename would silently change: spelled with the new name they still
 // validate, but name something else.  A rename that has one is refused.  A link to a
-// page is read by its path (`capturedUses`); a bare name is read before and after the
+// page and the placeholder of a route are read by their path (`capturedUses`); a bare name is read before and after the
 // edit, and has to name the same declaration (`renamedUses`).
 // ---------------------------------------------------------------------------
 
@@ -31,18 +31,25 @@ import { writtenNodes } from "../page-macro-sites.js";
 import { envForNode } from "../type-system.js";
 import { apisInScope } from "../ui-apis.js";
 import { lvalueDecl, nameRefDecl } from "./member-refs.js";
-import { pageNavigatedTo } from "./name-refs.js";
+import { pageNavigatedTo, routesTaking } from "./name-refs.js";
 import type { Problem } from "./rename-check.js";
 
 /** The uses in `root` that change their meaning when `target` is called `newName`. */
 export function capturedUses(root: AstNode, target: AstNode, newName: string): Problem[] {
+  const uri = AstUtils.getDocument(root).uri.toString();
+  const routes = routesTaking(root, target, newName);
+  if (routes.length > 0)
+    return routes.map((route) => ({
+      message: `the path of this route has a '{${newName}}' that another field fills`,
+      line: route.$cstNode!.range.start.line + 1,
+      uri,
+    }));
   const captures = isPage(target)
     ? pageUse(target, newName)
     : isArea(target)
       ? areaUse(target, newName)
       : undefined;
   if (!captures) return [];
-  const uri = AstUtils.getDocument(root).uri.toString();
   return AstUtils.streamAst(root)
     .filter((n) => !!n.$cstNode && captures(n))
     .map((n) => ({

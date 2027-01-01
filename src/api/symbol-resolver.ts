@@ -93,10 +93,11 @@ export interface ResolvedSymbol {
   kind: string;
 }
 
-/** Resolve a dotted `symbol` (optionally filtered by `kind`) to exactly one
- *  node, or a `NavError` carrying the candidate addresses.  Matches against
- *  every node's canonical `addressOf`, so the symbol space is identical to the
- *  outline's. */
+/** Resolve a `symbol` (optionally filtered by `kind`) to exactly one node, or a
+ *  `NavError` carrying the candidate addresses.  A symbol is a dotted name
+ *  (`Sales.Order`, `Order`) or an address, keyword included (`aggregate Sales.Order`,
+ *  `aggregate Order`), as the outline and the candidates spell it; a whole address
+ *  names its node however many others end in the same name. */
 export function resolveSymbol(
   model: Model,
   symbol: string,
@@ -104,6 +105,7 @@ export function resolveSymbol(
 ): ResolvedSymbol | NavError {
   const wanted = symbol.split(".").filter((s) => s.length > 0);
   if (wanted.length === 0) return { error: "not-found", candidates: [] };
+  const given = splitAddress(symbol);
 
   const hits: ResolvedSymbol[] = [];
   for (const node of AstUtils.streamAllContents(model)) {
@@ -123,7 +125,10 @@ export function resolveSymbol(
     if (!split) continue;
     const nodeKind = kindOf(node, split.keyword);
     if (kind && nodeKind !== kind) continue;
-    if (matchesSuffix(wanted, split.segments)) {
+    if (
+      matchesSuffix(wanted, split.segments) ||
+      (given?.keyword === split.keyword && matchesSuffix(given.segments, split.segments))
+    ) {
       hits.push({ node, address, kind: nodeKind });
     }
   }
@@ -134,6 +139,8 @@ export function resolveSymbol(
   for (const h of hits) if (!byAddress.has(h.address)) byAddress.set(h.address, h);
   const unique = [...byAddress.values()];
 
+  const whole = byAddress.get(symbol);
+  if (whole) return whole;
   if (unique.length === 0) return { error: "not-found", candidates: [] };
   if (unique.length > 1) {
     return { error: "ambiguous", candidates: unique.map((u) => u.address).sort() };
