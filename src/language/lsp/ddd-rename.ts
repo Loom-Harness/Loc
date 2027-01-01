@@ -190,14 +190,19 @@ export class DddRenameProvider extends DefaultRenameProvider {
   }
 
   private renameMember(document: LangiumDocument, target: AstNode, newName: string): WorkspaceEdit {
-    const uri = document.textDocument.uri;
-    const edits: TextEdit[] = [];
+    // The cursor may stand in another file than the declaration, and so may any use.
+    const home = AstUtils.getDocument(target);
     const nameNode = this.nameProvider.getNameNode(target);
-    if (nameNode) edits.push(TextEdit.replace(nameNode.range, newName));
-    for (const cst of collectMemberUsages(document, target)) {
-      edits.push(TextEdit.replace(cst.range, newName));
+    const changes: Record<string, TextEdit[]> = {};
+    for (const doc of new Set([home, ...this.projectDocuments(document)])) {
+      const sites = collectMemberUsages(doc, target);
+      if (doc === home && nameNode) sites.unshift(nameNode);
+      if (sites.length > 0)
+        changes[doc.textDocument.uri] = dedupeEdits(
+          sites.map((cst) => TextEdit.replace(cst.range, newName)),
+        );
     }
-    return { changes: { [uri]: dedupeEdits(edits) } };
+    return { changes };
   }
 
   private leafAt(document: LangiumDocument, position: Position) {

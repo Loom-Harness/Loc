@@ -10,6 +10,7 @@ import { AstUtils, DocumentState, type LangiumDocument, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Connection } from "vscode-languageserver";
+import { TextDocument } from "vscode-languageserver-textdocument";
 import { TYPING_PAUSE_MS } from "../../../src/language/ddd-document-builder.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { isMemberSuffix, type Model } from "../../../src/language/generated/ast.js";
@@ -200,6 +201,106 @@ describe("macros that read an edited file", () => {
     await p.edit({ "sales.ddd": SALES.replace("let extra = 1", "let extra = 2") });
     expect(p.ast("main.ddd") === main).toBe(true);
     expect(p.errors("main.ddd")).toEqual(before);
+  });
+});
+
+describe("a page macro whose record an edit in a body parsed again", () => {
+  const PAGES = `import "./sales.ddd"
+import "./stock.ddd"
+system S { }
+ui Web {
+  page Board {
+    route: "/board"
+    body: QueryView { of: SalesApi.listOrders(), paged: true, data: rows => Table { columns(of: Order, except: [qty]), rows: rows.items } }
+  }
+  component One(o: Order) { body: Stack { fields(of: Order, from: o) } }
+}
+`;
+  const noted = SALES.replace("qty: int\n", "qty: int\n      note: string\n");
+
+  it("is renamed with it, and its page is judged as before", async () => {
+    const p = await open({ ...FILES, "sales.ddd": noted, "main.ddd": PAGES });
+    const before = p.errors("main.ddd");
+    const rename = async (token: string, newName: string) => {
+      const sales = p.doc("sales.ddd");
+      const edit = await p.lsp.RenameProvider!.rename(sales, {
+        textDocument: { uri: sales.textDocument.uri },
+        position: sales.textDocument.positionAt(
+          sales.textDocument.getText().search(new RegExp(`\\b${token}\\b`)),
+        ),
+        newName,
+      });
+      return edit!.changes![p.doc("main.ddd").textDocument.uri]!.map((e) => e.range);
+    };
+    const first = { qty: await rename("qty", "amount"), order: await rename("Order", "Sale") };
+    expect(first.qty).toHaveLength(1);
+
+    await p.edit({ "sales.ddd": noted.replace("let extra = 1", "let extra = 2") });
+    expect(await rename("qty", "amount")).toEqual(first.qty);
+    expect(await rename("Order", "Sale")).toEqual(first.order);
+
+    await p.DocumentBuilder.build([p.doc("main.ddd")], { validation: true });
+    expect(p.errors("main.ddd")).toEqual(before);
+  });
+});
+
+describe("a field read in another file than it is declared in", () => {
+  const NOTED = SALES.replace("qty: int\n", "qty: int\n      note: string?\n");
+  const TESTED = `import "./sales.ddd"
+import "./stock.ddd"
+system S {
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable d { platform: node contexts: [Orders] resources: [st] serves: SalesApi port: 4000 }
+  // This test reads the note and the quantity.
+  test e2e "t" against d {
+    let p = SalesApi.createOrder(qty: 1)
+    let r = SalesApi.getOrderById(id: p.id)
+    expect(r.note).toBe("a")
+    expect(r.qty).toBe(1)
+  }
+}
+`;
+  const at = (doc: LangiumDocument, before: string) => ({
+    textDocument: { uri: doc.textDocument.uri },
+    position: doc.textDocument.positionAt(
+      doc.textDocument.getText().indexOf(before) + before.length,
+    ),
+  });
+
+  it.each([
+    ["sales.ddd", "qty: int\n      ", "note"],
+    ["main.ddd", "expect(r.", "note"],
+    ["sales.ddd", "crud {\n      ", "qty"],
+    ["main.ddd", 'toBe("a")\n    expect(r.', "qty"],
+  ])("is renamed and found in both, from %s after `%s`", async (rel, before, name) => {
+    const p = await open({ ...FILES, "sales.ddd": NOTED, "main.ddd": TESTED });
+    const files = ["sales.ddd", "main.ddd"];
+    const text = (f: string): string => p.doc(f).textDocument.getText();
+    const edit = await p.lsp.RenameProvider!.rename(p.doc(rel), {
+      ...at(p.doc(rel), before),
+      newName: "memo",
+    });
+    for (const f of files)
+      expect(
+        TextDocument.applyEdits(
+          p.doc(f).textDocument,
+          edit!.changes![p.doc(f).textDocument.uri] ?? [],
+        ),
+      ).toBe(
+        text(f)
+          .replaceAll(new RegExp(`\\b${name}\\b(?=[:) ])`, "g"), "memo")
+          .replace("reads the memo", "reads the note"),
+      );
+    const uses = await p.lsp.ReferencesProvider!.findReferences(p.doc(rel), {
+      ...at(p.doc(rel), before),
+      context: { includeDeclaration: true },
+    });
+    for (const f of files) {
+      const here = uses!.filter((u) => u.uri === p.doc(f).textDocument.uri);
+      expect(here.length).toBeGreaterThan(0);
+      for (const u of here) expect(p.doc(f).textDocument.getText(u.range)).toBe(name);
+    }
   });
 });
 
