@@ -15,7 +15,7 @@
 
 import { countsRowVersion, rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import type { AggregateIR, BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
-import { ROW_VERSION_FIELD } from "../../util/row-version.js";
+import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../util/row-version.js";
 import type { RootUpdate } from "./child-rows.js";
 import { allOf, drizzleStoredRow, mikroStoredRow, namesTenant } from "./stored-row.js";
 import { T } from "./ts-symbols.js";
@@ -60,51 +60,63 @@ export const lostCheck = (agg: AggregateIR, id: string): string =>
  *  write goes on at the version the row has, and the last one wins. */
 export const refusesLostSave = (agg: AggregateIR): boolean => rowVersionGuarded(agg);
 
-/** What a write does that matched no row.
+/** `now` of a row this write has just changed, which is there. */
+const ofRowWritten = (now: string): string =>
+  now.replace(`?.${ROW_VERSION_FIELD}`, `!.${ROW_VERSION_FIELD}`);
+
+/** What a write does that matched no row.  Where a lost check is refused (`refusesLostSave`):
  *
- *  - The row is there at another version: another request saved it.  The write is refused, or
- *    runs again at that version (`refusesLostSave`), with the row locked from there on.
+ *  - The row is there at another version: another request saved it, and the check is lost.
  *  - It is there at the version expected, so what refused the write is the database's row
  *    security or the row's kind: for this caller there is no such row to write (404).
  *  - It is gone.  One of a tenant may have moved to another as well, so its write is a lost
  *    check; any other was deleted, and a save answers as a load of it does.  A delete then
- *    has nothing left to do. */
+ *    has nothing left to do.
+ *
+ *  Elsewhere the write runs again whatever the version (`again`).  The version is read after
+ *  that, under the lock the write took: reading it first with `FOR UPDATE` would wait for
+ *  every request that holds a foreign key to the row, and two of those deadlock. */
 export function unmatchedWrite(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   at: {
     indent: string;
     write: RootUpdate;
-    /** The version the row has, read with a lock where the write runs again. */
-    now: (locked: boolean) => string;
+    /** The statement of the write without the version. */
+    again: string;
+    /** The version the row has. */
+    now: string;
     of: "aggregate" | "delete";
   },
 ): string[] {
-  const { indent: i, write, now, of } = at;
+  const { indent: i, write, again, now, of } = at;
   const id = of === "aggregate" ? "aggregate.id as string" : "id as string";
   const lost = lostCheck(agg, id);
   const absent = tsNotFoundThrow(agg.name, id);
-  const refuses = refusesLostSave(agg);
   const gone =
     rowVersionGuarded(agg) || namesTenant(agg, ctx)
       ? lost
       : of === "aggregate"
         ? absent
         : undefined;
-  const there = refuses
-    ? [`if (now === expected) ${absent}`, lost]
-    : [
-        `if (now === expected) ${absent}`,
-        "expected = now;",
-        `${write.local} = ${write.statement};`,
-        `if (${write.matchedNone}) ${absent}`,
-      ];
+  if (!refusesLostSave(agg))
+    return [
+      `${i}if (${write.matchedNone}) {`,
+      `${i}  ${write.local} = ${again};`,
+      ...(gone === undefined ? [] : [`${i}  if (${write.matchedNone}) ${gone}`]),
+      ...(of === "aggregate" ? [`${i}  expected = ${ofRowWritten(now)} - 1;`] : []),
+      `${i}}`,
+    ];
   return [
     `${i}if (${write.matchedNone}) {`,
-    `${i}  const now = ${now(!refuses)};`,
-    ...(gone !== undefined
-      ? [`${i}  if (now === undefined) ${gone}`, ...there.map((l) => `${i}  ${l}`)]
-      : [`${i}  if (now !== undefined) {`, ...there.map((l) => `${i}    ${l}`), `${i}  }`]),
+    `${i}  const now = ${now};`,
+    `${i}  if (now === expected) ${absent}`,
+    ...(gone === lost
+      ? [`${i}  ${lost}`]
+      : [
+          ...(gone === undefined ? [] : [`${i}  if (now === undefined) ${gone}`]),
+          `${i}  ${gone === undefined ? "if (now !== undefined) " : ""}${lost}`,
+        ]),
     `${i}}`,
   ];
 }
@@ -144,10 +156,9 @@ export function drizzleVersionNow(
   ctx: BoundedContextIR,
   tableName: string,
   of: "aggregate" | "delete",
-  locked = false,
 ): string {
   const t = `${T.schema}.${tableName}`;
-  return `(await tx.select({ ${ROW_VERSION_FIELD}: ${t}.${ROW_VERSION_FIELD} }).from(${t}).where(${allOf(drizzleStoredRow(agg, ctx, t, of))})${locked ? `.for("update")` : ""})[0]?.${ROW_VERSION_FIELD}`;
+  return `(await tx.select({ ${ROW_VERSION_FIELD}: ${t}.${ROW_VERSION_FIELD} }).from(${t}).where(${allOf(drizzleStoredRow(agg, ctx, t, of))}))[0]?.${ROW_VERSION_FIELD}`;
 }
 
 /** The same on MikroORM, past what its manager remembers of the row. */
@@ -156,9 +167,8 @@ export const mikroVersionNow = (
   ctx: BoundedContextIR,
   row: string,
   of: "aggregate" | "delete",
-  locked = false,
 ): string =>
-  `(await em.findOne(${row}, { ${mikroStoredRow(agg, ctx, of)} }, { filters: false, disableIdentityMap: true${locked ? `, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE` : ""} }))?.${ROW_VERSION_FIELD}`;
+  `(await em.findOne(${row}, { ${mikroStoredRow(agg, ctx, of)} }, { filters: false, disableIdentityMap: true }))?.${ROW_VERSION_FIELD}`;
 
 /** The conjunct of an UPDATE or a DELETE on Drizzle that asks for the version. */
 export const drizzleAtVersion = (tableName: string, expected = "expected"): string =>
@@ -167,3 +177,8 @@ export const drizzleAtVersion = (tableName: string, expected = "expected"): stri
 /** The property of a MikroORM `where` that does. */
 export const mikroAtVersion = (expected = "expected"): string =>
   `${ROW_VERSION_FIELD}: ${expected}`;
+
+/** The version after one more save, where the write does not know the one before. */
+export const drizzleRaisedVersion = (tableName: string): string =>
+  `${T.sql}\`\${${T.schema}.${tableName}.${ROW_VERSION_FIELD}} + 1\``;
+export const mikroRaisedVersion = (): string => `${T.raw}('"${ROW_VERSION_COLUMN}" + 1')`;

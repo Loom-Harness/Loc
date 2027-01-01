@@ -239,7 +239,7 @@ export function buildDocumentRepositoryFile(
       ...drizzleVersionedUpdate(agg, ctx, {
         tableName,
         indent: "        ",
-        updateSet: `{ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }`,
+        updateSet: (rowVersion) => `{ ${updateData}, ${ROW_VERSION_FIELD}: ${rowVersion} }`,
       }),
       `      }`,
     ]),

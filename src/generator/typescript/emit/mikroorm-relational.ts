@@ -647,8 +647,8 @@ export function renderMikroRepository(
   // The UPDATE never writes `kind`: the row's discriminator is fixed at insert, and the
   // statement runs through the concrete's Row, which scopes it to that `kind` already, so
   // the id of another subtype matches nothing.
-  const updateSet = (expected: string): string => {
-    const set = rowOf("aggregate", [], `${expected} + 1`);
+  const updateSet = (rowVersion: string): string => {
+    const set = rowOf("aggregate", [], rowVersion);
     return audited ? stampUpdateCall(agg, set, workStamp()) : set;
   };
   // Save-time preconditions own the write of an aggregate that declares any
@@ -668,7 +668,7 @@ export function renderMikroRepository(
         `    } else {`,
         ...mikroVersionedUpdate(agg, ctx, {
           row,
-          updateSet: updateSet("expected"),
+          updateSet,
           keepsRows: true,
         }),
         `    }`,

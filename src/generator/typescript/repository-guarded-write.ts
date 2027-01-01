@@ -56,7 +56,7 @@ export function savePreconditionGuardedWrite(
     tableName: string;
     indent: string;
     insertValues: string;
-    updateSet: (expected: string) => string;
+    updateSet: (rowVersion: string) => string;
     kindPred?: string | null;
     shape?: GuardedShape;
     /** The rows below the root are in tables of their own. */
@@ -73,7 +73,7 @@ export function savePreconditionGuardedWrite(
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
-  const root = drizzleRootUpdate(tableName, opts.updateSet(STORED_AT), conjuncts);
+  const root = drizzleRootUpdate(tableName, opts.updateSet(`${STORED_AT} + 1`), conjuncts);
   // Where every update is refused, the declared error is the answer whatever the version.
   const refused = refusesAlways(agg, "update");
   return [
@@ -202,14 +202,13 @@ export function rowVersionDeleteMethod(
 ): string[] {
   const { tableName, observe } = opts;
   const t = `${T.schema}.${tableName}`;
-  const conjuncts = [
-    ...drizzleStoredRow(agg, ctx, t, "delete"),
-    drizzleAtVersion(tableName),
-    ...(opts.kindPred ? [opts.kindPred] : []),
-  ];
+  const named = drizzleStoredRow(agg, ctx, t, "delete");
+  const kind = opts.kindPred ? [opts.kindPred] : [];
+  const statement = (conjuncts: readonly string[]): string =>
+    `await tx.delete(${t}).where(${allOf(conjuncts)}).returning({ id: ${t}.id })`;
   const write = {
     local: "deleted",
-    statement: `await tx.delete(${t}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id })`,
+    statement: statement([...named, drizzleAtVersion(tableName), ...kind]),
     matchedNone: "deleted.length === 0",
   };
   return [
@@ -220,7 +219,8 @@ export function rowVersionDeleteMethod(
       ...unmatchedWrite(agg, ctx, {
         indent: "    ",
         write,
-        now: (locked) => drizzleVersionNow(agg, ctx, tableName, "delete", locked),
+        again: statement([...named, ...kind]),
+        now: drizzleVersionNow(agg, ctx, tableName, "delete"),
         of: "delete",
       }),
     ]),

@@ -68,6 +68,7 @@ import {
   applySavedVersion,
   clientVersionParam,
   drizzleAtVersion,
+  drizzleRaisedVersion,
   drizzleVersionNow,
   expectedVersionLine,
   refusesLostSave,
@@ -187,8 +188,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   // raise their declared error.
   const inserted = versionedRow(agg, "aggregate", "1");
   const insertValues = audited ? stampInsertCall(agg, inserted, STAMP) : inserted;
-  const updateSet = (expected: string): string => {
-    const row = versionedRow(agg, "aggregate", `${expected} + 1`);
+  const updateSet = (rowVersion: string): string => {
+    const row = versionedRow(agg, "aggregate", rowVersion);
     return audited ? stampUpdateCall(agg, row, STAMP) : row;
   };
   if (hasSavePreconditions(agg))
@@ -212,7 +213,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     ...drizzleVersionedUpdate(agg, ctx, {
       tableName,
       indent: "        ",
-      updateSet: updateSet("expected"),
+      updateSet,
       kindPred,
       keepsRows: true,
     }),
@@ -228,16 +229,19 @@ export function drizzleVersionedUpdate(
   at: {
     tableName: string;
     indent: string;
-    updateSet: string;
+    /** What the UPDATE sets, at the version given. */
+    updateSet: (rowVersion: string) => string;
     kindPred?: string | null /** The rows below the root are in tables of their own. */;
     keepsRows?: boolean;
   },
 ): string[] {
   const { tableName, indent, updateSet, kindPred } = at;
-  const root = drizzleRootUpdate(tableName, updateSet, [
-    ...drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate"),
+  const named = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
+  const kind = kindPred ? [kindPred] : [];
+  const root = drizzleRootUpdate(tableName, updateSet("expected + 1"), [
+    ...named,
     drizzleAtVersion(tableName),
-    ...(kindPred ? [kindPred] : []),
+    ...kind,
   ]);
   return [
     expectedVersionLine(agg, indent),
@@ -245,7 +249,11 @@ export function drizzleVersionedUpdate(
     ...unmatchedWrite(agg, ctx, {
       indent,
       write: root,
-      now: (locked) => drizzleVersionNow(agg, ctx, tableName, "aggregate", locked),
+      again: drizzleRootUpdate(tableName, updateSet(drizzleRaisedVersion(tableName)), [
+        ...named,
+        ...kind,
+      ]).statement,
+      now: drizzleVersionNow(agg, ctx, tableName, "aggregate"),
       of: "aggregate",
     }),
     savedVersionOnUpdate(indent),

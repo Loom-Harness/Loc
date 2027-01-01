@@ -236,7 +236,7 @@ export function renderMikroDocumentRepository(
     `    } else {`,
     ...mikroVersionedUpdate(agg, ctx, {
       row,
-      updateSet: `{ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }`,
+      updateSet: (rowVersion) => `{ ${updateData}, ${ROW_VERSION_FIELD}: ${rowVersion} }`,
     }),
     `    }`,
   ];

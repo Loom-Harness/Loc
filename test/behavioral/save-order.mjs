@@ -16,6 +16,8 @@
 //   tenant    rows changed inside a `with currentTenant` block are written together as
 //             the block's caller: they are stored, and their events are raised, in its
 //             tenant; a row of the caller's own tenant is not found there
+//   referred  requests that each store a row pointing at one customer and then change that
+//             customer all succeed: a save waits for no one's foreign key, so none deadlock
 //   caught    a hand-written body catches the failure of two saves: the row that had been
 //             stored is refused until it is loaded again, and its change is stored once;
 //             a row read while it is saved keeps the change of that save
@@ -479,12 +481,48 @@ export const checkCaught = (databaseUrl, persistence) =>
     );
   });
 
+const REFERRED = `
+system Referred {
+  subdomain Sales {
+    context Shop has handlers {
+      aggregate Customer has crud { name: string  orders: int  create(name: string) { name := name  orders := 0 }  operation bump() { orders := orders + 1 } }
+      aggregate Order { customer: Customer id  code: string  create(customer: Customer id, code: string) { customer := customer  code := code } }
+      command Add { customer: Customer id  code: string }
+      commandHandler Add(c: Add) { let o = Order.create(customer: c.customer, code: c.code) }
+      command Bump { customer: Customer id }
+      commandHandler Bump(c: Bump) { let who = Customer.get(c.customer)  who.bump() }
+      workflow Both transactional: default { create(customer: Customer id, code: string) { send Add { customer: customer, code: code }  send Bump { customer: customer } } }
+    }
+  }
+  api ShopApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource state { for: Shop, kind: state, use: primary }
+  deployable d { platform: __PLATFORM__ contexts: [Shop] resources: [state] serves: ShopApi port: 4000 }
+}
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`;
+
+const checkReferred = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, REFERRED, { dir: "d", name: "save_referred" }, async ({ url, post, check, log }) => {
+    const answers = {};
+    const wrong = [];
+    for (let round = 0; round < 12; round++) {
+      const customer = idOf(await post("/customers", { name: "c" }));
+      const sent = Array.from({ length: 6 }, (_, i) => post("/workflows/both", { customer, code: `o${i}` }));
+      for (const { status } of await Promise.all(sent)) answers[status] = (answers[status] ?? 0) + 1;
+      const [row] = await query(url, `select (select count(*)::int from shop.orders where customer_id = '${customer}') as orders, row_version from shop.customers where id = '${customer}'`);
+      if (row.orders !== 6 || row.row_version !== 7) wrong.push(row);
+    }
+    const [{ n }] = await query(url, "select deadlocks::int as n from pg_stat_database where datname = current_database()");
+    check("referred: requests that point at one customer and change it all succeed, and each save is counted", wrong.length === 0 && n === 0, { answers, wrong: wrong.slice(0, 3), deadlocks: n, log: log(300) });
+  });
+
 /** Print the checks for both adapters; returns how many failed. */
 export async function reportSaveOrder(databaseUrl) {
   process.stdout.write("\n▶ save-order  [drizzle and mikroorm]\n");
   let failed = 0;
   for (const persistence of ["drizzle", "mikroorm"])
-    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTenantBlock(databaseUrl, persistence)), ...(await checkCaught(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
+    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTenantBlock(databaseUrl, persistence)), ...(await checkReferred(databaseUrl, persistence)), ...(await checkCaught(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
       if (!c.ok) failed++;
       process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}\n`);
     }

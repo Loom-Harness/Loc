@@ -152,8 +152,8 @@ export function renderMikroEmbeddedRepository(
   const audited = aggregateIsAudited(agg);
   const insertValues = versionedRow(agg, "aggregate", "1");
   const insertSet = audited ? stampInsertCall(agg, insertValues, workStamp()) : insertValues;
-  const updateSet = (expected: string): string => {
-    const set = versionedRow(agg, "aggregate", `${expected} + 1`);
+  const updateSet = (rowVersion: string): string => {
+    const set = versionedRow(agg, "aggregate", rowVersion);
     return audited ? stampUpdateCall(agg, set, workStamp()) : set;
   };
   // Save-time preconditions own the write of an aggregate that declares any
@@ -171,7 +171,7 @@ export function renderMikroEmbeddedRepository(
         `    if (isNew) {`,
         `      await em.insert(${row}, ${insertSet});`,
         `    } else {`,
-        ...mikroVersionedUpdate(agg, ctx, { row, updateSet: updateSet("expected") }),
+        ...mikroVersionedUpdate(agg, ctx, { row, updateSet }),
         `    }`,
       ];
 

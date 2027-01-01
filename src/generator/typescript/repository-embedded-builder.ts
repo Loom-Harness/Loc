@@ -277,7 +277,7 @@ export function buildEmbeddedRepositoryFile(
             tableName,
             indent: "      ",
             insertValues: inserted(versionedRow(agg, "aggregate", "1")),
-            updateSet: (expected) => updated(versionedRow(agg, "aggregate", `${expected} + 1`)),
+            updateSet: (rowVersion) => updated(versionedRow(agg, "aggregate", rowVersion)),
           })
         : [
             `      if (isNew) {`,
@@ -286,7 +286,7 @@ export function buildEmbeddedRepositoryFile(
             ...drizzleVersionedUpdate(agg, ctx, {
               tableName,
               indent: "        ",
-              updateSet: updated(versionedRow(agg, "aggregate", "expected + 1")),
+              updateSet: (rowVersion) => updated(versionedRow(agg, "aggregate", rowVersion)),
             }),
             `      }`,
           ],

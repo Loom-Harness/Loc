@@ -17,6 +17,7 @@ import { mikroPrecondition, storedColumn } from "../save-precondition-sql.js";
 import {
   expectedVersionLine,
   mikroAtVersion,
+  mikroRaisedVersion,
   mikroVersionNow,
   refusesLostSave,
   STORED_AT,
@@ -39,7 +40,7 @@ export function mikroPreconditionGuardedWrite(
     row: string;
     tableRow: string;
     insertValues: string;
-    updateSet: (expected: string) => string;
+    updateSet: (rowVersion: string) => string;
     /** The rows below the root are in tables of their own. */
     keepsRows: boolean;
   },
@@ -51,7 +52,7 @@ export function mikroPreconditionGuardedWrite(
   const root = mikroRootUpdate(
     opts.row,
     `${stored}${guard ? `, ${mikroPrecondition(guard)}` : ""}`,
-    opts.updateSet(STORED_AT),
+    opts.updateSet(`${STORED_AT} + 1`),
   );
   // Where every update is refused, the declared error is the answer whatever the version.
   const refused = refusesAlways(agg, "update");
@@ -144,10 +145,12 @@ export function mikroRowVersionDeleteMethod(
   ctx: BoundedContextIR,
   opts: { idType: string; row: string; cleanup: readonly string[] },
 ): string[] {
-  const where = `{ ${mikroStoredRow(agg, ctx, "delete")}, ${mikroAtVersion()} }`;
+  const named = mikroStoredRow(agg, ctx, "delete");
+  const statement = (where: string): string =>
+    `await em.nativeDelete(${opts.row}, { ${where} }, { filters: false })`;
   const write = {
     local: "deleted",
-    statement: `await em.nativeDelete(${opts.row}, ${where}, { filters: false })`,
+    statement: statement(`${named}, ${mikroAtVersion()}`),
     matchedNone: "deleted === 0",
   };
   return [
@@ -158,7 +161,8 @@ export function mikroRowVersionDeleteMethod(
         ...unmatchedWrite(agg, ctx, {
           indent: "    ",
           write,
-          now: (locked) => mikroVersionNow(agg, ctx, opts.row, "delete", locked),
+          again: statement(named),
+          now: mikroVersionNow(agg, ctx, opts.row, "delete"),
           of: "delete",
         }),
       ],
@@ -172,13 +176,14 @@ export function mikroRowVersionDeleteMethod(
 export function mikroVersionedUpdate(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  at: { row: string; updateSet: string; keepsRows?: boolean },
+  at: { row: string; updateSet: (rowVersion: string) => string; keepsRows?: boolean },
 ): string[] {
   const indent = "      ";
+  const named = mikroStoredRow(agg, ctx, "aggregate");
   const root = mikroRootUpdate(
     at.row,
-    `${mikroStoredRow(agg, ctx, "aggregate")}, ${mikroAtVersion()}`,
-    at.updateSet,
+    `${named}, ${mikroAtVersion()}`,
+    at.updateSet("expected + 1"),
   );
   return [
     expectedVersionLine(agg, indent),
@@ -188,7 +193,8 @@ export function mikroVersionedUpdate(
     ...unmatchedWrite(agg, ctx, {
       indent,
       write: root,
-      now: (locked) => mikroVersionNow(agg, ctx, at.row, "aggregate", locked),
+      again: mikroRootUpdate(at.row, named, at.updateSet(mikroRaisedVersion())).statement,
+      now: mikroVersionNow(agg, ctx, at.row, "aggregate"),
       of: "aggregate",
     }),
     savedVersionOnUpdate(indent),
