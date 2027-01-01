@@ -508,7 +508,9 @@ the input's own format (the browser's clock; LiveView's is the server's at
 mount), and `currentUser.<claim>` is read from the session the app already holds
 (`/auth/me`; LiveView's `@current_user`).  A form opened at 14:02 and saved at
 14:10 stores 14:02.  With no session there is nothing to read: the input starts
-blank and an optional blank is sent absent, so the server coalesces it as above.
+blank, and a blank optional field is sent as `null`, like
+[any other](language-reference/16-ui-walker-primitives.md#the-form-family--createform-operationform-workflowform-destroyform),
+so the row stores no value: the default fills only a field the request leaves out.
 Update and operation forms are unchanged.
 
 ```tsx
