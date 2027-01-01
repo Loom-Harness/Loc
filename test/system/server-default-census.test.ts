@@ -48,13 +48,11 @@ const REFERENCE_DOORS = [
 
 /** The readers of the bare predicate, each asking it something other than
  *  which request fields a door fills: a domain class leaving the field to the
- *  door, a client form's seed, what a stream's field starts at, the start of a
- *  shared fold's field, a frozen target's own door, the re-export. */
+ *  door, a client form's seed, the start of a shared fold's field, a frozen target's own door, the re-export. */
 const PREDICATE_READERS = [
   "src/generator/_frontend/client-prefill.ts",
   "src/generator/_frontend/server-default.ts",
   "src/generator/typescript/emit/aggregate.ts",
-  "src/ir/plan/first-value.ts",
   "src/ir/plan/fold-parts.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];

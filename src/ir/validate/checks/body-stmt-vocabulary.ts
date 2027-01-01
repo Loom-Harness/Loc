@@ -136,8 +136,8 @@ function applierImpureExprs(
     }
     if (e.kind !== "call") return undefined;
     if (e.callKind === "repo-read") return `${e.repoRead.repo}.${e.name}(…)`;
-    if (e.callKind === "port-op") return outsideCallClass(e)?.label;
-    return outsideCallClass(e) && `${e.name}(…)`;
+    const outside = outsideCallClass(e);
+    return outside?.via === "port" ? outside.label : outside && `${e.name}(…)`;
   };
   const judge = (e: ExprIR): void => {
     walkReachedExprs(

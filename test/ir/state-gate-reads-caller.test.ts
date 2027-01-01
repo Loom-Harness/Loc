@@ -7,10 +7,9 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
-import { withPlurals } from "../_helpers/plurals.js";
 
 const sys = (members: string): string =>
-  withPlurals(`
+  `
 system S {
   user { id: string }
   auth { provider: keycloak  enforcement: opt }
@@ -20,7 +19,8 @@ system S {
   storage pg { type: postgres }
   resource st { for: Town, kind: state, use: pg }
   deployable d { platform: node contexts: [Town] resources: [st] serves: none port: 4000 auth: required }
-}`);
+}
+language Domain { term Task { plural: Tasks } }`;
 
 async function refused(members: string): Promise<string[]> {
   const source = sys(members);

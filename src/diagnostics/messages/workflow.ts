@@ -120,10 +120,6 @@ export const messages = {
     `Add an apply(${p.ev}: ${p.ev}) block, or the event is recorded but never reflected in state.`,
 
   // ----------------------------------------------------------------------
-  // src/language/validators/timer.ts
-  // ----------------------------------------------------------------------
-
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/api-checks.ts
   // ----------------------------------------------------------------------
   "loom.command-handler-multi-aggregate": (p: {
@@ -178,10 +174,6 @@ export const messages = {
     `${p.where} calls \`${p.record}.${p.op}(…)\`, but the '${p.aggName}' a page holds is what the api answered, ` +
     `and an answer has no operations. Offer it with \`Action { ${p.record}.${p.op} }\`, or call the api's ` +
     `operation for '${p.op}' in an \`action\`: \`match await <Api>.<operation>(id: ${p.record}.id, …) { … }\`.`,
-
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/timer-checks.ts
-  // ----------------------------------------------------------------------
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts
