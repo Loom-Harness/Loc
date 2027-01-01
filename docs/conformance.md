@@ -186,6 +186,18 @@ node run-leaks.mjs field-mask path/to/model.ddd               # by name or file,
 DATABASE_URL=postgres://… LOOM_SWEEP_PERSISTENCE=mikroorm node run-leaks.mjs   # the same apps on MikroORM
 ```
 
+**With `rowSecurity: on`** ([tenancy.md](tenancy.md#row-level-security--rowsecurity-on)) the same runs prove the second layer. Each puts the switch on every context with a tenant's rows, and the app signs in as a login that owns nothing:
+
+```bash
+export DATABASE_URL=postgres://…
+LOOM_SWEEP_ROW_SECURITY=on npm run test:leaks            # also with LOOM_SWEEP_PERSISTENCE=mikroorm
+LOOM_CONFORM_ROW_SECURITY=on npm run test:conform-corpus
+LOOM_CONFORMANCE_ROW_SECURITY=on LOOM_CONFORMANCE_DATABASE_URL=$DATABASE_URL npm run test:conformance-gate
+LOOM_BH_ROW_SECURITY=on node run-mikroorm.mjs            # in test/behavioral; LOOM_BH_PERSISTENCE=drizzle for the other adapter
+```
+
+A planted defect that drops a tenant filter (`stoppedByTheDatabase`) must then find nothing, and every other one must still be caught. One that drops it from deliveries of no tenant is still caught: the policies show such rows to every caller.
+
 MikroORM's driver needs a real Postgres, so that run creates a database per app on the server `DATABASE_URL` names, whose user must be a superuser, and drops it afterwards. Its lists are its own, `known-leaks.mikroorm.json` and `not-reached.mikroorm/`, because the adapter refuses some models the default one renders. A refused model is counted as skipped, and only the default run covers it.
 
 `ddd conform` runs the same sweep after its probes, against the server it judges, and a finding fails the gate:

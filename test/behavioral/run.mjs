@@ -99,6 +99,7 @@ import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { runWorkflowStartAnswerChecks } from "./workflow-start-answer.mjs";
 import { runCronTickChecks } from "./cron-tick.mjs";
 import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
+import { securesRows } from "./row-security.mjs";
 import { checkDealer, coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 // A delivery that waits for its next try would outlast the checks: at the default of 12
@@ -286,8 +287,9 @@ export async function run() {
   ${authRegister}${appCreate}
   // The migrated database must pass the app's own readiness check, which
   // compares it with the tables the app was built with.  Off the recorder, so it
-  // adds no wire ordinals.
-  { const __r = await app.fetch(new Request("http://localhost:3000/ready")); if (__r.status !== 200) throw new Error("/ready answered " + __r.status + ": " + (await __r.text())); }
+  // adds no wire ordinals.  With \`rowSecurity: on\` it also asks for the policies, which
+  // the app's own migrator makes on a server (run-mikroorm.mjs).
+  ${securesRows(deplDir) ? "" : `{ const __r = await app.fetch(new Request("http://localhost:3000/ready")); if (__r.status !== 200) throw new Error("/ready answered " + __r.status + ": " + (await __r.text())); }`}
 
   // Recorded at the ONE dispatch chokepoint — see wire-differential.mjs.
   const dispatch = __record(async (req) => {
