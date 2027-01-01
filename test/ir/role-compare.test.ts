@@ -78,6 +78,35 @@ describe("a string outside the catalogue that reaches a compare with the role", 
     expect(await refusals(...of("hr"))).toEqual([]);
   });
 
+  it.each([
+    [
+      "a local of the same name in another branch",
+      `operation a(x: bool) {
+         if x { let b = "hr"  precondition currentUser.role == b  note := "h" }
+         else { let b = "boss"  note := b }
+       }`,
+    ],
+    [
+      "a local of the same name in another branch of a handler",
+      `operation touch() { note := "t" }`,
+      `command K { obs: Obs id  x: bool }
+       commandHandler K(c: K) {
+         let o = Obs.get(c.obs)
+         if c.x { let b = "hr"  precondition currentUser.role == b  o.touch() }
+         else { let b = "boss"  precondition o.note != b  o.touch() }
+       }`,
+    ],
+    [
+      "a parameter a lambda's own shadows",
+      `private operation p(r: string) {
+         precondition ["hr"].any(r => currentUser.role == r)  note := r
+       }
+       operation a() { p("boss") }`,
+    ],
+  ])("is no string of %s", async (_, members: string, context?: string) => {
+    expect(await refusals(members, context)).toEqual([]);
+  });
+
   it("leaves a string that meets no role alone", async () => {
     expect(await refusals(gated('same(note, "boss") and Roles.same(note, "boss")'))).toEqual([]);
   });

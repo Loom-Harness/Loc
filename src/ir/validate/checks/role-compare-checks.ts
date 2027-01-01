@@ -9,7 +9,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { PRINCIPAL_ROLE } from "../../../util/principal.js";
-import type { ExprIR, LoomModel, ParamIR } from "../../types/loom-ir.js";
+import type { ExprIR, LoomModel, ParamIR, StmtIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { type Body, eachBody } from "../../util/bodies.js";
 import { calledKey, isOpCallExpr, isOpCallStmt } from "../../util/operation-calls.js";
 import { catalogueRoleNames } from "../../util/role-names.js";
@@ -29,6 +29,8 @@ type Pair = readonly [Source, Source];
 interface Read {
   params: readonly ParamIR[];
   exprs: readonly ExprIR[];
+  /** The locals one `let` alone binds.  A name bound again in another block is not
+   *  followed: which of them a use means is not read here. */
   lets: ReadonlyMap<string, ExprIR>;
   /** The calls of an operation that stand as a statement. */
   calls: readonly { key: string; args: readonly ExprIR[] }[];
@@ -84,6 +86,14 @@ function besideRole([x, y]: Pair): string[] {
 function readOf(b: Body): Read {
   const exprs: ExprIR[] = [];
   const lets = new Map<string, ExprIR>();
+  const bound = new Set<string>();
+  const binds = (n: StmtIR | WorkflowStmtIR): void => {
+    const name = "var" in n ? n.var : "name" in n ? n.name : undefined;
+    if (name === undefined) return;
+    if (bound.has(name)) lets.delete(name);
+    else if (n.kind === "let" || n.kind === "expr-let") lets.set(name, n.expr);
+    bound.add(name);
+  };
   const calls: { key: string; args: readonly ExprIR[] }[] = [];
   const see = (e: ExprIR): void => void exprs.push(e);
   if (b.form === "expr") walkExprDeep(b.expr, see);
@@ -91,16 +101,14 @@ function readOf(b: Body): Read {
     for (const s of b.stmts) {
       walkStmtExprsDeep(s, see);
       walkStmtsDeep(s, (n) => {
-        if (n.kind === "let") lets.set(n.name, n.expr);
+        binds(n);
         if (isOpCallStmt(n)) calls.push({ key: calledKey(n), args: n.args });
       });
     }
   if (b.form === "workflow")
     for (const s of b.stmts) {
       walkWorkflowStmtExprsDeep(s, see);
-      walkWorkflowStmtsDeep(s, (n) => {
-        if (n.kind === "expr-let") lets.set(n.name, n.expr);
-      });
+      walkWorkflowStmtsDeep(s, binds);
     }
   const { params = [] } = b.decl as { params?: readonly ParamIR[] };
   return { params, exprs, lets, calls };
@@ -199,7 +207,10 @@ const sourcesOf = (e: ExprIR, read: Read, seen: ReadonlySet<string> = new Set())
     if (v.kind !== "ref") return [];
     const bound = v.refKind === "let" && !seen.has(v.name) ? read.lets.get(v.name) : undefined;
     if (bound) return sourcesOf(bound, read, new Set([...seen, v.name]));
-    return read.params.some((p) => p.name === v.name) ? [{ is: "param", name: v.name }] : [];
+    // A lambda's own parameter may have the name of one.
+    return v.refKind === "param" && read.params.some((p) => p.name === v.name)
+      ? [{ is: "param", name: v.name }]
+      : [];
   });
 
 const isRoleClaim = (e: Extract<ExprIR, { kind: "member" }>): boolean =>
