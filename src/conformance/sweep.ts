@@ -1726,6 +1726,7 @@ class Sweep {
           });
           continue;
         }
+        if (table.texts?.includes(column)) continue;
         const target = this.cells.get(m)?.find((x) => x.column === "id");
         if (target?.table.ownership !== "tenant" || !this.foreign(caller, target)) continue;
         this.report({

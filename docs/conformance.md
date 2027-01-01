@@ -160,6 +160,7 @@ A gate that fails a correct server is as useless to a team as one that passes a 
 ```bash
 npm run test:conform-corpus                              # every model
 npm run test:conform-corpus -- field-mask path/to/model.ddd   # by name or file
+LOOM_CONFORM_SHARD=1/4 npm run test:conform-corpus      # one of four parts, which together are every model
 ```
 
 A generated server is taken to be correct, so each failure is a fault of the gate or a bug of the server. A `served document:` note counts as a failure here, because the document of a generated server is the compiler's. What is known to fail is in `test/behavioral/known-conform.json`: a server or contract bug with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink: a failure outside it fails the run, and so does an entry that no longer fails. Findings the attack sweep already lists in `known-leaks.json` are not repeated there.

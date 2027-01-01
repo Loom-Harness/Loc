@@ -23,6 +23,7 @@ import {
   runTextLike,
 } from "../../src/conformance/run-text.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 import { loadFixture, loadSource, probesOf } from "./_load.js";
 import { exitGateSource } from "./exit-model.js";
 import { memberGateSource } from "./member-model.js";
@@ -699,6 +700,32 @@ describe("what a probe expects of a server that is right", () => {
     expect(pointers).toContain("/name");
   });
 
+  it("mints a uuid for a tenant claim the token may lack", async () => {
+    expect(probesOf(await loadFixture("shared-audit-no-tenant")).tenantFormat).toBe("uuid");
+  });
+
+  it("attacks the reference an operation stores, and not the one it takes out of a list", async () => {
+    const send = "operation send(truck: Truck id) { trucks += truck }";
+    const text = corpusSourceFor("tenant-child-rows", "node");
+    expect(text).toContain(send);
+    const set = probesOf(
+      await loadSource(
+        text.replace(
+          send,
+          `${send}
+        operation swap(old: Truck id, next: Truck id) { trucks -= old  trucks += next }
+        operation settle(truck: Truck id) { trucks -= truck  trucks += truck }`,
+        ),
+      ),
+    );
+    const rule = "reference: Order.trucks admits only the caller's Truck rows (tenantOwned)";
+    const attack = (op: string) => has(set, rule, `POST /api/orders/{id}/${op}`)?.steps.at(-1);
+    expect(attack("send")).toMatchObject({ body: { truck: "{{foreign_id}}" } });
+    expect(attack("swap")).toMatchObject({ body: { next: "{{foreign_id}}" } });
+    expect(attack("settle")).toMatchObject({ body: { truck: "{{foreign_id}}" } });
+    expect(attack("recall")).toBeUndefined();
+  });
+
   it("creates a row as a caller who may read the rows it refers to", async () => {
     const set = probesOf(await loadFixture("ref-in-process-held"));
     const creates = set.probes.flatMap((p) =>
@@ -995,15 +1022,19 @@ system Rota {
   });
 
   it("looks for a masked amount in the longest page, by a value that tells", () => {
+    const told = new Set<number>();
     for (const field of ["salary", "bonus"]) {
       const p = set.probes.find(
         (x) => x.entry === "GET /api/pays" && x.rule.statement.includes(`Pay.${field} mask`),
       )!;
       const body = p.steps[0]!.body as { salary: string; bonus: string };
-      expect(Number(body[field as "salary"])).toBe(918273645);
+      told.add(Number(body[field as "salary"]));
       expect(Number(body.bonus)).toBeLessThanOrEqual(Number(body.salary));
       const reads = p.steps.slice(1);
       expect(reads.map((s) => s.path)).toEqual(reads.map(() => "/api/pays?pageSize=500"));
     }
+    // One each, or the field a caller may read would pass for the masked one beside it.
+    expect(told.size).toBe(2);
+    for (const n of told) expect(n).toBeGreaterThanOrEqual(918273645);
   });
 });

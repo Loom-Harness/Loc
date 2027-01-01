@@ -48,6 +48,15 @@ export interface ConformOptions {
   readonly log?: (line: string) => void;
 }
 
+/** `fetch`, once the event loop has seen which connections the server closed.  It closes
+ *  an idle one after a few seconds; a gate that was busy meanwhile has not noticed, and
+ *  would send its next request on it, which fails.  One turn may be the rest of the
+ *  current one, so it takes two. */
+export const gateFetch = async (url: string, init: RequestInit): Promise<Response> => {
+  for (let turn = 0; turn < 2; turn++) await new Promise((done) => setImmediate(done));
+  return fetch(url, init);
+};
+
 /** Run the gate for `loom` against the server `opts.config` names. */
 export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Promise<GateReport> {
   const { config } = opts;
@@ -106,7 +115,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       expected: opts.expected ?? [],
       env: {
         baseUrl: config.baseUrl,
-        fetch: (url, init) => fetch(url, init),
+        fetch: gateFetch,
         tokens: issuer,
         uuid: randomUUID,
         runId: randomUUID().slice(0, 6),
@@ -119,7 +128,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       baseUrl: config.baseUrl,
       openapi: merged.openapi,
       facts,
-      fetch: (url, init) => fetch(url, init),
+      fetch: gateFetch,
       tokens: issuer,
       toClaims: (claims) => toClaimPaths(set, claims),
     });
