@@ -126,6 +126,18 @@ describe("projection validation", () => {
     expect(codes.filter((c) => c === "loom.projection-field-no-start")).toHaveLength(1);
   });
 
+  it("refuses a default that reads the caller, whom an event does not have", async () => {
+    const codes = await projectionErrors(`
+      projection OrderBook key: order {
+        order: Order id
+        who: string = currentUser.id
+        also: string? = currentUser.id
+        count: int = 3
+        on(e: OrderPlaced) { count += 1 }
+      }`);
+    expect(codes.filter((c) => c === "loom.projection-field-no-start")).toHaveLength(2);
+  });
+
   it("refuses an assignment to the key field (loom.projection-key-assign)", async () => {
     const codes = await projectionErrors(`
       projection OrderBook key: order {

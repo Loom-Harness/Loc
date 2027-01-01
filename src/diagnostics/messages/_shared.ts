@@ -112,9 +112,10 @@ export const firstValueAdvice = (
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 };
 
-/** Why a default that reads the clock or the caller is no first value in a stream. */
+/** Why a default that reads the clock or the caller, or calls a service that may, is no
+ *  first value in a stream. */
 export const DIFFERS_PER_LOAD =
-  "Its default reads the clock or the caller, so it would differ on every load of the stream. ";
+  "Its default reads the clock or the caller, or calls a service that may, so it would differ on every load of the stream. ";
 
 /** The advice to let an event of the `create` give the value. */
 export const assignInApply = (p: { field: unknown; create: unknown; events: unknown }): string =>

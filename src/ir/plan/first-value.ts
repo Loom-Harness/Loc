@@ -12,7 +12,8 @@ import { isServerSourcedDefault } from "./server-default.js";
 
 /** The declared default a new record starts `f` at, where nothing sets the field at
  *  creation.  One that reads the caller is none, and in a `stream` neither is one that
- *  reads the clock: a stream folds to the same state on every load. */
+ *  reads the clock or calls out of the expression, to a domain service say, which may read
+ *  it: a stream folds to the same state on every load. */
 export function startDefault(
   f: Pick<FieldIR, "default">,
   stored: "row" | "stream",
@@ -22,7 +23,8 @@ export function startDefault(
   if (stored === "stream") {
     // `now() + days(3)` moves with the clock as `now()` does.
     walkExprDeep(f.default, (e) => {
-      perLoad ||= isServerSourcedDefault(e);
+      perLoad ||=
+        isServerSourcedDefault(e) || (e.kind === "call" && e.callKind !== "value-object-ctor");
     });
   }
   return perLoad ? undefined : f.default;

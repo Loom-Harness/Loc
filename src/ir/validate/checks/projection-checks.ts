@@ -1060,13 +1060,18 @@ function validateHandlers(
       diags.push({
         severity: "error",
         code: "loom.projection-field-no-start",
-        message: diagMessage("loom.projection-field-no-start", {
-          name: proj.name,
-          field: field.name,
-          type: typeLabel(field.type),
-        }),
+        message: field.default
+          ? diagMessage("loom.projection-field-no-start#caller", {
+              name: proj.name,
+              field: field.name,
+            })
+          : diagMessage("loom.projection-field-no-start", {
+              name: proj.name,
+              field: field.name,
+              type: typeLabel(field.type),
+            }),
         source: `${ctx.name}/${proj.name}`,
-        origin: proj.origin,
+        origin: field.origin ?? proj.origin,
       });
     }
   }

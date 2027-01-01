@@ -16,6 +16,7 @@ system P {
   user { id: guid  name: string }
   subdomain D { context C has handlers {
     enum Phase { Open, Busy }
+    domainService Calc { operation due(): datetime { return now() } }
     event Placed { order: Order id, big: bool }
     event Counted { order: Order id, n: int }
     event Told { order: Order id }
@@ -197,6 +198,7 @@ describe("a default on workflow state stands alone and fits its field", () => {
   it.each([
     ["a clock inside the expression", "f: datetime = now() + days(3)"],
     ["a clock on an optional field, which would be dropped", "f: datetime? = now()"],
+    ["a service, which may read the clock", "f: datetime = Calc.due()"],
   ])("refuses %s in a stream, and accepts it in a row", async (_why, field) => {
     const [message, ...rest] = await found(stream(field, TOLD, "apply(t: Told) { }"));
     expect(rest).toEqual([]);
