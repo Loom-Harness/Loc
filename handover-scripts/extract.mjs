@@ -1,7 +1,7 @@
 // every model in tests, hosts and fixtures -> models.json [{at,text|file}]
 import ts from "/home/user/Loc/node_modules/typescript/lib/typescript.js";
 import {execSync} from "node:child_process"; import fs from "node:fs";
-const S="/tmp/claude-0/s/400924061999/scratchpad/";
+const S="/tmp/claude-0/s/218241973012/scratchpad/";
 const sh=c=>execSync(c,{encoding:"utf8",maxBuffer:1e9}).split("\n").filter(Boolean);
 const out=new Map(); const add=(at,t)=>{t=t.replaceAll("__PLATFORM__","node");if(/\bsystem\s+\w+\s*\{/.test(t)&&!out.has(t))out.set(t,at)};
 const files=sh("git ls-files '*.ts' '*.mjs' '*.tsx' '*.js' | xargs grep -lE 'system [A-Za-z$]'").filter(f=>!f.startsWith("src/")&&!f.includes("generated/"));

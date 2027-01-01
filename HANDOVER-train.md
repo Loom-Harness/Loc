@@ -2,15 +2,16 @@
 
 For the session that conducts the trains. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 1 Jan, 14:30Z
+## State, 1 Jan, 17:15Z
 
 | Train | State |
 |---|---|
 | 12 (#9370) | on `main` since 10:21Z (`0b70e3b2`) |
 | 13 (#9392) | on `main` since 14:28Z (`8f7fc8e3`). Members #9350 #9351 #9352 #9369 #9374 |
-| 14 | TRAIN-7 (session_01EvP37HbTc9TqZYRRnHJQuU) builds it: #9377 #9378 #9381 #9383 #9390 #9391 and the fix of two fixtures. The author of the row-security stack (session_01EvP37HJ7aL1vE4skfTWiEL) sends new heads for #9378 #9390 #9391, rebased on train 13. #9391 edits a workflow file: ask the coordinator |
+| 14 (#9395) | on `main` since 16:25Z (`3e3e453d`). Members #9377 #9378 #9379 #9380 #9381 #9383 #9390 #9391 #9393; those with another base than `main` are closed by hand. #8827 is closed with its evidence; #9397 is what it left |
+| 15 | nothing built. #9396 (`5b46cf65`, a re-check by session_01EvP37GTeXCvo1WWVWTgaZm was pending at 16:00Z) is meant for it. #9371 was not ready. The coordinator names the members |
 
-Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`. The coordinator switches on auto-merge; do not try it yourself.
+Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`. The coordinator switches on auto-merge; do not try it yourself.
 
 ## Building a train
 
@@ -118,3 +119,15 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - `run.sh` with an empty list runs the whole suite. Its list must hold at least one file.
 - Light and heavy lists at once overload the machine: 71 heavy files were not through after 95 minutes. Once CI has passed the same files, stop the local run.
 - `fails.sh <job id>` prints the failing tests of a CI job with their messages.
+
+## Added by train 14's conductor
+
+- **`test/behavioral/node_modules` hides a red.** The fast suite has no such folder. A test under `test/conformance` that loads a `.mjs` of the behavioural tier fails in CI when that file imports `pg`, and passes here after `npm ci` there. Run the changed tests in a worktree without that folder.
+- **A new fixture with routes of its own** (`route GET "/everywhere"`): in `authzGate` such a handler is `tenancyProvenByFixture`, not `sharedTenancyIdentity`. The latter must name an aggregate's route. `authz-gate-census` passes with the wrong one; `authz-emitted-census-{node,dotnet,others}` turn red. Cheap check: each of them with `-t "corpus/<fixture>"`, two minutes.
+- **The same fixture also needs** a file in `test/conformance/probe-census.not-probed/` (`LOOM_NOT_PROBED_UPDATE=1`, then read its reasons) and its `typing` entries. A new inline model that imports another file needs an allowance under `typing-differential.allowance/`.
+- **Read the diff of a census before you look for a cause.** `declaration-home-census` was red because a count had *shrunk*; I wrote a fix for a growth that was not there.
+- **The PR can open before the queue-only suites and the MikroORM leg.** They fit into the CI run (8 and 33 minutes here). The coordinator arms after both.
+- **Lists that listeners write** have no order `settle` can give, when one request starts two listeners. Read them sorted (`sortKey:`, `sortDir:`); ties break on the id.
+- **Times on 4 cores:** 2,452 light files 39 minutes with 4 workers; 39 heavy ones 34 minutes with 3; corpus generate 3 minutes in four processes; the model scan 70 seconds in four. With `rowSecurity` on: sweep 11 (Drizzle) and 9 minutes (MikroORM), corpus gate 25, exit check 15, the corpus 4 and 5.
+- **A database for these runs:** `docker run -p 56789:5432 postgres:18-alpine -c max_connections=400`. Port 55432 belongs to a suite of `test:channels` or `test:tenancy`.
+- `handover-scripts/queue.sh` runs the queue-only node suites in two lanes, `on.sh` the runs with the switch on.

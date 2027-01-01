@@ -1,4 +1,4 @@
-import fs from "node:fs";const S="/tmp/claude-0/s/400924061999/scratchpad/";
+import fs from "node:fs";const S="/tmp/claude-0/s/218241973012/scratchpad/";
 const m=JSON.parse(fs.readFileSync(S+"models.json","utf8"));const memo={};
 const gated=f=>memo[f]??=(f.endsWith(".ddd")||(fs.existsSync(f)&&/process\.env\.LOOM_|skipIf/.test(fs.readFileSync(f,"utf8"))));
 const fast=/^test\/(ir|language|generator|system|macro|api|cli|dap|i18n|kit|platform|util|verify|tools|adapters|conformance|playground|sweeps|web|support|_helpers|multi-backend|pairwise)\//;
