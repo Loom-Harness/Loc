@@ -1,17 +1,11 @@
 // Phase ⑥ write facts — whether a save is checked against a version, and which.
 //
-// On node EVERY row is checked: each aggregate's root row holds the counter
-// (`countsRowVersion`), and a save expects the version its record was loaded at
-// (`src/generator/typescript/saved-version.ts`).  The `optimisticallyConcurrent`
-// capability, read as `rowVersionGuarded`, decides only whether the client sees
-// the version and can send it back.  The frozen backends check only a row whose
-// aggregate has the capability.  The rule for a reader of the language:
+// On node each aggregate's root row holds the counter (`countsRowVersion`), and
+// every save raises it (`src/generator/typescript/saved-version.ts`).  The
+// `optimisticallyConcurrent` capability, read as `rowVersionGuarded`, decides
+// whether the client sees the version and can send it back.  The frozen backends
+// have the counter only for an aggregate with the capability.  The rule for a reader of the language:
 // docs/language-reference/03-domain-modeling.md "Concurrent saves".
-//
-// `checksVersion` below is the fact for what the CLIENT takes part in, and for
-// the frozen backends the whole answer: its `none` on an aggregate without the
-// capability means "no version the client knows", and node still checks that
-// save at the loaded version.
 //
 // A write to a row another request may also be writing has two guards
 // (docs/capabilities.md "Two guards, not one"):
@@ -66,8 +60,7 @@ import { aggregateIsVersioned } from "../util/versioned-capability.js";
  *                  guard always runs).  Either way a lost check is a 409 the
  *                  client may retry; the server does not.
  *   - `handle`   — the version the saving handle was loaded at, only.
- *   - `none`     — no version the client takes part in.  Node checks the save of
- *                  a loaded row at its loaded version all the same. */
+ *   - `none`     — no version the client takes part in. */
 export type ChecksVersion = "if-match" | "handle" | "none";
 
 /** What the expected version guards: the `version` column of a row (any

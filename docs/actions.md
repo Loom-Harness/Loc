@@ -428,8 +428,7 @@ Reads (`byId`, finders), sibling-action calls, pure helpers, and view-effects
 
 ## A lost race (409)
 
-A write to a row that another request changed first answers 409
-([Concurrent saves](language-reference/03-domain-modeling.md#concurrent-saves)).
+A write to an `optimisticallyConcurrent` row whose version has moved answers 409.
 A form (`CreateForm`, `OperationForm`, `WorkflowForm`) shows the server's message
 on the form, and the user reloads and submits again. A `match await` action does
 not tell a 409 apart from the operation's own error, so use a form where a lost

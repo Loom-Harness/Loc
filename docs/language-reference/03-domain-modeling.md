@@ -90,18 +90,13 @@ end
 
 **Every row has a version, and every save raises it.** On node each aggregate's root row holds a counter, `row_version INTEGER NOT NULL DEFAULT 1`, in every layout. Every operation that runs on a loaded record raises it by one, also one that changes no field. A change to a part or a list alone raises the version of the root, so the counter stands for the whole aggregate.
 
-**On node a save stores its row only if the row still has the version it expects**, and so does a delete. Two requests that change two parts of one aggregate are checked against each other.
+**Where the aggregate `is optimisticallyConcurrent`, a save stores its row only if the row still has the version it expects**, and so does a delete. Two requests that change two parts of one aggregate are checked against each other.
 
-- **Which version is expected.** The one the client sent as `If-Match`, where the aggregate `is optimisticallyConcurrent`; otherwise the one the record was loaded at.
+- **Which version is expected.** The one the client sent as `If-Match`, else the one the record was loaded at.
 - **Two saves of one loaded record in a request are fine.** The second expects the version the first one left. An older copy of the row, loaded before that save, is refused.
-- **What a lost check answers.** 409, and nothing of the request is stored. The code says what the client can do:
+- **What a lost check answers.** 409 `problem.version-conflict`, and nothing of the request is stored. The client loads the record again: it may have decided on values that are no longer there.
 
-| The aggregate | Code | The client |
-|---|---|---|
-| `is optimisticallyConcurrent` | `problem.version-conflict` | loads the record again: it may have decided on values that are no longer there |
-| any other | `problem.concurrent-write` | can send the request again as it is ([Two requests that change the same rows](13-workflows.md#two-requests-that-change-the-same-rows)) |
-
-A row deleted since it was loaded stays deleted. Saving it answers 404 and deleting it again does nothing; both are a lost check where the aggregate has the capability or belongs to a tenant.
+Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers 404 (409 with the capability).
 
 **`is optimisticallyConcurrent` shows the version to the client.** It adds the member `token rowVersion: int = 1`, which a read answers and a write takes back as `If-Match`, so a write also fails when the row changed while a person was looking at it. Without it the counter is in no response, form, OpenAPI document or audit entry.
 
@@ -131,20 +126,10 @@ const updated = await tx.update(schema.notes).set({ ...noteToRow(note), rowVersi
 // … the row has another version
 throw new ConcurrencyError("Note", note.id as string);    // 409 problem.version-conflict
 ```
-```ts
-// node — orders/order.repository.ts: no client version, so the one it was loaded at
-const expected = loadedVersion(order);
-const updated = await tx.update(schema.orders).set({ ...orderToRow(order), rowVersion: expected + 1 }).where(and(eq(schema.orders.id, order.id), eq(schema.orders.rowVersion, expected))).returning({ id: schema.orders.id });
-if (updated.length === 0) {
-  const now = (await tx.select({ rowVersion: schema.orders.rowVersion }).from(schema.orders).where(eq(schema.orders.id, order.id)))[0]?.rowVersion;
-  if (now === undefined || now === expected) throw new AggregateNotFoundError(`Order ${order.id as string} not found`);
-  throw new LostRow("Order", order.id as string);         // 409 problem.concurrent-write
-}
-```
 
 A `persistedAs: eventLog` aggregate has no such row: its [stream version](#event-sourced-aggregates--persistedas-eventlog) does the same work.
 
-**Only Loom's own saves raise the counter.** SQL written by hand has to add `row_version = row_version + 1` to its `UPDATE`. A frozen backend has the column, raises it and checks a save only where the aggregate `is optimisticallyConcurrent` (a `shape: document` table always has the column); on any other aggregate its last write wins. So its save of such an aggregate, in a table that a node app also writes, does not raise the counter, and node does not notice that write.
+**Only Loom's own saves raise the counter.** SQL written by hand has to add `row_version = row_version + 1` to its `UPDATE`. A frozen backend has the column and raises it only where the aggregate `is optimisticallyConcurrent` (a `shape: document` table always has the column). So its save of any other aggregate, in a table that a node app also writes, does not raise the counter.
 
 `version` is an ordinary field name. A field that would land on the counter is refused (`loom.version-field-collision`): a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`. With the capability a plain `rowVersion: int`, which is what `unfold` ejects, is the counter itself.
 
