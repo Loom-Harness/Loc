@@ -21,7 +21,9 @@ export const messages = {
   }) =>
     `state field '${p.field}' of workflow '${p.name}' has no first value: '${p.create}' does not assign it on every path. ` +
     (p.perLoad ? `Its default reads the caller, and an event has none. ` : "") +
-    firstValueAdvice(p, [`assign it in the 'create' ('${p.field} := …')`]),
+    firstValueAdvice({ field: p.field, perLoad: p.perLoad, token: p.token }, [
+      `assign it in the 'create' ('${p.field} := …')`,
+    ]),
   "loom.state-field-no-start#stream": (p: {
     name: unknown;
     field: unknown;
@@ -35,7 +37,7 @@ export const messages = {
       ? `no 'apply' of what it emits (${p.events}) assigns the field on every path. `
       : `it emits no event, and the event that starts it is not folded. `) +
     (p.perLoad ? DIFFERS_PER_LOAD : "") +
-    firstValueAdvice(p, [assignInApply(p)]),
+    firstValueAdvice({ field: p.field, perLoad: p.perLoad, token: p.token }, [assignInApply(p)]),
   "loom.state-field-no-start#read-early": (p: { name: unknown; field: unknown; create: unknown }) =>
     `state field '${p.field}' of workflow '${p.name}' is read before '${p.create}' gives it a value. ` +
     `Give it a default ('${p.field}: … = <expr>'), or assign it first.`,

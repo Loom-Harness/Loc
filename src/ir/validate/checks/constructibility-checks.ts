@@ -145,15 +145,20 @@ export function validateEventLogStarts(ctx: BoundedContextIR, diags: LoomDiagnos
       for (const { create, effect } of effects) {
         const gap = firstValueGap(field, effect, startDefault(field, "stream"));
         if (!gap) continue;
-        const at = { name: agg.name, field: field.name, create: createLabel(create.name) };
         diags.push({
           severity: "error",
           code: "loom.applier-field-no-start",
           message:
             gap === "read-early"
-              ? diagMessage("loom.applier-field-no-start#read-early", at)
+              ? diagMessage("loom.applier-field-no-start#read-early", {
+                  name: agg.name,
+                  field: field.name,
+                  create: createLabel(create.name),
+                })
               : diagMessage("loom.applier-field-no-start", {
-                  ...at,
+                  name: agg.name,
+                  field: field.name,
+                  create: createLabel(create.name),
                   events: [...effect.raised].join(", "),
                   perLoad: field.default !== undefined,
                   token: field.access === "token",
@@ -182,31 +187,45 @@ export function validateWorkflowStarts(ctx: BoundedContextIR, diags: LoomDiagnos
       for (const { create, effect } of effects) {
         const gap = firstValueGap(field, effect, start);
         if (!gap) continue;
-        const at = {
-          name: wf.name,
-          field: field.name,
-          create: create.eventRef
-            ? `create(${create.eventBinding}: ${create.eventRef})`
-            : createLabel(create.name),
-        };
+        const starter = create.eventRef
+          ? `create(${create.eventBinding}: ${create.eventRef})`
+          : createLabel(create.name);
         const from = { source: `${ctx.name}/${wf.name}`, origin: field.origin ?? wf.origin };
         if (gap === "read-early") {
           diags.push({
             severity: "error",
             code: "loom.state-field-no-start",
-            message: diagMessage("loom.state-field-no-start#read-early", at),
+            message: diagMessage("loom.state-field-no-start#read-early", {
+              name: wf.name,
+              field: field.name,
+              create: starter,
+            }),
             ...from,
           });
           continue;
         }
-        const why = { perLoad: field.default !== undefined, token: field.access === "token" };
+        const perLoad = field.default !== undefined;
+        const token = field.access === "token";
         const events = [...effect.raised].join(", ");
         diags.push({
           severity: "error",
           code: "loom.state-field-no-start",
           message: wf.eventSourced
-            ? diagMessage("loom.state-field-no-start#stream", { ...at, events, ...why })
-            : diagMessage("loom.state-field-no-start", { ...at, ...why }),
+            ? diagMessage("loom.state-field-no-start#stream", {
+                name: wf.name,
+                field: field.name,
+                create: starter,
+                events,
+                perLoad,
+                token,
+              })
+            : diagMessage("loom.state-field-no-start", {
+                name: wf.name,
+                field: field.name,
+                create: starter,
+                perLoad,
+                token,
+              }),
           ...from,
         });
       }
