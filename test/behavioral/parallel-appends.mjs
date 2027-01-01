@@ -114,12 +114,15 @@ const small = (context, is = "") => `
         friends: ${context}Friend id[]
         contains things: ${context}Thing[]
         contains lid: ${context}Lid?
-        entity ${context}Thing { label: string  contains marks: ${context}Mark[] }
+        entity ${context}Thing { label: string  contains marks: ${context}Mark[]  contains seal: ${context}Seal? }
+        entity ${context}Seal { label: string }
         entity ${context}Mark { text: string }
         entity ${context}Lid { label: string }
         create(title: string) { title := title }
         operation add(label: string) { things += ${context}Thing { label: label } }
         operation mark(thing: ${context}Thing id, text: string) { let t = things.get(thing)  t.marks += ${context}Mark { text: text } }
+        operation put(label: string) { things += ${context}Thing { label: label, seal: ${context}Seal { label: label } } }
+        operation stamp(thing: ${context}Thing id, label: string) { let t = things.get(thing)  t.seal := ${context}Seal { label: label } }
         operation drop(label: string) { things := things.where(t => t.label != label) }
         operation note(text: string) { notes += ${context}Note { text: text } }
         operation link(friend: ${context}Friend id) { friends += friend }
@@ -171,7 +174,7 @@ language Domain {
   term Peer { plural: Peers }
   term Counter { plural: Counters }
   term Policy { plural: Policies } term Clause { plural: Clauses }
-  ${SMALL.flatMap((c) => ["Friend", "Thing", "Mark", "Lid"].map((n) => `term ${c}${n} { plural: ${c}${n}s }`)).join(" ")}
+  ${SMALL.flatMap((c) => ["Friend", "Thing", "Mark", "Lid", "Seal"].map((n) => `term ${c}${n} { plural: ${c}${n}s }`)).join(" ")}
   ${SMALL.map((c) => `term ${c}Box { plural: ${c}Boxes } term ${c}Tally { plural: ${c}Tallies }`).join(" ")}
   ${names.map((n) => `term ${n} { plural: ${n}s } term ${n}Target { plural: ${n}Targets } term ${n}Mark { plural: ${n}Marks }`).join("\n  ")}
 }
@@ -295,6 +298,29 @@ async function checkSmall({ context, held, friends, post, elsewhere, send, check
     held ? "an element of a list, added at once, is stored where its request succeeded" : "a list of value objects is as one of the requests left it", [],
     (id) => sent.map((text) => [`${path}/${id}/note`, { text }]),
     (row, results) => (held ? lost(row.notes.map((n) => n.text), results, sent) : row.notes.length >= 1 && new Set(row.notes.map((n) => n.text)).size === row.notes.length ? undefined : { notes: row.notes }),
+  );
+  await rounds(
+    "a reference that every request adds is stored once", [],
+    (id) => sent.map(() => [`${path}/${id}/link`, { friend: friends[0] }]),
+    (row) => (sorted(row.friends) === sorted([friends[0]]) ? undefined : { friends: row.friends }),
+  );
+  /** The seal of each thing, `-` for none. */
+  const seals = (row) => Object.fromEntries(row.things.map((t) => [t.label, t.seal?.label ?? "-"]));
+  await rounds(
+    "a part that each part holds one of: a request leaves those of the others alone", ["a", "b", "c", "d"],
+    async (id, { things }) => [
+      ...(await post(`${path}/${id}/stamp`, { thing: things.find((t) => t.label === "d").id, label: "old" }), ["a", "b", "c"]).map((l) => [`${path}/${id}/stamp`, { thing: things.find((t) => t.label === l).id, label: `new ${l}` }]),
+      [`${path}/${id}/put`, { label: "e" }],
+      [`${path}/${id}/drop`, { label: "d" }],
+    ],
+    (row, results) => {
+      const due = { a: "-", b: "-", c: "-", d: "old" };
+      for (const [i, l] of ["a", "b", "c"].entries()) if (ok(results[i])) due[l] = `new ${l}`;
+      if (ok(results[3])) due.e = "e";
+      if (ok(results[4])) delete due.d;
+      const stored = seals(row);
+      return sorted(Object.entries(stored).map(String)) === sorted(Object.entries(due).map(String)) ? undefined : { due, stored };
+    },
   );
   let covered = [];
   await rounds(

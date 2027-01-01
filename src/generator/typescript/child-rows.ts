@@ -11,8 +11,8 @@
 // to tell one request's row from another's, and there the last save wins:
 //
 //   - a list of value objects that changed is replaced whole;
-//   - a part its owner holds one of, where it changed, takes the place of whatever is stored by
-//     now, so that table is read after the root is written: the root's row is locked from there
+//   - a part its owner holds one of, where it changed, takes the place of whatever that owner
+//     holds by now, which is read after the root is written: the root's row is locked from there
 //     to the commit.  With a version nobody has replaced it.
 //
 // A part that another request deleted since stays deleted, as a row does: a save that changed it,
@@ -278,16 +278,24 @@ export function childTableWrites(
     const [stored, owner] = [storedRows(name), table.storedOwner];
     const owners = owner && `${owner}.map((r) => r.id)`;
     const before = `${BEFORE}?.${name}`;
-    const one =
-      !savesByVersion(agg) && table.kind === "part" && !table.place.containment.collection;
-    const known = one ? `${T.unlessChanged}(${before}, ${table.rows})` : before;
     const none = owner === undefined ? "isNew" : `${owner}.length === 0`;
     const key = table.kind === "refs" ? table.by : "id";
+    const storedOwners = owners ?? "isNew ? [] : [aggregate.id as string]";
+    const all = `${none} ? [] : ${adapter.stored(table, owners)}`;
+    const one =
+      !savesByVersion(agg) && table.kind === "part" && !table.place.containment.collection
+        ? { ownerOf: rowOwner(table.place, "r"), changed: `__${name}Owners__0` }
+        : undefined;
     return [
       `${indent}const ${table.rows} = ${BELOW}.${name};`,
-      `${indent}const ${stored} = ${known} ?? (${none} ? [] : ${adapter.stored(table, owners)});`,
+      ...(one === undefined
+        ? [`${indent}const ${stored} = ${before} ?? (${all});`]
+        : [
+            `${indent}const ${one.changed} = ${BEFORE} && ${T.changedOwners}(${BEFORE}.${name}, ${table.rows}, (r) => ${one.ownerOf}, ${storedOwners});`,
+            `${indent}const ${stored} = ${BEFORE} && ${one.changed} ? [...${BEFORE}.${name}.filter((r) => !${one.changed}.includes(${one.ownerOf})), ...(${one.changed}.length === 0 ? [] : ${adapter.stored(table, one.changed)})] : ${all};`,
+          ]),
       table.kind === "values"
-        ? `${indent}const ${changesOf(name)} = ${T.changedLists}(${stored}, ${table.rows}, ${owners ?? "isNew ? [] : [aggregate.id as string]"});`
+        ? `${indent}const ${changesOf(name)} = ${T.changedLists}(${stored}, ${table.rows}, ${storedOwners});`
         : `${indent}const ${changesOf(name)} = ${T.changes}(${stored}, ${table.rows}, (r) => r.${key}, (r) => r.${key});`,
     ];
   });

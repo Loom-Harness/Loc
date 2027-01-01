@@ -465,7 +465,10 @@ function mikroChildWrites(
       return `await em.nativeDelete(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${where}: { $in: ${ids} } });`;
     },
     write: (table, rows) =>
-      `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows}${table.kind === "part" && rowTenantField(agg) ? `, { onConflictFields: ["${RUNTIME_ROW_TENANT}", "id"] }` : ""});`,
+      // Another request may have added the same reference since.
+      table.kind === "refs"
+        ? `await em.upsertMany(${rowOf(table)}, ${rows}, { onConflictFields: [${[joinColumnName(table.assoc.ownerFk), table.by].map((c) => JSON.stringify(c)).join(", ")}], onConflictAction: "ignore" });`
+        : `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows}${table.kind === "part" && rowTenantField(agg) ? `, { onConflictFields: ["${RUNTIME_ROW_TENANT}", "id"] }` : ""});`,
   };
 }
 

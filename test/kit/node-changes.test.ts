@@ -2,7 +2,7 @@
 
 import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
-import { batches, builtOn, changedLists, changes, unlessChanged } from "~/platform/changes";
+import { batches, builtOn, changedLists, changedOwners, changes } from "~/platform/changes";
 
 const byId = (row: { id: string }) => row.id;
 const compare = (stored: { id: string }[], rows: { id: string }[]) => {
@@ -87,13 +87,29 @@ describe("changedLists", () => {
   });
 });
 
-describe("unlessChanged", () => {
-  it("answers the rows before where the save changes none, else has the table read", () => {
-    const stored = [{ id: "a", n: 1 }];
-    expect(unlessChanged(stored, [{ id: "a", n: 1 }])).toBe(stored);
-    for (const rows of [[{ id: "a", n: 2 }], [{ id: "b", n: 1 }], []])
-      expect(unlessChanged(stored, rows)).toBeUndefined();
-    expect(unlessChanged(undefined, [{ id: "a", n: 1 }])).toBeUndefined();
+describe("changedOwners", () => {
+  it("names the stored owners whose one part the save changes, and no other", () => {
+    const part = (id: string, of: string, n = 1) => ({ id, of, n });
+    const before = [
+      part("1", "same"),
+      part("2", "edited"),
+      part("3", "replaced"),
+      part("4", "gone"),
+    ];
+    const rows = [
+      part("1", "same"),
+      part("2", "edited", 2),
+      part("5", "replaced"),
+      part("6", "filled"),
+      part("7", "new"),
+    ];
+    const owners = ["same", "edited", "replaced", "gone", "filled", "empty"];
+    expect(changedOwners(before, rows, (row) => row.of, owners)).toEqual([
+      "edited",
+      "replaced",
+      "gone",
+      "filled",
+    ]);
   });
 });
 

@@ -223,7 +223,7 @@ const TS_SYM = {
   keepLoaded: tsNamed(NODE_MODULES.keptRows, "keepLoaded"),
   keepSaved: tsNamed(NODE_MODULES.keptRows, "keepSaved"),
   builtOn: tsNamed(NODE_MODULES.changes, "builtOn"),
-  unlessChanged: tsNamed(NODE_MODULES.changes, "unlessChanged"),
+  changedOwners: tsNamed(NODE_MODULES.changes, "changedOwners"),
   rowsBefore: tsNamed(NODE_MODULES.gate, "rowsBefore"),
   belowStored: tsNamed(NODE_MODULES.gate, "belowStored"),
   drizzle: tsNamed("drizzle-orm/node-postgres", "drizzle"),

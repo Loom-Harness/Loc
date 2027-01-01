@@ -74,13 +74,20 @@ export function changes<Stored extends readonly object[], Row extends object>(
   return { added, changed, removed: stored.filter((row) => !kept.has(storedKey(row))) };
 }
 
-/** The `stored` rows of a part an owner holds one of, where the save changes none.  Undefined
- *  where it does: the save then reads what the table holds, because another request may have
- *  put another part in the place of this one, and an owner would end up with two. */
-export const unlessChanged = <Row extends object>(
-  stored: readonly Row[] | undefined,
+/** Of `owners`, which are stored and hold one part of a kind each, those whose part the save
+ *  changes, replaces, adds or removes.  The save reads what they hold by now, because another
+ *  request may have put another part in the place of this one, and an owner would end up with
+ *  two.  Every other owner is left alone. */
+export function changedOwners<Row extends object>(
+  before: readonly Row[],
   rows: readonly Row[],
-): readonly Row[] | undefined => (same(stored, rows) ? stored : undefined);
+  ownerOf: (row: Row) => string,
+  owners: readonly string[],
+): string[] {
+  const was = new Map(before.map((row) => [ownerOf(row), row]));
+  const is = new Map(rows.map((row) => [ownerOf(row), row]));
+  return owners.filter((owner) => !same(was.get(owner), is.get(owner)));
+}
 
 /** The ids of the parts a save builds on: those in `before` it changes, or stores something
  *  below (`owners` are the owners of what it adds).  They have to be there still. */
