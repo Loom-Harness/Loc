@@ -90,6 +90,90 @@ describe("rename of a field to a placeholder another field fills", () => {
   });
 });
 
+describe("rename of what a generated command takes its field from", () => {
+  const model = (field: string, param: string): string => `system S {
+  subdomain D { context O has handlers {
+    aggregate Task has crud {
+      ${field}: string
+      operation ship(${param}: string) { ${field.replace("§", "")} := ${param.replace("§", "")} }
+    }
+    criterion Titled(${param.replace("§", "")}x: string) of Task = ${field.replace("§", "")} == ${param.replace("§", "")}x
+    workflow W { create(x: Task id, y: string) {
+      send ShipTask { id: x, ${param.replace("§", "")}: y }
+      send CreateTask { ${field.replace("§", "")}: y }
+      send UpdateTask { id: x, ${field.replace("§", "")}: y }
+    } }
+  } }
+  api A has routes(of: D) {
+    route POST "/t/{id}/ship/{${param.replace("§", "")}}" send O.ShipTask
+    route POST "/mk/{${field.replace("§", "")}}" send O.CreateTask
+  }
+}`;
+
+  it("rewrites the uses of an operation's parameter", async () => {
+    expect(await rename(model("title", "§carrier"), "via")).toBe(
+      model("title", "via").replaceAll("viax", "carrierx"),
+    );
+  });
+
+  it("rewrites the uses of a field `has crud` takes", async () => {
+    expect(await rename(model("§title", "carrier"), "heading")).toBe(model("heading", "carrier"));
+  });
+
+  describe("where the aggregate writes its own create", () => {
+    const own = (field: string, param: string): string => {
+      const [f, p] = [field, param].map((n) => n.replace("§", ""));
+      return `system S {
+  subdomain D { context O has handlers {
+    aggregate Entry { ${field}: string  create(${param}: string) { ${f} := ${p} } }
+    workflow W { create(x: string) { send CreateEntry { ${p}: x } } }
+  } }
+  api A has routes(of: D) { route POST "/mk/{${p}}" send O.CreateEntry }
+}`;
+    };
+
+    it("leaves the command when the field is renamed: it carries the parameter", async () => {
+      expect(await rename(own("§who", "who"), "label")).toBe(own("label", "who"));
+    });
+
+    it("rewrites the uses of the create's parameter", async () => {
+      expect(await rename(own("who", "§who"), "label")).toBe(own("who", "label"));
+    });
+  });
+
+  it("rewrites the placeholder of a parameter a criterion's or a projection's read takes", async () => {
+    const reads = (param: string, max: string): string => `system S {
+  subdomain D { context O has handlers, pagedHandler(of: Titled) {
+    aggregate Task has crud { title: string  size: int }
+    criterion Titled(${param}: string) of Task = title == ${param.replace("§", "")}
+    projection Small(${max}: int) { from Task where size < ${max.replace("§", "")} }
+  } }
+  api A has routes(of: D) {
+    route GET "/titled/{${param.replace("§", "")}}" send O.ListTaskByTitled
+    route GET "/small/{${max.replace("§", "")}}" send O.ListSmall
+  }
+}`;
+    expect(await rename(reads("§called", "max"), "named")).toBe(reads("named", "max"));
+    expect(await rename(reads("called", "§max"), "limit")).toBe(reads("called", "limit"));
+  });
+});
+
+describe("rename of a parameter to a placeholder another field of its command fills", () => {
+  it("is refused", async () => {
+    const source = `system S {
+  subdomain D { context O has handlers {
+    aggregate Task has crud { title: string  operation ship(§carrier: string, note: string) { title := carrier + note } }
+  } }
+  api A has routes(of: D) {
+    route POST "/t/{id}/{key}/{carrier}" send O.ShipTask { note: path "key" }
+  }
+}`;
+    await expect(rename(source, "key")).rejects.toThrow(
+      /main\.ddd:6: the path of this route has a '\{key\}' that another field fills/,
+    );
+  });
+});
+
 describe("rename beside a parameter with the name of the state it is assigned to", () => {
   const hosts: Record<string, (state: string, param: string, body: string) => string> = {
     component: (s, p, b) =>

@@ -415,6 +415,35 @@ describe("a rule that reads the whole project", () => {
   });
 });
 
+describe("a file that is repaired after another file was edited", () => {
+  const files = {
+    "base.ddd": "function twice(x: int): int = x + x\nuser { id: string }\n",
+    "sales.ddd": SALES.replace("has crud {", "has crud {\n      by: string = currentUser.id"),
+    "main.ddd": `import "./sales.ddd"\nimport "./base.ddd"\nsystem S { }\n`,
+  };
+  const breaks: [string, string][] = [
+    ["an import", files["main.ddd"].replace('import "./base', 'importX "./base')],
+    ["the system", files["main.ddd"].replace("system S", "systemX S")],
+  ];
+
+  it.each(breaks)("leaves no error that a first build does not report: %s", async (_, broken) => {
+    const p = await open(files);
+    await p.edit({ "main.ddd": broken });
+    const edited = files["base.ddd"].replace("x + x", "x + 1");
+    await p.edit({ "base.ddd": edited });
+    await p.edit({ "main.ddd": files["main.ddd"] });
+    const first = await open({ ...files, "base.ddd": edited });
+    for (const rel of Object.keys(files)) expect(p.errors(rel), rel).toEqual(first.errors(rel));
+  });
+
+  it("checks the other files again only then", async () => {
+    const p = await open(files);
+    await p.edit({ "main.ddd": breaks[1]![1] });
+    await p.edit({ "main.ddd": files["main.ddd"] });
+    expect(p.built()).toEqual(["main.ddd", "main.ddd"]);
+  });
+});
+
 describe("in an editor", () => {
   it("they wait until typing pauses", async () => {
     const p = await open(FILES, editor());
