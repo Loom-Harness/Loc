@@ -1,44 +1,43 @@
 # Handover: #8827, `rowSecurity: on` on node
 
-Delete this file before the last pull request lands. Settled design: #8824 (comment of 1 January 2027) and `docs/tenancy.md`, "Row-level security".
+Delete this file before the last pull request lands. Settled design: #8824 (comment of 1 January 2027), `docs/tenancy.md` ("Row-level security") and `docs/decisions/D-ROW-SECURITY.md`.
 
 ## Branches, each on top of the one before
 
 | Branch | State |
 |---|---|
-| `claude/8827-row-security-switch` (on `claude/train-7877-10-fixes`) | PR 1: the switch, its checks, the chain record. Done |
-| `claude/8827-row-security-policies` | PR 2: policy file, migrator step, platform role, start-up and `/ready` checks. Done |
-| `claude/8827-row-security-work` | PR 3: the core is done and tested on a database; **the emitters do not use it yet** |
+| `claude/8827-row-security-switch` | PR 1, #9350: the switch, its checks, the chain record. Done |
+| `claude/8827-row-security-policies` | PR 2, #9351: policy file, migrator step, platform role, start-up and `/ready` checks. Done |
+| `claude/8827-row-security-work` | PR 3, #9352: every statement runs as its caller. Done, waits for the review of the stack |
 
-They must land in one train. With PR 2 and without all of PR 3, an app that says `on` reads no tenant rows.
+They land in one train. With PR 2 and without PR 3, an app that says `on` reads no tenant rows.
 
-## Left in PR 3
+## PR 4: shares and memberships
 
-1. **Ship the parts.** `kitFile("node", NODE_FILES.work, ["row-security"])` in `work-files.ts` and in `emit.ts` ("What the gates modules are written in"), when `rowsSecured`. Also ship `platform/row-seat.ts`, and `ROWS_SECURED = true` in `platform/obs/service.ts` (`observability-builder.ts`). Without the switch none of the three changes.
-2. **Stores opened on the bare connection** with `systemScope(…)` go through `onPlatform(db, why, (db) => …)`: request keys (`host/idempotency.ts`, several calls on one store), `openMemberships` (`isMember` in `boot.ts`, `bind` in `app.ts`), `recordEntry` (access record), upload cleanup, and the two test seats. The inbox, timers, send results and the registry have no policy and stay as they are. Call sites: search for `T.systemScope` in `src/`.
-3. **`ignoring tenantOwned` / `ignoring *` reads** run on `work.across()`: repositories (Drizzle and MikroORM), event-sourced stores, query-time projections. `readsAcrossTenants` and `dropsTenant` in `src/ir/plan/cross-tenant-writes.ts` say which reads they are.
-4. Drop the `row-seat.ts` exception in `test/kit/kit-census.test.ts` once it ships.
-5. **A census:** only `row-seat.ts` names `set_config('role'` or `loom.tenant`, only `work.ts` imports it, and no secured table's store is opened on a bare connection under the switch.
-6. **A decision file**, `docs/decisions/D-ROW-SECURITY.md`: one login that switches its role, and why not two; `off` is written, not deleted.
-7. **Boot a generated app** on PostgreSQL with the switch on, on both adapters. I have not booted one.
+With the switch on, these corpus fixtures fail, and no other one with a tenancy does:
 
-## To check
+| Fixture | Needs |
+|---|---|
+| `policy-row-rules`, `policy-row-rules-scaffolded`, `hand-written-tenant`, `tenant-links-sharing` | the rows a share opens, and the share rows addressed to the caller (`shareProof`), with their child tables |
+| `registry-founded`, `tenant-membership`, `fold-operating-org` | the caller's own memberships in other tenants: the registry's read rule looks them up. Needs the caller's id as a second setting beside `loom.tenant`, set in `row-seat.ts` |
 
-- `Seating.take` waits for running statements of another seat. A store call that, inside its own `run`, runs one for another caller would wait for itself. I found none by reading a few generated stores; I did not look at all of them.
-- MikroORM: `take` flushes before the seat changes. Not yet run on MikroORM.
-- The request keys' row names a tenant, so a claim on a bare connection is refused until point 2 is done.
-- The outbox policy lets the login insert for any tenant and read its own. Whether the `DeadLetter` reads and partner events work under it is not tested.
-- PostgreSQL before 16: the login needs `NOINHERIT`; the start-up check says so. Not run.
+A write through a share names the row's tenant, not the caller's. The `check` of the policy has to allow it, or the save runs in the row's tenant.
 
-## Then PRs 4 to 6
+## PR 5: the runs in both states
 
-- **4:** shares (`shareProof`), their child tables, and memberships (needs the caller's id as a second setting). Until then, reads through a share come back empty under the switch.
-- **5:** the corpus, the conformance gate and the leak sweep in both states and on both adapters; each planted leak that drops a tenant filter is stopped by the database; the mutations named in the plan.
-- **6:** docs, the skeleton contract.
+- The corpus on both adapters, the conformance gate, the leak sweep; each planted leak that drops a tenant filter is stopped by the database.
+- How I ran the corpus by hand: a copy of `test/behavioral/run-mikroorm.mjs` that adds `rowSecurity: on` to each `kind: state` resource whose context takes it (`ddd parse` says which), and starts the app with `DATABASE_URL` on a login that owns nothing and `MIGRATOR_DATABASE_URL` on the owner. A context that keeps an event log alone needs a `kind: state` resource added to carry the switch.
+- `ddd test` and the node tier run on PGlite as a superuser, so no policy holds there (`src/util/platform-role-sql.ts`). To have them hold, the session has to become a plain login after the migrations, and the owner again for seeds and the test reset.
+- Not run with the switch on: `cache-by-id-redis` (needs Docker), PostgreSQL before 16, and the hand-written checks of `run-mikroorm.mjs` except the operator jobs.
+
+## PR 6
+
+Docs and the skeleton contract.
 
 ## Good to know
 
+- A killed run leaves its server behind (it is started detached), and its open transaction blocks the next reset of that database.
 - PGlite: `reset session authorization` does nothing; use `set session authorization postgres`.
-- `test/kit/node-row-seat.test.ts` and `row-policies.test.ts` get PGlite through `ensureModules`, as `ddd test` does.
+- `test/kit/node-row-seat.test.ts` mocks a kit module, so it is in `MOCKED` of `vitest.config.ts`.
 - `src/diagnostics/messages/system.ts` is at its limit of 600 lines.
 - Turning the switch off: once the chain has recorded it, a model that says nothing is refused, also after `off`, since a database may have skipped that release.

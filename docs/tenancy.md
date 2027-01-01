@@ -1060,6 +1060,10 @@ the platform role for that read alone. All of it ends with the transaction, so n
 a pooled connection. A statement the policies refuse answers 500 and is logged as
 `row_security_refused`. The cost is a round trip whenever the caller of a transaction changes.
 
+**In `ddd test` and the playground** the app's database runs inside its process, where its
+login is a superuser and no policy holds it. The row filters are at work there, the policies
+are not.
+
 **Turning it off** is written, not deleted: `rowSecurity: off` takes the policies away. The
 migration chain records the switch, so `ddd migrate add` follows every change of it, and a
 model that stops saying it is refused (`loom.migration-row-security-dropped`): the policies
