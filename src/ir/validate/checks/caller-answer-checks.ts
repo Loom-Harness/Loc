@@ -172,16 +172,21 @@ class CallerAnswers {
       if (isGate(s)) {
         const of = held(s.expr);
         if (of && "answer" in of) used(of.answer);
-      }
-      if (s.kind === "let" || s.kind === "expr-let") bind(s.name, held(s.expr));
-      if (s.kind === "op-call" && s.result) {
-        const picked = this.reads(ctx)(s.aggName, s.op) || s.args.some(held);
-        bind(s.result.name, picked ? { answer: `operation '${s.aggName}.${s.op}'` } : undefined);
-      }
-      if (s.kind === "send" && s.result) {
-        const picked = this.byCaller(s.context, s.record);
-        bind(s.result.name, picked ? { answer: `handler of '${s.record}'` } : undefined);
-      }
+      } else if (s.kind === "let" || s.kind === "expr-let") bind(s.name, held(s.expr));
+      else if ("result" in s && s.result) bind(s.result.name, answered(s, held));
+    };
+    /** What the call or the send `s` answers holds. */
+    const answered = (
+      s: WorkflowStmtIR,
+      held: (e: ExprIR) => Holds | undefined,
+    ): Holds | undefined => {
+      if (s.kind === "send")
+        return this.byCaller(s.context, s.record)
+          ? { answer: `handler of '${s.record}'` }
+          : undefined;
+      if (s.kind !== "op-call") return undefined;
+      const picked = this.reads(ctx)(s.aggName, s.op) || s.args.some(held);
+      return picked ? { answer: `operation '${s.aggName}.${s.op}'` } : undefined;
     };
     const inStmt = (s: StmtIR, locals: Locals): void => {
       visit(s, locals);
