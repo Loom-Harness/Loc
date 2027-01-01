@@ -43,7 +43,7 @@ const starts = (databaseUrl, persistence) =>
   booted(databaseUrl, persistence, SOURCE, { dir: "d", name: "one_connection", pool: 1 }, async ({ url, post, check, log }) => {
     const made = await post("/items", { name: "made" });
     check("starts: an app with one pooled connection starts and serves", made.status === 201 && (await names(url)) === "first,made", { made, names: await names(url), log: log() });
-    const [held] = await query(url, "select count(*)::int as n from pg_locks where locktype = 'advisory'");
+    const [held] = await query(url, "select count(*)::int as n from pg_locks where locktype = 'advisory' and database = (select oid from pg_database where datname = current_database())");
     check("released: no boot lock is held once it serves", held.n === 0, held);
   });
 
