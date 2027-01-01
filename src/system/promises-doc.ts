@@ -11,7 +11,8 @@ export function renderPromisesMarkdown(): string {
         ? p.ruleKinds.map((k) => `\`${k}\``).join(", ")
         : "the foreign-row probe"
       : `**UNPROVED** — ${p.fence!.deferred} (fence until ${p.fence!.reviewUntil})`;
-    return `| ${p.id} | ${p.name} | ${p.statement} | ${proof} |`;
+    const again = p.secondProof ? `. Again: ${p.secondProof}` : "";
+    return `| ${p.id} | ${p.name} | ${p.statement} | ${proof}${again} |`;
   });
   return [
     "<!-- Generated from src/ir/plan/promises.ts by `npm run docs:promises`. Do not edit. -->",

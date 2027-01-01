@@ -725,6 +725,21 @@ The `state` resource above drives the schema-migration owner and the connection 
 `generate system` emits a derived routing table — every resource's context → storage mapping, then what each storage is used by, through a `resource` or a `channelSource`:
 
 ```md
+### The `docs/tables.md` artefact
+
+Beside it stands the list of every table the migrations of a `node` deployable make, and whose rows it holds: `tenant`, `mixed` (a tenant's or nobody's) or `none`. Where a context says `rowSecurity`, it also shows which tables are under policies:
+
+```md
+## api
+
+| Table | Context | Class | Part of | Row-level security |
+| --- | --- | --- | --- | --- |
+| `api.__outbox` | _the app itself_ | mixed |  | on |
+| `accounts.org` | Accounts | none |  | — |
+| `invoicing.invoices` | Invoicing | tenant |  | on |
+| `invoicing.lines` | Invoicing | tenant | `invoices` | on |
+```
+
 ### ordersSvc — `platform: node`
 
 | Context | Kind | Resource | Storage | Storage type | Schema |
