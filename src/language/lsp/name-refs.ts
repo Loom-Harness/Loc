@@ -3,7 +3,7 @@
 // spells them as plain names: macro arguments, bare names in an expression
 // (bindings, static receivers, catalogue entries), a role's grants, a
 // retrieval's sort and load paths, the record and fields of a `send`, the
-// record a route sends and the fields its request binding fills, the
+// record a route sends and the fields its path and its request binding fill, the
 // operation and arguments of a call on an api (`api-call-refs.ts`), the page and the
 // areas of a typed link, the state field a workflow or a projection assigns, and the
 // `language` term that names a plural.  Rename and find-references read them
@@ -272,6 +272,17 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       if (record && isRoute(node.$container))
         for (const bind of node.$container.binds)
           if (bind.field === name && memberNamed(record, name) === target) push(at(bind, "field"));
+      // `{task}` in the path of a route fills the field of that name, unless it is the wire
+      // name of a binding (`job: path "task"`)
+      const route = node.$container;
+      if (record && isRoute(route) && memberNamed(record, name) === target) {
+        const path = at(route, "path");
+        const wire = route.binds.some((b) => b.source === "path" && b.wire === name);
+        if (path && !wire) {
+          const text = path.text.replaceAll(`{${name}}`, `{${newName}}`);
+          if (text !== path.text) push(path, text);
+        }
+      }
     } else if (isCallArg(node)) {
       const built = node.name === name && factoryReceiver(node);
       if (built && memberNamed(built, name) === target) push(at(node, "name"));

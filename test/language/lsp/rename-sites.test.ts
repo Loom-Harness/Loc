@@ -1,0 +1,115 @@
+// Uses a rename has to follow, or to refuse over, that are in no reference: the
+// placeholder of a route, state written beside a parameter of its name, and text a syntax
+// error hides.
+
+import { EmptyFileSystem, type LangiumDocument, URI } from "langium";
+import { describe, expect, it } from "vitest";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import { createDddServices } from "../../../src/language/ddd-module.js";
+
+/** The files after renaming the name at `§` in one of them; throws the refusal. */
+async function renamed(
+  files: Record<string, string>,
+  newName: string,
+): Promise<Record<string, string>> {
+  const { shared, Ddd } = createDddServices(EmptyFileSystem);
+  let at: { doc: LangiumDocument; offset: number } | undefined;
+  const docs = Object.entries(files).map(([name, marked]) => {
+    const doc = shared.workspace.LangiumDocumentFactory.fromString(
+      marked.replace("§", ""),
+      URI.parse(`memory:///p/${name}`),
+    );
+    shared.workspace.LangiumDocuments.addDocument(doc);
+    if (marked.includes("§")) at = { doc, offset: marked.indexOf("§") };
+    return doc;
+  });
+  await shared.workspace.DocumentBuilder.build(docs, { validation: true });
+  const { doc, offset } = at!;
+  const edit = await Ddd.lsp.RenameProvider!.rename(doc, {
+    textDocument: { uri: doc.textDocument.uri },
+    position: doc.textDocument.positionAt(offset),
+    newName,
+  });
+  return Object.fromEntries(
+    docs.map((d, i) => [
+      Object.keys(files)[i]!,
+      TextDocument.applyEdits(d.textDocument, edit?.changes?.[d.textDocument.uri] ?? []),
+    ]),
+  );
+}
+
+/** `source`, of which `§` marks the name to rename. */
+const rename = async (source: string, newName: string): Promise<string> =>
+  (await renamed({ "main.ddd": source }, newName))["main.ddd"]!;
+
+describe("rename of a field a route's path fills", () => {
+  const model = (field: string, path: string, binds = ""): string => `system S {
+  subdomain D { context O has handlers {
+    aggregate Task has crud { title: string }
+    query Peek { ${field}: Task id  by: string }
+    queryHandler Peek(q: Peek): string { let t = Task.get(q.${field.replace("§", "")}) return t.title }
+  } }
+  api A has routes(of: D) { route GET "${path}" send O.Peek${binds} }
+}`;
+
+  it("rewrites the placeholder", async () => {
+    expect(await rename(model("§task", "/peek/{task}/{by}"), "job")).toBe(
+      model("job", "/peek/{job}/{by}"),
+    );
+  });
+
+  it("leaves a placeholder that a binding fills from another field", async () => {
+    const bound = (field: string): string =>
+      model(field, "/peek/{t}", ` { ${field.replace("§", "")}: path "t" }`);
+    expect(await rename(bound("§task"), "job")).toBe(bound("job"));
+  });
+});
+
+describe("rename beside a parameter with the name of the state it is assigned to", () => {
+  const hosts: Record<string, (state: string, param: string, body: string) => string> = {
+    component: (s, p, b) =>
+      `system S { ui W { component Bar(x: string) { state { ${s}: string = "" } action jot(${p}: string) { ${b} } body: Button { "a", onClick: jot(x) } } } }`,
+    page: (s, p, b) =>
+      `system S { ui W { page Home { route: "/" state { ${s}: string = "" } action jot(${p}: string) { ${b} } body: Button { "a", onClick: jot("x") } } } }`,
+    store: (s, p, b) =>
+      `system S { ui W { store Basket { state { ${s}: string = "" } action jot(${p}: string) { ${b} } } } }`,
+    workflow: (s, p, b) =>
+      `system S { subdomain D { context O { aggregate Task { title: string } workflow Track { task: Task id  ${s}: string  create(task: Task id, ${p}: string) { ${b} } } } } }`,
+  };
+
+  it.each(Object.keys(hosts))("renames the one it is asked for, in a %s", async (host) => {
+    const at = hosts[host]!;
+    expect(await rename(at("note", "§note", "note := note"), "memo")).toBe(
+      at("note", "memo", "note := memo"),
+    );
+    expect(await rename(at("§note", "note", "note := note"), "memo")).toBe(
+      at("memo", "note", "memo := note"),
+    );
+  });
+});
+
+describe("rename while a file of the project has a syntax error", () => {
+  const TASK = `subdomain D { context O has handlers { aggregate Task has crud { §title: string  done: bool } } }
+api A has routes(of: D)
+`;
+  const main = (paged: string, label = "title"): string => `import "./a.ddd"
+system S { ui W { page P { route: "/p" body: QueryView { of: A.listTasks(), paged: ${paged}, data: rows => Table { columns(of: Task, except: [${label}]), rows: rows.items } } } } }
+language E { term Task { plural: Tasks } }
+`;
+
+  it("is refused where the skipped text holds the name, and says where", async () => {
+    await expect(renamed({ "a.ddd": TASK, "main.ddd": main(": true") }, "heading")).rejects.toThrow(
+      /main\.ddd:2: 'title' stands in text that a syntax error hides/,
+    );
+  });
+
+  it("goes ahead where it does not", async () => {
+    const out = await renamed({ "a.ddd": TASK, "main.ddd": main(": true", "done") }, "heading");
+    expect(out["a.ddd"]).toContain("heading: string");
+  });
+
+  it("rewrites the same text once the error is gone", async () => {
+    const out = await renamed({ "a.ddd": TASK, "main.ddd": main("true") }, "heading");
+    expect(out["main.ddd"]).toBe(main("true", "heading"));
+  });
+});

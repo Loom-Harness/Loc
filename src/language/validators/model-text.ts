@@ -18,6 +18,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import type { DddServices } from "../ddd-module.js";
 import { isBinaryChain, type Model, type ModelText } from "../generated/ast.js";
 import { buildModelTextIndex, contextsReadBy, resolveModelText } from "../model-text.js";
+import { composedRoots } from "./composition.js";
 import { modelContents } from "./model-contents.js";
 
 /** The text of a call as the user wrote it, for messages. */
@@ -55,23 +56,15 @@ export function checkModelText(
     if (node.$type === "ModelText") calls.push(node as ModelText);
   }
   if (calls.length === 0) return;
-  // Resolve against THIS document first, and reach into the rest of the
-  // workspace only for a type it does not declare: a workspace may hold
-  // unrelated projects, and their same-named types must not make a local
-  // `label(Order)` ambiguous.
+  // Resolve against THIS document first, and reach into the rest of its project only
+  // for a type it does not declare.  The project is its import closure: a workspace may
+  // hold others, and their types neither answer a path nor make one ambiguous.
   const local = buildModelTextIndex([model]);
-  let workspace: ReturnType<typeof buildModelTextIndex> | undefined;
-  const allRoots = (): AstNode[] => {
-    const roots: AstNode[] = [model];
-    for (const d of services?.shared.workspace.LangiumDocuments.all ?? []) {
-      const root = d.parseResult?.value;
-      if (root && root !== model) roots.push(root);
-    }
-    return roots;
-  };
-  const workspaceIndex = () => {
-    workspace ??= buildModelTextIndex(allRoots());
-    return workspace;
+  let project: ReturnType<typeof buildModelTextIndex> | undefined;
+  const allRoots = (): AstNode[] => [model, ...composedRoots(model, services)];
+  const projectIndex = () => {
+    project ??= buildModelTextIndex(allRoots());
+    return project;
   };
   for (const node of calls) {
     const s = spelled(node);
@@ -93,7 +86,7 @@ export function checkModelText(
     const first = resolveModelText(kind, node.path, local, read);
     const r =
       !first.ok && first.reason === "unresolved"
-        ? resolveModelText(kind, node.path, workspaceIndex(), read)
+        ? resolveModelText(kind, node.path, projectIndex(), read)
         : first;
     if (r.ok) continue;
     if (r.reason === "plural-member") {

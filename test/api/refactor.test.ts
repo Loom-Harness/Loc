@@ -112,6 +112,19 @@ describe("unfoldMacro", () => {
     expect(out).not.toMatch(/has crud/);
   });
 
+  it("takes back a candidate it offers", async () => {
+    const same = `system S { subdomain Sales { context Sales has handlers { aggregate Order has crud { total: int } } } }`;
+    const r = await unfoldMacro(same, "handlers", "Sales");
+    const candidates = ["context Sales", "subdomain Sales"];
+    expect(r).toMatchObject({ error: "ambiguous", candidates });
+    expect(await unfoldMacro(same, "handlers", "context Sales")).toHaveProperty("edits");
+    // The other one names the subdomain, which carries no macro.
+    expect(await unfoldMacro(same, "handlers", "subdomain Sales")).toMatchObject({
+      error: "not-found",
+    });
+    expect(await unfoldMacro(same, "crud", "aggregate Order")).toHaveProperty("edits");
+  });
+
   it("reports not-found with the macros the host does carry", async () => {
     expect(await unfoldMacro(SRC, "audit", "Order")).toMatchObject({
       error: "not-found",

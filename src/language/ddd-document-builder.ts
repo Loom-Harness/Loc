@@ -9,8 +9,10 @@
 // what the macros wrote into the other documents of the project, and what was reported
 // there, until typing pauses.  Those documents are only linked again, so navigation
 // finds the edited text.  Then the macros of the project run again on the side, and
-// only a document they write differently is built again.  While the edited file has a
-// syntax error the other documents wait.
+// only a document they write differently is built again.  The others are checked again:
+// a rule may read the whole project (how many systems it has, which context declares a
+// name), and no reference says so.  While the edited file has a syntax error the other
+// documents wait.
 
 import {
   Cancellation,
@@ -42,6 +44,9 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
   private readonly reported = new WeakMap<LangiumDocument, readonly Diagnostic[]>();
   /** The files whose declarations changed since the macros last ran over their project. */
   private readonly moved = new Set<string>();
+  /** The files that composed with an edited one before the edit, until they are checked
+   *  again: once an import is gone nothing else leads to them. */
+  private readonly apart = new Set<string>();
   /** The last edit left its file with a syntax error. */
   private halfTyped = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,6 +80,7 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
     const edited = new Set<string>();
     const sameText: URI[] = [];
     let halfTyped: string[] = [];
+    const before = this.project([...changed, ...deleted].map((uri) => uri.toString()));
     for (const uri of changed) {
       const key = uri.toString();
       const doc = this.langiumDocuments.getDocument(uri);
@@ -114,7 +120,8 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
       halfTyped = halfTyped.filter((key) => key !== uri.toString());
       this.moved.add(uri.toString());
     }
-    for (const key of this.project([...this.moved, ...halfTyped]))
+    if (this.moved.size > 0 || halfTyped.length > 0) for (const key of before) this.apart.add(key);
+    for (const key of this.project([...this.moved, ...halfTyped, ...this.apart]))
       if (!edited.has(key)) this.owed.add(key);
     for (const key of edited) this.owed.delete(key);
     for (const uri of deleted) this.owed.delete(uri.toString());
@@ -157,19 +164,22 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
   /** Nothing waits any longer: the next build checks what was not checked. */
   private release(): void {
     this.owed.clear();
+    this.apart.clear();
     for (const doc of this.unchecked) this.resetToState(doc, DocumentState.IndexedReferences);
     this.unchecked.clear();
   }
 
   private async expandAgain(cancelToken: Cancellation.CancellationToken): Promise<void> {
-    const project = this.project([...this.moved]);
-    const docs = this.langiumDocuments.all
-      .filter((doc) => project.has(doc.uri.toString()) && !hasSyntaxErrors(doc))
+    const project = this.project([...this.moved, ...this.apart]);
+    const all = this.langiumDocuments.all
+      .filter((doc) => project.has(doc.uri.toString()))
       .toArray();
+    const docs = all.filter((doc) => !hasSyntaxErrors(doc));
     const different = await this.writtenDifferently(docs, cancelToken);
     // Nothing is waited for from here to the build, so a newer edit finds either all
     // of it undone or all of it done.
     this.moved.clear();
+    for (const doc of all) this.unchecked.add(doc);
     this.release();
     for (const doc of different) this.parseAgain(doc);
     await super.update(
