@@ -136,7 +136,7 @@
         "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
-        "rowVersion": 2,
+        "rowVersion": 3,
         "status": "erased",
         "tenant": "<uuid>",
         "user": "fay"
