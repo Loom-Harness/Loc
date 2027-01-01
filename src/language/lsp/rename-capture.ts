@@ -1,6 +1,8 @@
 // ---------------------------------------------------------------------------
 // The uses a rename would silently change: spelled with the new name they still
-// validate, but name something else.  A rename that has one is refused.
+// validate, but name something else.  A rename that has one is refused.  A link to a
+// page is read by its path (`capturedUses`); a bare name is read before and after the
+// edit, and has to name the same declaration (`renamedUses`).
 // ---------------------------------------------------------------------------
 
 import { type AstNode, AstUtils } from "langium";
@@ -10,15 +12,17 @@ import {
   isNameRef,
   isPage,
   isPostfixChain,
-  isProjection,
   isStore,
   isUi,
   isUiFunction,
-  isWorkflow,
+  type LValue,
+  type NameRef,
 } from "../generated/ast.js";
 import { declarationsOnPath, isLinkPosition, resolvePageLink } from "../page-link.js";
+import { writtenNodes } from "../page-macro-sites.js";
 import { envForNode } from "../type-system.js";
 import { apisInScope } from "../ui-apis.js";
+import { nameRefDecl } from "./member-refs.js";
 import { pageNavigatedTo } from "./name-refs.js";
 import type { Problem } from "./rename-check.js";
 
@@ -28,9 +32,7 @@ export function capturedUses(root: AstNode, target: AstNode, newName: string): P
     ? pageUse(target, newName)
     : isArea(target)
       ? areaUse(target, newName)
-      : isWorkflow(target.$container) || isProjection(target.$container)
-        ? fieldUse(target, target.$container, newName)
-        : undefined;
+      : undefined;
   if (!captures) return [];
   const uri = AstUtils.getDocument(root).uri.toString();
   return AstUtils.streamAst(root)
@@ -44,8 +46,6 @@ export function capturedUses(root: AstNode, target: AstNode, newName: string): P
 }
 
 type Captures = (use: AstNode) => boolean;
-
-const nameOf = (n: AstNode): unknown => (n as { name?: unknown }).name;
 
 /** A bare `navigate(Board)` finds a page of any area, so a second page of the new name
  *  makes it ambiguous in both directions; a link `Board()` yields to a ui function. */
@@ -82,22 +82,68 @@ function areaUse(target: AstNode, newName: string): Captures | undefined {
   };
 }
 
-/** A local hides a state field of its name, and the field hides what is declared
- *  outside `owner`. */
-function fieldUse(target: AstNode, owner: AstNode, newName: string): Captures {
-  const within = (n: AstNode | undefined): boolean =>
-    !!n && AstUtils.hasContainerOfType(n, (c) => c === owner);
-  return (use) => {
-    if (!isNameRef(use) && !(isLValue(use) && !use.thisRef)) return false;
-    const written =
-      (use as { $sourceName?: string }).$sourceName ?? (isNameRef(use) ? use.name : use.head);
-    if (!within(use)) return false;
-    const env = envForNode(use);
-    if (written === newName) return !within(env.resolve(newName)?.origin);
-    return (
-      written === nameOf(target) &&
-      env.resolve(written)?.origin === target &&
-      within(env.resolve(newName)?.origin)
-    );
-  };
+/** One document before and after the edit. */
+export type Edited = readonly [before: AstNode, after: AstNode];
+
+/** The bare names spelled `newName` after the edit that named another declaration
+ *  before it.  The edit only respells names, so both texts hold the same uses and the
+ *  same declarations in the same order. */
+export function renamedUses(documents: readonly Edited[], newName: string): Problem[] {
+  const before = new Places();
+  const after = new Places();
+  return documents.flatMap(([was, is]) => {
+    const old = bareNames(was);
+    const uses = bareNames(is);
+    // The edit broke the syntax, which is an error of its own.
+    if (uses.length !== old.length) return [];
+    return uses.flatMap((use, i) => {
+      if (written(use) !== newName) return [];
+      if (before.of(named(old[i]!)) === after.of(named(use))) return [];
+      return [
+        {
+          message: `'${use.$cstNode!.text}' would name another '${newName}'`,
+          line: use.$cstNode!.range.start.line + 1,
+          uri: AstUtils.getDocument(is).uri.toString(),
+        },
+      ];
+    });
+  });
+}
+
+type BareName = NameRef | LValue;
+
+const bareNames = (root: AstNode): BareName[] =>
+  [...writtenNodes(root)].filter(
+    (n): n is BareName => !!n.$cstNode && (isNameRef(n) || (isLValue(n) && !n.thisRef)),
+  );
+
+const written = (use: BareName): string =>
+  (use as { $sourceName?: string }).$sourceName ?? (isNameRef(use) ? use.name : use.head);
+
+/** The declaration a bare name reads, as the type system and the lowering find it. */
+function named(use: BareName): AstNode | undefined {
+  return (
+    envForNode(use).resolve(written(use))?.origin ?? (isNameRef(use) ? nameRefDecl(use) : undefined)
+  );
+}
+
+/** Where a declaration stands, in words that hold on both sides of a rename. */
+class Places {
+  private readonly known = new WeakMap<AstNode, string>();
+
+  of(node: AstNode | undefined): string | undefined {
+    if (!node) return undefined;
+    const root = AstUtils.findRootNode(node);
+    if (!this.known.has(root)) {
+      this.known.set(root, "");
+      const counts = new Map<string, number>();
+      const uri = root.$document?.uri.toString() ?? "built in";
+      for (const n of AstUtils.streamAst(root)) {
+        const i = counts.get(n.$type) ?? 0;
+        counts.set(n.$type, i + 1);
+        this.known.set(n, `${uri} ${n.$type} ${i}`);
+      }
+    }
+    return this.known.get(node);
+  }
 }

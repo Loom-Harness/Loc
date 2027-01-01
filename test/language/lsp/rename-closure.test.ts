@@ -10,7 +10,7 @@ import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { USE_SITE_TYPES } from "../../../src/language/lsp/name-refs.js";
 import { setDeclaredPlurals } from "../../../src/util/naming.js";
-import { validate } from "../../_helpers/versioned.js";
+import { asRoot, validate } from "../../_helpers/versioned.js";
 
 // Each rename builds the whole project twice, to compare its errors.
 vi.setConfig({ testTimeout: 120_000 });
@@ -235,6 +235,7 @@ describe("rename — from a use site", () => {
     ["a page a bare `navigate` would confuse with another", "navigate(About)", "About", "Faq"],
     ["a page of an area that takes the name `navigate` reads", "page Terms {", "Terms", "About"],
     ["a state field a local hides", "last := e.total", "last", "z"],
+    ["a local to the state field it is read beside", "let z =", "z", "last"],
     [
       "a state field that hides an outer name",
       "receipt: Receipt id\n        last",
@@ -250,6 +251,74 @@ describe("rename — from a use site", () => {
     await expect(renameAt(tokenIn("join Item as i on r.item", "r", "on "), "row")).rejects.toThrow(
       /cannot be rewritten/,
     );
+  });
+});
+
+describe("rename — a name that is read where another declaration has it", () => {
+  const model = (members: string, beside = ""): string => `system S { subdomain D { context O {
+    enum Mood { calm, loud }
+    aggregate Task has crud { title: string  count: int  ${members} }
+    ${beside}
+  } } }`;
+
+  it.each([
+    [
+      "a field to a `let`",
+      model("operation finish() { let extra = 1  count := count + extra }"),
+      "O.Task.count",
+      "extra",
+    ],
+    [
+      "a field to a parameter",
+      model("operation finish(n: string) { title := n }"),
+      "O.Task.title",
+      "n",
+    ],
+    [
+      "a field to a loop variable",
+      model(
+        "contains stages: Stage[]  entity Stage { size: int }  operation finish() { for s in stages { count := count + s.size } }",
+      ),
+      "O.Task.count",
+      "s",
+    ],
+    [
+      "a field to a lambda's parameter",
+      model(
+        "contains stages: Stage[]  entity Stage { size: int }  derived big: bool = stages.any(s => s.size > count)",
+      ),
+      "O.Task.count",
+      "s",
+    ],
+    [
+      "a field of an entity part to a parameter",
+      model(
+        "contains stages: Stage[]  entity Stage { size: int  operation grow(by: int) { size := size + by } }",
+      ),
+      "O.Task.Stage.size",
+      "by",
+    ],
+    [
+      "a field to an enum value",
+      model("mood: Mood  operation hush() { mood := calm }"),
+      "O.Task.title",
+      "calm",
+    ],
+  ])("refuses %s", async (_, source, symbol, newName) => {
+    expect((await validate(source)).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    const out = await rename(asRoot(source), symbol, newName);
+    expect(out).toMatchObject({
+      error: "refused",
+      message: expect.stringContaining(`would name another '${newName}'`),
+    });
+  });
+
+  it("renames where every use still names the field", async () => {
+    const source = model(
+      "operation finish() { let extra = 1  this.count := this.count + extra }  operation open(n: int) { this.count := n }",
+    );
+    for (const name of ["extra", "n"])
+      expect(await rename(asRoot(source), "O.Task.count", name)).toHaveProperty("edits");
   });
 });
 
