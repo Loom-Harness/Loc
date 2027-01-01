@@ -944,6 +944,67 @@ describe("the attack sweep", () => {
     expect(mergedDocument(doc("/a"), undefined).documents.served).toBe(false);
   });
 
+  it("fills a required date or date-time parameter with one", async () => {
+    const app = fakeApp();
+    const asked: URLSearchParams[] = [];
+    const param = (name: string, format: string) => ({
+      name,
+      in: "query",
+      required: true,
+      schema: { type: "string", format },
+    });
+    await runSweep(await facts(), {
+      ...app,
+      openapi: {
+        ...app.openapi,
+        paths: {
+          ...app.openapi.paths,
+          "/late": { get: { parameters: [param("at", "date-time"), param("day", "date")] } },
+        },
+      } as unknown as OpenApiDoc,
+      async send(caller, req) {
+        const url = new URL(req.path, "http://app.test");
+        if (url.pathname !== "/late") return app.send(caller, req);
+        if (url.search) asked.push(url.searchParams);
+        return { status: 200, headers: {}, body: "[]" };
+      },
+    });
+    expect(asked.length).toBeGreaterThan(0);
+    for (const q of asked) {
+      expect(q.get("at")).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+      expect(q.get("day")).toMatch(/^\d{4}-\d\d-\d\d$/);
+    }
+  });
+
+  it("tries one stored text after another in a query parameter", async () => {
+    const app = fakeApp();
+    // The texts each caller sends before anything else is asked.
+    let visit = new Map<string, Set<string>>();
+    let most = 0;
+    const name = { name: "name", in: "query", required: true, schema: { type: "string" } };
+    await runSweep(await facts(), {
+      ...app,
+      openapi: {
+        ...app.openapi,
+        paths: { ...app.openapi.paths, "/emps/named": { get: { parameters: [name] } } },
+      } as unknown as OpenApiDoc,
+      async send(caller, req) {
+        const url = new URL(req.path, "http://app.test");
+        if (url.pathname !== "/emps/named") {
+          visit = new Map();
+          return app.send(caller, req);
+        }
+        const texts = visit.get(caller.name) ?? new Set();
+        const text = url.searchParams.get("name");
+        visit.set(caller.name, text ? texts.add(text) : texts);
+        most = Math.max(most, texts.size);
+        return { status: 404, headers: {}, body: "" };
+      },
+    });
+    // A route is filled twelve times at most, and each fill takes the next text.
+    expect(most).toBeGreaterThanOrEqual(12);
+  });
+
   it("does not run over HTTP where a claim alone does not enter a tenant", async () => {
     const f = await facts();
     expect(notSweepable(f)).toBeUndefined();
@@ -960,8 +1021,8 @@ describe("the attack sweep", () => {
     // gate, so a user who may not create a line can cause one (D-GATED-WRITES).
     // Six are the service-principal fixtures: public routes whose author runs the block
     // as a principal the gate admits.
-    { list: "known-leaks.json", leaks: 0, declared: 34 },
-    { list: "known-leaks.mikroorm.json", leaks: 0, declared: 26 },
+    { list: "known-leaks.json", leaks: 0, declared: 35 },
+    { list: "known-leaks.mikroorm.json", leaks: 0, declared: 27 },
   ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {
     const known = JSON.parse(readFileSync(join(BEHAVIORAL, list), "utf8")) as {
       leaks: { app: string; finding: string; issue: string }[];

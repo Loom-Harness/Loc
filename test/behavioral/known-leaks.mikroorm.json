@@ -2,6 +2,11 @@
   "leaks": [],
   "declared": [
     {
+      "app": "projection-source-mask/d",
+      "finding": "mask read Emp.pay GET /api/projections/seat_pay",
+      "why": "`SeatPay.shown` is `exposed(e.pay)`: the column is answered to everyone"
+    },
+    {
       "app": "exists-read-gate/d",
       "finding": "existence read Booking GET /api/occupied",
       "why": "the criterion asks for a booking inside `exposed(…)`: whether a desk is booked may be seen"
