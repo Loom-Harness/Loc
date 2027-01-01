@@ -228,7 +228,7 @@ const PINNED: Record<string, Pin> = {
   "src/macros/stdlib/scaffold/_operation-names.ts:projectRoots": {
     discipline: "keyed-cache",
     reason:
-      "WeakMap keyed by a parsed AST root, set again on every expansion of its document; dies with that root.",
+      "WeakMap keyed by a parsed AST root; `expandDocuments` deletes the entry in a `finally`.",
   },
   "src/ir/lower/lower-expr.ts:lowerExprObserver": {
     discipline: "scoped-restore",

@@ -4,6 +4,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { AstUtils, DocumentState, type LangiumDocument, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,7 +58,7 @@ afterEach(() => {
 });
 
 async function open(files: Record<string, string>, connection?: Connection) {
-  const { shared } = createDddServices(
+  const { shared, Ddd } = createDddServices(
     connection ? { connection, ...NodeFileSystem } : NodeFileSystem,
   );
   const { DocumentBuilder, LangiumDocuments, WorkspaceLock } = shared.workspace;
@@ -88,8 +90,8 @@ async function open(files: Record<string, string>, connection?: Connection) {
     doc,
     DocumentBuilder,
     WorkspaceLock,
+    lsp: Ddd.lsp,
     edit: (texts: Record<string, string>) => DocumentBuilder.update(put(texts), []),
-    linked: reaching(DocumentState.Linked),
     built: reaching(DocumentState.Validated),
     /** Every member the file reads, those its macros wrote included. */
     reads: (rel: string): string =>
@@ -172,12 +174,11 @@ describe("macros that read an edited file", () => {
   it("do not read a half-typed file: what it was before it broke is read", async () => {
     const p = await open(FILES);
     const main = p.ast("main.ddd");
-    p.linked();
     await p.edit({ "sales.ddd": HALF_TYPED });
     expect(p.errors("sales.ddd")).not.toEqual([]);
     expect(p.ast("main.ddd") === main).toBe(true);
     expect(p.errors("main.ddd")).toEqual([]);
-    expect(p.linked()).toEqual(["sales.ddd"]);
+    expect(p.built()).toEqual(["sales.ddd"]);
     // An edit of the ui's own file expands it again meanwhile.
     await p.edit({ "main.ddd": `${MAIN}// edited\n` });
     expect(p.ast("main.ddd") === main).toBe(false);
@@ -200,6 +201,52 @@ describe("macros that read an edited file", () => {
     expect(p.ast("main.ddd") === main).toBe(true);
     expect(p.errors("main.ddd")).toEqual(before);
   });
+});
+
+describe("while the documents that read a file wait", () => {
+  const USER = `import "./sales.ddd"
+subdomain Notes { context Board { aggregate Note { about: Orders.Order id } } }
+`;
+  const above = (rest: string): string =>
+    `${SALES.replace("    aggregate Order", "    aggregate Aaa has crud { k: int }\n    aggregate Order")}${rest}`;
+
+  it.each([
+    ["for the end of a syntax error", above("subdomain ")],
+    ["for typing to pause", above("")],
+  ])("%s, their links lead to the text as it is", async (_, edited) => {
+    const p = await open({ ...FILES, "user.ddd": USER }, editor());
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await p.edit({ "sales.ddd": edited });
+    const [user, sales] = [p.doc("user.ddd"), p.doc("sales.ddd")];
+    const at = (doc: LangiumDocument, before: string) => ({
+      textDocument: { uri: doc.textDocument.uri },
+      position: doc.textDocument.positionAt(
+        doc.textDocument.getText().indexOf(before) + before.length,
+      ),
+    });
+    const [link] = (await p.lsp.DefinitionProvider!.getDefinition(user, at(user, "Orders."))) ?? [];
+    expect(sales.textDocument.getText(link!.targetSelectionRange)).toBe("Order");
+    const uses = await p.lsp.ReferencesProvider!.findReferences(sales, {
+      ...at(sales, "crud { k: int }\n    aggregate "),
+      context: { includeDeclaration: false },
+    });
+    expect(uses.map((u) => u.uri)).toContain(user.textDocument.uri);
+  });
+});
+
+it("an edit leaves nothing of the former trees in memory", async () => {
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void;
+  const p = await open(FILES);
+  const former: WeakRef<object>[] = [];
+  for (const field of ["a1: int", "a2: int", "a3: int"]) {
+    former.push(new WeakRef(p.ast("main.ddd")), new WeakRef(p.ast("sales.ddd")));
+    await p.edit({ "sales.ddd": withField(field) });
+  }
+  // A `WeakRef` holds what it names until the current job ends.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  gc();
+  expect(former.filter((root) => root.deref())).toHaveLength(0);
 });
 
 describe("in an editor", () => {

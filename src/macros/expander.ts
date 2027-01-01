@@ -135,7 +135,7 @@ import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { writeRegistrySearch } from "./stdlib/registry-search.js";
-import { setNamingScope } from "./stdlib/scaffold/_operation-names.js";
+import { clearNamingScope, setNamingScope } from "./stdlib/scaffold/_operation-names.js";
 import { tenancyFacts } from "./tenancy-facts.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
@@ -279,9 +279,9 @@ export function expandDocuments(
   docs: readonly LangiumDocument[],
   shared: LangiumSharedServices,
 ): void {
-  readingLastGood(() => {
+  const expanded: { root: Model; doc: LangiumDocument }[] = [];
+  const expand = (): void => {
     const late: (() => void)[] = [];
-    const expanded: { root: Model; doc: LangiumDocument }[] = [];
     for (const doc of docs) {
       const root = doc.parseResult.value as Model | undefined;
       // Macros name handlers and routes through `plural()`, so each sweep runs
@@ -301,7 +301,12 @@ export function expandDocuments(
       inLanguageOf(projectLanguage(root), () =>
         expandPageMacros(root, buildInventory(root, shared), (d) => recordDiagnostic(doc, d)),
       );
-  });
+  };
+  try {
+    readingLastGood(expand);
+  } finally {
+    for (const { root } of expanded) clearNamingScope(root);
+  }
 }
 
 // ---------------------------------------------------------------------------

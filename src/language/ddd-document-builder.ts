@@ -6,10 +6,11 @@
 // on showing the files as they were.
 //
 // An edit that changes the declarations of a file (`declarationsOf`) therefore leaves
-// the other documents of the project exactly as they are, links and diagnostics
-// included, until typing pauses.  Then the macros of the project run again on the side,
-// and only a document they write differently is built again.  While the edited file has
-// a syntax error nothing that reads it is touched at all.
+// what the macros wrote into the other documents of the project, and what was reported
+// there, until typing pauses.  Those documents are only linked again, so navigation
+// finds the edited text.  Then the macros of the project run again on the side, and
+// only a document they write differently is built again.  While the edited file has a
+// syntax error the other documents wait.
 
 import {
   Cancellation,
@@ -32,8 +33,8 @@ import { connectedTo } from "./validators/composition.js";
 export const TYPING_PAUSE_MS = 400;
 
 export class DddDocumentBuilder extends DefaultDocumentBuilder {
-  /** The documents left as they were, and whether one of them has to be linked again. */
-  private readonly owed = new Map<string, boolean>();
+  /** The documents that wait: linked, and neither expanded again nor checked. */
+  private readonly owed = new Set<string>();
   /** The files whose declarations changed since the macros last ran over their project. */
   private readonly moved = new Set<string>();
   /** The last edit left its file with a syntax error. */
@@ -51,7 +52,7 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
   ): Promise<void> {
     clearTimeout(this.timer);
     const rebuilt = await this.readEdits(changed, deleted);
-    if (!this.halfTyped && this.moved.size === 0) this.release(new Set());
+    if (!this.halfTyped && this.moved.size === 0) this.owed.clear();
     await super.update(rebuilt, deleted, cancelToken);
     if (this.halfTyped || this.moved.size === 0) return;
     // Only an editor types; another caller gets the finished project.
@@ -63,7 +64,7 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
     }, TYPING_PAUSE_MS);
   }
 
-  /** Parse the edited files ahead of the build, note what it has to leave alone, and
+  /** Parse the edited files ahead of the build, note which documents wait for it, and
    *  return the files it has to build. */
   private async readEdits(changed: URI[], deleted: URI[]): Promise<URI[]> {
     const edited = new Set<string>();
@@ -109,10 +110,10 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
       this.moved.add(uri.toString());
     }
     for (const key of this.project([...this.moved, ...halfTyped]))
-      if (!edited.has(key)) this.owed.set(key, this.owed.get(key) ?? false);
+      if (!edited.has(key)) this.owed.add(key);
     for (const key of edited) this.owed.delete(key);
     for (const uri of deleted) this.owed.delete(uri.toString());
-    return changed.filter((uri) => !sameText.includes(uri) || !this.isLeftAlone(uri.toString()));
+    return changed.filter((uri) => !sameText.includes(uri) || !this.waits(uri.toString()));
   }
 
   /** The documents that compose with one of `starts`, or whose macros name one. */
@@ -124,35 +125,17 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
     });
   }
 
-  /** Whether the document of `key` stays as it is: it is owed, and has links to keep. */
-  private isLeftAlone(key: string): boolean {
+  /** Whether the document of `key` is owed, and was built before. */
+  private waits(key: string): boolean {
     if (!this.owed.has(key)) return false;
     const doc = this.langiumDocuments.all.find((d) => d.uri.toString() === key);
     return !!doc && doc.state >= DocumentState.Linked;
   }
 
-  protected override shouldRelink(doc: LangiumDocument, changedUris: Set<string>): boolean {
-    const key = doc.uri.toString();
-    const relink = super.shouldRelink(doc, changedUris);
-    if (!this.owed.has(key) || doc.state < DocumentState.Linked) return relink;
-    if (relink) this.owed.set(key, true);
-    return false;
-  }
-
-  /** An owed document that an interrupted build left unfinished is linked, for the
-   *  requests that wait for it, and not checked against the file being typed in. */
+  /** What an owed document holds of the macros is older than the files it names, so
+   *  checking it would report errors nobody made. */
   protected override shouldValidate(doc: LangiumDocument): boolean {
     return !this.owed.has(doc.uri.toString()) && super.shouldValidate(doc);
-  }
-
-  /** Let the next build have the owed documents, to link those that need it again. */
-  private release(parsedAgain: ReadonlySet<string>): void {
-    for (const doc of this.langiumDocuments.all) {
-      const key = doc.uri.toString();
-      if (this.owed.get(key) && !parsedAgain.has(key))
-        this.resetToState(doc, DocumentState.ComputedScopes);
-    }
-    this.owed.clear();
   }
 
   private async expandAgain(cancelToken: Cancellation.CancellationToken): Promise<void> {
@@ -164,7 +147,7 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
     // Nothing is waited for from here to the build, so a newer edit finds either all
     // of it undone or all of it done.
     this.moved.clear();
-    this.release(new Set(different.map((doc) => doc.uri.toString())));
+    this.owed.clear();
     for (const doc of different) this.parseAgain(doc);
     await super.update(
       different.map((doc) => doc.uri),
