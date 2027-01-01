@@ -25,6 +25,7 @@ import {
   isApi,
   isChannelSource,
   isDeployable,
+  isModel,
   isResource,
   isStorage,
   isSubdomain,
@@ -104,7 +105,8 @@ export function composedRoots(model: Model, services: DddServices | undefined): 
   for (const doc of services.shared.workspace.LangiumDocuments.all) {
     if (doc === model.$document || !closure.has(doc.uri.toString())) continue;
     const root = rootToRead(doc);
-    if (!root) continue;
+    // A file that has just arrived is listed before it is parsed.
+    if (!isModel(root)) continue;
     out.push(root);
   }
   return out;

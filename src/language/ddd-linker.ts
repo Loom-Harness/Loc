@@ -28,7 +28,9 @@ import {
   type AstNode,
   type AstNodeDescription,
   AstUtils,
+  type Cancellation,
   DefaultLinker,
+  type LangiumDocument,
   type LinkingError,
   type ReferenceInfo,
 } from "langium";
@@ -55,6 +57,17 @@ import { nearestType, primitiveTypeNames, typeAliasFor } from "./type-catalogue.
 const TYPE_REFERENCE = "NamedDecl";
 
 export class DddLinker extends DefaultLinker {
+  /** Links every reference of `document`, also one that was read before: a request of the
+   *  editor may read it while the build has the declarations of a file out of the index, and
+   *  what it found then, or did not find, would stay. */
+  override async link(
+    document: LangiumDocument,
+    cancelToken?: Cancellation.CancellationToken,
+  ): Promise<void> {
+    this.unlink(document);
+    await super.link(document, cancelToken);
+  }
+
   protected override createLinkingError(
     refInfo: ReferenceInfo,
     targetDescription?: AstNodeDescription,
