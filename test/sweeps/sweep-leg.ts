@@ -15,6 +15,8 @@ import { type JobShard, jobShard } from "../e2e/support/job-shard.js";
 import {
   type Cell,
   contextCells,
+  filledCells,
+  lambdaCells,
   nodeTypeCells,
   pageCells,
   portCells,
@@ -80,6 +82,8 @@ export function describeCompileSweeps(shard: number, shards: number): void {
               principalCells(),
               contextCells(),
               portCells(),
+              lambdaCells(),
+              filledCells(),
             ),
             "node",
           ),

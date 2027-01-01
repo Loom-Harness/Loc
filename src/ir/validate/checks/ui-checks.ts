@@ -46,6 +46,7 @@ import {
   type BodyCheckCtx,
   checkActionBodies,
   checkBody,
+  checkRecordUses,
   checkToastMessages,
 } from "./ui-action-body-checks.js";
 import {
@@ -107,6 +108,13 @@ const FIND_PATH_READS = frameworksWithScope("reads:derived-find-path");
 function namesFor(loom: EnrichedLoomModel, contexts: readonly EnrichedBoundedContextIR[]) {
   const aggByName = new Map<string, AggregateIR>();
   for (const c of contexts) for (const a of c.aggregates) aggByName.set(a.name, a);
+  const functionsByType = new Map<string, Set<string>>();
+  for (const c of contexts)
+    for (const d of [...c.aggregates, ...c.aggregates.flatMap((a) => a.parts), ...c.valueObjects]) {
+      const known = functionsByType.get(d.name) ?? new Set<string>();
+      for (const f of d.functions) known.add(f.name);
+      functionsByType.set(d.name, known);
+    }
   const payloads = contexts.flatMap((c) => c.payloads);
   // The api-hook detector (`tryDetectApiHook`, patterns A–G) resolves a
   // method-call receiver rooted at a declared aggregate / workflow name, or
@@ -187,6 +195,7 @@ function namesFor(loom: EnrichedLoomModel, contexts: readonly EnrichedBoundedCon
   }
   return {
     aggByName,
+    functionsByType,
     payloads,
     aggNames,
     workflowNames,
@@ -272,6 +281,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
     for (const ui of sys.uis) {
       const {
         aggByName,
+        functionsByType,
         payloads,
         aggNames,
         workflowNames,
@@ -343,10 +353,12 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         valueObjects: new Set(allContexts(loom).flatMap((c) => c.valueObjects.map(declaredName))),
         functions: new Set((ui.functions ?? []).map((f) => f.name)),
       };
+      const recordTypes = { aggByName, functionsByType };
       const storesByName = new Map(ui.stores.map((s) => [s.name, s]));
       const pageRoutes = new Map(ui.pages.map((p) => [p.name, p.route ?? ""]));
       const refHeads = new Set([...handles, ...projectionNames, ...enumNames]);
       for (const store of ui.stores) {
+        checkRecordUses(store, `store '${store.name}'`, recordTypes, diags);
         checkUnresolvedRefs(store, `store '${store.name}'`, refHeads, pageRoutes, diags);
         checkApiAnswers(store, `store '${store.name}'`, diags);
       }
@@ -368,6 +380,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           storesByName,
         };
         checkBody(page.body, ctx, diags);
+        checkRecordUses(page, pageWhere(page), recordTypes, diags);
         checkBody(page.title, ctx, diags);
         checkBody(page.requires, ctx, diags);
         // `derived` bindings too.  They were the one expression surface these
@@ -396,7 +409,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkOperationFormShape(page, pageWhere(page), diags);
         checkPrimitiveNamedArgs(page, pageWhere(page), diags);
         checkPrimitiveNamedArgValues(page, pageWhere(page), diags);
-        checkPrimitiveArgForms(page, pageWhere(page), diags);
+        checkPrimitiveArgForms(page, pageWhere(page), aggByName, diags);
         if (onReferencePair) checkPrimitiveNeeds(page, pageWhere(page), diags);
         checkOfReadResolves(
           page,
@@ -490,7 +503,8 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkUnresolvedRefs(host, shell.where, refHeads, pageRoutes, diags);
         checkPrimitiveNamedArgs(host, shell.where, diags);
         checkPrimitiveNamedArgValues(host, shell.where, diags);
-        checkPrimitiveArgForms(host, shell.where, diags);
+        checkPrimitiveArgForms(host, shell.where, aggByName, diags);
+        checkRecordUses(host, shell.where, recordTypes, diags);
         if (onReferencePair) checkPrimitiveNeeds(host, shell.where, diags);
         checkSubPrimitivePlacement(host, shell.where, diags);
       }
@@ -512,6 +526,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           storesByName,
         };
         checkBody(comp.body, ctx, diags);
+        checkRecordUses(comp, `component '${comp.name}'`, recordTypes, diags);
         for (const d of comp.derived) checkBody(d.expr, ctx, diags);
         checkActionBodies(comp.actions, ctx, diags);
         checkDestroyFormOf(comp, `component '${comp.name}'`, aggByName, diags);
@@ -569,7 +584,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         );
         checkPrimitiveNamedArgs(comp, `component '${comp.name}'`, diags);
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
-        checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
+        checkPrimitiveArgForms(comp, `component '${comp.name}'`, aggByName, diags);
         if (onReferencePair) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
         if (onReferencePair) checkRouteIdRead(comp, `component '${comp.name}'`, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
@@ -674,9 +689,11 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   }
   // A component declared outside every `ui` reads its own parameters and state.
   const noReads: MoneySlotCtx = { aggByName: new Map(), apiParamNames: new Set() };
+  const everyRecord = namesFor(loom, allContexts(loom));
   for (const comp of loom.components) {
+    checkRecordUses(comp, `component '${comp.name}'`, everyRecord, diags);
     checkMoneyInTextSlot(comp, `component '${comp.name}'`, noReads, diags);
-    checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
+    checkPrimitiveArgForms(comp, `component '${comp.name}'`, everyRecord.aggByName, diags);
   }
 }
 
