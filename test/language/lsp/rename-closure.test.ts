@@ -81,7 +81,7 @@ const MODEL = `system Shop {
       }
       workflow Issue {
         receipt: Receipt id
-        last: int
+        last: int = 0
         create(n: string) {
           let made: Receipt id = send IssueReceipt { note: n }
           send TouchAll { by: n }

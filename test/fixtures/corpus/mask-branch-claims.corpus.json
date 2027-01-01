@@ -75,6 +75,12 @@
       }
     }
   },
+  "typing": {
+    "ir-differs": {
+      "n": 7,
+      "why": "bare `null`s: four claims tested against one, and three arms that answer one: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
   "authzLadder": {
     "//": [
       "Neither harness principal carries `desk`, and neither role is in the catalogue, so the gate and both masks refuse both.  The admitted side is the fixture's own `test e2e`."
