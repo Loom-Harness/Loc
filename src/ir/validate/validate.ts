@@ -32,6 +32,7 @@ import {
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateCalledOperations } from "./checks/called-operation-checks.js";
+import { validateCallerAnswers } from "./checks/caller-answer-checks.js";
 import { validateCanWriteScope } from "./checks/can-write-scope-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
@@ -697,6 +698,7 @@ function validateLoomModelIn(
     validateLateWidenedReads(c, host, diags);
     validateCurrentUserScope(c, diags);
     validateFieldDefaults(c, diags);
+    validateCallerAnswers(c, diags);
     validateContainmentCycles(c, diags);
     validateResourceOpPlacement(c, [...allContexts(loom)], diags);
     validatePortContext(c, diags);
