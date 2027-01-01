@@ -83,6 +83,11 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RequestLogger",
     "SERVICE_NAME",
     "CALLS_OTHER_SYSTEMS",
+    "ROWS_SECURED",
+    // What a transaction runs as (`platform/row-seat.ts`): only `platform/work.ts`
+    // imports it, and neither binds a model name.
+    "PLATFORM",
+    "Seating",
     // The watch over the database pool (`platform/obs/database.ts`) binds no model
     // name; the error handlers import only its function.
     "DatabaseUnavailable",
