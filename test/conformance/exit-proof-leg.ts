@@ -22,6 +22,9 @@
 //   LOOM_CONFORMANCE_GATE=1 \
 //   LOOM_CONFORMANCE_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
 //   npm run test:conformance-gate
+//
+// With LOOM_CONFORMANCE_ROW_SECURITY=on the models have `rowSecurity: on`, and the database
+// stops a planted leak that drops a tenant filter: the gate must then find nothing of it.
 
 import { execFileSync } from "node:child_process";
 import {
@@ -42,12 +45,14 @@ import { findingKey } from "../../src/conformance/sweep.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { asRoot } from "../_helpers/versioned.js";
+import { secureRows } from "../behavioral/row-security.mjs";
 import { nodeDatabaseEnv } from "../e2e/support/node-roles.js";
 import { exitGateSource } from "./exit-model.js";
 import { memberGateSource } from "./member-model.js";
 import { MEMBER_PLANTED_LEAKS, PLANTED_LEAKS, type PlantedLeak } from "./planted-leaks.js";
 
 const ENABLED = process.env.LOOM_CONFORMANCE_GATE === "1";
+const ROW_SECURITY = process.env.LOOM_CONFORMANCE_ROW_SECURITY === "on";
 const DB = process.env.LOOM_CONFORMANCE_DATABASE_URL ?? "";
 const REPO = join(__dirname, "..", "..");
 
@@ -113,105 +118,115 @@ const MODELS = {
 export function describeExitProof(name: keyof typeof MODELS): void {
   const model: GateModel = MODELS[name];
   const PORT = model.firstPort + (process.pid % 250);
-  describe.skipIf(!ENABLED)(`conformance gate on the ${name} model (node)`, () => {
-    let work = "";
-    let app = "";
-    let loom: EnrichedLoomModel;
-    let logins: ReturnType<typeof nodeDatabaseEnv>;
-    // A database per model: each server migrates its own schema.
-    const database = DB.replace(/\/([^/?]*)(\?|$)/, `/$1_${model.name}$2`);
-    const config = (): HarnessConfig => ({
-      harnessContract: 6,
-      baseUrl: `http://127.0.0.1:${PORT}`,
-      server: {
-        command: "npx tsx host/index.ts",
-        cwd: app,
-        env: {
-          PORT: String(PORT),
-          ...logins,
-          OIDC_ISSUER: "{issuer}",
-          OIDC_CLIENT_ID: "{clientId}",
-          OIDC_AUDIENCE: "{audience}",
-          SECURE_TRANSPORT: "false",
-          // Lets the gate read the app's own document beside the reference.
-          SCRAPE_TOKEN: "exit-proof",
+  describe.skipIf(!ENABLED)(
+    `conformance gate on the ${name} model (node${ROW_SECURITY ? ", rowSecurity: on" : ""})`,
+    () => {
+      let work = "";
+      let app = "";
+      let loom: EnrichedLoomModel;
+      let logins: ReturnType<typeof nodeDatabaseEnv>;
+      // A database per model: each server migrates its own schema.
+      const database = DB.replace(/\/([^/?]*)(\?|$)/, `/$1_${model.name}$2`);
+      const config = (): HarnessConfig => ({
+        harnessContract: 6,
+        baseUrl: `http://127.0.0.1:${PORT}`,
+        server: {
+          command: "npx tsx host/index.ts",
+          cwd: app,
+          env: {
+            PORT: String(PORT),
+            ...logins,
+            OIDC_ISSUER: "{issuer}",
+            OIDC_CLIENT_ID: "{clientId}",
+            OIDC_AUDIENCE: "{audience}",
+            SECURE_TRANSPORT: "false",
+            // Lets the gate read the app's own document beside the reference.
+            SCRAPE_TOKEN: "exit-proof",
+          },
+          readyPath: "/ready",
+          readyTimeoutMs: 120_000,
         },
-        readyPath: "/ready",
-        readyTimeoutMs: 120_000,
-      },
-    });
-    const failingRules = (r: GateReport) =>
-      new Set(r.results.filter((x) => x.verdict !== "pass").map((x) => x.rule.statement));
+      });
+      const failingRules = (r: GateReport) =>
+        new Set(r.results.filter((x) => x.verdict !== "pass").map((x) => x.rule.statement));
 
-    beforeAll(async () => {
-      if (!DB)
-        throw new Error("set LOOM_CONFORMANCE_DATABASE_URL to a Postgres the server can migrate");
-      work = mkdtempSync(join(tmpdir(), "loom-conform-"));
-      const src = join(work, "model.ddd");
-      writeFileSync(src, asRoot(model.source()));
-      execFileSync(
-        "node",
-        [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(work, "gen")],
-        {
-          stdio: "pipe",
-        },
-      );
-      app = join(work, "gen", "d");
-      execFileSync("npm", ["install", "--no-audit", "--no-fund"], { cwd: app, stdio: "pipe" });
-      createDatabase(app, DB, database);
-      logins = nodeDatabaseEnv(app, database);
-      loom = await buildLoomModel(model.source());
-    }, 600_000);
+      beforeAll(async () => {
+        if (!DB)
+          throw new Error("set LOOM_CONFORMANCE_DATABASE_URL to a Postgres the server can migrate");
+        work = mkdtempSync(join(tmpdir(), "loom-conform-"));
+        const src = join(work, "model.ddd");
+        const source = ROW_SECURITY ? (await secureRows(model.source()))! : model.source();
+        writeFileSync(src, asRoot(source));
+        execFileSync(
+          "node",
+          [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(work, "gen")],
+          {
+            stdio: "pipe",
+          },
+        );
+        app = join(work, "gen", "d");
+        execFileSync("npm", ["install", "--no-audit", "--no-fund"], { cwd: app, stdio: "pipe" });
+        createDatabase(app, DB, database);
+        logins = nodeDatabaseEnv(app, database);
+        loom = await buildLoomModel(source);
+      }, 600_000);
 
-    afterAll(() => {
-      if (work && existsSync(work)) rmSync(work, { recursive: true, force: true });
-    });
+      afterAll(() => {
+        if (work && existsSync(work)) rmSync(work, { recursive: true, force: true });
+      });
 
-    it("passes the generated node backend on every binding tier", async () => {
-      const report = await conform(loom, { config: config() });
-      const failed = report.results.filter((r) => r.verdict !== "pass");
-      expect(
-        failed.map((r) => `${r.id} [${r.rule.statement}] ${r.failures[0]?.message ?? ""}`),
-      ).toEqual([]);
-      expect(report.wire).toEqual([]);
-      expect(report.sweep?.findings.map((f) => f.message)).toEqual([]);
-      expect(report.sweep?.run).toMatchObject(model.sweep);
-      expect(report.verdict).toBe("pass");
-      const kinds = new Set(report.results.map((r) => r.rule.kind));
-      for (const k of model.kinds) expect(kinds, k).toContain(k);
-    }, 300_000);
-
-    for (const leak of model.leaks) {
-      it(`fails the planted leak "${leak.name}", naming ${leak.rule ?? leak.sweep}`, async () => {
-        const backups = new Map<string, string>();
-        try {
-          for (const e of leak.edits) {
-            const path = join(app, e.file);
-            if (!backups.has(path)) {
-              backups.set(path, `${path}.orig`);
-              copyFileSync(path, `${path}.orig`);
-            }
-            const text = readFileSync(path, "utf8");
-            expect(
-              text.includes(e.find),
-              `${leak.name}: ${e.file} no longer contains ${e.find}`,
-            ).toBe(true);
-            writeFileSync(path, text.split(e.find).join(e.replace));
-          }
-          const report = await conform(loom, { config: config() });
-          expect(report.verdict).toBe("fail");
-          if (leak.rule) expect([...failingRules(report)]).toContain(leak.rule);
-          else expect([...failingRules(report)]).toEqual([]);
-          const swept = (report.sweep?.findings ?? []).map(findingKey);
-          if (leak.sweep) expect(swept).toContain(leak.sweep);
-          else expect(swept).toEqual([]);
-        } finally {
-          for (const [path, orig] of backups) {
-            copyFileSync(orig, path);
-            rmSync(orig);
-          }
-        }
+      it("passes the generated node backend on every binding tier", async () => {
+        const report = await conform(loom, { config: config() });
+        const failed = report.results.filter((r) => r.verdict !== "pass");
+        expect(
+          failed.map((r) => `${r.id} [${r.rule.statement}] ${r.failures[0]?.message ?? ""}`),
+        ).toEqual([]);
+        expect(report.wire).toEqual([]);
+        expect(report.sweep?.findings.map((f) => f.message)).toEqual([]);
+        expect(report.sweep?.run).toMatchObject(model.sweep);
+        expect(report.verdict).toBe("pass");
+        const kinds = new Set(report.results.map((r) => r.rule.kind));
+        for (const k of model.kinds) expect(kinds, k).toContain(k);
       }, 300_000);
-    }
-  });
+
+      for (const leak of model.leaks) {
+        const stopped = ROW_SECURITY && leak.stoppedByTheDatabase;
+        it(`${stopped ? "stops" : "fails"} the planted leak "${leak.name}", naming ${leak.rule ?? leak.sweep}`, async () => {
+          const backups = new Map<string, string>();
+          try {
+            for (const e of leak.edits) {
+              const path = join(app, e.file);
+              if (!backups.has(path)) {
+                backups.set(path, `${path}.orig`);
+                copyFileSync(path, `${path}.orig`);
+              }
+              const text = readFileSync(path, "utf8");
+              expect(
+                text.includes(e.find),
+                `${leak.name}: ${e.file} no longer contains ${e.find}`,
+              ).toBe(true);
+              writeFileSync(path, text.split(e.find).join(e.replace));
+            }
+            const report = await conform(loom, { config: config() });
+            if (stopped) {
+              expect([...failingRules(report)]).not.toContain(leak.rule);
+              expect((report.sweep?.findings ?? []).map(findingKey)).toEqual([]);
+              return;
+            }
+            expect(report.verdict).toBe("fail");
+            if (leak.rule) expect([...failingRules(report)]).toContain(leak.rule);
+            else expect([...failingRules(report)]).toEqual([]);
+            const swept = (report.sweep?.findings ?? []).map(findingKey);
+            if (leak.sweep) expect(swept).toContain(leak.sweep);
+            else expect(swept).toEqual([]);
+          } finally {
+            for (const [path, orig] of backups) {
+              copyFileSync(orig, path);
+              rmSync(orig);
+            }
+          }
+        }, 300_000);
+      }
+    },
+  );
 }

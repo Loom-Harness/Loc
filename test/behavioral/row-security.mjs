@@ -28,7 +28,7 @@ function withStateBeside(source) {
 }
 
 /** `authored` with the switch on wherever it stands for something; undefined where no context
- *  of it holds rows of a tenant. */
+ *  of it holds rows of a tenant, or the compiler refuses the model. */
 export async function secureRows(authored) {
   if (!/\btenancy using\b/.test(authored)) return undefined;
   const source = withStateBeside(authored);
@@ -38,6 +38,8 @@ export async function secureRows(authored) {
   const { diagnostics } = await validate(tried);
   const errors = diagnostics.filter((d) => d.severity === "error");
   const other = errors.find((d) => d.code !== NO_TENANT);
+  // A model that is refused without the switch too has nothing to run.
+  if (other && (await validate(authored)).diagnostics.some((d) => d.severity === "error")) return undefined;
   if (other) throw new Error(`the case does not take \`rowSecurity: on\`: ${other.message}`);
   const refused = errors.map((d) => /resource '(\w+)'/.exec(d.message)[1]);
   const names = new Set([...source.matchAll(STATE)].map((m) => m[2]).filter((name) => !refused.includes(name)));
