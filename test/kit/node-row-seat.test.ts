@@ -221,6 +221,36 @@ describe("a statement runs as the caller of its work", () => {
     ]);
   });
 
+  it("when a store call makes several at once, for its own caller and for others", async () => {
+    const thrice = (work: Work<unknown>): Promise<string> =>
+      work.run(async (db) => {
+        const seen: string[] = [];
+        for (let i = 0; i < 3; i++) {
+          const rows = await sqlOf<Handle>(db).execute("select note from app.rows order by note");
+          seen.push(rows.map((row) => (row as { note: string }).note).join(""));
+        }
+        return seen.join("/");
+      });
+    const answer = await entry(acme, (outer) =>
+      outer.transaction((work) =>
+        work.run(async (db) => {
+          const inner = await Promise.all([
+            thrice(work),
+            thrice(work.across()),
+            // Two deep, so a call that waits for its own holds nobody up.
+            work.run(() => Promise.all([thrice(work.across()), thrice(work)])),
+            thrice(work.as(globex)),
+            work.run(() => thrice(work.as(globex))),
+          ]);
+          const own = await sqlOf<Handle>(db).execute("select note from app.rows");
+          return [...inner, own.length];
+        }),
+      ),
+    );
+    const [acmes, all, globexes] = ["a/a/a", "ab/ab/ab", "b/b/b"];
+    expect(answer).toEqual([acmes, all, [all, acmes], globexes, globexes, 1]);
+  });
+
   it("when the call in the middle fails, and the error is its own", async () => {
     const run = entry(acme, (outer) =>
       outer.transaction((work) => work.run(() => sql(work.across(), "select 1 / 0"))),

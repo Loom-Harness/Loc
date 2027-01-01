@@ -45,6 +45,10 @@ type Handle = {
 /** One store call that runs, and what ends with it. */
 interface Call {
   readonly seat: Seat;
+  readonly of: Seating;
+  /** The calls made inside it that run.  It is not at work meanwhile: it waits for them. */
+  inside: number;
+  ended: boolean;
   over: Promise<void>;
   end: () => void;
 }
@@ -66,30 +70,36 @@ export class Seating {
    *  seat over while the other waits for its answer, and gives it back. */
   async take<T>(seat: Seat, db: Db, body: () => Promise<T>): Promise<T> {
     const store = within.getStore();
-    const around = store !== undefined && this.#running.has(store) ? store : undefined;
-    if (around !== undefined && same(around.seat, seat)) return body();
-    if (around !== undefined) this.#leave(around);
-    const call: Call = { seat, over: Promise.resolve(), end: () => undefined };
+    const around = store?.of === this && !store.ended ? store : undefined;
+    if (around !== undefined && around.inside++ === 0) this.#leave(around);
+    const call: Call = { seat, of: this, inside: 0, ended: false, over: Promise.resolve(), end: () => undefined };
+    /** The seat goes back to the call around, once the last one made inside it is over. */
+    const giveBack = async (): Promise<void> => {
+      if (around !== undefined && --around.inside === 0) await this.#sit(around, db);
+    };
     let answer: T;
     try {
       await this.#sit(call, db);
       try {
         answer = await within.run(call, body);
       } finally {
+        call.ended = true;
         this.#leave(call);
       }
     } catch (error) {
       // The transaction may be over, and then takes no seat either: the first error is the answer.
-      if (around !== undefined) await this.#sit(around, db).catch(() => undefined);
+      await giveBack().catch(() => undefined);
       throw error;
     }
-    if (around !== undefined) await this.#sit(around, db);
+    await giveBack();
     return answer;
   }
 
   /** `call` may send its statements once this is over. */
   #sit(call: Call, db: Db): Promise<void> {
     const turn = this.#turn.then(async () => {
+      // By its turn it may have made another call, which gives the seat back again.
+      if (call.ended || call.inside > 0) return;
       if (!same(this.#now, call.seat)) {
         await Promise.all([...this.#running].map(({ over }) => over));
         const handle = db as unknown as Handle;
