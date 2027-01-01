@@ -56,27 +56,36 @@ no `aggregate User` and none is needed. The two fields are `stamped`, so they
 never appear as form inputs, and a scaffolded list/detail page renders them as
 read-only stamped values rather than as links to an aggregate detail route.
 
-`optimisticallyConcurrent` is opt-in: write it last in the `is` list of each
-row-stored aggregate that needs it (or on a context). `ddd new` writes it and no
-macro adds it; an aggregate without it is last-write-wins. It adds a single `token rowVersion: int = 1`
-field (SQL column `row_version`, wire key `rowVersion`). Every backend's save
-path emits a guarded write (`UPDATE … WHERE id = $1 AND row_version = $2`,
-bumping `row_version`) and returns HTTP
-**409 Conflict** when zero rows match — a lost-update guard with no explicit
-version handling in the domain body. The counter counts **persisted commands**,
-not changed columns: a command that only mutates a `contains` child, or that
-re-assigns a value the row already holds, still bumps it (RS-20,
-[`conformance-semantics.md`](conformance-semantics.md)) — which is why java maps
-the column plainly and drives the bump itself rather than delegating to JPA
-`@Version`:
+`optimisticallyConcurrent` lets the client see the version of a row and send it back.
+On node every row has the version and every save raises it, with or without the
+capability; the rule is
+[Concurrent saves](language-reference/03-domain-modeling.md#concurrent-saves):
+
+| | with `optimisticallyConcurrent` | without |
+|---|---|---|
+| `rowVersion` on the wire | yes, and as the `ETag` of a by-id read | no |
+| `If-Match` on a write | read | not read |
+| a stale write | 409 `problem.version-conflict` | the last write wins |
+| a frozen backend | has the column | has no column, except for a `shape: document` table |
+
+It is opt-in: write it last in the `is` list of each row-stored aggregate that needs it
+(or on a context). `ddd new` writes it and no macro adds it. It adds a single
+`token rowVersion: int = 1` field (SQL column `row_version`, wire key `rowVersion`):
 
 ```ddd
 aggregate Order is optimisticallyConcurrent { subject: string }
 ```
 
-The predicate `aggregateIsVersioned()` (`src/ir/util/versioned-capability.ts`) is
-the shared gate the five backend repositories and the migrations builder read;
-the counter's spellings come from one place, `src/util/row-version.ts`.
+The counter counts **persisted commands**, not changed columns: a command that only
+mutates a `contains` child, or that re-assigns a value the row already holds, still
+bumps it (RS-20, [`conformance-semantics.md`](conformance-semantics.md)), which is why
+java maps the column plainly and drives the bump itself rather than delegating to JPA
+`@Version`.
+
+`countsRowVersion()` (`src/ir/enrich/version-check.ts`) says whether a row is counted on
+node, and `rowVersionGuarded()` beside it whether the client sees the version; the frozen
+backends count only the rows of the second. The counter's spellings come from one place,
+`src/util/row-version.ts`.
 
 The counter is deliberately **not** called `version`: `version` is an ordinary
 domain name (a rule set's version, a document revision), and a model may
@@ -94,7 +103,7 @@ aggregate RuleSet is optimisticallyConcurrent, has crud {
 }
 ```
 
-**Two guards, not one.** The `UPDATE … WHERE version = $2` above is *write-time*
+**Two guards, not one.** The `UPDATE … WHERE row_version = $2` of a save is *write-time*
 CAS: it catches an interleave between the load and the save **inside one
 request**. The guard that catches the user-visible lost update — two people open
 the same record, both save, the second overwrites — needs the version the client

@@ -1,5 +1,11 @@
-// Phase ⑥ write fact — `checksVersion`: for every write path, whether the save
-// is checked against a version, and which version.
+// Phase ⑥ write facts — whether a save is checked against a version, and which.
+//
+// On node each aggregate's root row holds the counter (`countsRowVersion`), and
+// every save raises it (`src/generator/typescript/saved-version.ts`).  The
+// `optimisticallyConcurrent` capability, read as `rowVersionGuarded`, decides
+// whether the client sees the version and can send it back.  The frozen backends
+// have the counter only for an aggregate with the capability.  The rule for a reader of the language:
+// docs/language-reference/03-domain-modeling.md "Concurrent saves".
 //
 // A write to a row another request may also be writing has two guards
 // (docs/capabilities.md "Two guards, not one"):
@@ -11,24 +17,21 @@
 //     `(stream_type, stream_id, version)` key for an event stream — RS-41), so
 //     two copies that both loaded version N cannot both land.
 //
-// Which guard a write path runs used to be decided in each backend's emitter,
-// and the backends disagreed: node and elixir read `If-Match` only on the
-// canonical `update`, java and python on every named operation (#3531).  This
-// module is the one answer.  It is DERIVED, never stamped (CLAUDE.md "Derive,
-// don't stamp"): a pure function of the aggregate's `versioned` capability, its
-// persistence (`persistedAs: eventLog`) and saving shape, and — for a workflow
+// This module is the one answer, so no emitter decides it.  It is DERIVED, never
+// stamped (CLAUDE.md "Derive, don't stamp"): a pure function of the aggregate's
+// `optimisticallyConcurrent` capability, its persistence (`persistedAs: eventLog`) and saving shape, and — for a workflow
 // or handler body — of the body's effects (`ir/util/effects.ts`).
 //
 // The rules, per write path:
 //
 //   create       — `none`.  A fresh row or stream has no loaded version; a
 //                  second create of the same id is the primary key's business.
-//   operation    — a `versioned` row: `if-match` (the client's tag, falling
+//   operation    — a row with the capability: `if-match` (the client's tag, falling
 //                  back to the handle's loaded version when the header is
 //                  absent).  An event-sourced stream: `handle` (the stream
-//                  version the fold reached; `If-Match` on a stream is #3994).
+//                  version the fold reached; a stream reads no `If-Match`).
 //                  Otherwise `none`.
-//   destroy      — a `versioned` row: `if-match`, like an operation (a stale
+//   destroy      — a row with the capability: `if-match`, like an operation (a stale
 //                  tag is 409; with the header absent the delete is checked
 //                  against the loaded version).  Otherwise `none`.
 //   persist      — a workflow / handler save: `handle` for a row or stream the
@@ -57,7 +60,7 @@ import { aggregateIsVersioned } from "../util/versioned-capability.js";
  *                  guard always runs).  Either way a lost check is a 409 the
  *                  client may retry; the server does not.
  *   - `handle`   — the version the saving handle was loaded at, only.
- *   - `none`     — the save is not checked against any version. */
+ *   - `none`     — no version the client takes part in. */
 export type ChecksVersion = "if-match" | "handle" | "none";
 
 /** What the expected version guards: the `version` column of a row (any
@@ -73,9 +76,9 @@ export type WriteStore = SavingShape | "eventLog";
 export type UncheckedReason =
   /** The write inserts a row / starts a stream — no version was loaded. */
   | "insert"
-  /** The aggregate carries no version to check (not `versioned`, not a stream). */
+  /** The client sees no version (no `optimisticallyConcurrent`, not a stream). */
   | "unversioned"
-  /** A delete of an aggregate with no version to check (not `versioned`, or a stream). */
+  /** A delete of an aggregate whose client sees no version, or of a stream. */
   | "destroy";
 
 /** One write path's concurrency contract. */
@@ -132,10 +135,10 @@ function ifMatchCheck(agg: AggregateIR, guard: VersionGuard, store: WriteStore):
     : { checksVersion: "none", reason: "unversioned", store };
 }
 
-/** True when a loaded row's save is a guarded write on its `version` column —
- *  the repository's save takes an expected version and its row carries the
- *  counter.  False for an event stream (guarded by its own key) and for an
- *  aggregate with no version. */
+/** True when the client sees the version of the row and can send it: the
+ *  repository's save takes an expected version.  On a frozen backend it also
+ *  says whether the row has the counter and its save is checked at all; on node
+ *  that is `countsRowVersion`.  False for an event stream (guarded by its own key). */
 export function rowVersionGuarded(agg: AggregateIR): boolean {
   return saveGuardFor(agg) === "row-version";
 }

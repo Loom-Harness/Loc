@@ -85,7 +85,7 @@ CREATE TABLE "orders"."orders" (
   "placed_at" TIMESTAMP WITH TIME ZONE NOT NULL,
   "external_id" UUID NOT NULL,
   "meta" JSONB NOT NULL,
-  "row_version" INTEGER NOT NULL DEFAULT 1,    -- from `is optimisticallyConcurrent`
+  "row_version" INTEGER NOT NULL DEFAULT 1,    -- the version counter
   PRIMARY KEY ("id")
 );
 ```

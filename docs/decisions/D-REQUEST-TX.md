@@ -42,11 +42,12 @@ commits it before the answer goes out.
   says each time who sees the row.  Its parts and lists come from memory while the root has
   the version they were read with, or this transaction has saved it since, and until this
   transaction changes one of them.
-- **A save compares with the rows its load kept** (`platform/kept-rows.ts`), as long as the
-  root still has the version (`xmin`) it was loaded with; otherwise it reads the stored rows
-  again, and the last write wins.  A reference list is always read again: deleting its target
+- **A save compares with the rows its load kept** (`platform/kept-rows.ts`), when
+  they were kept at the version the save found its root at (`row_version`, the counter every
+  save raises); otherwise it reads the stored rows.  The root is locked from there to the
+  commit, so nobody changes them in between.  A reference list is always read again: deleting its target
   shortens it and leaves the root as it is.  A statement run by hand on a part's table alone
-  is not seen: a later load in the transaction may answer the row as it was, and the save
+  that does not raise the root's `row_version` is not seen: a later load in the transaction may answer the row as it was, and the save
   leaves it as it is.
 
 **Rationale.** A page and its total read in two transactions can disagree, and a request that
@@ -57,4 +58,4 @@ costs two round trips and protects nobody when no one catches the error.
 transaction*: `D-FAILURE-MODEL` leaves that to the caller.  *One transaction over two
 databases*: PostgreSQL has none without a coordinator.
 
-**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/kit/node-kept-rows.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/system/node-outside-call-census.test.ts`, `test/generator/typescript/by-id-cache-store.test.ts`
+**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/kit/node-kept-rows.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/system/node-outside-call-census.test.ts`, `test/generator/typescript/by-id-cache-store.test.ts`, `test/system/system-column-census.test.ts`

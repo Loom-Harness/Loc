@@ -419,7 +419,7 @@ column's: it says nothing about rows that already hold NULL.
   | Capability | NOT NULL column | Existing rows | On a populated table |
   |---|---|---|---|
   | `softDeletable` | `is_deleted` | `false`, unambiguously (no row was ever soft-deleted before the capability) | a real `DEFAULT FALSE` column, never blocking. No flag, no block |
-  | `optimisticallyConcurrent` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
+  | `optimisticallyConcurrent` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking. On node every aggregate's root table has it, so the capability adds no column |
   | `tenantOwned` | `tenant_id` | unknown: which tenant owns a pre-tenancy row is a business fact, and a wrong guess leaks it | **refused**, with a line naming the capability and why |
   | `timestamped` / `attributed` | `created_at`/`updated_at` / `created_by`/`updated_by` | unknown: the real times and author are lost | **refused**, same |
 
@@ -1389,7 +1389,7 @@ and no Flyway checksum or Drizzle watermark moves.
 
 Flipping an aggregate's binding `shape:` entry (`relational|embedded|document`) or its TPH/TPC
 `inheritanceUsing:` entry **reshapes the physical table** — a full-table data move the
-column diff can't express (a relational row becomes `(id, data, version)`; one
+column diff can't express (a relational row becomes `(id, data, row_version)`; one
 shared TPH table becomes one table per concrete). To detect it, the snapshot
 `TableShape` carries two optional stamps: `savingShape` (aggregate root) and
 `inheritance` (`{strategy, base}` on TPH-shared / TPC-concrete tables). Both are
@@ -1451,7 +1451,7 @@ DROP INDEX "items_cart_id_idx";
 ALTER TABLE "carts" RENAME TO "carts__pre_reshape";
 ALTER TABLE "cart_lines" RENAME TO "cart_lines__pre_reshape";
 ALTER TABLE "items" RENAME TO "items__pre_reshape";
-CREATE TABLE "carts" ("id" UUID NOT NULL, "data" JSONB NOT NULL, "version" INTEGER NOT NULL, PRIMARY KEY ("id"));
+CREATE TABLE "carts" ("id" UUID NOT NULL, "data" JSONB NOT NULL, "row_version" INTEGER NOT NULL DEFAULT 1, PRIMARY KEY ("id"));
 -- TODO reshape (carts: saving shape relational → document): copy data from carts__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
 -- TODO reshape (carts: saving shape relational → document): copy data from cart_lines__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
 -- TODO reshape (carts: saving shape relational → document): copy data from items__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
@@ -1681,6 +1681,7 @@ CREATE TABLE orders (
   placed_at TIMESTAMP WITH TIME ZONE NOT NULL,
   customer_id UUID NOT NULL,
   status TEXT NOT NULL,
+  row_version INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY (id),
   FOREIGN KEY (customer_id) REFERENCES customers ON DELETE RESTRICT
 );
@@ -1906,14 +1907,14 @@ event_id, received_at)` on node ([D-CONSUMER-INBOX](decisions/D-CONSUMER-INBOX.m
 The Node behavioral harness proves every ORM-mapped column is migrated on each
 case.
 
-**Optimistic concurrency (`optimisticallyConcurrent`).** An aggregate that
-applies the capability gains a `row_version INTEGER NOT NULL DEFAULT 1` state
-column (the `rowVersion` member; `version` stays free for domain data).  It is
-refused on a `persistedAs: eventLog` aggregate, whose `(stream_id, version)`
-stream already is its concurrency control.  Every backend's save path emits
-a guarded `UPDATE … WHERE id = $1 AND row_version = $2` (bumping `row_version`) and returns
-HTTP **409** when zero rows match — a lost-update guard. See
-[`capabilities.md`](capabilities.md).
+**The version counter (`row_version`).** On node the root table of every aggregate,
+in every layout, has `row_version INTEGER NOT NULL DEFAULT 1`; a shared table has one
+for all its subtypes. The default fills the rows of a table that gains the column, so
+the step is never destructive. `is optimisticallyConcurrent` shows the counter to the
+client and adds or drops no column. On a frozen backend the column is there only with
+that capability, or on a `shape: document` table. A `persistedAs: eventLog` aggregate
+has none: its `(stream_id, version)` stream is its concurrency control. What a save does
+with it: [Concurrent saves](language-reference/03-domain-modeling.md#concurrent-saves).
 <!-- gate: `test/fixtures/corpus/concurrency-conflict.ddd`, `test/fixtures/corpus/concurrency-two-writers.ddd` -->
 
 **Manual indexes.** A `resource index: [Entity.col, Entity.(a, b)]` binding

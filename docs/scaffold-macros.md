@@ -317,7 +317,7 @@ Notes:
   dashboard at all**: an `abstract` base and a `persistedAs: eventLog`
   aggregate (neither has a state table, so not even `COUNT(*)` has anything to
   count), and a `shape: document` aggregate. The document case is the
-  interesting one — its table *is* `(id, data, version)`, so a bare `rowCount`
+  interesting one — its table *is* `(id, data, row_version)`, so a bare `rowCount`
   tile is a real query on every backend, yet the macro skips it, because that
   lone tile costs more than it is worth:
   - the moment the aggregate carries a read-filtering capability

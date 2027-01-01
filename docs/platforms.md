@@ -225,7 +225,7 @@ The document sub-case below is the one feature with a partial story:
 | `or`-union-returning op with `emit`/`add`/`remove` body | ✓ full bodies | — |
 | State persistence, unions, carriers, filters, stamping, inheritance | ✓ emits | — |
 
-¹ `vanilla` emits the document CRUD surface (an `(id, data, version)` jsonb
+¹ `vanilla` emits the document CRUD surface (an `(id, data, row_version)` jsonb
 table) plus **custom finds** (in-memory `Enum.filter` over the `data` map, incl.
 value-object-subfield reads), **named operations** (body over the `data` map →
 `update/2`), pure **functions** (over the `data` map), **returning ops**

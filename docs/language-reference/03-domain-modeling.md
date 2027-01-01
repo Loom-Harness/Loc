@@ -18,7 +18,7 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 
 - **prefix** — `abstract` (what the declaration *is*; see [Inheritance](08-inheritance-and-polymorphism.md), together with `extends` and the binding's `inheritanceUsing:` map).
 - **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`). A setting in any declaration's header is written `key: value`: `persistedAs: eventLog` on an aggregate or a workflow, `transactional: serializable` on a workflow, `isolationLevel: serializable` on a command handler, `key: order` on a projection, `persist: local` on a store. Conditions (`requires`, `when`, `rateLimited(…)`) and flags (`abstract`, `extern`) are not settings.
-- **physical layout** is not on the header: `shape: { Cart: document }` (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, version)` JSONB row) and `inheritanceUsing:` are per-aggregate maps on the context's `resource` binding ([Per-aggregate layout](14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). An entry naming a `persistedAs: eventLog` aggregate is rejected, `loom.resource-layout-on-event-sourced`.
+- **physical layout** is not on the header: `shape: { Cart: document }` (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, row_version)` JSONB row) and `inheritanceUsing:` are per-aggregate maps on the context's `resource` binding ([Per-aggregate layout](14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). An entry naming a `persistedAs: eventLog` aggregate is rejected, `loom.resource-layout-on-event-sourced`.
 - **`is` / `has`** — capabilities after `is` ([Capabilities](11-capabilities-filters-stamps.md)), macros after `has` ([Macros](22-macros.md)). Either word may repeat, in any order, and a bare name after a comma continues the word before it (`aggregate Note is tenantOwned, timestamped has crud`). There is no `with`.
 
 ```ddd
@@ -41,7 +41,7 @@ export const ordersSchema = pgSchema("orders");
 export const orders = ordersSchema.table("orders", {
   id: uuid("id").primaryKey(),
   reference: text("reference").notNull(),
-  rowVersion: integer("row_version").notNull(),   // from `is optimisticallyConcurrent`, below
+  rowVersion: integer("row_version").notNull(),   // the version counter, below
 });
 ```
 ```ts
@@ -86,9 +86,52 @@ end
 ```
 ::: end
 
-**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `token rowVersion: int = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers **404** (**409** with the capability). `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
+### Concurrent saves
 
-Every routed operation saves the row and bumps `rowVersion`, including an operation that changes no field.
+**Every row has a version, and every save raises it.** On node each aggregate's root row holds a counter, `row_version INTEGER NOT NULL DEFAULT 1`, in every layout. Every operation that runs on a loaded record raises it by one, also one that changes no field. A change to a part or a list alone raises the version of the root, so the counter stands for the whole aggregate.
+
+**Where the aggregate `is optimisticallyConcurrent`, a save stores its row only if the row still has the version it expects**, and so does a delete. Two requests that change two parts of one aggregate are checked against each other.
+
+- **Which version is expected.** The one the client sent as `If-Match`, else the one the record was loaded at.
+- **Two saves of one loaded record in a request are fine.** The second expects the version the first one left. An older copy of the row, loaded before that save, is refused.
+- **What a lost check answers.** 409 `problem.version-conflict`, and nothing of the request is stored. The client loads the record again: it may have decided on values that are no longer there.
+
+Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers 404 (409 with the capability).
+
+**`is optimisticallyConcurrent` shows the version to the client.** It adds the member `token rowVersion: int = 1`, which a read answers and a write takes back as `If-Match`, so a write also fails when the row changed while a person was looking at it. Without it the counter is in no response, form, OpenAPI document or audit entry.
+
+```ddd
+context Orders has handlers {
+  aggregate Order has crud {
+    reference: string
+    contains lines: Line[]
+    entity Line { sku: string }
+    operation add(sku: string) { lines += Line { sku: sku } }
+  }
+  aggregate Note is optimisticallyConcurrent, has crud { text: string }
+}
+```
+```ts
+// node — orders/schema.ts: both have the counter
+export const orders = ordersSchema.table("orders", {
+  id: uuid("id").primaryKey(),
+  reference: text("reference").notNull(),
+  rowVersion: integer("row_version").notNull().default(1),
+});
+```
+```ts
+// node — orders/note.repository.ts: the client's `If-Match` first, else the version it was loaded at
+const expected = expectedVersion ?? loadedVersion(note);
+const updated = await tx.update(schema.notes).set({ ...noteToRow(note), rowVersion: expected + 1 }).where(and(eq(schema.notes.id, note.id), eq(schema.notes.rowVersion, expected))).returning({ id: schema.notes.id });
+// … the row has another version
+throw new ConcurrencyError("Note", note.id as string);    // 409 problem.version-conflict
+```
+
+A `persistedAs: eventLog` aggregate has no such row: its [stream version](#event-sourced-aggregates--persistedas-eventlog) does the same work.
+
+**Only Loom's own saves raise the counter.** SQL written by hand has to add `row_version = row_version + 1` to its `UPDATE`. A frozen backend has the column and raises it only where the aggregate `is optimisticallyConcurrent` (a `shape: document` table always has the column). So its save of any other aggregate, in a table that a node app also writes, does not raise the counter.
+
+`version` is an ordinary field name. A field that would land on the counter is refused (`loom.version-field-collision`): a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`. With the capability a plain `rowVersion: int`, which is what `unfold` ejects, is the counter itself.
 
 A `shape: document` aggregate keeps the same repository surface over a blob table:
 
@@ -96,7 +139,7 @@ A `shape: document` aggregate keeps the same repository surface over a blob tabl
 CREATE TABLE "orders"."docs" (
   "id" UUID NOT NULL,
   "data" JSONB NOT NULL,
-  "version" INTEGER NOT NULL,
+  "row_version" INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY ("id")
 );
 ```

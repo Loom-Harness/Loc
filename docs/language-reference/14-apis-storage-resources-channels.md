@@ -614,7 +614,7 @@ resource shopState {
 }
 ```
 
-- A `shape` value is `relational` (table-per-entity, the default), `embedded` (queryable root row, contained parts folded into JSONB columns) or `document` (the whole aggregate as one `(id, data, version)` JSONB row). An aggregate the map does not name is relational. An `inheritanceUsing` value is `sharedTable` (TPH) or `ownTable` (TPC); see [chapter 8](08-inheritance-and-polymorphism.md#inheritanceusing---the-storage-strategy).
+- A `shape` value is `relational` (table-per-entity, the default), `embedded` (queryable root row, contained parts folded into JSONB columns) or `document` (the whole aggregate as one `(id, data, row_version)` JSONB row). An aggregate the map does not name is relational. An `inheritanceUsing` value is `sharedTable` (TPH) or `ownTable` (TPC); see [chapter 8](08-inheritance-and-polymorphism.md#inheritanceusing---the-storage-strategy).
 - An entry names an aggregate of the bound context (`loom.resource-layout-unknown-aggregate`), once (`loom.resource-layout-duplicate`), on a `kind: state` binding (`loom.resource-layout-not-state`).
 - An entry never names a `persistedAs: eventLog` aggregate: an event log is a stream with no table layout to choose, so the entry is `loom.resource-layout-on-event-sourced`.
 - A refusal a layout causes (`loom.saving-shape-unsupported`, `loom.tph-backend-unsupported`, `loom.es-tph-forced-own-table`) points at the binding's entry.

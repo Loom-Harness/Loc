@@ -13,7 +13,7 @@ toolchain does today.
 | Refuse an action in the wrong state | A `when` gate on the operation; a `precondition` for a check that reads the arguments | [`language.md`](language.md) |
 | Forbid two rows with the same key | `unique (a, b)` on the aggregate | [`language.md`](language.md) |
 | Keep a rule true across rows that share a key, such as no two bookings of one room on one day | Make the key an aggregate and hold the entries as its parts, so the rule is an `invariant` inside one aggregate; or check and write in a `transactional: serializable` workflow | [`capabilities.md`](capabilities.md), [`workflow.md`](workflow.md) |
-| Stop two people overwriting each other | `is optimisticallyConcurrent`: a write checks the version it read, and a stale write is refused | [`capabilities.md`](capabilities.md) |
+| Stop two people overwriting each other | `is optimisticallyConcurrent`: the client sends back the version it was looking at, and a stale write is refused | [`capabilities.md`](capabilities.md) |
 | Change two aggregates together or not at all | A `transactional` workflow | [`workflow.md`](workflow.md) |
 | Let clients create, change and delete a simple record | `has crud`: every plain field is the client's to change. Not for an aggregate with a lifecycle | [`scaffold-macros.md`](scaffold-macros.md#when-to-use-it) |
 | Move a record through states (`confirm()`, `debit()`) | No `has crud`: its own `create` and operations | [`scaffold-macros.md`](scaffold-macros.md#when-to-use-it) |

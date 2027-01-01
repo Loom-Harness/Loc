@@ -293,7 +293,7 @@ em.findOne(CarRow, { plate: p }, { filters: { "softDeletable": false } })   // i
   they pass `{ filters: false }`: a soft-deleted row is still found as existing
   (else the save would INSERT a duplicate key) and an `ignoring`-loaded aggregate
   stays savable. The UPDATE runs through the concrete's Row, so a foreign-subtype
-  id matches nothing and raises `ConcurrencyError`. The discriminator is only
+  id matches nothing and the save is refused. The discriminator is only
   *stamped* on an insert/upsert payload (a native insert does not set it).
 - **QueryBuilder reads** (query-time projection aggregations) are not filtered by
   themselves: they call `await qb.applyFilters({ … })` (the same `ignoring` map).
