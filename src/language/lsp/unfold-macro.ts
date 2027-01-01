@@ -50,6 +50,7 @@ import { macroCreateNarrows, PRINCIPAL_REF_MARK } from "../../util/principal.js"
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
+  type Api,
   type Area,
   type BoundedContext,
   type Capability,
@@ -76,7 +77,7 @@ import { type PageMacroSite, pageMacroSites } from "../page-macro-sites.js";
 import { atColumn, joinDecls, printExpr, printStructural } from "../print/index.js";
 
 /** A declaration whose macros unfold. */
-type MacroHost = Aggregate | Ui | BoundedContext;
+type MacroHost = Aggregate | Api | Ui | BoundedContext;
 
 const DEST_PROP = "$destination" as const;
 /** The transient key the expander's `ExpandContext.sibling` sets; the unfold's
@@ -126,6 +127,7 @@ function unfoldMacroIn(
   // collision, capability is the fallback).
   if (!macro) return unfoldCapability(document, call, host, hostKind);
   if (macro.target !== hostKind) return undefined;
+  if (macro.noUnfold) return { title: `Unfold macro '${call.name}'`, refused: macro.noUnfold };
   if (call.registry)
     return {
       title: `Unfold macro '${call.name}'`,
@@ -327,9 +329,9 @@ function unfoldCapability(
   document: LangiumDocument,
   call: MacroCall,
   host: MacroHost,
-  hostKind: "aggregate" | "ui" | "context",
+  hostKind: "aggregate" | "api" | "ui" | "context",
 ): UnfoldResult | UnfoldRefusal | undefined {
-  if (hostKind === "ui") return undefined;
+  if (hostKind === "ui" || hostKind === "api") return undefined;
   const cap = resolveCapabilityForUnfold(document, call.name);
   if (!cap) return undefined;
   const title = `Unfold capability '${call.name}'`;
@@ -448,7 +450,8 @@ function findCallHost(call: MacroCall): MacroHost | undefined {
   return header?.$container as MacroHost | undefined;
 }
 
-function hostKindOf(host: MacroHost): "aggregate" | "ui" | "context" | undefined {
+function hostKindOf(host: MacroHost): "aggregate" | "api" | "ui" | "context" | undefined {
+  if (host.$type === "Api") return "api";
   if (host.$type === "Aggregate") return "aggregate";
   if (host.$type === "Ui") return "ui";
   if (host.$type === "BoundedContext") return "context";
@@ -508,6 +511,20 @@ function buildInsertEdit(
   if (!cst) return undefined;
   const text = document.textDocument.getText();
   const endOffset = document.textDocument.offsetAt(cst.range.end);
+  const printed = (column: number): string[] =>
+    atColumn(column, () => nodes.map((n) => printStructural(n as never)));
+  const startOffset = document.textDocument.offsetAt(cst.range.start as never);
+  const opened = findBodyBrace(text, startOffset);
+  if (opened < 0 || opened >= endOffset) {
+    // `api SalesApi has routes(of: Sales)`: no body yet.
+    const column = (cst.range.start as { character: number }).character;
+    const inner = " ".repeat(column + 2);
+    const body = indent(joinDecls(printed(inner.length)), inner);
+    return {
+      range: { start: cst.range.end as never, end: cst.range.end as never },
+      newText: ` {\n${body}\n${" ".repeat(column)}}`,
+    };
+  }
   // Walk back to find the closing brace.
   let braceOffset = endOffset - 1;
   while (braceOffset > 0 && text[braceOffset] !== "}") braceOffset--;
@@ -551,8 +568,8 @@ function buildInsertEdit(
   // `atColumn(memberIndent.length, …)` tells the printers where this text will
   // actually land, so the shared line-width budget accounts for the indent the
   // splice adds.  Without it a widget call measured at 95 columns lands at 105.
-  const parts = atColumn(memberIndent.length, () => nodes.map((n) => printStructural(n as never)));
-  const printed = indent(joinDecls(parts), memberIndent);
+  const parts = printed(memberIndent.length);
+  const members = indent(joinDecls(parts), memberIndent);
   const firstIsMultiline = (parts[0] ?? "").includes("\n");
   if (!preBraceContent) {
     // Own-line `}`: insert at line-start; the brace keeps its
@@ -568,7 +585,7 @@ function buildInsertEdit(
         start: { line: bracePos.line, character: 0 },
         end: { line: bracePos.line, character: 0 },
       },
-      newText: `${lead}${printed}\n`,
+      newText: `${lead}${members}\n`,
     };
   }
   // Inline `}` — the whole body sits on one line.  Splitting only at the brace
@@ -592,7 +609,7 @@ function buildInsertEdit(
     // The relocated content is one line, so `joinDecls`' rule reduces to "blank
     // line iff the first printed member is multi-line".
     const gap = firstIsMultiline ? "\n\n" : "\n";
-    const body = existing ? `${memberIndent}${existing}${gap}${printed}` : printed;
+    const body = existing ? `${memberIndent}${existing}${gap}${members}` : members;
     return {
       range: {
         start: document.textDocument.positionAt(openOffset + 1),
@@ -607,7 +624,7 @@ function buildInsertEdit(
   while (wsStart > 0 && (text[wsStart - 1] === " " || text[wsStart - 1] === "\t")) wsStart--;
   return {
     range: { start: document.textDocument.positionAt(wsStart), end: bracePos },
-    newText: `\n${printed}\n${baseIndent}`,
+    newText: `\n${members}\n${baseIndent}`,
   };
 }
 

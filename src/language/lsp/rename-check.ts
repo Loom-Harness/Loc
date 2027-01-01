@@ -1,8 +1,9 @@
 // What a rename would break: the errors of the edited project that the project
 // did not have before, matched by message with the new name read as the old.
 
-import { EmptyFileSystem, URI } from "langium";
+import { EmptyFileSystem, type LangiumDocument, URI } from "langium";
 import { ResponseError } from "vscode-languageserver";
+import { renamedUses } from "./rename-capture.js";
 
 export interface SourceFile {
   uri: string;
@@ -60,7 +61,7 @@ export function introduced(
   });
 }
 
-async function errorsOf(files: readonly SourceFile[]): Promise<Problem[]> {
+async function built(files: readonly SourceFile[]): Promise<LangiumDocument[]> {
   // Loaded on demand: `ddd-module` wires the rename provider that calls this.
   const { createDddServices } = await import("../ddd-module.js");
   const { shared } = createDddServices(EmptyFileSystem);
@@ -70,6 +71,10 @@ async function errorsOf(files: readonly SourceFile[]): Promise<Problem[]> {
     return doc;
   });
   await shared.workspace.DocumentBuilder.build(docs, { validation: true });
+  return docs;
+}
+
+function errorsOf(docs: readonly LangiumDocument[]): Problem[] {
   return docs.flatMap((d) =>
     (d.diagnostics ?? [])
       .filter((x) => x.severity === 1)
@@ -81,7 +86,8 @@ async function errorsOf(files: readonly SourceFile[]): Promise<Problem[]> {
   );
 }
 
-/** The errors the edit introduces, as the language validators see it. */
+/** What the edit breaks: the errors it introduces, as the language validators see them,
+ *  and the uses that name something else after it. */
 export async function newErrors(
   before: readonly SourceFile[],
   after: readonly SourceFile[],
@@ -90,6 +96,13 @@ export async function newErrors(
 ): Promise<Problem[]> {
   // `before` is built last: a build installs its project's plurals process-wide,
   // and the editor's own project is the unedited one.
-  const broken = await errorsOf(after);
-  return introduced(await errorsOf(before), broken, oldName, newName);
+  const edited = await built(after);
+  const errors = errorsOf(edited);
+  const unedited = await built(before);
+  const broken = introduced(errorsOf(unedited), errors, oldName, newName);
+  const captured = renamedUses(
+    unedited.map((doc, i) => [doc.parseResult.value, edited[i]!.parseResult.value] as const),
+    newName,
+  );
+  return [...captured, ...broken];
 }

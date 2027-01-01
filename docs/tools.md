@@ -1163,7 +1163,8 @@ host; after `source /opt/loom-tc/env.sh`, `node run-java.mjs [case…]` works.
 (`LOOM_BH_DAPPER_PORT` / `LOOM_BH_MIKRO_PORT`).  Harmless in CI, where each
 is its own workflow, but two of them on one host produce spurious 404/401
 failures that look like wire divergences.  Override the port when running
-them concurrently.
+them concurrently.  `run-mikroorm.mjs` itself takes four ports, 100 apart from its
+first one (`LOOM_BH_MIKRO_LANES`).
 
 **A pool of one.** `LOOM_BH_MIKRO_POOL=1 node run-mikroorm.mjs` gives each booted app one
 connection: a request that waits for a second while it holds the first fails its case. The

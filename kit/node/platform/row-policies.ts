@@ -5,10 +5,10 @@
 // the database in line with it, so the policies are no entries of a migration chain.
 // Two roles are named in them:
 //
-//   the app's login     sees the rows its `loom_tenant` policy lets through: those of the
-//                       tenant set on the transaction (`loom.tenant`).  A table with rows
-//                       that are shared beyond their tenant, or held by a user in
-//                       several, has `loom_shared…` policies beside it
+//   the app's login     sees the rows its `row_security_tenant` policy lets through: those
+//                       of the tenant set on the transaction (`app.tenant`).  A table with
+//                       rows that are shared beyond their tenant, or held by a user in
+//                       several, has `row_security_shared…` policies beside it
 //   <login>_platform    sees every row.  Nobody signs in as it: the login may take it
 //                       (`SET ROLE`), and has none of its rights until it does
 import { readFileSync } from "node:fs";
@@ -49,7 +49,7 @@ const readRowSecurity = (root: string): RowSecurity =>
   JSON.parse(readFileSync(join(root, "row-security.json"), "utf8")) as RowSecurity;
 
 /** Every policy of the app is named so; the migrator leaves one of another name alone. */
-const OURS = "loom_";
+const OURS = "row_security_";
 
 /** The role `login` takes to see the rows of every tenant. */
 export const platformRoleOf = (login: string): string => `${login}_platform`;
@@ -57,14 +57,14 @@ export const platformRoleOf = (login: string): string => `${login}_platform`;
 /** The policies `t` is to have, by name. */
 const wanted = (t: RowSecurity["secured"][number], login: string): ReadonlyMap<string, string> =>
   new Map([
-    ["loom_tenant", `TO ${id(login)} USING (${t.using}) WITH CHECK (${t.check})`],
+    ["row_security_tenant", `TO ${id(login)} USING (${t.using}) WITH CHECK (${t.check})`],
     ...(t.shownToOthers === undefined
       ? []
-      : [["loom_shared", `FOR SELECT TO ${id(login)} USING (${t.shownToOthers})`] as const]),
+      : [["row_security_shared", `FOR SELECT TO ${id(login)} USING (${t.shownToOthers})`] as const]),
     ...(t.changedByOthers === undefined
       ? []
-      : [["loom_shared_write", `TO ${id(login)} USING (${t.changedByOthers}) WITH CHECK (${t.changedByOthers})`] as const]),
-    ["loom_platform", `TO ${id(platformRoleOf(login))} USING (true) WITH CHECK (true)`],
+      : [["row_security_shared_write", `TO ${id(login)} USING (${t.changedByOthers}) WITH CHECK (${t.changedByOthers})`] as const]),
+    ["row_security_platform", `TO ${id(platformRoleOf(login))} USING (true) WITH CHECK (true)`],
   ]);
 
 async function found(query: Query): Promise<Map<string, Found>> {

@@ -18,12 +18,18 @@ function walk(dir: string): string[] {
   });
 }
 
-/** An app holds the declarations of a kit file it reads, each as the kit has it. */
+/** An app holds the declarations of a kit file it reads, each as the kit has it.  Its imports
+ *  follow from what it holds, and are laid out on their own. */
 function expectOfKit(shipped: string | undefined, kit: string): void {
   const lines = new Set(kit.split("\n"));
-  const own = (l: string) => !lines.has(l) && !/^(?:import|export) (?:type )?\{.*\} from /.test(l);
+  const own = (l: string) => !lines.has(l) && !/^export (?:type )?\{.*\} from /.test(l);
   expect(shipped ?? "").toMatch(/^export /m);
-  expect(shipped!.split("\n").filter(own)).toEqual([]);
+  expect(
+    shipped!
+      .replace(/^import (?:type )?\{[^}]*\} from .*$/gm, "")
+      .split("\n")
+      .filter((l) => l !== "" && own(l)),
+  ).toEqual([]);
 }
 
 describe("runtime kit census", () => {

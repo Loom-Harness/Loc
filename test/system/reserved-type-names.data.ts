@@ -27,6 +27,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "CreateInput",
     "DomainError",
     "HandedWork",
+    "InstanceOf",
     "JsonValue",
     "Loaded",
     "New",

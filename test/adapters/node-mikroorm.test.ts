@@ -477,7 +477,7 @@ language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Train
     );
     // Array read — bulk-load into a per-owner map.
     expect(repo).toContain("const partyByOwner = new Map<string, Ids.PokemonId[]>();");
-    expect(repo).toContain("const party = partyByOwner.get(row.id) ?? [];");
+    expect(repo).toContain("trainerFromRow(row, { party: partyByOwner.get(row.id) ?? [] })");
     // Save — only the pairs that left are deleted and only the new ones inserted.
     expect(repo).toContain(
       "await em.nativeDelete(TrainerPartyRow, { trainerId: trainer.id as string, pokemonId: { $in: batch } });",
@@ -844,8 +844,8 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     // Collection containment → ByParent map on the array reads.
     expect(repo).toContain("const linesByParent = new Map<string, OrderLine[]>();");
     expect(repo).toContain("em.find(OrderLineRow, { parentId: { $in: orderIds } }");
-    // Singular optional containment → nullable local.
-    expect(repo).toContain("const shipping = shippingByParent.get(row.id) ?? null;");
+    // A singular optional containment reads as null where no row is.
+    expect(repo).toContain("shipping: shippingByParent.get(row.id) ?? null");
     // Save diff-syncs: delete removed child rows, upsert the changed and the new.
     expect(repo).toContain("of batches(orderLineChanges.removed.map((row) => row.id))");
     expect(repo).toContain("await em.nativeDelete(OrderLineRow, { id: { $in: batch } });");
@@ -1005,7 +1005,9 @@ language Domain { term TagList { plural: TagLists } term TagItem { plural: TagIt
     // write (findOne → insert / version-CAS nativeUpdate), not a blind upsert.
     expect(repo).toContain("((row.lines ?? []) as TagItemDoc[]).map((x) => tagItemFromDoc(x))");
     expect(repo).toContain("lines: tagList.lines.map((e) => tagItemToDoc(e))");
-    expect(repo).toContain("await em.insert(TagListRow, { id: tagList.id as string,");
+    expect(repo).toContain(
+      "await em.insert(TagListRow, { ...tagListToRow(tagList), rowVersion: 1 });",
+    );
     expect(repo).toContain("await em.nativeUpdate(TagListRow,");
     expect(repo).toContain('throw new ConcurrencyError("TagList", tagList.id as string)');
     expect(repo).not.toContain("await em.upsert(TagListRow, rootRow)");
@@ -1375,11 +1377,8 @@ language Domain { term Player { plural: Players } term Team { plural: Teams } te
     const repo = files.get("api/o/team.repository.ts")!;
     // Save: the id[] serialises to a plain string array on the root row.
     expect(repo).toContain("roster: team.roster.map((x) => x as string)");
-    // Read: the jsonb array re-brands to the target id (a bare `<field>` local
-    // hydrateRootExpr resolves).
-    expect(repo).toContain(
-      "const roster = ((row.roster ?? []) as string[]).map((s) => Ids.PlayerId(s));",
-    );
+    // Read: the jsonb array re-brands to the target id .
+    expect(repo).toContain("roster: ((row.roster ?? []) as string[]).map((s) => Ids.PlayerId(s)),");
     // No pivot-table plumbing (bulk-load maps / full-list-replace).
     expect(repo).not.toContain("RosterRow");
     expect(repo).not.toContain("nativeDelete(TeamRoster");

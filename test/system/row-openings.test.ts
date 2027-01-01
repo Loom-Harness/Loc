@@ -1,6 +1,6 @@
 // What a caller of another tenant may reach under `rowSecurity: on`
 // (`src/ir/plan/row-openings.ts`): the policies of shared rows, of what belongs to them, of
-// the share records and of memberships.
+// the share records and of memberships (D-ROW-SECURITY).
 //
 // A policy may let through more than the rule in the query, and never less: a part of a rule
 // it cannot ask is left out.  The booted check is `test/behavioral/row-shares.mjs`.
@@ -73,8 +73,8 @@ async function openings(source: string, app = "api") {
   };
 }
 
-const TENANT = "nullif(current_setting('loom.tenant', true), '')::uuid";
-const claim = (name: string): string => `nullif(current_setting('loom.claim.${name}', true), '')`;
+const TENANT = "nullif(current_setting('app.tenant', true), '')::uuid";
+const claim = (name: string): string => `nullif(current_setting('app.claim.${name}', true), '')`;
 const TIED = `"row_1"."doc_id" = "docs"."id" and "row_1"."tenant_id" = "docs"."tenant_id"`;
 const tie = "s.doc == d.id and s.tenant == d.tenant";
 const shared = (where: string): string => `allow on Doc as d where ${where}`;

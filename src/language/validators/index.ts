@@ -76,6 +76,7 @@ export { checkIntegerLiteralPrecision } from "./numeric-literals.js";
 export { checkObserveJoinPoints } from "./observe.js";
 export { checkPageElements } from "./page-elements.js";
 export { checkPageLinks } from "./page-link.js";
+export { checkPageMacroRecords } from "./page-macros.js";
 export { checkPageRoutes } from "./page-route.js";
 export { checkPartOperations } from "./part-operations.js";
 export { checkPayloads } from "./payload.js";

@@ -27,7 +27,11 @@
 // Postgres via DATABASE_URL.  CI provides a `services: postgres` sidecar;
 // locally, point DATABASE_URL at any Postgres.
 //
-// Usage:  node run-mikroorm.mjs [caseName...]
+// The cases and the run-level checks run on several lanes at once (lanes.mjs), each a process
+// with its own database on DATABASE_URL's server and its own port.  LOOM_BH_MIKRO_LANES sets
+// how many; 1 runs them in turn.
+//
+// Usage:  node run-mikroorm.mjs [caseName | checkName ...]
 // Exit code is non-zero if any case errors or any api test fails.
 // LOOM_BH_MIKRO_BASE dispatches at an ALREADY-running server (skips the
 // npm install + boot), mirroring the other runners' BASE env convention.
@@ -36,9 +40,10 @@ import { build } from "esbuild";
 import { runOpsJobChecks } from "./ops-jobs.mjs";
 import { runUploadCleanupChecks } from "./upload-cleanup.mjs";
 import pg from "pg";
-import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { execFileSync, fork, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, featureCases, fileProbesOf, resetDatabase, awaitOutboxDrained, sharedSystemCases } from "./cases.mjs";
@@ -52,7 +57,7 @@ import { reportPartBatches } from "./part-batches.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { runRelayLaneChecks } from "./relay-lanes.mjs";
 import { runRelayReplicaChecks } from "./relay-replicas.mjs";
-import { startSidecars } from "../support/fakes/index.mjs";
+import { mayNeedSidecars, startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
 import { runPartOrderChecksOnMikroorm } from "./part-order.mjs";
 import { runForeignDeadLetterChecksOnMikroorm } from "./foreign-dead-letter.mjs";
@@ -70,6 +75,7 @@ import { runRepositoryWorkChecks } from "./repository-work.mjs";
 import { runSaveAfterDeleteChecksOnPostgres } from "./save-after-delete.mjs";
 import { runSeedRefusedChecksOnPostgres } from "./seed-refused.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
+import { startLanes } from "./lanes.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { signIns } from "./principals.mjs";
@@ -85,7 +91,7 @@ import { parseShard, partition } from "./shard.mjs";
 // tries it parks after half an hour, at 5 after 15 seconds.
 process.env.OUTBOX_MAX_ATTEMPTS ??= "5";
 
-/** In-process mock OIDC issuer, started when a case signs callers in. */
+/** In-process mock OIDC issuer of a lane. */
 let oidc = null;
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -116,6 +122,21 @@ const DATABASE_URL =
 const POOL = Number(process.env.LOOM_BH_MIKRO_POOL ?? "0");
 const EXTERNAL_BASE = process.env.LOOM_BH_MIKRO_BASE;
 const BASE = EXTERNAL_BASE ?? `http://127.0.0.1:${PORT}`;
+/** How many cases run at once.  An external server is one, so its cases run in turn. */
+const LANES = EXTERNAL_BASE ? 1 : Number(process.env.LOOM_BH_MIKRO_LANES ?? Math.min(4, availableParallelism()));
+if (!Number.isInteger(LANES) || LANES < 1) throw new Error("LOOM_BH_MIKRO_LANES must be a whole number above 0");
+
+/** Create database `name` on DATABASE_URL's server, if it is not there. */
+async function ensureDatabase(name) {
+  const admin = new pg.Client({ connectionString: DATABASE_URL });
+  await admin.connect();
+  try {
+    const exists = await admin.query("select 1 from pg_database where datname = $1", [name]);
+    if (exists.rows.length === 0) await admin.query(`create database "${name}"`);
+  } finally {
+    await admin.end();
+  }
+}
 
 /** Recursively collect files under `dir` matching `pred`. */
 function walk(dir, pred, out = []) {
@@ -188,26 +209,19 @@ const MIKRO_SKIP = {
 };
 
 /** The further databases of a deployable that keeps state in several (the
- *  generated `platform/databases.ts`, first one first), each created on
- *  DATABASE_URL's server and emptied; answers the variables naming them. */
+ *  generated `platform/databases.ts`, first one first), each created beside
+ *  DATABASE_URL's, named after it, and emptied; answers the variables naming them. */
 async function prepareExtraDatabases(deplDir) {
   const file = join(deplDir, "platform/databases.ts");
   if (!existsSync(file)) return {};
   const rows = [...readFileSync(file, "utf8").matchAll(/\{ name: "([^"]+)", url: "([^"]+)"/g)].slice(1);
   const env = {};
-  const admin = new pg.Client({ connectionString: DATABASE_URL });
-  await admin.connect();
-  try {
-    for (const [, name, variable] of rows) {
-      const exists = await admin.query("select 1 from pg_database where datname = $1", [name]);
-      if (exists.rows.length === 0) await admin.query(`create database "${name}"`);
-      const url = new URL(DATABASE_URL);
-      url.pathname = `/${name}`;
-      env[variable] = url.toString();
-      await resetDatabase(env[variable]);
-    }
-  } finally {
-    await admin.end();
+  for (const [, name, variable] of rows) {
+    const url = new URL(DATABASE_URL);
+    url.pathname += `_${name}`;
+    await ensureDatabase(url.pathname.slice(1));
+    env[variable] = url.toString();
+    await resetDatabase(env[variable]);
   }
   return env;
 }
@@ -320,27 +334,40 @@ export async function run() {
 `;
 }
 
-/** Dependency set → the `node_modules` installed for it. */
-const installed = new Map();
-const INSTALLS = mkdtempSync(join(tmpdir(), "loom-bhmk-deps-"));
-process.on("exit", () => rmSync(INSTALLS, { recursive: true, force: true }));
+/** Where the dependency sets are installed, one directory per set.  The process that starts
+ *  the lanes makes it and removes it; the lanes share it. */
+const INSTALLS = process.env.LOOM_BH_MIKRO_INSTALLS;
 
 /** The project's dependencies, installed once per distinct set: most cases
  *  generate the same one, and an install takes longer than the case. */
-function installDeps(deplDir) {
+async function installDeps(deplDir) {
   const { dependencies, devDependencies, optionalDependencies, overrides } = JSON.parse(
     readFileSync(join(deplDir, "package.json"), "utf8"),
   );
   const set = JSON.stringify([dependencies, devDependencies, optionalDependencies, overrides]);
-  if (!installed.has(set)) {
-    // Of its own: an install that failed leaves its directory behind, and the next set
-    // must not meet it.
-    const dir = mkdtempSync(join(INSTALLS, "set-"));
-    copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
-    execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
-    installed.set(set, join(dir, "node_modules"));
+  const dir = join(INSTALLS, createHash("sha256").update(set).digest("hex"));
+  const deadline = Date.now() + 300_000;
+  while (!existsSync(join(dir, "installed"))) {
+    try {
+      // The lane that makes the directory installs the set; the others wait for it.
+      mkdirSync(dir);
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+      if (Date.now() > deadline) throw new Error(`another lane never finished installing ${set}`);
+      await new Promise((r) => setTimeout(r, 200));
+      continue;
+    }
+    try {
+      copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
+      execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
+      writeFileSync(join(dir, "installed"), "");
+    } catch (err) {
+      // Out of the way, so the next case with this set tries again.
+      renameSync(dir, `${dir}-failed-${process.pid}-${Date.now()}`);
+      throw err;
+    }
   }
-  symlinkSync(installed.get(set), join(deplDir, "node_modules"), "dir");
+  symlinkSync(join(dir, "node_modules"), join(deplDir, "node_modules"), "dir");
 }
 
 async function runCase(c) {
@@ -391,7 +418,7 @@ async function runCase(c) {
 
     if (!EXTERNAL_BASE) {
       // Install the generated project's deps (incl. @mikro-orm/*) then boot it.
-      installDeps(deplDir);
+      await installDeps(deplDir);
       if (POOL > 0) limitMikroPool(deplDir, POOL);
 
       // Clean DB per case (mikroorm schema.update is additive, so a stale table
@@ -479,6 +506,193 @@ async function outboxIndexProbe(deplDir) {
   }
 }
 
+/** A check that prints its own heading and answers how many of its parts failed. */
+const counted = (report) => async () => (await report(DATABASE_URL)) === 0;
+/** One heading and its checks; true when every one passed. */
+const reported = async (heading, run) => {
+  process.stdout.write(`\n▶ ${heading}\n`);
+  return reportChecks(await run());
+};
+/** `check` on each adapter under a heading of its own; true when all passed. */
+const onEach = async (name, adapters, run) => {
+  let ok = true;
+  for (const adapter of adapters) ok = (await reported(`${name}  [${adapter}]`, () => run(adapter))) && ok;
+  return ok;
+};
+const at = { databaseUrl: DATABASE_URL, port: PORT };
+
+/** The run-level checks: what a `test e2e` block cannot show, each in its own module.  Each
+ *  runs as a process of its own (`--check=<name>`), since a check may hold up its
+ *  process while a program runs, and answers whether all of it passed. */
+const CHECKS = {
+  // Who is answered an uploaded file, which a `test e2e` block cannot upload.
+  "file-access": () => reported("file-access  [mikroorm]", () => runFileAccessChecksOnMikroorm(at)),
+  // The order of a part list: a few hundred requests, and rows moved about between the write
+  // and the read.
+  "part-order": () => reported("part-order  [mikroorm]", () => runPartOrderChecksOnMikroorm(at)),
+  // Reading, retrying and discarding a dead letter: a row parks only after five failed
+  // attempts, which outlasts a `test e2e` block.
+  "dead-letters": () =>
+    onEach("dead-letters", ["mikroorm", "drizzle"], (adapter) => runMikroDeadLetterChecks(DATABASE_URL, PORT, adapter)),
+  // What a letter and the log say when hand-written code fails.
+  "letter-texts": () =>
+    onEach("letter-texts", ["mikroorm", "drizzle"], (adapter) => runLetterTextChecks(DATABASE_URL, PORT, adapter)),
+  // Rows an event left while it was the only one of its name, which no running app writes.
+  "namesake-rows": () =>
+    onEach("namesake-rows", ["drizzle", "mikroorm"], (adapter) => runNamesakeRowChecks(DATABASE_URL, PORT, adapter)),
+  // The relay's order, unique delivery and rollback, which need the real Postgres this leg has.
+  "delivery-relay": () => reported("delivery-relay  [mikroorm]", () => runDeliveryChecksOnMikroorm({ databaseUrl: DATABASE_URL })),
+  // A listener of another service's event.
+  "foreign-dead-letter": () =>
+    reported("foreign-dead-letter  [mikroorm]", () => runForeignDeadLetterChecksOnMikroorm({ databaseUrl: DATABASE_URL })),
+  // The relay with three replicas and one of them killed.
+  "relay-replicas": () => reported("relay-replicas  [mikroorm and drizzle]", () => runRelayReplicaChecks(DATABASE_URL)),
+  // The relay with a listener that hangs.
+  "relay-lanes": () => reported("relay-lanes  [drizzle and mikroorm]", () => runRelayLaneChecks(DATABASE_URL)),
+  // An app with one pooled connection starts, and `npm run db:seed` seeds as the migrator.
+  "one-connection": () => reported("one-connection  [drizzle and mikroorm]", () => runOneConnectionChecks(DATABASE_URL)),
+  // With `rowSecurity: on` each statement runs as its caller, and nothing of it stays on a
+  // pooled connection.
+  "row-seats": () => reported("row-seats  [drizzle and mikroorm]", () => runRowSeatChecks(DATABASE_URL)),
+  // The rows a share opens beyond their tenant.
+  "row-shares": () => reported("row-shares  [drizzle and mikroorm]", () => runRowShareChecks(DATABASE_URL)),
+  // One database through versions that turn it on and off.
+  "row-rollout": () => reported("row-rollout  [drizzle and mikroorm]", () => runRowRolloutChecks(DATABASE_URL)),
+  // A reaction's call on an outside system that never answers is given up.
+  "hanging-calls": () => reported("hanging-calls  [mikroorm]", () => runHangingCallChecksOnMikroorm(at)),
+  // Whose an effect key is: one `Idempotency-Key` from two callers and at two workflows,
+  // which a `test e2e` block cannot send.
+  "effect-key-owners": () =>
+    reported("effect-key-owners  [mikroorm]", () => runEffectKeyOwnerChecksOnMikroorm({ databaseUrl: DATABASE_URL })),
+  // Folds of one row over two connections are each kept: the row lock needs the real Postgres.
+  "fold-concurrency": () =>
+    reported("fold-concurrency  [drizzle and mikroorm]", () => runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL })),
+  // A reaction continues the stored instance, not the copy this process loaded: the case
+  // needs a write beside the server.
+  "instance-freshness": () =>
+    reported("instance-freshness  [mikroorm]", () => runMikroInstanceFreshnessChecks(DATABASE_URL, PORT)),
+  // The workflow instances' and the outbox's stores: the outbox's is a rendered module no
+  // generated app emits.
+  "workflow-stores": () =>
+    reported("workflow-stores  [mikroorm]", () => runWorkflowStoreChecksOnMikroorm({ databaseUrl: DATABASE_URL })),
+  // How a repository works through its `work`: for its caller, whoever the ambient frame
+  // names, and in one transaction.  The reader beside an open transaction needs the real
+  // Postgres.
+  "repository-work": () =>
+    onEach("repository-work", ["drizzle", "mikroorm"], (adapter) => runRepositoryWorkChecks({ databaseUrl: DATABASE_URL, adapter })),
+  // A deleted row stays deleted when a save races the delete.
+  "save-after-delete": () =>
+    reported("save-after-delete  [drizzle and mikroorm]", () => runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL })),
+  // A refused seed row stops the start and is named.
+  "seed-refused": () =>
+    reported("seed-refused  [drizzle and mikroorm]", () => runSeedRefusedChecksOnPostgres({ databaseUrl: DATABASE_URL })),
+  // Two keyed requests at once.
+  "keyed-isolation": counted(reportKeyedIsolation),
+  // A store kept past its request, in a booted server of each adapter.
+  "late-store-calls": counted(reportLateStoreCalls),
+  // Two requests at once that change the same rows.
+  "save-order": counted(reportSaveOrder),
+  // What one transaction per request keeps.
+  "request-transaction": counted(reportRequestTransaction),
+  // The statements a save of many parts sends.
+  "part-batches": counted(reportPartBatches),
+  "kept-rows": counted(reportKeptRows),
+  // The operator jobs: this leg has the Postgres they need, with two roles in it.
+  "ops-jobs": () => reported("ops-jobs", runOpsJobChecks),
+  // The deletion of uploads no row holds: this leg has the Postgres its two databases need.
+  "upload-cleanup": () => reported("upload-cleanup", runUploadCleanupChecks),
+  // `npm run db:migrate` over two databases.
+  "db-migrate": () => reported("db-migrate", runDbMigrateChecks),
+};
+
+/** One check in a process of its own, on a lane: what it printed, and whether it passed. */
+function runCheck(name, { env }) {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), `--check=${name}`], {
+      stdio: ["ignore", "pipe", "pipe"],
+      env,
+    });
+    let out = "";
+    child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { out += d; });
+    child.on("error", fail);
+    child.on("close", (code) => done({ out, ok: code === 0 }));
+  });
+}
+
+const check = process.argv.find((a) => a.startsWith("--check="))?.slice("--check=".length);
+if (check !== undefined) {
+  if (!Object.hasOwn(CHECKS, check)) throw new Error(`no run-level check is named ${check}`);
+  // Several of them have their callers' tokens signed by it.
+  await startMockIssuer();
+  process.exit((await CHECKS[check]()) ? 0 : 1);
+}
+
+/** A lane's process (`--lane`): runs the cases it is sent, one after another, and sends back
+ *  what each gave.  A process, and not a promise of the starting one, because a case starts
+ *  programs and sidecars synchronously: in one process that would stop the requests of every
+ *  other lane for longer than a server keeps an idle connection, and the next of them fail. */
+if (process.argv.includes("--lane")) {
+  oidc = await startMockIssuer();
+  process.on("disconnect", () => process.exit());
+  process.on("message", async (c) => {
+    const answer = await runCase(c).then(
+      (out) => ({ out }),
+      (err) => ({ error: err?.message ?? String(err) }),
+    );
+    process.send(answer);
+  });
+  process.send("ready");
+  // Its work comes from the process that started it.
+  await new Promise(() => {});
+}
+
+/** The lanes: the first has DATABASE_URL and PORT, each other a database beside that one and
+ *  a port far enough away for a check that takes a few. */
+async function prepareLanes() {
+  const installs = mkdtempSync(join(tmpdir(), "loom-bhmk-deps-"));
+  process.on("exit", () => rmSync(installs, { recursive: true, force: true }));
+  const lanes = [];
+  for (let i = 0; i < LANES; i++) {
+    const url = new URL(DATABASE_URL);
+    if (i > 0) {
+      url.pathname += `_lane${i}`;
+      await ensureDatabase(url.pathname.slice(1));
+    }
+    lanes.push({
+      env: { ...process.env, DATABASE_URL: url.toString(), LOOM_BH_MIKRO_PORT: String(PORT + 100 * i), LOOM_BH_MIKRO_INSTALLS: installs },
+      worker: null,
+    });
+  }
+  return lanes;
+}
+
+/** Case `c` on a lane, whose process starts with its first case (and again after it died). */
+async function runOnLane(c, lane) {
+  /** The next message of the lane's process; fails when it ends first. */
+  const next = () =>
+    new Promise((done, fail) => {
+      const { worker } = lane;
+      const ended = (code, signal) => {
+        lane.worker = null;
+        fail(new Error(`the lane's process ended (${signal ?? `code ${code}`})`));
+      };
+      worker.once("exit", ended);
+      worker.once("message", (m) => {
+        worker.off("exit", ended);
+        done(m);
+      });
+    });
+  if (!lane.worker) {
+    lane.worker = fork(fileURLToPath(import.meta.url), ["--lane"], { env: lane.env });
+    await next();
+  }
+  lane.worker.send(c);
+  const { out, error } = await next();
+  if (error !== undefined) throw new Error(error);
+  return out;
+}
+
 const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
 // Manifest-derived corpus features (node) + shared tokenized systems — the SAME
 // corpus the default node tier (run.mjs) boots, just forced onto mikroorm.  Only
@@ -521,255 +735,49 @@ for (const c of skipped) {
   process.stdout.write(`\n▶ ${c.name}  [mikroorm]\n  ⤼ SKIPPED (tracked gap): ${MIKRO_SKIP[c.name]}\n`);
 }
 
-// One issuer for the whole run, the hand-written checks included.
-oidc = await startMockIssuer();
-
 // Cross-backend runtime wire differential (M-T9.11).  The persistence adapter
 // must not change the WIRE: this leg is byte-compared against the SAME
 // canonical golden the default-adapter legs are, so an adapter that serializes
 // a decimal/absence/enum differently fails here, per-PR.
 const wire = makeWireGate(LEG, WORK, { sharded: SHARD.count > 1 || ROW_SECURITY });
 const loop = makeCaseLoop(LEG, wire);
-for (const c of active) {
-  await loop.run(c, runCase, { header: `${PERSISTENCE}${ROW_SECURITY ? ", rowSecurity: on" : ""} → ${BASE}`, compareWire: declaresE2e(c.source) });
-}
+// The run-level checks bring models of their own, most of them on both adapters, so they are
+// no part of a slice, of the other adapter's run or of one with the switch on, unless named.
+const noChecks = EXTERNAL_BASE || (only.length === 0 && (SHARD.count > 1 || PERSISTENCE !== "mikroorm" || ROW_SECURITY));
+const checks = noChecks ? [] : Object.keys(CHECKS).filter((name) => only.length === 0 || only.includes(name));
 
-
-// The checks below bring models of their own, most of them on both adapters, so they are no
-// part of a slice, of the other adapter's run or of one with the switch on.
-if (only.length === 0 && (SHARD.count > 1 || PERSISTENCE !== "mikroorm" || ROW_SECURITY)) process.exit(loop.finish(await wire.finish()) ? 1 : 0);
-
-// The file-access checks (file-access.mjs): who is answered an uploaded file,
-// which a `test e2e` block cannot upload.
-let filesFailed = 0;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("file-access"))) {
-  process.stdout.write("\n▶ file-access  [mikroorm]\n");
-  const checks = await runFileAccessChecksOnMikroorm({ databaseUrl: DATABASE_URL, port: PORT });
-  for (const c of checks) {
-    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
-    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+// A sidecar wipes the one server CI has of its kind, so two cases with one never overlap.
+const jobs = [
+  ...active.map((c) => ({ name: c.name, exclusive: mayNeedSidecars(c.source), run: (lane) => runOnLane(c, lane) })),
+  ...checks.map((name) => ({ name, run: (lane) => runCheck(name, lane) })),
+];
+const seconds = new Map();
+const outcomes = startLanes(jobs, await prepareLanes(), async (job, lane) => {
+  const t0 = Date.now();
+  try {
+    return await job.run(lane);
+  } finally {
+    seconds.set(job.name, Math.round((Date.now() - t0) / 1000));
   }
-  if (checks.length === 0 || checks.some((c) => !c.ok)) filesFailed = 1;
-}
+});
 
-// The order of a part list (part-order.mjs): a few hundred requests, and rows
-// moved about between the write and the read.
-let partOrderBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("part-order"))) {
-  process.stdout.write("\n▶ part-order  [mikroorm]\n");
-  partOrderBad = !reportChecks(
-    await runPartOrderChecksOnMikroorm({ databaseUrl: DATABASE_URL, port: PORT }),
-  );
+// Read and printed in the order of the list, whichever finished first.
+for (const [i, c] of active.entries()) {
+  await loop.run(c, () => outcomes[i], {
+    header: `${PERSISTENCE}${ROW_SECURITY ? ", rowSecurity: on" : ""}${EXTERNAL_BASE ? ` → ${EXTERNAL_BASE}` : ""}`,
+    compareWire: declaresE2e(c.source),
+  });
 }
-
-// Reading, retrying and discarding a dead letter (dead-letters-mikroorm.mjs):
-// a row parks only after five failed attempts, which outlasts a `test e2e`
-// block.
-let deadLettersBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
-  process.stdout.write("\n▶ dead-letters  [mikroorm]\n");
-  deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
-  process.stdout.write("\n▶ dead-letters  [drizzle]\n");
-  deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT, "drizzle")) || deadLettersBad;
-}
-
-// What a letter and the log say when hand-written code fails (letter-texts.mjs), on both
-// adapters.
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("letter-texts"))) {
-  for (const persistence of ["mikroorm", "drizzle"]) {
-    process.stdout.write(`\n▶ letter-texts  [${persistence}]\n`);
-    deadLettersBad = !reportChecks(await runLetterTextChecks(DATABASE_URL, PORT, persistence)) || deadLettersBad;
-  }
-}
-
-// Rows an event left while it was the only one of its name (namesake-rows.mjs),
-// which no running app writes: on both adapters, for the real Postgres.
-let namesakesBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("namesake-rows"))) {
-  for (const persistence of ["drizzle", "mikroorm"]) {
-    process.stdout.write(`\n▶ namesake-rows  [${persistence}]\n`);
-    if (!reportChecks(await runNamesakeRowChecks(DATABASE_URL, PORT, persistence))) namesakesBad = true;
-  }
-}
-
-// The relay's order, unique delivery and rollback (delivery-relay.mjs), then the same with
-// three replicas and one of them killed (relay-replicas.mjs), and with a listener that hangs
-// (relay-lanes.mjs), which need the real Postgres this leg has, on both adapters.
-let relayBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("delivery-relay"))) {
-  process.stdout.write("\n▶ delivery-relay  [mikroorm]\n");
-  relayBad = !reportChecks(await runDeliveryChecksOnMikroorm({ databaseUrl: DATABASE_URL }));
-}
-// A listener of another service's event (foreign-dead-letter.mjs).
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("foreign-dead-letter"))) {
-  process.stdout.write("\n▶ foreign-dead-letter  [mikroorm]\n");
-  relayBad = !reportChecks(await runForeignDeadLetterChecksOnMikroorm({ databaseUrl: DATABASE_URL })) || relayBad;
-}
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("relay-replicas"))) {
-  process.stdout.write("\n▶ relay-replicas  [mikroorm and drizzle]\n");
-  relayBad = !reportChecks(await runRelayReplicaChecks(DATABASE_URL)) || relayBad;
-}
-
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("relay-lanes"))) {
-  process.stdout.write("\n▶ relay-lanes  [drizzle and mikroorm]\n");
-  relayBad = !reportChecks(await runRelayLaneChecks(DATABASE_URL)) || relayBad;
-}
-
-// A reaction's call on an outside system that never answers is given up
-// (hanging-calls.mjs).
-// An app with one pooled connection starts, and `npm run db:seed` seeds as the migrator
-// (one-connection.mjs), on both adapters.
-let oneConnectionBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("one-connection"))) {
-  process.stdout.write("\n▶ one-connection  [drizzle and mikroorm]\n");
-  oneConnectionBad = !reportChecks(await runOneConnectionChecks(DATABASE_URL));
-}
-
-// With `rowSecurity: on` each statement runs as its caller, and nothing of it stays on a
-// pooled connection (row-seats.mjs), on both adapters.
-let rowSeatsBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("row-seats"))) {
-  process.stdout.write("\n▶ row-seats  [drizzle and mikroorm]\n");
-  rowSeatsBad = !reportChecks(await runRowSeatChecks(DATABASE_URL));
-}
-// The rows a share opens beyond their tenant (row-shares.mjs), on both adapters.
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("row-shares"))) {
-  process.stdout.write("\n▶ row-shares  [drizzle and mikroorm]\n");
-  rowSeatsBad = !reportChecks(await runRowShareChecks(DATABASE_URL)) || rowSeatsBad;
-}
-// One database through versions that turn it on and off (row-rollout.mjs), on both adapters.
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("row-rollout"))) {
-  process.stdout.write("\n▶ row-rollout  [drizzle and mikroorm]\n");
-  rowSeatsBad = !reportChecks(await runRowRolloutChecks(DATABASE_URL)) || rowSeatsBad;
-}
-
-let hangingBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("hanging-calls"))) {
-  process.stdout.write("\n▶ hanging-calls  [mikroorm]\n");
-  hangingBad = !reportChecks(await runHangingCallChecksOnMikroorm({ databaseUrl: DATABASE_URL, port: PORT }));
-}
-
-// Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
-// callers and at two workflows, which a `test e2e` block cannot send.
-let effectKeysBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("effect-key-owners"))) {
-  process.stdout.write("\n▶ effect-key-owners  [mikroorm]\n");
-  effectKeysBad = !reportChecks(await runEffectKeyOwnerChecksOnMikroorm({ databaseUrl: DATABASE_URL }));
-}
-
-// Folds of one row over two connections are each kept (fold-concurrency.mjs), on
-// both adapters: the row lock needs the real Postgres this leg has.
-let foldsBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) {
-  process.stdout.write("\n▶ fold-concurrency  [drizzle and mikroorm]\n");
-  foldsBad = !reportChecks(await runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL }));
-}
-
-// A reaction continues the stored instance, not the copy this process loaded
-// (instance-freshness-mikroorm.mjs): the case needs a write beside the server.
-let freshnessBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("instance-freshness"))) {
-  process.stdout.write("\n▶ instance-freshness  [mikroorm]\n");
-  freshnessBad = !reportChecks(await runMikroInstanceFreshnessChecks(DATABASE_URL, PORT));
-}
-
-// The checks of the workflow instances' and the outbox's stores
-// (workflow-stores.mjs): the outbox's is a rendered module no generated app emits.
-let storesFailed = 0;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
-  process.stdout.write("\n▶ workflow-stores  [mikroorm]\n");
-  const checks = await runWorkflowStoreChecksOnMikroorm({ databaseUrl: DATABASE_URL });
-  for (const c of checks) {
-    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
-    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
-  }
-  if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
-}
-
-// How a repository works through its `work` (repository-work.mjs): for its caller,
-// whoever the ambient frame names, and in one transaction.  Both adapters: the reader
-// beside an open transaction needs the real Postgres this leg has.
-let worksBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("repository-work"))) {
-  for (const adapter of ["drizzle", "mikroorm"]) {
-    process.stdout.write(`\n▶ repository-work  [${adapter}]\n`);
-    const ok = reportChecks(await runRepositoryWorkChecks({ databaseUrl: DATABASE_URL, adapter }));
-    worksBad ||= !ok;
-  }
-}
-
-// A deleted row stays deleted when a save races the delete (save-after-delete.mjs),
-// on both adapters: the race needs the real Postgres this leg has.
-let deletesBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("save-after-delete"))) {
-  process.stdout.write("\n▶ save-after-delete  [drizzle and mikroorm]\n");
-  deletesBad = !reportChecks(await runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL }));
-}
-
-// A refused seed row stops the start and is named (seed-refused.mjs), on both adapters.
-let seedsBad = false;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("seed-refused"))) {
-  process.stdout.write("\n▶ seed-refused  [drizzle and mikroorm]\n");
-  seedsBad = !reportChecks(await runSeedRefusedChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+const failedChecks = [];
+for (const [i, name] of checks.entries()) {
+  const { out, ok } = await outcomes[active.length + i];
+  process.stdout.write(out);
+  if (!ok) failedChecks.push(name);
 }
 
 const wireBad = await wire.finish();
-
-// Two keyed requests at once, on both adapters, against this leg's Postgres.
-const keyedBad = only.length === 0 ? await reportKeyedIsolation(DATABASE_URL) : 0;
-// A store kept past its request, in a booted server of each adapter.
-const lateBad = only.length === 0 ? await reportLateStoreCalls(DATABASE_URL) : 0;
-// Two requests at once that change the same rows, on both adapters.
-const saveOrderBad =
-  !EXTERNAL_BASE && (only.length === 0 || only.includes("save-order")) ? await reportSaveOrder(DATABASE_URL) : 0;
-// What one transaction per request keeps, on both adapters.
-const requestsBad =
-  !EXTERNAL_BASE && (only.length === 0 || only.includes("request-transaction")) ? await reportRequestTransaction(DATABASE_URL) : 0;
-// The statements a save of many parts sends, on both adapters.
-const partsBad = !EXTERNAL_BASE && (only.length === 0 || only.includes("part-batches")) ? await reportPartBatches(DATABASE_URL) : 0;
-const keptBad = !EXTERNAL_BASE && (only.length === 0 || only.includes("kept-rows")) ? await reportKeptRows(DATABASE_URL) : 0;
-// The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
-// they need, with two roles in it.
-let jobsFailed = 0;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("ops-jobs"))) {
-  process.stdout.write("\n▶ ops-jobs\n");
-  const checks = await runOpsJobChecks();
-  for (const c of checks) {
-    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
-    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
-  }
-  if (checks.length === 0 || checks.some((c) => !c.ok)) jobsFailed = 1;
-}
-
-// The deletion of uploads no row holds (upload-cleanup.mjs), on both adapters:
-// this leg has the Postgres its two databases need.
-let uploadsFailed = 0;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("upload-cleanup"))) {
-  process.stdout.write("\n▶ upload-cleanup\n");
-  const checks = await runUploadCleanupChecks();
-  for (const c of checks) {
-    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
-    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
-  }
-  if (checks.length === 0 || checks.some((c) => !c.ok)) uploadsFailed = 1;
-}
-
-// `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
-// this leg has the Postgres it needs.
-let migrateFailed = 0;
-if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
-  process.stdout.write("\n▶ db-migrate\n");
-  const checks = await runDbMigrateChecks();
-  for (const c of checks) {
-    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
-    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
-  }
-  if (checks.length === 0 || checks.some((c) => !c.ok)) migrateFailed = 1;
-}
-
+if (failedChecks.length > 0) process.stdout.write(`\n✗ run-level check(s) failed: ${failedChecks.join(", ")}\n`);
+const slowest = [...seconds].sort((a, b) => b[1] - a[1]).slice(0, 10);
+process.stdout.write(`\n${LANES} lane(s); the slowest: ${slowest.map(([name, s]) => `${name} ${s} s`).join(", ")}\n`);
 const failed = loop.finish(wireBad);
-process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || oneConnectionBad || rowSeatsBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0 || keptBad > 0
-    ? 1
-    : 0,
-);
+process.exit(failed || failedChecks.length > 0 ? 1 : 0);

@@ -46,6 +46,7 @@ import { corpusFeature } from "../fixtures/corpus/manifest.js";
 /** The corpus fixtures whose model persists a reference to a tenantOwned
  *  target.  A fixture that gains one is caught by the completeness case. */
 const FIXTURES = [
+  "row-security",
   "base-reference",
   "hand-written-tenant",
   "tenant-child-rows",
@@ -171,6 +172,7 @@ describe("reference admission census — every admitting save probes", () => {
 
 /** The corpus fixtures whose node deployable checks a foreign reference. */
 const FOREIGN_FIXTURES = [
+  "row-security",
   "anonymous-reference",
   "base-reference",
   "hand-written-tenant",
@@ -245,6 +247,7 @@ async function foreignCheckingAggregates(
 /** The corpus fixtures whose node deployable checks a reference of a workflow's
  *  state, of an aggregate's stored event or of a folded row, and the files that do. */
 const STATE_FIXTURES = [
+  "row-security",
   "base-reference",
   "es-tenant-mixed-log",
   "listener-cause",
