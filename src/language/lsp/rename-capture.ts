@@ -6,15 +6,23 @@
 // ---------------------------------------------------------------------------
 
 import { type AstNode, AstUtils } from "langium";
+import { projectSystemMembers } from "../composed-roots.js";
 import {
   isArea,
+  isBoundedContext,
+  isCallSuffix,
+  isCriterion,
+  isEnumValue,
+  isFunctionDecl,
   isLValue,
   isNameRef,
   isPage,
+  isPolicyDecl,
   isPostfixChain,
   isStore,
   isUi,
   isUiFunction,
+  isValueObject,
   type LValue,
   type NameRef,
 } from "../generated/ast.js";
@@ -120,12 +128,33 @@ const bareNames = (root: AstNode): BareName[] =>
 const written = (use: BareName): string =>
   (use as { $sourceName?: string }).$sourceName ?? (isNameRef(use) ? use.name : use.head);
 
-/** The declaration a bare name reads, as the type system and the lowering find it. */
+/** The declaration a bare name reads, in the order the lowering looks
+ *  (`lowerPostfixChain`, `resolveCallKind` and `resolveNameRef` in
+ *  `src/ir/lower/lower-expr.ts`): a call takes a policy or a criterion of the context
+ *  ahead of a local or a member of that name, and a plain name takes them after. */
 function named(use: BareName): AstNode | undefined {
+  const name = written(use);
+  const own =
+    envForNode(use).resolve(name)?.origin ?? (isNameRef(use) ? nameRefDecl(use) : undefined);
+  if (!isNameRef(use)) return own;
+  const members = AstUtils.getContainerOfType(use, isBoundedContext)?.members ?? [];
+  const predicate =
+    members.find((m) => isPolicyDecl(m) && m.returnType !== undefined && m.name === name) ??
+    members.find((m) => isCriterion(m) && m.name === name);
+  if (predicate && isCalled(use)) return predicate;
+  if (own && !isEnumValue(own)) return own;
   return (
-    envForNode(use).resolve(written(use))?.origin ?? (isNameRef(use) ? nameRefDecl(use) : undefined)
+    predicate ??
+    own ??
+    members.find((m) => isValueObject(m) && m.name === name) ??
+    projectSystemMembers(use).find((m) => isFunctionDecl(m) && m.name === name)
   );
 }
+
+const isCalled = (use: NameRef): boolean =>
+  isPostfixChain(use.$container) &&
+  use.$container.head === use &&
+  isCallSuffix(use.$container.suffixes[0]);
 
 /** Where a declaration stands, in words that hold on both sides of a rename. */
 class Places {

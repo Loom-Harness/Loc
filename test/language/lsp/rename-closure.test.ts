@@ -304,6 +304,24 @@ describe("rename — a name that is read where another declaration has it", () =
       "O.Task.title",
       "calm",
     ],
+    [
+      "a function to a criterion its gate would then read",
+      model(
+        "function f(): bool = count > 1  operation open() when f() { title := title }",
+        "criterion G of Task = count > 2",
+      ),
+      "O.Task.f",
+      "G",
+    ],
+    [
+      "a function to a policy a derived field would then read",
+      model(
+        "function f(n: int): bool = count > n  derived big: bool = f(3)",
+        "policy P(n: int): bool = n > 2",
+      ),
+      "O.Task.f",
+      "P",
+    ],
   ])("refuses %s", async (_, source, symbol, newName) => {
     expect((await validate(source)).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     const out = await rename(asRoot(source), symbol, newName);
