@@ -12,11 +12,15 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const SOURCE = (platform: string) =>
-  readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8").replace(
+/** The corpus model on `platform`.  Only node renders the `settle` of its tests, and the
+ *  routes read here are the same without it. */
+const SOURCE = (platform: string) => {
+  const model = readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8");
+  return (platform === "node" ? model : model.replace(/^ *settle\n/gm, "")).replace(
     "__PLATFORM__",
     platformSource(platform),
   );
+};
 
 const all = async (platform: string): Promise<string> =>
   [...(await generateSystemFiles(SOURCE(platform))).values()].join("\n");
