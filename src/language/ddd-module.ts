@@ -17,6 +17,8 @@ import {
   type PartialLangiumSharedServices,
 } from "langium/lsp";
 import { bootMacros, getMacroRefDeps } from "../macros/index.js";
+import { lastGoodRoot } from "./composed-roots.js";
+import { DddDocumentBuilder } from "./ddd-document-builder.js";
 import { DddDocumentValidator } from "./ddd-document-validator.js";
 import { DddLinker } from "./ddd-linker.js";
 import { DddScopeComputation, DddScopeProvider, type VersionedIndex } from "./ddd-scope.js";
@@ -153,12 +155,14 @@ class DddIndexManager extends DefaultIndexManager implements VersionedIndex {
 // icons on workspace-symbol search results and completion items —
 // without overriding it, every Loom symbol gets `SymbolKind.Field`.
 // IndexManager widens affected-doc detection for macro hosts (see above).
+// DocumentBuilder expands the macros of a file again when a file they read changed.
 export const DddSharedModule: Module<LangiumSharedServices, PartialLangiumSharedServices> = {
   lsp: {
     NodeKindProvider: () => new DddNodeKindProvider(),
   },
   workspace: {
     IndexManager: (services: LangiumSharedServices) => new DddIndexManager(services),
+    DocumentBuilder: (services: LangiumSharedServices) => new DddDocumentBuilder(services),
   },
 };
 
@@ -194,9 +198,8 @@ export function createDddServices(
   // A session reads the project's `user { }` block across the import closure.
   const composed = (root: Model): Model[] | undefined => {
     const uri = root.$document?.uri;
-    if (!uri || shared.workspace.LangiumDocuments.getDocument(uri)?.parseResult.value !== root) {
-      return undefined;
-    }
+    const doc = uri && shared.workspace.LangiumDocuments.getDocument(uri);
+    if (!doc || (doc.parseResult.value !== root && lastGoodRoot(doc) !== root)) return undefined;
     return composedRoots(root, Ddd);
   };
   // Parsed is the first phase of every build, so a root is bound before any

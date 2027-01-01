@@ -7,15 +7,14 @@
 // test that calls them:
 //
 //   resolveMacroArgs           ← src/language/lsp/unfold-macro.ts (coalesced `?? {}`)
-//   drainMacroDiagnostics      ← src/language/validators/macros.ts
+//   macroDiagnostics           ← src/language/validators/macros.ts
 //   collectUnresolvedMacroRefs ← src/language/validators/macros.ts
 //   getMacroRefDeps            ← src/language/ddd-module.ts (`isAffected`)
 //
 // Each has a contract its caller depends on that an end-to-end assertion
 // cannot see: `resolveMacroArgs` must RETURN UNDEFINED rather than throw (the
 // unfold code action coalesces it to `{}` and expands with defaults);
-// `drainMacroDiagnostics` must DRAIN (a second validation pass must not
-// re-report the same expansion errors); `collectUnresolvedMacroRefs` must
+// `macroDiagnostics` must answer every validation pass of one AST the same; `collectUnresolvedMacroRefs` must
 // report once per call site and record the provider documents `isAffected`
 // re-validates on.  And the macro-origin STAMP — the `$origin` token every
 // factory-built node carries — is what makes a diagnostic (and, at lowering,
@@ -35,8 +34,8 @@ import type { MacroDefinition } from "../../src/macros/api/define.js";
 import { field, primType } from "../../src/macros/api/index.js";
 import {
   collectUnresolvedMacroRefs,
-  drainMacroDiagnostics,
   getMacroRefDeps,
+  macroDiagnostics,
   resolveMacroArgs,
 } from "../../src/macros/expander.js";
 import { _unregisterMacroForTests, registerMacro } from "../../src/macros/registry.js";
@@ -190,35 +189,29 @@ describe("resolveMacroArgs", () => {
     const { model, doc } = await parseString(src(`__unitTest_argsMacro(label: "x", only: Ghost)`), {
       validate: false,
     });
-    drainMacroDiagnostics(doc as LangiumDocument); // clear whatever expansion left
+    const before = [...macroDiagnostics(doc.parseResult.value)];
     resolveMacroArgs(ARGS, callOn(model), model);
-    expect(drainMacroDiagnostics(doc as LangiumDocument)).toEqual([]);
+    expect(macroDiagnostics(doc.parseResult.value)).toEqual(before);
   });
 });
 
 // ---------------------------------------------------------------------------
-// drainMacroDiagnostics — must DRAIN
+// macroDiagnostics — kept with the AST they are about
 // ---------------------------------------------------------------------------
 
-describe("drainMacroDiagnostics", () => {
-  it("returns the expansion diagnostics once, then empties the side table", async () => {
-    // Parsed WITHOUT validation, so `checkMacroExpansion` has not already
-    // drained the document — the expander's IndexedContent pass still ran.
+describe("macroDiagnostics", () => {
+  it("answers the same on every read", async () => {
     const { doc } = await parseString(src(`__unitTest_thereIsNoSuchMacro`), { validate: false });
-    const first = drainMacroDiagnostics(doc as LangiumDocument);
-    expect(first.map((d) => d.code)).toContain("loom.unknown-macro");
+    const first = macroDiagnostics(doc.parseResult.value);
+    expect(first.map((d) => d.code)).toEqual(["loom.unknown-macro"]);
     expect(first[0]?.severity).toBe("error");
-
-    // THE PIN: a second drain is empty.  The validator runs per (re)validation;
-    // if the side table were merely read, every re-validation would re-report
-    // the same expansion error and they would accumulate in the editor.
-    expect(drainMacroDiagnostics(doc as LangiumDocument)).toEqual([]);
-    expect(drainMacroDiagnostics(doc as LangiumDocument)).toEqual([]);
+    // A document that is only linked again validates again without expanding again.
+    expect(macroDiagnostics(doc.parseResult.value)).toEqual(first);
   });
 
   it("returns [] for a document that never recorded anything", async () => {
     const { doc } = await parseString(src(`__unitTest_originMacro`), { validate: false });
-    expect(drainMacroDiagnostics(doc as LangiumDocument)).toEqual([]);
+    expect(macroDiagnostics(doc.parseResult.value)).toEqual([]);
   });
 });
 
@@ -240,7 +233,7 @@ describe("collectUnresolvedMacroRefs", () => {
     expect(first).toHaveLength(1);
     expect(first[0]?.code).toBe("loom.macro-arg-unresolved-ref");
     expect(first[0]?.message).toContain("Ghost");
-    // Unlike `drainMacroDiagnostics` this one is a RE-CHECK, not a drain: it
+    // Unlike `macroDiagnostics` this one is a RE-CHECK: it
     // runs on every (re)validation and must report the same thing every time.
     expect(run()).toEqual(first);
   });
