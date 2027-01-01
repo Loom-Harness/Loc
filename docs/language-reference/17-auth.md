@@ -559,11 +559,12 @@ if (!(currentUser.role === "agent" || (currentUser.permissions).includes("suppor
 An access rule is written as a policy, not as an operation. A `precondition` or a `requires` that uses the answer of an operation which reads `currentUser` for that answer, directly or through a local, is `loom.precondition-caller-answer`; what the operation only writes or emits does not count. So is one that uses the answer of a sent query or command whose handler reads `currentUser` in what it returns; what its rows are filtered by and its own gates do not count. A gate reads a missing claim as unknown, and a body means what it says.
 
 ```ddd
-private operation isMine(r: string): bool { return currentUser.role == r }
-operation close(r: string) { precondition isMine(r)  … }     // loom.precondition-caller-answer
-
 policy IsMine(r: string): bool = currentUser.role == r
-operation close(r: string) { precondition IsMine(r)  … }     // accepted
+aggregate Ticket {
+  private operation isMine(r: string): bool { return currentUser.role == r }
+  operation close(r: string) { precondition isMine(r)  … }     // loom.precondition-caller-answer
+  operation settle(r: string) { precondition IsMine(r)  … }    // accepted
+}
 ```
 
 ## `policy { … }` — the `local` floor and `deny`
