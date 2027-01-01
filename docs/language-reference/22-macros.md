@@ -734,7 +734,7 @@ aggregate Product is optimisticallyConcurrent {
 
 > **It changes no meaning.** The unfolded source parses, validates and generates the same tree; only the order inside a file can differ, because unfold writes at the end of the body. `routes(of: …)` and the scaffolded pages reach a handler by its name, whoever wrote it. Unfold runs the macro on the project as it was when the macro first ran, so nothing written later changes the result. `attributed` writes the `user { id }` type for `createdBy`. `test/macro/unfold-same-meaning-*.test.ts` holds this for every macro.
 >
-> **Limits.** The `api` macros (`routes`, `pagedRoute`, `getRoute`, `disclosuresRoute`) offer no unfold, and neither does `multitenancy(<Registry>)`, whose registry `is tenantOwned` cannot name. A capability Loom knows by name does not unfold either ([Capabilities](../capabilities.md#relationship-to-macros)). Under `enforcement: denyByDefault` a handler in the source states its own `requires`, so an unfolded `handlers` asks for one on each (`loom.default-deny-ungated`).
+> **Limits.** `routes(of: S)` offers no unfold: it also says that the api covers the subdomain `S`, and no list of routes says that. The other `api` macros (`getRoute`, `pagedRoute`, `disclosuresRoute`) unfold into their route. `multitenancy(<Registry>)` offers no unfold: its registry is one `is tenantOwned` cannot name. A capability Loom knows by name does not unfold either ([Capabilities](../capabilities.md#relationship-to-macros)). Under `enforcement: denyByDefault` a handler in the source states its own `requires`, so an unfolded `handlers` asks for one on each (`loom.default-deny-ungated`).
 
 ## Cross-references
 
