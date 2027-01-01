@@ -340,6 +340,8 @@ const TS_SYM = {
   storedTenant: tsNamed(NODE_MODULES.gate, "storedTenant"),
   LostRow: tsNamed(NODE_MODULES.gate, "LostRow"),
   pass: tsNamed(NODE_MODULES.gate, "pass"),
+  instanceOf: tsNamed(NODE_MODULES.gate, "instanceOf"),
+  acted: tsNamed(NODE_MODULES.gate, "acted"),
   change: tsNamed(NODE_MODULES.gate, "change"),
 } as const;
 

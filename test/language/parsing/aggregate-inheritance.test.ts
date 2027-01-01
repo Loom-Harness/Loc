@@ -883,7 +883,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     );
     expect(reader).toMatch(/switch \(root\.kind\)/);
     expect(reader).toMatch(
-      /case "Customer": return \[asLoaded\(this\.#work, customerFromRow\(root\)\)/,
+      /case "Customer": return \[asLoaded<LoadedCustomer>\(this\.#work, customerFromRow\(root\)\)/,
     );
     expect(reader, "no per-subtype read concatenated").not.toMatch(/this\.customerRepo\.all\(\)/);
   });

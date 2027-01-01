@@ -18,7 +18,6 @@ import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { pulledEvents } from "./raisable.js";
 import { type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
-import { domainClassType } from "./render-module-expr.js";
 import {
   contextFilterPredicate,
   drizzlePartsReadMethod,
@@ -314,7 +313,7 @@ function deleteObserve(
   return {
     before: [
       // The observers run on the class: a store may, on a row nobody else holds.
-      `    const persisted = (await ${storedRowRead(agg, ctx)}(id)) as unknown as ${domainClassType(agg)} | null;`,
+      `    const persisted = ${T.instanceOf}(await ${storedRowRead(agg, ctx)}(id));`,
     ],
     inTx: [
       `      if (persisted !== null) {`,

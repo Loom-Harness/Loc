@@ -60,6 +60,10 @@ describe("the table", () => {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
     },
+    "only a gates module (`*.gates.ts`) and a store module": {
+      line: 'import { instanceOf } from "../platform/gate";',
+      admits: ["sales/order.gates.ts", "sales/order.repository.ts"],
+    },
     "only a store module (`*.store.ts`, `*.repository.ts`) loads": {
       line: 'import { asLoaded } from "../platform/gate";',
       admits: ["sales/order.repository.ts"],
