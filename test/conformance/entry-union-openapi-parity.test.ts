@@ -10,17 +10,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
+import { corpusCopy } from "../fixtures/corpus/backends.js";
 
-/** The corpus model on `platform`.  Only node renders the `settle` of its tests, and the
- *  routes read here are the same without it. */
-const SOURCE = (platform: string) => {
-  const model = readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8");
-  return (platform === "node" ? model : model.replace(/^ *settle\n/gm, "")).replace(
-    "__PLATFORM__",
-    platformSource(platform),
-  );
-};
+const SOURCE = (platform: string) =>
+  corpusCopy(readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8"), platform);
 
 const all = async (platform: string): Promise<string> =>
   [...(await generateSystemFiles(SOURCE(platform))).values()].join("\n");

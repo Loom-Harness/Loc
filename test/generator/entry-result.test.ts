@@ -11,13 +11,10 @@ import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { workflowText } from "../_helpers/node-layout.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
+import { corpusCopy } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) =>
-  readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8").replace(
-    "__PLATFORM__",
-    platformSource(platform),
-  );
+  corpusCopy(readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8"), platform);
 
 const cache = new Map<string, Promise<Map<string, string>>>();
 const files = (platform: string) => {
