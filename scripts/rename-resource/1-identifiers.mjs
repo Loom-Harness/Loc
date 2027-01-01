@@ -16,8 +16,10 @@ const NAMES = new Map(Object.entries({
   setDeployableDataSources: "setDeployableResources", deployableDataSources: "deployableResources",
   PyDataSourceLookup: "PyResourceLookup", DataSourceLookup: "ResourceLookup", dataSource: "resource",
 }));
+// These name the removed spelling on purpose, or a library's type of that name.
+const KEEP = new Set(["test/system/diagnostic-suggestion-parses.test.ts", "test/system/diagnostic-advice.test.ts", "test/system/reserved-type-names.data.ts", "scripts/codemod-resources-clause.mjs", "scripts/codemod-split-tenancy.mjs"]);
 const files = execSync("git ls-files src web/src test scripts kit packages", { cwd: root, encoding: "utf8", maxBuffer: 1e9 }).split("\n")
-  .filter((f) => /\.(ts|tsx|mts|mjs)$/.test(f) && !f.includes("/generated/") && !f.startsWith("test/fixtures/"));
+  .filter((f) => /\.(ts|tsx|mts|mjs)$/.test(f) && !f.includes("/generated/") && !f.startsWith("test/fixtures/") && !KEEP.has(f));
 let changed = 0; const both = [], left = [];
 for (const f of files) {
   const abs = path.join(root, f); const text = fs.readFileSync(abs, "utf8");

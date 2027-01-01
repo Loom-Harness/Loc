@@ -1,6 +1,7 @@
 import { createRequire } from "node:module"; import { execSync } from "node:child_process"; import fs from "node:fs"; import path from "node:path";
 const root = process.cwd(); const ts = createRequire(import.meta.url)("typescript");
 const sh = (c) => execSync(c, { cwd: root, encoding: "utf8", maxBuffer: 1e9 });
+const KEEP = new Set(["test/system/diagnostic-suggestion-parses.test.ts", "test/system/diagnostic-advice.test.ts", "test/system/reserved-type-names.data.ts"]);
 const MOVES = [
   ["src/ir/util/resolve-datasource.ts", "src/ir/util/resolve-resource.ts"],
   ["src/ir/validate/checks/datasource-checks.ts", "src/ir/validate/checks/resource-coverage-checks.ts"],
@@ -23,7 +24,7 @@ const word = (s, f) => {
     gen && !pre && d === "D" && !/^(IR|Kind)/.test(post) ? m : `${pre}${d === "d" ? "r" : "R"}esource${post}`);
 };
 let n = 0; const left = [];
-for (const f of sh("git ls-files src web/src test").split("\n").filter((f) => /\.(ts|tsx|mts|mjs)$/.test(f) && !f.startsWith("test/fixtures/") && !f.includes("/generated/"))) {
+for (const f of sh("git ls-files src web/src test").split("\n").filter((f) => /\.(ts|tsx|mts|mjs)$/.test(f) && !f.startsWith("test/fixtures/") && !KEEP.has(f) && !f.includes("/generated/"))) {
   const p = path.join(root, f); const text = fs.readFileSync(p, "utf8"); if (!/dataSource/i.test(text)) continue;
   const sf = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true); const ranges = new Map();
   const visit = (node) => { for (const c of node.getChildren(sf)) visit(c); if (node.kind <= ts.SyntaxKind.LastToken || node.getChildCount(sf) === 0) { for (const r of [...(ts.getLeadingCommentRanges(text, node.pos) ?? []), ...(ts.getTrailingCommentRanges(text, node.end) ?? [])]) ranges.set(r.pos, r); } };
