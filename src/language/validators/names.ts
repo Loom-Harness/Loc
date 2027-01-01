@@ -140,7 +140,10 @@ const declaredNames = oncePerRun((root: AstNode): ReadonlyMap<string, ReadonlySe
   const out = new Map<string, Set<string>>();
   for (const node of [root, ...modelContents(root)]) {
     let names = out.get(node.$type);
-    if (!names) out.set(node.$type, (names = new Set()));
+    if (!names) {
+      names = new Set();
+      out.set(node.$type, names);
+    }
     collectDeclNames(node, names);
   }
   return out;

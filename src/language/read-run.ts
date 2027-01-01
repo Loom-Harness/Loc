@@ -32,7 +32,10 @@ export function oncePerRun<K extends object, V>(compute: (key: K) => V): (key: K
   return (key) => {
     if (active === undefined) return compute(key);
     let answers = active.get(compute);
-    if (!answers) active.set(compute, (answers = new Map()));
+    if (!answers) {
+      answers = new Map();
+      active.set(compute, answers);
+    }
     if (!answers.has(key)) answers.set(key, compute(key));
     return answers.get(key) as V;
   };
