@@ -1,5 +1,5 @@
 // The model the conformance gate is proved on: the M2 exit fixture
-// `tenancy-gated` as committed, plus four additions the gate needs and the
+// `tenancy-gated` as committed, plus five additions the gate needs and the
 // fixture does not carry.
 //
 //   - `auth { oidc … }`: the harness contract's credentials are a mock OIDC
@@ -14,6 +14,8 @@
 //   - `NotesTitled` and `noteTitle`: a handler that answers masked aggregates
 //     and a workflow that answers one of its fields, the two answers no probe
 //     reads for a masked value and the attack sweep does.
+//   - `Party` with a `Person` everybody reads and a `Firm` under a read gate:
+//     two types in one table, which the attack sweep over HTTP must tell apart.
 //
 // Each addition is appended to the fixture's text, never edited into it, so
 // the committed fixture stays the one the corpus legs run.
@@ -43,8 +45,18 @@ const BILLING_ADDITIONS = `
         destroy requires currentUser.role == agent {
         }
       }
+      abstract aggregate Party { name: string }
+      aggregate Person extends Party is tenantOwned {
+        nick: string
+        create(name: string, nick: string) { name := name  nick := nick }
+      }
+      aggregate Firm extends Party is tenantOwned {
+        vat: string
+        create(name: string, vat: string) { name := name  vat := vat }
+      }
       policy {
         read Ticket requires currentUser.role == clerk
+        read Firm requires currentUser.role == clerk
       }
       criterion NotesByTitle(t: string) of Note = this.title == t
       query NotesTitled { t: string }

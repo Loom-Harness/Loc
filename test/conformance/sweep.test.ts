@@ -887,6 +887,63 @@ describe("the attack sweep", () => {
     expect(asked.length).toBeLessThan(asker.callers.length);
   });
 
+  it("tells the types of one table apart over HTTP, and watches each through its own list", async () => {
+    const f = await facts(
+      MODEL.replace(
+        "aggregate Emp is tenantOwned, optimisticallyConcurrent {",
+        `abstract aggregate Party { name: string }
+      aggregate Person extends Party is tenantOwned { nick: string  create(name: string, nick: string) { } }
+      aggregate Firm extends Party is tenantOwned { vatNo: string  create(name: string, vatNo: string) { } }
+      aggregate Emp is tenantOwned, optimisticallyConcurrent {`,
+      ),
+    );
+    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    const lists: Record<string, object[]> = {
+      "/parties": [
+        { type: "Person", id: id(1), name: "pat", nick: "p" },
+        { type: "Firm", id: id(2), name: "acme", vatNo: "v" },
+      ],
+      "/persons": [{ id: id(1), name: "pat", nick: "p" }],
+      "/firms": [
+        { id: id(2), name: "acme", vatNo: "v" },
+        { id: id(3), name: "initech", vatNo: "w" },
+      ],
+    };
+    const look = async (paths: readonly string[], made?: string) => {
+      const host = httpSweepHost({
+        baseUrl: "http://app.test",
+        openapi: {
+          paths: Object.fromEntries(paths.map((p) => [p, { get: {}, post: {} }])),
+        } as unknown as OpenApiDoc,
+        facts: f,
+        tokens: { mint: async () => "", bad: async () => "" },
+        toClaims: (c) => ({ ...c }),
+        fetch: async () => new Response(JSON.stringify({ id: made }), { status: 201 }),
+      });
+      const caller: SweepCaller = { name: "A", tenant: "A", claims: {} };
+      if (made) await host.send(caller, { method: "POST", path: "/firms", body: { vatNo: "v" } });
+      const seen = await host.snapshot({
+        callers: [caller],
+        ask: async (_, req) => ({
+          status: 200,
+          headers: {},
+          body: JSON.stringify(lists[req.path]),
+        }),
+      });
+      const rows = [...(seen.get("parties") ?? [])].sort(([a], [b]) => (a < b ? -1 : 1));
+      return { kinds: rows.map(([, r]) => r.kind), rows, unwatched: host.unwatched };
+    };
+    const all = await look(["/parties", "/persons", "/firms"]);
+    expect(all.kinds).toEqual(["Person", "Firm", "Firm"]);
+    expect(all.rows[1]![1]).toMatchObject({ name: "acme", vat_no: "v" });
+    expect((await look(["/parties"])).kinds).toEqual(["Person", "Firm"]);
+    expect((await look(["/persons", "/firms"])).kinds).toEqual(["Person", "Firm", "Firm"]);
+    expect((await look(["/emps"])).unwatched).toEqual(expect.arrayContaining(["Person", "Firm"]));
+    // A list that answers a firm among the persons does not make it a person.
+    lists["/persons"]!.push({ id: id(2), name: "acme", nick: null });
+    expect((await look(["/persons", "/firms"], id(2))).kinds).toEqual(["Person", "Firm", "Firm"]);
+  });
+
   it("blames no caller for a row an event writes, over HTTP", async () => {
     const f = await facts();
     const late = f.tables.map((t) => (t.owner === "Emp" ? { ...t, byEvents: true as const } : t));
