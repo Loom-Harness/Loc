@@ -55,7 +55,7 @@ interface FinalTable extends InDatabases<TableShape> {
 }
 
 /** The tables each chain of `histories` leaves, after its last generation. */
-function finalTables(histories: readonly ChainHistory[]): FinalTable[] {
+export function finalTables(histories: readonly ChainHistory[]): FinalTable[] {
   return histories.flatMap((h) =>
     (h.migrations.at(-1)?.next.tables ?? []).map((table) => ({
       table,

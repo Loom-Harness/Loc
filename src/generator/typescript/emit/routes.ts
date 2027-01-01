@@ -54,7 +54,15 @@ import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesMount } from "../base-reader-builder.js";
 import { databaseArmLines } from "../database-arms.js";
 import { indexRowTooLargeArm } from "../index-row-arm.js";
-import { authModule, barrel, NODE_MODULES, obsFile, obsModule, resourceModule } from "../layout.js";
+import {
+  authModule,
+  barrel,
+  NODE_FILES,
+  NODE_MODULES,
+  obsFile,
+  obsModule,
+  resourceModule,
+} from "../layout.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -420,6 +428,8 @@ export function renderHttpIndex(
     /** The boot migrator ships with drizzle: `/ready` also compares the
      *  database's tables and columns with the ones the app was built with. */
     checkSchema?: boolean;
+    /** Some context has `rowSecurity: on`: `/ready` also compares the policies. */
+    rowsSecured?: boolean;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
      *  the aggregate/workflow routers, before `/openapi.json`.  Empty /
      *  absent → byte-identical to the pre-A2 output. */
@@ -936,6 +946,9 @@ export function renderHttpIndex(
             "  let schemaMatches = false;",
           ]
         : []),
+      ...(options.rowsSecured
+        ? ["  // And 503 while a table lacks its row-level security.", "  let rowsSecured = false;"]
+        : []),
       '  app.get("/ready", async (c) => {',
       "    try {",
       usingMikro
@@ -950,6 +963,19 @@ export function renderHttpIndex(
             `          return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: "database does not match the model; see the server log" }, 503);`,
             "        }",
             "        schemaMatches = true;",
+            "      }",
+          ]
+        : []),
+      ...(options.rowsSecured
+        ? [
+            "      if (!rowsSecured) {",
+            `        const { gaps, foreign } = await ${T.rowPolicyGaps}(${options.severalDatabases ? `${T.DATABASES}.map(({ name }) => ${T.rowPolicyQuery}(${T.databaseHandle}(name)))` : `[${T.rowPolicyQuery}(db)]`}, "./${NODE_FILES.migrations}");`,
+            `        if (foreign.length > 0) ${renderHonoLogCall("rowPolicyForeign", "policies: foreign")}`,
+            "        if (gaps.length > 0) {",
+            `          ${renderHonoLogCall("dbError", 'error: `tables without the row-level security of the model: ${gaps.join(", ")}. The migrator sets it at every start, as their owner.`')}`,
+            `          return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: "row-level security does not match the model; see the server log" }, 503);`,
+            "        }",
+            "        rowsSecured = true;",
             "      }",
           ]
         : []),

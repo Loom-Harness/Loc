@@ -271,6 +271,7 @@ import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
 import { reachedWorkflowStarts, sentHandler } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
+import { rowSecurityPlan } from "../../../ir/plan/row-security.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
@@ -1380,6 +1381,15 @@ export function generateTypeScriptForContexts(
   // Where this deployable keeps its system tables — read by every emitter that
   // names one.
   const systemTables = systemTablesOf(system.deployable);
+  const rowSecurity = system.migrations?.length
+    ? rowSecurityPlan(
+        system.sys,
+        contexts,
+        passHistories(chainPasses(system.sys, system.migrations)),
+        systemTables,
+      )
+    : undefined;
+  const rowsSecured = (rowSecurity?.secured.length ?? 0) > 0;
   // Where each piece of code lives: one folder per hosted context, one per
   // served api, beside host/ platform/ kernel/ (generator/typescript/layout.ts).
   const layout = codeLayout({
@@ -2254,6 +2264,7 @@ export function generateTypeScriptForContexts(
       persistence: usingMikro ? "mikroorm" : "drizzle",
       // The condition `emitTypescriptMigrations` runs on, below.
       checkSchema: !!(system?.migrations && system.migrations.length > 0),
+      rowsSecured,
       explicitRouters,
       fileUpload,
       // The outbox tier (channels.md "Event routing"): durable events are
@@ -3077,6 +3088,7 @@ export function generateTypeScriptForContexts(
       usingMikro ? "mikroorm" : "drizzle",
       system.sys,
       databases !== undefined,
+      rowSecurity,
     );
   }
   // The operator jobs: entry points beside the server, over the tables the
@@ -3442,6 +3454,7 @@ export function generateTypeScriptForContexts(
     systemTables,
     usesWork,
     runMigrationsAtBoot: hasMigrations,
+    rowsSecured,
     userShape: authRequired ? system.sys.user : undefined,
     resourceImports,
     runSeedsAtBoot: hasSeeds,
@@ -3957,6 +3970,7 @@ function renderHonoBootMigrate(
   tables: SystemTables,
   usingMikro: boolean,
   databases?: readonly DatabaseBinding[],
+  rowsSecured = false,
 ): string {
   const { maxAttempts, baseDelayMs, maxDelayMs } = BOOT_DB_RETRY;
   const folder = `"./${NODE_FILES.migrations}"`;
@@ -3984,6 +3998,18 @@ function renderHonoBootMigrate(
           return `await ${T.requireRuntimeRole}(${i === 0 ? "db" : `db${i}`}, { migrationsFolder: ${folder}${named} });`;
         }),
       ];
+  if (rowsSecured) {
+    roleChecks.push(
+      "// Row-level security holds only a login that is not exempt from it.",
+      ...(databases ?? [undefined]).map((dbase, i) => {
+        const envs = dbase && i > 0 ? databaseEnvs(dbase) : undefined;
+        const named = envs
+          ? `, { url: ${JSON.stringify(envs.url)}, migratorUrl: ${JSON.stringify(envs.migratorUrl)} }`
+          : "";
+        return `await ${T.requireBoundLogin}(${T.rowPolicyQuery}(${i === 0 ? "db" : `db${i}`}), ${folder}${named});`;
+      }),
+    );
+  }
   return lines(
     "",
     "// Apply pending schema migrations before serving traffic.  The runtime",
@@ -4115,6 +4141,8 @@ function renderBootLock(usingMikro: boolean): string {
 interface ProjectEntryConfig {
   /** Where the deployable keeps its system tables. */
   readonly systemTables: SystemTables;
+  /** Some context has `rowSecurity: on`. */
+  readonly rowsSecured: boolean;
   readonly runMigrationsAtBoot: boolean;
   readonly userShape?: UserIR;
   readonly resourceImports: readonly string[];
@@ -4583,7 +4611,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   // `CREATE INDEX CONCURRENTLY` needs (`emitTypescriptMigrations`).
   const migImport = `${tsImportSlot(NODE_MODULES.migrate)}\n`;
   const migCall = runMigrationsAtBoot
-    ? renderHonoBootMigrate(cfg.systemTables, usingMikro, cfg.databases)
+    ? renderHonoBootMigrate(cfg.systemTables, usingMikro, cfg.databases, cfg.rowsSecured)
     : "";
   const extra = (cfg.databases ?? []).slice(1);
   const extraConnections = extra
