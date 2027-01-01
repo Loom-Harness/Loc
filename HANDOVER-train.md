@@ -2,15 +2,15 @@
 
 For the session that builds train 11. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 31 Dec 23:20Z
+## State, 1 Jan 02:20Z
 
 | Train | State |
 |---|---|
-| 8 (#9319) | on `main` |
-| 9 (#9333) | head `e2f12c0b`, in CI, auto-merge on. Members #9305 #9309 #9320 #9315. First CI run was red in six places, all fixed in that head |
-| 10 | `claude/train-7877-10`, on train 9, no PR yet. Members #9310 (`6359e910`), #9313 (`345d7403`), #9308 (`d7dacbe1`), #9327 (`b90ac5c4`), #9332 (`099460b3`, urgent), #9335 (`f1f2db8b`). Typecheck, lint and 267 light test files pass after three small census fixes; the 15 heavy ones were running. Open its PR once #9333 is on `main` |
+| 9 (#9333) | on `main` (`01ca0467`) |
+| 10 (#9342) | head `fe7e98d3`, in CI, auto-merge is the coordinator's to switch on. Members #9332 #9310 #9313 #9327 #9335 #9308. Not seen locally: `test/conformance/corpus-storage-names.test.ts`, the 14 slowest whole-corpus censuses on the final tree, the full suite |
+| 11 | nothing built |
 
-`Fixes` for train 10: #9284 #9294 #9257 #9283 #9291 #9297 (#9313), #8266 (#9308), #9300 #9301 (#9327), #9244 (#9335). `Part of` #7747 and #7449 (#9310). #9332 names no issue; describe it in neutral words. `src/generator/typescript/ts-syntax.ts` must stay as reviewed (blob `459ab4d3`). #9311 is not ready.
+#9311 is not ready; its open point is in its body. Ask the coordinator for the rest.
 
 The coordinator switches on auto-merge; the owner approved it that way. A conductor session's own attempt was refused, so do not retry it: open the PR, then send the coordinator its number and head.
 
@@ -75,3 +75,7 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - **New `expect(settle)`** in a corpus model needs an `unknown{unresolved-name}` entry of 2 in its sidecar.
 - **Authors go inactive.** `send_message` then fails; a few-line fix is yours, a check that guards a protection goes to the coordinator first.
 - The push hook refuses a push that only merges `main`. Two trains with the same tree need no such merge.
+- **Before the PR, also run every test that reads a changed fixture**: `git diff --name-only origin/main HEAD -- '*.ddd'`, then grep `test/` for the base names. For train 10 that found five breaks no census had.
+- **A `settle` in a corpus model** is refused by the frozen backends. A test that fills in `__PLATFORM__` itself must use `corpusCopy` (`test/fixtures/corpus/backends.ts`).
+- **A new corpus fixture needs a caller for each of its routes** (`test/ir/api-caller-census`). Re-record its golden with `cd test/behavioral && npm ci && LOOM_WIRE_UPDATE=1 node run.mjs <case>`, run it again without the variable, and read the golden's diff.
+- Also run `test/system/diagnostic-message-hygiene` when a member adds a message, and `test/conformance/*` except `corpus-mutation-*`, which times out here under load.
