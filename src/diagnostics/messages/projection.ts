@@ -442,11 +442,11 @@ export const messages = {
   "loom.projection-shared-field#start": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}' field '${p.field}' is filled by shared events, so its default must be a constant: \`now()\` or a caller's claim would answer differently at each read.`,
   "loom.projection-field-no-start": (p: { name: unknown; field: unknown; type: unknown }) =>
-    `projection '${p.name}' field '${p.field}' is required, but a new row has no ` +
-    `value to start it at: '${p.type}' has no zero and the field declares no ` +
-    `default.  A fold creates the row on the first event for a key, before any ` +
-    `statement writes '${p.field}'.  Give it a default ('${p.field}: ${p.type} = …'), ` +
-    `or make it optional ('${p.field}: ${p.type}?') so it starts absent.`,
+    `projection '${p.name}' field '${p.field}' is required, but a new row has no value to start it at: ` +
+    `'${p.type}' has no zero and the field declares no default.  A fold creates the row on the first event for a key, ` +
+    `before any statement writes '${p.field}'.  Give it a default ('${p.field}: ${p.type} = …'), or make it optional ('${p.field}: ${p.type}?') so it starts absent.`,
+  "loom.projection-field-no-start#caller": (p: { name: unknown; field: unknown }) =>
+    `projection '${p.name}' field '${p.field}' has a default that reads the caller, and an event has none. Carry the value on the event and assign it in the 'on(…)'.`,
   "loom.projection-key-assign": (p: {
     name: unknown;
     param: unknown;

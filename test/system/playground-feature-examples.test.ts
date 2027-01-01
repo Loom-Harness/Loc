@@ -50,35 +50,50 @@ async function loadExample(file: string) {
   return { all, loom };
 }
 
-describe("playground feature examples", () => {
-  it.each(featureExamples)("%s parses without errors", async (file) => {
-    const { all } = await loadExample(file);
-    const errors = all.flatMap((doc) =>
-      (doc.diagnostics ?? [])
-        .filter((d) => d.severity === 1)
-        .map((d) => `${doc.uri.fsPath}:${d.range.start.line + 1}: ${d.message}`),
-    );
-    expect(errors).toEqual([]);
-  });
+/** The largest example takes about 25 s on a CI runner, and a third more on a slow one. */
+const TIMEOUT = 90_000;
 
-  it.each(featureExamples)("%s generates a system", async (file) => {
-    const files = await generateSystemFilesFromProject(path.join(repoRoot, file));
-    // Every example declares a `system`, so a docker-compose lands at the
-    // output root regardless of how many deployables it wires.
-    expect(files.has("docker-compose.yml")).toBe(true);
-    expect(files.size).toBeGreaterThan(0);
-  });
+describe("playground feature examples", () => {
+  it.each(featureExamples)(
+    "%s parses without errors",
+    async (file) => {
+      const { all } = await loadExample(file);
+      const errors = all.flatMap((doc) =>
+        (doc.diagnostics ?? [])
+          .filter((d) => d.severity === 1)
+          .map((d) => `${doc.uri.fsPath}:${d.range.start.line + 1}: ${d.message}`),
+      );
+      expect(errors).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it.each(featureExamples)(
+    "%s generates a system",
+    async (file) => {
+      const files = await generateSystemFilesFromProject(path.join(repoRoot, file));
+      // Every example declares a `system`, so a docker-compose lands at the
+      // output root regardless of how many deployables it wires.
+      expect(files.has("docker-compose.yml")).toBe(true);
+      expect(files.size).toBeGreaterThan(0);
+    },
+    TIMEOUT,
+  );
 
   // Phase ⑦ — the cross-aggregate IR checks, which neither assertion above
   // reaches (the first reads Langium AST diagnostics, the second only asserts
   // codegen did not throw).  `acme.ddd` shipped in the picker with four
   // `loom.resource-binding-missing` errors behind exactly that gap; see the
   // longer note in `playground-remaining-examples.test.ts`.
-  it.each(featureExamples)("%s has no IR-level validation errors", async (file) => {
-    const { loom } = await loadExample(file);
-    const errors = validateLoomModel(loom)
-      .filter((d) => d.severity === "error")
-      .map((d) => `${d.code} | ${d.source} | ${d.message}`);
-    expect(errors).toEqual([]);
-  });
+  it.each(featureExamples)(
+    "%s has no IR-level validation errors",
+    async (file) => {
+      const { loom } = await loadExample(file);
+      const errors = validateLoomModel(loom)
+        .filter((d) => d.severity === "error")
+        .map((d) => `${d.code} | ${d.source} | ${d.message}`);
+      expect(errors).toEqual([]);
+    },
+    TIMEOUT,
+  );
 });

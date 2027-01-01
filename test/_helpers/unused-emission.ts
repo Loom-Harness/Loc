@@ -179,6 +179,9 @@ function projectsOf(files: ReadonlyMap<string, string>): Map<string, Map<string,
   return out;
 }
 
+/** Serves each of its metrics by declaring it, whoever counts in it. */
+const METRICS = "platform/obs/metrics.ts";
+
 const YOURS = "This file is yours";
 const holdsHandWritten = (project: ReadonlyMap<string, string>): boolean =>
   [...project.values()].some((text) => text.includes(YOURS));
@@ -191,8 +194,10 @@ export const NODE_KEPT: Readonly<
   "an aggregate the model declares, by its repository": (f) => f.endsWith(".repository.ts"),
   "a value object or domain service the model declares": (f, project) =>
     /\/(?:value-objects|services)\.ts$/.test(f) && /^export (?:class|const)/m.test(project.get(f)!),
+  "the clients of a resource the model declares": (f) => f.startsWith("platform/resources/"),
   "a module the docs offer to a hand-written file (docs/extern.md)": (f, project) =>
-    f === "platform/fetch-outside.ts" && holdsHandWritten(project),
+    /^platform\/(?:work|fetch-outside|auth\/(?:callers|user-types|verifier))\.ts$/.test(f) &&
+    holdsHandWritten(project),
 };
 
 /** The reasons a module of a React project may stay with nothing loading it.  What it
@@ -239,17 +244,16 @@ export function unusedEmission(files: ReadonlyMap<string, string>): UnusedEmissi
       node++;
       const entries = new Set(manifest.match(/[\w./-]+\.ts\b/g));
       const kept = Object.values(NODE_KEPT);
-      const loose = unloadedModules(
-        project,
-        (f) =>
-          entries.has(f) ||
-          kept.some((k) => k(f, project)) ||
-          /\.(?:config|test)\.ts$/.test(f) ||
-          project.get(f)!.includes(YOURS) ||
-          // The tool configs name the schema and the test set-up as text.
-          [...project].some(([p, t]) => p.endsWith(".config.ts") && t.includes(f)),
-      );
-      unused.push(...loose.map((f) => folder + f));
+      const root = (f: string): boolean =>
+        entries.has(f) ||
+        kept.some((k) => k(f, project)) ||
+        /\.(?:config|test)\.ts$/.test(f) ||
+        project.get(f)!.includes(YOURS) ||
+        // The tool configs name the schema and the test set-up as text.
+        [...project].some(([p, t]) => p.endsWith(".config.ts") && t.includes(f));
+      const loose = unloadedModules(project, root);
+      const helpers = unusedIn(project, (f) => !/^platform\//.test(f) || f === METRICS || root(f));
+      unused.push(...[...loose, ...helpers.names].map((n) => folder + n));
     } else if (project.has("src/main.tsx") && manifest.includes('"tw-animate-css"')) {
       react++;
       const sources = new Map([...project].filter(([p]) => /^(?:src|e2e)\//.test(p)));

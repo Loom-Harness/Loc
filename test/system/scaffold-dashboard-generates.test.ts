@@ -64,7 +64,10 @@ describe("dashboard survives the aggregation gate", () => {
 // `mask unless` field: its own output would be refused.
 describe("dashboard over an aggregate with a masked field", () => {
   const masked = (members: string) =>
-    SRC.replace("system Shop {", "system Shop {\n  user { id: string  role: string }")
+    SRC.replace(
+      "system Shop {",
+      "system Shop {\n  roles { manager }\n  user { id: string  role: string }",
+    )
       .replace(
         "aggregate Order is optimisticallyConcurrent { code: string  total: money  lineCount: int }",
         members,

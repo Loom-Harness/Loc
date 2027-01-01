@@ -571,4 +571,7 @@ export const messages = {
     `and no join table is derived for a collection nested inside a value object, so no backend ` +
     `would store it.  Declare the 'X id[]' directly on the aggregate instead of inside ` +
     `'${p.voName}'.`,
+  "loom.precondition-caller-answer": (p: { answer: unknown }) =>
+    `this condition uses what the ${p.answer} answers, and that one reads 'currentUser'. ` +
+    `Write this access rule as a 'policy' ('policy <Name>(…): bool = …') and use that in the condition.`,
 } satisfies Record<string, MessageEntry>;

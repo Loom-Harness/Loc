@@ -3,7 +3,9 @@
 // booted tier observes: an app with a file too many runs the same.
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import {
+  dropUnreached,
   offeredToHandWritten,
   unreachedModules,
 } from "../../../src/generator/typescript/unreached.js";
@@ -99,6 +101,82 @@ describe("the modules nothing reaches", () => {
   });
 });
 
+describe("the helpers of a project", () => {
+  const KIT = `// The kit.
+import { hash, salt } from "./crypto";
+import { text } from "./text";
+
+/** Counts them. */
+const seen = new Map<string, number>();
+
+/** Signs it, not \`check\`. */
+export function sign(value: string): string {
+  return \`${"$"}{hash(value)} check\`;
+}
+
+/** Checks a signature. */
+export function check(value: string): boolean {
+  return seen.has(salt(text(value)));
+}
+`;
+  const project = (more: Record<string, string> = {}) => {
+    const out = new TsOutputMap("test");
+    const files = app({
+      "platform/kit.ts": KIT,
+      "platform/crypto.ts": "export const hash = String;\nexport const salt = String;\n",
+      "platform/text.ts": "export const text = String;\n",
+      "platform/obs/metrics.ts": "export const spareTotal = new Counter();\n",
+      "platform/setup.ts": 'import "./obs/metrics";\nsetUp();\n',
+      "sales/order.ts":
+        'import { sign } from "../platform/kit";\n\nexport const order = sign("check");\n',
+      ...more,
+    });
+    for (const [path, text] of files) out.set(path, text);
+    return out;
+  };
+
+  it("are the ones something reads, with the imports they need", () => {
+    const out = project();
+    expect(dropUnreached(out)).toEqual(["platform/text.ts"]);
+    expect(out.get("platform/kit.ts")).toBe(`// The kit.
+import { hash } from "./crypto";
+
+/** Signs it, not \`check\`. */
+export function sign(value: string): string {
+  return \`${"$"}{hash(value)} check\`;
+}
+`);
+    expect(out.get("platform/crypto.ts")).toBe("export const hash = String;\n");
+  });
+
+  it("keep a metric nobody counts in, which is served all the same", () => {
+    const out = project();
+    dropUnreached(out);
+    expect(out.get("platform/obs/metrics.ts")).toContain("spareTotal");
+  });
+
+  it("stay whole in a module the docs offer to a hand-written file", () => {
+    const work = "export const mine = 1;\n\nexport const yours = 2;\n";
+    const more = {
+      "platform/work.ts": work,
+      "sales/schema.ts": 'import { mine } from "../platform/work";\nmine;\n',
+    };
+    const hand = { "sales/ship.impl.ts": hatchStub("export {};", "Sales.Ship") };
+    const [without, withHand] = [project(more), project({ ...more, ...hand })];
+    dropUnreached(without);
+    dropUnreached(withHand);
+    expect(without.get("platform/work.ts")).toBe("export const mine = 1;\n");
+    expect(withHand.get("platform/work.ts")).toBe(work);
+  });
+
+  it("all stay for a test that calls them, in the modules something reaches", () => {
+    const out = project();
+    expect(dropUnreached(out, true)).toEqual([]);
+    expect(out.get("platform/kit.ts")).toContain("export function check(");
+    expect(out.has("platform/text.ts")).toBe(true);
+  });
+});
+
 describe("a generated project", () => {
   it.each([
     "ports",
@@ -115,5 +193,7 @@ describe("a generated project", () => {
         kept,
       ).toBe(true);
     expect([...files.keys()].filter((p) => p.endsWith("/host/repository-ports.ts"))).toEqual([]);
+    const als = [...files].find(([p]) => p.endsWith("/platform/obs/als.ts"))?.[1];
+    expect(als, "docs/extern.md allows it").toContain("export function requestLog(");
   });
 });

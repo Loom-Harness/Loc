@@ -21,8 +21,11 @@ system MaskBranchClaims {
         operation close() requires currentUser.desk != "north" when name != "closed" { name := "closed" }
         operation rate(): int requires currentUser.role != null and currentUser.role != clerk { return score }
         operation peek(): int { precondition currentUser.desk != "north"  return limit }
+        operation attest(role: string): int { precondition Holds(role)  return 1 }
         operation adopt() { precondition currentUser.desk == null  name := "adopted" }
       }
+      // A role the caller sent may be any string, so holding it is no role of the catalogue.
+      policy Holds(role: string): bool = currentUser.role == role
       payload Limits { limit: int?  matched: int?  score: int?  away: bool }
       command Raise { card: Card id }
       commandHandler Raise(cmd: Raise): int {
@@ -89,11 +92,13 @@ system MaskBranchClaims {
     expect(ShopApi.shown(card: c.id)).toBe(9)
     expect(ShopApi.adoptCard(id: c.id)).toThrow(422)
     expect(ShopApi.rateCard(id: c.id)).toBe(1)
+    expect(ShopApi.attestCard(id: c.id, role: "manager")).toBe(1)
     as { id: "nia", role: "clerk", desk: "north" }
     expect(ShopApi.peekCard(id: c.id)).toThrow(422)
     as { id: "una", role: "stranger" }
     expect(ShopApi.rateCard(id: c.id)).toThrow(403)
     expect(ShopApi.peekCard(id: c.id)).toThrow(422)
+    expect(ShopApi.attestCard(id: c.id, role: "stranger")).toThrow(422)
     expect(ShopApi.raise(card: c.id)).toThrow(422)
     expect(ShopApi.shown(card: c.id)).toThrow(422)
     ShopApi.adoptCard(id: c.id)

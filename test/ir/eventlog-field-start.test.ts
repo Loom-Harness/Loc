@@ -12,6 +12,10 @@ const CODE = "loom.applier-field-no-start";
 const sys = (field: string, create: string, appliers: string): string => `
 system P {
   subdomain D { context C has handlers {
+    domainService Calc {
+      operation due(): datetime { return now() }
+      operation later(): datetime { return Calc.due() }
+    }
     event Opened { log: Log id, at: datetime }
     aggregate Log persistedAs: eventLog {
       title: string = ""
@@ -97,9 +101,13 @@ describe("loom.applier-field-no-start", () => {
   });
 });
 
-it("a clock anywhere in the default is no start", async () => {
+it.each([
+  ["a clock anywhere in the default", "now() + days(3)"],
+  ["a service that reads the clock", "Calc.due()"],
+  ["a service that calls one, inside an expression", "Calc.later() + days(3)"],
+])("%s is no start", async (_why, value) => {
   const [message] = await found(
-    sys("since: datetime = now() + days(3)", OPEN, 'apply(e: Opened) { title := "x" }'),
+    sys(`since: datetime = ${value}`, OPEN, 'apply(e: Opened) { title := "x" }'),
   );
   expect(message).toContain("would differ on every load");
 });

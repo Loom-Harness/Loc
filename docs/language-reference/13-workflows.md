@@ -69,7 +69,7 @@ const state: FulfillmentState = { order: key as Ids.OrderId, attempts: 3, size: 
 for (const ev of events) applyFulfillment(state, ev);
 ```
 
-A default is a value that stands alone: one that reads another field or calls a function of the workflow is `loom.field-default-not-constant`. One that reads the caller is no first value, and in an event log neither is one that reads the clock (`now()`, `now() + days(3)`), on an optional field either. A frozen backend starts a field at its type's zero whatever the default says, so it refuses any other default that a `create` leaves standing (`loom.target-frozen-unsupported`).
+A default is a value that stands alone: one that reads another field or calls a function of the workflow is `loom.field-default-not-constant`. One that reads the caller is no first value, and in an event log neither is one that reads the clock (`now()`, `now() + days(3)`) or calls a domain service, on an optional field either. A frozen backend starts a field at its type's zero whatever the default says, so it refuses any other default that a `create` leaves standing (`loom.target-frozen-unsupported`).
 
 ### `requires` on the header — the instance-read gate
 

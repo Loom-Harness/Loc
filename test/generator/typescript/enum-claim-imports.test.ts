@@ -15,7 +15,14 @@ system E {
       enum Tier { Gold, Silver }
       aggregate Note is optimisticallyConcurrent, has crud {
         body: string
-        operation pin() requires currentUser.tier == Gold { }
+        operation pin() requires currentUser.tier == Gold { emit Pinned { note: id } }
+      }
+      event Pinned { note: Note id }
+      channel Notes { carries: Pinned  delivery: broadcast  retention: ephemeral }
+      // A reaction runs as the system principal, which has no claims.
+      workflow Copying {
+        note: Note id
+        create(e: Pinned) by e.note { send CreateNote { body: "copy" } }
       }
       policy { read Note requires true }
     }

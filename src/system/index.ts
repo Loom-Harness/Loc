@@ -179,6 +179,9 @@ export interface SystemEmission {
 
 export interface GenerateSystemOptions {
   emitTrace?: boolean;
+  /** For tests alone, and no CLI flag: a node app keeps every declaration of the
+   *  helper modules it ships, read or not, so a script may import one directly. */
+  wholeHelpers?: boolean;
   /** Run the IR verifier (`verifyLoomModel`) over the enriched model before any
    *  emission and throw on a violation.  Off by default: a violation is a bug in
    *  lowering/enrichment, never in the `.ddd`, so the check is a self-test of the
@@ -305,6 +308,7 @@ function generateSystemsFromLoomIn(
     for (const sys of loom.systems) {
       emitSystem(sys, loom, out, {
         emitTrace: options.emitTrace,
+        wholeHelpers: options.wholeHelpers,
         emitKubernetes: options.emitKubernetes,
         migrationChain: options.migrationChain,
         unrecordedChanges: options.unrecordedChanges,
@@ -401,6 +405,7 @@ function emitSystem(
   out: EmissionSink,
   options: {
     emitTrace?: boolean;
+    wholeHelpers?: boolean;
     emitKubernetes?: boolean;
     migrationChain?: MigrationChain;
     unrecordedChanges?: "refuse" | "render-chain";
@@ -470,6 +475,7 @@ function emitSystem(
     withColumnNaming(columnNamingOf(d), () =>
       emitDeployable(dSys, d, contexts, out, {
         emitTrace: options.emitTrace,
+        wholeHelpers: options.wholeHelpers,
         migrations: ownedMigrations,
         topLevelComponents: loom.components,
         // A client resolves the contract's entries by name, so one bound to a ui
@@ -769,6 +775,7 @@ function emitDeployable(
   out: EmissionSink,
   options: {
     emitTrace?: boolean;
+    wholeHelpers?: boolean;
     migrations?: MigrationsIR[];
     topLevelComponents?: import("../ir/types/loom-ir.js").ComponentIR[];
     frontendContract?: FrontendContract;
@@ -808,6 +815,7 @@ function emitDeployable(
       sys,
       migrations: options.migrations,
       emitTrace,
+      wholeHelpers: options.wholeHelpers,
       topLevelComponents: options.topLevelComponents,
       frontendContract: options.frontendContract,
       styleAdapter: resolvedStyle,

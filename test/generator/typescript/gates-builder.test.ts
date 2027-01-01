@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { gateNames } from "../../../src/generator/typescript/gates-builder.js";
 import { errorsIn } from "../../_helpers/generated-tsc.js";
 import { buildLoomModel, enrichedContexts, generateSystemFiles } from "../../_helpers/index.js";
+import { withWholeKit } from "../../_helpers/whole-kit.js";
 
 const SOURCE = `
 system S {
@@ -68,13 +69,19 @@ language Domain {
   term Meter { plural: Meters }
 }`;
 
-/** The generated app of `source`, and its context `Desk`. */
+/** What the code of these tests reads, beside what the app does. */
+const HELPERS = ["platform/gate.ts", "platform/store.ts", "platform/work.ts"];
+
+/** The generated app of `source` with those helpers whole, and its context `Desk`. */
 async function gated(source: string) {
   const [files, loom] = await Promise.all([generateSystemFiles(source), buildLoomModel(source)]);
   const tree = new Map(
     [...files].flatMap(([p, t]) => (p.startsWith("d/") ? [[p.slice(2), t]] : [])),
   );
-  return { tree, ctx: enrichedContexts(loom).find((c) => c.name === "Desk")! };
+  return {
+    tree: withWholeKit(tree, HELPERS),
+    ctx: enrichedContexts(loom).find((c) => c.name === "Desk")!,
+  };
 }
 
 let app: Map<string, string>;

@@ -142,8 +142,9 @@ export function foldRowSeeds(p: ProjectionIR): FoldRowSeed[] {
   const out: FoldRowSeed[] = [];
   for (const field of p.stateFields) {
     if (field.name === p.correlationField) continue;
-    if (field.default) {
-      out.push({ field, kind: "default", expr: field.default });
+    const declared = startDefault(field, "row");
+    if (declared) {
+      out.push({ field, kind: "default", expr: declared });
       continue;
     }
     if (field.optional) continue;
@@ -177,11 +178,13 @@ export function foldStart(f: FieldIR): FoldStart | undefined {
  *  declared default, and a type with no neutral zero (a datetime, a date, an
  *  enum, an id, a value object).  A fresh row could only start them null,
  *  which a required column never holds, so each must declare its default
- *  (`loom.projection-field-no-start`). */
+ *  (`loom.projection-field-no-start`).  A default that reads the caller is none, on any
+ *  column: an event has no caller (`startDefault`). */
 export function foldRowUnseeded(p: ProjectionIR): FieldIR[] {
-  return p.stateFields.filter(
-    (f) => f.name !== p.correlationField && !f.optional && !f.default && !neutralZero(f.type),
-  );
+  return p.stateFields.filter((f) => {
+    if (f.name === p.correlationField) return false;
+    return f.default ? !startDefault(f, "row") : !f.optional && !neutralZero(f.type);
+  });
 }
 
 /** Whether a stored row of a projection always holds a value in `f`: every

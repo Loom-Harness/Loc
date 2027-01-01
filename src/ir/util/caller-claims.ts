@@ -34,12 +34,21 @@ export function claimReadingOf(sys: SystemIR): ClaimReading | undefined {
       roles.length > 0 && claim.kind === "member" && claim.member === PRINCIPAL_ROLE
         ? anyOf(roles.map((r) => isRole(claim, r)))
         : present(claim),
+    // So only a role of the catalogue shows that the caller has one: a parameter, a field or
+    // another string may hold a role outside it.
+    shownBy: (claim, value) =>
+      roles.length === 0 || claim !== PRINCIPAL_ROLE || isRoleName(value, roles),
   };
+}
+
+function isRoleName(e: ExprIR, roles: readonly string[]): boolean {
+  if (e.kind === "paren") return isRoleName(e.inner, roles);
+  return e.kind === "literal" && e.lit === "string" && roles.includes(e.value);
 }
 
 /** `claimReadingOf`, where no caller lacks a claim said too. */
 export const claimsOf = (sys: SystemIR | undefined): ClaimReading =>
-  (sys && claimReadingOf(sys)) ?? { mayLack: () => false, present };
+  (sys && claimReadingOf(sys)) ?? { mayLack: () => false, present, shownBy: () => true };
 
 function isRole(claim: ClaimRead, role: string): ExprIR {
   const string = { kind: "primitive", name: "string" } as const;

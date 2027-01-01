@@ -15,6 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -145,25 +146,28 @@ export async function runRouteMatchChecks() {
   mkdirSync(workDir, { recursive: true });
   try {
     const model = readFileSync(join(HERE, "route-match.ddd"), "utf8");
-    const generate = (name, text) => {
+    const app = join(genDir, "app");
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", join(HERE, "route-match.ddd"), "-o", app], { stdio: "pipe" });
+    const deplDir = join(app, "d");
+    // With every helper: each app holds the ones its own code reads.
+    const middleware = async (name, text) => {
       const src = join(genDir, `${name}.ddd`);
       writeFileSync(src, text);
-      execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(genDir, name)], { stdio: "pipe" });
-      return join(genDir, name, "d");
+      await generateWithHelpers(src, join(genDir, name));
+      return readFileSync(join(genDir, name, "d", "platform/auth/middleware.ts"), "utf8");
     };
-    const deplDir = generate("drizzle", model);
+    const drizzle = await middleware("drizzle", model);
     // The change audit renders on Drizzle only.
-    const mikro = generate("mikroorm", model.replace("platform: node", "platform: node { persistence: mikroorm }").replace(", is changeAudited", ""));
+    const mikro = await middleware("mikroorm", model.replace("platform: node", "platform: node { persistence: mikroorm }").replace(", is changeAudited", ""));
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
     writeFileSync(entry, entrySource(deplDir));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     process.env.LOG_LEVEL ??= "silent";
     const { run } = await import(pathToFileURL(bundle).href);
-    const middleware = (d) => readFileSync(join(d, "platform/auth/middleware.ts"), "utf8");
     return [
       ...(await run()),
-      { name: "MikroORM: the app has the same middleware", ok: middleware(mikro) === middleware(deplDir), detail: null },
+      { name: "MikroORM: the app has the same middleware", ok: mikro === drizzle, detail: null },
     ];
   } finally {
     rmSync(genDir, { recursive: true, force: true });

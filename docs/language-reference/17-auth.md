@@ -379,7 +379,7 @@ A bare name resolves against the catalogues by where it stands. Beside `currentU
 
 A bare name followed directly by an empty `{ }` body reads as a builder call (`agent { }`), so a gate that ends in a role name before an empty body is parenthesised: `requires (currentUser.role == agent) { }`.
 
-A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown`. A string where a role or permission belongs — `currentUser.role == "clerk"`, `contains("ordersRead")` — is `loom.removed-string-role` / `loom.removed-string-permission`; the message names the bare spelling.
+A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown`. A string where a role or permission belongs — `currentUser.role == "clerk"`, `contains("ordersRead")` — is `loom.removed-string-role` / `loom.removed-string-permission`; the message names the bare spelling. A string outside `roles { }` that reaches a compare with the role another way, as the argument of a policy, function, operation or domain service, in a `let` or in a list (`policy Is(r: string): bool = currentUser.role == r`, called as `Is("boss")`), is `loom.role-unknown`.
 
 ## `requires` — the authorization gate (HTTP 403)
 
@@ -494,7 +494,7 @@ policy {
 }
 ```
 
-An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, any its body reads or writes, or any written by a command its body sends (`loom.anonymous-route-tenant-data`). It may not start a workflow that keeps an instance either: an instance belongs to its starter's tenant. To take an anonymous request into a tenant, store it in a tenant-less aggregate and let a listener on its event bring it in ([how-do-i](../how-do-i.md)). A folded projection's rows are tenant-owned too, unless every event it folds belongs to no tenant: then its own route, and a projection over it, may be anonymous. The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
+An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, any its body reads or writes, or any read or written by the handler of a record its body sends, in another context too (`loom.anonymous-route-tenant-data`). It may not start a workflow that keeps an instance either: an instance belongs to its starter's tenant. To take an anonymous request into a tenant, store it in a tenant-less aggregate and let a listener on its event bring it in ([how-do-i](../how-do-i.md)). A folded projection's rows are tenant-owned too, unless every event it folds belongs to no tenant: then its own route, and a projection over it, may be anonymous. The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
 #### Work a visitor may not do themselves
 
@@ -555,6 +555,17 @@ if (!(currentUser.role === "agent" || (currentUser.permissions).includes("suppor
 | Wrong argument count at the call site | `loom.policy-fn-arity` |
 | Return type is not `bool` | `loom.policy-fn-return-type` |
 | A policy function (transitively) references itself | `loom.policy-fn-cycle` |
+
+An access rule is written as a policy, not as an operation. A `precondition` or a `requires` that uses the answer of an operation which reads `currentUser` for that answer, directly or through a local, is `loom.precondition-caller-answer`; what the operation only writes or emits does not count. So is one that uses the answer of a sent query or command whose handler reads `currentUser` in what it returns; what its rows are filtered by and its own gates do not count. A gate reads a missing claim as unknown, and a body means what it says.
+
+```ddd
+policy IsMine(r: string): bool = currentUser.role == r
+aggregate Ticket {
+  private operation isMine(r: string): bool { return currentUser.role == r }
+  operation close(r: string) { precondition isMine(r)  … }     // loom.precondition-caller-answer
+  operation settle(r: string) { precondition IsMine(r)  … }    // accepted
+}
+```
 
 ## `policy { … }` — the `local` floor and `deny`
 
@@ -628,7 +639,7 @@ Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor)
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
 - A read rule never widens the write scope: a mutation loads its row through the read scope AND the write scope.
 
-**Absent claims.** A claim the token does not carry (or a role outside `roles { }`) is unknown in every authorization predicate. Only `== null` and `!= null` ask whether it is there; otherwise a grant, reach, gate or mask admits only on true, and a `deny` removes rows unless it is false (node; frozen targets compare with null). See [`../auth.md`](../auth.md#a-caller-without-an-optional-claim).
+**Absent claims.** A claim the token does not carry (or a role outside `roles { }`) is unknown in every authorization predicate. Only a compare with a name of the catalogue shows that the caller has a known role; one with a parameter, a field or any other value asks for a known role as well. Only `== null` and `!= null` ask whether it is there; otherwise a grant, reach, gate or mask admits only on true, and a `deny` removes rows unless it is false (node; frozen targets compare with null). See [`../auth.md`](../auth.md#a-caller-without-an-optional-claim).
 
 **Writing a registry row.** `write <Registry> requires <expr>` admits a rename or delete by the caller's role in the tenant they operate in, and the registry row's own filter keeps it visible to its own tenant only. `allow write on <Registry> when …` is the registry rung above: it opens every tenant's row.
 
@@ -1208,6 +1219,7 @@ Every entry writes one structured `principal-override` log line (principal, site
 | --- | --- |
 | A setting other than `role`, a missing or repeated `role`, or two principals with one name | `loom.role-service-principal` |
 | The role is not in the catalogue | `loom.role-unknown` |
+| A `precondition` / `requires` uses an answer picked by `currentUser`: an operation's, or a sent record's | `loom.precondition-caller-answer` |
 | A gate in `with currentUser = Janitor { … }` that `janitor` can never pass | `loom.service-gate-unsatisfiable` |
 | `with currentUser = X` where `X` is neither `cause` nor a declared principal | `loom.with-provider` |
 | `with currentUser` on a frozen backend | `loom.target-frozen-unsupported` |

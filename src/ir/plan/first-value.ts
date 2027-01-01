@@ -7,6 +7,7 @@
 import type { BoundedContextIR, ExprIR, FieldIR } from "../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../types/loom-ir.js";
 import { type ExprOwner, walkReachedExprs } from "../util/reached-exprs.js";
+import { walkExprDeep } from "../util/walk.js";
 import type { CreateBodyEffect } from "./create-body.js";
 
 /** What of `e` may be another value on the next load of a stream: a read of the clock or
@@ -33,18 +34,22 @@ export function perLoadReads(e: ExprIR, owner: ExprOwner, ctx?: BoundedContextIR
 
 /** The declared default a new record starts `f` at, where nothing sets the field at
  *  creation.  One that reads the caller is none, and in a `stream` neither is one that
- *  reads the clock: a stream folds to the same state on every load.  With `ctx`, one that
- *  calls a domain service for it is found too. */
+ *  reads the clock or calls out of the expression, to a domain service say, which may read
+ *  it: a stream folds to the same state on every load.  With `ctx`, one that reads it
+ *  through a value object is found too. */
 export function startDefault(
   f: Pick<FieldIR, "default">,
   stored: "row" | "stream",
   ctx?: BoundedContextIR,
 ): ExprIR | undefined {
   if (!f.default) return undefined;
-  const perLoad =
-    stored === "stream"
-      ? perLoadReads(f.default, { functions: [] }, ctx).length > 0
-      : exprUsesCurrentUser(f.default);
+  let perLoad = exprUsesCurrentUser(f.default);
+  if (stored === "stream") {
+    perLoad ||= perLoadReads(f.default, { functions: [] }, ctx).length > 0;
+    walkExprDeep(f.default, (e) => {
+      perLoad ||= e.kind === "call" && e.callKind !== "value-object-ctor";
+    });
+  }
   return perLoad ? undefined : f.default;
 }
 

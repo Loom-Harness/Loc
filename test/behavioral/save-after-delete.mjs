@@ -20,14 +20,14 @@ import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resetDatabase } from "./cases.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 import { importRepositories } from "./repositories.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
 /** Aggregate → the table of its parts, if any. */
@@ -185,7 +185,7 @@ async function check(database) {
     const model = readFileSync(join(HERE, "save-after-delete.ddd"), "utf8");
     const src = join(genDir, "system.ddd");
     writeFileSync(src, mikro ? model.replace("platform: node", "platform: node { persistence: mikroorm }") : model);
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    await generateWithHelpers(src, genDir);
     const dir = join(genDir, "d");
     // The harness installs drizzle and PGlite; MikroORM is the generated project's.
     if (mikro) execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });

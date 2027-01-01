@@ -7,7 +7,7 @@
 // called from save paths.  This file owns the find half; the two leaves it
 // builds on live alongside it:
 //
-//   - repository-find-hydrate.ts   — row → domain `_rehydrate(...)`
+//   - row-functions.ts             — the `…FromRow` function of each class
 //   - repository-find-predicate.ts — `where` → Drizzle + capability filters
 //
 // Those leaves' externally-consumed symbols are re-exported below so this
@@ -51,14 +51,7 @@ import {
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { drizzlePartRows, type PartPlace, placesBelow, rowOwner } from "./part-rows.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
-import {
-  hydrateEntityExpr,
-  hydrateRootForFindAllExpr,
-  loadedRootLines,
-  partValueCollectionMap,
-  storedLocal,
-  valueCollectionElementExpr,
-} from "./repository-find-hydrate.js";
+import { partValueCollectionMap, storedLocal } from "./repository-find-hydrate.js";
 import {
   combinePredicate,
   contextFilterPredicate,
@@ -104,11 +97,6 @@ export function readFilterPred(
 // repository builders (and the queryable-subset-parity test) keep importing
 // from "./repository-find-builder.js" unchanged.
 export {
-  hydrateConcreteFromSharedRow,
-  hydrateRootExpr,
-  loadedRootLines,
-} from "./repository-find-hydrate.js";
-export {
   contextFilterPredicate,
   lowerToDrizzle,
   // The table a repository reads `agg` from.  Defined beside the predicate
@@ -126,6 +114,7 @@ import {
   ROWS_BELOW_TYPE,
 } from "./child-rows.js";
 import { domainClassType, renderModuleType } from "./render-module-expr.js";
+import { type FromRow, fromRow, loadedRootLines } from "./row-functions.js";
 import { drizzleXmin } from "./stored-row.js";
 
 // ---------------------------------------------------------------------------
@@ -239,7 +228,7 @@ function bulkLoadContainmentLines(
   ids = "rootIds",
 ): string[] {
   return placesBelow(agg, ctx).flatMap((place) =>
-    partMapLoad(place, ids, CONN, "    ", agg, ctx, domainClassType(agg, place.part)),
+    partMapLoad(place, ids, CONN, "    ", agg, ctx, fromRow(agg, ctx)),
   );
 }
 
@@ -252,16 +241,17 @@ function partMapLoad(
   indent: string,
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  type: string,
+  make: FromRow,
 ): string[] {
   const { part, containment, local } = place;
+  const type = domainClassType(agg, part);
   const owner = rowOwner(place, "r");
-  const value = hydrateEntityExpr(part, "r", agg, ctx, place);
+  const value = make.part(place, "r");
   return [
     `${indent}const ${local}Rows = ${partRowsQuery(place, from, { ids })};`,
     // What this part holds comes first, keyed by its row ids: the hydrate below reads
     // those maps.  A leaf part has none.
-    ...nestedContainLoads(place, `${local}Rows`, from, indent, agg, ctx),
+    ...nestedContainLoads(place, `${local}Rows`, from, indent, agg, ctx, make),
     ...(containment.collection
       ? [
           `${indent}const ${local}ByParent = new Map<string, ${type}[]>();`,
@@ -295,11 +285,12 @@ function nestedContainLoads(
   indent: string,
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
+  make: FromRow,
 ): string[] {
   return [
-    ...partValueCollectionLoads(place, rowsVar, from, indent, ctx),
+    ...partValueCollectionLoads(place, rowsVar, from, indent, make),
     ...placesBelow(agg, ctx, place).flatMap((below) =>
-      partMapLoad(below, `${rowsVar}.map((r) => r.id)`, from, indent, agg, ctx, below.part.name),
+      partMapLoad(below, `${rowsVar}.map((r) => r.id)`, from, indent, agg, ctx, make),
     ),
   ];
 }
@@ -312,7 +303,7 @@ function partValueCollectionLoads(
   rowsVar: string,
   from: RowSource,
   indent: string,
-  ctx: BoundedContextIR,
+  make: FromRow,
 ): string[] {
   const { part, suffix } = place;
   return valueCollectionsFor(part).flatMap((vc) => {
@@ -325,7 +316,7 @@ function partValueCollectionLoads(
       `${indent}const ${map} = new Map<string, ${vc.voName}[]>();`,
       `${indent}for (const r of ${rows}) {`,
       `${indent}  const list = ${map}.get(r.parentId) ?? [];`,
-      `${indent}  list.push(${valueCollectionElementExpr(vc, "r", ctx)});`,
+      `${indent}  list.push(${make.element(vc, "r")});`,
       `${indent}  ${map}.set(r.parentId, list);`,
       `${indent}}`,
     ];
@@ -337,13 +328,13 @@ function partValueCollectionLoads(
  *  <field>` the root `_create` references by shorthand. */
 function valueCollectionLoadLinesById(
   agg: EnrichedAggregateIR,
-  ctx: BoundedContextIR,
+  make: FromRow,
   from: RowSource,
   indent: string,
 ): string[] {
   return valueCollectionsFor(agg).flatMap((vc) => [
     `${indent}const ${storedLocal(vc.fieldName)}Rows = ${listRowsQuery(vc, from, `${T.eq}(${T.schema}.${vc.tableConst}.parentId, id)`)};`,
-    `${indent}const ${storedLocal(vc.fieldName)} = ${storedLocal(vc.fieldName)}Rows.map((r) => ${valueCollectionElementExpr(vc, "r", ctx)});`,
+    `${indent}const ${storedLocal(vc.fieldName)} = ${make.elements(vc, `${storedLocal(vc.fieldName)}Rows`)};`,
   ]);
 }
 
@@ -354,12 +345,13 @@ function bulkLoadValueCollectionLines(
   ctx: BoundedContextIR,
   ids = "rootIds",
 ): string[] {
+  const make = fromRow(agg, ctx);
   return valueCollectionsFor(agg).flatMap((vc) => [
     `    const ${storedLocal(vc.fieldName)}Rows = await ${CONN}.select().from(${T.schema}.${vc.tableConst}).where(${T.inArray}(${T.schema}.${vc.tableConst}.parentId, ${ids})).orderBy(${T.schema}.${vc.tableConst}.ordinal);`,
     `    const ${storedLocal(vc.fieldName)}ByParent = new Map<string, ${vc.voName}[]>();`,
     `    for (const r of ${storedLocal(vc.fieldName)}Rows) {`,
     `      const list = ${storedLocal(vc.fieldName)}ByParent.get(r.parentId) ?? [];`,
-    `      list.push(${valueCollectionElementExpr(vc, "r", ctx)});`,
+    `      list.push(${make.element(vc, "r")});`,
     `      ${storedLocal(vc.fieldName)}ByParent.set(r.parentId, list);`,
     `    }`,
   ]);
@@ -399,7 +391,7 @@ export function findManyByIdsMethod(
       ...bulkLoadContainmentLines(agg, ctx),
       associationMapLines(agg, CONN, "    "),
       ...bulkLoadValueCollectionLines(agg, ctx),
-      `    return rootRows.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
+      `    return rootRows.map((root) => ${fromRow(agg, ctx).root("root", "maps")});`,
       `  }`,
     ),
     DB,
@@ -470,18 +462,19 @@ const readIsScoped = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
 function partLoads(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
+  make: FromRow,
   from: RowSource,
   indent: string,
 ): string[] {
   return placesBelow(agg, ctx).flatMap((place): string[] => {
-    const { part, containment, local } = place;
+    const { containment, local } = place;
     const rows = `${local}Rows`;
-    const one = `${rows}.length > 0 ? ${hydrateEntityExpr(part, `${rows}[0]!`, agg, ctx, place)} : null`;
+    const one = `${rows}.length > 0 ? ${make.part(place, `${rows}[0]!`)} : null`;
     return [
       `${indent}const ${rows} = ${partRowsQuery(place, from, { id: "id" })};`,
       // What the part holds, loaded (keyed by its row ids) before the hydrate that reads it.
-      ...nestedContainLoads(place, rows, from, indent, agg, ctx),
-      `${indent}const ${local} = ${containment.collection ? `${rows}.map((r) => ${hydrateEntityExpr(part, "r", agg, ctx, place)})` : one};`,
+      ...nestedContainLoads(place, rows, from, indent, agg, ctx, make),
+      `${indent}const ${local} = ${containment.collection ? `${make.parts(place, rows)}` : one};`,
     ];
   });
 }
@@ -501,6 +494,7 @@ export function partsBelowFunction(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   lists: boolean,
+  make: FromRow = fromRow(agg, ctx),
 ): string[] {
   const locals = localsBelow(agg, ctx, lists);
   if (!keepsRowsBelow(agg) || locals.length === 0) return [];
@@ -508,8 +502,8 @@ export function partsBelowFunction(
   return [
     `/** The parts and lists those rows make. */`,
     `const partsBelow = (${KEPT_ROWS}: ${ROWS_BELOW_TYPE}) => {`,
-    ...partLoads(agg, ctx, from, "  "),
-    ...(lists ? valueCollectionLoadLinesById(agg, ctx, from, "  ") : []),
+    ...partLoads(agg, ctx, make, from, "  "),
+    ...(lists ? valueCollectionLoadLinesById(agg, make, from, "  ") : []),
     `  return { ${locals.join(", ")} };`,
     `};`,
     "",
@@ -559,8 +553,8 @@ export const drizzlePartsReadMethod = (agg: EnrichedAggregateIR, ctx: BoundedCon
     type: DB,
     lists: true,
     body: [
-      ...partLoads(agg, ctx, "tx", "    "),
-      ...valueCollectionLoadLinesById(agg, ctx, "tx", "    "),
+      ...partLoads(agg, ctx, fromRow(agg, ctx), "tx", "    "),
+      ...valueCollectionLoadLinesById(agg, fromRow(agg, ctx), "tx", "    "),
     ],
   });
 
@@ -609,7 +603,11 @@ function txCallbackBody(
     // Hydrate root.  Bind to a local so the load-success log line can
     // fire BEFORE returning — keeping the debug record adjacent to the
     // row read.
-    ...loadedRootLines(agg, ctx, { indent: "      ", row: "root", work: "work" }),
+    ...loadedRootLines(agg, ctx, fromRow(agg, ctx), {
+      indent: "      ",
+      row: "root",
+      work: "work",
+    }),
     `      ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: true`)}`,
     `      return loaded;`,
   ];
@@ -722,7 +720,7 @@ export function findQueryMethod(
         ...bulkLoadContainmentLines(agg, ctx, L.rootIds),
         associationMapLines(agg, CONN, "    ", L.rootIds),
         ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
-        `    const ${L.items} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
+        `    const ${L.items} = ${L.rootRows}.map((root) => ${fromRow(agg, ctx).root("root", "maps")});`,
         `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${L.items}.length`)}`,
         `    return ${pagedEnvelopeLiteral(L)};`,
         `  }`,
@@ -760,7 +758,7 @@ export function findQueryMethod(
         ...bulkLoadContainmentLines(agg, ctx, L.rootIds),
         associationMapLines(agg, CONN, "    ", L.rootIds),
         ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
-        `    const ${L.result} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
+        `    const ${L.result} = ${L.rootRows}.map((root) => ${fromRow(agg, ctx).root("root", "maps")});`,
         `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${L.result}.length`)}`,
         `    return ${L.result};`,
         `  }`,
@@ -823,7 +821,7 @@ export function findQueryMethod(
       ...bulkLoadContainmentLines(agg, ctx, L.rootIds),
       associationMapLines(agg, CONN, "    ", L.rootIds),
       ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
-      `    const ${L.result} = ${hydrateRootForFindAllExpr(agg, `${L.rootRows}[0]!`, ctx)};`,
+      `    const ${L.result} = ${fromRow(agg, ctx).root(`${L.rootRows}[0]!`, "maps")};`,
       `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 1`)}`,
       `    return ${L.result};`,
       `  }`,
@@ -940,7 +938,7 @@ export function runMethod(
             ...bulkLoadContainmentLines(agg, ctx, L.rootIds),
             associationMapLines(agg, CONN, "    ", L.rootIds),
             ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
-            `    const ${L.result} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
+            `    const ${L.result} = ${L.rootRows}.map((root) => ${fromRow(agg, ctx).root("root", "maps")});`,
           ]),
       `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${methodName}", rows: ${L.result}.length`)}`,
       `    return ${L.result};`,
