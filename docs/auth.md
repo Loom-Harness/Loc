@@ -1712,9 +1712,11 @@ A role outside `roles { }` is ruled out by naming the roles.
 
 ```ddd
 limit: int mask unless currentUser.desk != "north"
+```
 
-limit: currentUser.desk != "north" ? c.limit : null                                    // refused
-limit: (currentUser.desk != null and currentUser.desk != "north") ? c.limit : null      // accepted
+```ddd
+return Card { limit: currentUser.desk != "north" ? c.limit : null }                                  // refused
+return Card { limit: (currentUser.desk != null and currentUser.desk != "north") ? c.limit : null }   // accepted
 ```
 
 ```ts

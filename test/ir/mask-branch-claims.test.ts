@@ -61,7 +61,7 @@ const HINT = "write `currentUser.email != null and …`";
 
 /** `body` with the condition as the mask says it is refused with the hint, and with the
  *  question whether the claim is there it is accepted. */
-async function needsTheClaim(of: (cond: string) => Model): Promise<void> {
+async function expectClaimNeeded(of: (cond: string) => Model): Promise<void> {
   const refused = await refusals(of(NOT_X));
   expect(refused.length).toBeGreaterThan(0);
   for (const r of refused) {
@@ -87,7 +87,7 @@ describe("a branch on a mask that compares an optional claim", () => {
       (c) => ({ members: `operation low(): bool { return ${c} and hist < 5 }` }),
     ],
   ])("%s holds it only with the claim asked for", async (_, of) => {
-    await needsTheClaim(of);
+    await expectClaimNeeded(of);
   });
 
   it("reads a `not` as the comparison it is about, on either side", async () => {
@@ -118,7 +118,7 @@ describe("a branch on a mask that compares an optional claim", () => {
   });
 
   it("holds a `derived` computed from the field by the same terms", async () => {
-    await needsTheClaim((c) => ({
+    await expectClaimNeeded((c) => ({
       members: 'derived band: string = "b" + string(hist)',
       context: `payload B { b: string? }  query P { obs: Obs id }
         queryHandler P(q: P): B { let o = Obs.get(q.obs)  return B { b: (${c}) ? o.band : null } }`,
