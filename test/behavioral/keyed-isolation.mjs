@@ -49,7 +49,7 @@ const REPO = resolve(HERE, "..", "..");
 const FIXTURE = join(REPO, "test", "fixtures", "corpus", "workflow-block-transaction.ddd");
 
 /** A port nothing is listening on. */
-const probePort = () =>
+export const probePort = () =>
   new Promise((done, fail) => {
     const probe = createServer();
     probe.once("error", fail);
@@ -74,7 +74,7 @@ export async function query(url, text, values) {
 }
 
 /** An empty database beside `url`'s, so no earlier case's tables are in it. */
-async function freshDatabase(url, name) {
+export async function freshDatabase(url, name) {
   await query(url, `drop database if exists ${name} with (force)`);
   await query(url, `create database ${name}`);
   const own = new URL(url);

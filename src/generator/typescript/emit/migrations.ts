@@ -1,6 +1,6 @@
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { type ChainPass, chainPasses, passHistories } from "../../../ir/plan/migration-chains.js";
-import { type RowSecurityPlan, TENANT_SETTING } from "../../../ir/plan/row-security.js";
+import type { RowSecurityPlan } from "../../../ir/plan/row-security.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
@@ -10,7 +10,6 @@ import { refusesAlways } from "../../../ir/util/save-preconditions.js";
 import { builtinDescriptor } from "../../../util/builtin-aggregates.js";
 import { contentHash } from "../../../util/content-hash.js";
 import { snake } from "../../../util/naming.js";
-import { TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { kitFile } from "../../_kit/kit.js";
@@ -20,14 +19,10 @@ import {
   chainFolder,
   renderChainManifest,
 } from "../../_persistence/chain-folders.js";
-import {
-  NO_TRANSACTION_MARKER,
-  renderPgStep,
-  renderPgType,
-  splitPgStatements,
-} from "../../sql-pg.js";
+import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sql-pg.js";
 import { NODE_FILES, NODE_MODULES } from "../layout.js";
 import { T } from "../ts-symbols.js";
+import { ROW_SECURITY_MANIFEST, renderRowSecurity } from "./row-security.js";
 
 // ---------------------------------------------------------------------------
 // Hono / Drizzle migration emitter.
@@ -196,27 +191,6 @@ export function emitTypescriptMigrations(
     out.set(NODE_FILES.rowPolicies, kitFile("node", NODE_FILES.rowPolicies));
     out.set(`${root}/${ROW_SECURITY_MANIFEST}`, renderRowSecurity(security));
   }
-}
-
-/** The tables under row-level security and what each lets through
- *  (`platform/row-policies.ts`, `src/ir/plan/row-security.ts`). */
-const ROW_SECURITY_MANIFEST = "row-security.json";
-
-function renderRowSecurity(plan: RowSecurityPlan): string {
-  const secured = plan.secured.map((t) => {
-    // A setting nobody made on a connection is null, and one that ended with its
-    // transaction the empty text, which is no tenant either.
-    const own = `"${TENANT_COLUMN}" = nullif(current_setting('${TENANT_SETTING}', true), '')::${renderPgType(t.tenantType).toLowerCase()}`;
-    const using = t.class === "mixed" ? `"${TENANT_COLUMN}" is null or ${own}` : own;
-    return {
-      schema: t.schema ?? "public",
-      table: t.name,
-      using,
-      check: t.anyTenantWrites ? "true" : using,
-    };
-  });
-  const open = plan.open.map((t) => ({ schema: t.schema ?? "public", table: t.name }));
-  return `${JSON.stringify({ secured, open }, null, 2)}\n`;
 }
 
 /** The manifest the runner reads to grant the runtime role (`RUNTIME_DB_ROLE`)

@@ -2622,7 +2622,10 @@ export function generateTypeScriptForContexts(
         const put = (category: "history-wire" | "history-query", text: string): void =>
           place(ctx.name, category, agg.name, text, agg.origin, construct);
         put("history-wire", renderHistoryWire(ctx, agg));
-        put("history-query", renderHistoryQuery(ctx, agg, databaseOfContext(ctx.name)));
+        put(
+          "history-query",
+          renderHistoryQuery(ctx, agg, databaseOfContext(ctx.name), rowsSecured),
+        );
       }
       const eventStreamWire = buildEventStreamWireFile(agg, ctx);
       if (eventStreamWire)
@@ -2996,7 +2999,7 @@ export function generateTypeScriptForContexts(
           .map((r) => r.kind),
         apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
       }),
-    rowsSecured,
+    rowsSecured ? rowSecurity?.claims : undefined,
   );
   // What a save writes, compared with the stored rows, and the multi-row writes of a drizzle one.
   out.set(NODE_FILES.changes, kitFile("node", NODE_FILES.changes));
