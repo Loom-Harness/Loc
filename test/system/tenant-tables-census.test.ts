@@ -131,6 +131,8 @@ const corpus = async (): Promise<Classified[]> => {
 const COMPARERS: Record<string, string> = {
   "src/generator/typescript/emit/mikroorm-entities.ts":
     "types the property of the delivery table's column, which holds no tenant's rows alone",
+  "src/ir/plan/row-security.ts":
+    "reads the column's type for the policy, on a table `contextTenantTables` has classed",
   "src/system/migrations-builder.ts":
     "types the column, and indexes it where the reads compare it (`tableReadsByTenant`)",
 };
