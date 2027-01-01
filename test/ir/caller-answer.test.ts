@@ -41,7 +41,7 @@ async function refused(members: string, context = ""): Promise<string[]> {
   expect(errors).toEqual([]);
   return validateLoomModel(await toLoomModel(ast))
     .filter((d) => d.severity === "error")
-    .map((d) => `${d.code} ${d.source} ${/operation '(.*?)'/.exec(d.message)?.[1]}`);
+    .map((d) => `${d.code} ${d.source} ${/(?:operation|handler of) '(.*?)'/.exec(d.message)?.[1]}`);
 }
 
 const op = (body: string) => `operation a(r: string): int { ${body}  return 1 }`;
@@ -102,5 +102,76 @@ describe("is accepted:", () => {
   it("the same answers in a handler", async () => {
     const body = `let ok = o.same(c.r)  precondition ok  let k = o.check(c.r)  if k { o.touch() }`;
     expect(await refused("", handler(body))).toEqual([]);
+  });
+});
+
+describe("the answer of a sent record", () => {
+  const ASK = "query Ask { r: string }  query On { r: string }";
+  const asks = (handlers: string, use = "precondition ok") =>
+    `${ASK}  ${handlers}
+     ${handler(`let ok = send Ask { r: c.r }  ${use}`)}`;
+  const ask = (body: string, gate = "") => `queryHandler Ask(a: Ask): bool ${gate} { ${body} }`;
+  const REFUSED = ["loom.precondition-caller-answer Work/K Ask"];
+
+  it.each([
+    ["the return reads the caller", ask("return currentUser.role == a.r")],
+    ["a `match` picks it", ask("return match { currentUser.role == hr => true  else => false }")],
+    ["a ternary picks it", ask(`return currentUser.desk != "north" ? a.r == "x" : false`)],
+    ["a local holds it", ask("let mine = currentUser.role == a.r  return mine")],
+    [
+      "a branch of a final `if let` does",
+      ask(
+        `if let o = Obs.find(Named(a.r)) { let mine = currentUser.role == o.note  return mine }
+         else { return false }`,
+      ),
+    ],
+    [
+      "a query it sends on does",
+      `${ask("let v = send On { r: a.r }  return v")}
+       queryHandler On(b: On): bool { return currentUser.role == b.r }`,
+    ],
+  ])("is refused where %s", async (_, handlers) => {
+    const criterion = "criterion Named(n: string) of Obs = this.note == n";
+    expect(await refused("", `${criterion}  ${asks(handlers)}`)).toEqual(REFUSED);
+  });
+
+  it.each([
+    [
+      "a gate of its own alone reads the caller",
+      ask("return true", "requires currentUser.role == hr"),
+    ],
+    ["a policy in that gate does", ask(`return a.r == "x"`, "requires Is(a.r)")],
+    [
+      "the rows it reads are the caller's",
+      `criterion Mine of Obs = this.note == currentUser.id
+       ${ask("let r = Obs.all(Mine, page: {offset: 0, limit: 5})  return r.count > 0")}`,
+    ],
+    ["it reads no caller", ask(`return a.r == "x"`)],
+  ])("is accepted where %s", async (_, handlers) => {
+    expect(await refused("", asks(handlers))).toEqual([]);
+  });
+
+  it("is accepted where no gate uses it", async () => {
+    const handlers = ask("return currentUser.role == a.r");
+    expect(await refused("", asks(handlers, "if ok { o.touch() }"))).toEqual([]);
+  });
+
+  it("is accepted where it is a permission query", async () => {
+    const handlers = `queryHandler Ask(a: Ask): bool { return true }
+      query May { obs: Obs id }
+      queryHandler May(m: May): bool { let o = Obs.get(m.obs)  return can o.shut() }`;
+    const source = asks(handlers, "let may = send May { obs: c.obs }  precondition may");
+    expect(await refused("operation shut() requires currentUser.role == hr { }", source)).toEqual(
+      [],
+    );
+  });
+
+  it("is refused across contexts", async () => {
+    const there = `} context Far has handlers {
+      published query Ask { r: string }
+      ${ask("return currentUser.role == a.r")}`;
+    const use = handler("let ok = send Far.Ask { r: c.r }  precondition ok");
+    // The deployable does not host `Far`, which is refused on its own.
+    expect(await refused("", `${use} ${there}`)).toEqual(expect.arrayContaining(REFUSED));
   });
 });

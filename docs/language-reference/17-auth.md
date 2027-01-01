@@ -556,7 +556,7 @@ if (!(currentUser.role === "agent" || (currentUser.permissions).includes("suppor
 | Return type is not `bool` | `loom.policy-fn-return-type` |
 | A policy function (transitively) references itself | `loom.policy-fn-cycle` |
 
-An access rule is written as a policy, not as an operation. A `precondition` or a `requires` that uses the answer of an operation which reads `currentUser`, directly or through a `let`, is `loom.precondition-caller-answer`: a gate reads a missing claim as unknown, and the body of an operation means what it says.
+An access rule is written as a policy, not as an operation. A `precondition` or a `requires` that uses the answer of an operation which reads `currentUser`, directly or through a `let`, is `loom.precondition-caller-answer`. So is one that uses the answer of a sent query or command whose handler reads `currentUser` in what it returns; what its rows are filtered by and its own gates do not count. A gate reads a missing claim as unknown, and a body means what it says.
 
 ```ddd
 private operation isMine(r: string): bool { return currentUser.role == r }
@@ -1218,7 +1218,7 @@ Every entry writes one structured `principal-override` log line (principal, site
 | --- | --- |
 | A setting other than `role`, a missing or repeated `role`, or two principals with one name | `loom.role-service-principal` |
 | The role is not in the catalogue | `loom.role-unknown` |
-| A `precondition` / `requires` uses the answer of an operation that reads `currentUser` | `loom.precondition-caller-answer` |
+| A `precondition` / `requires` uses an answer picked by `currentUser`: an operation's, or a sent record's | `loom.precondition-caller-answer` |
 | A gate in `with currentUser = Janitor { … }` that `janitor` can never pass | `loom.service-gate-unsatisfiable` |
 | `with currentUser = X` where `X` is neither `cause` nor a declared principal | `loom.with-provider` |
 | `with currentUser` on a frozen backend | `loom.target-frozen-unsupported` |

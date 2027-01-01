@@ -403,6 +403,7 @@ function validateLoomModelIn(
   // The `as { … }` test principals, against each system's `user { … }` block.
   validateTestPrincipals(loom, diags);
   validateRoleCompares(loom, diags);
+  validateCallerAnswers(loom, diags);
   validateTestTenantContexts(loom, diags);
   validateTestClock(loom, diags);
   validateTestDelivery(loom, diags);
@@ -698,7 +699,6 @@ function validateLoomModelIn(
     validateLateWidenedReads(c, host, diags);
     validateCurrentUserScope(c, diags);
     validateFieldDefaults(c, diags);
-    validateCallerAnswers(c, diags);
     validateContainmentCycles(c, diags);
     validateResourceOpPlacement(c, [...allContexts(loom)], diags);
     validatePortContext(c, diags);
