@@ -46,7 +46,9 @@ commits it before the answer goes out.
   (`platform/kept-rows.ts`), and writes the difference.  It asks for the version (`xmin`) the
   root was loaded with.  Where somebody saved the row since, a save that changes a part or a
   list is refused with 409 `problem.concurrent-write`: written beside a change it has not
-  seen, it would take that back.  A save that changes neither stores its plain fields, where
+  seen, it would take that back.  So is a save whose operation read a part or a list, or
+  assigned a field that an invariant holds together with one: it was decided by parts that may
+  be others by now (`src/ir/plan/list-judged.ts`).  Any other save stores its plain fields, where
   the last write wins, and leaves the parts and lists alone.  A list is a list of value
   objects, of scalars or of `X id`, and the rule is the same for every saving shape.
 - **Two copies of a row in one transaction are held to the same**, which only hand-written

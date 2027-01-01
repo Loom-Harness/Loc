@@ -9,6 +9,9 @@
 //   appends    a part, a value object, a scalar and a reference added by many at once
 //   parts      two requests change two parts, or one part
 //   removes    parts are added while others are removed
+//   nested     a part of a part is added by many at once
+//   rule       an invariant over the parts and a plain field holds while both change
+//   told       a listener that loses the race is delivered again
 //   plain      a plain field changes beside a part: neither takes the other back.  Plain
 //              fields alone stay last-write-wins: nobody is refused
 //   listed     rows a handler found by a query, not by id, are held to the same
@@ -19,6 +22,7 @@
 // `run-mikroorm.mjs` runs it after the corpus.
 
 import { pathToFileURL } from "node:url";
+import pg from "pg";
 import { booted, idOf, query } from "./keyed-isolation.mjs";
 
 const SHAPES = { Row: "relational", Fold: "embedded", Paper: "document" };
@@ -30,11 +34,16 @@ const aggregate = (name) => `
         tags: string[]
         peers: Peer id[]
         contains targets: ${name}Target[]
-        entity ${name}Target { label: string  hits: int = 0 }
+        entity ${name}Target { label: string  hits: int = 0  contains marks: ${name}Mark[] }
+        entity ${name}Mark { text: string }
+        capacity: int = 99
+        invariant roomy: targets.count <= capacity
         create(title: string) { title := title }
         operation add(label: string) { targets += ${name}Target { label: label } }
         operation edit(target: ${name}Target id, label: string) { let t = targets.get(target)  t.label := label }
         operation hit(target: ${name}Target id) { let t = targets.get(target)  t.hits += 1 }
+        operation mark(target: ${name}Target id, text: string) { let t = targets.get(target)  t.marks += ${name}Mark { text: text } }
+        operation shrink(to: int) { capacity := to }
         operation drop(label: string) { targets := targets.where(t => t.label != label) }
         operation note(text: string) { notes += Note { text: text } }
         operation tag(text: string) { tags += text }
@@ -60,7 +69,9 @@ system ParallelAppends {
   subdomain Sales {
     context Ads has handlers {
       valueObject Note { text: string }
-      aggregate Peer has crud { name: string }${names.map(aggregate).join("")}
+      aggregate Peer has crud { name: string  operation tell(row: Row id, label: string) { emit Told { row: row, label: label } } }
+      event Told { row: Row id  label: string }
+      workflow HearTold { on(e: Told) { send AppendRow { row: e.row, label: e.label } } }${names.map(aggregate).join("")}
     }
   }
   api AdsApi has routes(of: Sales) {
@@ -72,7 +83,7 @@ system ParallelAppends {
 }
 language Domain {
   term Peer { plural: Peers }
-  ${names.map((n) => `term ${n} { plural: ${n}s } term ${n}Target { plural: ${n}Targets }`).join("\n  ")}
+  ${names.map((n) => `term ${n} { plural: ${n}s } term ${n}Target { plural: ${n}Targets } term ${n}Mark { plural: ${n}Marks }`).join("\n  ")}
 }
 `;
 
@@ -91,6 +102,27 @@ const checkAppends = (databaseUrl, persistence) =>
     for (const name of names)
       await query(url, `create function ads.hold_${name}() returns trigger language plpgsql as $f$ begin perform pg_sleep(0.02); return new; end $f$;
         create trigger hold before update on ads.${name.toLowerCase()}s for each row execute function ads.hold_${name}()`);
+
+    // A listener that loses the race is delivered again, and then adds to what is there.
+    const heard = idOf(await post("/rows", { title: "t" }));
+    const client = new pg.Client({ connectionString: url });
+    await client.connect();
+    try {
+      await client.query("begin");
+      await client.query("update ads.rows set title = 'theirs' where id = $1", [heard]);
+      await post(`/peers/${peers[0]}/tell`, { row: heard, label: "told" });
+      const waits = async () => (await query(url, "select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'"))[0].n > 0;
+      let waited = false;
+      for (let tries = 0; tries < 200 && !(waited = await waits()); tries++) await new Promise((r) => setTimeout(r, 25));
+      await client.query("commit");
+      const row = async () => JSON.parse((await send("GET", `/rows/${heard}`)).body);
+      for (let tries = 0; tries < 80 && (await row()).targets.length === 0; tries++) await new Promise((r) => setTimeout(r, 100));
+      const { title, targets } = await row();
+      const runs = log(500_000).split("\n").filter((l) => l.includes('"operation_invoked"') && l.includes('"op":"add"') && l.includes(heard)).length;
+      check("relational: a listener whose save is refused is delivered again, and adds its part once", waited && runs === 2 && title === "theirs" && targets.length === 1, { waited, runs, title, targets, log: log() });
+    } finally {
+      await client.end();
+    }
 
     // The shapes at once: no row of one is a row of another.
     await Promise.all(names.map(async (name) => {
@@ -166,6 +198,22 @@ const checkAppends = (databaseUrl, persistence) =>
         const results = noted(await together(seq(AT_ONCE).map(() => [`${path}/${id}/hit`, { target: target.id }])));
         const { hits } = (await read(id)).targets[0];
         return hits === results.filter(ok).length ? undefined : { hits, accepted: results.filter(ok).length };
+      });
+      await rounds(`${AT_ONCE} requests append a part of a part, and each that answered success is stored`, async (noted) => {
+        const id = await made(["a", "b"]);
+        const { targets } = await read(id);
+        const results = noted(await together(labels.map((text, i) => [`${path}/${id}/mark`, { target: targets[i % 2].id, text }])));
+        return differs(results, (await read(id)).targets.flatMap((t) => t.marks.map((m) => m.text)), labels);
+      });
+      await rounds("a plain field an invariant holds together with the parts: the invariant stays true", async (noted, at) => {
+        const id = await made();
+        const sent = [["add", { label: "n" }], ["shrink", { to: 0 }]];
+        if (at % 2) sent.reverse();
+        // Sent one after the other, the second of the two breaks the rule and answers 422.
+        const results = await together(sent.map(([op, body]) => [`${path}/${id}/${op}`, body]));
+        noted(results.filter((r) => r.status !== 422));
+        const { capacity, targets } = await read(id);
+        return targets.length <= capacity && results.filter(ok).length === 1 ? undefined : { capacity, targets, results };
       });
       await rounds("parts added while others are removed: every success holds", async (noted) => {
         const id = await made(["x", "y"]);

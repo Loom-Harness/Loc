@@ -59,9 +59,20 @@ read-only stamped values rather than as links to an aggregate detail route.
 `optimisticallyConcurrent` is opt-in: write it last in the `is` list of each
 row-stored aggregate that needs it (or on a context). `ddd new` writes it and no
 macro adds it. Without it the plain fields of an aggregate are last-write-wins. Its
-parts and lists are not, on node: a write that changes one of them, on a row somebody
-saved since it was loaded, answers 409 `problem.concurrent-write`
+parts and lists are not, on node: a write that changes one of them or is decided by
+them, on a row somebody saved since it was loaded, answers 409 `problem.concurrent-write`
 ([Two requests that change the same rows](language-reference/13-workflows.md#two-requests-that-change-the-same-rows)).
+
+```ddd
+aggregate Campaign has crud {
+  title: string
+  contains targets: Target[]
+  entity Target { label: string }
+  operation addTarget(label: string) { targets += Target { label: label } }  // may answer 409
+  operation rename(title: string) { title := title }                         // last write wins
+}
+```
+
 The capability adds a single `token rowVersion: int = 1`
 field (SQL column `row_version`, wire key `rowVersion`). Every backend's save
 path emits a guarded write (`UPDATE … WHERE id = $1 AND row_version = $2`,

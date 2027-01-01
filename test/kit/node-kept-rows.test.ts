@@ -3,6 +3,7 @@
 // `test/behavioral/kept-rows.mjs` and `parallel-appends.mjs`.
 
 import { describe, expect, it } from "vitest";
+import { judgedByLists } from "~/platform/gate";
 import { asRead, keepLoaded, keepSaved, keptBelow, setOf, updateRoot } from "~/platform/kept-rows";
 import { type Db, principalScope } from "~/platform/store";
 import { type Delivery, type Work, withWork } from "~/platform/work";
@@ -92,6 +93,18 @@ describe("a save", () => {
       // What the other one did to the parts is still not known.
       held.line.push({ id: "b" });
       await expect(save(work, held, "9")).rejects.toMatchObject(refused);
+    }));
+
+  it("of plain fields alone is refused too where an act decided them by the parts", () =>
+    request(async (work) => {
+      const held = load(work, "7", [{ id: "a" }]);
+      judgedByLists(held);
+      await expect(save(work, held, "8")).rejects.toMatchObject(refused);
+      // What an earlier act decided is stored, so the next save is not held to it.
+      const again = load(work, "8", [{ id: "a" }]);
+      judgedByLists(again);
+      await save(work, again, "8");
+      expect((await save(work, again, "9")).updated).toBe(1);
     }));
 
   it("is told apart from one of a row that is gone", () =>

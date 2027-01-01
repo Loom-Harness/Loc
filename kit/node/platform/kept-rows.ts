@@ -13,8 +13,9 @@
 // asks for the `xmin` of the load and finds its row proves that nobody saved the aggregate
 // since, and holds it locked until the commit.  Where somebody did:
 //
-//   - a save that changes a part or a list is refused (`LostRow`, a 409): the request can be
-//     sent again, and then works on what is there;
+//   - a save that changes a part or a list is refused (`LostRow`, a 409), and so is one whose
+//     operation decided something by them (`judgedByLists`): the request can be sent again,
+//     and then works on what is there;
 //   - any other save writes the plain fields alone.  The last write wins among those, and the
 //     parts and lists stay as the other one left them.
 //
@@ -34,6 +35,7 @@ import {
   LostRow,
   noteRead,
   readOf,
+  wasJudgedByLists,
 } from "./gate";
 import {
   endsWithBody,
@@ -187,7 +189,7 @@ export async function updateRoot<Rows extends object>(
   const updated = await update(undefined, true);
   if (updated > 0) {
     // The transaction is undone with this error, and the second try with it.
-    if (!same(read.below, below)) throw new LostRow(name, aggregate.id);
+    if (wasJudgedByLists(aggregate) || !same(read.below, below)) throw new LostRow(name, aggregate.id);
     overtaken.add(aggregate);
   }
   return { updated, was: below };

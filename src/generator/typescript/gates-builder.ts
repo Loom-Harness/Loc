@@ -31,6 +31,7 @@ import {
   ladderGates,
   operationLadder,
 } from "../../ir/plan/gate-ladder.js";
+import { judgesByLists } from "../../ir/plan/list-judged.js";
 import { asksWriteRules, tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type {
   AggregateIR,
@@ -59,6 +60,7 @@ import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { savesAsRead } from "./child-rows.js";
 import { createTakesCreator } from "./emit/created-by.js";
 import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
 import { openOnWork, repositoryRef } from "./open-repository.js";
@@ -465,6 +467,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
             `if (${refusedState}) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
+      ...(savesAsRead(agg) && judgesByLists(agg, op) ? [`${T.judgedByLists}(${row});`] : []),
       `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => ${refused(
         `writable(${row}).${N.method(lowerFirst(op.name))}(${[
           ...op.params.map((p) => local(p.name)),

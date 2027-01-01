@@ -14,13 +14,13 @@
 // Removed rows go first, descendants before their parents; then the added and changed ones,
 // parents before their descendants.
 
+import { isList, listMembers } from "../../ir/plan/list-judged.js";
 import type {
   AggregateIR,
   AssociationIR,
   BoundedContextIR,
   EnrichedAggregateIR,
   EntityPartIR,
-  TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
@@ -169,20 +169,11 @@ export const keepsRowsBelow = (agg: AggregateIR): boolean =>
   !agg.builtin &&
   (agg.contains.length > 0 || valueCollectionsFor(agg).length > 0);
 
-const isList = (t: TypeIR): boolean =>
-  t.kind === "array" || (t.kind === "optional" && isList(t.inner));
-
 /** The scalar lists of `agg`, which its own row holds in every saving shape. */
 const scalarLists = (agg: AggregateIR): string[] =>
   agg.fields
     .filter((f) => isList(f.type) && !isRefCollectionType(f.type) && !isValueCollectionType(f.type))
     .map((f) => f.name);
-
-/** The members of `agg` that are a part or a list. */
-const listMembers = (agg: AggregateIR): string[] => [
-  ...agg.fields.filter((f) => isList(f.type)).map((f) => f.name),
-  ...agg.contains.map((c) => c.name),
-];
 
 /** Whether `agg` has a part or a list, so that a save compares it with what was loaded.  The
  *  version of a stream does that for an event-sourced one. */

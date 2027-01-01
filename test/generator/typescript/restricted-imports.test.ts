@@ -129,7 +129,7 @@ describe("the table", () => {
       admits: ["sales/order.repository.ts", "platform/kept-rows.ts"],
     },
     "only `platform/kept-rows.ts` says": {
-      line: 'import { noteRead, readOf } from "../platform/gate";',
+      line: 'import { noteRead, readOf, wasJudgedByLists } from "../platform/gate";',
       admits: ["platform/kept-rows.ts"],
     },
     "only a gates module (`*.gates.ts`) says": {

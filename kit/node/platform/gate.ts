@@ -87,8 +87,22 @@ const records = new WeakMap<object, RowRecord>();
 /** What a store read with a row, to compare with when it saves it (`kept-rows.ts`). */
 const reads = new WeakMap<object, object>();
 
+/** The rows an act has changed by what their parts and lists were. */
+const judged = new WeakSet<object>();
+
+/** Says that the act about to change `row` decides something by its parts or lists, so that
+ *  its save needs them to be those still (`src/ir/plan/list-judged.ts`).  Only a gates module
+ *  may import it. */
+export const judgedByLists = (row: object): void => void judged.add(row);
+
+/** Whether an act since the load or the last save of `row` did. */
+export const wasJudgedByLists = (row: object): boolean => judged.has(row);
+
 /** Notes what was read with `row`.  Only `kept-rows.ts` may import it. */
-export const noteRead = (row: object, read: object): void => void reads.set(row, read);
+export function noteRead(row: object, read: object): void {
+  reads.set(row, read);
+  judged.delete(row);
+}
 
 /** What `noteRead` noted of `row`. */
 export const readOf = (row: object): object | undefined => reads.get(row);
@@ -237,7 +251,7 @@ export function asLoaded<Row extends object>(
       if (record.owner !== undefined && settled) record.owner.stored = record.owner.tenant();
       // The copy is the row as it was read now, so it is saved against that.
       const read = reads.get(row);
-      if (settled && !older && read !== undefined) reads.set(held, read);
+      if (settled && !older && read !== undefined) noteRead(held, read);
       return held;
     }
   }

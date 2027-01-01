@@ -107,6 +107,11 @@ export const SUBMIT_FAILURE_CASES: readonly SubmitFailureCase[] = [
     bodyCode: "problem.unique-conflict",
     expect: { kind: "form", code: "problem.unique-conflict" },
   },
+  {
+    status: 409,
+    bodyCode: "problem.concurrent-write",
+    expect: { kind: "form", code: "problem.concurrent-write" },
+  },
   { status: 409, expect: { kind: "form", code: "problem.version-conflict" } },
   { status: 500, bodyCode: "problem.internal", expect: { kind: "form", code: "problem.internal" } },
   { status: 503, expect: { kind: "form", code: "problem.internal" } },
