@@ -8,9 +8,9 @@ system EventsourcedWorkflowCommandStart {
       event Counted { item: Item id, n: int, place: Place, cost: money }
       workflow Tally persistedAs: eventLog {
         itemId: Item id
-        total: int
+        total: int = 0
         place: Place
-        cost: money
+        cost: money = money("0.00")
         create(itemId: Item id, n: int, place: Place, cost: money) {
           emit Counted { item: itemId, n: n, place: place, cost: cost }
         }

@@ -1905,15 +1905,18 @@ export function generateTypeScriptForContexts(
       out.set(path, workflowBodiesFile(bodies));
       if (!sourcemap || !bodies.fragments) continue;
       const spelling = out.spellingOf(path);
-      for (const frag of bodies.fragments)
+      for (const frag of bodies.fragments) {
+        const written = out.settledFragment(path, frag.fragmentText);
+        const height = written.split("\n").length;
         sourcemap.fragment(
           path,
           spelling.reserved,
-          spellMarkers(frag.fragmentText),
-          frag.subRegions,
+          spellMarkers(written),
+          frag.subRegions.filter((r) => r.rel[1] <= height),
           undefined,
           spelling,
         );
+      }
     }
     // The instances a workflow's own routes answer, where no record says the same.
     const wires = merged.workflows

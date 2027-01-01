@@ -73,7 +73,11 @@ export async function loadCorpusFeatures(workDir) {
   mkdirSync(workDir, { recursive: true });
   const bundled = join(workDir, "_manifest.mjs");
   await build({
-    entryPoints: [join(CORPUS_DIR, "manifest.ts")],
+    stdin: {
+      contents: 'export { CORPUS } from "./manifest.ts"; export { corpusCopy } from "./backends.ts";',
+      resolveDir: CORPUS_DIR,
+      loader: "ts",
+    },
     outfile: bundled,
     bundle: true,
     format: "esm",
@@ -83,9 +87,13 @@ export async function loadCorpusFeatures(workDir) {
   // The bundle lives in workDir, so the manifest cannot find its sidecars
   // from its own URL; it reads the corpus dir from here instead.
   process.env.LOOM_CORPUS_DIR = CORPUS_DIR;
-  const { CORPUS } = await import(pathToFileURL(bundled).href);
+  const { CORPUS, corpusCopy } = await import(pathToFileURL(bundled).href);
+  copyFor = corpusCopy;
   return CORPUS;
 }
+
+/** `corpusCopy` of `test/fixtures/corpus/backends.ts`, loaded with the manifest. */
+let copyFor;
 
 /** Corpus-feature cases for one backend: every manifest feature that declares
  *  `backendKey` and carries a behavioural block, source-swapped to
@@ -106,7 +114,7 @@ export async function featureCases(backendKey, platformClause, workDir, leg) {
     if (!hasBehaviouralBlock(raw)) continue;
     cases.push({
       name: f.id,
-      source: raw.replaceAll("__PLATFORM__", platformSource(platformClause)),
+      source: copyFor(raw, platformClause),
       locales: localesBeside(join(CORPUS_DIR, `${f.id}.ddd`)),
       hatches: hatchesBeside(join(CORPUS_DIR, `${f.id}.ddd`), f.id, backendKey),
     });
@@ -195,8 +203,8 @@ const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channe
  *  `dead_at` columns counts, whichever schema the backend put it in; a database
  *  with none returns at once.  On the bound it returns, and the effects diff
  *  names what never arrived. */
-/** The HTTP reply does not wait for listeners, and the test language's
- *  `settle` is what waits for them.  Until it parses, a runner settles after
+/** The HTTP reply does not wait for listeners, and a test waits for them with
+ *  `settle`.  A frozen backend has no hook for it, so its runner settles after
  *  every request of a case whose model carries a durable channel: it waits
  *  (bounded) until the outbox holds nothing still owed delivery, so the next
  *  statement reads what the listeners wrote. */

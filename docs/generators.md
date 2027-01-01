@@ -399,6 +399,9 @@ hand-written component, frame or function is offered its generated contract alon
 ([`extern.md`](extern.md)); a hook only it would call is not there.  With a design pack
 of your own, the files that pack writes all stay.
 
+`package.json` lists the packages a file of the project names.  A project with a
+hand-written file, or with a design pack of your own, keeps the whole list.
+
 #### Stores (`store Cart { state … action … }`)
 
 A top-level `ui` member `store Cart { state { … } action … }` (a shared

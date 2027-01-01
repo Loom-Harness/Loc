@@ -141,11 +141,13 @@ describe("java generator — versioned optimistic-concurrency", () => {
       system ES {
         subdomain D {
           context C has handlers {
+            event Opened { account: Ledger id }
             event Credited { account: Ledger id, amount: int }
             aggregate Ledger persistedAs: eventLog {
               balance: int
-              create open() { emit Credited { account: id, amount: 0 } }
+              create open() { emit Opened { account: id } }
               operation credit(a: int) { emit Credited { account: id, amount: a } }
+              apply(e: Opened) { balance := 0 }
               apply(e: Credited) { balance := balance + e.amount }
             }
           }

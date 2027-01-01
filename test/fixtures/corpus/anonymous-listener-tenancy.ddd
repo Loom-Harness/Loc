@@ -67,6 +67,7 @@ system AnonymousListenerTenancy {
   test e2e "a public booking reaches its tenant through both listeners" against d {
     DeskApi.createRequest(org: "00000000-0000-4000-8000-0000000000a1", who: "ann")
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    settle
     expect(DeskApi.listEntries(sortKey: "who", sortDir: "asc").total).toBe(1)
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let mine = DeskApi.listBookings(sortKey: "who", sortDir: "asc")

@@ -69,6 +69,7 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   },
   "src/generator/typescript/layout.ts": {
     name: "file name",
+    w: "file name",
   },
   "src/ir/contract/frontend-contract.ts": {
     "wf.name": "route segment",

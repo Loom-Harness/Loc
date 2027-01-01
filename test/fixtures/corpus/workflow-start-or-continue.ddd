@@ -32,10 +32,13 @@ system WorkflowStartOrContinue {
   test e2e "the second event continues the instance the first one started" against d {
     let item = ShopApi.createItem(qty: 1)
     ShopApi.restockItem(id: item.id, n: 2)
+    settle
     expect(ShopApi.getRestockInstance(id: item.id).restocks).toBe(1)
     ShopApi.restockItem(id: item.id, n: 3)
+    settle
     expect(ShopApi.getRestockInstance(id: item.id).restocks).toBe(2)
     ShopApi.restockItem(id: item.id, n: 4)
+    settle
     let run = ShopApi.getRestockInstance(id: item.id)
     expect(run.restocks).toBe(3)
     expect(run.lastN).toBe(4)

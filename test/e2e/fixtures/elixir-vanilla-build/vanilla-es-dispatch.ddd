@@ -31,7 +31,7 @@ system Sales {
 
       workflow Tracking {
         orderId: Order id
-        attempts: int
+        attempts: int = 0
 
         create(p: OrderPlaced) by p.order {
           send FulfillOrder { id: p.order }

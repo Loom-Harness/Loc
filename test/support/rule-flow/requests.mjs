@@ -423,7 +423,7 @@ export function requestGroup(i, seed, fixed) {
     ${makes("Pin", "Note", true)}
     ${flow()}
     event ${N("Op")} { ac: ${N("Acc")} id  tag: string  x: int  h: int ${!quiet && chance(hides / 4) ? "" : MASK} }
-    aggregate ${N("Acc")} persistedAs: eventLog { tag: string  x: int  h: int ${MASK}
+    aggregate ${N("Acc")} persistedAs: eventLog { tag: string  x: int = 0  h: int ${MASK}
       create(tag: string, x: int, h: int) { emit ${N("Op")} { ac: id, tag: tag, ${opened} } }
       ${streamOp}
       apply(e: ${N("Op")}) { tag := e.tag  ${streamFold} } }

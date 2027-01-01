@@ -45,7 +45,10 @@ type Generated =
   | { readonly files: Map<string, string> }
   | { readonly verdict: "refused" | "crash"; readonly errors: readonly string[] };
 
-export async function generate(source: string): Promise<Generated> {
+export async function generate({
+  source,
+  trace,
+}: Pick<Cell, "source" | "trace">): Promise<Generated> {
   const { model, doc, diagnostics } = await parseString(source);
   const syntax = doc.parseResult.parserErrors[0];
   // A cell that does not parse is a mistake in the sweep, never a finding.
@@ -58,7 +61,8 @@ export async function generate(source: string): Promise<Generated> {
       ...ast.map((d) => ({ code: String(d.code ?? ""), message: d.message })),
       ...ir.map((d) => ({ code: d.code ?? "", message: d.message })),
     ];
-    if (loom && errors.length === 0) return { files: await generateSystemFilesFromLoom(loom) };
+    if (loom && errors.length === 0)
+      return { files: await generateSystemFilesFromLoom(loom, { emitTrace: trace === true }) };
     const own = errors.find((e) => e.code.startsWith("loom.") && !INTERNAL.has(e.code));
     const shown = own ?? errors[0]!;
     return {
@@ -136,7 +140,7 @@ export async function sweep(
   const early = new Map<string, Outcome>();
   const projects: Project[] = [];
   for (const cell of cells) {
-    const g = await generate(cell.source);
+    const g = await generate(cell);
     if ("files" in g) projects.push({ id: cell.id, files: projectOf(g.files, DIR[kind]) });
     else early.set(cell.id, { id: cell.id, ...g });
   }
@@ -308,7 +312,7 @@ async function sweepSlots(
 /** The files of `source`'s deployable; a harvest model that does not generate
  *  is a mistake in the sweep. */
 async function harvestOf(what: string, source: string): Promise<Map<string, string>> {
-  const g = await generate(source);
+  const g = await generate({ source });
   if (!("files" in g)) throw new Error(`the '${what}' slot does not generate: ${g.errors[0]}`);
   return projectOf(g.files, DIR.node);
 }
@@ -368,7 +372,7 @@ export async function sweepLandings(
   const cells: Cell[] = [];
   for (const landing of Object.keys(LANDINGS)) {
     const source = landingModel(landing, NEUTRAL_TYPE);
-    const g = await generate(source);
+    const g = await generate({ source });
     if (!("files" in g))
       throw new Error(`the '${landing}' landing does not generate: ${g.errors[0]}`);
     const prefix = `landing/${landing}.`;

@@ -8,7 +8,7 @@
         workflow Flow {
           
         orderId: Order id
-        amount: int
+        amount: int = 0
         create(orderId: Order id, amount: int) { attempts := 0 }
         attempts: int
       

@@ -5,16 +5,6 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 1,
-      "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
@@ -22,34 +12,14 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 1,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 3,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 4,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 5,
+      "seq": 2,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -62,17 +32,7 @@
       }
     },
     {
-      "seq": 6,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 7,
+      "seq": 3,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -81,34 +41,14 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 4,
       "method": "POST",
       "path": "/api/orders/{id}/shelve",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 9,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 10,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 11,
+      "seq": 5,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -121,17 +61,7 @@
       }
     },
     {
-      "seq": 12,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 13,
+      "seq": 6,
       "method": "GET",
       "path": "/api/receipts",
       "status": 200,
@@ -150,7 +80,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 7,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -159,34 +89,14 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 8,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 17,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 18,
+      "seq": 9,
       "method": "GET",
       "path": "/api/receipts",
       "status": 200,
@@ -210,7 +120,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 10,
       "method": "GET",
       "path": "/api/receipts/{id}",
       "status": 200,
@@ -221,34 +131,14 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 11,
       "method": "POST",
       "path": "/api/receipts/{id}/drop",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 21,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 22,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 23,
+      "seq": 12,
       "method": "GET",
       "path": "/api/receipts",
       "status": 200,
@@ -267,17 +157,7 @@
       }
     },
     {
-      "seq": 24,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 25,
+      "seq": 13,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -286,7 +166,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 14,
       "method": "POST",
       "path": "/api/orders/pay-now",
       "status": 403,
@@ -300,7 +180,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 15,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -313,17 +193,7 @@
       }
     },
     {
-      "seq": 28,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 29,
+      "seq": 16,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -365,7 +235,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 17,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -374,7 +244,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 18,
       "method": "POST",
       "path": "/api/orders/close-now",
       "status": 200,
@@ -383,7 +253,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 19,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -392,14 +262,14 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 20,
       "method": "POST",
       "path": "/api/orders/{id}/shut",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 34,
+      "seq": 21,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -412,7 +282,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 22,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -468,7 +338,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -482,7 +352,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -496,7 +366,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 25,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -510,7 +380,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 26,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -524,7 +394,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 27,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -534,7 +404,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 28,
       "method": "POST",
       "path": "/api/orders/{id}/shelve",
       "status": 404,
@@ -551,7 +421,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 29,
       "method": "POST",
       "path": "/api/orders/{id}/shelve",
       "status": 404,
@@ -568,7 +438,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 30,
       "method": "POST",
       "path": "/api/orders/{id}/shelve",
       "status": 404,
@@ -585,7 +455,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 31,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 422,

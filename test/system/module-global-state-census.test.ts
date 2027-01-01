@@ -105,6 +105,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "The contexts of the node deployable being emitted, replaced wholesale by `hostContexts` at the start of every `generateTypeScriptForContexts`; read only to resolve an `exists` over another hosted context, so a stale map from an earlier run is never read by a later one.",
   },
+  "src/ir/enrich/mask-held.ts:judged": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the claim reading and the mask's expression, the two it is computed from; a re-lowered model has fresh expressions, so the entry dies with the one it describes.",
+  },
   "src/ir/plan/version-rung.ts:DECLARED": {
     discipline: "keyed-cache",
     reason:

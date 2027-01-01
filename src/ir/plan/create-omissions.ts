@@ -9,6 +9,10 @@
 //
 // Everything else in the body reads a left-out optional field as `null`, and an
 // event has no field left out.
+//
+// The hand-written body of an `extern` handler is not in the model, so it gets every
+// such field as it was sent, whatever it does with it.  Its gates are in the model, and
+// read one left out as `null`.
 
 import type {
   BoundedContextIR,
@@ -62,7 +66,6 @@ export function createOmissions(
   /** The records whose body is being asked, for a send that comes round. */
   asking: ReadonlySet<string> = new Set(),
 ): CreateOmissions {
-  if (body.extern) return NONE;
   const [only] = body.params;
   const record = body.params.length === 1 && only ? requestRecordFor(only.type, ctx) : undefined;
   if (record && record.kind !== "command") return NONE;
@@ -109,8 +112,8 @@ export function createOmissions(
         if (field !== undefined && optional.has(field) && apart?.(name)) handed.set(value, field);
       }
     });
-  if (handed.size === 0) return NONE;
-  const fields = new Set(handed.values());
+  const fields = body.extern && whole !== undefined ? optional : new Set(handed.values());
+  if (fields.size === 0) return NONE;
 
   const asSent = new Set([...handed.keys()].map(unwrapped));
   const receivers = new Set<ExprIR>();

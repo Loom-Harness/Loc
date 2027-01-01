@@ -1,11 +1,13 @@
 import { EmissionSink } from "../../util/emission-sink.js";
 import { assertNoMarkers } from "../_imports/symbol.js";
+import { tidyTsModule } from "../_imports/tidy.js";
 import { assertNoSlots, finalizeTsModule } from "../_imports/ts.js";
 import { respell, type Spelling } from "../_symbols/ts-locals.js";
 import { isModelModule } from "./layout.js";
 import { assertNoRawWriter } from "./raw-writers.js";
 import { assertCallerFromWork } from "./request-caller.js";
 import { assertAllowedImports } from "./restricted-imports.js";
+import { settledLines, settleGates } from "./ts-syntax.js";
 import { assertTypedBodies } from "./typed-bodies.js";
 
 type Resolve = (module: string, path: string | undefined) => string;
@@ -29,6 +31,8 @@ export class TsOutputMap extends EmissionSink {
   /** `resolve` names the layout's virtual modules (`~@ids`) for each file. */
   private readonly resolve: Resolve | undefined;
   private readonly spellings = new Map<string, Spelling>();
+  /** Each module that `settleGates` changed, as its emitter wrote it. */
+  private readonly raw = new Map<string, string>();
 
   constructor(label: string, resolve?: Resolve) {
     super(label);
@@ -37,11 +41,15 @@ export class TsOutputMap extends EmissionSink {
 
   private finalize(path: string, content: string): string {
     if (!/\.tsx?$/.test(path)) return content;
-    const resolved = finalizeTsModule(content, {
-      path,
-      isModelModule,
-      ...(this.resolve ? { resolve: this.resolve } : {}),
-    });
+    const settled = settleGates(content);
+    if (settled !== content) this.raw.set(path, content);
+    const resolved = tidyTsModule(
+      finalizeTsModule(settled, {
+        path,
+        isModelModule,
+        ...(this.resolve ? { resolve: this.resolve } : {}),
+      }),
+    );
     assertNoRawWriter(path, resolved);
     assertCallerFromWork(path, resolved);
     assertTypedBodies(path, resolved);
@@ -66,6 +74,17 @@ export class TsOutputMap extends EmissionSink {
     const spelling = this.spellings.get(path);
     if (!spelling) throw new Error(`${path}: no module was written there`);
     return spelling;
+  }
+
+  /** The lines of the module at `path` that the emitter wrote as `fragment`, once its gates
+   *  are in their final form.  Lines left out are the last ones. */
+  settledFragment(path: string, fragment: string): string {
+    const raw = this.raw.get(path) ?? "";
+    const from = raw.indexOf(fragment);
+    if (from < 0) return fragment;
+    const start = raw.slice(0, from).split("\n").length - 1;
+    const lines = settledLines(raw).slice(start, start + fragment.split("\n").length);
+    return lines.filter((l) => l !== undefined).join("\n");
   }
 
   /** Fail closed: no emitted file may carry an unresolved marker, slot or

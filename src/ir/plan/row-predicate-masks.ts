@@ -16,6 +16,7 @@
 import { conditionLabel, type Label, revealsToNobody } from "../enrich/mask-flow.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
+import { claimsOf } from "../util/caller-claims.js";
 import {
   principalIdType,
   type RowAccess,
@@ -111,10 +112,14 @@ export function maskedRowPredicates(
       memberLabel: (o: string | undefined, m: string): Label => names.memberLabel(o ?? agg.name, m),
       functionOf: (o: string | undefined, n: string) => names.functionOf(o ?? agg.name, n),
       insideOf: names.insideOf,
+      claims: claimsOf(sys),
     };
     for (const access of ["read", "write"] as const) {
       for (const { rule, generated, e } of partsOf(agg, access, ctx, sys)) {
-        const label = conditionLabel(e, scope, new Set(), (x, l) => waived.set(x, [...l.keys()]));
+        const label = conditionLabel(e, scope, new Set(), (x, l) => waived.set(x, [...l.keys()]), {
+          judges: "caller",
+          as: "gate",
+        });
         const vias = [...label].filter(([, m]) => !revealsToNobody(m.unless)).map(([via]) => via);
         if (vias.length === 0) continue;
         found.set(`${agg.name} ${rule}`, { aggregate: agg.name, rule, vias, generated });

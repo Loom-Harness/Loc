@@ -36,7 +36,11 @@ import { validateCanWriteScope } from "./checks/can-write-scope-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
 import { validateColumnNameCollisions } from "./checks/column-name-checks.js";
-import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
+import {
+  validateEventLogStarts,
+  validateServerInitialisedFields,
+  validateWorkflowStarts,
+} from "./checks/constructibility-checks.js";
 import { validateContextRootNames } from "./checks/context-root-name-checks.js";
 import { validateContractNames } from "./checks/contract-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
@@ -53,7 +57,6 @@ import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import { validateEnumValuesNeverSet } from "./checks/enum-value-never-set-checks.js";
 import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
-import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateForeignAnswers } from "./checks/foreign-answer-checks.js";
 import { validateFrozenTargets, warnExperimentalTargets } from "./checks/frozen-target-checks.js";
@@ -151,6 +154,7 @@ import { validateServicePrincipalGates } from "./checks/service-principal-gate-c
 import { validateSessionEffectAuth } from "./checks/session-effect-checks.js";
 import { validateSharedNames } from "./checks/shared-name-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
+import { validateStateGates } from "./checks/state-gate-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
   validateContainmentCycles,
@@ -537,6 +541,7 @@ function validateLoomModelIn(
     // there, and one the caller's `can` query does not answer.
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateCalledOperations(ctx, diags);
+      for (const ctx of mod.contexts) validateStateGates(ctx, diags);
     }
     // Advisory `loom.loop-gate-not-implied`: a loop over a list read calls a
     // `when`-gated operation whose gate the read's predicate does not carry.
@@ -634,6 +639,7 @@ function validateLoomModelIn(
     validateApplierBodies(c, diags);
     validateLambdaBlocks(c, diags);
     validateEventLogStarts(c, diags);
+    validateWorkflowStarts(c, diags);
     validatePartConstructionOwner(c, diags);
     validateProjections(c, diags, systemOfContext.get(c));
     validateAggregateConstructible(c, diags);

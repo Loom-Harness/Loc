@@ -5,16 +5,6 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 1,
-      "method": "POST",
       "path": "/api/videos",
       "status": 201,
       "body": {
@@ -22,7 +12,7 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 1,
       "method": "GET",
       "path": "/api/videos/{id}",
       "status": 200,
@@ -60,21 +50,21 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "GET",
       "path": "/api/videos/{id}/views",
       "status": 200,
       "body": "9007199254740993"
     },
     {
-      "seq": 4,
+      "seq": 3,
       "method": "POST",
       "path": "/api/videos/{id}/bump",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 5,
+      "seq": 4,
       "method": "GET",
       "path": "/api/videos/{id}",
       "status": 200,
@@ -112,14 +102,14 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 5,
       "method": "POST",
       "path": "/api/videos/{id}/bump_by_likes",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 7,
+      "seq": 6,
       "method": "GET",
       "path": "/api/videos/{id}",
       "status": 200,
@@ -159,14 +149,14 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 7,
       "method": "POST",
       "path": "/api/videos/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 9,
+      "seq": 8,
       "method": "GET",
       "path": "/api/videos/{id}",
       "status": 200,
@@ -199,7 +189,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 9,
       "method": "POST",
       "path": "/api/videos/{id}/cap",
       "status": 409,
@@ -217,7 +207,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 10,
       "method": "POST",
       "path": "/api/videos/{id}/cap",
       "status": 200,
@@ -251,20 +241,28 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 11,
       "method": "DELETE",
       "path": "/api/videos/{id}",
       "status": 204,
       "body": ""
     },
     {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/videos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
       "seq": 13,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
+      "path": "/api/videos",
+      "status": 201,
       "body": {
-        "parked": [],
-        "settled": true
+        "id": "<volatile:key>"
       }
     },
     {
@@ -278,24 +276,6 @@
     },
     {
       "seq": 15,
-      "method": "POST",
-      "path": "/api/videos",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 16,
-      "method": "POST",
-      "path": "/api/videos",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 17,
       "method": "GET",
       "path": "/api/videos?dir=asc&sort=views",
       "status": 200,
@@ -384,7 +364,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 16,
       "method": "GET",
       "path": "/api/videos?dir=desc&sort=views",
       "status": 200,
@@ -473,7 +453,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 17,
       "method": "GET",
       "path": "/api/videos/seen/{id}",
       "status": 200,
@@ -537,7 +517,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 18,
       "method": "GET",
       "path": "/api/videos/above?min=9007199254740994",
       "status": 200,
@@ -576,7 +556,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 19,
       "method": "GET",
       "path": "/api/projections/totals",
       "status": 200,
@@ -590,7 +570,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 20,
       "method": "GET",
       "path": "/api/projections/by_views",
       "status": 200,
@@ -616,17 +596,7 @@
       }
     },
     {
-      "seq": 23,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 24,
+      "seq": 21,
       "method": "POST",
       "path": "/api/videos",
       "status": 201,
@@ -635,41 +605,21 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 22,
       "method": "POST",
       "path": "/api/videos/{id}/bump",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 26,
+      "seq": 23,
       "method": "POST",
       "path": "/api/videos/{id}/bump",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 28,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 29,
+      "seq": 24,
       "method": "GET",
       "path": "/api/projections/seen_board/{id}",
       "status": 200,
@@ -681,7 +631,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 25,
       "method": "GET",
       "path": "/api/projections/seen_board",
       "status": 200,
@@ -707,17 +657,7 @@
       }
     },
     {
-      "seq": 31,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 32,
+      "seq": 26,
       "method": "GET",
       "path": "/api/archives",
       "status": 200,
@@ -737,7 +677,7 @@
       ]
     },
     {
-      "seq": 33,
+      "seq": 27,
       "method": "POST",
       "path": "/api/archives",
       "status": 201,
@@ -746,7 +686,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 28,
       "method": "GET",
       "path": "/api/archives/{id}",
       "status": 200,
@@ -764,14 +704,14 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 29,
       "method": "POST",
       "path": "/api/archives/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 36,
+      "seq": 30,
       "method": "GET",
       "path": "/api/archives/{id}",
       "status": 200,
@@ -784,14 +724,14 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 31,
       "method": "DELETE",
       "path": "/api/archives/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 38,
+      "seq": 32,
       "method": "POST",
       "path": "/api/meters",
       "status": 201,
@@ -800,14 +740,14 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 33,
       "method": "POST",
       "path": "/api/meters/{id}/read",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 40,
+      "seq": 34,
       "method": "GET",
       "path": "/api/meters/{id}",
       "status": 200,
@@ -818,7 +758,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 35,
       "method": "GET",
       "path": "/api/meters/{id}",
       "status": 200,
@@ -829,7 +769,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 36,
       "method": "GET",
       "path": "/api/meters",
       "status": 200,
@@ -842,7 +782,7 @@
       ]
     },
     {
-      "seq": 43,
+      "seq": 37,
       "method": "GET",
       "path": "/api/meters/{id}/events",
       "status": 200,
@@ -870,17 +810,7 @@
       }
     },
     {
-      "seq": 44,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 45,
+      "seq": 38,
       "method": "POST",
       "path": "/api/videos",
       "status": 201,
@@ -889,7 +819,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 39,
       "method": "POST",
       "path": "/api/videos/{id}/bump",
       "status": 422,
@@ -903,7 +833,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 40,
       "method": "PATCH",
       "path": "/api/videos",
       "status": 405,
@@ -917,7 +847,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 41,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -931,7 +861,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 42,
       "method": "POST",
       "path": "/api/videos",
       "status": 400,
@@ -945,7 +875,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 43,
       "method": "GET",
       "path": "/api/projections/seen_board/{id}",
       "status": 404,
@@ -959,7 +889,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 44,
       "method": "POST",
       "path": "/api/videos/{id}/bump_by_likes",
       "status": 404,
@@ -976,7 +906,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 45,
       "method": "POST",
       "path": "/api/videos/{id}/bump_by_likes",
       "status": 404,
@@ -993,7 +923,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 46,
       "method": "POST",
       "path": "/api/videos/{id}/bump_by_likes",
       "status": 404,
@@ -1010,7 +940,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 47,
       "method": "POST",
       "path": "/api/videos/{id}/bump",
       "status": 422,

@@ -55,7 +55,7 @@ describe("node/Hono projection `requires` gate emission", () => {
     const body = handlerBody(r, "AdminOrders");
     expect(body).toContain("const currentUser = work.caller.user;");
     expect(body).toMatch(
-      /if \(!\(.*currentUser\.role === "admin"\)\)+ throw new ForbiddenError\("Forbidden: projection AdminOrders"\);/,
+      /if \(.*currentUser\.role !== "admin"\) throw new ForbiddenError\("Forbidden: projection AdminOrders"\);/,
     );
     // The gate precedes the read the entry hands to the projection's reader.
     expect(body.indexOf("ForbiddenError")).toBeLessThan(

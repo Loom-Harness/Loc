@@ -54,12 +54,14 @@ interface Client {
   /** Gives it back to the pool.  Set for as long as somebody holds it. */
   release?: (err?: unknown) => void;
 }
+
 interface PoolOptions {
   max?: number;
   keepAlive?: boolean;
   keepAliveInitialDelayMillis?: number;
   password?: unknown;
 }
+
 interface Pool {
   options: PoolOptions;
   Client: new (options: PoolOptions & { query_timeout: number }) => Client;

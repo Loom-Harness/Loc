@@ -109,6 +109,7 @@ system EphemeralListenersSys {
     // Shape B: a durable channel also carries the event, so its fold is
     // delivered after the commit, once.
     ShopApi.shipOrder(id: ok.id)
+    settle
     expect(ShopApi.getShipments(key: ok.id).shipped).toBe(1)
     expect(ShopApi.listShipments().items.count()).toBe(1)
     expect(ShopApi.stuck().total).toBe(0)

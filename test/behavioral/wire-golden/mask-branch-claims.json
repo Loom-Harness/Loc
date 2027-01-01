@@ -1,0 +1,736 @@
+{
+  "case": "mask-branch-claims",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": true,
+        "limit": 500,
+        "matched": 500,
+        "score": 7
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": true,
+        "limit": 500,
+        "matched": 500,
+        "score": 7
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": true,
+        "limit": 500,
+        "matched": 500,
+        "score": 7
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": false,
+        "limit": null,
+        "matched": null,
+        "score": null
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": false,
+        "limit": null,
+        "matched": null,
+        "score": null
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": false,
+        "limit": null,
+        "matched": null,
+        "score": null
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": true,
+        "limit": null,
+        "matched": null,
+        "score": null
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": true,
+        "limit": null,
+        "matched": null,
+        "score": null
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": true,
+        "limit": null,
+        "matched": null,
+        "score": null
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/cards/{id}/limit",
+      "status": 200,
+      "body": {
+        "away": true,
+        "limit": null,
+        "matched": null,
+        "score": null
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/cards/{id}/peek",
+      "status": 200,
+      "body": 9
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/cards/{id}/raise",
+      "status": 200,
+      "body": 9
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/cards/{id}/shown",
+      "status": 200,
+      "body": 9
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/cards/{id}/adopt",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/cards/{id}/adopt",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/cards/{id}/rate",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/cards/{id}/peek",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/cards/{id}/peek",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/cards/{id}/rate",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/rate",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/cards/{id}/peek",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/cards/{id}/peek",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/cards/{id}/raise",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/cards/{id}/raise",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/cards/{id}/shown",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/cards/{id}/shown",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/cards/{id}/adopt",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "limit": null,
+        "name": "adopted",
+        "rowVersion": 4,
+        "score": null
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/cards/{id}/can_close",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/cards/{id}/can_close",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/cards/{id}/can_close",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/cards/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/cards/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/cards/{id}/can_close",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/cards/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/cards?dir=desc&sort=name",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "limit": 1,
+            "name": "closed",
+            "rowVersion": 2,
+            "score": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "limit": 9,
+            "name": "adopted",
+            "rowVersion": 4,
+            "score": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "limit": 3,
+            "name": "Zoe B",
+            "rowVersion": 2,
+            "score": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "limit": 500,
+            "name": "Ann",
+            "rowVersion": 1,
+            "score": 7
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/cards?dir=desc&sort=name",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "limit": null,
+            "name": "closed",
+            "rowVersion": 2,
+            "score": null
+          },
+          {
+            "id": "<volatile:key>",
+            "limit": null,
+            "name": "adopted",
+            "rowVersion": 4,
+            "score": null
+          },
+          {
+            "id": "<volatile:key>",
+            "limit": null,
+            "name": "Zoe B",
+            "rowVersion": 2,
+            "score": null
+          },
+          {
+            "id": "<volatile:key>",
+            "limit": null,
+            "name": "Ann",
+            "rowVersion": 1,
+            "score": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 35,
+      "method": "DELETE",
+      "path": "/api/cards/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Card {id} not found",
+        "instance": "/api/cards/{id}",
+        "params": {
+          "type": "Sales.Card"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "PATCH",
+      "path": "/api/cards",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/cards",
+        "instance": "/api/cards",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/cards",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "desk": null,
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/cards/{id}/peek",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Card {id} not found",
+        "instance": "/api/cards/{id}/peek",
+        "params": {
+          "type": "Sales.Card"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/cards/{id}/peek",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Card {id} not found",
+        "instance": "/api/cards/{id}/peek",
+        "params": {
+          "type": "Sales.Card"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/cards/{id}/peek",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Card {id} not found",
+        "instance": "/api/cards/{id}/peek",
+        "params": {
+          "type": "Sales.Card"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/cards/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Card {id} not found",
+        "instance": "/api/cards/{id}/update",
+        "params": {
+          "type": "Sales.Card"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/cards/{id}/close",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/cards/{id}/close",
+        "instance": "/api/cards/{id}/close",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/cards/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/cards/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/cards/{id}/rate",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/cards/{id}/rate",
+        "instance": "/api/cards/{id}/rate",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/cards/{id}/rate",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/rate",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/cards/{id}/rate",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/rate",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
+      "path": "/api/cards/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/cards/{id}/update",
+        "instance": "/api/cards/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/cards/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/cards/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

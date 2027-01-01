@@ -66,6 +66,7 @@ system EventOrg {
     let basic = CoreApi.createPlan(code: "basic")
     CoreApi.notePlan(id: basic.id)
     CoreApi.notePlan(id: basic.id)
+    settle
     expect(CoreApi.getNotes(key: basic.id).count).toBe(2)
 
     // Another tenant: the invoice is invisible, the shared plan is not.
@@ -78,6 +79,7 @@ system EventOrg {
     expect(CoreApi.listNotes().items.length).toBe(0)
     expect(CoreApi.getNotes(key: basic.id)).toThrow(404)
     CoreApi.notePlan(id: basic.id)
+    settle
     expect(CoreApi.getNotes(key: basic.id).count).toBe(1)
 
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }

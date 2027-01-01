@@ -16,7 +16,7 @@ const UNPAIRED = `system S { subdomain O { context O has handlers {
   channel L { carries: [OrderPlaced, PaymentReceived]  delivery: broadcast  retention: ephemeral }
   workflow Tally persistedAs: eventLog {
     orderId: Order id
-    total: int
+    total: int = 0
     create(p: OrderPlaced) by p.order { emit PaymentReceived { order: p.order, amount: 0 } }
     on(pr: PaymentReceived) by pr.order { emit PaymentReceived { order: pr.order, amount: total } }
     apply(pr: PaymentReceived) { total := total + pr.amount }

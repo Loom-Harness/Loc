@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useParams, Link as RouterLink } from "react-router";
 import { useNavigate } from "../../lib/page-per-path";
 import { ApiError } from "../../api/client";
-import { CustomerResponse, UpdateCustomerRequest, type UpdateCustomerFormState, useUpdateCustomer } from "../../api/customer";
+import { CustomerResponse, UpdateCustomerRequest, type UpdateCustomerFormState, useUpdateCustomer, useCustomerById, useDeleteCustomer } from "../../api/customer";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
@@ -18,8 +18,6 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useForm } from "react-hook-form";
 import { toast as sonnerToast } from "sonner";
-import { useCustomerById } from "../../api/customer";
-import { useDeleteCustomer } from "../../api/customer";
 function UpdateCustomerDialog({ mutation, id, record }: { mutation: ReturnType<typeof useUpdateCustomer>; id: string; record: CustomerResponse }) {
   // What the open dialog sends; there is none while it is closed.
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();

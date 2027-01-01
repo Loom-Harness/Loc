@@ -32,6 +32,7 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { withFileNames } from "../../util/file-ref.js";
+import { containsHatchTag } from "../../util/hatch.js";
 import { humanize, kebabFile, lowerFirst, snake } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -60,7 +61,11 @@ import {
   servesHistory,
 } from "../_frontend/contract.js";
 import { e2eHarnessFiles, e2eSignsIn } from "../_frontend/e2e-harness.js";
-import { componentImportSpecifier, externComponentNamesOf } from "../_frontend/extern-shim.js";
+import {
+  componentImportSpecifier,
+  externComponentNamesOf,
+  isExternPath,
+} from "../_frontend/extern-shim.js";
 import { formTextModuleTs } from "../_frontend/form-text-runtime.js";
 import {
   renderI18nParams,
@@ -101,6 +106,7 @@ import {
   workflowsModuleScopeOfContract,
 } from "../_frontend/workflows-module.js";
 import { withLiveRuleTexts } from "../_i18n/rule-text.js";
+import { tidyTsModule } from "../_imports/tidy.js";
 import { kitFile } from "../_kit/kit.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
@@ -128,7 +134,7 @@ import {
   reactLibFormFailureTsx,
   reactLibUnseenValueTsx,
 } from "./emit-templates.js";
-import { REACT_ENUMS_PATH, renderEnumsModule } from "./enums-module.js";
+import { REACT_ENUMS_PATH, renderEnumsModule, shareValueLists } from "./enums-module.js";
 import {
   emitExternFrames,
   frameImports,
@@ -167,7 +173,8 @@ import {
   reactRefusalToast,
   uiUsesToastEffect,
 } from "./toast-runtime.js";
-import { dropUnused } from "./unused.js";
+import { withoutActiveMark } from "./unread.js";
+import { dropPackages, dropUnused } from "./unused.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 import { DRAFT_PARAMS_PATH, draftParamsTs, WRITE_PATH, WRITE_TS } from "./write-runtime.js";
 
@@ -988,7 +995,8 @@ function reactProject(
   if ([...out.values()].some((c) => c.includes(SORT_HEADER_MARKER))) {
     out.set(REACT_SORT_HEADER_PATH, REACT_SORT_HEADER);
   }
-  const enums = renderEnumsModule(out.values(), emitCtx.walkerModel);
+  if (livePack) shareValueLists(out, emitCtx.walkerModel);
+  const enums = renderEnumsModule(out, emitCtx.walkerModel);
   if (enums) out.set(REACT_ENUMS_PATH, enums);
   // A `long` has its JSON form from this module, so the entry loads it first.
   if (holdsLong(ui) || [...out.values()].some((c) => /"\.[./]*(?:\/lib)?\/long"/.test(c))) {
@@ -1010,12 +1018,21 @@ function reactProject(
 
   if (livePack) {
     // The theme the model declares, and what the author's own pack writes.
-    const kept = parseBuiltinDesignRef(design) === null ? [...packFiles.keys()] : [];
+    const packed = parseBuiltinDesignRef(design) !== null;
+    const kept = !packed ? [...packFiles.keys()] : [];
     if (host.theme || kept.length > 0) kept.push("src/theme.ts");
     // The host of an embedded app takes no browser tests, so nothing they name counts.
     if (options.pathPrefix)
       for (const p of [...out.keys()]) if (p.startsWith("e2e/")) out.delete(p);
+    out.replace("src/App.tsx", withoutActiveMark(out.get("src/App.tsx")!));
+    for (const [path, text] of [...out])
+      if (/^src\/.*\.tsx?$/.test(path) && !packFiles.has(path))
+        out.replace(path, tidyTsModule(text, { oneLine: true }));
     dropUnused(out, new Set(kept));
+    // An author's own pack lists its packages itself, and what a hand-written file
+    // imports is not there to be read.
+    const handWritten = [...out].some(([p, t]) => isExternPath(p) || containsHatchTag(t));
+    if (packed && !handWritten) dropPackages(out);
   }
 
   if (pack.references) assertImportsResolve(new Map(out));

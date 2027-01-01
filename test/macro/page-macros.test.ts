@@ -486,6 +486,31 @@ describe("`actions`", () => {
       record("actions(of: Task, via: [CoreApi], id: id, from: dat)"),
       "loom.page-macro-argument: `actions(from: dat)`",
     ],
+    [
+      "a `from:` that is a field of the record",
+      record("actions(of: Task, via: [CoreApi], id: id, from: data.title)"),
+      "loom.page-macro-argument: `actions(from: data.title)`: 'data.title' is of type 'string'",
+    ],
+    [
+      "a `from:` that is an id",
+      record("actions(of: Task, via: [CoreApi], id: id, from: id)"),
+      "loom.page-macro-argument: `actions(from: id)`: 'id' is of type 'Task id'",
+    ],
+    [
+      "a `from:` that is null",
+      record("actions(of: Task, via: [CoreApi], id: id, from: null)"),
+      "loom.page-macro-argument: `actions(from: null)`: 'null' is of type 'null'",
+    ],
+    [
+      "a `from:` that is a lambda",
+      record("actions(of: Task, via: [CoreApi], id: id, from: x => x)"),
+      "loom.page-macro-argument: `actions(from: x => x)`: 'x => x' is of type 'lambda'",
+    ],
+    [
+      "a `from:` that is no field of the record",
+      record("actions(of: Task, via: [CoreApi], id: id, from: data.nope)"),
+      "loom.page-macro-argument: `actions(from: data.nope)`: 'data.nope' names nothing here",
+    ],
     ["a `Group` around it", record(`Group { ${ALL} }`), "loom.page-macro-place: "],
     [
       "a component with its name",
@@ -661,7 +686,7 @@ describe("`columns` over a workflow", () => {
 
   it("shows a state field added after the unfold", async () => {
     const add = (source: string) =>
-      source.replace("since: datetime?", "since: datetime?  tries: int");
+      source.replace("since: datetime?", "since: datetime?  tries: int = 0");
     const unfolded = await unfold(flow(), "pages", "Web");
     expect(unfolded).toContain("columns(of: Delivery, except: [parcel])");
     const app = await web(add(unfolded));

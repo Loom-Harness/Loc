@@ -142,6 +142,7 @@ system Mem {
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "bob@x.test", emailVerified: true }
     let request = MemApi.createMemberErasure(user: "bob")
     as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    settle
     let ra = MemApi.getMemberById(id: a.id)
     expect(ra.status).toBe(erased)
     expect(ra.name).toBe("")
@@ -160,6 +161,7 @@ system Mem {
     MemApi.createMember(email: "bob@x.test", role: "clerk")
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "bob@x.test", emailVerified: true }
     let request = MemApi.createMemberErasure(user: "bob")
+    settle
     // The requests are shared data, one per person who asked to be erased:
     // with no `read MemberErasure` line their reads are refused, to the person
     // who filed one and to every tenant's admin alike.
@@ -346,6 +348,7 @@ system Mem {
     as { id: "tia", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "tia@x.test", emailVerified: true }
     MemApi.createMemberErasure(user: "tia")
     as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    settle
     expect(MemApi.getMemberHistory(id: t.id).items.where(e => e.action == "rename").count).toBe(1)
   }
 

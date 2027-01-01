@@ -5,16 +5,6 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 1,
-      "method": "POST",
       "path": "/api/members",
       "status": 201,
       "body": {
@@ -22,7 +12,7 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 1,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -31,7 +21,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -42,7 +32,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 3,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 200,
@@ -59,7 +49,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 4,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -73,7 +63,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 5,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -87,17 +77,7 @@
       }
     },
     {
-      "seq": 7,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 8,
+      "seq": 6,
       "method": "GET",
       "path": "/api/notes",
       "status": 403,
@@ -111,17 +91,7 @@
       }
     },
     {
-      "seq": 9,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 10,
+      "seq": 7,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -134,7 +104,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 8,
       "method": "POST",
       "path": "/api/members",
       "status": 403,
@@ -148,7 +118,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 9,
       "method": "GET",
       "path": "/api/access_records",
       "status": 200,
@@ -170,7 +140,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 10,
       "method": "GET",
       "path": "/api/notes",
       "status": 403,
@@ -184,17 +154,7 @@
       }
     },
     {
-      "seq": 14,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 15,
+      "seq": 11,
       "method": "POST",
       "path": "/api/partners/link",
       "status": 403,
@@ -208,7 +168,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 12,
       "method": "POST",
       "path": "/api/partners/unlink",
       "status": 403,
@@ -222,17 +182,7 @@
       }
     },
     {
-      "seq": 17,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 18,
+      "seq": 13,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -241,7 +191,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 14,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -250,14 +200,14 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 15,
       "method": "POST",
       "path": "/api/tell",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 21,
+      "seq": 16,
       "method": "POST",
       "path": "/api/tell",
       "status": 403,
@@ -271,27 +221,7 @@
       }
     },
     {
-      "seq": 22,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 23,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 24,
+      "seq": 17,
       "method": "GET",
       "path": "/api/notes?dir=asc&sort=text",
       "status": 200,
@@ -315,7 +245,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 18,
       "method": "PATCH",
       "path": "/api/members",
       "status": 405,
@@ -329,7 +259,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 19,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -343,7 +273,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 20,
       "method": "POST",
       "path": "/api/members",
       "status": 400,
@@ -357,7 +287,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 21,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -371,7 +301,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 22,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -387,7 +317,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 23,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -396,7 +326,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 24,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 401,
@@ -410,7 +340,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 25,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -424,7 +354,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 26,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -438,7 +368,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 27,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 401,
@@ -452,7 +382,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 28,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -466,7 +396,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 29,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,

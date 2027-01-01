@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useParams, Link as RouterLink } from "react-router";
 import { useNavigate } from "../../lib/page-per-path";
 import { ApiError } from "../../api/client";
-import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineFormState, useAddLine, useConfirmOrder, useUpdateOrder } from "../../api/order";
+import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineFormState, useAddLine, useConfirmOrder, useUpdateOrder, useOrderById, useDeleteOrder } from "../../api/order";
 import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
@@ -26,8 +26,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useForm } from "react-hook-form";
 import { toast as sonnerToast } from "sonner";
-import { useOrderById } from "../../api/order";
-import { useDeleteOrder } from "../../api/order";
 function UpdateOrderDialog({ mutation, id, record }: { mutation: ReturnType<typeof useUpdateOrder>; id: string; record: OrderResponse }) {
   // What the open dialog sends; there is none while it is closed.
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
@@ -102,6 +100,7 @@ function UpdateOrderDialog({ mutation, id, record }: { mutation: ReturnType<type
     </Dialog>
   );
 }
+
 function AddLineDialog({ mutation, id }: { mutation: ReturnType<typeof useAddLine>; id: string }) {
   // What the open dialog sends; there is none while it is closed.
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
@@ -198,6 +197,7 @@ function AddLineDialog({ mutation, id }: { mutation: ReturnType<typeof useAddLin
     </Dialog>
   );
 }
+
 function ConfirmOrderDialog({ mutation, id }: { mutation: ReturnType<typeof useConfirmOrder>; id: string }) {
   // What the open dialog sends; there is none while it is closed.
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();

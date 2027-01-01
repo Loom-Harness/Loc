@@ -12,7 +12,7 @@
 //   - every handler body the node emitter renders goes through
 //     `answersReferencedDelete`, so a handler's delete cannot skip the arm;
 //   - `ReferencedInUseError` is answered by one `onError` arm
-//     (`referencedDeleteArmLines`), which both router ladders splice in;
+//     (`referencedDeleteArmLines`), in the ladder every router uses;
 //   - in the generated node app of the `referenced-delete-scaffolded` fixture,
 //     every router whose routes call a dispatch that raises the refusal (the
 //     api's explicit routes, a workflow sending to the handler) answers it;
@@ -94,7 +94,7 @@ describe("referenced-delete census", () => {
     expect(workflow).toMatch(/\breferencedDeleteAnswer\(/);
   });
 
-  it("one onError arm answers ReferencedInUseError, spliced into both router ladders", () => {
+  it("one onError arm answers ReferencedInUseError, in the ladder every router uses", () => {
     const answering = nodeFiles.filter((f) =>
       /instanceof \$\{T\.ReferencedInUseError\}|instanceof ReferencedInUseError/.test(code(f)),
     );
@@ -102,9 +102,11 @@ describe("referenced-delete census", () => {
     expect(code("src/platform/hono/shared/error-ladder.ts")).toMatch(
       /\breferencedDeleteArmLines\(/,
     );
-    const workflow = code("src/platform/hono/shared/workflow-builder.ts");
-    expect(workflow).toMatch(/\breferencedDeleteArmLines\(/);
-    expect(workflow).toMatch(/\bworkflowsReachDelete\(/);
+    // The ladder is one module, and holds the arm where a workflow reaches a delete too.
+    expect(code("src/platform/hono/shared/workflow-builder.ts")).toMatch(/"answerErrors"/);
+    expect(code("src/platform/hono/shared/emit.ts")).toMatch(
+      /referencedDelete: [^\n]*\bworkflowsReachDelete\(/,
+    );
   });
 
   it("every generated router that can reach a deleting dispatch answers the refusal", async () => {

@@ -83,7 +83,7 @@ system InventorySystem {
       // react/svelte/vue build gates.
       workflow ReservationTracker persistedAs: eventLog {
         warehouseId: Warehouse id   // correlation field → stream key
-        reservedUnits: int          // folded state
+        reservedUnits: int = 0          // folded state
 
         create(r: ItemReserved) by r.warehouse {
           emit ReservationRecorded { warehouse: r.warehouse, units: r.qty }

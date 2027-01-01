@@ -80,6 +80,7 @@ import { domainClassType, renderModuleExpr } from "./render-module-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import { drizzleOrderBy, drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
 import { DB, T, TT } from "./ts-symbols.js";
+import { tsNot, tsPlain } from "./ts-syntax.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -639,7 +640,7 @@ function baseReadHead(
     `  const currentUser = work.caller.user ?? null;`,
     ...gates.map(
       (g) =>
-        `  if (!currentUser || !(${renderModuleExpr(ladderPredicates(findLadder(g.find))[0])})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
+        `  if (!currentUser || ${tsNot(tsPlain(renderModuleExpr(ladderPredicates(findLadder(g.find))[0])))}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
     ),
   ];
 }

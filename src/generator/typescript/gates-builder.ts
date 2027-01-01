@@ -64,7 +64,7 @@ import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
 import { openOnWork, repositoryRef } from "./open-repository.js";
 import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
-import { tsNot } from "./ts-syntax.js";
+import { type GateText, gateStatements, tsNot, tsPlain } from "./ts-syntax.js";
 import { refusalsAskViewer } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -221,7 +221,7 @@ const FRAME = [
   "work",
   "_work",
   "entryOf",
-  "own",
+  "storeWork",
   "patch",
   "onAllowed",
   "writable",
@@ -254,9 +254,8 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const asksViewer = refusalsAskViewer(agg, ctx);
   const refused = (act: string): string =>
     asksViewer ? `${T.refusedTo}(${T.stampedBy}(work.caller).currentUser, () => ${act})` : act;
-  /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the
-   *  type is let go: a store whose rows are a user's refuses nobody itself. */
-  const existsWork = `${T.own}(work) as never`;
+  /** The `work` a gate's `exists` opens its store on. */
+  const existsWork = `${T.storeWork}(work)`;
   const { readOnly } = names;
   /** An act on a row the body read, ahead of its gates. */
   const admits = (act: string): string[] =>
@@ -279,19 +278,17 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     paramExpr: (name: string) => string,
     /** Judged only when this holds. */
     when: readonly string[] = [],
-  ): string => {
-    const expr = gateForAnyPrincipal(g.expr);
-    const pred = renderModuleExpr(expr, {
+  ): GateText => ({
+    when,
+    holds: renderModuleExpr(gateForAnyPrincipal(g.expr), {
       thisName: row,
       readOnlyThis: true,
       principalExpr: "work.caller.user",
       existsWork,
       paramExpr,
-    });
-    // Widened: a refused claim would narrow the principal, and a later gate that
-    // compares the claim to another literal would not compile (TS2367).
-    return `if (${when.map((w) => `${w} && `).join("")}!((${pred}) as boolean)) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
-  };
+    }),
+    refuse: `throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`,
+  });
   /** `may<Act><Agg>` and `may<Act><Agg>Row`: a rung on its own. */
   const rung = (
     name: string,
@@ -340,15 +337,16 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       ...(asks && admit.length === 0 ? [`  ${T.entryOf}(work);`] : []),
       ...admit.map((l) => `  ${l}`),
       ...(bound.length > 0 ? [`  const { ${bound.join(", ")} } = args;`] : []),
-      ...gates.map(
-        (g) =>
-          `  ${check(g, local, [
+      ...gateStatements(
+        gates.map((g) =>
+          check(g, local, [
             ...params
               .filter((p) => gateParams(g).has(p.name))
               .map((p) => `${local(p.name)} !== undefined`),
             ...(masked.includes(g) ? [sentFlag(g.maskWriteOf!)] : []),
-          ])}`,
-      ),
+          ]),
+        ),
+      ).map((l) => `  ${l}`),
       "}",
     );
   };
@@ -392,7 +390,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         // it for somebody.
         ...(saysWho ? [`by = ${T.stampedBy}(work.caller)`] : []),
       ].join(", ")}): Promise<${names.fresh}> {`,
-      ...gates.map((g) => `  ${check(g, input)}`),
+      ...gateStatements(gates.map((g) => check(g, input))).map((l) => `  ${l}`),
       `  return ${T.pass}(work, ${refused(`${A}.create(input${passesUser ? ", work.caller.user" : ""}${saysWho ? ", by" : ""})`)}, "new"${tenantArgs(agg, ctx)}) as unknown as ${names.fresh};`,
       "}",
     );
@@ -421,6 +419,18 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     }
     const pauses = pausesBeforeAct(op);
     const errors = errorTags(op.returnType);
+    const refusedState = state
+      ? tsNot(
+          tsPlain(
+            renderModuleExpr(state, {
+              thisName: row,
+              readOnlyThis: true,
+              paramExpr: local,
+              existsWork,
+            }),
+          ),
+        )
+      : undefined;
     const run = [
       ...admits(own.run),
       ...(patch
@@ -431,12 +441,14 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
             }),
           )
         : []),
-      ...all.map((g) =>
-        check(
-          g,
-          local,
-          ((key) => (key === undefined ? [] : [`patch.${N.field(key)} !== undefined`]))(
-            maskWritePresenceParam(op, g),
+      ...gateStatements(
+        all.map((g) =>
+          check(
+            g,
+            local,
+            ((key) => (key === undefined ? [] : [`patch.${N.field(key)} !== undefined`]))(
+              maskWritePresenceParam(op, g),
+            ),
           ),
         ),
       ),
@@ -448,9 +460,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         T.requestLog,
       ),
       `${T.recordDomainOperation}(${JSON.stringify(A)}, ${JSON.stringify(op.name)});`,
-      ...(state
+      ...(refusedState !== undefined
         ? [
-            `if (${tsNot(renderModuleExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork }))}) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (${refusedState}) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
       `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => ${refused(
@@ -507,7 +519,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         ...(all.length > 0 ? [ON_ALLOWED] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
       ...admits(names.destroy).map((l) => `  ${l}`),
-      ...all.map((g) => `  ${check(g, local)}`),
+      ...gateStatements(all.map((g) => check(g, local))).map((l) => `  ${l}`),
       ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
       `  return ${T.pass}(work, ${row}, "removed") as unknown as ${names.removed};`,
       "}",

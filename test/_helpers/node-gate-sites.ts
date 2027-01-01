@@ -6,6 +6,12 @@
 // the function itself.  An early check (`mayCloseTicket`) judges nothing about
 // the act that follows, so it is not one.
 //
+// A gate that refuses everyone is written as its bare `throw`, with nothing behind it
+// (`closedRefusals`).  That it is one is the IR's word (`ActGate.closed`), never the
+// text's: for any other gate a bare `throw` counts for nothing.  And it counts only
+// where nothing before it can read, write or answer.  A gate that refuses nobody
+// (`open`) is not written, and owes nothing.
+//
 // Beside the sites, every ACT is judged where it happens: a body that runs a
 // gated operation, creates or deletes a row on its own has that act's guards
 // above it.  So a gated call swapped for the bare act is named, and so is a
@@ -29,8 +35,10 @@ export interface ActGate {
   readonly act: string;
   /** The 403 detail its guard throws. */
   readonly detail: string;
-  /** The model wrote `requires true`: a guard that refuses nobody is right. */
+  /** The gate is constant true in the IR: it refuses nobody and is not written. */
   readonly open: boolean;
+  /** The gate is constant false in the IR: it refuses everyone. */
+  readonly closed: boolean;
   /** The folder of the context whose rows the act writes, for a built-in
    *  aggregate several contexts hold. */
   readonly holder?: string;
@@ -43,6 +51,16 @@ export interface Refusal {
   readonly vacuous: boolean;
   /** The condition as written, which tells apart two guards with one detail. */
   readonly when: string;
+  /** A bare `throw`, which refuses everyone who gets there. */
+  readonly closed?: Standing;
+}
+
+/** What a caller has got by the time a bare refusal runs. */
+interface Standing {
+  /** Nothing before it can read, write or answer. */
+  readonly leads: boolean;
+  /** At most the row the act is about was loaded, as ahead of any gate of an act. */
+  readonly loaded: boolean;
 }
 
 export interface NodeGateSite extends Refusal {
@@ -122,6 +140,101 @@ export function guardsOf(body: Body, calls: NodeCalls): Guard[] {
   return out;
 }
 
+/** Whether a statement can neither read, write nor answer: it names a value, opens a
+ *  repository, or refuses on what the request already holds. */
+function inert(s: ts.Statement): boolean {
+  if (ts.isIfStatement(s) ? refusal(s.thenStatement) === undefined : !ts.isVariableStatement(s))
+    return false;
+  const asks = ts.isIfStatement(s) ? s.expression : s;
+  let quiet = true;
+  const visit = (n: ts.Node): void => {
+    if (ts.isAwaitExpression(n)) quiet = false;
+    // `work.on("db")` picks the connection and sends nothing.
+    if (ts.isCallExpression(n) && !/^(?:work|connection)\.on$/.test(n.expression.getText()))
+      quiet = false;
+    ts.forEachChild(n, visit);
+  };
+  visit(asks);
+  return quiet;
+}
+
+/** Whether a statement belongs to loading the row an act is about: the read by id, the
+ *  caller's `If-Match`, and the refusals on either. */
+function loading(s: ts.Statement): boolean {
+  if (ts.isIfStatement(s)) {
+    const then = ts.isBlock(s.thenStatement) ? s.thenStatement.statements[0] : s.thenStatement;
+    return (
+      !s.elseStatement &&
+      then !== undefined &&
+      ts.isThrowStatement(then) &&
+      !/\(/.test(s.expression.getText())
+    );
+  }
+  if (!ts.isVariableStatement(s) || s.declarationList.declarations.length !== 1) return false;
+  const made = s.declarationList.declarations[0]!.initializer;
+  const call = made && ts.isAwaitExpression(made) ? made.expression : made;
+  if (!call || !ts.isCallExpression(call)) return false;
+  return ts.isAwaitExpression(made!)
+    ? /^\w+\.(?:get|find)ById(?:ForWrite)?$/.test(call.expression.getText())
+    : call.expression.getText() === "parseIfMatch";
+}
+
+/** How `at` stands in `body`: undefined where a branch, a loop or a `try` decides whether
+ *  it runs. */
+function standing(body: Body, at: ts.Node): Standing | undefined {
+  let leads = true;
+  let loaded = true;
+  for (let n = at; n !== body.node; n = n.parent) {
+    const up = n.parent;
+    if (ts.isBlock(up)) {
+      const before = up.statements.slice(0, up.statements.indexOf(n as ts.Statement));
+      if (!before.every(inert)) leads = false;
+      if (!before.every((s) => inert(s) || loading(s))) loaded = false;
+    } else if (
+      ts.isIfStatement(up) ||
+      ts.isIterationStatement(up, false) ||
+      ts.isTryStatement(up) ||
+      ts.isCatchClause(up) ||
+      ts.isCaseOrDefaultClause(up) ||
+      ts.isConditionalExpression(up) ||
+      ts.isBinaryExpression(up)
+    )
+      return undefined;
+  }
+  return { leads, loaded };
+}
+
+/** The bare refusals of a body: `throw new ForbiddenError("…")` on no condition. */
+export function closedRefusals(body: Body, calls: NodeCalls): (Refusal & { at: ts.Statement })[] {
+  const out: (Refusal & { at: ts.Statement })[] = [];
+  const visit = (n: ts.Node): void => {
+    if (n !== body.node && calls.bodyOf(n)) return;
+    if (ts.isThrowStatement(n)) {
+      const detail = refusal(n);
+      const closed = detail === undefined ? undefined : standing(body, n);
+      if (detail !== undefined && closed)
+        out.push({ at: n, detail, vacuous: false, when: "", closed });
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(body.node);
+  return out;
+}
+
+/** Whether `r` applies a gate the IR calls `closed` or not.  A bare refusal does for a
+ *  closed gate alone: ahead of everything, or behind the row's load where it is the gate
+ *  of an act, taken from the act's own function (`through`). */
+export const applies = (r: Refusal & { readonly through?: string }, closed: boolean): boolean =>
+  r.closed
+    ? closed && (r.closed.leads || (r.through !== undefined && r.closed.loaded))
+    : !r.vacuous;
+
+/** A bare refusal of a function that is called where `call` stands. */
+const behind = (closed: Standing, call: Standing | undefined): Standing => ({
+  leads: closed.leads && call?.leads === true,
+  loaded: closed.leads && call?.loaded === true,
+});
+
 /** The one condition a gated create's guards may sit under. */
 const UNLESS_REACTION = 'work.caller.kind !== "reaction"';
 
@@ -200,9 +313,23 @@ function gatedOf(body: Body, calls: NodeCalls, rows: ReadonlySet<string>): Gated
     const act = bareAct(run, rows)!;
     return { name: body.label, act, passes: guardsAbove(body, run.node, calls) };
   }
-  if (!/^Promise<Removed\w*>$/.test(answer)) return undefined;
   const row = [...rows].find((r) => body.file.endsWith(`/${lowerFirst(r)}.gates.ts`));
   if (!row) return undefined;
+  // Everyone is refused, so the act itself is not written: the name says which it was.
+  const shut = closedRefusals(body, calls);
+  if (shut.length > 0) {
+    if (/^(?:Promise<)?void\b/.test(answer)) return undefined;
+    const verb = body.label.endsWith(row) ? body.label.slice(0, -row.length) : "";
+    if (verb === "") return undefined;
+    const act =
+      verb === "new"
+        ? `create ${row}`
+        : verb === "destroy"
+          ? `destroy ${row}`
+          : `operation ${row}.${verb}`;
+    return { name: body.label, act, passes: [...guardsOf(body, calls), ...shut] };
+  }
+  if (!/^Promise<Removed\w*>$/.test(answer)) return undefined;
   const passes = guardsAbove(body, fn.body.statements.at(-1)!, calls);
   return { name: body.label, act: `destroy ${row}`, passes };
 }
@@ -264,6 +391,16 @@ export function nodeGates(calls: NodeCalls): NodeGates {
         when: g.when,
         body,
       });
+    for (const g of closedRefusals(body, calls))
+      sites.push({
+        file: calls.root + body.file,
+        line: lineOf(g.at),
+        detail: g.detail,
+        vacuous: g.vacuous,
+        when: g.when,
+        closed: g.closed!,
+        body,
+      });
     const through: { readonly gated: Gated; readonly call: ts.CallExpression }[] = [];
     for (const { node, targets } of body.calls) {
       for (const d of targets) {
@@ -272,13 +409,14 @@ export function nodeGates(calls: NodeCalls): NodeGates {
         if (!gated || !awaited(node)) continue;
         ran.add(gated.act);
         through.push({ gated, call: node });
-        for (const { detail, vacuous, when } of gated.passes)
+        for (const { detail, vacuous, when, closed } of gated.passes)
           sites.push({
             file: calls.root + body.file,
             line: lineOf(node),
             detail,
             vacuous,
             when,
+            ...(closed ? { closed: behind(closed, standing(body, node)) } : {}),
             body,
             through: gated.name,
           });
@@ -295,6 +433,7 @@ export function nodeGates(calls: NodeCalls): NodeGates {
       if (own || SEEDS.test(body.file)) continue;
       const passed = [
         ...guardsAbove(body, call.node, calls),
+        ...closedRefusals(body, calls).filter((g) => g.at.end <= call.node.getStart()),
         // A gate that asks nothing of the application is the operation's own.
         ...call.targets.flatMap((d) => {
           const target = calls.bodyOf(d);
@@ -321,9 +460,13 @@ export function unguardedActs(found: NodeGates, gates: readonly ActGate[]): stri
     // body stands in says whose rows it writes.  A body in no holder's folder
     // answers for every gate of the act.
     const own = named.filter((g) => g.holder && body.file.split("/").includes(g.holder));
-    for (const g of own.length > 0 ? own : named) {
-      if (!passed.some((r) => r.detail === g.detail && (g.open || !r.vacuous)))
-        out.add(`${act} in ${body.file}#${body.label}: ${g.detail}`);
+    const owed = own.length > 0 ? own : named;
+    const passes = (g: ActGate): boolean =>
+      passed.some((r) => r.detail === g.detail && applies(r, g.closed));
+    // Behind a gate that refuses everyone no other one is reached.
+    if (owed.some((g) => g.closed && passes(g))) continue;
+    for (const g of owed) {
+      if (!g.open && !passes(g)) out.add(`${act} in ${body.file}#${body.label}: ${g.detail}`);
     }
   }
   return [...out].sort();

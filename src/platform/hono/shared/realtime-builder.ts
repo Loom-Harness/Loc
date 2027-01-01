@@ -105,7 +105,28 @@ export function buildRealtimeFile(
   if (notices.length === 0) return { routes: admitted, frames };
   const announcing = withNotices(admitted, plan.tenantScoped, backplane);
   const routes = workflows.length === 0 ? announcing : withWorkflowNotices(announcing);
-  return { routes, frames };
+  return { routes: ctx.events.length === 0 ? noticesAlone(routes) : routes, frames };
+}
+
+/** The module of a deployable whose contexts declare no event.  `DomainEvent` is
+ *  `never` there, and what the dispatcher passes and the stream carries are the
+ *  notices: only the seams the rest of the app names keep the event type. */
+function noticesAlone(source: string): string {
+  const own = source
+    .replaceAll("Events.DomainEvent", "Notice")
+    .replace("tenant?: string | null): Notice {", "tenant?: string | null): Events.DomainEvent {")
+    .replaceAll("} as unknown as Notice;", "} as unknown as Events.DomainEvent;")
+    .replaceAll(
+      "inner.dispatch(event, origin)",
+      "inner.dispatch(event as Events.DomainEvent, origin)",
+    );
+  return own.replace(
+    "type Subscriber = ",
+    () => `/** What is streamed: this app declares no event, only notices reach the browser. */
+type Notice = { readonly type: string };
+
+type Subscriber = `,
+  );
 }
 
 /** Read-model completion notices (\`on <Projection>.updated\`): the row's key,
@@ -128,11 +149,11 @@ ${send}
   const helper = backplane
     ? `/** Set once boot has subscribed: every replica, this one included, receives
  *  what is published here. */
-let forward: ((type: string, row: { key: string; tenant?: string }) => Promise<void>) | undefined;
+let forward: ((type: string, row: { key: string; tenant?: string | null }) => Promise<void>) | undefined;
 
 export async function connectNoticeBackplane(transport: ChannelTransport, subject: string): Promise<void> {
   await transport.subscribe(subject, null, async (envelope) => {
-    deliverNotice(envelope.type, envelope.data as { key: string; tenant?: string });
+    deliverNotice(envelope.type, envelope.data as { key: string; tenant?: string | null });
   });
   forward = (type, row) =>
     transport.publish(subject, { type, data: row } as unknown as EventEnvelope);

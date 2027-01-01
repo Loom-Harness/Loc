@@ -33,7 +33,7 @@ import {
   starterSources,
   type ToolNameHit,
 } from "../_helpers/tool-name-scan.js";
-import { BACKENDS, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
+import { BACKENDS, corpusCopy, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
 import { TOOL_NAME_ALLOWLIST } from "./tool-name-census.allowlist.js";
 
 function cases(): Case[] {
@@ -47,7 +47,7 @@ function cases(): Case[] {
     for (const b of BACKENDS) {
       out.push({
         label: `${ddd} [${b}]`,
-        source: text.replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[b])),
+        source: corpusCopy(text, PLATFORM_CLAUSE[b]),
       });
     }
   }

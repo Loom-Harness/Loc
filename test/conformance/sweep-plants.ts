@@ -140,7 +140,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "work/org.gates.ts",
-        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "hr")) as boolean))',
+        find: 'if (work.caller.user.isSystem || work.caller.user.role !== "hr")',
         replace: "if (false)",
         everywhere: true,
       },
@@ -193,7 +193,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "c/team.gates.ts",
-        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "hr")) as boolean)) throw new ForbiddenError("Forbidden: mask unless — only a caller who can read Line.sal may change it");',
+        find: 'if (work.caller.user.isSystem || work.caller.user.role !== "hr") throw new ForbiddenError("Forbidden: mask unless — only a caller who can read Line.sal may change it");',
         replace: "",
         everywhere: true,
       },
@@ -207,7 +207,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "c/team.gates.ts",
-        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "hr")) as boolean)) throw new ForbiddenError("Forbidden: mask unless — only a caller who can read Line.sal may change it");',
+        find: 'if (work.caller.user.isSystem || work.caller.user.role !== "hr") throw new ForbiddenError("Forbidden: mask unless — only a caller who can read Line.sal may change it");',
         replace: "",
         everywhere: true,
       },
@@ -260,7 +260,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "c/order.gates.ts",
-        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "chief")) as boolean)) throw new ForbiddenError("Forbidden: currentUser.role == \\"chief\\"");',
+        find: 'if (work.caller.user.isSystem || work.caller.user.role !== "chief") throw new ForbiddenError("Forbidden: currentUser.role == \\"chief\\"");',
         replace: "",
         everywhere: true,
       },
@@ -313,8 +313,8 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "staff/dispatch.ts",
-        find: '(currentUser.permissions).includes("ops.manage")',
-        replace: "true",
+        find: 'currentUser.isSystem || !currentUser.permissions.includes("ops.manage")',
+        replace: "false",
         everywhere: true,
       },
     ],

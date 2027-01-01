@@ -306,8 +306,9 @@ export function replyResponseZod(
 
 /** Whether a route's 200/201 body is a JSON object (`wire_out` logs its keys;
  *  an array or a scalar has none worth logging). */
-export function answersObject(h: Handler, body: string): boolean {
-  if (body === "id-object") return true;
-  const t = h.returnType?.kind === "optional" ? h.returnType.inner : h.returnType;
-  return t?.kind === "entity";
+export function answersObject(h: Handler, body: string): "record" | "optional" | undefined {
+  if (body === "id-object") return "record";
+  const t = h.returnType;
+  if (t?.kind === "optional") return t.inner.kind === "entity" ? "optional" : undefined;
+  return t?.kind === "entity" ? "record" : undefined;
 }

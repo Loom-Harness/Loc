@@ -78,3 +78,54 @@ export const maskNamesSystem = (system: boolean | undefined): string =>
       "`mask unless … or currentUser.isSystem`, and write that whole condition in the `requires` " +
       "(`requires currentUser.isSystem and (…)` still admits the system alone)."
     : "";
+
+/** What a branch on a mask must ask besides, where a caller can lack a claim the mask reads. */
+export const unaskedOf = (claims: readonly string[] | undefined): string =>
+  (Array.isArray(claims) ? (claims as readonly string[]) : [])
+    .map((claim) =>
+      claim === "role"
+        ? "  A role outside `roles { }` passes no mask, but a branch means what it says: name the " +
+          "roles it admits, `(currentUser.role == … or currentUser.role == …) and …`."
+        : `  A caller without \`currentUser.${claim}\` passes no mask that compares it, but a branch means what it ` +
+          `says: write \`currentUser.${claim} != null and …\` right beside that comparison.`,
+    )
+    .join("");
+
+/** How to give a field its first value, as one sentence: `ways`, then `null`.  A `token`
+ *  is never null, and a default that is no first value has to go before `T?` says what
+ *  the field starts at. */
+export const firstValueAdvice = (
+  p: { field: unknown; decl?: string; perLoad?: boolean; token: boolean },
+  ways: readonly string[],
+): string => {
+  const optional = `make it optional ('${p.decl ? `${p.decl} ` : ""}${p.field}: …?')`;
+  const last = p.perLoad ? `remove the default and ${optional}` : optional;
+  const all = [
+    ...(p.perLoad
+      ? []
+      : [`give it a default ('${p.decl ? `${p.decl} ` : ""}${p.field}: … = <expr>')`]),
+    ...ways,
+    ...(p.token ? [] : [last]),
+  ];
+  const text =
+    all.length > 2 ? `${all.slice(0, -1).join(", ")}, or ${all.at(-1)}` : all.join(" or ");
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+};
+
+/** Why a default that reads the clock or the caller is no first value in a stream. */
+export const DIFFERS_PER_LOAD =
+  "Its default reads the clock or the caller, so it would differ on every load of the stream. ";
+
+/** The advice to let an event of the `create` give the value. */
+export const assignInApply = (p: { field: unknown; create: unknown; events: unknown }): string =>
+  `assign it in the 'apply' of an event that '${p.create}' always emits ` +
+  `('apply(e: ${String(p.events || "Started").split(", ")[0]}) { ${p.field} := … }')`;
+
+/** How a page offers the operation `op` of the record `record`. */
+export const offerOnRecord = (p: { element: string; record: string; op: string }): string =>
+  p.element === "CreateForm"
+    ? "Make a new one with the api's create operation: `CreateForm { <Api>.<operation> }`."
+    : p.element === "DestroyForm"
+      ? `Delete it with the api's operation: \`DestroyForm { <Api>.<operation>(id: ${p.record}.id) }\`.`
+      : `Offer it with \`${p.element} { ${p.record}.${p.op} }\`, or call the api's operation for '${p.op}' ` +
+        `in an \`action\`: \`match await <Api>.<operation>(id: ${p.record}.id, …) { … }\`.`;

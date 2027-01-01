@@ -74,6 +74,7 @@ system ProjectionSharedEvents {
     let jam = ShopApi.createProduct(title: "Jam")
     let mine = ShopApi.createShelf(product: tea.id)
     ShopApi.stockShelf(id: mine.id, units: 5)
+    settle
     // No shared event yet: the shared fields hold their start.
     expect(ShopApi.getStockBoard(key: tea.id).units).toBe(5)
     expect(ShopApi.getStockBoard(key: tea.id).changes).toBe(1)
@@ -81,6 +82,7 @@ system ProjectionSharedEvents {
 
     ShopApi.repriceProduct(id: tea.id, price: "4.50", note: "spring")
     ShopApi.repriceProduct(id: jam.id, price: "9.00")
+    settle
     expect(ShopApi.getStockBoard(key: tea.id).price).toBe("4.5000")
     expect(ShopApi.getStockBoard(key: tea.id).changes).toBe(2)
     expect(ShopApi.getStockBoard(key: tea.id).units).toBe(5)
@@ -93,12 +95,14 @@ system ProjectionSharedEvents {
     expect(ShopApi.getStockBoard(key: tea.id)).toThrow(404)
     let theirs = ShopApi.createShelf(product: tea.id)
     ShopApi.stockShelf(id: theirs.id, units: 7)
+    settle
     expect(ShopApi.getStockBoard(key: tea.id).units).toBe(7)
     expect(ShopApi.getStockBoard(key: tea.id).price).toBe("4.5000")
     expect(ShopApi.getStockBoard(key: tea.id).note).toBe("spring")
 
     // The next one reaches both, and no tenant's stock moves.
     ShopApi.repriceProduct(id: tea.id, price: "5.25")
+    settle
     expect(ShopApi.getStockBoard(key: tea.id).price).toBe("5.2500")
     expect(ShopApi.getStockBoard(key: tea.id).note).toBe(null)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }

@@ -6,7 +6,7 @@ import type { TypeIR } from "../../ir/types/loom-ir.js";
 import type { AnyTypeScope } from "../../ir/util/reachable-types.js";
 import { snake, upperFirst } from "../../util/naming.js";
 import { contractHomes } from "../_walker/walker-model.js";
-import { fillBlock, type SelectStyle } from "./page-objects-builder.js";
+import { fillBlock, filledType, type SelectStyle } from "./page-objects-builder.js";
 import { type WorkflowLanding, workflowLanding } from "./workflow-landing.js";
 
 /** What a workflow's page object renders from: the start form's params, the
@@ -69,7 +69,9 @@ export function buildWorkflowPageObject(
 ): string {
   const slug = snake(wf.name);
   const className = `${upperFirst(wf.name)}WorkflowPage`;
-  const requestType = `${wf.requestBase}Request`;
+  const requestType = live
+    ? filledType(wf.requestBase, wf.params, wf.scope)
+    : `${wf.requestBase}Request`;
   const lines: string[] = [
     "// Auto-generated.  Do not edit by hand.",
     `import type { Page } from "@playwright/test";`,

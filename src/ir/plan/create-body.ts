@@ -1,11 +1,23 @@
-// What a state-based canonical `create` body sets, and in what order.
+// What the body that starts a record sets, and in what order: the canonical
+// `create` of a state-stored aggregate, a `create` of an event-sourced one, and a
+// starting `create` of a workflow.
 //
-// A required field the parameter list leaves out has no value until the body
-// assigns it: the factory builds the row with a placeholder there.  So every
-// path through the body must assign it, and nothing may read it first.
+// A required field that nothing else gives a value has none until the body assigns
+// it: the new record holds a placeholder there.  So every path through the body must
+// assign it, and nothing may read it first.  How the record is stored does not change
+// that: an event-sourced body assigns through the `apply` of the events it emits.
 
 import { typeKey } from "../stdlib/unions.js";
-import type { AggregateIR, ExprIR, StmtIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  ApplyIR,
+  CreateIR,
+  ExprIR,
+  OperationIR,
+  StmtIR,
+  WorkflowIR,
+  WorkflowStmtIR,
+} from "../types/loom-ir.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { type CreateBodyHost, createBodyStatements } from "../util/op-gates.js";
 import {
@@ -13,6 +25,7 @@ import {
   walkStmtChildren,
   walkStmtExprsDeep,
   walkStmtsDeep,
+  walkWorkflowStmtChildren,
 } from "../util/walk.js";
 
 /** The aggregate members a create body can reach. */
@@ -28,9 +41,27 @@ export interface CreateBodyEffect {
   targets: Set<string>;
   /** The body calls an operation of the aggregate. */
   callsOperation: boolean;
+  /** The events the body raises, on any path. */
+  raised: Set<string>;
 }
 
-type VariantMatch = Extract<StmtIR, { kind: "variant-match" }>;
+/** The members a starting body can reach. */
+interface BodyHost extends Pick<CreateBodyAggregate, "operations" | "functions" | "derived"> {
+  /** The folds an `emit` runs; none on a state-stored record. */
+  readonly appliers: readonly ApplyIR[];
+  /** The folds run once the body is done, so all of it reads the record as it started. */
+  readonly foldsAfter?: boolean;
+}
+
+/** A statement of an aggregate's body or of a workflow's. */
+type AnyStmt = StmtIR | WorkflowStmtIR;
+/** Visits the expressions `s` itself holds. */
+type OwnExprs<S extends AnyStmt> = (s: S, visit: (e: ExprIR) => void) => void;
+
+const stmtExprs: OwnExprs<StmtIR> = walkStmtChildren;
+const workflowExprs: OwnExprs<WorkflowStmtIR> = (s, expr) => walkWorkflowStmtChildren(s, { expr });
+
+type VariantMatch = Extract<AnyStmt, { kind: "variant-match" }>;
 
 /** Whether an arm of `m` runs for every value of its subject. */
 function coversSubject(m: VariantMatch): boolean {
@@ -47,20 +78,24 @@ function coversSubject(m: VariantMatch): boolean {
 
 /** The member of the row `s` stores into, and whether it replaces what stands there.
  *  A write into a part stores into no member of the row: it reads the part. */
-function storeOf(s: StmtIR): { segments: readonly string[]; replaces: boolean } | undefined {
+function storeOf(s: AnyStmt): { segments: readonly string[]; replaces: boolean } | undefined {
   if (s.kind !== "assign" && s.kind !== "add" && s.kind !== "remove") return undefined;
   return s.target.into ? undefined : { segments: s.target.segments, replaces: s.kind === "assign" };
 }
 
-/** The bodies a branching statement may run, one of them; an empty one where it
- *  may run none. */
-function pathsOf(s: StmtIR): (readonly StmtIR[])[] | undefined {
-  if (s.kind === "if") return [s.thenBody, s.elseBody ?? []];
+/** The bodies a statement may run, one of them; an empty one where it may run none. */
+function pathsOf<S extends AnyStmt>(s: S): (readonly S[])[] | undefined;
+function pathsOf(s: AnyStmt): (readonly AnyStmt[])[] | undefined {
+  if (s.kind === "if" || s.kind === "if-let") return [s.thenBody, s.elseBody ?? []];
   if (s.kind === "for-each") return [s.body, []];
+  if (s.kind === "with-tenant" || s.kind === "with-user") return [s.body];
   if (s.kind !== "variant-match") return undefined;
   const arms = s.arms.map((a) => a.body);
   return s.elseBody || !coversSubject(s) ? [...arms, s.elseBody ?? []] : arms;
 }
+
+/** Whether `s` ends the body with an error, so that no record is stored. */
+const abandons = (s: AnyStmt): boolean => s.kind === "fail" || s.kind === "not-found";
 
 /** The parts of `e` that run whenever it does, and the paths of which it takes
  *  one; undefined where all its children run. */
@@ -125,12 +160,15 @@ function answersEarly(body: readonly StmtIR[]): boolean {
   return returns > (body.at(-1)?.kind === "return" ? 1 : 0);
 }
 
-/** Runs the create body over `fields`, which hold no value of the body's yet,
- *  through every operation, function and derived value it reaches. */
-export function createBodyEffect(
-  agg: CreateBodyAggregate,
-  fields: Iterable<string>,
+/** Runs `body` over `fields`, which hold no value of the body's yet, through every
+ *  operation, function, derived value and fold of `host` it reaches. */
+function bodyEffect<S extends AnyStmt>(
+  host: BodyHost,
+  body: readonly S[],
+  exprsOf: OwnExprs<S>,
+  fields: readonly string[],
 ): CreateBodyEffect {
+  const raised = new Set<string>();
   const readEarly = new Set<string>();
   const targets = new Set<string>();
   let callsOperation = false;
@@ -144,24 +182,24 @@ export function createBodyEffect(
     running.delete(member);
   };
 
-  /** Runs member `name` of the aggregate; answers whether it has one. */
+  /** Runs member `name` of the host; answers whether it has one. */
   const call = (name: string, open: Set<string>): boolean => {
-    const op = agg.operations.find((o) => o.name === name);
+    const op = host.operations.find((o) => o.name === name);
     if (op) {
       callsOperation = true;
       enter(`operation ${name}`, () => {
         if (op.when) read(op.when, open);
-        const after = run(op.statements, open);
+        const after = run(op.statements, open, stmtExprs);
         // One that answers early may stop short of its later assignments.
         if (!answersEarly(op.statements)) settle(open, after);
       });
       return true;
     }
-    const fn = agg.functions.find((f) => f.name === name);
+    const fn = host.functions.find((f) => f.name === name);
     if (!fn) return false;
     enter(`function ${name}`, () => {
       if ("expr" in fn.body) read(fn.body.expr, open);
-      else run(fn.body.stmts, open);
+      else run(fn.body.stmts, open, stmtExprs);
     });
     return true;
   };
@@ -191,25 +229,45 @@ export function createBodyEffect(
           if (!(ownMember && c === e.receiver)) read(c, open);
         },
         // A lambda may run for no element at all.
-        stmt: (s) => void run([s], open),
+        stmt: (s) => void run([s], open, stmtExprs),
       });
     }
     if (e.kind === "ref" && e.refKind === "this-derived") {
-      const derived = agg.derived.find((d) => d.name === e.name);
+      const derived = host.derived.find((d) => d.name === e.name);
       if (derived) enter(`derived ${e.name}`, () => read(derived.expr, open));
     }
-    if (e.kind === "call" && (e.callKind === "function" || e.callKind === "private-operation")) {
+    if (
+      e.kind === "call" &&
+      (e.callKind === "function" ||
+        e.callKind === "workflow-fn" ||
+        e.callKind === "private-operation")
+    ) {
       call(e.name, open);
     }
     if (ownMember && !call(e.member, open)) for (const f of open) readEarly.add(f);
   };
 
+  /** Folds event `name` onto the record. */
+  const fold = (name: string, open: Set<string>): void => {
+    raised.add(name);
+    const applier = host.appliers.find((a) => a.event === name);
+    if (!applier) return;
+    enter(`apply ${name}`, () => settle(open, run(applier.statements, open, stmtExprs)));
+  };
+
   /** Runs `body` with `before` still unset; answers what is unset after it. */
-  function run(body: readonly StmtIR[], before: ReadonlySet<string>): Set<string> {
+  function run<T extends AnyStmt>(
+    body: readonly T[],
+    before: ReadonlySet<string>,
+    exprsOf: OwnExprs<T>,
+    late = false,
+  ): Set<string> {
     let open = new Set(before);
     for (const s of body) {
-      walkStmtChildren(s, (e) => read(e, open));
+      exprsOf(s, (e) => read(e, late ? new Set(fields) : open));
+      if (abandons(s)) return new Set();
       if (s.kind === "call") call(s.name, open);
+      if (s.kind === "emit") fold(s.eventName, open);
       const store = storeOf(s);
       if (store) {
         const [field, ...inner] = store.segments;
@@ -217,17 +275,65 @@ export function createBodyEffect(
         if (store.replaces && inner.length === 0) open.delete(field!);
         else if (open.has(field!)) readEarly.add(field!);
       }
-      const paths = pathsOf(s);
+      const paths = pathsOf<T>(s);
       if (paths) {
         const at = open;
-        open = new Set(paths.flatMap((b) => [...run(b, at)]));
+        open = new Set(paths.flatMap((b) => [...run(b, at, exprsOf, late)]));
       }
     }
     return open;
   }
 
-  const unassigned = run(createBodyStatements(agg), new Set(fields));
-  return { unassigned, readEarly, targets, callsOperation };
+  const unassigned = run(body, new Set(fields), exprsOf, host.foldsAfter);
+  return { unassigned, readEarly, targets, callsOperation, raised };
+}
+
+/** What the create body of a state-stored aggregate does to `fields`. */
+export function createBodyEffect(
+  agg: CreateBodyAggregate,
+  fields: Iterable<string>,
+): CreateBodyEffect {
+  return bodyEffect({ ...hostOf(agg), appliers: [] }, createBodyStatements(agg), stmtExprs, [
+    ...fields,
+  ]);
+}
+
+const hostOf = (agg: Pick<AggregateIR, "operations" | "functions" | "derived">) => ({
+  operations: agg.operations,
+  functions: agg.functions,
+  derived: agg.derived,
+});
+
+/** What each `create` of an event-sourced aggregate does to `fields`.  An `emit` folds
+ *  its event at once, so the statement behind it reads what the `apply` assigned. */
+export function eventLogCreateEffects(
+  agg: Pick<AggregateIR, "operations" | "functions" | "derived" | "creates" | "appliers">,
+  fields: readonly string[],
+): { create: OperationIR; effect: CreateBodyEffect }[] {
+  const host = { ...hostOf(agg), appliers: agg.appliers ?? [] };
+  return agg.creates.map((create) => ({
+    create,
+    effect: bodyEffect(host, create.statements, stmtExprs, fields),
+  }));
+}
+
+/** What each `create` of a workflow does to `fields` of its state.  An event-sourced
+ *  one stores the events its body emits and folds them on the next load. */
+export function workflowCreateEffects(
+  wf: Pick<WorkflowIR, "creates" | "functions" | "appliers" | "eventSourced">,
+  fields: readonly string[],
+): { create: CreateIR; effect: CreateBodyEffect }[] {
+  const host: BodyHost = {
+    operations: [],
+    functions: wf.functions ?? [],
+    derived: [],
+    appliers: wf.eventSourced ? wf.appliers : [],
+    foldsAfter: wf.eventSourced,
+  };
+  return wf.creates.map((create) => ({
+    create,
+    effect: bodyEffect(host, create.statements, workflowExprs, fields),
+  }));
 }
 
 /** Whether the create body calls an operation of the aggregate. */

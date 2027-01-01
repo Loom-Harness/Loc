@@ -21,7 +21,7 @@ system Collide {
 
       workflow Tally persistedAs: eventLog {
         orderId: Order id
-        total: int
+        total: int = 0
         create(state: Ping) by state.order { emit Pong { order: state.order, amount: state.amount } }
         on(jdbc: Ping) by jdbc.order {
           precondition total >= 0
@@ -32,7 +32,7 @@ system Collide {
 
       workflow Echo persistedAs: eventLog {
         orderId: Order id
-        total: int
+        total: int = 0
         create(events: Pong) by events.order {
           precondition total >= 0
           emit Done { order: events.order, amount: events.amount }

@@ -17,17 +17,17 @@ import { type TsProject, tsProject } from "../../_helpers/ts-project.js";
 
 const STATE = `
         orderRef: Order id
-        total: money
+        total: money = money("0.00")
         paid: money?
-        rate: decimal
+        rate: decimal = 0
         tip: decimal?
-        phase: Phase
+        phase: Phase = Open
         at: datetime
         seenAt: datetime?
         to: Address
         via: Address?
-        count: int
-        open: bool
+        count: int = 0
+        open: bool = false
         note: string?
         peers: Order id[]`;
 
@@ -48,6 +48,7 @@ system Readers {
         operation place() { emit Placed { orderRef: id } }
       }
       event Placed { orderRef: Order id }
+      event Sited { orderRef: Order id, at: datetime, to: Address }
       event Opened { account: Account id, at: datetime, owner: string }
       event Pinned { account: Account id, pin: string mask unless currentUser.role == hr }
       aggregate Account persistedAs: eventLog {
@@ -58,10 +59,19 @@ system Readers {
         apply(e: Pinned) { owner := owner }
       }
       workflow Track {${STATE}
-        create(e: Placed) by e.orderRef { count := 1 }
+        create(e: Placed) by e.orderRef {
+          count := 1  at := now()
+          to := Address { street: "", since: now(), fee: money("0.00") }
+        }
       }
       workflow Ledger persistedAs: eventLog {${STATE}
-        create(e: Placed) by e.orderRef { emit Placed { orderRef: e.orderRef } }
+        create(e: Placed) by e.orderRef {
+          emit Placed { orderRef: e.orderRef }
+          emit Sited {
+            orderRef: e.orderRef, at: now(), to: Address { street: "", since: now(), fee: money("0.00") }
+          }
+        }
+        apply(s: Sited) { at := s.at  to := s.to }
         apply(e: Placed) { count := count + 1 }
       }
     }

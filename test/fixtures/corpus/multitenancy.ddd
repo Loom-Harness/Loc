@@ -65,6 +65,7 @@ system Multitenancy {
     let inv = CoreApi.createInvoice(number: "A-1")
     let basic = CoreApi.createPlan(code: "basic")
     CoreApi.publishPlan(id: basic.id)
+    settle
     expect(CoreApi.getPublications(key: basic.id).count).toBe(1)
 
     // Another tenant: the invoice is invisible; the shared plan and its fold are not.
@@ -75,6 +76,7 @@ system Multitenancy {
     expect(CoreApi.getPlanById(id: basic.id).code).toBe("basic")
     expect(CoreApi.getPublications(key: basic.id).count).toBe(1)
     CoreApi.publishPlan(id: basic.id)
+    settle
     expect(CoreApi.listPublications().items.length).toBe(1)
 
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }

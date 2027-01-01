@@ -261,12 +261,13 @@ system LadderCensus {
       ).toBe(true);
     }
     // A file that writes its own ladder must admit 409 in ITS `problem` signature.
-    // The api's routers write none: they use `answerErrors`, which is one of the files
-    // checked.  A file that declares none inherits the root's,
+    // The api's routers and the workflows' write none: they use `answerErrors`, which is one
+    // of the files checked.  A file that declares none inherits the root's,
     // which is checked separately below.
     const missing409 = routers.filter((k) => {
       const src = files.get(k)!;
       if (!src.includes(".onError((err") && !src.includes("function answerErrors(")) return false;
+      if (src.includes("return answerError(err, c);")) return false;
       const sig = /const problem = \(status: ([^,]+),/.exec(src);
       return !sig || !sig[1]!.split("|").some((s) => s.trim() === "409");
     });

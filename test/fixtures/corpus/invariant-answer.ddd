@@ -98,6 +98,7 @@ system InvariantAnswer {
     expect(ShopApi.takeAndRead(id: c.id, n: 1)).toBe(10)
     ShopApi.addLine(id: c.id, n: 2)
     ShopApi.spendCart(id: c.id, n: 3)
+    settle
     expect(ShopApi.getSpends(key: c.id).times).toBe(1)
     expect(ShopApi.listSpends().total).toBe(1)
     expect(ShopApi.getCartById(id: c.id).goods).toBe(7)

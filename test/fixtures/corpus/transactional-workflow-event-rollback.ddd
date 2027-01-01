@@ -92,6 +92,7 @@ system TransactionalWorkflowEventRollback {
 
     // The committed run: one debit, one `Debited`, one Audit.
     LedgerApi.startDebitOnce(src: a.id)
+    settle
     let once = LedgerApi.getAcctById(id: a.id)
     expect(once.balance).toBe(90)
     let afterOnce = LedgerApi.listAudits()
@@ -113,6 +114,7 @@ system TransactionalWorkflowEventRollback {
     // Contrast: the same operation over its own route — a save that OWNS its
     // commit — dispatches right after it, so the reactor writes a second row.
     LedgerApi.debitAcct(id: a.id, amount: 5)
+    settle
     let direct = LedgerApi.listAudits()
     expect(direct.total).toBe(2)
 

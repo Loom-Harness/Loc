@@ -1,5 +1,5 @@
-// The zero value a saga's or event-sourced workflow's state starts from.  A
-// fresh instance (the allocate on first event, the command route's create, a
+// The placeholder a saga's or event-sourced workflow's state holds until its `create`
+// assigns the field (`firstValueGap`, `first-value.ts`).  A fresh instance (the allocate on first event, the command route's create, a
 // fold from an empty stream) seeds the correlation key from the routing key and
 // every REQUIRED state field with a typed zero, because each is a NOT NULL
 // column or a non-nullable property.  Which fields need a zero, and what kind of
@@ -8,6 +8,7 @@
 
 import type {
   BoundedContextIR,
+  ExprIR,
   FieldIR,
   TypeIR,
   ValueObjectIR,
@@ -93,6 +94,38 @@ export function stateZero(
       return { kind: "id", type: inner };
     default:
       return { kind: "none" };
+  }
+}
+
+/** Whether a new instance holds the declared `value` of `f` also where the backend
+ *  ignores it: the value is the zero that the backend writes. */
+export function isStateZero(
+  value: ExprIR,
+  f: Pick<FieldIR, "optional" | "type">,
+  ctx: Pick<BoundedContextIR, "enums" | "valueObjects" | "foreignTypes">,
+): boolean {
+  if (value.kind === "paren") return isStateZero(value.inner, f, ctx);
+  if (isOptionalField(f)) return value.kind === "literal" && value.lit === "null";
+  const zero = stateZero(f.type, ctx);
+  if (zero.kind === "array") return value.kind === "list" && value.elements.length === 0;
+  if (zero.kind === "enum") {
+    return value.kind === "ref" && value.refKind === "enum-value" && value.name === zero.first;
+  }
+  if (value.kind !== "literal") return false;
+  switch (zero.kind) {
+    case "int":
+    case "long":
+    case "decimal":
+    case "money":
+      return Number(value.value) === 0;
+    case "bool":
+      return value.value === "false";
+    case "datetime":
+      return value.lit === "now";
+    case "text":
+      return zero.name === "string" && value.value === "";
+    default:
+      return false;
   }
 }
 

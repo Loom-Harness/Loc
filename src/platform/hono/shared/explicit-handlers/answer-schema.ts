@@ -69,10 +69,12 @@ export function answerZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
  *  shared component nullable wherever else it is named. */
 function absentZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   const zod = answerZod(t, ctx);
-  return t.kind === "entity" && !zod.startsWith("z.")
-    ? `z.lazy(() => ${zod}).nullish()`
-    : nullishZod(zod);
+  return t.kind === "entity" && !zod.startsWith("z.") ? absentComponent(zod) : nullishZod(zod);
 }
+
+/** The registered schema `component`, or null. */
+export const absentComponent = (component: string): string =>
+  `z.lazy(() => ${component}).nullish()`;
 
 /** The arms a success answers with; an `error` variant leaves as a problem. */
 function unionZod(variants: readonly TypeIR[], ctx: EnrichedBoundedContextIR): string {

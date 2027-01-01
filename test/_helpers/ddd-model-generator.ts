@@ -466,7 +466,7 @@ function emitWorkflow(wf: WorkflowSpec, aggs: readonly AggSpec[]): string {
   return (
     `      workflow ${wf.name} {\n` +
     `        item: ${agg.name} id\n` +
-    `        attempts: int\n` +
+    `        attempts: int = 0\n` +
     `        create(${keyed}) {\n` +
     `          emit ${wf.event} { item: item, at: now() }\n` +
     `        }\n` +

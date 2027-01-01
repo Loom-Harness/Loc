@@ -206,6 +206,22 @@ export const REACT_KEPT: Readonly<Record<string, RegExp>> = {
 /** A file of the component library is written whole or not at all, as shadcn installs it. */
 const LIBRARY = /^src\/components\/ui\//;
 
+/** `package.json name` of each runtime dependency that no file of a project names. */
+function unnamedPackages(project: ReadonlyMap<string, string>): string[] {
+  const { dependencies = {} } = JSON.parse(project.get("package.json")!) as {
+    dependencies?: Record<string, string>;
+  };
+  const named = new Set(
+    [...project]
+      .filter(([p]) => !p.endsWith(".json"))
+      .flatMap(([, t]) => [...t.matchAll(/["']((?:@[\w.-]+\/)?[\w.-]+)[^"'\n]*["']/g)])
+      .map((m) => m[1]!),
+  );
+  return Object.keys(dependencies)
+    .filter((name) => !named.has(name))
+    .map((name) => `package.json ${name}`);
+}
+
 export interface UnusedEmission {
   readonly node: number;
   readonly react: number;
@@ -234,7 +250,7 @@ export function unusedEmission(files: ReadonlyMap<string, string>): UnusedEmissi
           [...project].some(([p, t]) => p.endsWith(".config.ts") && t.includes(f)),
       );
       unused.push(...loose.map((f) => folder + f));
-    } else if (project.has("src/main.tsx") && manifest.includes('"class-variance-authority"')) {
+    } else if (project.has("src/main.tsx") && manifest.includes('"tw-animate-css"')) {
       react++;
       const sources = new Map([...project].filter(([p]) => /^(?:src|e2e)\//.test(p)));
       const kept = Object.values(REACT_KEPT);
@@ -249,6 +265,8 @@ export function unusedEmission(files: ReadonlyMap<string, string>): UnusedEmissi
           sources.get(f)!.includes(YOURS),
       );
       const names = found.names.filter((n) => !LIBRARY.test(n));
+      // What a hand-written file imports is not there to be read.
+      if (!holdsHandWritten(project)) names.push(...unnamedPackages(project));
       unused.push(...[...found.files, ...names].map((n) => folder + n));
     }
   }

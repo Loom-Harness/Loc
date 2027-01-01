@@ -150,6 +150,7 @@ system FailStatement {
     expect(BankApi.listEntries().items.length).toBe(0)
     let moved = BankApi.startMove(src: a.id, dst: b.id, amt: 10)
     expect(moved.value).toBe(10)
+    settle
     expect(BankApi.getAccountById(id: a.id).bal).toBe(25)
     expect(BankApi.getAccountById(id: b.id).bal).toBe(13)
     expect(BankApi.listEntries().items.length).toBe(1)

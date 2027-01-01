@@ -515,6 +515,29 @@ The old form does not compile, and neither does a value already spelled for the
 wire (`"2.5000"` for a `money`): `tsc` reports it at the `return`, or at the call
 in the generated route when the body declares its own result type.
 
+### A field left out, and `null` (node)
+
+A command field that is optional and has no default of its own reaches a `commandHandler`'s
+body as the caller sent it: left out is `undefined`, `null` is `null`. So a body that hands it
+to a create keeps the two apart, as a handler written in Loom does:
+
+```ddd
+aggregate Shelf has crud { label: string  slots: int? = 7 }
+command PutShelf { label: string  slots: int? }
+commandHandler PutShelfNow(cmd: PutShelf): Shelf id extern;
+```
+
+```ts
+// generated: stock/put-shelf-now-handler-contract.ts
+export type PutShelfNowRequest = { label: string; slots?: number | null | undefined };
+
+// yours: stock/put-shelf-now-handler-impl.ts
+const shelf = await newShelf(ctx.work, { label: request.label, slots: request.slots });
+// {"label":"a"} stores 7, {"label":"a","slots":null} stores null
+```
+
+Where the difference does not matter, test both at once: `request.slots == null`.
+
 ### Changing a row (node)
 
 `ctx.work` is the value the generated functions take, and a row changes only

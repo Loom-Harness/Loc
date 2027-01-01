@@ -46,6 +46,7 @@ import {
   writtenFields,
 } from "../enrich/mask-flow.js";
 import { partNames } from "../enrich/mask-gates.js";
+import { conditionKeys, unaskedClaims } from "../enrich/mask-held.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -58,6 +59,7 @@ import { loweredAggregate } from "../types/lowered.js";
 import { branchesContain } from "../util/if-normal-form.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
 import { maskWritePresenceParam } from "../util/op-gates.js";
+import type { ClaimReading } from "../util/row-scope.js";
 import { stampEventsFor } from "../util/stamped-fields.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 import { maskScope } from "./mask-scope.js";
@@ -73,6 +75,8 @@ export interface MaskedRefusal {
   via: string;
   /** The rule of the entity, as written; absent where the body refuses. */
   rule?: string;
+  /** The claims the mask asks for besides its text (`unaskedClaims`). */
+  unasked?: readonly string[];
   /** The field is a `secret`, and the body finds a row or a part by it. */
   secretKey?: true;
 }
@@ -98,9 +102,6 @@ export interface SavedForOther {
 }
 
 const NONE: Label = new Map();
-
-const masked = (l: Label): string[] =>
-  [...l].filter(([, m]) => !revealsToNobody(m.unless)).map(([via]) => via);
 
 const secrets = (l: Label): string[] =>
   [...l].filter(([, m]) => revealsToNobody(m.unless)).map(([via]) => via);
@@ -183,11 +184,16 @@ function readsOf(scope: BodyScope, owner: string, exprs: readonly ExprIR[]): Rul
 
 /** The gates a caller has passed where `op` writes `field`: one that runs only when the
  *  request carries another field says nothing here (`maskWritePresenceParam`). */
-const passedAt = (op: OperationIR, field: string): ReadonlySet<string> =>
+const passedAt = (
+  op: OperationIR,
+  field: string,
+  claims: ClaimReading | undefined,
+): ReadonlySet<string> =>
   heldBy(
     op.statements.flatMap((s) =>
       s.kind === "requires" && (maskWritePresenceParam(op, s) ?? field) === field ? [s.expr] : [],
     ),
+    claims,
   );
 
 /** The fields of the row `op` always gives a literal or what its caller sent,
@@ -253,7 +259,7 @@ export function heldSaves(
   }));
   return [...own, ...after].map(({ field, held }) => ({
     field,
-    held: new Set([...held, ...passedAt(op, field)]),
+    held: new Set([...held, ...passedAt(op, field, scope.claims)]),
   }));
 }
 
@@ -268,14 +274,22 @@ const keyOf = (r: MaskedRefusal): string => [r.unit, r.via, r.rule ?? ""].join("
 export function maskedRefusals(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
+  claims: ClaimReading,
 ): MaskedRefusals {
   const scopes = new Map<BoundedContextIR, BodyScope>();
   const scopeOf = (c: BoundedContextIR): BodyScope => {
-    const known = scopes.get(c) ?? maskScope(c, contexts);
+    const known = scopes.get(c) ?? maskScope(c, contexts, { claims });
     scopes.set(c, known);
     return known;
   };
   const found = new Map<string, MaskedRefusal>();
+  const unasked = new Map<string, readonly string[]>();
+  const masked = (l: Label): string[] =>
+    [...l].flatMap(([via, m]) => {
+      if (revealsToNobody(m.unless)) return [];
+      unasked.set(via, unaskedClaims(m.unless, claims));
+      return [via];
+    });
   const waived = new Map<ExprIR, readonly string[]>();
   const forOthers: SavedForOther[] = [];
   const accept = (e: ExprIR, l: Label): void => {
@@ -283,7 +297,7 @@ export function maskedRefusals(
     if (vias.length > 0) waived.set(e, vias);
   };
   const add = (r: MaskedRefusal): void => {
-    found.set(keyOf(r), r);
+    found.set(keyOf(r), { ...r, unasked: unasked.get(r.via) ?? [] });
   };
   // An operation that refuses by itself is told of once, not by each body that
   // calls it.
@@ -298,6 +312,7 @@ export function maskedRefusals(
     functionOf: (o, n) => scope.functionOf(o ?? owner, n),
     derivedOf: (o, n) => scope.derivedOf?.(o ?? owner, n),
     ...(scope.insideOf ? { insideOf: scope.insideOf } : {}),
+    claims,
   });
 
   /** The masked fields that decide whether `rule` holds, for a caller who has
@@ -310,9 +325,10 @@ export function maskedRefusals(
   ): string[] => {
     const { guard, expr } = rule;
     const label = (e: ExprIR, passed: ReadonlySet<string>): string[] =>
-      masked(conditionLabel(e, names, passed, accept, principal));
+      masked(conditionLabel(e, names, passed, accept, { judges: principal, as: "condition" }));
     if (!guard) return label(expr, held);
-    const inside = principal === "caller" ? new Set([...held, ...heldBy([guard])]) : held;
+    const inside =
+      principal === "caller" ? new Set([...held, ...conditionKeys(guard, claims)]) : held;
     return [...new Set([...label(guard, held), ...label(expr, inside)])];
   };
 
@@ -397,6 +413,7 @@ export function maskedRefusals(
               ? NONE
               : (carried.get(m) ?? labelOf(entity.derived.find((d) => d.name === m)?.expr, row)),
           functionOf: (o, n) => scope.functionOf(o ?? owner, n),
+          claims,
         };
         for (const i of entity.invariants) {
           for (const via of decides(i, row, new Set(), "caller")) {
@@ -417,7 +434,7 @@ export function maskedRefusals(
     for (const op of [...operations, ...agg.destroys]) {
       const unit = `${agg.name}.${op.name}`;
       judge(unit, ctx, { operation: op, owner: agg.name });
-      save(unit, ctx, agg, op, "caller", (field) => passedAt(op, field));
+      save(unit, ctx, agg, op, "caller", (field) => passedAt(op, field, claims));
     }
   }
   for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers]) judge(h.name, ctx, { unit: h });

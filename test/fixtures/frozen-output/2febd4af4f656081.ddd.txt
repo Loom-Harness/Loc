@@ -11,7 +11,7 @@ system S {
       workflow Billing {
         orderId: Order id
         total: Cost
-        rate: decimal
+        rate: decimal = 0
         related: Order id[]
         create(p: OrderPlaced) by p.order { total := Cost { amount: 1.0, currency: "EUR" } }
       }

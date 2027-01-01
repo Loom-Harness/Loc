@@ -166,7 +166,7 @@ describe("loom.elixir-match-stmt-unsupported — the refused sub-shapes", () => 
       event Ran { orderId: Order id }
       workflow Run persistedAs: eventLog {
         orderId: Order id
-        count: int
+        count: int = 0
         create(t: Tick) by t.orderId {
           let nn = t.note
           match nn {

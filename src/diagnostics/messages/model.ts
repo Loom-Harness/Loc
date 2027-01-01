@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
+import { didYouMean, firstValueAdvice, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -335,9 +335,10 @@ export const messages = {
   }) =>
     `aggregate '${p.agg}' cannot be created: field '${p.field}' is '${p.access}', so it is not on ` +
     `the create input, and nothing in the model says its first value. ` +
-    `Give it a default ('${p.access} ${p.field}: … = <expr>'), ` +
-    (p.hasCreate ? `set it in the body of the 'create' ('${p.field} := …'), ` : "") +
-    `or make it optional ('${p.access} ${p.field}: …?').` +
+    firstValueAdvice(
+      { field: p.field, decl: String(p.access), token: p.access === "token" },
+      p.hasCreate ? [`set it in the body of the 'create' ('${p.field} := …')`] : [],
+    ) +
     (p.access === "protected"
       ? ` If a rule sets it, declare it 'stamped' with its 'stamp onCreate'.`
       : ""),

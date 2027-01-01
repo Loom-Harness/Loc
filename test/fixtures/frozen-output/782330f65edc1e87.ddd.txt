@@ -15,10 +15,10 @@ system S {
         refund: Cost?
         placedAt: datetime
         closedAt: datetime?
-        stage: Stage
-        attempts: int
+        stage: Stage = Open
+        attempts: int = 0
         note: string?
-        flagged: bool
+        flagged: bool = false
         related: Order id[]
         create(p: OrderPlaced) by p.order { total := Cost { amount: 1.0, currency: "EUR" }  placedAt := p.at }
       }

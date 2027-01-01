@@ -83,6 +83,7 @@ describe("loom.unconstructible-server-field", () => {
       ["an internal string", "internal adminNotes: string"],
       ["a protected decimal", "protected score: decimal"],
       ["a protected bool", "protected flagged: bool"],
+      ["a token of the author's", "token revision: int"],
     ] as const)("%s", async (_label, field) => {
       expect(await refusedFields(field)).toHaveLength(1);
     });
@@ -96,10 +97,18 @@ describe("loom.unconstructible-server-field", () => {
     expect((await refused(none))[0]!.message).not.toContain("body of the 'create'");
   });
 
+  it("the message does not offer `?` to a token, which is never null", async () => {
+    const message = async (field: string) => (await refused(SYS(field)))[0]!.message;
+    expect(await message("protected revision: int")).toContain("make it optional");
+    expect(await message("token revision: int")).toContain("give it a default".slice(1));
+    expect(await message("token revision: int")).not.toContain("optional");
+  });
+
   describe("ACCEPTED — the model says it", () => {
     it.each([
       ["a datetime with a default", "protected placedAt: datetime = now()"],
       ["a counter with a default", "protected loginCount: int = 0"],
+      ["a token with a default", "token revision: int = 0"],
       ["a bool with a default", "internal flagged: bool = false"],
       ["a money with a default", 'protected total: money = money("0.00")'],
       ["an optional money", "protected total: money?"],

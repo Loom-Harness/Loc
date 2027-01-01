@@ -11,7 +11,7 @@ import { routeOperationsOf } from "../../src/ir/util/route-operations.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { memberGateSource } from "../conformance/member-model.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
+import { corpusCopy } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
 
@@ -26,9 +26,7 @@ type Doc = {
 };
 
 const fixture = (name: string, platform: string): string =>
-  fs
-    .readFileSync(path.join(CORPUS, `${name}.ddd`), "utf8")
-    .replaceAll("__PLATFORM__", platformSource(platform));
+  corpusCopy(fs.readFileSync(path.join(CORPUS, `${name}.ddd`), "utf8"), platform);
 
 async function documents(source: string): Promise<Map<string, string>> {
   const files = await generateSystemFiles(source);

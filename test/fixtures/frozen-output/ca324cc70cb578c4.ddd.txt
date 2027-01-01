@@ -20,7 +20,7 @@ system EsFold {
         operation discount(amount: int) { emit Discounted { order: id, amount: amount } }
         operation charge(amt: int) { emit Charged { order: id, amt: amt } }
         operation box(label: string) { emit Boxed { order: id, label: label } }
-        apply(e: Placed) { customer := e.customer }
+        apply(e: Placed) { customer := e.customer  total := 0 }
         apply(e: Tagged) { tags += e.tag }
         apply(e: Discounted) { total -= e.amount }
         apply(e: Charged) { charges += Cost { amount: e.amt, currency: "USD" } }

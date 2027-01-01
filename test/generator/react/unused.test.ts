@@ -2,13 +2,16 @@
 // rest.  Absence, which no booted tier observes; that the generated apps hold
 // nothing unused is the corpus census's (test/system/emission-sink-corpus-gate.ts).
 import { describe, expect, it } from "vitest";
-import { dropUnused } from "../../../src/generator/react/unused.js";
+import { R } from "../../../src/generator/react/react-symbols.js";
+import { withoutUnread } from "../../../src/generator/react/unread.js";
+import { dropPackages, dropUnused } from "../../../src/generator/react/unused.js";
 import { EmissionSink } from "../../../src/util/emission-sink.js";
 import { REACT_KEPT, unusedEmission, unusedIn } from "../../_helpers/unused-emission.js";
 
 const APP = {
-  "package.json": '{ "dependencies": { "class-variance-authority": "0.7.1" } }',
   "index.html": '<script type="module" src="/src/main.tsx"></script>\n',
+  "package.json": '{ "dependencies": { "tw-animate-css": "1.4.0" } }',
+  "src/index.css": '@import "tw-animate-css";\n',
   "src/main.tsx": 'import "./lib/long";\nimport App from "./App";\nrender(<App />);\n',
   "src/App.tsx":
     'const Home = lazy(() => import("./pages/home"));\n\nexport default function App() {\n  return <Home />;\n}\n',
@@ -134,6 +137,51 @@ export function useOrderList() {
   });
 });
 
+describe("the packages of a React project", () => {
+  it("are those a file names, in an import, a stylesheet or a config, and the tools", () => {
+    const manifest = (dependencies: object) =>
+      `${JSON.stringify({ name: "web", dependencies, devDependencies: { vite: "8" } }, null, 2)}\n`;
+    const out = new EmissionSink("test", [
+      [
+        "package.json",
+        manifest({ zod: "4", dayjs: "1", "@radix-ui/react-tabs": "1", tw: "4", p: "1" }),
+      ],
+      ["src/main.tsx", 'import { z } from "zod";\n'],
+      ["src/index.css", '@import "tw/theme";\n'],
+      ["vite.config.ts", 'import p from "p";\n'],
+      ["tsconfig.json", '{ "types": ["dayjs"] }'],
+    ]);
+    dropPackages(out);
+    expect(out.get("package.json")).toBe(manifest({ zod: "4", tw: "4", p: "1" }));
+  });
+});
+
+describe("the locals of a page", () => {
+  const page = (body: string) => `export default function Desk() {
+  const navigate = ${R.useVisitNavigate}();
+  const currentUser = ${R.useSession}().user as Record<string, any>;
+  const [seed, setSeed] = ${R.useState}<string>(currentUser.email);
+  const total = useMemo(() => seed.length, [seed]);
+${body}
+}`;
+
+  it("leave out the hooks and setters nothing reads, and keep what the model declares", () => {
+    expect(withoutUnread(page("  return <p>{seed}</p>;"))).toBe(
+      page("  return <p>{seed}</p>;")
+        .replace(/ {2}const navigate.*\n/, "")
+        .replace("[seed, setSeed]", "[seed]"),
+    );
+    const used = page("  return <b onClick={() => (setSeed(''), navigate('/'))}>{seed}</b>;");
+    expect(withoutUnread(used)).toBe(used);
+  });
+
+  it("keep the call whose answer nothing reads", () => {
+    const send = "    const result = await draft.send(values);";
+    expect(withoutUnread(send)).toBe("    await draft.send(values);");
+    expect(withoutUnread(`${send}\n    show(result);`)).toBe(`${send}\n    show(result);`);
+  });
+});
+
 describe("the census of unused code", () => {
   const react = (more: Record<string, string>) =>
     unusedEmission(
@@ -172,6 +220,14 @@ describe("the census of unused code", () => {
     expect(node({ "platform/spare.ts": "export const spare = 1;\n" }).unused).toEqual([
       "api/platform/spare.ts",
     ]);
+  });
+
+  it("names a package no file imports, unless a hand-written file may", () => {
+    const manifest = {
+      "package.json": '{ "dependencies": { "tw-animate-css": "1", "dayjs": "1" } }',
+    };
+    expect(react(manifest).unused).toEqual(["web/package.json dayjs"]);
+    expect(react({ ...manifest, "src/widget.tsx": "// This file is yours\n" }).unused).toEqual([]);
   });
 
   it("takes a library file whole, and names one no page imports", () => {

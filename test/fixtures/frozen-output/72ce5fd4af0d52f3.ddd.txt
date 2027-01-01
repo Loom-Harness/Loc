@@ -6,8 +6,8 @@ system S { subdomain O { context O has handlers {
   channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }
   workflow Tally persistedAs: eventLog {
     orderId: Order id
-    total: int
-    System: string
+    total: int = 0
+    System: string = ""
     create(p: OrderPlaced) by p.order { emit PaymentRegistered { order: p.order, amount: 0 } }
     on(pr: PaymentRegistered) by pr.order { emit PaymentRegistered { order: pr.order, amount: total } }
     apply(pr: PaymentRegistered) { total := total + pr.amount  System := System + string(pr.amount) }

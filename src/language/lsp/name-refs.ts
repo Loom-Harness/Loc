@@ -3,7 +3,9 @@
 // spells them as plain names: macro arguments, bare names in an expression
 // (bindings, static receivers, catalogue entries), a role's grants, a
 // retrieval's sort and load paths, the record and fields of a `send`, the
-// operation and arguments of a call on an api (`api-call-refs.ts`), and the
+// record a route sends and the fields its request binding fills, the
+// operation and arguments of a call on an api (`api-call-refs.ts`), the page and the
+// areas of a typed link, the state field a workflow or a projection assigns, and the
 // `language` term that names a plural.  Rename and find-references read them
 // here, so one resolution decides both.
 // ---------------------------------------------------------------------------
@@ -16,6 +18,7 @@ import { projectNodes } from "../composed-roots.js";
 import {
   isAggregate,
   isApi,
+  isArea,
   isBoundedContext,
   isBuilderCall,
   isCallArg,
@@ -30,21 +33,27 @@ import {
   isMacroCall,
   isMemberSuffix,
   isNameRef,
+  isPage,
   isPayloadDecl,
   isPermissionDecl,
   isPolicyReadRule,
   isPostfixChain,
   isProjection,
   isProjectionSelect,
+  isRecordRef,
   isRetrieval,
   isRoleDecl,
+  isRoute,
   isSendRhs,
   isSendTarget,
+  isUi,
   isUserBlock,
   isWithExpr,
   type LanguageTerm,
+  type RecordRef,
   type SendTarget,
 } from "../generated/ast.js";
+import { declarationsOnPath, isLinkPosition, resolvePageLink } from "../page-link.js";
 import { pageMacroSites, writtenNodes } from "../page-macro-sites.js";
 import { envForNode } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
@@ -129,15 +138,20 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
 
   // `columns(of: Order, except: [notes])` in a page body
   for (const site of pageMacroSites(root)) {
+    // `menu(except: [Reports.Weekly])`: the names of pages, read in the ui around it
+    if (site.macro === "menu" && (isPage(target) || isArea(target))) {
+      const ui = AstUtils.getContainerOfType(site.element, isUi);
+      for (const left of site.except) {
+        const named = ui && declarationsOnPath(ui, left.name.split("."));
+        const i = named?.findIndex((d) => d === target) ?? -1;
+        if (i >= 0) push(nameTokens(left.at)[i]);
+      }
+    }
     // `Ordering.Task.Phase`: the last name is the declaration's, the ones before it name
     // what it stands in.
     if (!site.of) continue;
     const { declaration, at: of } = site.of;
-    const path = of.$cstNode
-      ? CstUtils.flattenCst(of.$cstNode)
-          .filter((leaf) => leaf.text !== "." && !leaf.hidden)
-          .toArray()
-      : [];
+    const path = nameTokens(of);
     path.forEach((leaf, i) => {
       if (leaf.text !== name) return;
       const last = i === path.length - 1;
@@ -172,7 +186,23 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       }
     } else if (isNameRef(node)) {
       const written = (node as { $sourceName?: string }).$sourceName ?? node.name;
-      if (written === name && denotes(node, written, target)) push(at(node, "name"));
+      const names = isPage(target)
+        ? isLinkPosition(node) && pageNavigatedTo(node, name) === target
+        : denotes(node, written, target);
+      if (written === name && names) push(at(node, "name"));
+    } else if (isPostfixChain(node) && (isPage(target) || isArea(target))) {
+      const link = resolvePageLink(node);
+      const named = link && declarationsOnPath(link.ui, link.path);
+      const i = named?.findIndex((d) => d === target) ?? -1;
+      if (i >= 0) push(nameTokens(node)[i]);
+    } else if (
+      isLValue(node) &&
+      !node.thisRef &&
+      node.head === name &&
+      envForNode(node).resolve(name)?.origin === target
+    ) {
+      // `state := "sent"` in a workflow or a fold
+      push(at(node, "head"));
     } else if (isLValue(node) && node.call && !node.thisRef) {
       const written = (node as { $sourceName?: string }).$sourceName ?? node.head;
       if (
@@ -215,6 +245,8 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
     } else if (isPolicyReadRule(node)) {
       if (node.target === name && isAggregate(target) && denotes(node, name, target))
         push(at(node, "target"));
+    } else if (isProjection(node) && node === target.$container) {
+      if (node.key === name && memberNamed(node, name) === target) push(at(node, "key"));
     } else if (isProjectionSelect(node)) {
       const projection = AstUtils.getContainerOfType(node, isProjection);
       if (node.field === name && projection && memberNamed(projection, name) === target)
@@ -231,6 +263,14 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       if (isSendRhs(node.$container))
         for (const field of node.$container.fields)
           if (field.name === name && memberNamed(record, name) === target) push(at(field, "name"));
+    } else if (isRecordRef(node)) {
+      // `route POST "/orders/{id}/ship" send Ordering.ShipOrder`
+      const record = sentRecord(node);
+      if (record === target) push(at(node, "record"));
+      // `{ payload: raw body }` fills a field of the record
+      if (record && isRoute(node.$container))
+        for (const bind of node.$container.binds)
+          if (bind.field === name && memberNamed(record, name) === target) push(at(bind, "field"));
     } else if (isCallArg(node)) {
       const built = node.name === name && factoryReceiver(node);
       if (built && memberNamed(built, name) === target) push(at(node, "name"));
@@ -269,13 +309,33 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
   return [...out, ...collectApiCallSites(root, target, newName)];
 }
 
+/** The names a dotted path starts with, one token each. */
+const nameTokens = (path: AstNode): CstNode[] =>
+  path.$cstNode
+    ? CstUtils.flattenCst(path.$cstNode)
+        .filter((leaf) => leaf.text !== "." && !leaf.hidden)
+        .toArray()
+    : [];
+
+/** The page a bare `navigate(Board)` opens: of several of that name, the last. */
+export function pageNavigatedTo(node: AstNode, name: string): AstNode | undefined {
+  const ui = AstUtils.getContainerOfType(node, isUi);
+  return (
+    ui &&
+    AstUtils.streamAllContents(ui)
+      .filter((n) => isPage(n) && n.name === name)
+      .toArray()
+      .at(-1)
+  );
+}
+
 function isCatalogueKind(kind: string): boolean {
   return kind === "Policy" || kind === "Permission" || kind === "Role";
 }
 
 /** The `command` / `query` record a `send [Ctx.]Record` names: the qualified
  *  context's, else the one its own context sees. */
-function sentRecord(send: SendTarget): AstNode | undefined {
+function sentRecord(send: SendTarget | RecordRef): AstNode | undefined {
   if (!send.context) return projectDecl(send, send.record, "PayloadDecl");
   return send.context.ref?.members.find((m) => isPayloadDecl(m) && m.name === send.record);
 }
@@ -356,6 +416,7 @@ export function plainDeclarationAt(leaf: CstNode): AstNode | undefined {
     USE_SITE_TYPES.has(node.$type) ||
     isLValue(node) ||
     isSendTarget(node) ||
+    isRecordRef(node) ||
     isMacroArgRef(node) ||
     isMacroArgRefList(node);
   return use ? declarationAt(AstUtils.findRootNode(node), leaf.offset, leaf.text) : undefined;

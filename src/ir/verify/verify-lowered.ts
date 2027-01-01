@@ -935,6 +935,12 @@ function verifyWorkflow(wf: WorkflowIR, index: ContextIndex, out: LoweringViolat
       [on.correlation],
       out,
     );
+  verifyBody(
+    base("field defaults", []),
+    [],
+    wf.stateFields.map((f) => f.default),
+    out,
+  );
   for (const a of wf.appliers)
     verifyBody(base(`apply ${a.event}`, [{ name: a.param }]), a.statements, [], out);
   for (const fn of wf.functions) {

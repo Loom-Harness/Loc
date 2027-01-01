@@ -20,7 +20,7 @@ system S { subdomain D { context Community has handlers {
     // (refused by loom.reactor-without-starter, M-T5.34 / audit #2864 G2).
     // This command create names the correlation field, so it is addressable.
     create(postId: Post id) { }
-    fanned: int
+    fanned: int = 0
     on(e: PostPublished) by e.post {
       let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {

@@ -255,3 +255,17 @@ function dropTexts(
     files.replace(path, `${JSON.stringify(Object.fromEntries(kept), null, 2)}\n`);
   }
 }
+
+/** Leaves out of `package.json` the packages no file of the project names.  The tools of
+ *  `devDependencies` are run, not imported, and stay. */
+export function dropPackages(
+  files: ReadonlyMap<string, string> & { replace(path: string, text: string): unknown },
+): void {
+  const code = [...files].flatMap(([p, t]) => (p.endsWith(".json") ? [] : [t])).join("\n");
+  const manifest = JSON.parse(files.get("package.json")!) as { dependencies: object };
+  const named = Object.entries(manifest.dependencies).filter(([name]) =>
+    ['"', "/"].some((end) => code.includes(`"${name}${end}`)),
+  );
+  manifest.dependencies = Object.fromEntries(named);
+  files.replace("package.json", `${JSON.stringify(manifest, null, 2)}\n`);
+}

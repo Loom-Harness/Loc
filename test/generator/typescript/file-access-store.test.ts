@@ -335,8 +335,10 @@ describe("node file store, where a holder is gated or elsewhere", () => {
       "policy { write Org requires currentUser.role == hr }",
       "policy { write Org requires currentUser.role == hr\n write Doc requires currentUser.role == hr\n read Org requires false\n read Doc requires false }",
     ).replace("enforcement: opt", "enforcement: denyByDefault");
-    expect(await store(source)).toContain("if (!(false)) return null;");
-    expect(await store(SOURCE)).not.toContain("if (!(false))");
+    // No holder's row is loaded: each is refused as a row that is not there.
+    expect(await store(source)).toContain("      return null;\n    },");
+    expect(await store(source)).not.toContain(".findById(");
+    expect(await store(SOURCE)).toContain(".findById(");
   });
 
   it("looks for a holder in its own context's database", async () => {

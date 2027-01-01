@@ -59,6 +59,7 @@ import { splitPyRepositories } from "../_helpers/python-layout.js";
 import {
   BACKENDS,
   type Backend,
+  corpusCopy,
   PLATFORM_CLAUSE,
   platformSource,
 } from "../fixtures/corpus/backends.js";
@@ -78,6 +79,7 @@ import {
   maskSweep,
   nodeCallFindings,
   norm,
+  openGates,
   type SweepResult,
   scopeFilterSweep,
   unappliedGates,
@@ -88,6 +90,7 @@ import {
 } from "./authz-emitted-census.js";
 import {
   EMITTED_FINDING_PINS,
+  OPEN_GATES,
   PIN_CLASS_CENSUS,
   R,
   UNCALLED_READ_PINS,
@@ -337,7 +340,7 @@ function cell(c: Case, v: Variant): Promise<Cell> {
   if (hit) return hit.then(declare);
   const made = (async (): Promise<Cell> => {
     const tokenized = v.persistence === "mikroorm" ? withoutChangeTrail(c.tokenized) : c.tokenized;
-    const source = tokenized.replaceAll("__PLATFORM__", platformSource(clauseFor(v)));
+    const source = corpusCopy(tokenized, PLATFORM_CLAUSE[v.backend], platformSource(clauseFor(v)));
     const { model, errors } = await parseString(withPlurals(source));
     if (errors.length > 0) throw new Error(`${key}: parse errors\n${errors.join("\n")}`);
     const refused = validateLoomModel(enrichLoomModel(lowerModel(model)))
@@ -470,7 +473,7 @@ const swept = (c: Case, v: Variant) =>
     const files = new Map(got.files);
     return {
       scope: outcomeOf(() => scopeFilterSweep(v.id, files, got.agg)),
-      gates: outcomeOf(() => unappliedGates(got.gates, gateSites(v.id, files))),
+      gates: outcomeOf(() => unappliedGates(got.gates, gateSites(v.id, files), v.id)),
       masks: outcomeOf(() => maskSweep(v.id, files, c.masks, modelAggregateNames(c.model))),
       calls: outcomeOf(() =>
         isNodeVariant(v.id) ? nodeCallFindings(files, got.gates, got.emitted) : [],
@@ -555,7 +558,7 @@ describe("M-T9.41 sweep S — every read of a filtered aggregate carries its con
               "reason. A key that VANISHED from the pins is a fixed defect: delete its pin.",
           ).toEqual(pinsFor(c, v));
           expect(
-            uncoveredReads(r.sites, ((await cell(c, v)) as { agg: Case["agg"] }).agg),
+            uncoveredReads(r.sites, ((await cell(c, v)) as { agg: Case["agg"] }).agg, v.id),
             `${c.key} × ${v.id}: IR reads the census could not LOCATE in the output — a read ` +
               "shape the locator does not know, which would otherwise drop out of the sweep",
           ).toEqual([
@@ -1193,7 +1196,7 @@ describe("M-T9.41 mutation proofs — the historical leaks re-seeded on EMITTED 
         const got = await cell(c, v);
         const gates = "refused" in got ? [] : got.gates;
         const unapplied = (f: Map<string, string>): string[] =>
-          unappliedGates(gates, gateSites(v.id, f));
+          unappliedGates(gates, gateSites(v.id, f), v.id);
         expect(unapplied(files)).toEqual([]);
         expect(unapplied(seed(files, NOOP_GATE[v.id]))).toEqual(["operation Ticket.close"]);
       },
@@ -1226,6 +1229,141 @@ describe("M-T9.41 mutation proofs — the historical leaks re-seeded on EMITTED 
     );
   }
 });
+
+// A gate that is constant in the IR is written differently: one that refuses everyone as
+// its bare `throw`, one that refuses nobody not at all.  The second leaves nothing in the
+// output to find, so every one is listed (`OPEN_GATES`): a gate that turns constant by
+// mistake shows up as a line of that list.
+describeNode("constant gates — the entries a model leaves open are the listed ones (node)", () => {
+  it("lists every gate that is constant true in the IR, and no other", () => {
+    const open = Object.fromEntries(
+      CASES.map((c) => [c.key, openGates(c.model)] as const).filter(([, g]) => g.length > 0),
+    );
+    expect(
+      open,
+      "a gate that admits everyone is not in the list, or a listed one no longer does. Check " +
+        "that the model means it, then edit OPEN_GATES in authz-emitted-census-pins.ts",
+    ).toEqual(OPEN_GATES);
+  });
+
+  it("a closed gate turned open in the model is named", async () => {
+    const closed = withPlurals(caseOf("corpus/by-id-deny-handlers").tokenized);
+    const turned = closed.replace("read Secret requires false", "read Secret requires true");
+    expect(turned).not.toBe(closed);
+    const of = async (text: string) =>
+      openGates(await buildLoomModel(text.replaceAll("__PLATFORM__", platformSource("node"))));
+    const before = await of(closed);
+    expect((await of(turned)).filter((g) => !before.includes(g))).toEqual(
+      expect.arrayContaining(["find Secret.all: Forbidden: find all"]),
+    );
+  });
+});
+
+const LIST = { file: /vault\/dispatch\.ts$/, after: "function pageListVaultDeadLetters(" };
+const BY_ID = { file: /vault\/dispatch\.ts$/, after: "function dispatchGetVaultDeadLetterById(" };
+const ACT = { file: /halls\/deadLetter\.gates\.ts$/, after: "function retryDeadLetter" };
+const REFUSAL = 'throw new ForbiddenError("Forbidden: ';
+/** What may go wrong with a constant gate, each with the finding that names it. */
+const CONSTANT_GATE_LEAKS: readonly (readonly [
+  what: string,
+  key: string,
+  edit: Edit,
+  finding: string,
+])[] = [
+  [
+    "a closed gate taken out",
+    "corpus/builtin-records-ungated",
+    { ...LIST, from: `${REFUSAL}find all`, to: "", deleteLine: true },
+    "B Vault.ListVaultDeadLetters: Forbidden: find all",
+  ],
+  [
+    "a closed gate turned open",
+    "corpus/builtin-records-ungated",
+    { ...LIST, from: REFUSAL, to: `if (!(true)) ${REFUSAL}` },
+    "B Vault.ListVaultDeadLetters: Forbidden: find all",
+  ],
+  [
+    "a closed gate under a condition that admits somebody",
+    "corpus/builtin-records-ungated",
+    { ...LIST, from: REFUSAL, to: `for (const _ of []) ${REFUSAL}` },
+    "B Vault.ListVaultDeadLetters: Forbidden: find all",
+  ],
+  [
+    "a read moved ahead of a closed gate",
+    "corpus/builtin-records-ungated",
+    {
+      ...BY_ID,
+      from: REFUSAL,
+      to: `const row = await deadLetterRepository.findById(query.id);\n  ${REFUSAL}`,
+    },
+    "B Vault.GetVaultDeadLetterById: Forbidden: find byId",
+  ],
+  [
+    "a closed gate of an act taken out",
+    "corpus/dead-letter-error",
+    { ...ACT, from: `${REFUSAL}write`, to: "", deleteLine: true },
+    "B Halls.RetryHallsDeadLetter: Forbidden: write DeadLetter",
+  ],
+  [
+    "a write moved ahead of a closed gate of an act",
+    "corpus/dead-letter-error",
+    {
+      file: /halls\/dispatch\.ts$/,
+      after: "function dispatchRetryHallsDeadLetter(",
+      from: "const changedDeadLetter",
+      to: "await deadLetterRepository.save(deadLetter);\n    const changedDeadLetter",
+    },
+    "B Halls.RetryHallsDeadLetter: Forbidden: write DeadLetter",
+  ],
+  [
+    "a role gate that became a bare refusal",
+    "corpus/dead-letter-error",
+    {
+      file: /halls\/dispatch\.ts$/,
+      after: "function dispatchRetryHallsDeadLetter(",
+      from: 'if (currentUser.isSystem || currentUser.role !== "operator") throw',
+      to: "throw",
+    },
+    "B Halls.RetryHallsDeadLetter: Forbidden: find byId",
+  ],
+  [
+    "a role gate taken out ahead of a closed one",
+    "corpus/dead-letter-error",
+    {
+      file: /halls\/dispatch\.ts$/,
+      after: "function dispatchRetryHallsDeadLetter(",
+      from: `${REFUSAL}find byId`,
+      to: "",
+      deleteLine: true,
+    },
+    "B Halls.RetryHallsDeadLetter: Forbidden: find byId",
+  ],
+];
+
+describeNode(
+  "mutation proofs — a constant gate that no longer holds is named (node)",
+  (variants) => {
+    for (const [what, key, edit, finding] of CONSTANT_GATE_LEAKS) {
+      for (const v of variants.filter((x) => isNodeVariant(x.id))) {
+        it(
+          `${v.id}: ${what}`,
+          async () => {
+            const c = caseOf(key);
+            const got = await cell(c, v);
+            if ("refused" in got) throw new Error(`refused: ${got.refused.join(", ")}`);
+            const found = (files: Map<string, string>) => [
+              ...nodeCallFindings(files, got.gates, got.emitted),
+              ...unappliedGates(got.gates, gateSites(v.id, files), v.id),
+            ];
+            expect(found(got.files)).toEqual([]);
+            expect(found(seed(got.files, [edit]))).toContain(finding);
+          },
+          TIMEOUT,
+        );
+      }
+    }
+  },
+);
 
 /** Refusals no handler's own gate list holds: each is a decision of its plan
  *  function (`test/_helpers/node-refusals.ts`), so the census must miss it when

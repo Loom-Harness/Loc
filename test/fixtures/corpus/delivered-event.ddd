@@ -41,6 +41,7 @@ system DeliveredEventSys {
   test e2e "a placed order reaches its durable listener once, after the commit" against d {
     let o = ShopApi.createOrder(customerId: "c-9", status: "Draft")
     ShopApi.placeOrder(id: o.id)
+    settle
     expect(ShopApi.getPlacements(key: o.id).customer).toBe("c-9")
     expect(ShopApi.getPlacements(key: o.id).placed).toBe(1)
     expect(ShopApi.listPlacements().items.count()).toBe(1)

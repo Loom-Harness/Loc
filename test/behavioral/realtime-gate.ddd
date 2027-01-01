@@ -72,13 +72,13 @@ system RealtimeGateSys {
       // each started by a command and moved on by an event.
       workflow Shipment requires currentUser.role == agent {
         orderId: Order id
-        steps: int
+        steps: int = 0
         create(orderId: Order id) { steps := steps + 1 }
         on(e: OrderPlaced) by e.order { steps := steps + 1 }
       }
       workflow Followup {
         noteId: Note id
-        steps: int
+        steps: int = 0
         create(noteId: Note id) { steps := steps + 1 }
       }
     }

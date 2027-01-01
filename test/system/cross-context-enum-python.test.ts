@@ -44,8 +44,8 @@ system R {
       channel L { carries: Opened  delivery: broadcast  retention: ephemeral }
       workflow Track persistedAs: eventLog {
         clm: Clm id
-        kind: A.Kind
-        n: int
+        kind: A.Kind = Fire
+        n: int = 0
         create(e: Opened) by e.clm { emit Opened { clm: e.clm, kind: e.kind } }
         apply(e: Opened) { n := n + 1 }
       }

@@ -1,7 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import type { Page, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
-import type { CreateCustomerRequest, UpdateCustomerRequest, CustomerResponse } from "../../src/api/customer";
+import type { CreateCustomerFormState, UpdateCustomerFormState, CustomerResponse } from "../../src/api/customer";
 
 export class CustomerListPage {
   static readonly url = "/customers";
@@ -49,7 +49,7 @@ export class CustomerNewPage {
     return this;
   }
 
-  async fill(input: Partial<CreateCustomerRequest>): Promise<this> {
+  async fill(input: Partial<CreateCustomerFormState>): Promise<this> {
     if (input.username !== undefined) {
       {
         const field = this.page.getByTestId("customers-new-input-username");
@@ -104,7 +104,7 @@ export class CustomerDetailPage {
   }
 
   /** update — opens the modal, fills the form, submits. */
-  async update(input: UpdateCustomerRequest): Promise<this> {
+  async update(input: UpdateCustomerFormState): Promise<this> {
     await this.page.getByTestId("customers-op-update").click();
     await this.page.getByTestId("customers-op-update-form").waitFor();
     if (input.username !== undefined) {

@@ -33,7 +33,7 @@ import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { WORK } from "../body-frame.js";
 import { answerEmptyLine, answeredId, answerLines, answerSchema } from "../handler-answer.js";
 import { refusalLine } from "../problem-responses.js";
-import { answerZod } from "./answer-schema.js";
+import { absentComponent, answerZod } from "./answer-schema.js";
 import { type DispatchBlock, dispatchFunction, dispatchRef, entryArg } from "./dispatch.js";
 import type { Materialised } from "./request.js";
 import {
@@ -120,11 +120,16 @@ function resultSchema(h: Handler, t: TypeIR, ctx: EnrichedBoundedContextIR): str
   const row = ref(
     tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(read.workflowName)),
   );
-  return read.read.op === "all" ? `z.array(${row})` : row;
+  if (read.read.op === "all") return `z.array(${row})`;
+  return t.kind === "optional" ? absentComponent(row) : row;
 }
 
 /** The route's exit for a serialized value. */
-export const exitLines = (answers: RouteAnswers, value: string, trace = false): string[] =>
+export const exitLines = (
+  answers: RouteAnswers,
+  value: string,
+  trace?: "record" | "optional",
+): string[] =>
   answers.reply
     ? [
         `    return ${ref(tsNamed(NODE_MODULES.reply, answers.reply.fn))}(__c, ${value}, ${answers.success.status}, ${answers.reply.spec});`,
@@ -211,7 +216,7 @@ export function answerBody(at: {
   const idObject = success.body === "id-object";
   const cachedId = cached && !idObject ? cachedIdExpr(cached) : undefined;
   const cachedType = ret && `ReturnType<typeof ${aggregateWireRef(ret.agg)}>`;
-  const logsAnswer = emitTrace && answersObject(h, success.body);
+  const logsAnswer = emitTrace ? answersObject(h, success.body) : undefined;
   /** The lines that answer the serialized value held in `value`. */
   const exits = (value: string): string[] =>
     exitLines(answers, idObject ? answeredId(value) : value, logsAnswer);

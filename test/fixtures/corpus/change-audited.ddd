@@ -141,6 +141,7 @@ system ChangeAuditedSys {
 
     // The operation's event starts a reactor: its write is a command of its own.
     ShopApi.bumpOrder(id: o.id)
+    settle
     let entries = ShopApi.trail().items
     expect(entries.where(e => e.action == "bump").count).toBe(1)
     expect(entries.where(e => e.action == "Echo.Bumped").count).toBe(1)
@@ -174,6 +175,7 @@ system ChangeAuditedSys {
     let o = ShopApi.createOrder(title: "first", qty: 1)
     ShopApi.updateOrder(id: o.id, title: "renamed", qty: 3)
     ShopApi.bumpOrder(id: o.id)
+    settle
     // The row's history is its own change entries, oldest first, each folded
     // into the fields that moved: the update moved both fields, the bump one.
     let trail = ShopApi.getOrderHistory(id: o.id)

@@ -124,6 +124,7 @@ export {
 } from "./entry-surface.js";
 export { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 export { eventStreamReadAggregates, eventStreamUnionAggregate } from "./event-stream.js";
+export { startDefault } from "./first-value.js";
 export {
   type AddressedWriteOpts,
   addressedReadGate,
@@ -348,7 +349,7 @@ export {
   sortCollatesByCodePoint,
   sortKeyOf,
 } from "./sort-order.js";
-export { requiredStateFields, type StateZero, stateZero } from "./state-zero.js";
+export { isStateZero, requiredStateFields, type StateZero, stateZero } from "./state-zero.js";
 export {
   FROZEN_SYSTEM_TABLES,
   type SystemIndexRole,

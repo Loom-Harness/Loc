@@ -1160,6 +1160,59 @@ describe.skipIf(!ENABLED)(
       },
     );
 
+    // Models whose node app no other compile tier builds.  They run without a type check
+    // (`tsx`, `tsup`), so only `tsc` sees a route whose answer does not fit its schema, or
+    // a stream typed after an event the model does not have.
+    for (const model of [
+      "test/language-corpus/surface/frame.ddd",
+      "test/e2e/fixtures/ts-build/notices-only.ddd",
+      "test/behavioral/browser-backplane.ddd",
+      "test/behavioral/leaks/answer-records.ddd",
+    ]) {
+      compileCase(`node: the app of ${path.basename(model)} type-checks`, async () => {
+        const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-node-app-"));
+        try {
+          await sh(
+            `node ${cli} scaffold ${model} -o ${outDir} && node ${cli} generate system ${model} -o ${outDir}`,
+            { cwd: repoRoot },
+          );
+          const apps = fs
+            .readdirSync(outDir)
+            .map((dir) => path.join(outDir, dir))
+            .filter((dir) => fs.existsSync(path.join(dir, "host", "app.ts")));
+          expect(apps.length).toBeGreaterThan(0);
+          for (const app of apps) {
+            await linkDependencies(app);
+            await sh("npx tsc --noEmit -p .", { cwd: app, timeout: STEP_TIMEOUT });
+          }
+        } finally {
+          fs.rmSync(outDir, { recursive: true, force: true });
+        }
+      });
+    }
+
+    // The browser suite beside a React app: its page objects and the spec that drives
+    // them.  Playwright strips types, so only `tsc` sees a page object that asks for a
+    // `Decimal` where the test types text.
+    compileCase("react: the emitted browser suite type-checks", async () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-browser-suite-"));
+      try {
+        await sh(
+          `node ${cli} generate system test/e2e/fixtures/ts-build/browser-suite.ddd -o ${outDir}`,
+          { cwd: repoRoot },
+        );
+        const suite = path.join(outDir, "web", "e2e");
+        expect(fs.readFileSync(path.join(suite, "BrowserSuite.ui.spec.ts"), "utf8")).toContain(
+          'total: "12.50"',
+        );
+        await linkDependencies(path.join(outDir, "web"));
+        await linkDependencies(suite);
+        await sh("npx tsc --noEmit -p .", { cwd: suite, timeout: STEP_TIMEOUT });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
+
     // The emitted `e2e/` PROJECT — the vitest suite a `test e2e "…" against
     // <backend>` block lowers to, plus the `e2e/package.json` +
     // `e2e/tsconfig.json` emitted beside it by `src/system/index.ts`.  Every

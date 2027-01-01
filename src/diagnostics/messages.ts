@@ -78,6 +78,7 @@ import * as sensitivity from "./messages/sensitivity.js";
 import * as sharing from "./messages/sharing.js";
 import * as snapshot from "./messages/snapshot.js";
 import * as stamp from "./messages/stamp.js";
+import * as state from "./messages/state.js";
 import * as store from "./messages/store.js";
 import * as system from "./messages/system.js";
 import * as tenancy from "./messages/tenancy.js";
@@ -127,6 +128,7 @@ export const MESSAGE_FAMILIES = {
   sharing,
   snapshot,
   stamp,
+  state,
   store,
   routes,
   system,
@@ -178,6 +180,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...sharing.messages,
   ...snapshot.messages,
   ...stamp.messages,
+  ...state.messages,
   ...store.messages,
   ...routes.messages,
   ...system.messages,

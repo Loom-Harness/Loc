@@ -230,6 +230,7 @@ system TenantLinks {
     // acme and initech are partners (the seed): acme's notice lands in initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [] }
     expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000003", text: "hello")).toBe(1)
+    settle
     expect(OpsApi.listNotices().total).toBe(0)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk", permissions: [] }
     expect(OpsApi.listNotices().total).toBe(1)
@@ -243,6 +244,7 @@ system TenantLinks {
 
     // An event raised in the caller's own tenant crosses nothing.
     expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000002", text: "self")).toBe(1)
+    settle
     expect(OpsApi.listNotices().total).toBe(1)
   }
 
@@ -253,11 +255,13 @@ system TenantLinks {
     // Through globex into initech, which is acme's partner; and back home.
     expect(OpsApi.pingThroughHandler(by: "a0000000-0000-4000-8000-000000000002", to: "a0000000-0000-4000-8000-000000000003", text: "through")).toBe(1)
     expect(OpsApi.pingThroughHandler(by: "a0000000-0000-4000-8000-000000000002", to: "a0000000-0000-4000-8000-000000000001", text: "home")).toBe(1)
+    settle
     let home = OpsApi.listNotices().items.where(x => x.text == "home").first()
     expect(home.createdBy).toBe("ann")
     // A partner entered twice: no user crosses.
     expect(OpsApi.pingThroughHandler(by: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000003", text: "again")).toBe(1)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
+    settle
     expect(OpsApi.listNotices().items.where(x => x.text == "twice").count).toBe(0)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk", permissions: [] }
     expect(OpsApi.listNotices().items.where(x => x.text == "through").count).toBe(1)
@@ -270,6 +274,7 @@ system TenantLinks {
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [] }
     let b = OpsApi.createBulletin(text: "news")
     OpsApi.tellBulletin(id: b.id, partner: "a0000000-0000-4000-8000-000000000003")
+    settle
     expect(OpsApi.getBulletinById(id: b.id).told).toBe(1)
     expect(OpsApi.listHeards().total).toBe(0)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk", permissions: [] }
@@ -288,6 +293,7 @@ system TenantLinks {
   test e2e "the reaction to a shared event stands in no tenant, so it may raise into any" against d {
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
     OpsApi.announceOrg(id: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000002", text: "for all")
+    settle
     expect(OpsApi.listHeards().items.where(h => h.text == "for all").count).toBe(0)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
     expect(OpsApi.listHeards().items.where(h => h.text == "for all").count).toBe(1)
@@ -300,6 +306,7 @@ system TenantLinks {
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [] }
     expect(OpsApi.tellThroughHandler(by: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000002", text: "round")).toThrow(403)
     expect(OpsApi.tellThroughHandler(by: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000001", text: "back")).toBe(1)
+    settle
     expect(OpsApi.listHeards().items.where(h => h.text == "back").count).toBe(1)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
     expect(OpsApi.listHeards().items.where(h => h.text == "round").count).toBe(0)
@@ -312,6 +319,7 @@ system TenantLinks {
     OpsApi.forwardOrg(id: "a0000000-0000-4000-8000-000000000003", by: "a0000000-0000-4000-8000-000000000001", to: "a0000000-0000-4000-8000-0000000000ff", text: "nowhere")
     OpsApi.forwardOrg(id: "a0000000-0000-4000-8000-000000000003", by: "a0000000-0000-4000-8000-000000000001", to: "a0000000-0000-4000-8000-000000000002", text: "from none")
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
+    settle
     expect(OpsApi.listHeards().items.where(h => h.text == "from none").count).toBe(1)
     as { id: "ned", tenantId: "a0000000-0000-4000-8000-0000000000ff", role: "clerk", permissions: [] }
     expect(OpsApi.listHeards().total).toBe(0)
@@ -327,6 +335,7 @@ system TenantLinks {
     OpsApi.passOnOrg(id: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000002", text: "passed")
     OpsApi.passOnOrg(id: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000001", text: "passed")
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
+    settle
     expect(OpsApi.listHeards().items.where(h => h.text == "passed").count).toBe(0)
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [] }
     let h = OpsApi.listHeards().items.where(x => x.text == "passed").first()
@@ -338,6 +347,7 @@ system TenantLinks {
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [], sentFrom: "claimed", causeCopy: "claimed", desk_code: "d1" }
     expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000003", text: "who")).toBe(1)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk", permissions: [] }
+    settle
     let n = OpsApi.listNotices().items.where(x => x.text == "who").first()
     // No user crosses: the reaction's save is stamped by the system id.
     expect(n.createdBy).toBe("00000000-0000-0000-0000-000000000000")
@@ -353,6 +363,7 @@ system TenantLinks {
     let b = OpsApi.createBulletin(text: "whose")
     OpsApi.tellBulletin(id: b.id, partner: "a0000000-0000-4000-8000-000000000003")
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk", permissions: [] }
+    settle
     let h = OpsApi.listHeards().items.where(x => x.text == "whose").first()
     expect(h.createdBy).toBe("00000000-0000-0000-0000-000000000000")
   }

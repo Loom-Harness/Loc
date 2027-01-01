@@ -11,8 +11,8 @@ system FulfillmentSys {
       channel Lifecycle { carries: [OrderPlaced, PaymentRegistered, FulfillmentCancelled]  delivery: broadcast  retention: ephemeral }
       workflow OrderFulfillment persistedAs: eventLog {
         orderId: Order id
-        paid: int
-        cancelled: bool
+        paid: int = 0
+        cancelled: bool = false
         create(p: OrderPlaced) by p.order { emit PaymentRegistered { order: p.order, amount: 0 } }
         on(pr: PaymentRegistered) by pr.order { precondition long(cancelled ? paid : 0) >= 0  emit FulfillmentCancelled { order: pr.order } }
         apply(pr: PaymentRegistered) { paid := paid + pr.amount }

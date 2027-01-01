@@ -411,7 +411,7 @@ describe("own-state reads (#4062)", () => {
   it("admits the read on a correlated workflow and in a reactor", async () => {
     expect(
       await codes(`workflow Tally {
-         itemId: Item id  total: int
+         itemId: Item id  total: int = 0
          create(itemId: Item id) { precondition total == 0 }
        }`),
     ).toStrictEqual([]);

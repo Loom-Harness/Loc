@@ -1,0 +1,12 @@
+system Track {
+  subdomain Core { context Orders has handlers {
+    event Placed { order: Order id }
+    channel Feed { carries: [Placed]  delivery: broadcast  retention: ephemeral }
+    aggregate Order is optimisticallyConcurrent { code: string }
+    workflow Follow {
+      order: Order id
+      attempts: int
+      create(e: Placed) by e.order { }
+    }
+  } }
+}

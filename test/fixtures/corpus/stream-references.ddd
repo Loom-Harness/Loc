@@ -139,6 +139,7 @@ system StreamReferences {
     let bad = CrmApi.openDeal(party: mine.id)
     CrmApi.nominateParty(id: mine.id, deal: bad.id, other: theirs.id)
     CrmApi.nominateParty(id: mine.id, deal: good.id, other: mine.id)
+    expect(settle).toPark()
     expect(CrmApi.getDealById(id: good.id).n).toBe(2)
     expect(CrmApi.getDealById(id: bad.id).n).toBe(1)
   }

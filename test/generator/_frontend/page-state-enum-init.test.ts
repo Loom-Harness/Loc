@@ -64,7 +64,7 @@ async function pageSource(framework: string): Promise<string> {
 
 describe("page state initialised to an enum value", () => {
   const EXPECTED: Record<string, string> = {
-    react: 'const [s, setS] = useState<string>("draft");',
+    react: 'const [s] = useState<string>("draft");',
     vue: 'const s = ref("draft");',
     svelte: 'let s = $state<string>("draft");',
     angular: 'readonly s = signal("draft");',

@@ -206,32 +206,38 @@ system WorkflowSend {
 
     // The sends of a block commit together, and their events are announced after.
     BankApi.startTxOk(acct: a.id)
+    settle
     expect(BankApi.getAccountById(id: a.id).bal).toBe(5)
     expect(BankApi.listEntries().total).toBe(2)
 
     // A handler's expected failure inside the body's transaction rolls back its
     // own part only: the workflow carries on and the rest commits.
     BankApi.startTolerant(acct: a.id, n: 1000)
+    settle
     expect(BankApi.getAccountById(id: a.id).bal).toBe(7)
     expect(BankApi.getAccountById(id: a.id).last).toBe(0)
     BankApi.startTolerant(acct: a.id, n: 3)
+    settle
     expect(BankApi.getAccountById(id: a.id).bal).toBe(6)
     expect(BankApi.getAccountById(id: a.id).last).toBe(3)
     expect(BankApi.listEntries().total).toBe(6)
 
     // `let r = send` binds the handler's result.
     BankApi.startDoubled(acct: a.id, n: 4)
+    settle
     expect(BankApi.getAccountById(id: a.id).bal).toBe(14)
     expect(BankApi.listEntries().total).toBe(7)
 
     // The block commits, then its reaction runs in a transaction of its own.
     BankApi.startCollect(acct: a.id, other: b.id)
+    settle
     expect(BankApi.getAccountById(id: a.id).bal).toBe(24)
     expect(BankApi.getAccountById(id: b.id).bal).toBe(20)
     expect(BankApi.listEntries().total).toBe(9)
 
     // A refusal is an event too: its reaction records it.
     BankApi.startWithdraw(acct: a.id, n: 1000)
+    settle
     expect(BankApi.getAccountById(id: a.id).last).toBe(-1)
     BankApi.startWithdraw(acct: a.id, n: 4)
     expect(BankApi.getAccountById(id: a.id).bal).toBe(20)
@@ -240,6 +246,7 @@ system WorkflowSend {
     // The remaining derived routes.
     let c = BankApi.createAccount(name: "c", bal: 0, last: 0)
     BankApi.creditAccount(id: c.id, n: 2)
+    settle
     BankApi.getNoterInstance(id: c.id)
     expect(BankApi.listNoterInstances().items.count()).toBe(3)
     BankApi.debitAccount(id: c.id, n: 1)

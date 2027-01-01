@@ -333,7 +333,7 @@ language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
 
   it("accepts managed-access fields (wire-projection concern, no gate)", async () => {
     const { files, errors } = await emit(
-      sys("dapper", "secret passwordHash: string\n        token version: int"),
+      sys("dapper", "secret passwordHash: string\n        token version: int = 0"),
     );
     expect(errors).toEqual([]);
     const repo = inlineDapperScope(dotnetFile(files, "Repositories/OrderRepository.cs")!);
@@ -495,7 +495,7 @@ language Domain { term Order { plural: Orders } term W { plural: Ws } }
           channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
           workflow W persistedAs: eventLog {
             orderId: Order id
-            amount: int
+            amount: int = 0
             create(p: OrderPlaced) by p.order { emit Paid { order: p.order } }
             apply(pr: Paid) { amount := amount + 1 }
           }

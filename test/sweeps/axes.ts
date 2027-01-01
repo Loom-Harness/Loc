@@ -36,6 +36,8 @@ export interface Cell {
   /** `<sweep>/<point>`, unique; what `known-failures.ts` names. */
   readonly id: string;
   readonly source: string;
+  /** Generated with `--trace`. */
+  readonly trace?: true;
 }
 
 /** A context body, and what the system around it adds. */
@@ -122,6 +124,10 @@ ${
 /** Each position a type can stand in on a backend. */
 const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
   aggregateField: (t) => ({ body: `aggregate H is optimisticallyConcurrent has crud { f: ${t} }` }),
+  /** Wrapped in its lineage on the wire, which an update form opens on. */
+  provenancedField: (t) => ({
+    body: `aggregate H is optimisticallyConcurrent has crud { f: ${t} provenanced }`,
+  }),
   partField: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { name: string contains lines: Line[] entity Line { f: ${t} } create(name: string) { name := name } operation add(f: ${t}) { lines += Line { f: f } } }`,
   }),
@@ -199,6 +205,7 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
 /** The positions a scaffolded React page renders. */
 const REACT_POSITIONS: readonly string[] = [
   "aggregateField",
+  "provenancedField",
   "partField",
   "valueObjectField",
   "unionPayloadField",
@@ -298,6 +305,7 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
   Object.entries({
     byId: ["H", "H.get(q.h)"],
     byIdCached: ["H", "H.get(q.h)"],
+    firstOrNone: ["HResponse?", 'H.all(Named("x"))', "r.firstOrNull"],
     list: ["H[]", 'H.all(Named("x"))'],
     paged: ["H paged", 'H.all(Named("x"))'],
     projectionRow: ["Overview", "Overview.get(q.h)"],
@@ -407,6 +415,9 @@ const PRINCIPAL: Readonly<Record<string, Point>> = {
   operationGate: {
     body: 'aggregate K is optimisticallyConcurrent { who: string operation sign() requires currentUser.permissions.contains(permissions.manage) { who := "x" } }',
   },
+  operationStateGate: {
+    body: 'aggregate K is optimisticallyConcurrent { who: string operation sign() when currentUser.name != "x" { who := "x" } }',
+  },
   operationEmit: {
     body: "event E { by: string } aggregate K is optimisticallyConcurrent { n: int operation sign() { emit E { by: currentUser.name } } }",
   },
@@ -470,6 +481,8 @@ const PAGE_ACTIONS: Readonly<Record<string, string>> = {
   write: 'state { n: int = 1 } action go() { n := 2 } body: Button { "x", onClick: go }',
   writeParam:
     'state { n: int = 1 } action go(x: int) { n := x } body: Button { "x", onClick: go(2) }',
+  recordOperation:
+    'body: QueryView { of: A.getHById(id: id), data: r => Renames { h: r } } } component Renames(h: H) { action go() { h.rename("k") } body: Button { "x", onClick: go }',
   matchBinding:
     'state { m: string = "" } action go(h: H id) { match await A.renameH(id: h, to: "k") { H o => { m := o.name } Taken e => { m := e.why } } } body: QueryView { of: A.getHById(id: id), data: r => Button { "x", onClick: go(r.id) } }',
 };
@@ -619,8 +632,39 @@ export function returnCells(): Cell[] {
       routes: 'route GET "/r" send C.R',
     }),
   };
-  return [...cells, ...reads, noTable];
+  // `--trace` logs each answer of a route, so it reads every one of them.
+  const traced = [...cells, ...reads]
+    .filter((c) => /^return\/(queryHandler|read)\./.test(c.id))
+    .map((c): Cell => ({ ...c, id: c.id.replace("return/", "trace/"), trace: true }));
+  return [...cells, ...reads, noTable, ...traced];
 }
+
+/** What a body waits for, given to an operation of a port. */
+const PORT_ARGUMENTS: Readonly<Record<string, string>> = {
+  plain: "cmd.n",
+  port: "Far.ask(n: cmd.n)",
+  portTwice: "Far.ask(n: Far.ask(n: cmd.n))",
+  portInChoice: "cmd.n > 1 ? Far.ask(n: cmd.n) : 2",
+  portInSum: "Far.ask(n: cmd.n) + 1",
+  readingService: "Count.named(cmd.name)",
+};
+
+/** A call on a port as the argument of another, and every other argument that waits. */
+export const portCells = (): Cell[] =>
+  Object.entries(PORT_ARGUMENTS).flatMap(([what, x]) =>
+    Object.entries({
+      effect: `Far.send(n: ${x}, c: Red)`,
+      read: `Far.ask(n: ${x})`,
+      record: `Far.pay(o: Order { n: ${x}, c: Red })`,
+    }).map(([op, call]) => ({
+      id: `port/${op}.${what}`,
+      source: system({
+        body: `payload Order { n: int c: Colour } aggregate H is optimisticallyConcurrent { name: string } criterion Named(v: string) of H = name == v domainService Count { operation named(v: string): int { let r = H.all(Named(v)) return r.count } } port Far { read ask(n: int): int effect send(n: int, c: Colour): int effect pay(o: Order): int } command Go { n: int name: string } commandHandler GoH(cmd: Go): int { let r = ${call} return r }`,
+        routes: 'route POST "/go" send C.Go',
+        adapters: ["FarAway for C.Far"],
+      }),
+    })),
+  );
 
 /** Two contexts with one name, whose declarations agree or differ. */
 export const contextCells = (): Cell[] =>

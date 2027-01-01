@@ -8,7 +8,7 @@ import { generateSystems, withHatchStubs } from "../../../src/system/index.js";
 import { parseString } from "../../_helpers/parse.js";
 import { overridesBeside, readWithOverrides } from "../../_helpers/source-overrides.js";
 import { withLegacyPyPaths } from "../../_helpers/python-layout.js";
-import { type Backend, PLATFORM_CLAUSE, platformSource } from "./backends.js";
+import { type Backend, corpusCopy, PLATFORM_CLAUSE, platformSource } from "./backends.js";
 import { CORPUS } from "./manifest.js";
 
 const CORPUS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -36,14 +36,19 @@ export function corpusSourceFor(
   if (!src.includes("__PLATFORM__")) {
     throw new Error(`corpus/${featureId}.ddd is missing the __PLATFORM__ token`);
   }
-  const clause = persistence
-    ? `${PLATFORM_CLAUSE[backend]} { persistence: ${persistence} }`
-    : platformSource(PLATFORM_CLAUSE[backend]);
+  const platform = PLATFORM_CLAUSE[backend];
+  const clause = persistence ? `${platform} { persistence: ${persistence} }` : undefined;
+  // Where the manifest says the backend refuses the feature, the refusal is the claim,
+  // so that backend gets the source as it is written.
+  const refused = CORPUS.find((f) => f.id === featureId)?.frozenRefused?.includes(backend);
+  const copy = refused
+    ? src.replaceAll("__PLATFORM__", clause ?? platformSource(platform))
+    : corpusCopy(src, platform, clause);
   // The source-language text beside the corpus (`locales/en/`) travels with the
   // string, so every shared generate helper applies it (`source-overrides.ts`).
   return readWithOverrides(
     path.join(CORPUS_DIR, `${featureId}.ddd`),
-    src.replaceAll("__PLATFORM__", clause),
+    copy,
   );
 }
 

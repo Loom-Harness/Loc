@@ -1,0 +1,26 @@
+// A tenant's workflow whose page listens to `on Restock.updated`, in a model that declares
+// no event: the generated `DomainEvent` is `never`, and the notices still have a type.
+system NoticesOnly {
+  user { id: string  org: Org id }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Store {
+    tenancy using Org { }
+    context Tenants has handlers { aggregate Org { name: string  create(name: string) requires currentUser.id == "ops" { } } }
+    context Shelves has multitenancy, handlers {
+      aggregate Card is tenantOwned { name: string  create(name: string) { } }
+      workflow Restock requires currentUser.id != "" {
+        cardId: Card id
+        count: int
+        create(cardId: Card id, count: int) { count := count }
+      }
+    }
+  }
+  api ShopApi has routes(of: Store)
+  ui WebApp has pages(of: [ShopApi]), home { on Restock.updated(k) { refetch(Restock) } }
+  storage pg { type: postgres }
+  resource s1 { for: Shelves, kind: state, use: pg }
+  resource s2 { for: Tenants, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Tenants, Shelves], resources: [s1, s2], serves: ShopApi, port: 3000, auth: required, tenant: user.org }
+  deployable web { platform: web, design: shadcn, targets: api, ui: WebApp { ShopApi: api }, port: 3001, auth: ui }
+}
+language D { term Org { plural: Orgs } term Card { plural: Cards } }

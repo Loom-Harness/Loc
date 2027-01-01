@@ -44,7 +44,7 @@ system WorkflowStores {
       }
       workflow Journal persistedAs: eventLog {
         billId: Bill id
-        total: money
+        total: money = money("0.00")
         create(e: Charged) by e.bill { emit Entered { billId: e.bill, price: e.price } }
         apply(n: Entered) { total := total + n.price }
       }
@@ -54,7 +54,7 @@ system WorkflowStores {
       }
       workflow Digest persistedAs: eventLog requires currentUser.permissions.contains(permissions.manage) {
         ruleId: Rule id
-        listed: int
+        listed: int = 0
         create(p: Published) by p.rule { emit Listed { ruleId: p.rule } }
         apply(l: Listed) { listed := listed + 1 }
       }

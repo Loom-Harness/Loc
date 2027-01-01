@@ -759,6 +759,11 @@ export function own<Caller>(work: Handed<Caller>): Work<Caller> {
   return whole as Work<Caller>;
 }
 
+/** The `work` a gate opens a store on.  An act may be anybody's, so its caller's type is let
+ *  go: a store whose rows are a user's refuses nobody itself.  Only a gates module may
+ *  import it. */
+export const storeWork = <Store>(work: Handed<unknown>): Store => own(work) as Store;
+
 /** The entry `work` belongs to: the same object for every `work` of one request, one
  *  reaction or one run of a timer, whatever its transaction, database or caller. */
 export const entryOf = (work: Handed<unknown>): object => Work.entry(own(work), "a row was used after the work it was loaded or made in ended");

@@ -11,7 +11,7 @@ system SurfaceWords {
       }
       aggregate Need is optimisticallyConcurrent has crud {
         label: string
-        token revision: int
+        token revision: int = 0
       }
       command RenameFolder { folder: Folder id  name: string }
       commandHandler RenameFolder(cmd: RenameFolder) {

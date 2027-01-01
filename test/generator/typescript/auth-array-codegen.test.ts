@@ -73,7 +73,7 @@ describe("hono backend codegen — showcase regressions", () => {
   it("a sent command's handler acts through the op's gated function", async () => {
     const files = await generateSystemFiles(FIXTURE);
     expect(findFile(files, /\/c\/item\.gates\.ts$/)).toContain(
-      'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "admin")) as boolean)) throw new ForbiddenError(',
+      'if (work.caller.user.isSystem || work.caller.user.role !== "admin") throw new ForbiddenError(',
     );
     expect(findFile(files, /\/c\/dispatch\.ts$/)).toContain("await deactivateItem(work, item");
   });

@@ -82,6 +82,7 @@ system UngatedBuiltinRecords {
     let n = OpsApi.createNote(body: "first")
     OpsApi.fileNote(id: n.id)
     OpsApi.updateNote(id: n.id, body: "second")
+    settle
     expect(OpsApi.getNoteById(id: n.id).body).toBe("second")
     expect(OpsApi.listNotes().total).toBe(1)
     let runs = OpsApi.listArchiveInstances()

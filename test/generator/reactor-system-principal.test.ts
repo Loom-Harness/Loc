@@ -70,7 +70,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
     // The reaction is handed its event's origin, whose caller is the system principal.
     expect(relay).toContain(" as unknown as Events.DomainEvent, origin ?? null)");
     expect(files.get("api/ord/order.gates.ts") ?? "").toContain(
-      "(work.caller.user.isSystem === true) ||",
+      "work.caller.user.isSystem !== true && ",
     );
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     expect(mw).toContain("export function systemPrincipalFor(origin: EventOrigin | null): User {");
