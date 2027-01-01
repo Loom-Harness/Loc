@@ -2,19 +2,15 @@
 
 For the session that drives train 11 home and builds train 12. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 1 Jan 06:45Z
+## State, 1 Jan 10:00Z
 
 | Train | State |
 |---|---|
-| 10 (#9342) | closed, not merged. The queue refused it at 05:37Z: the channels suites run only there, and their models read a counter with no first value (#9335). All its commits are in #9354 |
-| 10 + 11 (#9354) | head `0a50cacf`, base `main`, second CI run just started. Members #9332 #9310 #9313 #9327 #9335 #9308 #9338 #9340 #9343 #9311. Auto-merge is on. Closed: no further member |
-| 12 | nothing built. So far #9349 (c4af8dcd, on #9311) and its point 5 follow-up; the coordinator names the rest |
+| 10 + 11 (#9354) | on `main` at 07:32Z (`2c3fc5a5`). The four members with another base than `main` were closed by hand |
+| 12 (#9370) | head `1f8a42e0`, CI green, handed to the merge queue about 09:58Z. Members #9349 #9362 #9353 #9359 #9358 #9360. When it lands, close #9353 #9358 #9359 #9360 by hand: their base is not `main` |
+| 13 | nothing built; the coordinator names the members |
 
-Subscribe to #9354. When it lands, check that the ten member PRs close. Open: #9346 (`scripts/route-table.mjs`).
-
-Watch the compile oracle's times in this run: it now checks apps in more groups. Its slowest sweep took 400 s before, and the limit is 900 s.
-
-The coordinator switches on auto-merge; do not try it yourself.
+The coordinator switches on auto-merge; do not try it yourself. The branch `claude/train-7877-12-fixes` is a leftover and can go.
 
 ## Building a train
 
@@ -94,3 +90,20 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - **A member that refuses more models: check the suites CI does not run on a PR.** Channels, api-call, most of tenancy and the compose OIDC leg run in the queue only; others by label or nightly. Take every model out of them, inline ones too (TypeScript syntax tree, template literals with `system X {`), and validate on the train; then on `main` only what the train refuses. 680 models took 2 minutes in four processes. Put one known break back in as a control: the scan must name it.
 - **Channels run here:** start `dockerd` with the mirror, pull `rabbitmq:4-management-alpine`, `apache/kafka:4.1.0`, `valkey/valkey:8-alpine`, `postgres:18-alpine`, then the `test:channels*` scripts. Three to four minutes each.
 - **The compile oracle runs on a PR, about 25 minutes.** Locally: `LOOM_COMPILE_SHARD=3/8 npm run test:compile-sweep`, about 8 minutes. Run it when a member changes what a node app's `platform/` holds.
+
+## Added by train 12's conductor
+
+- **The first push of train 12 was red on five causes, all from two members that only changed how node code is spelled** (#9349, #9362). My list left out most of `test/generator` outside `typescript/`. For a member that touches the node emitters or `kit/`, also run:
+  - all of `test/generator/hono` and `test/generator/*.test.ts`; `lifecycle-guard-render` and `hono-stamping` broke there;
+  - `test/system/emitted-unbound-symbols` and `test/system/reserved-type-names`;
+  - the sweep of an author's names: `LOOM_COMPILE_SWEEP=1 npx vitest run --maxWorkers=4 test/e2e/compile-sweep- -t "an author's names"`, both halves, up to 25 minutes. It found the one real bug: a module function built from a model name needs its suffix in `TS_EMITTER_BUILT` (`src/generator/_symbols/plan.ts`).
+- **A new type name in the kit** goes to `ADMITTED.node` or the reserved list. Prove it: `LOOM_RESERVED_NAMES_PROOF=1 LOOM_RESERVED_NAMES_TARGETS=node LOOM_RESERVED_NAMES_CASE=<Name> npx vitest run test/e2e/reserved-type-names-proof.test.ts`.
+- **The queue-only suites run here in six minutes**, two lanes at once beside other tests: `test:tenancy`, `test:tenancy-hierarchy` and its `-mikroorm`, `test:tenancy-org-context`, `test:api-call`, `test:channels` and its `-mikroorm`, `-rabbit`, `-kafka`, `-auth`, `-tenant`.
+- `rule-flow` needs 170 to 190 s of its 240 s limit. With three runs on the machine it times out; run it again with less beside it before you look for a cause.
+- **The split of `authz-emitted-census-node` by `-t` covers 1,064 of its 3,554 cases.** Run the whole file, about 13 minutes.
+- Commits that wait for the rest of a red run go to a side branch, so the open train restarts once.
+- **Scripts** in `handover-scripts/` on this branch. Their paths name a session's scratchpad: replace them first.
+  - `run.sh <name> <workers> <list>`: vitest with a JSON report; names files that never reported.
+  - `extract.mjs`, `sel.mjs`, `scan.mjs <tree> <k> <n> <out>`, `hits.mjs`: every inline and fixture model against the refusals of a member. Change the codes in `hits.mjs`, and the control model in `sel.mjs`.
+  - `gen.mjs <k> <n>`: generate every corpus and example model on node, 6 minutes in each of two processes. The 16 parts of multi-file examples and one repro it reports are expected.
+  - `checks.sh <sha>`: the checks of a head that are not green.
