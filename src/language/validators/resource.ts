@@ -123,7 +123,7 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
   if (ds.rowSecurity && kind && kind !== "state") {
     accept(
       "error",
-      diagMessage("loom.resource-knob-kind-mismatch#row-security", { name: ds.name, kind }),
+      diagMessage("loom.resource-knob-kind-mismatch#security", { name: ds.name, kind }),
       { node: ds, property: "rowSecurity", code: "loom.resource-knob-kind-mismatch" },
     );
   }
@@ -165,7 +165,7 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
     if (ds.rowSecurity && storage.type !== "postgres") {
       accept(
         "error",
-        diagMessage("loom.resource-knob-storage-mismatch#row-security", {
+        diagMessage("loom.resource-knob-storage-mismatch#security", {
           name: ds.name,
           storageType: storage.type,
         }),

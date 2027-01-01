@@ -68,8 +68,8 @@ export function validateRowSecurity(sys: EnrichedDeclaredSystemIR, diags: LoomDi
     if (!ctx || holdsTenantRows(ctx, { tenancy: tenancyOfContext(sys, ctx.name) })) continue;
     diags.push({
       severity: "error",
-      code: "loom.resource-row-security-no-tenant",
-      message: diagMessage("loom.resource-row-security-no-tenant", {
+      code: "loom.tenancy-row-security-no-tenant",
+      message: diagMessage("loom.tenancy-row-security-no-tenant", {
         name: d.name,
         context: ctx.name,
       }),

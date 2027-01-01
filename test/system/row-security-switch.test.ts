@@ -67,7 +67,7 @@ describe("rowSecurity: who may say it", () => {
 
   it("is refused where no row names a tenant", async () => {
     expect(await irCodes(model(ON, { on: "Accounts" }))).toEqual([
-      "loom.resource-row-security-no-tenant",
+      "loom.tenancy-row-security-no-tenant",
     ]);
     expect(await irCodes(model(OFF, { on: "Accounts" }))).toEqual([]);
   });
@@ -104,7 +104,10 @@ describe("rowSecurity: what the migration chain remembers", () => {
 
   it("refuses a model that stops saying it, once it was on", async () => {
     const on = await record(EMPTY_CHAIN, model(ON), "initial");
-    await expect(record(on, model(""), "forget")).rejects.toThrow(/rowSecurity: off/);
+    await expect(record(on, model(""), "forget")).rejects.toMatchObject({
+      code: "loom.migration-row-security-dropped",
+      message: expect.stringContaining("rowSecurity: off"),
+    });
 
     const off = await record(on, model(OFF), "open-rows");
     expect(recorded(off)).toEqual(["on", "off"]);

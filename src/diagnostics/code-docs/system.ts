@@ -62,7 +62,6 @@ export const anchors: Readonly<Record<string, string>> = {
     "14-apis-storage-resources-channels.md#the-kind--storage-matrix",
   "loom.resource-knob-kind-mismatch":
     "14-apis-storage-resources-channels.md#the-knobs-and-their-guards",
-  "loom.resource-row-security-no-tenant": "../tenancy.md#row-level-security--rowsecurity-on",
   "loom.resource-knob-storage-mismatch":
     "14-apis-storage-resources-channels.md#the-knobs-and-their-guards",
 

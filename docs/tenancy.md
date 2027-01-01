@@ -1018,7 +1018,7 @@ resource billingState { for: Billing, kind: state, use: primary, rowSecurity: on
 
 It is refused on another kind of resource (`loom.resource-knob-kind-mismatch`), on a storage
 other than postgres (`loom.resource-knob-storage-mismatch`), on a context that stores no
-tenant's row (`loom.resource-row-security-no-tenant`), and on a frozen backend
+tenant's row (`loom.tenancy-row-security-no-tenant`), and on a frozen backend
 (`loom.target-frozen-unsupported`).
 
 **Turning it off** is written, not deleted: `rowSecurity: off` takes the policies away. The

@@ -526,6 +526,9 @@ export const messages = {
   "loom.tenant-owned-partial-hierarchy": (p: { base: unknown; owned: unknown; shared: unknown }) =>
     `Of the subtypes of '${p.base}', ${p.owned} 'tenantOwned' and ${p.shared} not, so a read of '${p.base}' would mix tenant data with shared data. ` +
     `Write 'is tenantOwned' on '${p.base}', or on no subtype.`,
+  "loom.tenancy-row-security-no-tenant": (p: { name: unknown; context: unknown }) =>
+    `resource '${p.name}': 'rowSecurity: on' keeps rows to their tenant, and context '${p.context}' stores no row that belongs to one. ` +
+    `Drop the clause, or mark the context 'has multitenancy'.`,
   "loom.tenancy-registry-marked": (p: { name: unknown; owned: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry (named in ` +
     `'tenancy using ${p.name}') and must not be marked ` +
