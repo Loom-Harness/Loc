@@ -371,11 +371,10 @@ it("an edit leaves nothing of the former trees in memory", async () => {
 });
 
 describe("a rule that reads the whole project", () => {
-  const TEXTS = `import "./sales.ddd"
-import "./stock.ddd"
-system S { }
-ui Web has pages(of: [SalesApi, StockApi]) { component Say() { body: Text { label(Shelf.label) } } }
-`;
+  const TEXTS = MAIN.replace(
+    "StockApi]) {",
+    "StockApi]) { component Say() { body: Text { label(Shelf.label) } }",
+  );
   const TWICE = `import "./more.ddd"\n${STOCK}`;
   const MORE = `subdomain More { context Extra { aggregate Shelf { label: string } } }\n`;
   const NO_STOCK = MAIN.replace('import "./stock.ddd"\n', "").replace(", StockApi", "");
