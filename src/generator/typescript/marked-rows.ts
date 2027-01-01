@@ -12,26 +12,22 @@
 // A store holds the class instance behind each of them, and is the one place that
 // writes it.
 
+import { savesByVersion } from "../../ir/enrich/version-check.js";
 import { writesTogether } from "../../ir/plan/save-order.js";
 import { asksWriteRules } from "../../ir/plan/tenant-writes.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
-import {
-  hasSavePreconditions,
-  refusesAlways,
-  savePreconditionTokenField,
-} from "../../ir/util/save-preconditions.js";
+import { refusesAlways, savePreconditionTokenField } from "../../ir/util/save-preconditions.js";
 import { tenantField } from "../../ir/util/tenant-field.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
-import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { gateNames, tenantArgs } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
 import { openOnWork } from "./open-repository.js";
 import { domainClassType } from "./render-module-expr.js";
-import { deletesByRowVersion } from "./repository-guarded-write.js";
-import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
+import { EXPECTED_PARAM } from "./save-precondition-repo.js";
+import { clientVersionParam, expectedVersionOf } from "./saved-version.js";
 import { tenantOfDelete } from "./stored-row.js";
 import { T } from "./ts-symbols.js";
 
@@ -61,7 +57,13 @@ export const markLoaded = (
   ctx: BoundedContextIR,
   expr: string,
   work = "this.#work",
-): string => `${T.asLoaded}<${storedRowType(agg, ctx)}>(${work}, ${expr}${tenantArgs(agg, ctx)})`;
+  /** The function that lists the rows below its root. */
+  below?: string,
+): string => {
+  const tenant = tenantArgs(agg, ctx);
+  const ahead = [", undefined", ", false"].slice(tenant === "" ? 0 : tenant.split(", ").length - 1);
+  return `${T.asLoaded}<${storedRowType(agg, ctx)}>(${work}, ${expr}${tenant}${below ? `${ahead.join("")}, ${below}` : ""})`;
+};
 
 /** The answer of `getById`, which has asked the write rules about the row it `found`. */
 export const markAdmitted = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string =>
@@ -119,11 +121,11 @@ export function saveOpening(
  *  version the caller names, else at the row's own. */
 export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string | null {
   if (!canonicalDestroy(agg)) return null;
-  const [param, version] = hasSavePreconditions(agg)
-    ? [expectedParam(agg), savePreconditionTokenField(agg) ? `, ${EXPECTED_PARAM}` : ""]
-    : deletesByRowVersion(agg)
-      ? [`, ${EXPECTED_PARAM}?: number`, `, ${EXPECTED_PARAM} ?? row.${ROW_VERSION_FIELD}`]
-      : ["", ""];
+  const param = clientVersionParam(agg);
+  const version = [
+    ...(savesByVersion(agg) ? [`, ${expectedVersionOf(agg, "row")}`] : []),
+    ...(savePreconditionTokenField(agg) ? [`, ${EXPECTED_PARAM}`] : []),
+  ].join("");
   return [
     `  async remove(row: ${rowType(agg, ctx, "removed")}${param}): Promise<void> {`,
     `    ${T.assertPassed}(this.#work, row, "removed", ${JSON.stringify(agg.name)});`,

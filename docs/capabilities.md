@@ -58,7 +58,9 @@ read-only stamped values rather than as links to an aggregate detail route.
 
 `optimisticallyConcurrent` is opt-in: write it last in the `is` list of each
 row-stored aggregate that needs it (or on a context). `ddd new` writes it and no
-macro adds it; an aggregate without it is last-write-wins. It adds a single `token rowVersion: int = 1`
+macro adds it; on an aggregate without it the last save wins. What that means for a
+field, for a part and for a rule is in
+[Concurrent saves](language-reference/03-domain-modeling.md#concurrent-saves). It adds a single `token rowVersion: int = 1`
 field (SQL column `row_version`, wire key `rowVersion`). Every backend's save
 path emits a guarded write (`UPDATE … WHERE id = $1 AND row_version = $2`,
 bumping `row_version`) and returns HTTP
@@ -94,7 +96,7 @@ aggregate RuleSet is optimisticallyConcurrent, has crud {
 }
 ```
 
-**Two guards, not one.** The `UPDATE … WHERE version = $2` above is *write-time*
+**Two guards, not one.** The `UPDATE … WHERE row_version = $2` above is *write-time*
 CAS: it catches an interleave between the load and the save **inside one
 request**. The guard that catches the user-visible lost update — two people open
 the same record, both save, the second overwrites — needs the version the client
@@ -554,6 +556,10 @@ DELETE FROM orders WHERE id = $1 AND row_version = $2       -- 0 rows → Concur
   (`loom.save-precondition-token-ambiguous`).  Which preconditions guard which
   write, and which token they compare, is one plan fact
   (`src/ir/plan/save-preconditions.ts`) every backend reads.
+- **Beside `optimisticallyConcurrent`** both are asked, on node: the save also names the
+  version the row was loaded at, or the one the client sent as `If-Match`. A row saved since
+  answers 409 `problem.version-conflict` ahead of the precondition's error. Only a
+  precondition that compares another `token` field takes the `If-Match` for that field.
 - A backend whose persistence adapter does not render the guarded write
   refuses the aggregate with
   `loom.target-unsupported#save-precondition-unrendered`.

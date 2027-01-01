@@ -29,7 +29,9 @@ import { seatFills } from "../../../ir/plan/test-members.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { columnNamed } from "../../../ir/util/column-name.js";
 import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
+import { aggregateIsVersioned } from "../../../ir/util/versioned-capability.js";
 import { lines } from "../../../util/code-builder.js";
+import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
 
 export interface MembershipsStoreOptions {
   readonly sys: SystemIR;
@@ -58,7 +60,15 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   const row = ref(tsNamed(barrel("entities"), rowClassOf(plan.aggregate.name)));
   const table = `${T.schema}.${tsTableConst(plan.aggregate.name)}`;
   const cutoff = `new Date(Date.now() - ${b.ttlDays * 24 * 60 * 60 * 1000})`;
-  const claimed = `${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ...(name === null ? {} : { ${b.nameField}: name })`;
+  // A statement beside the save raises the version of its row as a save does.
+  const raised = !aggregateIsVersioned(plan.aggregate)
+    ? ""
+    : `, ${ROW_VERSION_FIELD}: ${
+        usingMikro
+          ? `${T.raw}('"${ROW_VERSION_COLUMN}" + 1')`
+          : `${T.sql}\`\${${table}.${ROW_VERSION_FIELD}} + 1\``
+      }`;
+  const claimed = `${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ...(name === null ? {} : { ${b.nameField}: name })${raised}`;
   // A concurrent request of the same person may claim a tenant first: the
   // active-row unique index refuses the second claim, which is then done.
   const unlessClaimed = [
@@ -160,8 +170,11 @@ function renderSeatMember(o: MembershipsStoreOptions): string[] {
     [plan.statusField, `'${plan.activeValue}'`],
     ...fills.map((f): [string, string] => [f.field, f.fill === "now" ? "now()" : "{user}"]),
   ];
+  const raised = aggregateIsVersioned(plan.aggregate)
+    ? `, ${ROW_VERSION_COLUMN} = ${ROW_VERSION_COLUMN} + 1`
+    : "";
   const held =
-    `update ${table} set ${q(plan.roleField)} = {role} where ${q(plan.userField)} = {user} ` +
+    `update ${table} set ${q(plan.roleField)} = {role}${raised} where ${q(plan.userField)} = {user} ` +
     `and ${q(plan.tenantField)} = {tenant} and ${q(plan.statusField)} = '${plan.activeValue}' returning 1`;
   const insert =
     `insert into ${table} ("id", ${inserted.map(([f]) => q(f)).join(", ")}) ` +

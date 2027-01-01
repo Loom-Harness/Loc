@@ -74,9 +74,6 @@ export function drizzleInTenant(
   ];
 }
 
-/** The version Postgres gives the row of a Drizzle `table`, as text. */
-export const drizzleXmin = (table: string): string => `${T.sql}<string>\`\${${table}}.xmin::text\``;
-
 /** Drizzle's `where` argument for `conjuncts`. */
 export const allOf = (conjuncts: readonly string[]): string =>
   conjuncts.length === 1 ? conjuncts[0]! : `${T.and}(${conjuncts.join(", ")})`;
@@ -111,22 +108,16 @@ export function drizzleRootUpdate(
   const t = `${T.schema}.${tableName}`;
   return {
     local: "updated",
-    statement: (xmin) => {
-      const same =
-        xmin && `${xmin} === undefined ? undefined : ${T.eq}(${drizzleXmin(t)}, ${xmin})`;
-      const where = allOf(same ? [...conjuncts, same] : conjuncts);
-      return `await ${db}.update(${t}).set(${set}).where(${where}).returning({ id: ${t}.id })`;
-    },
-    count: (rows) => `${rows}.length`,
+    statement: `await ${db}.update(${t}).set(${set}).where(${allOf(conjuncts)}).returning({ id: ${t}.id })`,
+    matchedNone: "updated.length === 0",
   };
 }
 
 /** The UPDATE of a root on MikroORM, by the properties of its `where`. */
 export const mikroRootUpdate = (row: string, where: string, set: string): RootUpdate => ({
   local: "affected",
-  statement: (xmin) =>
-    `await em.nativeUpdate(${row}, { ${where}${xmin ? `, ...(${xmin} === undefined ? {} : { xmin })` : ""} }, ${set}, { filters: false })`,
-  count: (affected) => affected,
+  statement: `await em.nativeUpdate(${row}, { ${where} }, ${set}, { filters: false })`,
+  matchedNone: "affected === 0",
 });
 
 /** The refusal of a write that matched no row: another request deleted it or moved it to
@@ -139,12 +130,19 @@ export function rowLost(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
 ): string {
-  const refusal =
-    tenantField(agg, ctx) === undefined
-      ? tsNotFoundThrow(agg.name, "aggregate.id as string")
-      : `throw new ${T.LostRow}("${agg.name}", aggregate.id as string);`;
-  return `${indent}if (${when}) ${refusal}`;
+  return `${indent}if (${when}) ${goneThrow(agg, ctx, agg.name, "aggregate.id as string")}`;
 }
+
+/** The same refusal; `name` is `agg`, or a part of it that is gone. */
+export const goneThrow = (
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  name: string,
+  id: string,
+): string =>
+  tenantField(agg, ctx) === undefined
+    ? tsNotFoundThrow(name, id)
+    : `throw new ${T.LostRow}("${name}", ${id});`;
 
 /** What a DELETE that names the row's tenant does when it matched none.  A row of no
  *  tenant is gone already then, which is what its DELETE wants. */

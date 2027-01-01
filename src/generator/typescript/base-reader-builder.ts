@@ -79,7 +79,7 @@ import { synthProjectionFinds } from "./projection-finds.js";
 import { recordedAnswer, recordsRow, servedArg, servedParam } from "./read-record.js";
 import { domainClassType, renderModuleExpr } from "./render-module-expr.js";
 import { drizzleOrderBy, drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
-import { calledFunctions, fromRow } from "./row-functions.js";
+import { calledFunctions, drizzleRows, fromRow } from "./row-functions.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNot, tsPlain } from "./ts-syntax.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
@@ -204,7 +204,9 @@ export function buildBaseReaderFile(
     const c = byConcrete.get(v.aggregate)!;
     const arm = JSON.stringify(v.discriminator);
     return hydratesFromRow(c)
-      ? [`        case ${arm}: return [${fromRow(c, ctx).root("root", "maps")}];`]
+      ? [
+          `        case ${arm}: return [${fromRow(c, ctx, { ...drizzleRows(c, ctx), below: undefined }).root("root", "maps")}];`,
+        ]
       : [
           `        case ${arm}: {`,
           `          const hit = ${N.stem(c.name)}ById.get(root.id);`,
@@ -439,7 +441,7 @@ export function buildMikroBaseReaderFile(
       ? [
           `        case ${arm}: {`,
           `          const r = row as ${refType(tsNamed(barrel("entities"), rowClassOf(c.name)))};`,
-          `          return [${fromRow(c, ctx, mikroRows(c, ctx)).root("r", "maps")}];`,
+          `          return [${fromRow(c, ctx, { ...mikroRows(c, ctx), below: undefined }).root("r", "maps")}];`,
           `        }`,
         ]
       : [

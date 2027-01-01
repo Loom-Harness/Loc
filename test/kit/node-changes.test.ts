@@ -2,7 +2,7 @@
 
 import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
-import { batches, changedLists, changes } from "~/platform/changes";
+import { batches, builtOn, changedLists, changes, unlessChanged } from "~/platform/changes";
 
 const byId = (row: { id: string }) => row.id;
 const compare = (stored: { id: string }[], rows: { id: string }[]) => {
@@ -68,14 +68,46 @@ describe("changedLists", () => {
   it("replaces a list that differs whole and leaves the others", () => {
     const stored = [row("a", 0, "x"), row("b", 0, "x"), row("a", 1, "y")];
     const rows = [row("a", 0, "x"), row("a", 1, "z"), row("b", 0, "x"), row("c", 0, "n")];
-    expect(changedLists(stored, rows)).toEqual({
+    expect(changedLists(stored, rows, ["a", "b"])).toEqual({
       replaced: ["a"],
       added: [row("a", 0, "x"), row("a", 1, "z"), row("c", 0, "n")],
     });
   });
 
   it("deletes the list of an owner that holds nothing any more", () => {
-    expect(changedLists([row("a", 0, "x")], [])).toEqual({ replaced: ["a"], added: [] });
+    expect(changedLists([row("a", 0, "x")], [], ["a"])).toEqual({
+      replaced: ["a"],
+      added: [],
+    });
+  });
+
+  it("replaces a stored list that was empty, which another request may have filled since", () => {
+    const rows = [row("a", 0, "x"), row("new", 0, "y")];
+    expect(changedLists([], rows, ["a", "b"])).toEqual({ replaced: ["a"], added: rows });
+  });
+});
+
+describe("unlessChanged", () => {
+  it("answers the rows before where the save changes none, else has the table read", () => {
+    const stored = [{ id: "a", n: 1 }];
+    expect(unlessChanged(stored, [{ id: "a", n: 1 }])).toBe(stored);
+    for (const rows of [[{ id: "a", n: 2 }], [{ id: "b", n: 1 }], []])
+      expect(unlessChanged(stored, rows)).toBeUndefined();
+    expect(unlessChanged(undefined, [{ id: "a", n: 1 }])).toBeUndefined();
+  });
+});
+
+describe("builtOn", () => {
+  it("names the parts a save changes or stores something below, of those that were there", () => {
+    const before = ["a", "b", "c"].map((id) => ({ id, n: 1 }));
+    const rows = [
+      { id: "a", n: 1 },
+      { id: "b", n: 2 },
+      { id: "c", n: 1 },
+      { id: "new", n: 1 },
+    ];
+    expect(builtOn(before, rows, ["c", "new"])).toEqual(["b", "c"]);
+    expect(builtOn(undefined, rows, ["c"])).toEqual([]);
   });
 });
 

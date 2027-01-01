@@ -56,6 +56,8 @@ export interface RowStore {
   /** A list a loaded row of a part carries beside its columns, read off `row`.  A row kept for a
    *  save carries none, so it is handed in all the same. */
   beside?(list: FieldIR, row: string): string;
+  /** The function of the module that lists the rows in tables below the root, if any. */
+  readonly below?: string | undefined;
 }
 
 /** The parameters of a `…FromRow` function. */

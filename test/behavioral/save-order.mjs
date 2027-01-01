@@ -16,6 +16,9 @@
 //   tenant    rows changed inside a `with currentTenant` block are written together as
 //             the block's caller: they are stored, and their events are raised, in its
 //             tenant; a row of the caller's own tenant is not found there
+//   referred  requests that each store a row pointing at one customer and then change that
+//             customer: a save, with a precondition or without, waits for no one's foreign
+//             key, so none deadlock
 //   caught    a hand-written body catches the failure of two saves: the row that had been
 //             stored is refused until it is loaded again, and its change is stored once;
 //             a row read while it is saved keeps the change of that save
@@ -479,12 +482,65 @@ export const checkCaught = (databaseUrl, persistence) =>
     );
   });
 
+const REFERRED = `
+system Referred {
+  subdomain Sales {
+    context Shop has handlers {
+      error Closed { }
+      aggregate Customer has crud { name: string  orders: int  create(name: string) { name := name  orders := 0 }  operation bump() { orders := orders + 1 } }
+      aggregate Order { customer: Customer id  code: string  create(customer: Customer id, code: string) { customer := customer  code := code } }
+      aggregate Buyer is optimisticallyConcurrent, has crud {
+        name: string  orders: int  create(name: string) { name := name  orders := 0 }  operation bump() { orders := orders + 1 }
+        precondition onUpdate persisted.name != "closed" else Closed
+      }
+      aggregate Visit { buyer: Buyer id  code: string  create(buyer: Buyer id, code: string) { buyer := buyer  code := code } }
+      command Call { buyer: Buyer id  code: string }
+      commandHandler Call(c: Call) { let v = Visit.create(buyer: c.buyer, code: c.code) }
+      command Count { buyer: Buyer id }
+      commandHandler Count(c: Count) { let who = Buyer.get(c.buyer)  who.bump() }
+      workflow Calls transactional: default { create(buyer: Buyer id, code: string) { send Call { buyer: buyer, code: code }  send Count { buyer: buyer } } }
+      command Add { customer: Customer id  code: string }
+      commandHandler Add(c: Add) { let o = Order.create(customer: c.customer, code: c.code) }
+      command Bump { customer: Customer id }
+      commandHandler Bump(c: Bump) { let who = Customer.get(c.customer)  who.bump() }
+      workflow Both transactional: default { create(customer: Customer id, code: string) { send Add { customer: customer, code: code }  send Bump { customer: customer } } }
+    }
+  }
+  api ShopApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource state { for: Shop, kind: state, use: primary }
+  deployable d { platform: __PLATFORM__ contexts: [Shop] resources: [state] serves: ShopApi port: 4000 }
+}
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } term Buyer { plural: Buyers } term Visit { plural: Visits } }
+`;
+
+const checkReferred = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, REFERRED, { dir: "d", name: "save_referred" }, async ({ url, post, check, log }) => {
+    const deadlocks = async () => (await query(url, "select deadlocks::int as n from pg_stat_database where datname = current_database()"))[0].n;
+    /** Six requests at once for one row, twelve times; answers what is wrong. */
+    const rounds = async (path, workflow, of, right) => {
+      const wrong = [];
+      for (let round = 0; round < 12; round++) {
+        const id = idOf(await post(path, { name: "c" }));
+        const sent = Array.from({ length: 6 }, (_, i) => post(workflow, { [of]: id, code: `o${i}` }));
+        const accepted = (await Promise.all(sent)).filter(({ status }) => status < 300).length;
+        const [row] = await query(url, right.replaceAll("$1", `'${id}'`));
+        if (!(accepted > 0 && row.pointing === accepted && (row.counted === undefined ? accepted === 6 : row.counted === accepted))) wrong.push({ accepted, ...row });
+      }
+      return wrong.slice(0, 3);
+    };
+    const customers = await rounds("/customers", "/workflows/both", "customer", "select count(*)::int as pointing from shop.orders where customer_id = $1");
+    check("referred: requests that point at one customer and change it all succeed", customers.length === 0 && (await deadlocks()) === 0, { customers, deadlocks: await deadlocks(), log: log(300) });
+    const buyers = await rounds("/buyers", "/workflows/calls", "buyer", "select (select count(*)::int from shop.visits where buyer_id = $1) as pointing, orders as counted from shop.buyers where id = $1");
+    check("referred: with a version and a precondition none deadlocks, and what was accepted is stored", buyers.length === 0 && (await deadlocks()) === 0, { buyers, deadlocks: await deadlocks(), log: log(300) });
+  });
+
 /** Print the checks for both adapters; returns how many failed. */
 export async function reportSaveOrder(databaseUrl) {
   process.stdout.write("\n▶ save-order  [drizzle and mikroorm]\n");
   let failed = 0;
   for (const persistence of ["drizzle", "mikroorm"])
-    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTenantBlock(databaseUrl, persistence)), ...(await checkCaught(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
+    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTenantBlock(databaseUrl, persistence)), ...(await checkReferred(databaseUrl, persistence)), ...(await checkCaught(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
       if (!c.ok) failed++;
       process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}\n`);
     }

@@ -111,7 +111,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // the calls type of a hand-written body) binds no model name; `ports.ts`,
     // the error ladder and a handler's contract import them under an alias
     // beside a domain type of the same name.
-    "UpdatedRoot",
     "UpstreamFailed",
     "PortCallsOf",
     // Its time limit reads the global, which no model type shadows there.

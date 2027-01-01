@@ -107,10 +107,14 @@ function writeStoreFor(agg: AggregateIR): WriteStore {
  *  no version to guard. */
 function saveGuardFor(agg: AggregateIR): VersionGuard | undefined {
   if (aggregateIsEventSourced(agg)) return "stream-version";
-  // Transitional: an aggregate declaring save-time preconditions has its
-  // guarded write owned by the plan fact, so the name-gated `versioned` guard
-  // steps aside on it even while the aggregate still carries the tag.
-  if (hasSavePreconditions(agg)) return "save-precondition";
+  // A precondition that compares a `token` field has its own `If-Match`, and its own
+  // error.  Beside any other precondition the capability's version is the one the client
+  // sends, where the host checks both (`versionBesidePreconditions`).
+  if (
+    hasSavePreconditions(agg) &&
+    !(agg.versionBesidePreconditions && savePreconditionTokenField(agg) === undefined)
+  )
+    return "save-precondition";
   if (aggregateIsVersioned(agg)) return "row-version";
   return undefined;
 }
@@ -137,6 +141,19 @@ function ifMatchCheck(agg: AggregateIR, guard: VersionGuard, store: WriteStore):
  *  aggregate with no version. */
 export function rowVersionGuarded(agg: AggregateIR): boolean {
   return saveGuardFor(agg) === "row-version";
+}
+
+/** True when a save or a delete of `agg` is refused where its row has been saved since
+ *  this request loaded it: the row keeps the counter of `optimisticallyConcurrent`, and
+ *  every save compares and raises it.  Wider than `rowVersionGuarded` by the aggregate
+ *  whose precondition takes the `If-Match` for a token of its own. */
+export function savesByVersion(agg: AggregateIR): boolean {
+  return (
+    rowVersionGuarded(agg) ||
+    (agg.versionBesidePreconditions === true &&
+      aggregateIsVersioned(agg) &&
+      !aggregateIsEventSourced(agg))
+  );
 }
 
 /** The contract of a `create` route: an insert, never checked. */
@@ -202,7 +219,7 @@ export function readsIfMatch(check: VersionCheck): boolean {
  *  aggregate's routes need the concurrency-conflict (409) arm. */
 export function aggregateCanConflict(agg: AggregateIR): boolean {
   const guard = saveGuardFor(agg);
-  return guard !== undefined && guard !== "save-precondition";
+  return (guard !== undefined && guard !== "save-precondition") || savesByVersion(agg);
 }
 
 /** True when some aggregate's route reads `If-Match` — the project needs the

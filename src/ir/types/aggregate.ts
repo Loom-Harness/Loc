@@ -42,6 +42,11 @@ export interface AggregateIR extends Sourced {
    *  tenant holds one ACTIVE membership of a person.  It follows from the
    *  tenancy binding, which an emitter holding one aggregate cannot read. */
   activeUniqueKey?: { fields: readonly string[]; where: string };
+  /** Set by a live deployable's view of the context (`withReadsBeforeWrites`) on an
+   *  aggregate that `is optimisticallyConcurrent` and has save-time preconditions: its
+   *  writes check the row's version as well (`savesByVersion`).  Absent on a frozen
+   *  backend's view, which checks the preconditions alone. */
+  versionBesidePreconditions?: true;
   functions: FunctionIR[];
   /** Mutate-kind actions only (the legacy `operation` keyword).
    * `create` / `destroy` actions are intentionally NOT here — they live

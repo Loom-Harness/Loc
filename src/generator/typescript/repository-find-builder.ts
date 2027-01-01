@@ -110,12 +110,12 @@ import {
   keepsRowsBelow,
   keptBelowLine,
   listRowsName,
+  loadedVersion,
   partRowsName,
   ROWS_BELOW_TYPE,
 } from "./child-rows.js";
 import { domainClassType, renderModuleType } from "./render-module-expr.js";
 import { type FromRow, fromRow, loadedRootLines } from "./row-functions.js";
-import { drizzleXmin } from "./stored-row.js";
 
 // ---------------------------------------------------------------------------
 // Reified criteria (Hono).  A `retrieval`/`find` whose `where` is exactly a
@@ -515,7 +515,7 @@ export function partsBelowFunction(
 export function partsBelowLines(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  at: { indent: string; work: string; xmin: string; db: string; lists: boolean },
+  at: { indent: string; work: string; version: string; db: string; lists: boolean },
 ): string[] {
   const locals = localsBelow(agg, ctx, at.lists);
   return [
@@ -579,12 +579,8 @@ function txCallbackBody(
       `      const ${storedLocal(assoc.fieldName)} = ${storedLocal(assoc.fieldName)}Rows.map((r) => ${T.Ids}.${targetTypeName(assoc)}Id(r.id));`,
     ];
   });
-  const table = `${T.schema}.${tableName}`;
-  const columns = keepsRowsBelow(agg)
-    ? `{ ...${T.getTableColumns}(${table}), xmin: ${drizzleXmin(table)} }`
-    : "";
   return [
-    `      const rootRows = ${rootRowsOf(`tx.select(${columns}).from(${T.schema}.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
+    `      const rootRows = ${rootRowsOf(`tx.select().from(${T.schema}.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
     `      if (rootRows.length === 0) {`,
     `        ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: false`)}`,
     `        return null;`,
@@ -594,7 +590,7 @@ function txCallbackBody(
       ? partsBelowLines(agg, ctx, {
           indent: "      ",
           work: "work",
-          xmin: "root.xmin",
+          version: loadedVersion(agg, "root"),
           db: "tx",
           lists: true,
         })
