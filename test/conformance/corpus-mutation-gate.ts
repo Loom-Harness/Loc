@@ -8,6 +8,7 @@ import { parseString } from "../_helpers/parse.js";
 import {
   BACKEND_LABEL,
   type Backend,
+  corpusCopy,
   PLATFORM_CLAUSE,
   platformSource,
 } from "../fixtures/corpus/backends.js";
@@ -100,7 +101,7 @@ async function validateOnce(
 
 /** Emit an already-validated mutated source on one backend, in-memory. */
 async function emitOn(source: string, backend: Backend): Promise<Map<string, string>> {
-  const specialised = source.replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[backend]));
+  const specialised = corpusCopy(source, PLATFORM_CLAUSE[backend]);
   const { model } = await parseString(specialised, { validate: false });
   return generateSystems(model).files;
 }

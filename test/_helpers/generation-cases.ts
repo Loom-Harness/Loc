@@ -8,7 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { BACKENDS, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
+import { BACKENDS, corpusCopy, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 import { REPO_ROOT, trackedDddFiles } from "./ddd-corpus.js";
 
@@ -39,7 +39,7 @@ export function generationCases(): GenerationCase[] {
       if (skip.includes(b)) continue;
       out.push({
         label: `${ddd} [${b}]`,
-        source: text.replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[b])),
+        source: corpusCopy(text, PLATFORM_CLAUSE[b]),
       });
     }
   }
