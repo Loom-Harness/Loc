@@ -103,18 +103,20 @@ describe("rowSecurity: what the migration chain remembers", () => {
   });
 
   it("says what turning it on does to the version that runs", async () => {
-    const warned = async (src: string, chain: MigrationChain): Promise<string[]> => {
+    const warned = async (src: string, chain: MigrationChain): Promise<MigrationWarning[]> => {
       const warnings: MigrationWarning[] = [];
       const loom = await buildLoomModel(src);
       const now = "20270101000000";
       recordPendingMigrations(loom, chain, { name: "x", now, allowDestructive: false, warnings });
-      return warnings.map((w) => `${w.code}: ${w.message}`);
+      return warnings;
     };
     const plain = await record(EMPTY_CHAIN, model(""), "initial");
     expect(await warned(model(ON), plain)).toEqual([
-      expect.stringMatching(
-        /^loom\.migration-row-security-on: context "Invoicing" .*Stop every running version/,
-      ),
+      {
+        code: "loom.migration-row-security-on",
+        module: "Invoicing",
+        message: expect.stringContaining("Stop every running version"),
+      },
     ]);
     // Nothing runs yet; and a system that has it on already.
     expect(await warned(model(ON), EMPTY_CHAIN)).toEqual([]);
