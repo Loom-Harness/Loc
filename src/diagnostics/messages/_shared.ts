@@ -120,3 +120,12 @@ export const DIFFERS_PER_LOAD =
 export const assignInApply = (p: { field: unknown; create: unknown; events: unknown }): string =>
   `assign it in the 'apply' of an event that '${p.create}' always emits ` +
   `('apply(e: ${String(p.events || "Started").split(", ")[0]}) { ${p.field} := … }')`;
+
+/** How a page offers the operation `op` of the record `record`. */
+export const offerOnRecord = (p: { element: string; record: string; op: string }): string =>
+  p.element === "CreateForm"
+    ? "Make a new one with the api's create operation: `CreateForm { <Api>.<operation> }`."
+    : p.element === "DestroyForm"
+      ? `Delete it with the api's operation: \`DestroyForm { <Api>.<operation>(id: ${p.record}.id) }\`.`
+      : `Offer it with \`${p.element} { ${p.record}.${p.op} }\`, or call the api's operation for '${p.op}' ` +
+        `in an \`action\`: \`match await <Api>.<operation>(id: ${p.record}.id, …) { … }\`.`;

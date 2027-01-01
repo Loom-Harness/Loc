@@ -54,8 +54,14 @@ export const messages = {
     argument: string;
     name: unknown;
   }) => `\`${p.macro}(${p.argument}: ${p.name})\`: nothing here is called '${p.name}'.`,
-  "loom.page-macro-argument#from-no-record": (p: { macro: unknown; from: string; type: string }) =>
-    `\`${p.macro}(from: ${p.from})\`: '${p.from}' is of type '${p.type}', and \`from:\` takes the record the page shows, such as the \`data\` of a \`QueryView\`.`,
+  /** `type` is absent where the expression names nothing. */
+  "loom.page-macro-argument#from-no-record": (p: {
+    macro: unknown;
+    from: string;
+    type: string | undefined;
+    of: unknown;
+  }) =>
+    `\`${p.macro}(from: ${p.from})\`: '${p.from}' ${p.type ? `is of type '${p.type}'` : "names nothing here"}, and \`from:\` takes the '${p.of}' the page shows, such as the \`data\` of a \`QueryView\`.`,
   "loom.page-macro-argument#actions-needs": (p: { name: string }) =>
     `\`actions(…)\` needs \`${p.name}:\`: \`actions(of: Order, via: [SalesApi], id: id, from: data)\`.`,
   "loom.page-macro-argument#id-of-record": (p: { id: string; from: string; own: string }) =>

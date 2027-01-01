@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch, offerOnRecord } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = ["workflow", "command", "missing", "canonical", "rate"] as const;
@@ -23,9 +23,7 @@ export const messages = {
   "loom.command-sensitive-result": (p: { command: unknown; field: unknown }) =>
     `command '${p.command}' returns the \`sensitive\` field '${p.field}', and a command's result is ` +
     `stored to answer a repeat of the request. Return the id and let the caller read the record.`,
-  // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
-  // ----------------------------------------------------------------------
   "loom.workflow-state-mask": (p: { workflow: unknown; field: unknown }) =>
     `workflow '${p.workflow}' state field '${p.field}' declares \`mask unless\`, but a ` +
     `workflow's instance reads apply no field mask, so the value would be answered to every ` +
@@ -166,18 +164,16 @@ export const messages = {
     `(async-actions-and-effects.md Stage 2b — every remote call is explicitly awaited and its ` +
     `Result matched).`,
   "loom.missing-effect-marker#on-record": (p: {
-    where: unknown;
-    record: unknown;
-    aggName: unknown;
-    op: unknown;
+    record: string;
+    aggName: string;
+    op: string;
+    hidden: string | undefined;
+    element: string;
   }) =>
-    `${p.where} calls \`${p.record}.${p.op}(…)\`, but the '${p.aggName}' a page holds is what the api answered, ` +
-    `and an answer has no operations. Offer it with \`Action { ${p.record}.${p.op} }\`, or call the api's ` +
-    `operation for '${p.op}' in an \`action\`: \`match await <Api>.<operation>(id: ${p.record}.id, …) { … }\`.`,
+    `\`${p.record}.${p.op}(…)\` is no call a page can make: the '${p.aggName}' a page holds is what the api answered, ` +
+    `and an answer has no operations. ${p.hidden ? `'${p.op}' is ${p.hidden}, so no page reaches it: call it from an operation a page can offer.` : offerOnRecord(p)}`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts
-  // ----------------------------------------------------------------------
   "loom.workflow-name-collision": (p: { name: unknown; wfName: unknown; clash: unknown }) =>
     `context '${p.name}': workflow '${p.wfName}' collides with the ${p.clash} of the same name.`,
   "loom.workflow-gate-not-current-user#stateless": (p: { name: unknown }) =>
