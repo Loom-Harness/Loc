@@ -2,14 +2,14 @@
 
 For the session that conducts the trains. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 1 Jan, 17:15Z
+## State, 1 Jan, 21:45Z
 
 | Train | State |
 |---|---|
-| 12 (#9370) | on `main` since 10:21Z (`0b70e3b2`) |
-| 13 (#9392) | on `main` since 14:28Z (`8f7fc8e3`). Members #9350 #9351 #9352 #9369 #9374 |
-| 14 (#9395) | on `main` since 16:25Z (`3e3e453d`). Members #9377 #9378 #9379 #9380 #9381 #9383 #9390 #9391 #9393; those with another base than `main` are closed by hand. #8827 is closed with its evidence; #9397 is what it left |
-| 15 | nothing built. #9396 (`5b46cf65`, a re-check by session_01EvP37GTeXCvo1WWVWTgaZm was pending at 16:00Z) is meant for it. #9371 was not ready. The coordinator names the members |
+| 13 (#9392) | on `main` since 14:28Z (`8f7fc8e3`) |
+| 14 (#9395) | on `main` since 16:25Z (`3e3e453d`) |
+| 15 (#9407) | on `main` since 21:40Z (`89900c4c`), green on its first push. Members #9396 #9399 #9400 #9401 and their twelve issues closed by themselves |
+| 16 | nothing built. Meant for it: #9402 and the editor speed work. The coordinator names the heads |
 
 Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`. The coordinator switches on auto-merge; do not try it yourself.
 
@@ -131,3 +131,12 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - **Times on 4 cores:** 2,452 light files 39 minutes with 4 workers; 39 heavy ones 34 minutes with 3; corpus generate 3 minutes in four processes; the model scan 70 seconds in four. With `rowSecurity` on: sweep 11 (Drizzle) and 9 minutes (MikroORM), corpus gate 25, exit check 15, the corpus 4 and 5.
 - **A database for these runs:** `docker run -p 56789:5432 postgres:18-alpine -c max_connections=400`. Port 55432 belongs to a suite of `test:channels` or `test:tenancy`.
 - `handover-scripts/queue.sh` runs the queue-only node suites in two lanes, `on.sh` the runs with the switch on.
+
+## Added by train 15's conductor
+
+- **Fail early.** Before the long lists, in under two minutes side by side: the members' behavioural cases, `masked-readers.mjs` and the model scan (three processes). `sel.mjs` takes its control from a firing fixture; set the one of the member's new code.
+- **Two vitest processes with 2 workers each** fit into the memory and lost no file. `lists.py` writes the lists from the changed tests, the tests that read a changed fixture, the patterns of this file and the weights; `lane.sh <list>...` runs lists in turn. 1,785 light files took 26 and 31 minutes in two lanes, the 44 heavy ones 54 and 59. Most heavy files read the whole corpus.
+- `rule-flow` ran into its 240 s limit beside the other lane. Alone it takes 194 s. Leave it out of the lists and run it at the end.
+- **The behavioural tier ran in a worktree** with `node_modules` linked and `out/` copied in, so the main tree never had `test/behavioral/node_modules`.
+- **Times:** the 11 queue-only suites about 9 minutes, the first ten of them beside a heavy lane; MikroORM 29 minutes on 4 lanes, alone; PR checks 30 minutes, the queue 10.
+- After the merge, members based on `main` whose exact head is in the train show as merged by themselves.
