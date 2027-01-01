@@ -21,7 +21,7 @@ const A = "a0000000-0000-4000-8000-000000000001";
 const B = "a0000000-0000-4000-8000-000000000002";
 const C = "a0000000-0000-4000-8000-000000000003";
 
-const SOURCE = `
+export const SOURCE = `
 system Shares {
   user { id: string  tenantId: Org id  role: string }
   roles { clerk }
@@ -113,7 +113,7 @@ async function results(url, text) {
 }
 
 /** The recorders of reads are rendered on drizzle alone. */
-const sourceOf = (persistence) =>
+export const sourceOf = (persistence) =>
   persistence === "drizzle"
     ? SOURCE
     : SOURCE.replace("changeAudited, readAudited, ", "").replace(/.*read AuditEntry requires.*\n/, "");

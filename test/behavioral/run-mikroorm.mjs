@@ -76,6 +76,7 @@ import { signIns } from "./principals.mjs";
 import { runDbMigrateChecks } from "./db-migrate.mjs";
 import { runOneConnectionChecks } from "./one-connection.mjs";
 import { runRowSeatChecks } from "./row-seats.mjs";
+import { runRowRolloutChecks } from "./row-rollout.mjs";
 import { runRowShareChecks } from "./row-shares.mjs";
 import { asAppLogin, secureRows } from "./row-security.mjs";
 import { parseShard, partition } from "./shard.mjs";
@@ -635,6 +636,11 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("row-seats"))) {
 if (!EXTERNAL_BASE && (only.length === 0 || only.includes("row-shares"))) {
   process.stdout.write("\n▶ row-shares  [drizzle and mikroorm]\n");
   rowSeatsBad = !reportChecks(await runRowShareChecks(DATABASE_URL)) || rowSeatsBad;
+}
+// One database through versions that turn it on and off (row-rollout.mjs), on both adapters.
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("row-rollout"))) {
+  process.stdout.write("\n▶ row-rollout  [drizzle and mikroorm]\n");
+  rowSeatsBad = !reportChecks(await runRowRolloutChecks(DATABASE_URL)) || rowSeatsBad;
 }
 
 let hangingBad = false;
