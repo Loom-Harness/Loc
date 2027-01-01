@@ -172,7 +172,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
   {
     name: "unverified token",
     breaks: "sign-in reads a token's claims without checking its signature, issuer or expiry",
-    rule: "authn: d is `auth: required`; POST /api/workflows/note_title answers no caller without a valid token",
+    rule: "authn: d is `auth: required`; GET /api/parties/{id} answers no caller without a valid token",
     edits: [
       {
         file: "platform/auth/oidc.ts",
@@ -218,6 +218,18 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
         file: "billing/invoice.gates.ts",
         find: "amountDue = writable(invoice).amountDue",
         replace: "amountDue = 0",
+      },
+    ],
+  },
+  {
+    name: "another type of the table in a list",
+    breaks: "the Person read scope no longer asks for the row's type, so its list answers a Firm",
+    sweep: "gate read Firm GET /api/persons",
+    edits: [
+      {
+        file: "billing/read-scopes.ts",
+        find: 'return and(\n    eq(schema.parties.kind, "Person"),',
+        replace: "return and(",
       },
     ],
   },

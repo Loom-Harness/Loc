@@ -811,6 +811,9 @@ describe("a row whose text a rule bounds by length", () => {
 });
 
 describe("a row whose text a rule holds to a pattern", () => {
+  // The exit model's abstract base has no row of its own to probe.
+  const ofRows = (unprobed: readonly { aggregate: string }[]) =>
+    unprobed.filter((u) => u.aggregate !== "Party");
   const withRule = (rule: string) =>
     exitGateSource().replace(
       "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
@@ -843,7 +846,7 @@ describe("a row whose text a rule holds to a pattern", () => {
     expect(sent(set, "setup").every(kept)).toBe(true);
     expect(sent(set, "attack").length).toBeGreaterThan(0);
     expect(sent(set, "attack").some(kept)).toBe(false);
-    expect(set.unprobed).toEqual([]);
+    expect(ofRows(set.unprobed)).toEqual([]);
   });
 
   it("sends a text of the run's own, one per row", () => {
@@ -864,7 +867,7 @@ describe("a row whose text a rule holds to a pattern", () => {
     for (const p of ["^(?=.*x).+$", "(a)\\1", "\\bx", "["])
       expect(runTextLike(p, 8, "s")).toBeUndefined();
     const set = probesOf(await loadSource(withRule('label.matches("^(?=.*x).+$")')));
-    expect(set.unprobed).toEqual([
+    expect(ofRows(set.unprobed)).toEqual([
       { aggregate: "Note", what: "rules", reasons: [expect.stringContaining("Note's invariants")] },
     ]);
   });

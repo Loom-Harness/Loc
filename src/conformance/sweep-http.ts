@@ -92,11 +92,14 @@ export function mergedDocument(
     },
   };
 }
-/** A model table and the route that lists its rows. */
+/** A route that lists rows of a model table. */
 interface Listed {
   readonly table: string;
-  readonly of: TableFacts;
   readonly path: string;
+  /** The declaration an item is a row of; `undefined` where the item names none. */
+  readonly of: (item: Json) => TableFacts | undefined;
+  /** Several declarations share the table, so a row has to say which is its own. */
+  readonly shared: boolean;
 }
 
 export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
@@ -158,9 +161,10 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
   function remember(req: SweepRequest, status: number, answer: string): void {
     if (req.method !== "POST" || status < 200 || status >= 300 || !isObject(req.body)) return;
     const listed = lists.find((l) => l.path === req.path);
+    const of = listed?.of({});
     const made = parse(answer);
-    if (!listed || !isObject(made) || typeof made.id !== "string") return;
-    written.set(`${listed.table}#${made.id}`, columns(listed.of, req.body));
+    if (!listed || !of || !isObject(made) || typeof made.id !== "string") return;
+    written.set(`${listed.table}#${made.id}`, rowOf(listed, of, req.body));
   }
 
   /** The rows one caller is listed. */
@@ -171,7 +175,9 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
     const out = new Map<string, Row>();
     for (const item of Array.isArray(items) ? items : []) {
       if (!isObject(item)) continue;
-      const row = columns(l.of, item);
+      const of = l.of(item);
+      if (!of) continue;
+      const row = rowOf(l, of, item);
       const key = row.id ?? Object.values(row).find((v) => typeof v === "string" && UUID.test(v));
       if (typeof key === "string") out.set(key, row);
     }
@@ -220,11 +226,15 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
       const next = new Map<string, SweepCaller[]>();
       const out = new Map<string, Map<string, Row>>();
       await Promise.all(
-        lists.map(async (l) => {
+        [...new Set(lists.map((l) => l.table))].map(async (table) => {
           const rows = new Map<string, Json>();
           const sides = new Map<string, Set<string | null>>();
           const useful: SweepCaller[] = [];
-          for (const caller of all ? asker.callers : (readers?.get(l.table) ?? [])) {
+          const from = lists.filter((l) => l.table === table);
+          const askers = all ? asker.callers : (readers?.get(table) ?? []);
+          // List by list: the one whose items name their type comes first, and a
+          // row keeps the type it is first given.
+          for (const [l, caller] of from.flatMap((x) => askers.map((c) => [x, c] as const))) {
             let added = false;
             for (const [key, row] of await rowsFor(asker, caller, l)) {
               const known = rows.get(key);
@@ -241,24 +251,27 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
                 added = true;
               }
             }
-            if (added) useful.push(caller);
+            if (added && !useful.includes(caller)) useful.push(caller);
           }
           const kept = new Set(useful.map(twin));
           next.set(
-            l.table,
+            table,
             useful.length > 0 ? asker.callers.filter((c) => kept.has(twin(c))) : [...asker.callers],
           );
           for (const [key, row] of rows) {
-            const ref = `${l.table}#${key}`;
+            const ref = `${table}#${key}`;
             if (!seenBy.has(ref)) {
               const side = sides.get(key)!;
               seenBy.set(ref, side.size > 1 ? undefined : side.has("A") ? "A" : "B");
             }
             const by = seenBy.get(ref);
             if (by) row[SEEN_BY] = by;
-            for (const [c, v] of Object.entries(written.get(ref) ?? {})) row[c] ??= v;
+            const sent = written.get(ref);
+            for (const [c, v] of Object.entries(sent ?? {})) row[c] ??= v;
+            // The route that created a row knows its type better than a list does.
+            if (from[0]!.shared && sent) row.kind = sent.kind;
           }
-          out.set(l.table, rows);
+          out.set(table, rows);
         }),
       );
       if (all) readers = next;
@@ -267,8 +280,11 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
   };
 }
 
-/** The list route of each model table: `GET …/<table>`, or a workflow's
- *  `GET …/<workflow>/instances`. */
+/** The list routes of each model table: `GET …/<table>`, or a workflow's
+ *  `GET …/<workflow>/instances`.  The concretes of one hierarchy may share a
+ *  table.  The base's list shows them together, each item naming its `type`, to
+ *  a caller who may read every concrete; each concrete's own list shows its rows
+ *  to whoever may read that one. */
 function listRoutes(doc: OpenApiDoc, facts: SweepFacts): Listed[] {
   const gets = Object.keys(doc.paths).filter((p) => doc.paths[p]!.get && !p.includes("{"));
   return facts.tables.flatMap((t) => {
@@ -279,7 +295,24 @@ function listRoutes(doc: OpenApiDoc, facts: SweepFacts): Listed[] {
     const path =
       gets.find((p) => p.endsWith(end)) ??
       (projection ? gets.find((p) => p.endsWith(`/projections/${snake(projection)}`)) : undefined);
-    return path ? [{ table: t.table, of: t, path }] : [];
+    const sharing = facts.tables.filter((x) => x.table === t.table);
+    if (sharing.length === 1) {
+      return path ? [{ table: t.table, path, of: () => t, shared: false }] : [];
+    }
+    const own = gets.find((p) => p.endsWith(`/${t.segment}`));
+    return [
+      ...(path && t === sharing[0]
+        ? [
+            {
+              table: t.table,
+              path,
+              of: (item: Json) => sharing.find((x) => x.owner === item.type),
+              shared: true,
+            },
+          ]
+        : []),
+      ...(own ? [{ table: t.table, path: own, of: () => t, shared: true }] : []),
+    ];
   });
 }
 
@@ -297,9 +330,12 @@ function newestPage(doc: OpenApiDoc, l: Listed): string {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-/** An answer's item as a row of `t`. */
-const columns = (t: TableFacts, o: Json): Row =>
-  Object.fromEntries(Object.entries(o).map(([k, v]) => [columnIn(t, k), v]));
+/** An answer's item, or a create's body, as a row of `t`.  In a shared table the
+ *  sweep tells the declarations apart by the row's `kind`, as the database does. */
+const rowOf = (l: Listed, t: TableFacts, o: Json): Row => ({
+  ...Object.fromEntries(Object.entries(o).map(([k, v]) => [columnIn(t, k), v])),
+  ...(l.shared ? { kind: t.owner } : {}),
+});
 
 function parse(text: string): unknown {
   try {
