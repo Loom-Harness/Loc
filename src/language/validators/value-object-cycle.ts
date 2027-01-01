@@ -81,8 +81,10 @@ function takes(field: Defaulted): Defaulted[] {
             : t?.kind === "record" && t.shape.of === "part"
               ? t.shape.ref.members
               : undefined;
-      const given = new Set(built.entries.map((e) => e.name));
-      return ((record ?? []) as AstNode[]).filter(isDefaulted).filter((f) => !given.has(f.name));
+      const fields = ((record ?? []) as AstNode[]).filter(isProperty) as Property[];
+      // An entry without a name fills the field at its place, as in `lowerBuilderCallAsCall`.
+      const given = new Set(built.entries.map((e, i) => e.name || fields[i]?.name));
+      return fields.filter(isDefaulted).filter((f) => !given.has(f.name));
     });
 }
 

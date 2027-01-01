@@ -53,11 +53,21 @@ describe("a value object built with no fields", () => {
     expect(() => lowerModel(model)).not.toThrow();
   });
 
-  it("is admitted where the default writes the field", async () => {
+  it.each([
+    "S { kids: [] }",
+    'S { "b", [] }',
+  ])("is admitted where the default writes the field: %s", async (built) => {
     const { errors } = await parseString(
-      'system S { subdomain D { context C { valueObject S { w: string = "a"  kids: S[] = [S { kids: [] }] } } } }',
+      `system S { subdomain D { context C { valueObject S { w: string = "a"  kids: S[] = [${built}] } } } }`,
     );
     expect(errors).toEqual([]);
+  });
+
+  it("is refused where the default leaves it out by position", async () => {
+    const { errors } = await parseString(
+      'system S { subdomain D { context C { valueObject S { w: string = "a"  kids: S[] = [S { "b" }] } } } }',
+    );
+    expect(errors).toContainEqual(expect.stringContaining("S.kids → S.kids"));
   });
 
   it("shows an applier the clock its inner default reads", async () => {
