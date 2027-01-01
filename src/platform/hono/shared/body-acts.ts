@@ -12,7 +12,6 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsRepoHandle } from "../../../generator/_symbols/plan.js";
-import { savesAsRead } from "../../../generator/typescript/child-rows.js";
 import {
   destroyGates,
   destroyPauses,
@@ -29,7 +28,7 @@ import {
   announcementPlan,
 } from "../../../ir/plan/after-save.js";
 import type { HoistedGate } from "../../../ir/plan/gate-ladder.js";
-import { rowsReadByLists } from "../../../ir/plan/list-judged.js";
+import { rowsReadByLists, savesAsRead } from "../../../ir/plan/list-judged.js";
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { firstStored, type PlacedSave } from "../../../ir/plan/save-order.js";

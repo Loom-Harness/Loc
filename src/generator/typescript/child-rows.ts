@@ -15,7 +15,7 @@
 // parents before their descendants.
 
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
-import { isList, listMembers, plainFieldGroups } from "../../ir/plan/list-judged.js";
+import { isList, listMembers, plainFieldGroups, savesAsRead } from "../../ir/plan/list-judged.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -35,6 +35,7 @@ import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { keptAs } from "./kept-as.js";
 import { type PartPlace, placesBelow } from "./part-rows.js";
 import { domainClassType } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
@@ -182,18 +183,8 @@ const scalarLists = (agg: AggregateIR): string[] =>
     .filter((f) => isList(f.type) && !isRefCollectionType(f.type) && !isValueCollectionType(f.type))
     .map((f) => f.name);
 
-/** Whether `agg` has a part or a list, so that a save compares it with what was loaded.  The
- *  version of a stream does that for an event-sourced one. */
-export const savesAsRead = (agg: AggregateIR): boolean =>
-  !agg.isAbstract && !agg.builtin && agg.persistedAs !== "eventLog" && listMembers(agg).length > 0;
-
 const ROWS_BELOW = "rowsBelow";
 const PLAIN_FIELDS = "plainFields";
-
-/** What the rows are kept under: two contexts may have an aggregate of one name and ids that
- *  meet. */
-export const keptAs = (agg: AggregateIR, ctx: BoundedContextIR): string =>
-  JSON.stringify(`${ctx.name}.${agg.name}`);
 
 /** The function of the store module that lists what a save of `agg`, stored relationally,
  *  writes beside its plain fields. */
@@ -316,7 +307,7 @@ export function rootUpdate(
 ): { readonly lines: string[]; readonly updated: string } {
   if (!savesAsRead(agg))
     return { lines: [`${indent}const ${local} = ${statement()};`], updated: count(local) };
-  const call = `${ROOT} = await ${T.updateRoot}(work, ${keptAs(agg, ctx)}, aggregate, ${BELOW}, ${FIELDS}, async (xmin, plain) =>`;
+  const call = `${ROOT} = await ${T.updateRoot}(work, ${keptAs(agg, ctx)}, aggregate, ${ROWS_BELOW}, ${PLAIN_FIELDS}, async (xmin, plain) =>`;
   const counted = count(`(${statement({ xmin: "xmin", plain: "plain" })})`);
   return {
     lines:
@@ -342,15 +333,10 @@ export const plainSet = (
     ? row
     : `${T.setOf}(${row}, ${plain}${rowVersionGuarded(agg) ? `, ${JSON.stringify(ROW_VERSION_FIELD)}` : ""})`;
 
-/** The locals `rootUpdate` and the writes below the root use, declared before the root is
- *  written. */
+/** The local `rootUpdate` answers in, declared before the root is written. */
 export const rootLocals = (agg: EnrichedAggregateIR, indent: string): string[] =>
   savesAsRead(agg)
-    ? [
-        `${indent}const ${BELOW} = ${ROWS_BELOW}(aggregate);`,
-        `${indent}const ${FIELDS} = ${PLAIN_FIELDS}(aggregate);`,
-        `${indent}let ${ROOT}: ${TT.UpdatedRoot}<typeof ${BELOW}> | undefined;`,
-      ]
+    ? [`${indent}let ${ROOT}: ${TT.UpdatedRoot}<${ROWS_BELOW_TYPE}> | undefined;`]
     : [];
 
 /** The line that ends a save: what was stored is what the next one compares with.  `version`
@@ -360,17 +346,17 @@ export const keepSavedLine = (
   ctx: BoundedContextIR,
   indent: string,
   version: string,
+  below = `${ROWS_BELOW}(aggregate)`,
 ): string[] =>
   savesAsRead(agg)
     ? [
-        `${indent}await ${T.keepSaved}(work, ${keptAs(agg, ctx)}, aggregate, ${BELOW}, ${FIELDS}, async () => ${version});`,
+        `${indent}await ${T.keepSaved}(work, ${keptAs(agg, ctx)}, aggregate, ${below}, ${PLAIN_FIELDS}(aggregate), async () => ${version});`,
       ]
     : [];
 
 // The locals of the save, settled by `spellLocals`.
 const ROOT = "__stored__0";
 const BELOW = "__rows__0";
-const FIELDS = "__fields__0";
 const rowsOf = (name: string): string => `__${name}Rows__0`;
 const changesOf = (name: string): string => `__${name}Changes__0`;
 
@@ -423,7 +409,16 @@ export function childTableWrites(
     ];
   });
   return [
-    ...(tables.length === 0 ? [] : ["", ...compare, ...remove, ...write]),
-    ...keepSavedLine(agg, ctx, indent, adapter.version),
+    ...(tables.length === 0
+      ? keepSavedLine(agg, ctx, indent, adapter.version)
+      : [
+          "",
+          // The insert of a root gives it its tenant, which its rows name.
+          `${indent}const ${BELOW} = ${ROWS_BELOW}(aggregate);`,
+          ...compare,
+          ...remove,
+          ...write,
+          ...keepSavedLine(agg, ctx, indent, adapter.version, BELOW),
+        ]),
   ];
 }

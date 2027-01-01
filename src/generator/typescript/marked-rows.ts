@@ -12,6 +12,7 @@
 // A store holds the class instance behind each of them, and is the one place that
 // writes it.
 
+import { savesAsRead } from "../../ir/plan/list-judged.js";
 import { writesTogether } from "../../ir/plan/save-order.js";
 import { asksWriteRules } from "../../ir/plan/tenant-writes.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
@@ -26,8 +27,8 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { keptAs, savesAsRead } from "./child-rows.js";
 import { gateNames, tenantArgs } from "./gates-builder.js";
+import { keptAs } from "./kept-as.js";
 import { aggregateGatesModule } from "./layout.js";
 import { openOnWork } from "./open-repository.js";
 import { domainClassType } from "./render-module-expr.js";

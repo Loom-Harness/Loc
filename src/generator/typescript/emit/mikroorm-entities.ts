@@ -19,6 +19,7 @@ import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
+import { savesAsRead } from "../../../ir/plan/list-judged.js";
 import { CLAUSE_COLUMN, CLAUSE_PROP, type PartKeys, partKeys } from "../../../ir/plan/part-keys.js";
 import {
   elementColumns,
@@ -73,7 +74,6 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { RUNTIME_ROW_TENANT, TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import { savesAsRead } from "../child-rows.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { authModule, NODE_MODULES } from "../layout.js";

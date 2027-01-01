@@ -1562,7 +1562,7 @@ aggregate Order has crud {
 
 ```ts
 // node — orders/order.repository.ts: `xmin` is the version the row was loaded with
-stored = await updateRoot(work, "Shop.Order", order, rows, fields, async (xmin, plain) => …);
+stored = await updateRoot(work, "Shop.Order", order, rowsBelow, plainFields, async (xmin, plain) => …);
 ```
 
 A counter such as `stock := stock - 1` reads plain fields alone, so it is not guarded: declare `is optimisticallyConcurrent` on its aggregate. A list is a list of value objects, of scalars or of `X id`. What a handler or a workflow does to a row whose parts its body read is held to the same rule, and so is a field that an invariant ties to the parts or to a total of them.

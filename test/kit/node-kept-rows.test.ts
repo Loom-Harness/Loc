@@ -67,8 +67,8 @@ async function save(on: Work<unknown>, held: Order, xmin: string | undefined) {
       work,
       "Order",
       held,
-      below,
-      plainFields(held),
+      rowsBelow,
+      plainFields,
       async (version, plain) => {
         asked.push([version, plain !== undefined]);
         return xmin !== undefined && (version === undefined || version === xmin) ? 1 : 0;
@@ -249,7 +249,7 @@ describe("what an UPDATE sets", () => {
         changed.push([...(by?.changed ?? [])]);
         return on === undefined ? 1 : 0;
       };
-      await updateRoot(work, "Order", held, rowsBelow(held), plainFields(held), write);
+      await updateRoot(work, "Order", held, rowsBelow, plainFields, write);
       expect(changed).toEqual([[], ["title"]]);
     }));
 });

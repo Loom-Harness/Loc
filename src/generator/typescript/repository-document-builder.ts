@@ -1,5 +1,6 @@
 import { sizeOf } from "../../ir/enrich/codec.js";
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { savesAsRead } from "../../ir/plan/list-judged.js";
 import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { tenantFilterOf } from "../../ir/plan/tenant-compare.js";
 import { rowTenantField } from "../../ir/plan/tenant-tables.js";
@@ -39,7 +40,6 @@ import {
   plainFieldsFunction,
   rootLocals,
   rootUpdate,
-  savesAsRead,
 } from "./child-rows.js";
 import {
   aggregateIsAudited,

@@ -7,9 +7,10 @@
 // the stored row's and not what the object says by now.  A row that left the tenant since,
 // or was deleted, matches nothing, and the write is refused (`rowLost`).
 
+import { savesAsRead } from "../../ir/plan/list-judged.js";
 import { tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
-import { plainSet, type RootUpdate, savesAsRead } from "./child-rows.js";
+import { plainSet, type RootUpdate } from "./child-rows.js";
 import { DB, T } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 

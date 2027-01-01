@@ -12,9 +12,9 @@ import {
   type PresenceSide,
   presenceSides,
 } from "../../../../generator/_workflow/stmt-target.js";
-import { keptAs, savesAsRead } from "../../../../generator/typescript/child-rows.js";
 import { historyReaderRef } from "../../../../generator/typescript/emit/history-query.js";
 import { RECORD_OVERRIDE } from "../../../../generator/typescript/emit/history-store.js";
+import { keptAs } from "../../../../generator/typescript/kept-as.js";
 import { historyStoreModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { readHeld } from "../../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
@@ -35,7 +35,7 @@ import {
 } from "../../../../ir/plan/gate-ladder.js";
 import { importedStampFields } from "../../../../ir/plan/imported-stamps.js";
 import { type ByIdLoadScopes, bodyPorts, LIVE_SAVES, lookupOp } from "../../../../ir/plan/index.js";
-import { rowsReadByLists } from "../../../../ir/plan/list-judged.js";
+import { rowsReadByLists, savesAsRead } from "../../../../ir/plan/list-judged.js";
 import { recordsOverrides } from "../../../../ir/plan/override-record.js";
 import { projectionQueryParams } from "../../../../ir/plan/projection-params.js";
 import { queryMethodName } from "../../../../ir/plan/query-method.js";

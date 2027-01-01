@@ -33,6 +33,11 @@ export const listMembers = (agg: Pick<AggregateIR, "fields" | "contains">): stri
   ...agg.contains.map((c) => c.name),
 ];
 
+/** Whether `agg` has a part or a list, so that a save compares it with what was loaded.  The
+ *  version of a stream does that for an event-sourced one. */
+export const savesAsRead = (agg: AggregateIR): boolean =>
+  !agg.isAbstract && !agg.builtin && agg.persistedAs !== "eventLog" && listMembers(agg).length > 0;
+
 type Rows = Pick<AggregateIR, "fields" | "contains" | "derived" | "functions">;
 
 const meet = (names: Iterable<string>, others: ReadonlySet<string>): boolean =>

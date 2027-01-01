@@ -3,7 +3,7 @@
 //   const kept = keptBelow(work, "Store.Order", id, xmin);                     // a load by id
 //   const read = asRead(work, "Store.Order", order, xmin, rowsBelow, plainFields);
 //   keepLoaded(work, "Store.Order", id, xmin, kept, read);                     // its end
-//   const { updated, was } = await updateRoot(work, "Store.Order", order, below, fields, update);
+//   const { updated, was } = await updateRoot(work, "Store.Order", order, rowsBelow, plainFields, update);
 //   await keepSaved(work, "Store.Order", order, below, fields, xmin);          // a save
 //
 // A save knows what its own row held when it was loaded (`asRead`) and writes what differs,
@@ -191,26 +191,26 @@ function plainWrite(read: Read, fields: readonly object[]): PlainWrite {
   return { changed: new Set(changed.flatMap(Object.keys)), own: Object.assign({}, ...fields) as object };
 }
 
-/** Runs the `update` of the root of `aggregate`, which holds the rows `below` it and the
- *  plain `fields` now.  The first try asks for the version the aggregate was loaded with.
+/** Runs the `update` of the root of `aggregate`.  The first try asks for the version the aggregate was loaded with.
  *  Where that is gone, the second asks for none: it says whether the row is still there, and
  *  writes no more than `setOf` lets it. */
-export async function updateRoot<Rows extends object>(
+export async function updateRoot<Aggregate extends object, Rows extends object>(
   work: HandedWork<unknown>,
   name: string,
-  aggregate: object & { readonly id: string },
-  below: Rows,
-  fields: readonly object[],
+  aggregate: Aggregate & { readonly id: string },
+  rowsBelow: (aggregate: Aggregate) => Rows,
+  plainFields: (aggregate: Aggregate) => readonly object[],
   update: (xmin: string | undefined, plain: PlainWrite | undefined) => Promise<number>,
 ): Promise<UpdatedRoot<Rows>> {
   const read = readOf(aggregate) as Read | undefined;
   if (read === undefined) throw new Error(`${name} ${aggregate.id} was loaded without its version, so it cannot be saved`);
+  const below = rowsBelow(aggregate);
   const decided = sentByLists(work, name, aggregate.id, read) || wasJudgedByLists(aggregate);
   if (held(work, name, aggregate.id)?.stored === read.stored) {
     const updated = await update(read.xmin, undefined);
     if (updated > 0) return { updated, was: read.below as Rows };
   }
-  const updated = await update(undefined, plainWrite(read, fields));
+  const updated = await update(undefined, plainWrite(read, plainFields(aggregate)));
   if (updated > 0) {
     // The transaction is undone with this error, and the second try with it.
     if (decided || !same(read.below, below)) throw new LostRow(name, aggregate.id);

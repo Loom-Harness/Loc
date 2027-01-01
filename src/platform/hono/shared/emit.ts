@@ -1,6 +1,5 @@
 import { requiredAuth } from "../../../generator/_auth/required-auth.js";
 import { rabbitConsumerQueues } from "../../../generator/_channels/auth.js";
-import { savesAsRead } from "../../../generator/typescript/child-rows.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -45,6 +44,7 @@ import {
   routedPolymorphicRead,
   workflowsDedupe,
 } from "../../../ir/plan/index.js";
+import { savesAsRead } from "../../../ir/plan/list-judged.js";
 import { holdsLong } from "../../../ir/plan/long-widening.js";
 import { checksHeldParts } from "../../../ir/plan/lost-parts.js";
 import {
