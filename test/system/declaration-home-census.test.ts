@@ -86,7 +86,7 @@ const KEYED: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/system-compose-channel-checks.ts": 2,
   "src/ir/validate/checks/target-capability-checks.ts": 1,
   "src/ir/validate/checks/ui-backend-binding-checks.ts": 2,
-  "src/ir/validate/checks/ui-body-vocabulary-checks.ts": 2,
+  "src/ir/validate/checks/ui-body-vocabulary-checks.ts": 1,
   // Of the contexts a ui reads, the last of a name is the one it means.
   "src/ir/validate/checks/ui-checks.ts": 7,
   "src/ir/validate/checks/ui-framework-checks.ts": 1,
