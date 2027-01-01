@@ -17,7 +17,20 @@ import { readKitSource } from "./loader-fs.js";
 
 export type KitTarget = "node" | "react";
 
-/** The verbatim text of the kit file that lands at `projectPath`. */
-export function kitFile(target: KitTarget, projectPath: string): string {
-  return readKitSource(target, projectPath);
+/** A part of a kit file that ships only to an app whose model asks for it: the whole
+ *  lines between `// <name>` and `// </name>`. */
+export type KitPart = "row-security";
+
+const PARTS = /^[ \t]*\/\/ <([a-z-]+)>\n([\s\S]*?)^[ \t]*\/\/ <\/\1>\n/gm;
+
+/** The text of the kit file that lands at `projectPath`: verbatim, but for the parts the
+ *  app does not ask for and the lines that mark them. */
+export function kitFile(
+  target: KitTarget,
+  projectPath: string,
+  parts: readonly KitPart[] = [],
+): string {
+  return readKitSource(target, projectPath).replace(PARTS, (_, name: KitPart, text: string) =>
+    parts.includes(name) ? text : "",
+  );
 }

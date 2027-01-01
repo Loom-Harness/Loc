@@ -1,0 +1,91 @@
+// Row-level security on a transaction (`rowSecurity: on`): which tenant's rows the database
+// lets its statements touch.  `Work` is the only module that uses this, so a statement
+// reaches the database as its `work.caller` and as nobody else.
+//
+//   a caller's work    the app's own login, with the caller's tenant set
+//   the system's work  the role `<login>_platform`, which sees every tenant's rows
+//
+// Both are set for one transaction only (`set_config(…, true)`), so a connection goes back
+// to the pool as it came.
+import { baseLogger } from "~/platform/obs/log";
+import type { Db } from "~/platform/store";
+
+/** What a statement runs as: the platform role, or the login with one tenant, or none. */
+export type Seat = { readonly platform: true } | { readonly tenant: string | null };
+
+export const PLATFORM: Seat = { platform: true };
+
+/** The seat of a `work.caller`.  A caller of no known kind sees the rows of no tenant. */
+export function seatOf(caller: unknown): Seat {
+  const { kind, tenant } = (caller ?? {}) as { kind?: unknown; tenant?: unknown };
+  if (kind === "system") return PLATFORM;
+  return { tenant: typeof tenant === "string" ? tenant : null };
+}
+
+const same = (a: Seat | undefined, b: Seat): boolean =>
+  a !== undefined && ("platform" in a ? "platform" in b : "tenant" in b && a.tenant === b.tenant);
+
+const text = (value: string): string => `'${value.replaceAll("'", "''")}'`;
+
+/** One statement, so it costs one round trip.  The platform role is named after the login
+ *  that may take it (platform/row-policies.ts). */
+const sitting = (seat: Seat): string =>
+  "platform" in seat
+    ? "select set_config('role', session_user || '_platform', true), set_config('loom.tenant', '', true)"
+    : `select set_config('role', 'none', true), set_config('loom.tenant', ${text(seat.tenant ?? "")}, true)`;
+
+/** Both adapters' handles take a statement as text.  MikroORM writes what it holds back at
+ *  a flush, which has to happen in the seat it was changed in. */
+type Handle = {
+  execute(statement: string): Promise<unknown>;
+  flush?: () => Promise<void>;
+};
+
+/** The seat of one transaction, its savepoints included. */
+export class Seating {
+  /** Undefined where the database may say something else: before the first statement, and
+   *  after a savepoint was rolled back. */
+  #now: Seat | undefined;
+  /** The statements that run in it. */
+  readonly #running = new Set<Promise<void>>();
+  #turn: Promise<void> = Promise.resolve();
+
+  /** Runs `body` on `db` in `seat`.  Statements of one seat run side by side; one of
+   *  another waits for them. */
+  async take<T>(seat: Seat, db: Db, body: () => Promise<T>): Promise<T> {
+    let over!: () => void;
+    const running = new Promise<void>((resolve) => {
+      over = resolve;
+    });
+    const turn = this.#turn.then(async () => {
+      if (!same(this.#now, seat)) {
+        await Promise.all(this.#running);
+        const handle = db as unknown as Handle;
+        if (this.#now !== undefined) await handle.flush?.();
+        this.#now = undefined;
+        await handle.execute(sitting(seat));
+        this.#now = seat;
+      }
+      this.#running.add(running);
+    });
+    this.#turn = turn.catch(() => undefined);
+    try {
+      await turn;
+      return await body();
+    } finally {
+      this.#running.delete(running);
+      over();
+    }
+  }
+
+  /** A savepoint was rolled back, and the database went back to what it had before. */
+  forget(): void {
+    this.#now = undefined;
+  }
+}
+
+/** Logs what the policies refused.  Generated code asks only for rows its caller may have,
+ *  so this is a statement without its tenant filter, or a fault in the policies. */
+export function rowRefused(error: unknown): void {
+  baseLogger.error({ event: "row_security_refused", error: String((error as { cause?: unknown })?.cause ?? error) });
+}
