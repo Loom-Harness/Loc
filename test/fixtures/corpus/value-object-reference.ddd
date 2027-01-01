@@ -231,6 +231,7 @@ system ValueObjectReference {
     expect(CrmApi.getLogInstance(id: d.id).size).toBe(2)
     CrmApi.hintDeal(id: d1.id, ref: { party: theirs.id, site: null, note: "bad" })
     CrmApi.hintDeal(id: d.id, ref: { party: p.id, site: null, note: "ok" })
+    expect(settle).toPark()
     expect(CrmApi.getFollowInstance(id: d.id).ref.party).toBe(p.id)
     expect(CrmApi.listFollowInstances().total).toBe(1)
     expect(CrmApi.listBook().total).toBe(1)
