@@ -1,6 +1,5 @@
 // A save compares with the rows its load kept (`kit/node/platform/kept-rows.ts`), on a real
-// Postgres with each node persistence adapter.  Each case ends in the state it would have if
-// the save had read the stored rows again:
+// Postgres with each node persistence adapter:
 //
 //   once       a change of the root reads each table below it once, for one line as for twenty
 //   again      three commands of one transaction that leave the parts alone read them once, and
@@ -9,8 +8,8 @@
 //   twice      two commands of one transaction save one row: the second save is compared
 //              with what the first one stored
 //   undone     what a save in a rolled-back savepoint stored is not there for the next one
-//   overtaken  another writer commits between the load and the save: the save sees its lines,
-//              and the last write wins; with `optimisticallyConcurrent` it answers 409
+//   overtaken  another writer commits between the load and the save: the save answers 409 and
+//              the other writer's line stays, with `optimisticallyConcurrent` or without
 //   between    another writer commits between two loads of one transaction: the second one
 //              answers what it stored
 //   overlaps   a hand-written body reads a row while it saves it: the older rows the read
@@ -222,8 +221,9 @@ async function checkKept(databaseUrl, persistence) {
         insert into store.${part} (id, ${owner}, sku) values (gen_random_uuid(), '${id}', 'theirs')`;
 
       const plain = await made("/plains", ["a", "b"]);
-      const last = await overtaken("/plains", plain, added("plains", "lines", "plain_id", plain, "name = 'theirs'"));
-      check("overtaken: the save takes away the line another writer added, and the last write wins", last.status < 300 && (await linesOf("/plains", plain)) === "a", { last, lines: await linesOf("/plains", plain), log: log() });
+      const theirs = added("plains", "lines", "plain_id", plain, "name = 'theirs', row_version = row_version + 1");
+      const late409 = await overtaken("/plains", plain, theirs);
+      check("overtaken: the save answers 409, and the other writer's line stays", late409.status === 409 && JSON.parse(late409.body).code === "problem.concurrent-write" && (await linesOf("/plains", plain)) === "a b theirs", { late409, lines: await linesOf("/plains", plain), log: log() });
 
       const guarded = await made("/guardeds", ["a", "b"]);
       const refused = await overtaken("/guardeds", guarded, added("guardeds", "guarded_lines", "guarded_id", guarded, "name = 'theirs', row_version = row_version + 1"));

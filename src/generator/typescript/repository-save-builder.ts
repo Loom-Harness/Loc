@@ -199,6 +199,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
         insertValues,
         updateSet,
         kindPred,
+        keepsRows: true,
       }),
       ...childWrites,
     ];
@@ -212,6 +213,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       indent: "        ",
       updateSet: updateSet("expected"),
       kindPred,
+      keepsRows: true,
     }),
     `      }`,
     ...childWrites,
@@ -222,7 +224,13 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
 export function drizzleVersionedUpdate(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  at: { tableName: string; indent: string; updateSet: string; kindPred?: string | null },
+  at: {
+    tableName: string;
+    indent: string;
+    updateSet: string;
+    kindPred?: string | null /** The rows below the root are in tables of their own. */;
+    keepsRows?: boolean;
+  },
 ): string[] {
   const { tableName, indent, updateSet, kindPred } = at;
   const root = drizzleRootUpdate(tableName, updateSet, [
@@ -240,7 +248,7 @@ export function drizzleVersionedUpdate(
       of: "aggregate",
     }),
     savedVersionOnUpdate(indent),
-    ...keptAtLines(agg, ctx, indent),
+    ...(at.keepsRows ? keptAtLines(agg, ctx, indent) : []),
   ];
 }
 

@@ -59,6 +59,8 @@ export function savePreconditionGuardedWrite(
     updateSet: (expected: string) => string;
     kindPred?: string | null;
     shape?: GuardedShape;
+    /** The rows below the root are in tables of their own. */
+    keepsRows?: boolean;
   },
 ): string[] {
   const { tableName, indent: i, shape = "columns" } = opts;
@@ -105,7 +107,7 @@ export function savePreconditionGuardedWrite(
     ),
     `${i}  }`,
     savedVersionOnUpdate(`${i}  `, STORED_AT),
-    ...(shape === "columns" ? keptAtLines(agg, ctx, `${i}  `, STORED_AT) : []),
+    ...(opts.keepsRows ? keptAtLines(agg, ctx, `${i}  `, STORED_AT) : []),
     `${i}}`,
   ];
 }

@@ -3,8 +3,9 @@
 // so its requests never overlap).  Each aggregate is stored another way: with rows of their
 // own below the root, folded into it, and as one document.
 //
-// The rule (`kit/node/platform/kept-rows.ts`): what a request answered with success is stored,
-// and one that lost the race answers 409 and can be sent again.
+// The rule (`src/generator/typescript/saved-version.ts`): a save expects the version its row
+// was loaded at.  What a request answered with success is stored, and one that lost the race
+// answers 409 and can be sent again.
 //
 //   appends    a part, a value object, a scalar and a reference added by many at once
 //   parts      two requests change two parts, or one part
@@ -12,8 +13,8 @@
 //   nested     a part of a part is added by many at once
 //   rule       an invariant over the parts and a plain field holds while both change
 //   told       a listener that loses the race is delivered again
-//   plain      a plain field changes beside a part: neither takes the other back.  Plain
-//              fields alone stay last-write-wins: nobody is refused
+//   plain      a plain field changes beside a part, or alone, on a row with parts and on one
+//              without: held to the same
 //   listed     rows a handler found by a query, not by id, are held to the same
 //   workflow   a workflow and a listener append while requests do
 //
@@ -96,6 +97,7 @@ system ParallelAppends {
     context Ads has handlers {
       valueObject Note { text: string }
       aggregate Peer has crud { name: string  operation tell(row: Row id, label: string) { emit Told { row: row, label: label } } }
+      aggregate Counter has crud { label: string  hits: int = 0  create(label: string) { label := label }  operation raise() { hits := hits + 1 } }
       event Told { row: Row id  label: string }
       workflow HearTold { on(e: Told) { send AppendRow { row: e.row, label: e.label } } }${names.map(aggregate).join("")}
     }
@@ -109,6 +111,7 @@ system ParallelAppends {
 }
 language Domain {
   term Peer { plural: Peers }
+  term Counter { plural: Counters }
   ${names.map((n) => `term ${n} { plural: ${n}s } term ${n}Target { plural: ${n}Targets } term ${n}Mark { plural: ${n}Marks }`).join("\n  ")}
 }
 `;
@@ -128,6 +131,7 @@ const checkAppends = (databaseUrl, persistence) =>
     for (const name of names)
       await query(url, `create function ads.hold_${name}() returns trigger language plpgsql as $f$ begin perform pg_sleep(0.02); return new; end $f$;
         create trigger hold before update on ads.${name.toLowerCase()}s for each row execute function ads.hold_${name}()`);
+    await query(url, "create trigger hold before update on ads.counters for each row execute function ads.hold_Row()");
 
     // A listener that loses the race is delivered again, and then adds to what is there.
     const heard = idOf(await post("/rows", { title: "t" }));
@@ -135,7 +139,7 @@ const checkAppends = (databaseUrl, persistence) =>
     await client.connect();
     try {
       await client.query("begin");
-      await client.query("update ads.rows set title = 'theirs' where id = $1", [heard]);
+      await client.query("update ads.rows set title = 'theirs', row_version = row_version + 1 where id = $1", [heard]);
       await post(`/peers/${peers[0]}/tell`, { row: heard, label: "told" });
       const waits = async () => (await query(url, "select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'"))[0].n > 0;
       let waited = false;
@@ -149,6 +153,20 @@ const checkAppends = (databaseUrl, persistence) =>
     } finally {
       await client.end();
     }
+
+    // An aggregate without parts: every accepted increment counts.
+    let increments = 0;
+    let refused = 0;
+    for (const _ of seq(ROUNDS)) {
+      const id = idOf(await post("/counters", { label: "c" }));
+      const results = await Promise.all(seq(AT_ONCE).map((i) => (i % 2 ? elsewhere : post)(`/counters/${id}/raise`, {})));
+      const { hits, ...shown } = JSON.parse((await send("GET", `/counters/${id}`)).body);
+      const lost = results.filter((r) => r.status === 409 && JSON.parse(r.body).code === "problem.concurrent-write").length;
+      const accepted = results.filter(ok).length;
+      if (hits !== accepted || accepted + lost !== AT_ONCE || "rowVersion" in shown) increments++;
+      refused += lost;
+    }
+    check("without parts: every increment answered with success is counted, and the others answer 409", increments === 0 && refused > 0, { increments, refused });
 
     // The shapes at once: no row of one is a row of another.
     await Promise.all(names.map(async (name) => {
@@ -251,14 +269,14 @@ const checkAppends = (databaseUrl, persistence) =>
         return stored.length === expected.size && stored.every((l) => expected.has(l)) ? undefined : { expected: [...expected], stored };
       });
 
-      await rounds("a part added beside a rename: both hold, or the append answers 409", async (noted, at) => {
+      await rounds("a part added beside a rename: every success holds", async (noted, at) => {
         const id = await made();
         const sent = [["add", { label: "n" }], ["rename", { title: "new" }]];
         if (at % 2) sent.reverse();
         const results = noted(await together(sent.map(([op, body]) => [`${path}/${id}/${op}`, body])));
         const [added, renamed] = at % 2 ? [results[1], results[0]] : results;
         const { title, targets } = await read(id);
-        return ok(renamed) && title === "new" && targets.length === (ok(added) ? 1 : 0) ? undefined : { title, targets, added, renamed };
+        return title === (ok(renamed) ? "new" : "t") && targets.length === (ok(added) ? 1 : 0) ? undefined : { title, targets, added, renamed };
       });
       // Another operation beside `sell`, which adds a part and keeps the total in step with it.
       const beside = (what, op, body, wrong) =>
@@ -276,9 +294,8 @@ const checkAppends = (databaseUrl, persistence) =>
       const apart = (row) => row.total !== row.targets.reduce((n, t) => n + t.hits, 0);
       // `sell` refuses a closed row, so whichever came first, a closed one has no part.
       const shut = (row) => row.closed && row.targets.length > 0;
-      const plain = await beside("a rename: the total agrees with the parts,", "rename", () => ({ title: "new" }), (row, renamed) => apart(row) || row.title !== "new" || !ok(renamed));
-      check(`${SHAPES[name]}: nobody is refused beside a rename but the one that adds`, (plain[204] ?? 0) >= ROUNDS, plain);
-      await beside("an operation that changes nothing: the total agrees with the parts,", "nothing", () => ({}), (row, other) => apart(row) || !ok(other));
+      await beside("a rename: the total agrees with the parts,", "rename", () => ({ title: "new" }), (row, renamed) => apart(row) || row.title !== (ok(renamed) ? "new" : "t"));
+      await beside("an operation that changes nothing: the total agrees with the parts,", "nothing", () => ({}), apart);
       await beside("a field an invariant ties to the total: the total agrees with the parts,", "raise", () => ({ limit: 5 }), (row, raised) => apart(row) || (ok(raised) && row.limit !== 5));
       await beside("a recount: the total agrees with the parts,", "recount", () => ({}), apart);
       await beside("a close of an empty row: no closed row has a part", "close", () => ({}), shut);
@@ -313,13 +330,13 @@ const checkAppends = (databaseUrl, persistence) =>
           return row.closed && row.peers.length > 0 ? { row, results } : undefined;
         });
 
-      const renames = await rounds("plain fields alone: every rename is answered with success", async (noted) => {
+      const renames = await rounds("plain fields alone: one of the accepted renames is stored", async (noted) => {
         const id = await made(["a"]);
-        noted(await together(seq(AT_ONCE).map((i) => [`${path}/${id}/rename`, { title: `t${i}` }])));
+        const results = noted(await together(seq(AT_ONCE).map((i) => [`${path}/${id}/rename`, { title: `t${i}` }])));
         const { title, targets } = await read(id);
-        return /^t\d$/.test(title) && targets.length === 1 ? undefined : { title, targets };
+        return ok(results[Number(title.slice(1))] ?? { status: 0 }) && targets.length === 1 ? undefined : { title, targets };
       });
-      check(`${SHAPES[name]}: no rename is refused`, renames[409] === undefined, renames);
+      check(`${SHAPES[name]}: requests that rename overlapped`, (renames[409] ?? 0) > 0, renames);
 
       await rounds("rows found by a query are held to the same", async (noted, at) => {
         const id = await made();
@@ -336,11 +353,13 @@ const checkAppends = (databaseUrl, persistence) =>
         const results = noted(
           await together(sent.map((label) => (label.startsWith("w") ? [`/workflows/start_${name.toLowerCase()}`, { row: id, label }] : [`${path}/${id}/add`, { label }]))),
         );
-        noted(await pinged);
+        // `ping` saves the row too, so it can lose the race; then nobody hears of it.
+        const heard = noted(await pinged);
+        const due = heard.filter(ok).length;
         const stored = async () => (await read(id)).targets.map((t) => t.label);
-        for (let tries = 0; tries < 40 && (await stored()).filter((l) => l.startsWith("heard")).length < 2; tries++)
+        for (let tries = 0; tries < 40 && (await stored()).filter((l) => l.startsWith("heard")).length < due; tries++)
           await new Promise((r) => setTimeout(r, 250));
-        return differs([...results, { status: 200 }, { status: 200 }], await stored(), [...sent, "heard0", "heard1"]);
+        return differs([...results, ...heard], await stored(), [...sent, "heard0", "heard1"]);
       });
     }));
   });
