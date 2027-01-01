@@ -1,6 +1,6 @@
 import { isRepository } from "../../../language/generated/ast.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
-import type { BoundedContext, Expression, } from "../../api/index.js";
+import type { BoundedContext, Expression } from "../../api/index.js";
 import {
   callExpr,
   defineMacro,

@@ -2,7 +2,7 @@ import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { isProperty, isRepository, type Statement } from "../../../language/generated/ast.js";
 import { writtenFrom } from "../../../language/macro-origin.js";
 import { FIND_ABSENT_DETAIL, repoOpVerb } from "../../../util/repository-contract.js";
-import type { Aggregate, BoundedContext, Expression, } from "../../api/index.js";
+import type { Aggregate, BoundedContext, Expression } from "../../api/index.js";
 import {
   callExpr,
   cloneTypeRef,
