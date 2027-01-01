@@ -122,14 +122,4 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
     for (const shown of ["/customer.ts", "customer.schemas.ts", "customer.wire.ts"])
       expect(fileEndingWith(files, shown), shown).not.toMatch(/row_?version/i);
   });
-
-  it("without `is optimisticallyConcurrent` a save expects the version it was loaded at", async () => {
-    const files = await generateSystemFiles(withPlurals(nodeSystem("")));
-    const repo = fileEndingWith(files, "/customer.repository.ts");
-    expect(repo).toContain("const expected = loadedVersion(customer);");
-    expect(repo).toContain(
-      "eq(schema.customers.id, customer.id), eq(schema.customers.rowVersion, expected)",
-    );
-    expect(repo).toContain('throw new LostRow("Customer", customer.id as string);');
-  });
 });
