@@ -186,7 +186,7 @@ node run-leaks.mjs field-mask path/to/model.ddd               # by name or file,
 DATABASE_URL=postgres://… LOOM_SWEEP_PERSISTENCE=mikroorm node run-leaks.mjs   # the same apps on MikroORM
 ```
 
-**With `rowSecurity: on`** ([tenancy.md](tenancy.md#row-level-security--rowsecurity-on)) the same runs prove the second layer. Each puts the switch on every context with a tenant's rows, and the app signs in as a login that owns nothing:
+**With `rowSecurity: on`** ([tenancy.md](tenancy.md#row-level-security--rowsecurity-on)) the same runs prove the second layer; the `row-security` job of `conformance-attack-nightly.yml` runs all but `test:conform-corpus` every night, the sweep on Drizzle alone. Each puts the switch on every context with a tenant's rows, and the app signs in as a login that owns nothing:
 
 ```bash
 export DATABASE_URL=postgres://…
