@@ -262,8 +262,8 @@ export const messages = {
       : ""),
   // A `derived` of a value object read in a ui body.
   "loom.unknown-member#ui-value-derived": (p: { record: string; type: string; field: string }) =>
-    `\`${p.record}.${p.field}\` is not there for a page to read: the '${p.type}' a page holds is what the ` +
-    `api answered, which has its declared fields and no \`derived\` one. Declare a \`derived\` field on ` +
+    `\`${p.record}.${p.field}\` is not there for a page to read: on a page, a '${p.type}' has its ` +
+    `declared fields and no \`derived\` one. Declare a \`derived\` field on ` +
     `the aggregate that holds the '${p.type}' and give it the value of '${p.field}', and read that.`,
   "loom.unknown-member#not-answered": (p: { member: unknown; response: unknown }) =>
     `'${p.member}' is not in '${p.response}', so the api never sends it and a ui cannot read it.  ` +
