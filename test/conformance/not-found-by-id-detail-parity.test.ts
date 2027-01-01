@@ -34,11 +34,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 /** One canonical single-backend system per platform.  `audited` is on so the
  *  `GET /{id}/history` route — the SECOND by-id read, and the other half of the
  *  node bypass — is emitted too. */
-function systemFor(platform: string, port: number): string {
+function systemFor(platform: string, port: number, historyGate = ""): string {
   return `
 system S {
   subdomain M {
     context C has handlers {
+      ${historyGate}
       aggregate Order is changeAudited has crud {
         customerId: string
         status: string
@@ -70,7 +71,7 @@ const sourceFor = (files: Map<string, string>, ...exts: string[]): string =>
  *  byte-identical bytes on the wire. */
 const EXPECTED: Record<
   string,
-  { platform: string; port: number; exts: string[]; needles: string[] }
+  { platform: string; port: number; exts: string[]; needles: string[]; historyGate?: string }
 > = {
   node: {
     platform: "node",
@@ -86,8 +87,10 @@ const EXPECTED: Record<
       "if (!order) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
     ],
   },
-  // The scaffolded history read answers a page.
+  // The scaffolded history read answers a page.  A model that does not open the history
+  // refuses every read of it, and node writes only that refusal.
   nodeHistory: {
+    historyGate: "policy { read AuditEntry requires true }",
     platform: "node",
     port: 3009,
     exts: ["/dispatch.ts"],
@@ -168,7 +171,7 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
   for (const [name, spec] of Object.entries(EXPECTED)) {
     it(`${name} emits "<Aggregate> <id> not found"`, async () => {
       const src = sourceFor(
-        await generateSystemFiles(systemFor(spec.platform, spec.port)),
+        await generateSystemFiles(systemFor(spec.platform, spec.port, spec.historyGate)),
         ...spec.exts,
       );
       for (const needle of spec.needles) {
