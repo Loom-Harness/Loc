@@ -14,6 +14,18 @@ export const written = (value: unknown): unknown => {
   return "toJSON" in value && typeof value.toJSON === "function" ? value.toJSON() : value;
 };
 
+/** `value` as it is now: a list or a json value of it is still the aggregate's, and a body
+ *  may change that in place. */
+export function copied<T>(value: T): T;
+export function copied(value: unknown): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (value instanceof Date) return new Date(value);
+  if (Array.isArray(value)) return value.map((entry: unknown) => copied(entry));
+  const plain = written(value);
+  if (plain !== value) return copied(plain);
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copied(entry)]));
+}
+
 /** The entries of an object that reach the database: a json column drops an `undefined`. */
 const held = (value: object): [string, unknown][] =>
   Object.entries(value).filter(([, entry]) => entry !== undefined);
@@ -62,6 +74,38 @@ export function changes<Stored extends readonly object[], Row extends object>(
   return { added, changed, removed: stored.filter((row) => !kept.has(storedKey(row))) };
 }
 
+/** Of `owners`, which are stored and hold one part of a kind each, those whose part the save
+ *  changes, replaces, adds or removes.  The save reads what they hold by now, because another
+ *  request may have put another part in the place of this one, and an owner would end up with
+ *  two.  Every other owner is left alone. */
+export function changedOwners<Row extends object>(
+  before: readonly Row[],
+  rows: readonly Row[],
+  ownerOf: (row: Row) => string,
+  owners: readonly string[],
+): string[] {
+  const was = new Map(before.map((row) => [ownerOf(row), row]));
+  const is = new Map(rows.map((row) => [ownerOf(row), row]));
+  return owners.filter((owner) => !same(was.get(owner), is.get(owner)));
+}
+
+/** The ids of the parts a save builds on: those in `before` it changes, or stores something
+ *  below (`owners` are the owners of what it adds).  They have to be there still. */
+export function builtOn<Row extends { readonly id: string }>(
+  before: readonly Row[] | undefined,
+  rows: readonly Row[],
+  owners: readonly string[],
+): string[] {
+  const was = new Map(before?.map((row) => [row.id, row]));
+  const hold = new Set(owners);
+  return rows
+    .filter((row) => {
+      const stored = was.get(row.id);
+      return stored !== undefined && (hold.has(row.id) || !holds(stored, row));
+    })
+    .map(({ id }) => id);
+}
+
 interface Element {
   readonly parentId: string;
 }
@@ -77,10 +121,13 @@ const byOwner = <Row extends Element>(rows: readonly Row[]): Map<string, Row[]> 
 };
 
 /** Compares the rows of a table whose elements have no key of their own: a list that differs
- *  is replaced whole.  Both sides are ordered by position. */
+ *  is replaced whole, also one that was empty, because another request may have filled it
+ *  since.  `owners` are the ids of the stored rows the lists belong to.  Both sides are
+ *  ordered by position. */
 export function changedLists<Row extends Element>(
   stored: readonly Element[],
   rows: readonly Row[],
+  owners: readonly string[],
 ): { readonly replaced: string[]; readonly added: Row[] } {
   const before = byOwner(stored);
   const after = byOwner(rows);
@@ -89,7 +136,7 @@ export function changedLists<Row extends Element>(
     return was.length === is.length && is.every((row, at) => holds(was[at]!, row));
   };
   return {
-    replaced: [...before.keys()].filter((owner) => !equal(owner)),
+    replaced: owners.filter((owner) => !equal(owner)),
     added: [...after].flatMap(([owner, list]) => (equal(owner) ? [] : list)),
   };
 }

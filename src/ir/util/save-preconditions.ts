@@ -38,10 +38,11 @@ export function hasSavePreconditions(agg: AggregateIR): boolean {
 /** Every distinct `token` field of `agg` a save-time precondition reads
  *  through `persisted` (`persisted.<field>`), in first-read order.  More than
  *  one is refused (`loom.save-precondition-token-ambiguous`), so a valid model
- *  answers at most one. */
-export function savePreconditionTokenFields(agg: AggregateIR): FieldIR[] {
+ *  answers at most one.  `write` narrows it to those that guard that write. */
+export function savePreconditionTokenFields(agg: AggregateIR, write?: SaveWrite): FieldIR[] {
   const out: FieldIR[] = [];
   for (const p of loweredAggregate(agg).savePreconditions) {
+    if (write !== undefined && p.event !== write) continue;
     walkExprDeep(p.predicate, (e) => {
       if (e.kind !== "member" || e.receiver.kind !== "ref") return;
       if (e.receiver.refKind !== "persisted") return;

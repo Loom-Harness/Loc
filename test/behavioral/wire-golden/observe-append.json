@@ -140,7 +140,7 @@
       "body": {
         "id": "<volatile:key>",
         "qty": 5,
-        "rowVersion": 1,
+        "rowVersion": 3,
         "title": "second"
       }
     },
@@ -193,7 +193,7 @@
       "body": {
         "id": "<volatile:key>",
         "qty": 5,
-        "rowVersion": 1,
+        "rowVersion": 4,
         "title": "locked"
       }
     },
@@ -370,7 +370,7 @@
           {
             "id": "<volatile:key>",
             "qty": 5,
-            "rowVersion": 1,
+            "rowVersion": 4,
             "title": "locked"
           },
           {

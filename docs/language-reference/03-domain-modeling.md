@@ -86,9 +86,57 @@ end
 ```
 ::: end
 
-**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `token rowVersion: int = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers **404** (**409** with the capability). `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
+### Concurrent saves
 
-Every routed operation saves the row and bumps `rowVersion`, including an operation that changes no field.
+Two requests can load the same record, change it, and save it at the same time. What happens then is the model's choice, per aggregate, by one capability: `is optimisticallyConcurrent`. It stands on an aggregate, or on a context for every aggregate in it. Nothing else guards against lost changes, and an aggregate without it gets no hidden column and no check.
+
+```ddd
+context Shop has handlers {
+  aggregate Product has crud {                             // the last save wins
+    name: string
+    stock: int
+    operation sell() { stock := stock - 1 }
+  }
+  aggregate Ticket is optimisticallyConcurrent, has crud { // no change is lost
+    name: string
+    stock: int
+    operation sell() { stock := stock - 1 }
+  }
+}
+```
+```ts
+// node — shop/product.repository.ts
+const updated = await tx.update(schema.products).set(productRow).where(eq(schema.products.id, product.id)).returning({ id: schema.products.id });
+// node — shop/ticket.repository.ts
+const updated = await tx.update(schema.tickets).set({ ...ticketToRow(ticket), rowVersion: expected + 1 }).where(and(eq(schema.tickets.id, ticket.id), eq(schema.tickets.rowVersion, expected))).returning({ id: schema.tickets.id });
+if (updated.length === 0) throw new ConcurrencyError("Ticket", ticket.id as string);   // 409 problem.version-conflict
+```
+
+Ten are in stock, and two people press *sell* in the same moment. Both requests load 10 and both compute 9:
+
+| | `Product` | `Ticket` |
+|---|---|---|
+| first request | saved, `stock` is 9 | saved, `stock` is 9 |
+| second request | saved, `stock` is 9 | refused with 409, and nothing of it is stored |
+| afterwards | two sold, one counted | the second person tries again and gets 8 |
+
+**Without the capability, the last save wins.** Nobody is refused, and a save writes every plain field of the record as its request had it, also the ones it did not change. What a request did to the *parts* of the record is kept more finely where they have tables of their own (`shape: relational`, the default):
+
+- Parts that several requests add at once are all stored, as are references added to an `X id[]`. A save writes only the parts its request added, changed or removed.
+- A list of value objects or plain values, and a part the aggregate holds only one of, is as the last save that changed it left it.
+- With `shape: embedded` or `shape: document` the parts are inside the record, so the last save replaces them all.
+- Each request's removal and addition are kept apart. Two requests that move the same line from `open` to `done` at once both answer success, and `done` then holds it twice, because each added a new part. A double click is enough for that.
+- Rules over several values are not safe: an invariant such as `lines.count <= 3`, or a total kept beside the parts, is checked against what the request loaded, and can be false once two requests have saved.
+- A delete is the exception. A record deleted since it was loaded stays deleted, and the save answers **404**. So does a save that changes a part, or adds something to a part, that another request deleted.
+
+**With the capability, no change is lost.** The record carries a version, `token rowVersion: int = 1` (column `row_version INTEGER NOT NULL DEFAULT 1`), and every operation that runs on it raises that by one, also one that changes no field or only a part. A save and a delete ask for the version the record was loaded at. If somebody saved it since, they answer **409** `problem.version-conflict`, store nothing, and the client decides what to do.
+
+- It holds for the whole record with its parts, on every path: a route, a command handler, a workflow, a listener, and a record found by a query. A rule over the parts that an operation, a `destroy` or a handler judged is still true when it is stored.
+- The client sees the version as `rowVersion` and as the `ETag` of a by-id read. It can send it back as `If-Match`, and then a save is also refused when the record changed while a person was looking at it.
+- A save-time `precondition` is asked as well. It neither replaces the version nor switches off `If-Match`; where both fail, the answer is the version's 409.
+- A listener that is refused is delivered again. Nothing else is retried by the server.
+
+Use it where a new value is computed from the old one, where a rule spans several values, or where people edit the same record. `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int`, which is what `unfold` ejects, is the counter itself. SQL written by hand has to raise `row_version` itself. See [`../capabilities.md`](../capabilities.md).
 
 A `shape: document` aggregate keeps the same repository surface over a blob table:
 

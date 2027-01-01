@@ -1,4 +1,4 @@
-import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { savesByVersion } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import type {
@@ -183,7 +183,7 @@ export function buildRepositoryFile(
       agg,
       ctx,
       `this.#work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(${T.schema}.${repoTableName(agg, ctx)}).values(ROWS))`,
-      rowVersionGuarded(agg)
+      savesByVersion(agg)
         ? versionedRow(agg, "entry", `entry.${ROW_VERSION_FIELD}`)
         : toRow(agg, "entry"),
     ),
