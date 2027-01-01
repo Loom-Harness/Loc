@@ -1928,7 +1928,7 @@ class Sweep {
           ...(body !== undefined ? { body, headers: { "content-type": "application/json" } } : {}),
         };
         // Minted values differ on every pass; the ids decide whether it is new.
-        const shape = `${full} ${(requestText(req).match(UUID) ?? []).join()} ${this.fileKeysIn(body).join()} ${path}`;
+        const shape = `${full} ${(requestText(req).match(UUID) ?? []).join()} ${this.fileKeysIn(body).join()} ${path}${query}`;
         if (seen.has(shape)) continue;
         seen.add(shape);
         out.push(req);
@@ -2033,7 +2033,11 @@ class Sweep {
               ? "1"
               : typeOf(s) === "boolean"
                 ? "true"
-                : this.textParam(route, name, ids, pick);
+                : s.format === "date-time"
+                  ? this.instant()
+                  : s.format === "date"
+                    ? this.instant().slice(0, 10)
+                    : this.textParam(route, name, ids, pick);
       return [`${name}=${encodeURIComponent(v)}`];
     });
     return q.length > 0 ? `?${q.join("&")}` : "";
