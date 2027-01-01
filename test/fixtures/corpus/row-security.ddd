@@ -9,8 +9,8 @@
 //   - `with currentTenant` writes in the tenant it names, and the caller reads on in its own
 //   - an `ignoring tenantOwned` read counts the rows of every tenant
 //
-// On PGlite the app signs in as a superuser, which no policy holds.  The leg on a real
-// Postgres (`test/behavioral/run-mikroorm.mjs`) gives it a login of its own.
+// The app runs on a login that owns nothing, on PGlite (`src/util/app-login.ts`) as on a real
+// Postgres (`test/behavioral/run-mikroorm.mjs`).
 system RowSecurity {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }

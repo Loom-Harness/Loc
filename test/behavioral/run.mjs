@@ -39,7 +39,7 @@ import { signIns } from "./principals.mjs";
 import {
   MIGRATOR_IMPORT,
   SCHEMA_AGREEMENT_IMPORT,
-  applyMigrationsStmt,
+  applyMigrationsStmt, onAppLoginExpr,
   databasesOfDeployable,
   schemaAgreementStmt,
 } from "./emitted-schema.mjs";
@@ -285,15 +285,16 @@ export async function run() {
   ${registerRun}
   ${seedRun}${appBoot}
   ${authRegister}${appCreate}
+  const __app = ${onAppLoginExpr(deplDir)};
   // The migrated database must pass the app's own readiness check, which
   // compares it with the tables the app was built with.  Off the recorder, so it
-  // adds no wire ordinals.  With \`rowSecurity: on\` it also asks for the policies, which
-  // the app's own migrator makes on a server (run-mikroorm.mjs).
+  // adds no wire ordinals.  With \`rowSecurity: on\` it also reads the list of the
+  // policies, from the directory a server starts in (run-mikroorm.mjs).
   ${securesRows(deplDir) ? "" : `{ const __r = await app.fetch(new Request("http://localhost:3000/ready")); if (__r.status !== 200) throw new Error("/ready answered " + __r.status + ": " + (await __r.text())); }`}
 
   // Recorded at the ONE dispatch chokepoint — see wire-differential.mjs.
   const dispatch = __record(async (req) => {
-    const r = await app.fetch(new Request(req.url, { method: req.method, headers: req.headers, body: req.body ?? undefined }));
+    const r = await __app.fetch(new Request(req.url, { method: req.method, headers: req.headers, body: req.body ?? undefined }));
     const headers = {};
     r.headers.forEach((v, k) => { headers[k] = v; });
     const body = await r.text();
