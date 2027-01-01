@@ -228,6 +228,40 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
     expect(diags).toContain("loom.missing-effect-marker");
   });
 
+  // A record a page holds is an api answer, so no call on it compiles, wherever it stands.
+  const onRecord = async (component: string): Promise<string[]> => {
+    const source = withApi("action go() { }")
+      .replace(
+        "aggregate Order {",
+        `aggregate Order { operation label(text: string) { code := text } private operation hide() { code := "" }
+          create(code: string, status: string) { code := code status := status } destroy { }`,
+      )
+      .replace(/\bpage P\b/, `component Row(o: Order) { ${component} }\n    page P`);
+    const { model } = await parseString(source);
+    return validateLoomModel(enrichLoomModel(lowerModel(model)))
+      .filter((d) => d.code === "loom.missing-effect-marker" || d.code === "loom.effect-in-lambda")
+      .map((d) => d.message);
+  };
+  const inAction = (call: string): string =>
+    `action run() { ${call} } body: Button { "x", onClick: run }`;
+
+  it.each([
+    ["in an action", inAction("o.confirm()"), "`Action { o.confirm }`"],
+    ["in a body", "body: Text { o.confirm() }", "`Action { o.confirm }`"],
+    ["in a derived", 'derived s: bool = o.confirm() body: Text { "x" }', "`Action { o.confirm }`"],
+    [
+      "in a lambda",
+      'body: Button { "x", onClick: e => { o.confirm() } }',
+      "`Action { o.confirm }`",
+    ],
+    ["with parameters", inAction('o.label("k")'), "`OperationForm { o.label }`"],
+    ["that is private", inAction("o.hide()"), "'hide' is private"],
+    ["that creates", inAction('o.create(code: "a", status: "b")'), "`CreateForm {"],
+    ["that destroys", inAction("o.destroy()"), "`DestroyForm {"],
+  ])("refuses an operation of a record %s, once", async (_what, component, said) => {
+    expect(await onRecord(component)).toEqual([expect.stringContaining(said)]);
+  });
+
   it("does NOT flag a repository finder call (`Order.all()` — a read)", async () => {
     const diags = await actionDiags(withApi(`action go() { Order.all() }`));
     expect(diags).not.toContain("loom.missing-effect-marker");

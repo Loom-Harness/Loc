@@ -143,7 +143,7 @@ export function validateEventLogStarts(ctx: BoundedContextIR, diags: LoomDiagnos
     );
     for (const field of fields) {
       for (const { create, effect } of effects) {
-        const gap = firstValueGap(field, effect, startDefault(field, "stream"));
+        const gap = firstValueGap(field, effect, startDefault(field, "stream", ctx));
         if (!gap) continue;
         diags.push({
           severity: "error",
@@ -183,7 +183,7 @@ export function validateWorkflowStarts(ctx: BoundedContextIR, diags: LoomDiagnos
       fields.map((f) => f.name),
     );
     for (const field of fields) {
-      const start = startDefault(field, wf.eventSourced ? "stream" : "row");
+      const start = startDefault(field, wf.eventSourced ? "stream" : "row", ctx);
       for (const { create, effect } of effects) {
         const gap = firstValueGap(field, effect, start);
         if (!gap) continue;

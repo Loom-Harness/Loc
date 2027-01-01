@@ -1,6 +1,6 @@
 // The policies of `rowSecurity: on` (`kit/node/platform/row-policies.ts`), on a database:
 // what the migrator leaves there, what the app's login and its platform role then see, and
-// which logins the app refuses to start with.
+// which logins the app refuses to start with (D-ROW-SECURITY).
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

@@ -3,6 +3,7 @@ import { hasSavePreconditions } from "../../ir/plan/index.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
+  ContainmentIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   FindIR,
@@ -11,7 +12,7 @@ import type {
 import { findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
-import { isRefCollectionType } from "../../ir/util/ref-collection.js";
+import { isRefCollectionType, type RefCollectionType } from "../../ir/util/ref-collection.js";
 import { sortableFields } from "../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { idTypeName } from "../../ir/util/view-names.js";
@@ -39,13 +40,12 @@ import {
 } from "./repository-document-builder.js";
 import {
   buildFindWhereClause,
-  hydrateRootExpr,
   readFilterPred,
   reifiableCriterion,
   renderCriterionFn,
   runMethod,
 } from "./repository-find-builder.js";
-import { storedLocal } from "./repository-find-hydrate.js";
+import type { RowStore } from "./repository-find-hydrate.js";
 import {
   combinePredicate,
   contextFilterPredicate,
@@ -62,7 +62,14 @@ import {
 } from "./repository-guarded-write.js";
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
-import { projectFieldEntries, STAMP, saveTransaction } from "./repository-save-builder.js";
+import {
+  projectFieldEntries,
+  rowFunction,
+  STAMP,
+  saveTransaction,
+  versionedRow,
+} from "./repository-save-builder.js";
+import { calledFunctions, drizzleRows, type FromRow, fromRow, toRow } from "./row-functions.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -91,56 +98,41 @@ const N = DOMAIN_NAMES.ts;
 //
 // The aggregate ROOT stays a normal row (its scalar / `X id` fields are
 // real columns), so the root is hydrated/saved exactly like the
-// relational path (`hydrateRootExpr` / `projectFieldEntries` reused) and
+// relational path (`rootOfRow` / `projectFieldEntries` reused) and
 // finds run as real SQL `WHERE` on the root.  Each CONTAINMENT folds
 // into a single jsonb column — (de)serialised through the same
 // `<part>ToDoc` / `<part>FromDoc` helpers the document repository uses.
 // No part tables, no join tables.
 // ---------------------------------------------------------------------------
 
-/** Per-containment local-const declarations that materialise the jsonb
- *  columns into part instances, named `<c.name>` so `hydrateRootExpr`'s
- *  bare-name containment refs resolve to them.  `rowVar` is the loaded
- *  row.  Also covers reference and value-object collections (a `jsonb`
- *  id array, a `jsonb[]` column). */
-function hydrateLocals(
-  agg: EnrichedAggregateIR,
-  rowVar: string,
-  indent: string,
-  ctx: EnrichedBoundedContextIR,
-): string[] {
-  const out: string[] = [];
-  for (const f of agg.fields) {
-    if (isRefCollectionType(f.type)) {
-      const target = idTypeName(f.type.element);
-      out.push(
-        `${indent}const ${storedLocal(f.name)} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
-      );
-    } else if (isValueCollectionType(f.type)) {
-      const stored = `(${rowVar}.${f.name} as ${docFieldType(f.type, ctx)})`;
-      out.push(`${indent}const ${storedLocal(f.name)} = ${deserializeField(f.type, stored, ctx)};`);
+/** The rows of an embedded module: the root's row holds its lists and parts, an id list as a
+ *  `jsonb` array of ids, a value-object list and a part as `jsonb`. */
+const embeddedRows = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): RowStore => ({
+  ...drizzleRows(agg, ctx),
+  own: (member, row) => {
+    const column = `${row}.${member.name}`;
+    if ("type" in member) {
+      if (isRefCollectionType(member.type)) return embeddedIds(member.type, column);
+      return isValueCollectionType(member.type)
+        ? deserializeField(member.type, `(${column} as ${docFieldType(member.type, ctx)})`, ctx)
+        : undefined;
     }
-  }
-  for (const c of agg.contains) {
-    const fromDoc = `${N.stem(c.partName)}FromDoc`;
-    if (c.collection) {
-      out.push(
-        `${indent}const ${storedLocal(c.name)} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
-      );
-    } else if (c.optional) {
-      // Optional single containment: the jsonb cell is NULL when unset, so guard
-      // the deserialiser — a null hydrates to `null`, not a `<Part>FromDoc(null)`
-      // crash (parity with the nullable column emitted in emit/schema.ts).
-      out.push(
-        `${indent}const ${storedLocal(c.name)} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
-      );
-    } else {
-      out.push(
-        `${indent}const ${storedLocal(c.name)} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
-      );
-    }
-  }
-  return out;
+    return embeddedPart(member, column);
+  },
+});
+
+/** The ids an embedded row holds in `column`. */
+export const embeddedIds = (type: RefCollectionType, column: string): string =>
+  `((${column} ?? []) as string[]).map((s) => ${T.Ids}.${idTypeName(type.element)}Id(s))`;
+
+/** The part, or the list of them, an embedded row holds in `column`. */
+export function embeddedPart(c: ContainmentIR, column: string): string {
+  const fromDoc = `${N.stem(c.partName)}FromDoc`;
+  const doc = docType(c.partName);
+  if (c.collection) return `((${column} ?? []) as ${doc}[]).map((x) => ${fromDoc}(x))`;
+  const one = `${fromDoc}(${column} as ${doc})`;
+  // The cell of an optional part is NULL when unset.
+  return c.optional ? `${column} == null ? null : ${one}` : one;
 }
 
 export function buildEmbeddedRepositoryFile(
@@ -164,37 +156,47 @@ export function buildEmbeddedRepositoryFile(
 
   // Root-row column entries (reused from the relational save projection)
   // + ref-collection jsonb arrays + one jsonb entry per containment.
-  const rootEntries: string[] = [`id: aggregate.id as string`];
+  const rootEntries = [{ fieldName: "id", expr: "aggregate.id as string" }];
   for (const f of agg.fields) {
     if (isRefCollectionType(f.type)) {
-      rootEntries.push(`${f.name}: aggregate.${N.prop(f.name)}.map((x) => x as string)`);
+      rootEntries.push({
+        fieldName: f.name,
+        expr: `aggregate.${N.prop(f.name)}.map((x) => x as string)`,
+      });
       continue;
     }
     if (isValueCollectionType(f.type)) {
-      rootEntries.push(`${f.name}: ${serializeField(f.type, `aggregate.${N.prop(f.name)}`, ctx)}`);
+      rootEntries.push({
+        fieldName: f.name,
+        expr: serializeField(f.type, `aggregate.${N.prop(f.name)}`, ctx),
+      });
       continue;
     }
     for (const e of projectFieldEntries(f, "aggregate", ctx)) {
-      rootEntries.push(`${e.fieldName}: ${e.expr}`);
+      rootEntries.push(e);
     }
   }
   for (const c of agg.contains) {
     const toDoc = `${N.stem(c.partName)}ToDoc`;
     if (c.collection) {
-      rootEntries.push(`${c.name}: aggregate.${N.prop(c.name)}.map((e) => ${toDoc}(e))`);
+      rootEntries.push({
+        fieldName: c.name,
+        expr: `aggregate.${N.prop(c.name)}.map((e) => ${toDoc}(e))`,
+      });
     } else if (c.optional) {
       // Optional single containment serialises to a nullable jsonb cell.
-      rootEntries.push(
-        `${c.name}: aggregate.${N.prop(c.name)} == null ? null : ${toDoc}(aggregate.${N.prop(c.name)})`,
-      );
+      rootEntries.push({
+        fieldName: c.name,
+        expr: `aggregate.${N.prop(c.name)} == null ? null : ${toDoc}(aggregate.${N.prop(c.name)})`,
+      });
     } else {
       // Required single containment — the domain getter is typed `Part | null`
       // (defaulted on create); assert before serialising (parity with .NET's
       // `= default!` owned entity).
-      rootEntries.push(`${c.name}: ${toDoc}(aggregate.${N.prop(c.name)}!)`);
+      rootEntries.push({ fieldName: c.name, expr: `${toDoc}(aggregate.${N.prop(c.name)}!)` });
     }
   }
-  const rootRow = `{ ${rootEntries.join(", ")} }`;
+  const from = fromRow(agg, ctx, embeddedRows(agg, ctx));
   // Versioned save + delete under the same gates the relational builder /
   // routes-builder use, so an embedded aggregate with a reachable `destroy` /
   // `versioned` capability (e.g. via `crud`) compiles.  `rootEntries` omits
@@ -209,13 +211,8 @@ export function buildEmbeddedRepositoryFile(
   const inserted = (row: string): string => (audited ? stampInsertCall(agg, row, STAMP) : row);
   const updated = (row: string): string => (audited ? stampUpdateCall(agg, row, STAMP) : row);
   const emitsDelete = !!canonicalDestroy(agg);
-  // A versioned aggregate carries `version` as a projected column entry
-  // (`version: aggregate.version`); the guarded path stamps version itself, so
-  // drop that entry before re-appending the CAS value — else the object
-  // literal has two `version` keys (TS1117).
-  const rootEntriesNoVersion = rootEntries.filter((e) => !e.startsWith(`${ROW_VERSION_FIELD}:`));
-  const rootRowInsert = `{ ${rootEntriesNoVersion.join(", ")}, ${ROW_VERSION_FIELD}: 1 }`;
-  const rootRowUpdate = `{ ${rootEntriesNoVersion.join(", ")}, ${ROW_VERSION_FIELD}: expected + 1 }`;
+  const rootRowInsert = versionedRow(agg, "aggregate", "1");
+  const rootRowUpdate = versionedRow(agg, "aggregate", "expected + 1");
 
   // Declared finds PLUS the query-time projections sourced from this
   // aggregate.  A query-time projection route calls `repo.<projName>()` by name
@@ -226,18 +223,13 @@ export function buildEmbeddedRepositoryFile(
   // (**TS2339** on `tsc`, i.e. a project that does not compile).  Same fix, and
   // for the same reason, as the document builder's.
   const findMethods = [...(repo?.finds ?? []), ...synthProjectionFinds(agg.name, ctx)].map((find) =>
-    embeddedFindMethod(agg, find, ctx, filterPred),
+    embeddedFindMethod(agg, find, ctx, from, filterPred),
   );
   // A criterion read (`Repo.all(C(…))` / `Repo.find(C(…))`) calls
   // `run<Retrieval>` whatever the saving shape.  The root's scalars are real
   // columns, so the relational runner's query applies as is (criterion, read
   // scope, sort, page in SQL); only the hydrate is per row, over the jsonb.
-  const embeddedMapRow = lines(
-    `(row) => {`,
-    ...hydrateLocals(agg, "row", "      ", ctx),
-    `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-    `    }`,
-  );
+  const embeddedMapRow = `(row) => ${from.root("row", "maps")}`;
   const runMethods = aggregateRetrievals(agg, ctx).map((r) =>
     runMethod(agg, r, ctx, filterPred, embeddedMapRow),
   );
@@ -270,8 +262,7 @@ export function buildEmbeddedRepositoryFile(
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
-    ...hydrateLocals(agg, "row", "    ", ctx),
-    `    return ${hydrateRootExpr(agg, "row", ctx)};`,
+    `    return ${from.root("row", "maps")};`,
     `  }`,
     "",
     `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
@@ -287,20 +278,14 @@ export function buildEmbeddedRepositoryFile(
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${combinePredicate(`${T.inArray}(${T.schema}.${tableName}.id, ids)`, filterPred)}).orderBy(${drizzleOrderBy(tableName)}));`,
-    `    return rows.map((row) => {`,
-    ...hydrateLocals(agg, "row", "      ", ctx),
-    `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-    `    });`,
+    `    return rows.map((row) => ${from.root("row", "maps")});`,
     `  }`,
     "",
     // The unbounded list read an explicit list handler calls: every row, under
     // the same read filter as the by-id reads.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)}));`,
-    `    return rows.map((row) => {`,
-    ...hydrateLocals(agg, "row", "      ", ctx),
-    `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-    `    });`,
+    `    return rows.map((row) => ${from.root("row", "maps")});`,
     `  }`,
     "",
     guarded
@@ -308,7 +293,7 @@ export function buildEmbeddedRepositoryFile(
       : saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
     ...attach,
     // The row to write and the version it expects, ahead of the transaction.
-    guarded || !versioned ? `    const rootRow = ${rootRow};` : false,
+    guarded || !versioned ? `    const rootRow = ${toRow(agg, "aggregate")};` : false,
     ...(versioned && !guarded
       ? [
           // CAS-guarded write: expected version from the route's `If-Match`
@@ -403,6 +388,7 @@ export function buildEmbeddedRepositoryFile(
     "",
     `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
     "",
+    ...calledFunctions([...from.functions, rowFunction(agg, rootEntries)], bodyStr),
     renderedBody,
     "",
   );
@@ -412,6 +398,7 @@ function embeddedFindMethod(
   agg: EnrichedAggregateIR,
   find: FindIR,
   ctx: EnrichedBoundedContextIR,
+  from: FromRow,
   filterPred: string | null,
 ): string {
   const tableName = tsTableConst(agg.name);
@@ -431,12 +418,7 @@ function embeddedFindMethod(
   const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
   const rowsExpr = isArray ? "result.length" : "result == null ? 0 : 1";
   // Map a loaded row → domain instance (root columns + containment jsonb).
-  const mapRow = lines(
-    `(row) => {`,
-    ...hydrateLocals(agg, "row", "      ", ctx),
-    `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-    `    }`,
-  );
+  const mapRow = `(row) => ${from.root("row", "maps")}`;
   const tail = isArray
     ? `const result = rows.map(${mapRow});`
     : isOptional

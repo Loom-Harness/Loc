@@ -51,10 +51,10 @@ import { tsProvSibling } from "./prov-names.js";
 import { pulledEvents } from "./raisable.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownValue } from "./render-expr.js";
-import { domainClassType } from "./render-module-expr.js";
 import { storedRowRead } from "./repository-find-builder.js";
 import { drizzleKindPredicate, repoTableName } from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
+import { type RowFunction, toRow, toRowFunction } from "./row-functions.js";
 import {
   childTenantProjection,
   childWhere,
@@ -197,7 +197,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   if (hasSavePreconditions(agg)) {
     return [
       ...keptDeclaration(agg, "      "),
-      `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
+      `      const rootRow = ${toRow(agg, "aggregate")};`,
       ...savePreconditionGuardedWrite(agg, ctx, {
         tableName,
         indent: "      ",
@@ -209,15 +209,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     ];
   }
   if (rowVersionGuarded(agg)) {
-    const baseEntries = rootEntries(agg, "aggregate", ctx, new Set([ROW_VERSION_FIELD]));
-    const insertRow = projectionObject("aggregate", [
-      ...baseEntries,
-      { fieldName: ROW_VERSION_FIELD, expr: "1" },
-    ]);
-    const updateRow = projectionObject("aggregate", [
-      ...baseEntries,
-      { fieldName: ROW_VERSION_FIELD, expr: "expected + 1" },
-    ]);
+    const insertRow = versionedRow(agg, "aggregate", "1");
+    const updateRow = versionedRow(agg, "aggregate", "expected + 1");
     const insertValues = audited ? stampInsertCall(agg, insertRow, STAMP) : insertRow;
     const updateSet = audited ? stampUpdateCall(agg, updateRow, STAMP) : updateRow;
     const root = rootUpdate(
@@ -255,7 +248,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   );
   return [
     ...keptDeclaration(agg, "      "),
-    `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
+    `      const rootRow = ${toRow(agg, "aggregate")};`,
     `      if (isNew) {`,
     `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
     `      } else {`,
@@ -388,7 +381,7 @@ function saveObserveLines(
   return {
     before: onUpdate
       ? [
-          `    const persisted = isNew ? null : ((await ${storedRowRead(agg, ctx)}(aggregate.id)) as unknown as ${domainClassType(agg)} | null);`,
+          `    const persisted = isNew ? null : ${T.instanceOf}(await ${storedRowRead(agg, ctx)}(aggregate.id));`,
         ]
       : [],
     inTx: [
@@ -403,15 +396,33 @@ function saveObserveLines(
   };
 }
 
-/** The root row's projection entries — factored out of {@link rootProjection}
- *  so the `versioned` guarded write (above) can build INSERT/UPDATE variants
- *  that omit the synthetic `version` field and supply it explicitly per
- *  branch, while sharing every other field's projection logic verbatim. */
-function rootEntries(
+/** The row of `instance` at `version`, for a root that keeps one. */
+export const versionedRow = (agg: EnrichedAggregateIR, instance: string, version: string): string =>
+  `{ ...${toRow(agg, instance)}, ${ROW_VERSION_FIELD}: ${version} }`;
+
+/** The function that makes the row of a root of `columns`.  Of one that keeps a version it
+ *  leaves that out: the save counts it. */
+export const rowFunction = (
   agg: EnrichedAggregateIR,
-  varExpr: string,
+  columns: readonly { fieldName: string; expr: string }[],
+): RowFunction =>
+  toRowFunction(
+    agg,
+    `The row a save of ${agg.name} writes${rowVersionGuarded(agg) ? ", without its version" : ""}.`,
+    withoutCounted(agg, columns),
+  );
+
+/** `columns` without the version the save counts itself. */
+export const withoutCounted = <C extends { fieldName: string }>(
+  agg: EnrichedAggregateIR,
+  columns: readonly C[],
+): readonly C[] =>
+  rowVersionGuarded(agg) ? columns.filter((c) => c.fieldName !== ROW_VERSION_FIELD) : columns;
+
+/** The columns of a root's row, over `aggregate`. */
+export function rootColumns(
+  agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  omit: ReadonlySet<string> = new Set(),
 ): { fieldName: string; expr: string }[] {
   // TPH: stamp the `kind` discriminator so the shared-table row records which
   // concrete it is (null for non-TPH aggregates → entry omitted).  The value is
@@ -419,25 +430,14 @@ function rootEntries(
   // every read of it is scoped by.
   const kind = rowScopeDiscriminator(agg, ctx.aggregates);
   return [
-    { fieldName: "id", expr: `${varExpr}.id as string` },
+    { fieldName: "id", expr: "aggregate.id as string" },
     ...(kind ? [{ fieldName: "kind", expr: JSON.stringify(kind) }] : []),
     // Reference collections live in join tables, not on the root row.
     ...agg.fields
-      .filter(
-        (f) => !isRefCollectionType(f.type) && !isValueCollectionType(f.type) && !omit.has(f.name),
-      )
-      .flatMap((f) => projectFieldEntries(f, varExpr, ctx)),
-    ...provColumnEntries(agg.fields, varExpr),
+      .filter((f) => !isRefCollectionType(f.type) && !isValueCollectionType(f.type))
+      .flatMap((f) => projectFieldEntries(f, "aggregate", ctx)),
+    ...provColumnEntries(agg.fields, "aggregate"),
   ];
-}
-
-/** The row an INSERT of `varExpr` writes. */
-export function rootProjection(
-  agg: EnrichedAggregateIR,
-  varExpr: string,
-  ctx: BoundedContextIR,
-): string {
-  return projectionObject(varExpr, rootEntries(agg, varExpr, ctx));
 }
 
 function entityProjection(

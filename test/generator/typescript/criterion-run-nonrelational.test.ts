@@ -155,9 +155,11 @@ describe.each(
 
   it("the embedded runner is the SQL query, hydrated per row", async () => {
     const files = await generateSystemFiles(src(platform));
-    const body = methodBody(fileEndingWith(files, "/emb.repository.ts"), "findByLabel");
+    const repo = fileEndingWith(files, "/emb.repository.ts");
+    const body = methodBody(repo, "findByLabel");
     expect(body).toMatch(/limit/);
-    expect(body).toContain("lineFromDoc(");
+    expect(body).toContain("embFromRow(row)");
+    expect(repo.slice(repo.indexOf("const embFromRow"))).toMatch(/^[^;]*lineFromDoc\(/);
     expect(body).not.toContain(".filter((x) =>");
   });
 
