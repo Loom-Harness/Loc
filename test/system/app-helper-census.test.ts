@@ -46,10 +46,11 @@ it("a script that calls an app's helpers generates it with every helper", () => 
     .filter(({ source }) => !/\bawait generateWithHelpers\(/.test(source))
     .map(({ name, source }) => `${name}: ${helpersOf(source).join(", ")}`);
   expect(pruned).toEqual([]);
-  // The other way round: a script that only starts the app tests what a user gets.
+  // The other way round: a script that only starts the app tests what a user gets.  One
+  // that generates both ways starts the CLI's.
   const whole = scripts
     .filter(({ source }) => /\bawait generateWithHelpers\(/.test(source))
-    .filter(({ source }) => helpersOf(source).length === 0)
+    .filter(({ source }) => helpersOf(source).length === 0 && !source.includes("bin/cli.js"))
     .map(({ name }) => name);
   expect(whole).toEqual([]);
 });
