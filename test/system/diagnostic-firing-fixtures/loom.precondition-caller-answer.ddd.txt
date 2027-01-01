@@ -1,0 +1,15 @@
+system S {
+  roles { staff hr }
+  user { id: string  role: string  desk: string? }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core { context Work has handlers {
+    aggregate Obs has crud { note: string
+      private operation sent(r: string): bool { return currentUser.role == r }
+      operation a(r: string): int { precondition sent(r)  return 1 }
+    }
+  } }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d { platform: node contexts: [Work] resources: [state] serves: WorkApi port: 4000 auth: required }
+}

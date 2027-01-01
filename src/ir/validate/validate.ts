@@ -32,6 +32,7 @@ import {
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateCalledOperations } from "./checks/called-operation-checks.js";
+import { validateCallerAnswers } from "./checks/caller-answer-checks.js";
 import { validateCanWriteScope } from "./checks/can-write-scope-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
@@ -402,6 +403,7 @@ function validateLoomModelIn(
   // The `as { … }` test principals, against each system's `user { … }` block.
   validateTestPrincipals(loom, diags);
   validateRoleCompares(loom, diags);
+  validateCallerAnswers(loom, diags);
   validateTestTenantContexts(loom, diags);
   validateTestClock(loom, diags);
   validateTestDelivery(loom, diags);
