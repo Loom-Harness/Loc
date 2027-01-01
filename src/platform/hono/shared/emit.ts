@@ -272,7 +272,7 @@ import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
 import { reachedWorkflowStarts, sentHandler } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
-import { rowSecurityPlan } from "../../../ir/plan/row-security.js";
+import { deployableRowSecurity } from "../../../ir/plan/row-security.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
@@ -1382,14 +1382,12 @@ export function generateTypeScriptForContexts(
   // Where this deployable keeps its system tables — read by every emitter that
   // names one.
   const systemTables = systemTablesOf(system.deployable);
-  const rowSecurity = system.migrations?.length
-    ? rowSecurityPlan(
-        system.sys,
-        contexts,
-        passHistories(chainPasses(system.sys, system.migrations)),
-        systemTables,
-      )
-    : undefined;
+  const rowSecurity = deployableRowSecurity(
+    system.sys,
+    contexts,
+    system.migrations ?? [],
+    systemTables,
+  );
   const rowsSecured = (rowSecurity?.secured.length ?? 0) > 0;
   // Where each piece of code lives: one folder per hosted context, one per
   // served api, beside host/ platform/ kernel/ (generator/typescript/layout.ts).

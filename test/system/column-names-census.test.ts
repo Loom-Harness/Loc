@@ -217,6 +217,8 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
 const OPENS_A_SCOPE: Record<string, string> = {
   "src/system/migrations-builder.ts": "a migration chain, as the deployable that runs it",
   "src/system/index.ts": "the emission of a deployable",
+  "src/system/skeleton.ts": "the policies of a deployable, for a server in another stack",
+  "src/system/tables.ts": "the list of a deployable's tables",
   "src/conformance/sweep-facts.ts": "the tables of the deployable the leak sweep reads",
   "src/ir/validate/checks/column-name-checks.ts": "a context's columns, as its host names them",
 };

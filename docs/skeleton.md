@@ -25,10 +25,23 @@ A skeleton is built for one backend deployable. When the system has one, it is c
 | `briefs/` | One brief per unit of work, with `README.md` as the index. | `docs/briefs/<deployable>/` |
 | `tests/e2e/` | The model's backend `test e2e` suite: a vitest + fetch project. | `e2e/` |
 | `schema/` | The deployable's migration chains as plain Postgres SQL: one folder per chain (`contexts/<Context>`, `deployables/<deployable>`), one file per migration unit, every statement `;`-terminated, no runner's markers. `schema/manifest.json` lists the chains in apply order, each with the schema its history table lives in and its files in order; a file with `"transaction": false` (a `CREATE INDEX CONCURRENTLY` unit) runs outside a transaction, one statement at a time. | the migration chain (`migrations/` beside the `.ddd`), rendered |
-| `docs/` | Traceability evidence (`traceability.md`, the matrix, `coverage.md`, `gaps.md`, `traceability.json`) and the Mermaid and LikeC4 views. | `docs/` |
+| `schema/row-security.sql` | Only where a context says `rowSecurity`: the policies, as a script the owner of the tables runs after the chains ([below](#row-level-security)). | the facts of node's `migrations/row-security.json` |
+| `docs/` | Traceability evidence (`traceability.md`, the matrix, `coverage.md`, `gaps.md`, `traceability.json`), the list of tables (`tables.md`) and the Mermaid and LikeC4 views. | `docs/` |
 | `harness/` | The harness contract ([`harness-contract.md`](harness-contract.md)): `README.md`, `harness-contract.json`, and `harness.example.json`, a config naming the deployable. | the harness contract module |
 
-Every model-derived file except the schema is the file `generate system` emits for the same model, byte for byte; the schema carries the chains, files and statements of node's migration files (`test/system/skeleton.test.ts`). A skeleton and a generated tree cannot disagree. A file the model does not produce (no `test e2e` blocks, no requirements) is absent from the bundle too.
+Every model-derived file except the schema is the file `generate system` emits for the same model, byte for byte; the schema carries the chains, files and statements of node's migration files (`test/system/skeleton.test.ts`) and the policies its migrator makes (`test/system/row-security-bundle.test.ts`). A skeleton and a generated tree cannot disagree. A file the model does not produce (no `test e2e` blocks, no requirements) is absent from the bundle too.
+
+## Row-level security
+
+With [`rowSecurity: on`](tenancy.md#row-level-security--rowsecurity-on) the bundle carries the policies node's migrator makes, and the contract of a server in any stack is one line: **open the request's transaction with the tenant set.**
+
+```sql
+BEGIN;
+SELECT set_config('app.tenant', $1, true);   -- and 'app.claim.<name>' for each claim a share rule compares
+```
+
+The bundle's `README.md` gives the statement with the claims of the model, the login to sign in as, and the role that work for every tenant takes. Form C's shell applies the chains alone, so the script is run by hand there too. The policies are the second layer: the server still filters every query by tenant, and the gate judges that.
+<!-- gate: `test/system/row-security-bundle.test.ts` -->
 
 ## Running the model's tests
 
