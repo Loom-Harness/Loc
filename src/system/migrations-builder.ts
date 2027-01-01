@@ -3968,6 +3968,21 @@ export interface ResolvedBackfill {
   constant?: boolean;
 }
 
+/** The fill of a version counter that becomes required: a shared table whose only
+ *  counter was one subtype's own field holds none for the rows of the others. */
+function counterFills(steps: readonly MigrationStep[], next: SchemaSnapshot): ResolvedBackfill[] {
+  if (columnNamingInForce() === "field-name") return [];
+  return steps.flatMap((s) => {
+    if (s.op !== "alterColumnNullable" || s.nullable || s.name !== ROW_VERSION_COLUMN) return [];
+    const counted = next.tables
+      .find((t) => t.name === s.table && t.schema === s.schema)
+      ?.columns.some((c) => c.name === s.name && c.capability === COUNTER_CAPABILITY);
+    return counted
+      ? [{ table: s.table, schema: s.schema, column: s.name, valueSql: "1", constant: true }]
+      : [];
+  });
+}
+
 /** Raised when a raw `sql` migration step cannot be pinned to a single
  *  module: its block names no aggregate (so no module affinity) in a
  *  multi-module system, or its other steps span several modules.  Split the
@@ -4625,7 +4640,7 @@ function buildMigrationsIn(
               .map((step) => step.sql),
           classifyOnly: options.destructiveRefusals !== undefined,
           module: m.name,
-          backfills,
+          backfills: [...backfills, ...counterFills(rawSteps, next)],
           filled: contained.filled,
           warnings,
         });
@@ -6423,6 +6438,9 @@ function uniqueInTenant(t: TableShape): void {
  *  `softDeletable` aggregate gets a PARTIAL index (`WHERE is_deleted =
  *  false`) so re-creating a row whose predecessor was soft-deleted is
  *  allowed.  Empty when the aggregate declares no `unique` keys. */
+/** The capability whose column is the version counter. */
+const COUNTER_CAPABILITY = "optimisticallyConcurrent";
+
 /** The columns each built-in capability contributes (prelude.ts), by physical
  *  name — what `stampCapabilityColumns` recognises on an aggregate's table. */
 const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
@@ -6430,7 +6448,7 @@ const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   tenantOwned: ["tenant_id"],
   timestamped: ["created_at", "updated_at"],
   attributed: ["created_by", "updated_by"],
-  optimisticallyConcurrent: [ROW_VERSION_COLUMN],
+  [COUNTER_CAPABILITY]: [ROW_VERSION_COLUMN],
 };
 
 /** A REAL column DEFAULT a capability column carries in every `CREATE`.  `versioned`'s counter seeds new rows at
@@ -6458,7 +6476,8 @@ function stampCapabilityColumns(agg: AggregateIR, columns: ColumnShape[]): void 
       if (dbDefault !== undefined) col.default = dbDefault;
     }
   }
-  // A live backend counts the saves of every row (`countsRowVersion`).
+  // A live backend counts the saves of every row (`countsRowVersion`), with the same column
+  // as the capability, which only shows it.
   if (
     columnNamingInForce() !== "field-name" &&
     countsRowVersion(agg) &&
@@ -6469,6 +6488,7 @@ function stampCapabilityColumns(agg: AggregateIR, columns: ColumnShape[]): void 
       type: { kind: "int" },
       nullable: false,
       default: "1",
+      capability: COUNTER_CAPABILITY,
     });
 }
 

@@ -302,7 +302,11 @@ describe("the version counter of a root table", () => {
       },
     )[0]!;
     expect(steps).toEqual([
-      expect.objectContaining({ op: "addColumn", table: "accounts", column: COUNTER }),
+      expect.objectContaining({
+        op: "addColumn",
+        table: "accounts",
+        column: expect.objectContaining(COUNTER),
+      }),
     ]);
   });
 
@@ -318,10 +322,41 @@ describe("the version counter of a root table", () => {
 
   it("one without the capability gains it on node, and gives it up only past the gate", async () => {
     expect(await evolve(on("python", src("has crud")), src("has crud"))).toEqual([
-      expect.objectContaining({ op: "addColumn", table: "accounts", column: COUNTER }),
+      expect.objectContaining({
+        op: "addColumn",
+        table: "accounts",
+        column: expect.objectContaining(COUNTER),
+      }),
     ]);
     const error = await refusal(src("has crud"), on("python", src("has crud")));
     expect(error.message).toContain("DROP COLUMN accounts.row_version");
+  });
+
+  it("a shared table whose counter was one subtype's own gets it on every row", async () => {
+    const source = withShape(src("has crud"), ", inheritanceUsing: { Pet: sharedTable }").replace(
+      "aggregate Account has crud { number: string }",
+      `abstract aggregate Pet { name: string }
+      aggregate Dog extends Pet is optimisticallyConcurrent { barks: bool }
+      aggregate Cat extends Pet { lives: int }`,
+    );
+    const before = await snapshotOf(source);
+    const held = before.tables[0]!.columns.find((c) => c.name === "row_version")!;
+    held.nullable = true;
+    const loom = await buildLoomModel(source);
+    const { steps } = contextDeltas(
+      theSystem(loom),
+      chainStore(theSystem(loom), { Banking: before }),
+      { allowDestructive: false },
+    )[0]!;
+    expect(steps).toEqual([
+      expect.objectContaining({
+        op: "backfillColumn",
+        column: "row_version",
+        valueSql: "1",
+        onlyNull: true,
+        setNotNull: true,
+      }),
+    ]);
   });
 
   it.each([
