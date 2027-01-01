@@ -195,7 +195,7 @@ describe("a statement runs as the caller of its work", () => {
 describe("the platform role is not left behind", () => {
   const clean = { role: "app", tenant: "" };
   /** On the same connection: what is left on it, and what a tenant's request then sees. */
-  const after = async (): Promise<void> => {
+  const nothingLeft = async (): Promise<void> => {
     expect(await left()).toEqual(clean);
     expect(await entry(acme, notes)).toEqual(["a"]);
     expect(await left()).toEqual(clean);
@@ -203,7 +203,7 @@ describe("the platform role is not left behind", () => {
 
   it("by a statement that fails", async () => {
     await expect(entry(system, (work) => sql(work, "select 1 / 0"))).rejects.toThrow(/zero/);
-    await after();
+    await nothingLeft();
   });
 
   it("by a transaction that is rolled back", async () => {
@@ -214,7 +214,7 @@ describe("the platform role is not left behind", () => {
       }),
     );
     await expect(run).rejects.toBe(boom);
-    await after();
+    await nothingLeft();
   });
 
   it("by a savepoint that is released, or rolled back, inside a tenant's transaction", async () => {
@@ -232,7 +232,7 @@ describe("the platform role is not left behind", () => {
       }),
     );
     expect(answer).toEqual([["a"], ["a", "b"], ["a"], ["a", "b"], ["a", "b"], ["a"]]);
-    await after();
+    await nothingLeft();
   });
 
   it("by a tenant's savepoint that is rolled back inside platform work", async () => {
@@ -247,6 +247,6 @@ describe("the platform role is not left behind", () => {
       }),
     );
     expect(answer).toEqual([["a", "b"], ["a"], ["a", "b"]]);
-    await after();
+    await nothingLeft();
   });
 });
