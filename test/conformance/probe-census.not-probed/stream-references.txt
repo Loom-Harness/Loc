@@ -1,20 +1,29 @@
+d: concurrency on GET /api/claims/{id} :: no sample value for Trip.rider
 d: concurrency on GET /api/deals/{id} :: no sample value for Deal.party
+d: concurrency on GET /api/trips/{id} :: no sample value for Trip.rider
 d: concurrency on POST /api/deals/{id}/agree :: no sample value for Deal.party
 d: concurrency on POST /api/deals/{id}/assign :: no sample value for Deal.party
 d: concurrency on POST /api/deals/{id}/attach :: no sample value for Deal.party
 d: concurrency on POST /api/deals/{id}/cite :: no sample value for Deal.party
 d: concurrency on POST /api/deals/{id}/follow :: no sample value for Deal.party
 d: concurrency on POST /api/deals/{id}/invite :: no sample value for Deal.party
+d: concurrency on POST /api/trips/{id}/join :: no sample value for Trip.rider
+d: concurrency on POST /api/trips/{id}/pay :: no sample value for Trip.rider
 d: reference on POST /api/deals/{id}/assign :: no sample value for Deal.party
 d: reference on POST /api/deals/{id}/follow :: no sample value for Deal.party
 d: requires on GET /api/dead_letters/crm/{id} :: no create operation for DeadLetter, so the gate cannot seed one
 d: requires on POST /api/dead_letters/crm/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
 d: requires on POST /api/dead_letters/crm/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
 d: requires on POST /api/orgs :: no claim values satisfy false
+d: tenancy-floor on GET /api/claims :: no sample value for Trip.rider
+d: tenancy-floor on GET /api/claims/{id} :: no sample value for Trip.rider
 d: tenancy-floor on GET /api/deals :: no sample value for Deal.party
 d: tenancy-floor on GET /api/deals/{id} :: no sample value for Deal.party
 d: tenancy-floor on GET /api/orgs :: no claim values satisfy false
 d: tenancy-floor on GET /api/orgs/{id} :: no claim values satisfy false
+d: tenancy-floor on GET /api/trips :: no sample value for Trip.rider
+d: tenancy-floor on GET /api/trips/{id} :: no sample value for Trip.rider
+d: tenancy-floor on POST /api/claims :: no sample value for Trip.rider
 d: tenancy-floor on POST /api/deals :: no sample value for Deal.party
 d: tenancy-floor on POST /api/deals/{id}/agree :: no sample value for Deal.party
 d: tenancy-floor on POST /api/deals/{id}/assign :: no sample value for Deal.party
@@ -22,3 +31,6 @@ d: tenancy-floor on POST /api/deals/{id}/attach :: no sample value for Deal.part
 d: tenancy-floor on POST /api/deals/{id}/cite :: no sample value for Deal.party
 d: tenancy-floor on POST /api/deals/{id}/follow :: no sample value for Deal.party
 d: tenancy-floor on POST /api/deals/{id}/invite :: no sample value for Deal.party
+d: tenancy-floor on POST /api/trips :: no sample value for Trip.rider
+d: tenancy-floor on POST /api/trips/{id}/join :: no sample value for Trip.rider
+d: tenancy-floor on POST /api/trips/{id}/pay :: no sample value for Trip.rider

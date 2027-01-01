@@ -3,7 +3,10 @@
 // the corpus fixtures' `stream-references` and `stream-references-by-level`.
 
 import { describe, expect, it } from "vitest";
+import { sharesDatabase } from "../../../src/ir/plan/gathered-read.js";
 import { streamHolders } from "../../../src/ir/plan/ref-scope.js";
+import type { DataSourceIR } from "../../../src/ir/types/loom-ir.js";
+import { contextDatabase } from "../../../src/ir/util/databases.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
@@ -115,5 +118,42 @@ describe("references of an event-sourced aggregate", () => {
     const [unhosted] = await found({ party: "Crm.Client id", hosts: "Main" });
     expect(unhosted?.code).toBe("loom.tenancy-ref-unresolvable");
     expect(unhosted?.message).toContain("Opened");
+  });
+});
+
+describe("the database a context that keeps only an event log lives in", () => {
+  const bind = (name: string, contextName: string, kind: string, storageName: string) =>
+    ({ name, contextName, kind, storageName }) as DataSourceIR;
+  const dataSources = [
+    bind("a", "Near", "state", "pg"),
+    bind("b", "Far", "state", "far"),
+    bind("c", "Log", "eventLog", "pg"),
+    bind("d", "FarLog", "eventLog", "far"),
+    bind("e", "Files", "objectStore", "s3"),
+  ];
+  const shares = (x: string, y: string, names = ["a", "b", "c", "d", "e"]) =>
+    sharesDatabase({ dataSourceNames: names }, { dataSources }, x, y);
+
+  it("is the deployable's first, whichever storage the log names", () => {
+    expect(shares("Log", "Near")).toBe(true);
+    expect(shares("Log", "Far")).toBe(false);
+    expect(shares("FarLog", "Near")).toBe(true);
+    // As the generated app opens it.
+    const sys = {
+      dataSources,
+      storages: ["pg", "far"].map((name) => ({ name, type: "postgres" })),
+      deployables: [],
+    } as unknown as Parameters<typeof contextDatabase>[0];
+    const dep = {
+      name: "d",
+      platform: "node",
+      dataSourceNames: ["a", "b", "c", "d", "e"],
+    } as unknown as Parameters<typeof contextDatabase>[1];
+    for (const ctx of ["Log", "FarLog"]) expect(contextDatabase(sys, dep, ctx)?.storage).toBe("pg");
+  });
+
+  it("is unknown for a context the deployable keeps nothing of", () => {
+    expect(shares("Log", "Near", ["a", "b"])).toBeUndefined();
+    expect(shares("Files", "Near")).toBeUndefined();
   });
 });
