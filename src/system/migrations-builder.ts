@@ -6652,6 +6652,7 @@ function tphTableForAggregate(
   const derivedChecks: DerivedCheck[] = [];
   for (const f of base.fields) pushField(f, false);
   stampCapabilityColumns(base, columns);
+  for (const c of columns) seen.add(c.name);
   derivedChecks.push(...checksForFields(tableName, base.fields, types));
   derivedChecks.push(...enumChecksForFields(tableName, base.fields, types, enumLookup));
   for (const concrete of tphConcretesOf(base, pool)) {

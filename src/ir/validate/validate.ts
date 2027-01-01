@@ -36,7 +36,10 @@ import { validateCallerAnswers } from "./checks/caller-answer-checks.js";
 import { validateCanWriteScope } from "./checks/can-write-scope-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
-import { validateColumnNameCollisions } from "./checks/column-name-checks.js";
+import {
+  validateColumnNameCollisions,
+  validateRowVersionCollisions,
+} from "./checks/column-name-checks.js";
 import {
   validateEventLogStarts,
   validateServerInitialisedFields,
@@ -765,6 +768,7 @@ function validateLoomModelIn(
   // would silently no-op (dapper) or drop+add the column (mikroorm).
   validateHostedTableCollisions(loom, diags);
   validateColumnNameCollisions(loom, diags);
+  validateRowVersionCollisions(loom, diags);
   // `sensitive(...)` redacts the DEBUG surface (the synthesized `inspect`) and
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).

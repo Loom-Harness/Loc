@@ -1023,6 +1023,7 @@ function emitTphTable(
   }
   lines.push(...rowVersionLines(base));
   const seen = new Set(base.fields.map((f) => f.name));
+  if (countsRowVersion(base)) seen.add(ROW_VERSION_FIELD);
   for (const concrete of tphConcretesOf(base, ctx.aggregates)) {
     for (const f of ownFieldsOf(concrete, base)) {
       // A list takes no column, so it leaves the name to a sibling's field.

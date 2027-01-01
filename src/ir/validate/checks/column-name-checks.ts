@@ -21,9 +21,11 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { workflowStateTableName } from "../../../util/naming.js";
+import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { foldTenancyFor } from "../../enrich/fold-tenancy.js";
+import { countsRowVersion } from "../../enrich/version-check.js";
 import { foldTables } from "../../plan/fold-parts.js";
 import { contextHosts } from "../../plan/migration-chains.js";
 import { CLAUSE_COLUMN, partKeys } from "../../plan/part-keys.js";
@@ -51,8 +53,10 @@ import {
   withColumnNaming,
 } from "../../util/column-name.js";
 import { isTphBase, isTphConcrete, tphConcretesOf } from "../../util/inheritance.js";
+import { effectiveSavingShape, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
 import { typeLabel } from "../../util/type-label.js";
 import { valueCollectionsFor } from "../../util/value-collections.js";
+import { aggregateIsVersioned } from "../../util/versioned-capability.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** A column of a table and what puts it there (`'customer'`, `the row's id`). */
@@ -295,6 +299,45 @@ export function validateColumnNameCollisions(
             origin: t.origin,
           });
         }
+      }
+    }
+  }
+}
+
+/** A field on the member or the column of the version counter a live backend keeps in every
+ *  root's row (`countsRowVersion`).  With `is optimisticallyConcurrent` the counter is a
+ *  member of the aggregate, and the macro expander judges the field. */
+export function validateRowVersionCollisions(
+  loom: EnrichedLoomModel,
+  diags: LoomDiagnostic[],
+): void {
+  for (const sys of loom.systems) {
+    const hosts = contextHosts(sys);
+    for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
+      const naming = columnNamingOf(sys.deployables.find((d) => d.name === hosts.get(ctx.name)));
+      if (naming === "field-name") continue;
+      for (const agg of ctx.aggregates) {
+        if (!countsRowVersion(agg) || aggregateIsVersioned(agg)) continue;
+        if (effectiveSavingShape(agg, resolveDataSourceConfig(agg, ctx, sys)) === "document")
+          continue;
+        const taken = withColumnNaming(naming, () =>
+          agg.fields.find(
+            (f) =>
+              f.name === ROW_VERSION_FIELD ||
+              storedColumns(f, ctx, "tables").some((c) => c.column === ROW_VERSION_COLUMN),
+          ),
+        );
+        if (taken === undefined) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.version-field-collision",
+          message: diagMessage("loom.version-field-collision#counted", {
+            field: taken.name,
+            name: agg.name,
+          }),
+          source: `${ctx.name}/${agg.name}`,
+          origin: taken.origin ?? agg.origin,
+        });
       }
     }
   }

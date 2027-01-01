@@ -451,6 +451,11 @@ export const messages = {
     `field '${p.field}' on aggregate '${p.name}' collides with Loom's optimistic-concurrency counter 'rowVersion' ` +
     `(column 'row_version'), an 'int' every save rewrites. Rename this field — 'version' is an ordinary field ` +
     `name — or declare it 'rowVersion: int' if you meant the concurrency counter.`,
+  // src/ir/validate/checks/column-name-checks.ts
+  "loom.version-field-collision#counted": (p: { field: unknown; name: unknown }) =>
+    `field '${p.field}' on aggregate '${p.name}' collides with the version counter every row has ` +
+    `(column 'row_version'), which each save raises. Rename this field — 'version' is an ordinary field ` +
+    `name — or declare '${p.name} is optimisticallyConcurrent' if you meant that counter.`,
 
   // ----------------------------------------------------------------------
   // src/api/evolve.ts
