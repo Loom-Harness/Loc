@@ -26,6 +26,7 @@ import type {
   Property,
 } from "../../../language/generated/ast.js";
 import { isAggregate, isEntityPart } from "../../../language/generated/ast.js";
+import { writtenFrom } from "../../../language/macro-origin.js";
 import {
   apiReadFields,
   apiReadFieldsOf,
@@ -99,7 +100,7 @@ function contractForTarget(t: RequestTarget): ContractRecord {
   const id = targetCarriesId(t) ? [idField(t.agg.name)] : [];
   switch (t.kind) {
     case "create":
-      return command(name, fieldsFromProps(createRequestMembers(t.agg, t.create)));
+      return command(name, fieldsFromProps(createRequestMembers(t.agg, t.create), t.create.params));
     case "operation":
       return command(name, [...id, ...fieldsFromParams(t.op.params)]);
     case "destroy":
@@ -151,16 +152,26 @@ function partResponses(agg: Aggregate): ContractRecord[] {
  * request fields carrying the name, type and `= default` (a fresh `field(...)`
  * — the source node would be reparented by the splice; a hand-rolled type would
  * not re-link, so `cloneTypeRef` / `cloneExpr` rebuild them).  The default is
- * part of the request contract: a client form seeds from it. */
-function fieldsFromProps(props: readonly (Property | Parameter)[]): Property[] {
+ * part of the request contract: a client form seeds from it.  Where the create takes a
+ * field of the aggregate as a parameter, the request names it after that parameter. */
+function fieldsFromProps(
+  props: readonly (Property | Parameter)[],
+  params: readonly Parameter[],
+): Property[] {
   return props
     .filter((p) => p.type != null)
     .map((p) =>
-      field(p.name, cloneTypeRef(p.type), p.default ? { default: cloneExpr(p.default) } : {}),
+      writtenFrom(
+        field(p.name, cloneTypeRef(p.type), p.default ? { default: cloneExpr(p.default) } : {}),
+        params.find((q) => q.name === p.name) ?? p,
+      ),
     );
 }
 
-/** Clone a list of `Parameter`s (operation / find params) into request fields. */
-function fieldsFromParams(params: readonly Parameter[]): Property[] {
-  return params.filter((p) => p.type != null).map((p) => field(p.name, cloneTypeRef(p.type)));
+/** Clone a list of `Parameter`s (of an operation, a projection, a criterion) into request
+ *  fields. */
+export function fieldsFromParams(params: readonly Parameter[]): Property[] {
+  return params
+    .filter((p) => p.type != null)
+    .map((p) => writtenFrom(field(p.name, cloneTypeRef(p.type)), p));
 }
