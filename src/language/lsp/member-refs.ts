@@ -19,7 +19,6 @@ import {
   isEnumDecl,
   isEnumValue,
   isEventDecl,
-  isFunctionDecl,
   isLetStmt,
   isLValue,
   isMemberSuffix,
