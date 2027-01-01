@@ -16,7 +16,7 @@ export type PrimitiveArgForm =
   | { readonly form: "state" }
   /** A whole number of columns, or a list of one to three (desktop, tablet, phone). */
   | { readonly form: "cols" }
-  /** An action or a lambda; a literal does nothing. */
+  /** An action or a lambda; any other value does nothing. */
   | { readonly form: "handler" };
 
 const STRING: PrimitiveArgForm = { form: "string" };

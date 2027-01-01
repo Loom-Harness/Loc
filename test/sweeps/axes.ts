@@ -601,7 +601,32 @@ export function pageCells(): Cell[] {
       routes: 'route GET "/by-path/{k}" send C.ByPath',
     },
   );
-  return [...slots, ...actions, ...props, setters, ...routed, held, rowCalls, ...bodies];
+  // What a page may ask of a record it holds, in each place that takes a value or a handler.
+  const uses = Object.entries({
+    field: "h.name",
+    derived: "h.loud",
+    operation: "h.close",
+    operationCall: "h.close()",
+    function: "h.shout()",
+    valueFunction: "h.p.twice()",
+    partFunction: "h.ls.first.fn()",
+  }).flatMap(([use, x]) =>
+    Object.entries({
+      text: `body: Text { ${x} }`,
+      handler: `body: Button { "x", onClick: ${x} }`,
+      lambda: `body: For { each: [1], n => Text { ${x} } }`,
+      derived: `derived d: string = ${x} body: Text { d }`,
+      action: `state { s: string = "" } action go() { s := ${x} } body: Button { s, onClick: go }`,
+    }).map(([place, body]) =>
+      cell(
+        `record.${place}.${use}`,
+        `component Bar(h: H) { ${body} } ${at("body: QueryView { of: A.getHById(id: id), data: r => Bar { h: r } }")}`,
+        "p: P contains ls: L[] entity L { s: string function fn(): string = s } derived loud: string = name function shout(): string = name operation close() { name := name }",
+        { body: "valueObject P { a: string function twice(): string = a }" },
+      ),
+    ),
+  );
+  return [...slots, ...actions, ...props, ...uses, setters, ...routed, held, rowCalls, ...bodies];
 }
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);
@@ -664,6 +689,109 @@ export const portCells = (): Cell[] =>
         adapters: ["FarAway for C.Far"],
       }),
     })),
+  );
+
+/** Every call that waits for an answer, given the element `x` of a list or nothing of it. */
+const WAITING_CALLS: Readonly<Record<string, string>> = {
+  port: "Far.ask(n: x.n)",
+  portConstant: "Far.ask(n: 1)",
+  resource: "fs.list(x.name).count",
+  service: "Count.named(x.name)",
+  pure: "Count.next(x.n)",
+};
+
+/** A place a lambda stands in, given what it calls. */
+const LAMBDA_PLACES: Readonly<Record<string, (call: string) => string>> = {
+  map: (c) => `let z = r.map(x => ${c}).count return z`,
+  where: (c) => `let z = r.where(x => ${c} > 1).count return z`,
+  sum: (c) => `let z = r.sum(x => ${c}) return z`,
+  precondition: (c) => `precondition r.all(x => ${c} > 1) return 1`,
+  choice: (c) => `let z = r.any(x => ${c} > 1) ? 1 : 2 return z`,
+  nested: (c) => `let z = r.map(y => r.map(x => ${c}).count).count return z`,
+  answer: (c) => `return r.map(x => ${c}).count`,
+  copy: (c) =>
+    `for x in r { let v = Count.pair(1) with { k: ${c} } precondition v.k > 0 } return 1`,
+  loop: (c) => `for x in r { let y = ${c} precondition y > 0 } return 1`,
+};
+
+/** A call that waits, in a lambda of a handler and of a domain service, beside one that
+ *  does not. */
+export function lambdaCells(): Cell[] {
+  const at = (id: string, two: string, handler: string): Cell => ({
+    id: `lambda/${id}`,
+    source: system({
+      body: `valueObject V { s: string k: int } aggregate H is optimisticallyConcurrent { name: string n: int } criterion Named(v: string) of H = name == v domainService Count { operation named(v: string): int { let r = H.all(Named(v)) return r.count } operation next(n: int): int { return n + 1 } operation pair(n: int): V { return V { s: "a", k: n } } ${two} } port Far { read ask(n: int): int } command Go { name: string f: File } commandHandler GoH(cmd: Go): int { let r = H.all(Named(cmd.name)) ${handler} }`,
+      routes: 'route POST "/go" send C.Go',
+      adapters: ["FarAway for C.Far"],
+    }),
+  });
+  const handlers = Object.entries(WAITING_CALLS).flatMap(([what, call]) =>
+    Object.entries(LAMBDA_PLACES).map(([place, body]) => at(`${place}.${what}`, "", body(call))),
+  );
+  const services = Object.entries({
+    service: "Count.named(x.name)",
+    sibling: "named(x.name)",
+    read: "H.all(Named(x.name))",
+    pure: "next(x.n)",
+  }).map(([what, call]) =>
+    at(
+      `inService.${what}`,
+      `operation two(v: string): int { let r = H.all(Named(v)) let z = r.map(x => ${call}) return z.count }`,
+      "let z = Count.two(cmd.name) return z",
+    ),
+  );
+  return [...handlers, ...services];
+}
+
+/** A value object that fills in what a construction leaves out. */
+const FILLED: Readonly<Record<string, { readonly decl: string; readonly built: string }>> = {
+  empty: { decl: 'valueObject S { w: string = "a" n: int = 1 }', built: "S { }" },
+  emptyOptional: { decl: "valueObject S { w: string? }", built: "S { }" },
+  some: { decl: 'valueObject S { w: string = "a" n: int }', built: "S { n: 2 }" },
+  nested: {
+    decl: 'valueObject I { w: string = "a" } valueObject S { i: I = I { } n: int = 1 }',
+    built: "S { }",
+  },
+  nestedSome: {
+    decl: 'valueObject I { w: string = "a" n: int } valueObject S { i: I = I { n: 1 } n: int }',
+    built: "S { n: 2 }",
+  },
+};
+
+/** Where a value is built, given its text. */
+const BUILT_IN: Readonly<Record<string, (built: string) => Point>> = {
+  operation: (v) => ({
+    body: `aggregate H is optimisticallyConcurrent has crud { s: S operation mk() { s := ${v} } }`,
+  }),
+  fieldDefault: (v) => ({
+    body: `aggregate H is optimisticallyConcurrent has crud { name: string s: S = ${v} }`,
+  }),
+  partDefault: (v) => ({
+    body: `aggregate H is optimisticallyConcurrent has crud { name: string contains ls: L[] entity L { n: int s: S = ${v} } operation mk() { ls += L { n: 1 } } }`,
+  }),
+  valueDefault: (v) => ({
+    body: `valueObject O { n: int s: S = ${v} } aggregate H is optimisticallyConcurrent has crud { o: O operation mk() { o := O { n: 1 } } }`,
+  }),
+  payloadDefault: (v) => ({
+    body: `payload R { n: int s: S = ${v} } query Q { n: int } queryHandler Q(q: Q): R { return R { n: q.n } }`,
+    routes: 'route GET "/q" send C.Q',
+  }),
+  commandDefault: (v) => ({
+    body: `command R { n: int s: S = ${v} } commandHandler R(r: R): int { return r.n }`,
+    routes: 'route POST "/r" send C.R',
+  }),
+  handler: (v) => ({
+    body: `aggregate H is optimisticallyConcurrent { s: S create(s: S) { s := s } } command Go { n: int } commandHandler Go(c: Go): int { let h = H.create(s: ${v}) return 1 }`,
+    routes: 'route POST "/go" send C.Go',
+  }),
+};
+
+export const filledCells = (): Cell[] =>
+  Object.entries(FILLED).flatMap(([what, { decl, built }]) =>
+    Object.entries(BUILT_IN).map(([place, point]) => {
+      const p = point(built);
+      return { id: `filled/${place}.${what}`, source: system({ ...p, body: `${decl} ${p.body}` }) };
+    }),
   );
 
 /** Two contexts with one name, whose declarations agree or differ. */

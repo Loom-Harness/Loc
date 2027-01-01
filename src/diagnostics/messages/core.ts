@@ -244,14 +244,22 @@ export const messages = {
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
   "loom.unknown-member": (p: { member: unknown; record: unknown }) =>
     `'${p.member}' is not a member of '${p.record}'.`,
-  // A value-object / part FUNCTION called in a ui body.  The function exists
-  // in the domain, but a frontend holds the record's WIRE shape — fields only —
-  // so every frontend would emit a call to a method its record type lacks.
-  "loom.unknown-member#ui-record-function": (p: { member: unknown; record: unknown }) =>
-    `'${p.member}' is a function of '${p.record}', but a page, component or store holds ` +
-    `'${p.record}' as its wire record, which carries fields only — no frontend can call ` +
-    `'${p.member}()' on it.  Expose the value as a \`derived\` field (derived fields ship on ` +
-    `the wire), or compute it in the ui from the record's fields.`,
+  // A `function` called on a record in a ui body: it exists in the domain, and a
+  // frontend holds what the api answered.
+  "loom.unknown-member#ui-record-function": (p: {
+    record: string;
+    type: string;
+    fn: string;
+    /** Where a `derived` field can hold the value. */
+    on: string;
+    /** The call is given arguments. */
+    given: boolean;
+  }) =>
+    `\`${p.record}.${p.fn}(…)\` is no call a page can make: the '${p.type}' a page holds is what the api ` +
+    `answered, which has no functions. Declare a \`derived\` field on ${p.on} that makes the call, and read it.` +
+    (p.given
+      ? " Where an argument comes from the page, let a `queryHandler` take it and answer the value."
+      : ""),
   "loom.unknown-member#not-answered": (p: { member: unknown; response: unknown }) =>
     `'${p.member}' is not in '${p.response}', so the api never sends it and a ui cannot read it.  ` +
     `Read a field the response carries, or answer the value from a query handler.`,

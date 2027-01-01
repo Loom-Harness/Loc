@@ -1,5 +1,6 @@
 // The `port` family of the diagnostic-message catalog: `port` declarations,
-// the calls on them and the adapters that bind them.
+// the calls on them and the adapters that bind them, and where a call that waits
+// for an answer may stand.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -9,7 +10,7 @@
 import type { MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["port", "adapter"] as const;
+export const segments = ["port", "adapter", "waiting"] as const;
 
 export const messages = {
   "loom.adapter-port-not-hosted": (p: { deployable: unknown; adapter: unknown; port: unknown }) =>
@@ -28,4 +29,25 @@ export const messages = {
     `port '${p.port}' operation '${p.op}': its ${p.where} carries aggregate '${p.row}', but an aggregate does not cross a port. Pass a record, an id or the fields the adapter needs.`,
   "loom.port-unbound": (p: { deployable: unknown; port: unknown }) =>
     `deployable '${p.deployable}' hosts port '${p.port}' but binds no adapter to it. List one in the deployable's \`adapters:\`.`,
+  "loom.waiting-call-in-lambda": (p: {
+    place: string;
+    call: string;
+    via: "resource" | "api" | "port" | "service" | "repository";
+    /** Unset for the copy of a computed value, `f(…) with { … }`. */
+    param: string | undefined;
+    /** The element of a list the call is given something of. */
+    element: string | undefined;
+  }) =>
+    `'${p.place}' calls '${p.call}' in ${p.param ? `the lambda \`${p.param} => …\`` : "the copy `… with { … }` of a computed value"}, ` +
+    `but the call waits for an answer and a value computed there does not wait. ` +
+    (p.element === undefined
+      ? "Bind the call with a `let` ahead of it, and use the binding there."
+      : p.via === "repository"
+        ? "Read the rows for the whole list once, with a `let` ahead of it, and pick from them."
+        : p.via === "service"
+          ? "Give the service an operation that takes the whole list, and bind its answer with a `let` ahead of it."
+          : `Call it for one row at a time in a loop over a read (\`for ${p.element} in … { … }\`)` +
+            (p.via === "port"
+              ? ", or give the port an operation that takes the whole list and bind its answer with a `let`."
+              : ".")),
 } satisfies Record<string, MessageEntry>;

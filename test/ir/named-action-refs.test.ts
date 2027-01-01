@@ -262,6 +262,26 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
     expect(await onRecord(component)).toEqual([expect.stringContaining(said)]);
   });
 
+  it.each([
+    ["as a button's handler", 'body: Button { "x", onClick: o.confirm }', "`Action { o.confirm }`"],
+    ["as text", "body: Text { o.confirm }", "`Action { o.confirm }`"],
+    [
+      "answered by a lambda",
+      'body: Button { "x", onClick: e => o.confirm }',
+      "`Action { o.confirm }`",
+    ],
+    ["with parameters", 'body: Button { "x", onClick: o.label }', "`OperationForm { o.label }`"],
+    ["that is private", 'body: Button { "x", onClick: o.hide }', "'hide' is private"],
+  ])("refuses an operation of a record named %s, once", async (_what, component, said) => {
+    expect(await onRecord(component)).toEqual([expect.stringContaining(said)]);
+  });
+
+  it("admits the element that runs the operation the record names", async () => {
+    expect(
+      await onRecord("body: Stack { Action { o.confirm }, OperationForm { o.label } }"),
+    ).toEqual([]);
+  });
+
   it("does NOT flag a repository finder call (`Order.all()` — a read)", async () => {
     const diags = await actionDiags(withApi(`action go() { Order.all() }`));
     expect(diags).not.toContain("loom.missing-effect-marker");
@@ -586,5 +606,53 @@ describe("a lambda over a page action", () => {
     const [message, ...more] = await payloadDiags(lambda);
     expect(message).toContain("names action 'go' and never calls it");
     expect(more).toEqual([]);
+  });
+});
+
+describe("loom.unknown-member on a function of a record", () => {
+  const source = (body: string, rootBody = 'Text { "x" }'): string => `system S {
+    subdomain D { context C has handlers {
+      valueObject Size { w: string function wide(): string = w }
+      aggregate Task is optimisticallyConcurrent has crud {
+        title: string  size: Size  contains lines: Line[]
+        entity Line { s: string function loud(): string = s }
+        function shout(): string = title
+        function plus(t: string): string = title + t
+        derived shouted: string = shout()
+        derived wideSize: string = size.wide()
+      }
+    } }
+    api A has routes(of: D)
+    ui Web { component Bar(t: Task) { ${body} } }
+  }
+  component Root(t: Task) { body: ${rootBody} }`;
+  const refusals = async (body: string, rootBody?: string): Promise<string[]> => {
+    const { model, errors } = await parseString(source(body, rootBody));
+    expect(errors).toEqual([]);
+    return validateLoomModel(enrichLoomModel(lowerModel(model)))
+      .filter((d) => d.code === "loom.unknown-member")
+      .map((d) => d.message);
+  };
+
+  it.each([
+    ["a record", "body: Text { t.shout() }", "field on 'Task'"],
+    [
+      "a record, in an action",
+      'state { s: string = "" } action go() { s := t.shout() } body: Text { s }',
+      "field on 'Task'",
+    ],
+    ["a record, with an argument", 'body: Text { t.plus("x") }', "`queryHandler`"],
+    ["a value object", "body: Text { t.size.wide() }", "the aggregate that holds the 'Size'"],
+    ["a part", "body: For { each: t.lines, l => Text { l.loud() } }", "field on 'Line'"],
+  ])("refuses a function of %s", async (_what, body, said) => {
+    expect(await refusals(body)).toEqual([expect.stringContaining(said)]);
+  });
+
+  it("refuses it in a component outside every ui", async () => {
+    expect(await refusals('body: Text { "x" }', "Text { t.shout() }")).toHaveLength(1);
+  });
+
+  it("admits the `derived` fields the message names", async () => {
+    expect(await refusals("body: Stack { Text { t.shouted }, Text { t.wideSize } }")).toEqual([]);
   });
 });

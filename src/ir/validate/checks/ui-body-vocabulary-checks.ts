@@ -381,19 +381,11 @@ function storeHost(s: StoreIR): BodyHost {
 export function validateUiBodyRules(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const finds = findsIndex(sys);
   const aggNames = aggregateNames(sys);
-  const recordFunctions = new Map<string, ReadonlySet<string>>();
-  for (const sub of sys.subdomains) {
-    for (const ctx of sub.contexts) {
-      for (const vo of ctx.valueObjects) {
-        recordFunctions.set(vo.name, new Set(vo.functions.map((f) => f.name)));
-      }
-    }
-  }
   for (const ui of sys.uis) {
     const apiParamNames = new Set(ui.apiParams.map((p) => p.name));
     for (const host of hostsOf(ui)) {
       checkStateWrites(ui, host, diags);
-      checkMethodVocabulary(host, recordFunctions, diags);
+      checkMethodVocabulary(host, diags);
     }
     for (const p of ui.pages) {
       checkFindArity(ui, p, `page '${p.name}'`, apiParamNames, aggNames, finds, diags);
@@ -448,12 +440,11 @@ function checkStateWrites(ui: UiIR, host: BodyHost, diags: LoomDiagnostic[]): vo
 // Since M-T5.47's single typing pass that covers a ui `state` field, an action
 // param, a store field, a `let` over one of them, a match binding and a row
 // lambda — so for those receivers the AST already reports the shape and this
-// check stays silent (`"ast"` trust) rather than raise it a second time.  Two
-// shapes remain the IR's alone: a bare action-body lambda's param, which the
+// check stays silent (`"ast"` trust) rather than raise it a second time.  One
+// shape remains the IR's alone: a bare action-body lambda's param, which the
 // AST leaves untyped but the IR lowers at the `string` the action renderers
-// dispatch by (`"typed"`), and a value-object FUNCTION called in a ui body,
-// which the AST admits (the function exists in the domain) but no frontend's
-// wire record carries (`loom.unknown-member#ui-record-function`).  A bare
+// dispatch by (`"typed"`).  A `function` of a record, which the AST admits, is
+// `checkRecordUses`' to report.  A bare
 // render-tree lambda param is lowered at a `string` PLACEHOLDER, and an api
 // handle (`C.Order.byName(…)`) carries no type at all: neither is trusted.
 
@@ -469,11 +460,7 @@ function operatorTrust(...operands: Trust[]): Trust {
   return operands.includes("typed") ? "typed" : "ast";
 }
 
-function checkMethodVocabulary(
-  host: BodyHost,
-  recordFunctions: ReadonlyMap<string, ReadonlySet<string>>,
-  diags: LoomDiagnostic[],
-): void {
+function checkMethodVocabulary(host: BodyHost, diags: LoomDiagnostic[]): void {
   const reported = new Set<string>();
   /** Set once the render-tree surfaces are walked and the action bodies begin. */
   let inAction = false;
@@ -541,33 +528,8 @@ function checkMethodVocabulary(
     const trust = receiverTrust(e.receiver, scope);
     if (trust !== "typed" && trust !== "ast") return;
     const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
-    const isRecordFunction = t.kind === "valueobject" && recordFunctions.get(t.name)?.has(e.member);
-    // The AST gate reports every other unknown method on an AST-typed receiver.
-    if (trust === "ast" && !isRecordFunction) return;
-    if (t.kind === "valueobject") {
-      const key = `${where}\u0000${e.member}\u0000${t.name}`;
-      if (reported.has(key)) return;
-      reported.add(key);
-      diags.push(
-        isRecordFunction
-          ? {
-              severity: "error",
-              code: "loom.unknown-member",
-              message: diagMessage("loom.unknown-member#ui-record-function", {
-                member: e.member,
-                record: t.name,
-              }),
-              source: where,
-            }
-          : {
-              severity: "error",
-              code: "loom.unknown-member",
-              message: diagMessage("loom.unknown-member", { member: e.member, record: t.name }),
-              source: where,
-            },
-      );
-      return;
-    }
+    // The AST gate reports an unknown method on an AST-typed receiver.
+    if (trust === "ast") return;
     if (t.kind !== "primitive" && t.kind !== "array") return;
     // `matches` is a real string operation outside the catalogue; whether a
     // frontend renders it is the vocabulary table's question.

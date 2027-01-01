@@ -104,7 +104,7 @@ Box { title: 3 }                     // loom.component-prop-type — the compone
 
 ### Closed-vocabulary argument values
 
-Some arguments are read in one written form only: a literal (`Heading { level: 2 }`, `Table { striped: true }`) or the bare name of a `state` field (`Field { bind: note }`, `Table { page: pageNum }`). Anything else there, a computed value included, is `loom.page-primitive-arg-form`. They are listed in `src/util/walker-primitive-arg-forms.ts`.
+Some arguments are read in one written form only: a literal (`Heading { level: 2 }`, `Table { striped: true }`) or the bare name of a `state` field (`Field { bind: note }`, `Table { page: pageNum }`). `onClick:` and `onRowClick:` take an action or a lambda. Anything else there, a computed value included, is `loom.page-primitive-arg-form`. They are listed in `src/util/walker-primitive-arg-forms.ts`.
 
 A handful of named arguments take a fixed set of strings rather than free text. They are listed in `src/util/walker-primitive-arg-values.ts` and enforced by `loom.page-primitive-unknown-arg-value`:
 
@@ -1556,7 +1556,7 @@ Button { "Done", onClick: finish, icon: "check" }     // fine
 
 An `Action` over an operation with parameters is rejected (`loom.action-op-has-params`) — use `OperationForm`.
 
-A record on a page is an api answer and has no operations of its own, so a call `t.close()` is refused (`loom.missing-effect-marker`): write `Action { t.close }` (`OperationForm { t.rename }` where it takes arguments), or `match await` the api's operation in an `action`. `Action { t.close }` and `OperationForm { t.rename }` run on the record `t`, so a component parameter that may hold none (`t: Task?`) is rejected (`loom.page-record-optional`), also inside a `t != null ? … : …`. Take the record itself and ask where the component is used:
+A record on a page is an api answer and has no operations of its own, so a call `t.close()`, and `t.close` as a value (`onClick: t.close`), is refused (`loom.missing-effect-marker`): write `Action { t.close }` (`OperationForm { t.rename }` where it takes arguments), or `match await` the api's operation in an `action`. It has no `function` either, nor does a part or a value object in it, so `t.shout()` is refused (`loom.unknown-member`): declare `derived shouted: string = shout()` on the aggregate and read `t.shouted`. `Action { t.close }` and `OperationForm { t.rename }` run on the record `t`, so a component parameter that may hold none (`t: Task?`) is rejected (`loom.page-record-optional`), also inside a `t != null ? … : …`. Take the record itself and ask where the component is used:
 
 ```ddd
 component Bar(t: Task) { body: Action { t.close } }
