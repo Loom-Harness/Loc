@@ -839,11 +839,10 @@ type RecordMember = Extract<ExprIR, { kind: "member" | "method-call" }>;
 /** What the record types of a model declare that no answer carries. */
 export interface RecordTypes {
   aggByName: ReadonlyMap<string, AggregateIR>;
-  /** The `function`s of every aggregate, part and value object, by the type's name. */
-  functionsByType: ReadonlyMap<string, ReadonlySet<string>>;
-  /** The `derived` fields of every value object, by its name.  An aggregate and a part
-   *  answer theirs; the answer of a value object is its declared fields. */
-  derivedByValue: ReadonlyMap<string, ReadonlySet<string>>;
+  /** By the type's name: the `function`s of every aggregate, part and value object, and the
+   *  `derived` fields of a value object.  An aggregate and a part answer their `derived`
+   *  ones; the answer of a value object is its declared fields. */
+  unansweredByType: ReadonlyMap<string, ReadonlyMap<string, "function" | "derived">>;
 }
 
 /** What a page, component, frame or store asks of a record it holds: a record is an api
@@ -939,7 +938,7 @@ function checkRecordFunction(
 ): void {
   const t = call.receiverType.kind === "optional" ? call.receiverType.inner : call.receiverType;
   if (t.kind !== "entity" && t.kind !== "valueobject") return;
-  if (!types.functionsByType.get(t.name)?.has(call.member)) return;
+  if (types.unansweredByType.get(t.name)?.get(call.member) !== "function") return;
   diags.push({
     severity: "error",
     code: "loom.unknown-member",
@@ -963,7 +962,8 @@ function checkValueDerived(
   diags: LoomDiagnostic[],
 ): void {
   const t = read.receiverType.kind === "optional" ? read.receiverType.inner : read.receiverType;
-  if (t.kind !== "valueobject" || !types.derivedByValue.get(t.name)?.has(read.member)) return;
+  if (t.kind !== "valueobject") return;
+  if (types.unansweredByType.get(t.name)?.get(read.member) !== "derived") return;
   diags.push({
     severity: "error",
     code: "loom.unknown-member",
