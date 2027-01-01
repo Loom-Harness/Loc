@@ -17,6 +17,7 @@ import {
   contextCells,
   nodeTypeCells,
   pageCells,
+  portCells,
   principalCells,
   reactTypeCells,
   returnCells,
@@ -72,7 +73,14 @@ export function describeCompileSweeps(shard: number, shards: number): void {
       it("node: types in positions, storage shapes, returns, currentUser, two contexts", async () => {
         agrees(
           await sweep(
-            own(nodeTypeCells(), storageCells(), returnCells(), principalCells(), contextCells()),
+            own(
+              nodeTypeCells(),
+              storageCells(),
+              returnCells(),
+              principalCells(),
+              contextCells(),
+              portCells(),
+            ),
             "node",
           ),
         );

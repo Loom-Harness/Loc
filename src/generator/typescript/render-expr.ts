@@ -923,6 +923,10 @@ function renderCall(
       // `platform/resources/ports.ts`): an effect takes the next effect key,
       // which the adapter receives as its trailing `opts`.
       const { context, port, op, kind } = e.portRef;
+      // An argument that waits is evaluated ahead of the call: inside the call's own
+      // function it would run on the call's time limit and answer as its failure.
+      if (args.some((a) => /\bawait\b/.test(a)))
+        return `(await ${T.portCalls}.${context}.${port}.${op}(${argList}))`;
       const effect = kind === "effect";
       const target = `${T.ports}.${context}.${port}.${op}`;
       const callArgs = effect ? [...args, "opts"] : args;

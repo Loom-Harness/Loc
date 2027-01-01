@@ -5,7 +5,7 @@
 // docs/technical.md § "The single typing pass".
 
 import type { AstNode } from "langium";
-import type { Aggregate, Api, BinaryChain, Model, TypeRef } from "../generated/ast.js";
+import type { Aggregate, Api, BinaryChain, Expression, Model, TypeRef } from "../generated/ast.js";
 import { DeclIndex } from "./decl-index.js";
 import { Elaborator, type Fold, type Scope } from "./elaborate.js";
 import type { Ty } from "./ty.js";
@@ -32,6 +32,9 @@ export interface TypingSession {
   /** The binding `name` denotes at `node` (the nearest scoped ancestor's
    *  scope): a lexical binding, else a member of the enclosing record. */
   bindingAt(node: AstNode, name: string): { ty: Ty; origin: AstNode } | undefined;
+  /** The type of `e` as if it stood at `node`: for an expression the tree no longer
+   *  holds (what a page macro read). */
+  synthIn(e: Expression, node: AstNode): Ty | undefined;
   /** An assignment / call target's receiver chain: `this`'s type, then the
    *  type after each data segment. */
   lvalueStepsAt(lv: AstNode): readonly Ty[] | undefined;
@@ -65,6 +68,13 @@ export function typingSession(
       for (let n: AstNode | undefined = node; n; n = n.$container) {
         const hosts = elab.perHost.get(n);
         if (hosts) return hosts.get(host)?.types.get(node);
+      }
+      return undefined;
+    },
+    synthIn: (e, node) => {
+      for (let n: AstNode | undefined = node; n; n = n.$container) {
+        const scope = elab.scopes.get(n);
+        if (scope) return elab.synth(e, scope);
       }
       return undefined;
     },

@@ -318,7 +318,9 @@ function recordSeedTs(
   /** An unset `bool?`, list or `json?` stays unset: the reference frontend. */
   keepsUnset = false,
 ): string {
-  const carrier = f.prefill.from === "record" && f.prefill.carrier ? ".value" : "";
+  const carried = f.prefill.from === "record" && f.prefill.carrier === true;
+  // An absent optional value has no carrier either.
+  const carrier = carried ? (keepsUnset && f.optional ? "?.value" : ".value") : "";
   const read = `${recordVar}.${f.name}${carrier}`;
   const textLike =
     parsedTextBlank(f) ||

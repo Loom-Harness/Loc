@@ -145,6 +145,7 @@ export function checkBody(e: ExprIR | undefined, ctx: BodyCheckCtx, diags: LoomD
       // Fix 5 — a remote/mutating backend command in action-body position
       // needs an `await` marker (Proposal B) that doesn't exist yet.
       if (ctx.inActionBody) checkMissingEffectMarker(e, ctx, diags);
+      checkRecordWrite(e, ctx, diags);
       descend(e, ctx, diags);
       return;
     }
@@ -806,6 +807,52 @@ function checkMissingEffectMarker(
       where: ctx.where,
       aggName: m.aggName,
       op: m.op,
+    }),
+    source: ctx.where,
+  });
+}
+
+/** A record as it is written: `t`, `row.task`. */
+const recordPath = (e: ExprIR): string =>
+  e.kind === "ref"
+    ? e.name
+    : e.kind === "member"
+      ? `${recordPath(e.receiver)}.${e.member}`
+      : "<record>";
+
+/** `t.close()` on a record a page holds, wherever it stands: the record is an api answer,
+ *  which has no operations, whatever their visibility.  The message names the spelling that
+ *  offers this one. */
+function checkRecordWrite(
+  call: Extract<ExprIR, { kind: "method-call" }>,
+  ctx: BodyCheckCtx,
+  diags: LoomDiagnostic[],
+): void {
+  const t = call.receiverType.kind === "optional" ? call.receiverType.inner : call.receiverType;
+  const agg = t.kind === "entity" ? ctx.aggByName.get(t.name) : undefined;
+  // The aggregate's own name is no record of it (`checkMissingEffectMarker`).
+  if (!agg || (call.receiver.kind === "ref" && ctx.aggByName.has(call.receiver.name))) return;
+  const op = call.member;
+  const named = (o: { name: string }): boolean => o.name === op;
+  const operation = agg.operations.find(named);
+  const create = agg.creates.some(named);
+  if (!operation && !create && !agg.destroys.some(named)) return;
+  const hidden = operation && operation.visibility !== "public" ? operation.visibility : undefined;
+  diags.push({
+    severity: "error",
+    code: "loom.missing-effect-marker",
+    message: diagMessage("loom.missing-effect-marker#on-record", {
+      record: recordPath(call.receiver),
+      aggName: agg.name,
+      op,
+      hidden,
+      element: !operation
+        ? create
+          ? "CreateForm"
+          : "DestroyForm"
+        : operation.params.length > 0
+          ? "OperationForm"
+          : "Action",
     }),
     source: ctx.where,
   });
