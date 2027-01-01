@@ -40,7 +40,7 @@ BEGIN;
 SELECT set_config('loom.tenant', $1, true);   -- and 'loom.claim.<name>' for each claim a share rule compares
 ```
 
-The bundle's `README.md` gives the statement with the claims of the model, the login to sign in as, and the role that work for every tenant takes. The policies are the second layer: the server still filters every query by tenant, and the gate judges that.
+The bundle's `README.md` gives the statement with the claims of the model, the login to sign in as, and the role that work for every tenant takes. Form C's shell applies the chains alone, so the script is run by hand there too. The policies are the second layer: the server still filters every query by tenant, and the gate judges that.
 <!-- gate: `test/system/row-security-bundle.test.ts` -->
 
 ## Running the model's tests

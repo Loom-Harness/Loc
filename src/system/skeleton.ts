@@ -502,7 +502,12 @@ function renderReadme(
     "",
   ];
   if (input.form === "c") lines.push(...shellReadme(input.entry));
-  if (security) lines.push(...rowSecurityReadme(security, runtimeLogin(deployable)));
+  if (security) {
+    lines.push(...rowSecurityReadme(security, runtimeLogin(deployable)));
+    if (input.form === "c") {
+      lines.push(`The shell applies the chains alone: run \`${ROW_SECURITY_SQL}\` yourself.`, "");
+    }
+  }
   if (has("tests/e2e/")) {
     lines.push(
       "## Running the model's tests",
