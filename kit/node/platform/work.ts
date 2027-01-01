@@ -19,6 +19,10 @@
 //
 // The refusal is always an error (`LateStoreCall`): a request that uses a store an
 // earlier one opened has to answer it and roll back.
+// <row-security>
+import { ROWS_SECURED } from "~/platform/obs/service";
+import { PLATFORM, rowRefused, Seating, seatOf } from "~/platform/row-seat";
+// </row-security>
 import { sqlState } from "./sqlstate";
 import type {
   Db,
@@ -97,6 +101,10 @@ interface Unit {
   /** The statement that failed in it.  The database takes no other one then, and answers
    *  its commit with a rollback and no error. */
   failed?: { readonly error: unknown };
+  // <row-security>
+  /** Of the outermost transaction: what its statements run as (`#seated`). */
+  seating?: Seating;
+  // </row-security>
 }
 
 /** A caller with nobody behind it: the system, as itself or in one tenant. */
@@ -180,6 +188,16 @@ function leave(u: Unit, undos: readonly (() => void)[]): void {
 
 /** `u`, or the transaction that took its place. */
 const now = (u: Unit): Unit => u.turned ?? u;
+// <row-security>
+
+/** What the transaction around `u` runs as. */
+function seatingOf(u: Unit): Seating {
+  let outermost = now(u);
+  while (outermost.within !== undefined) outermost = now(outermost.within);
+  outermost.seating ??= new Seating();
+  return outermost.seating;
+}
+// </row-security>
 
 /** A store, a gated function or the `emit` of a hand-written body was used after the work
  *  it was opened for ended.  Its stack names which. */
@@ -204,6 +222,10 @@ class Work<out Caller> extends Handed<Caller> {
   readonly #delivery: Delivery;
   /** Whoever holds it may catch what a body on it throws, so each gets a savepoint. */
   #caught = false;
+  // <row-security>
+  /** Its reads are of every tenant's rows (`across`). */
+  #across = false;
+  // </row-security>
 
   constructor(
     connections: Connections,
@@ -318,6 +340,9 @@ class Work<out Caller> extends Handed<Caller> {
     if (db === undefined && opens === undefined)
       return Promise.reject(new Error("this app has several databases: say which database with `work.on(…)`"));
     const units = new Set([within, ...standing(this.#at)]);
+    // <row-security>
+    if (statement && ROWS_SECURED) body = this.#seated(within, body);
+    // </row-security>
     // Also once it is open: two calls reach it in the order they were made.
     const running = opens === undefined ? body(db!) : opens().then(() => body(within.db!));
     const call: Promise<T> = running
@@ -332,6 +357,33 @@ class Work<out Caller> extends Handed<Caller> {
     return call;
   }
 
+  // <row-security>
+  /** `body`, with the rows of this `work`'s caller before the database: each statement of a
+   *  transaction first makes sure it runs as that caller, and one outside any opens a short
+   *  transaction to do so, since what is set on a connection would stay on it. */
+  #seated<T>(within: Unit, body: (db: Db) => Promise<T>): (db: Db) => Promise<T> {
+    const seat = this.#across ? PLATFORM : seatOf(this.caller);
+    const noting = async (run: Promise<T>): Promise<T> => {
+      try {
+        return await run;
+      } catch (error) {
+        if (sqlState(error) === "42501") rowRefused(error);
+        throw error;
+      }
+    };
+    if (within.level === undefined)
+      return (db) => noting(begin(db, undefined, (tx) => new Seating().take(seat, tx, () => body(tx))));
+    return (db) => noting(seatingOf(within).take(seat, db, () => body(db)));
+  }
+
+  /** The same work for a read of every tenant's rows (`ignoring tenantOwned`). */
+  across(): Work<Caller> {
+    const wide = this.#asCaught(new Work(this.#connections, this.caller, this.#delivery, this.#unit, this.#at));
+    wide.#across = true;
+    return wide;
+  }
+
+  // </row-security>
   /** Run `body` in one transaction, or in a savepoint of the one already open.
    *  What it raises goes out once the outermost one has committed, and never
    *  after a rollback.
@@ -423,6 +475,9 @@ class Work<out Caller> extends Handed<Caller> {
       value = await running;
     } catch (err) {
       if (!begins) outer.holder.spoilt = true;
+      // <row-security>
+      if (nested && begins) seatingOf(outer).forget();
+      // </row-security>
       for (const undo of inner.undos) undo();
       if (nested) outer.apart.push(...inner.apart);
       else await this.#writeApart(inner.apart, true);
@@ -835,6 +890,26 @@ export async function withWork<Caller, T>(
   }
 }
 
+// <row-security>
+/** Run `body`, which opens a store for `caller` where no `work` is at hand: ahead of a
+ *  request's own, and in a loop of the host.  In one short transaction, as `caller`. */
+export const callAs = <Caller, T>(
+  db: Db,
+  caller: Caller,
+  body: (db: Db, caller: Caller) => Promise<T>,
+): Promise<T> => withWork(db, caller, NO_DELIVERY, (work) => work.run((db) => body(db, caller)));
+
+const raisesNothing = (): never => {
+  throw new Error("a store call of its own raises no events");
+};
+const NO_DELIVERY: Delivery = {
+  record: raisesNothing,
+  deliver: raisesNothing,
+  failed: raisesNothing,
+  unwritten: raisesNothing,
+};
+
+// </row-security>
 /** Run a `route` that counts its caller before it writes (`counted`), around which
  *  `transact` opens the request's transaction.
  *

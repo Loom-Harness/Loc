@@ -580,6 +580,7 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 | `ttl` | cache expiry, a duration literal (`60s`, `5m`, `1h`, `1d`) | `kind: cache` only |
 | `isolationLevel` | `readUncommitted` … `serializable` | relational, `kind: state` |
 | `readonly` | read-only binding | — |
+| `rowSecurity` | `on` \| `off`: the database itself keeps the context's rows to their tenant ([tenancy.md](../tenancy.md#row-level-security--rowsecurity-on)) | `kind: state`, postgres only; `on` needs a context with tenant data (`loom.tenancy-row-security-no-tenant`) |
 | `shape` | per-aggregate saving shape, `{ Cart: document }` — [below](#per-aggregate-layout-shape-and-inheritanceusing) | `kind: state` only |
 | `inheritanceUsing` | per-aggregate inheritance table layout, `{ Party: ownTable }` | `kind: state` only |
 | `index` | manual performance indexes, `[Entity.col, Entity.(a, b)]` | `kind: state` only (`loom.resource-index-non-state`); unknown entity / column is `loom.resource-index-unknown-entity` / `-unknown-column`; a field with no column of its own is `-no-column` |

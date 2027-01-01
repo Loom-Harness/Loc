@@ -18,6 +18,10 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
+import {
+  acrossTenants,
+  onPlatformRows,
+} from "../../../generator/typescript/emit/database-handle.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
@@ -128,7 +132,12 @@ export function renderIdempotencyStore(
 export function renderIdempotencyModule(
   /** The deployable keeps state in several databases: the keys are in the first. */
   several: boolean,
+  rowsSecured: boolean,
 ): string {
+  const openKeys = ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"));
+  /** One call on the store, ahead of the request's own transaction or after it. */
+  const keys = (call: string): string =>
+    rowsSecured ? `keys((keys) => keys.${call})` : `keys.${call}`;
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.store, name));
   const methods = ["POST", "PUT", "PATCH", "DELETE"].filter(idempotentMethod);
   return [
@@ -158,7 +167,12 @@ export function renderIdempotencyModule(
     ``,
     `/** \`unkeyed\` runs a request without a key. */`,
     `export function idempotencyKeys(db: ${refType(tsNamed(NODE_MODULES.store, "Db"))}, unkeyed: MiddlewareHandler) {`,
-    `  const keys = ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys"));`,
+    ...(rowsSecured
+      ? [
+          `  const keys = <T>(ask: (keys: ReturnType<typeof ${openKeys}>) => Promise<T>): Promise<T> =>`,
+          `    ${onPlatformRows(true, undefined, "request keys", (opened) => `ask(${openKeys}(${opened}))`)};`,
+        ]
+      : [`  const keys = ${openKeys}(db, ${store("systemScope")}("request keys"));`]),
     `  let purgeAt = 0;`,
     `  return createMiddleware(async (c, next) => {`,
     `    const key = c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)});`,
@@ -171,13 +185,13 @@ export function renderIdempotencyModule(
     `      .digest("hex");`,
     `    if (Date.now() >= purgeAt) {`,
     `      purgeAt = Date.now() + ${IDEMPOTENCY_PURGE_MS};`,
-    `      await keys.expire();`,
+    `      await ${keys("expire()")};`,
     `    }`,
-    `    if (await keys.heldByAnother(scope, key))`,
+    `    if (await ${keys("heldByAnother(scope, key)")})`,
     `      return problem(c, ${REQUEST_KEY_TAKEN.status}, ${JSON.stringify(REQUEST_KEY_TAKEN.detail)}, ${JSON.stringify(REQUEST_KEY_TAKEN.code)});`,
-    `    const token = await keys.claim(scope, key, ${T.callerTenant}(c), requestHash);`,
+    `    const token = await ${keys(`claim(scope, key, ${T.callerTenant}(c), requestHash)`)};`,
     `    if (token === undefined) {`,
-    `      const row = await keys.find(scope, key);`,
+    `      const row = await ${keys("find(scope, key)")};`,
     `      if (row !== undefined && row.request_hash !== requestHash)`,
     `        return problem(c, ${IDEMPOTENCY_MISMATCH_STATUS}, "the ${EFFECT_KEY_HEADER} was used with a different request");`,
     `      if (row?.answer === undefined)`,
@@ -196,7 +210,7 @@ export function renderIdempotencyModule(
     `    // is fixed does not renew: the row it answers on would have changed under it.`,
     `    const renewal = level === "repeatable read" || level === "serializable"`,
     `      ? undefined`,
-    `      : setInterval(() => void keys.renew(scope, key, token).catch(() => undefined), ${IDEMPOTENCY_RENEW_MS});`,
+    `      : setInterval(() => void ${keys("renew(scope, key, token)")}.catch(() => undefined), ${IDEMPOTENCY_RENEW_MS});`,
     `    let ran = false;`,
     `    const route = async (work: typeof outer): Promise<void> => {`,
     `      ${T.holdWork}(c, work);`,
@@ -220,7 +234,7 @@ export function renderIdempotencyModule(
     `        if (res.status >= 500 || res.status === 429 || ${T.wasRefused}(c)) throw undo;`,
     `        const body = res.body === null ? null : await res.clone().text();`,
     `        const contentType = res.headers.get("content-type");`,
-    `        takenOver = !(await work.run((db) => ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys")).answer(scope, key, token, res.status, contentType, body)));`,
+    `        takenOver = !(await ${acrossTenants(rowsSecured, "work")}.run((db) => ${openKeys}(db, ${store("systemScope")}("request keys")).answer(scope, key, token, res.status, contentType, body)));`,
     `        if (takenOver) throw undo;`,
     `      }, level);`,
     `    try {`,
@@ -229,7 +243,7 @@ export function renderIdempotencyModule(
     `      if (${ref(tsNamed(NODE_MODULES.routeIsolation, "declaresCount"))}(handlers)) await ${ref(tsNamed(NODE_MODULES.work, "countsBefore"))}(outer, transact, route);`,
     `      else await transact(route);`,
     `    } catch (err) {`,
-    `      await keys.release(scope, key, token);`,
+    `      await ${keys("release(scope, key, token)")};`,
     `      if (err !== undo) throw err;`,
     `      if (takenOver) c.res = problem(c, ${REQUEST_RUNNING.status}, ${JSON.stringify(REQUEST_RUNNING.detail)}, ${JSON.stringify(REQUEST_RUNNING.code)});`,
     `      return;`,

@@ -7547,6 +7547,8 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   "loom.migration-stored-json": "test/system/stored-json.test.ts",
+  "loom.migration-row-security-on": "test/system/row-security-switch.test.ts",
+  "loom.migration-row-security-dropped": "test/system/row-security-switch.test.ts",
   "loom.migration-shared-table-rows": "test/system/stored-json.test.ts",
   "loom.migration-rename-unmade": "test/ir/migrations-rename-kept-name.test.ts",
   "loom.migration-contained-rows": "test/system/containment-migrations.test.ts",

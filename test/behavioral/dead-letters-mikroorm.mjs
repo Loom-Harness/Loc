@@ -109,7 +109,7 @@ export const runMikroDeadLetterChecks = (databaseUrl, port, persistence = "mikro
     await lock.query("begin");
     await lock.query("select 1 from d.__outbox where id = $1 for update", [raced.id]);
     const racing = Array.from({ length: 6 }, () => send(operator, "POST", `/api/dead_letters/orders/${raced.id}/retry`, {}));
-    await until(async () => (await q("select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query ilike 'update%__outbox%'"))[0].n === 6);
+    await until(async () => (await q("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike 'update%__outbox%'"))[0].n === 6);
     await lock.query("commit");
     await lock.end();
     const answers = (await Promise.all(racing)).map((r) => r.status).sort();

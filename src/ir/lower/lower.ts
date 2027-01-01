@@ -1002,6 +1002,9 @@ function lowerSystem(
             }
           : {}),
         ...(d.readonly ? { readonly: true } : {}),
+        ...(menuValue(d, "rowSecurity")
+          ? { rowSecurity: d.rowSecurity as DataSourceIR["rowSecurity"] }
+          : {}),
         ...(d.shapes.length === 0
           ? {}
           : {

@@ -662,6 +662,13 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/handler/${h.name}`,
         })),
   },
+  "clause:rowSecurity@resource": {
+    label: "`rowSecurity:`",
+    backend: (ctx, sys) =>
+      sys.dataSources
+        .filter((r) => r.contextName === ctx.name && r.rowSecurity !== undefined)
+        .map((r) => ({ what: `resource '${r.name}'`, source: r.name })),
+  },
   "contains:repeated@aggregate": {
     label: "a part type contained more than once",
     backend: (ctx) =>

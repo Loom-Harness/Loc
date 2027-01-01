@@ -999,6 +999,103 @@ A read of a `shape: document` aggregate asks for the tenant in its query, on the
 `tenant_id`; the rest of its filter runs over the loaded documents. A read with `ignoring
 tenantOwned` asks for none.
 
+## Row-level security — `rowSecurity: on`
+
+A context can have PostgreSQL check the tenant as well:
+
+```ddd
+resource billingState { for: Billing, kind: state, use: primary, rowSecurity: on }   // default: off
+```
+
+- **The filters are the guarantee**, with the switch on or off. The policies are a second
+  layer: they stop a query that forgot its filter, in generated code or in a hand-written
+  handler.
+- **They do not stop hostile SQL.** Whoever can run any statement on the app's login can
+  also name another tenant, or take the platform role. Row-level security is no answer to
+  an SQL injection.
+- **The switch covers the whole context**: its aggregates and their parts, workflow
+  instances, folded projections and event log.
+
+It is refused on another kind of resource (`loom.resource-knob-kind-mismatch`), on a storage
+other than postgres (`loom.resource-knob-storage-mismatch`), on a context that stores no
+tenant's row (`loom.tenancy-row-security-no-tenant`), and on a frozen backend
+(`loom.target-frozen-unsupported`).
+
+**Rows beyond the tenant.** A policy also lets through what the model opens to a caller of
+another tenant:
+
+| Row | Open to | For |
+|---|---|---|
+| one a share rule opens (`allow [write] on X as x where …`), with its parts and lists | whom its share record names | reading; changing only with an `allow write` rule |
+| the share record | whom it is addressed to, where a rule on the record says so | reading |
+| a membership | its user | reading |
+
+```sql
+CREATE POLICY "row_security_shared" ON "work"."docs" FOR SELECT TO "api_runtime"
+  USING (exists (select from "work"."doc_shares" "row_1" where "row_1"."doc_id" = "docs"."id"
+    and "row_1"."tenant_id" = "docs"."tenant_id"
+    and "row_1"."grantee_id" = nullif(current_setting('app.tenant', true), '')::uuid));
+```
+
+Such a policy can be wider than its rule, and is never narrower: it asks for the tie to the
+row's tenant, for the caller named and for plain `bool` fields, and leaves the rest of the
+rule to the filter. It also cannot compare a row with what it was before, so it does not stop
+a statement that moves a row of a write share into the caller's own tenant. No generated
+statement changes the tenant of a stored row.
+
+**What the migrator does.** After each migrate the owner of the tables brings them in line
+with `migrations/row-security.json`: it makes its own `row_security_*` policies and removes the ones
+that are no longer wanted. It leaves a policy of another name alone, and the app logs
+`row_policy_foreign` for it. `/ready` answers 503 while a table lacks its policies. Where a
+migration drops a column a policy reads, or changes its type, the policy goes in the
+migration's own transaction, so a migration that fails leaves the policies as they were.
+
+**Turning it on, and changing it, in a running system.** Stop the old version first. An app
+without the switch sets no tenant, so from the moment the policies stand it reads no rows of a
+tenant and its writes fail, while its `/ready` still answers 200. This holds from the migrate
+of the new version on, until the last old instance is gone. `ddd migrate add` warns of it when
+it records the switch (`loom.migration-row-security-on`), and the migrator logs
+`row_security_turned_on` with the tables. A rolling deploy is safe only when both versions have
+the switch on; the old one then finds the shared rows as the new version's share rules open
+them.
+
+**What the policies let through**, beside the rows of the caller's tenant:
+
+- **Rows of no tenant.** A table that also holds such rows (the audit entries, workflow
+  instances, the outbox) shows them to every caller, and takes new ones.
+- **Any new row of the outbox, and any new lineage record** (`provenance_records`). An event
+  for another tenant is stored by whoever raises it, and a save through a share records the
+  lineage in the row's tenant. So the app's login may add a row there for any tenant. It reads
+  back only its own.
+
+**The logins.** The app needs a login that owns nothing (`DATABASE_URL`) beside the owner's
+(`MIGRATOR_DATABASE_URL`), on either persistence; the compose stack has both. The migrator
+makes the role `<login>_platform`, which sees the rows of every tenant. Nobody signs in as
+it: the app's login may take it for the length of a transaction, and has none of its rights
+until then. An owner without `CREATEROLE` cannot make it, and the start says which statements
+an administrator has to run. Before PostgreSQL 16 the login also needs
+`ALTER ROLE … NOINHERIT`. The app refuses to start on a login the policies do not hold: a
+superuser, one with `BYPASSRLS`, one that owns such a table or has its owner's rights, and one
+that has the platform role's rights without taking it.
+
+**What a statement runs as.** Each statement runs for the caller of its `work`: a request or a
+listener with its tenant set (and the claims a share rule or a membership compares), the app's own work (the relay, the tenant gate) on the platform
+role. Inside `with currentTenant = x { … }` that is `x`. An `ignoring tenantOwned` read takes
+the platform role for that read alone, and so does the history of a row the caller was
+answered, which may be another tenant's. All of it ends with the transaction, so nothing stays on
+a pooled connection. A statement the policies refuse answers 500 and is logged as
+`row_security_refused`. The cost is a round trip whenever the caller of a transaction changes.
+
+**In `ddd test` and the playground** the app's database runs inside its process, where its
+login is a superuser and no policy holds it. The row filters are at work there, the policies
+are not.
+
+**Turning it off** is written, not deleted: `rowSecurity: off` takes the policies away. The
+migration chain records the switch, so `ddd migrate add` follows every change of it, and a
+model that stops saying it is refused (`loom.migration-row-security-dropped`): the policies
+would stay in the database, and an app that sets no tenant would read no rows. The same holds
+for a context that takes over a table of such a context.
+
 ## Workflow instances — rows carry the starter's tenant
 
 Under a tenancy a workflow instance is keyed by `(tenant, correlation key)`

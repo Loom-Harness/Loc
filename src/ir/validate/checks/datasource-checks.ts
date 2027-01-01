@@ -12,6 +12,7 @@ import { factsFor } from "../../../platform/metadata.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, snake } from "../../../util/naming.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
+import { holdsTenantRows } from "../../plan/row-security.js";
 import { sharedFileStorage } from "../../plan/upload-records.js";
 import type {
   AggregateIR,
@@ -21,6 +22,7 @@ import type {
   DeclaredSystemIR,
   DeployableIR,
   EnrichedAggregateIR,
+  EnrichedDeclaredSystemIR,
   ExprIR,
   FunctionIR,
   OperationIR,
@@ -39,6 +41,7 @@ import {
   layoutOrigin,
   resolveDataSourceConfig,
 } from "../../util/resolve-datasource.js";
+import { tenancyOfContext } from "../../util/tenancy-view.js";
 import { walkStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { resourceOpSitePolicy } from "./resource-op-positions.js";
@@ -55,6 +58,25 @@ import { resourceOpSitePolicy } from "./resource-op-positions.js";
 // Frontend-only platforms (react, static) own no database and can't
 // have a dataSource to point at.
 // ---------------------------------------------------------------------------
+
+/** `rowSecurity: on` needs rows that name a tenant. */
+export function validateRowSecurity(sys: EnrichedDeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const contexts = sys.subdomains.flatMap((s) => s.contexts);
+  for (const d of sys.dataSources) {
+    if (d.rowSecurity !== "on" || d.kind !== "state") continue;
+    const ctx = contexts.find((c) => c.name === d.contextName);
+    if (!ctx || holdsTenantRows(ctx, { tenancy: tenancyOfContext(sys, ctx.name) })) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.tenancy-row-security-no-tenant",
+      message: diagMessage("loom.tenancy-row-security-no-tenant", {
+        name: d.name,
+        context: ctx.name,
+      }),
+      source: d.name,
+    });
+  }
+}
 
 export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
@@ -124,6 +146,8 @@ export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDia
       if (!ctx) continue;
       // It says the schema of everything the context stores (`resolveContextSchema`).
       if (ds.kind === "state" && ds.schema !== undefined) continue;
+      // And whether the database keeps its rows apart (`contextRowSecurity`).
+      if (ds.kind === "state" && ds.rowSecurity !== undefined) continue;
       const reason = coverageGapReason(ds.kind, ctx);
       if (!reason) continue;
       diags.push({

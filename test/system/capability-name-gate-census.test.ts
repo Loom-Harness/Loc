@@ -128,6 +128,12 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
       "table (#6703).",
     ...DEMAGIC,
   },
+  "src/ir/plan/row-openings.ts#contextRowOpenings#membershipAggregateOf": {
+    deferred:
+      "The policies of `rowSecurity: on` open a membership's row to its user, and find the " +
+      "membership aggregate as the membership plan does (#6703).",
+    ...DEMAGIC,
+  },
 };
 
 interface Site {

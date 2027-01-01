@@ -71,4 +71,5 @@ export const anchors: Readonly<Record<string, string>> = {
     "10-repositories-and-queries.md#folded--key--one-event",
   "loom.tenancy-filter-bypass":
     "11-capabilities-filters-stamps.md#ignoring--bypassing-a-filter-at-a-read-site",
+  "loom.tenancy-row-security-no-tenant": "../tenancy.md#row-level-security--rowsecurity-on",
 };

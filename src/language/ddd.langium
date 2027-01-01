@@ -526,6 +526,7 @@ Resource:
           | ('ttl'            ':' ttl=DURATION ','?)
           | ('isolationLevel' ':' isolationLevel=IsolationLevel ','?)
           | ('readonly'       ':' readonly?='true' ','?)
+          | ('rowSecurity'    ':' rowSecurity=RowSecurity ','?)
           | ('shape'          ':' '{' (shapes+=ShapeEntry (',' shapes+=ShapeEntry)* ','?)? '}' ','?)
           | ('inheritanceUsing' ':' '{' (layouts+=LayoutEntry (',' layouts+=LayoutEntry)* ','?)? '}' ','?)
           | ('index' ':' ('[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' | indexes+=IndexSpec) ','?)
@@ -1835,6 +1836,10 @@ CorrelationExpr infers Expression:
 IsolationLevel returns string:
     Word;
 
+// `on` or `off` — the validator's menu (`value-menus.ts`).  `on` is a keyword.
+RowSecurity returns string:
+    'on' | Word;
+
 TransactionLevel returns string:
     Word;
 
@@ -2452,7 +2457,7 @@ SoftKeywordsNoType returns string:
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
       | 'readonly'     | 'reply'
        | 'requirement' | 'resource' | 'resources' | 'response' | 'retention'
-      | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
+      | 'retrieval' | 'roles' | 'route' | 'rowSecurity' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'share'
       | 'shape'    
       | 'solution' | 'source' | 'sql' | 'stamp' | 'stamped' | 'state' | 'storage' | 'store' | 'subframe'

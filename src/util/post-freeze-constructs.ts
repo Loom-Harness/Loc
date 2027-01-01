@@ -67,6 +67,9 @@ const SORTED = [
   /** `isolationLevel: <level>` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   "clause:isolation@commandHandler",
+  /** `rowSecurity:` on a context's state resource: the policies, and a tenant set on
+   *  every transaction (`src/ir/plan/row-security.ts`). */
+  "clause:rowSecurity@resource",
   /** A part type contained more than once where only the live target tells the clauses
    *  apart: by its rows in an aggregate stored as tables, or in the root and inside another
    *  part (`partKeys`, `src/ir/plan/part-keys.ts`). */

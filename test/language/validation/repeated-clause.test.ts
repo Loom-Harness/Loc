@@ -68,6 +68,7 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     shape: resource("shape: { A: document }"),
     inheritanceUsing: resource("inheritanceUsing: { A: ownTable }"),
     index: resource("index: [A.n]"),
+    rowSecurity: resource("rowSecurity: on"),
     config: resource(`config: { a: "b" }`),
   },
   Storage: {

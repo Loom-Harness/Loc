@@ -30,6 +30,7 @@ import { openOnWork, STORE_WORK } from "../open-repository.js";
 import { heldRead, recordsRow, servedArg } from "../read-record.js";
 import { T } from "../ts-symbols.js";
 import { historyWireRef } from "./audit-history.js";
+import { acrossTenants } from "./database-handle.js";
 import { historyStoreName } from "./history-store.js";
 
 const readerName = (agg: { name: string }): string => `read${agg.name}History`;
@@ -48,8 +49,15 @@ export function renderHistoryQuery(
   agg: EnrichedAggregateIR,
   /** The context's database, on a deployable with several. */
   database: string | undefined,
+  /** Row-level security is on. */
+  rowsSecured: boolean,
 ): string {
-  const there = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
+  // Of the row's tenant, which need not be the caller's: whoever was answered the row has
+  // its history.
+  const there = acrossTenants(
+    rowsSecured,
+    database === undefined ? "work" : `work.on(${JSON.stringify(database)})`,
+  );
   const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
   const repository = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
   const open = `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName(agg)))}(db, work.caller)`;

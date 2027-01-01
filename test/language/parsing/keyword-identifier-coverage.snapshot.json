@@ -2277,6 +2277,20 @@
     "paramName",
     "stateField"
   ],
+  "rowSecurity": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
   "schema": [
     "callArg",
     "enumValue",

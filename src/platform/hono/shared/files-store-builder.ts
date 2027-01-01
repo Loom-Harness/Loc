@@ -34,6 +34,7 @@ import {
   aggregateShownRef,
   aggregateWireRef,
 } from "../../../generator/typescript/aggregate-wire-names.js";
+import { acrossTenants } from "../../../generator/typescript/emit/database-handle.js";
 import { fileKeyDigest, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
   aggregateWireModule,
@@ -83,6 +84,8 @@ export interface FilesStoreOptions {
   sourceType: string;
   usingMikro: boolean;
   authRequired: boolean;
+  /** Row-level security is on. */
+  rowsSecured: boolean;
   /** The database a context's tables are in, on a deployable with several. */
   databaseOf: (context: string) => string | undefined;
   /** The principal member naming the tenant in use; absent without tenancy. */
@@ -244,8 +247,8 @@ function uploadLines(
       const query = `select ${sql} as held`;
       const params = [...query.matchAll(/\?::text/g)].map(() => "key").join(", ");
       const rows = o.usingMikro
-        ? `(await ${workOn(database)}.run((db) => ${conn}(db).execute(${JSON.stringify(query)}, [${params}]))) as { held: boolean }[]`
-        : `(await ${workOn(database)}.run((db) => ${conn}(db).execute(${T.sql}\`${query}\`))).rows as { held: boolean }[]`;
+        ? `(await ${acrossTenants(o.rowsSecured, workOn(database))}.run((db) => ${conn}(db).execute(${JSON.stringify(query)}, [${params}]))) as { held: boolean }[]`
+        : `(await ${acrossTenants(o.rowsSecured, workOn(database))}.run((db) => ${conn}(db).execute(${T.sql}\`${query}\`))).rows as { held: boolean }[]`;
       return `  if ((${rows})[0]?.held) return true;`;
     });
   return [
@@ -468,9 +471,9 @@ export function buildFilesStore(o: FilesStoreOptions): string {
             "      // object first and its record last, so a record that is already gone means",
             "      // the read finds nothing; read the other way round, a file deleted in",
             "      // between would be taken.",
-            `      const late = as === "uploader" && (await ${records}.run((db) => ${T.uploadExpired}(db, file.key))) && !(await isHeld(work, file.key));`,
+            `      const late = as === "uploader" && (await ${acrossTenants(o.rowsSecured, records)}.run((db) => ${T.uploadExpired}(db, file.key))) && !(await isHeld(work, file.key));`,
             "      // A copy of a file whose row may go before this save ends.",
-            `      if (as === "row") await ${records}.run((db) => ${T.uploadCopied}(db, file.key));`,
+            `      if (as === "row") await ${acrossTenants(o.rowsSecured, records)}.run((db) => ${T.uploadCopied}(db, file.key));`,
             `      if (as !== null && !late) facts = (await ${get}(file.key)) ?? undefined;`,
             "      // The writer's own upload, but too old to take, or deleted for its age.",
             '      if (as === "uploader" && !facts) {',

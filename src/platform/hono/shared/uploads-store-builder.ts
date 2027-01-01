@@ -10,6 +10,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../generator/_obs/log-events.js";
+import { onPlatformRows } from "../../../generator/typescript/emit/database-handle.js";
 import { NODE_MODULES, resourceModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -108,7 +109,12 @@ export function renderUploadCleanup(o: {
   sourceType: string;
   /** The database that keeps the records, when the state is in several. */
   recordsIn: string | undefined;
+  rowsSecured: boolean;
 }): string {
+  const open = ref(tsNamed(NODE_MODULES.uploadStore, "openUploads"));
+  /** One call on the store of a look. */
+  const uploads = (call: string): string =>
+    o.rowsSecured ? `uploads((uploads) => uploads.${call})` : `uploads.${call}`;
   const del = ref(tsNamed(resourceModule(o.sourceType), `${o.resource}$delete`));
   // A look reads for the system, in no tenant.
   const inLook = (body: string): string =>
@@ -149,14 +155,19 @@ export function renderUploadCleanup(o: {
     "/** One look at every upload that is due.  A database that cannot be read ends",
     " *  it: what is not known to be unheld stays. */",
     `export async function cleanUploads(db: ${TT.Db}): Promise<void> {`,
-    `  const uploads = ${T.openUploads}(db, ${T.systemScope}("upload cleanup"));`,
+    ...(o.rowsSecured
+      ? [
+          `  const uploads = <T>(ask: (uploads: ReturnType<typeof ${open}>) => Promise<T>): Promise<T> =>`,
+          `    ${onPlatformRows(true, undefined, "upload cleanup", (opened) => `ask(${open}(${opened}))`)};`,
+        ]
+      : [`  const uploads = ${open}(db, ${T.systemScope}("upload cleanup"));`]),
     "  let deleted = 0;",
     '  for (let after = ""; ; ) {',
-    "    const due = await uploads.due(after);",
+    `    const due = await ${uploads("due(after)")};`,
     "    for (const { key, marked } of due) {",
     "      after = key;",
-    `      if (await ${inLook(`(work) => ${T.isHeld}(work, key)`)}) await uploads.settle(key);`,
-    "      else if (!marked) await uploads.markUnheld(key);",
+    `      if (await ${inLook(`(work) => ${T.isHeld}(work, key)`)}) await ${uploads("settle(key)")};`,
+    `      else if (!marked) await ${uploads("markUnheld(key)")};`,
     `      else if (await ${inLook("(work) => deleteUnheld(work, key)")}) deleted += 1;`,
     "    }",
     "    if (due.length === 0) break;",

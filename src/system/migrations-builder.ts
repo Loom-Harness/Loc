@@ -49,6 +49,7 @@ import {
   RATE_LIMIT_PRIMARY_KEY,
 } from "../ir/plan/rate-limit.js";
 import { instanceKeyIndex, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
+import { contextRowSecurity } from "../ir/plan/row-security.js";
 import {
   elementColumns,
   type ListPlace,
@@ -3688,6 +3689,17 @@ export class MigrationShapeChangeError extends Error {
   }
 }
 
+/** Raised when a context whose chain records `rowSecurity:` no longer says it, or is
+ *  handed a table of one that does.  No flag accepts it: nothing would take the
+ *  policies away. */
+export class MigrationRowSecurityError extends Error {
+  readonly code = "loom.migration-row-security-dropped";
+  constructor(module: string) {
+    super(diagMessage("loom.migration-row-security-dropped", { module }));
+    this.name = "MigrationRowSecurityError";
+  }
+}
+
 /** The FK re-point steps for every table that survives a reshape while
  *  holding an FK into a reshaped (backed-up) table: the baseline FK of the
  *  column is dropped and the next schema's FK on the same
@@ -3994,6 +4006,7 @@ export function deltaRecords(d: MigrationDelta): boolean {
  *  is out of date. */
 export function deltaPending(d: MigrationDelta): boolean {
   if (d.steps.length > 0) return true;
+  if (d.baseline?.rowSecurity !== d.next.rowSecurity) return true;
   if (JSON.stringify(d.baseline?.storedEvents ?? []) !== JSON.stringify(d.next.storedEvents ?? []))
     return true;
   const kept = d.baseline === null ? [] : Object.entries(storedShapesOf(d.baseline));
@@ -4300,6 +4313,8 @@ function buildMigrationsIn(
   // chains are in one database only when one deployable hosts both contexts
   // (`loom.migration-move-across-databases` refuses any other move).
   const received = new Map<string, TableShape[]>();
+  /** The chains that are handed a table which may carry policies. */
+  const receivedSecured = new Set<string>();
   /** source chain key → (old qualified key → the hand-off comment). */
   const handedOff = new Map<string, Map<string, string>>();
   const routedFixups = new Map<string, TableStepFixup[]>();
@@ -4321,6 +4336,7 @@ function buildMigrationsIn(
         .get(source)!
         .tables.find((t) => t.name === tr.from && t.schema === fromSchema)!;
       (received.get(key) ?? received.set(key, []).get(key)!).push(table);
+      if (baselineOf.get(source)!.rowSecurity !== undefined) receivedSecured.add(key);
       (handedOff.get(source) ?? handedOff.set(source, new Map()).get(source)!).set(
         qkey(fromSchema, tr.from),
         `${qualifiedName(fromSchema, tr.from)} moves to context ${u.name} (${qualifiedName(tr.schema, tr.to)}), whose migration moves it`,
@@ -4889,12 +4905,29 @@ function buildMigrationsIn(
         ),
       ]);
       const stored = recordedStoredEvents(storedWas, storedNow);
+      const secured =
+        baseline?.rowSecurity !== undefined ||
+        (unit.kind === "context" && receivedSecured.has(key));
+      const declaredSecurity =
+        unit.kind === "context" ? contextRowSecurity(unit.name, sys) : undefined;
+      if (secured && declaredSecurity === undefined) throw new MigrationRowSecurityError(m.name);
+      const rowSecurity = secured || declaredSecurity === "on" ? declaredSecurity : undefined;
+      // The app that runs now sets no tenant, and the policies hold it too.  A system that
+      // has no chain yet has no such app.
+      const runs = [...baselineOf.values()].some((b) => b !== null && b !== undefined);
+      if (runs && rowSecurity === "on" && baseline?.rowSecurity !== "on")
+        options.warnings?.push({
+          code: "loom.migration-row-security-on",
+          module: m.name,
+          message: diagMessage("loom.migration-row-security-on", { module: m.name }),
+        });
       const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
       const stamped: SchemaSnapshot = {
         ...next,
         ...(appliedOut.length > 0 ? { appliedDataMigrations: appliedOut } : {}),
         ...(stored.length > 0 ? { storedEvents: stored } : {}),
         ...(streams.length > 0 ? { eventStreams: streams } : {}),
+        ...(rowSecurity === undefined ? {} : { rowSecurity }),
       };
       out.push({
         chain: unit.kind,

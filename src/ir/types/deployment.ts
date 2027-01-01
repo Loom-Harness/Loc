@@ -47,6 +47,9 @@ export interface PermissionDeclIR {
   impliedBy: string[];
 }
 
+/** `off` takes away what an earlier `on` put in the database. */
+export type RowSecurity = "on" | "off";
+
 /** D-STORAGE-SPLIT: a per-(context, kind) binding from a domain
  *  context to a physical `storage`.  Carries per-kind config
  *  validated against the resolved storage's `type`. */
@@ -74,6 +77,10 @@ export interface DataSourceIR extends Sourced {
    *  declared", which the target-capability check tells apart from a
    *  declared knob no backend realizes. */
   readonly?: boolean;
+  /** `rowSecurity:` of a `kind: state` binding: whether the database itself keeps
+   *  the bound context's rows to their tenant (`src/ir/plan/row-security.ts`).
+   *  Absent when the binding does not say. */
+  rowSecurity?: RowSecurity;
   /** The binding's `shape: { Agg: … }` map: the saving shape of each named
    *  aggregate of the bound context (see {@link SavingShape}).  The lowerer
    *  folds an entry of a `kind: state` binding onto the aggregate's

@@ -6,7 +6,7 @@ import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
-import { connectionOf } from "../../../generator/typescript/emit/database-handle.js";
+import { onPlatformRows } from "../../../generator/typescript/emit/database-handle.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
@@ -227,6 +227,7 @@ import type { StreamProbes } from "../../../generator/typescript/state-ref-admis
 import { TsOutputMap } from "../../../generator/typescript/ts-output.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { dropUnreached } from "../../../generator/typescript/unreached.js";
+import { widenReads } from "../../../generator/typescript/widened-reads.js";
 import { tsSentence } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   brokerBoundChannelsCarrying,
@@ -271,6 +272,7 @@ import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
 import { reachedWorkflowStarts, sentHandler } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
+import { rowSecurityPlan } from "../../../ir/plan/row-security.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
@@ -435,7 +437,7 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
-import { emitWorkFiles } from "./work-files.js";
+import { emitWorkFiles, emitWorkModule } from "./work-files.js";
 import { relayIsolations, renderOutbox } from "./workflow/outbox.js";
 import {
   buildWorkflowsFile,
@@ -1380,6 +1382,15 @@ export function generateTypeScriptForContexts(
   // Where this deployable keeps its system tables — read by every emitter that
   // names one.
   const systemTables = systemTablesOf(system.deployable);
+  const rowSecurity = system.migrations?.length
+    ? rowSecurityPlan(
+        system.sys,
+        contexts,
+        passHistories(chainPasses(system.sys, system.migrations)),
+        systemTables,
+      )
+    : undefined;
+  const rowsSecured = (rowSecurity?.secured.length ?? 0) > 0;
   // Where each piece of code lives: one folder per hosted context, one per
   // served api, beside host/ platform/ kernel/ (generator/typescript/layout.ts).
   const layout = codeLayout({
@@ -1957,7 +1968,7 @@ export function generateTypeScriptForContexts(
       const producer = contexts.find((c) => c.name === ref.context);
       const target = producer?.aggregates.find((a) => a.name === ref.target);
       const stored = () => storedReference(ref, holder, ctx).prop;
-      return producer && target ? [{ ref, target, producer, stored }] : [];
+      return producer && target ? [{ ref, target, producer, stored, rowsSecured }] : [];
     });
   };
   const workflowStore = buildWorkflowStoreFile(merged, {
@@ -2081,6 +2092,7 @@ export function generateTypeScriptForContexts(
       readsOf,
       (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
       portSources,
+      rowsSecured,
     );
     if (built) {
       out.set(NODE_FILES.queryProjections, built.routes);
@@ -2153,6 +2165,7 @@ export function generateTypeScriptForContexts(
         databaseOf: databaseOfContext,
         usingMikro,
         authRequired,
+        rowsSecured,
         ...(authRequired && tenantMember ? { tenantMember } : {}),
         principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
         ...(uploadCleanup
@@ -2171,7 +2184,7 @@ export function generateTypeScriptForContexts(
       writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
       out.set(
         NODE_FILES.uploadCleanup,
-        renderUploadCleanup({ ...fileUpload, recordsIn: databases?.[0]?.name }),
+        renderUploadCleanup({ ...fileUpload, recordsIn: databases?.[0]?.name, rowsSecured }),
       );
     }
   }
@@ -2254,6 +2267,7 @@ export function generateTypeScriptForContexts(
       persistence: usingMikro ? "mikroorm" : "drizzle",
       // The condition `emitTypescriptMigrations` runs on, below.
       checkSchema: !!(system?.migrations && system.migrations.length > 0),
+      rowsSecured,
       explicitRouters,
       fileUpload,
       // The outbox tier (channels.md "Event routing"): durable events are
@@ -2363,7 +2377,7 @@ export function generateTypeScriptForContexts(
   }
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule(databases !== undefined));
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(databases !== undefined, rowsSecured));
     writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
@@ -2386,6 +2400,7 @@ export function generateTypeScriptForContexts(
       renderOrgsStore({
         sys: system.sys,
         usingMikro,
+        rowsSecured,
         asked: askedRegistry,
         admission,
         listsTenants,
@@ -2407,6 +2422,7 @@ export function generateTypeScriptForContexts(
         sys: system.sys,
         plan: membership,
         usingMikro,
+        rowsSecured,
         admits: admission?.membership !== undefined,
         seats: membershipSeats || contexts.some(testSeatsMember),
         cached: cachedReads.find(
@@ -2495,13 +2511,19 @@ export function generateTypeScriptForContexts(
     const database = databaseOfContext(port.context.name)!;
     out.set(
       contextFiles(port.context.name).readPort,
-      renderReadPort(port, portSources, { database, usingMikro, inProcess: readsInProcess }),
+      renderReadPort(port, portSources, {
+        database,
+        usingMikro,
+        inProcess: readsInProcess,
+        rowsSecured,
+      }),
     );
   }
   // What the gates modules are written in.
   if (contexts.some((ctx) => ctx.aggregates.some((agg) => !agg.isAbstract))) {
-    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.work, NODE_FILES.store])
+    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.store])
       out.set(file, kitFile("node", file));
+    emitWorkModule(out, rowsSecured);
   }
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
@@ -2600,7 +2622,10 @@ export function generateTypeScriptForContexts(
         const put = (category: "history-wire" | "history-query", text: string): void =>
           place(ctx.name, category, agg.name, text, agg.origin, construct);
         put("history-wire", renderHistoryWire(ctx, agg));
-        put("history-query", renderHistoryQuery(ctx, agg, databaseOfContext(ctx.name)));
+        put(
+          "history-query",
+          renderHistoryQuery(ctx, agg, databaseOfContext(ctx.name), rowsSecured),
+        );
       }
       const eventStreamWire = buildEventStreamWireFile(agg, ctx);
       if (eventStreamWire)
@@ -2627,7 +2652,7 @@ export function generateTypeScriptForContexts(
           ...(agg.creates ?? []),
         ].flatMap((d) => d.params.map((p) => p.name)),
       );
-      const repoContent = usingMikro
+      const ownReads = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event
           // store (appliers, MikroORM edition); `shape: document` folds the
           // whole tree into one jsonb blob; `shape: embedded` folds only the
@@ -2695,6 +2720,7 @@ export function generateTypeScriptForContexts(
                   auditEntryActorTenant(actorHosts, agg)?.field,
                   membershipTable(agg, ctx),
                 );
+      const repoContent = rowsSecured ? widenReads(ownReads, agg, ctx, repo) : ownReads;
       place(
         ctx.name,
         "drizzle-repository",
@@ -2932,6 +2958,7 @@ export function generateTypeScriptForContexts(
   if (usesWork) out.set(NODE_FILES.lateStoreCalls, kitFile("node", NODE_FILES.lateStoreCalls));
   if (usesWork)
     emitWorkFiles(out, {
+      rowsSecured,
       signIn: authRequired,
       several: allDatabases.length > 1,
       reacts:
@@ -2972,6 +2999,7 @@ export function generateTypeScriptForContexts(
           .map((r) => r.kind),
         apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
       }),
+    rowsSecured ? rowSecurity?.claims : undefined,
   );
   // What a save writes, compared with the stored rows, and the multi-row writes of a drizzle one.
   out.set(NODE_FILES.changes, kitFile("node", NODE_FILES.changes));
@@ -3077,6 +3105,7 @@ export function generateTypeScriptForContexts(
       usingMikro ? "mikroorm" : "drizzle",
       system.sys,
       databases !== undefined,
+      rowSecurity,
     );
   }
   // The operator jobs: entry points beside the server, over the tables the
@@ -3442,6 +3471,7 @@ export function generateTypeScriptForContexts(
     systemTables,
     usesWork,
     runMigrationsAtBoot: hasMigrations,
+    rowsSecured,
     userShape: authRequired ? system.sys.user : undefined,
     resourceImports,
     runSeedsAtBoot: hasSeeds,
@@ -3957,6 +3987,7 @@ function renderHonoBootMigrate(
   tables: SystemTables,
   usingMikro: boolean,
   databases?: readonly DatabaseBinding[],
+  rowsSecured = false,
 ): string {
   const { maxAttempts, baseDelayMs, maxDelayMs } = BOOT_DB_RETRY;
   const folder = `"./${NODE_FILES.migrations}"`;
@@ -3984,6 +4015,18 @@ function renderHonoBootMigrate(
           return `await ${T.requireRuntimeRole}(${i === 0 ? "db" : `db${i}`}, { migrationsFolder: ${folder}${named} });`;
         }),
       ];
+  if (rowsSecured) {
+    roleChecks.push(
+      "// Row-level security holds only a login that is not exempt from it.",
+      ...(databases ?? [undefined]).map((dbase, i) => {
+        const envs = dbase && i > 0 ? databaseEnvs(dbase) : undefined;
+        const named = envs
+          ? `, { url: ${JSON.stringify(envs.url)}, migratorUrl: ${JSON.stringify(envs.migratorUrl)} }`
+          : "";
+        return `await ${T.requireBoundLogin}(${T.rowPolicyQuery}(${i === 0 ? "db" : `db${i}`}), ${folder}${named});`;
+      }),
+    );
+  }
   return lines(
     "",
     "// Apply pending schema migrations before serving traffic.  The runtime",
@@ -4115,6 +4158,8 @@ function renderBootLock(usingMikro: boolean): string {
 interface ProjectEntryConfig {
   /** Where the deployable keeps its system tables. */
   readonly systemTables: SystemTables;
+  /** Some context has `rowSecurity: on`. */
+  readonly rowsSecured: boolean;
   readonly runMigrationsAtBoot: boolean;
   readonly userShape?: UserIR;
   readonly resourceImports: readonly string[];
@@ -4237,7 +4282,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         `  canRead: (user, org) => ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${registryConnections}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(user), ${ref(tsNamed(NODE_MODULES.delivery, "deliveryOf"))}(${T.NoopDomainEventDispatcher}), (work) => ${orgsStore("orgReadable")}(work, org)),`,
         ...(admission.membership
           ? [
-              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,
+              `  isMember: (user, org) => ${onPlatformRows(cfg.rowsSecured, cfg.membershipDatabase, "tenant gate", (opened) => `${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${opened}).isActive(user, org)`)},`,
             ]
           : []),
         "});",
@@ -4246,7 +4291,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
               "",
               "// A switch to a tenant other than the home tenant writes the access record.",
               `${middleware("registerAccessRecorder")}({`,
-              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(${connectionOf(cfg.registryDatabase)}, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
+              `  record: (actor, org, reason) => ${onPlatformRows(cfg.rowsSecured, cfg.registryDatabase, "access record", (opened) => `${orgsStore("openOrgs")}(${opened}).recordEntry(actor, org, reason)`)},`,
               "});",
             ]
           : []),
@@ -4583,7 +4628,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   // `CREATE INDEX CONCURRENTLY` needs (`emitTypescriptMigrations`).
   const migImport = `${tsImportSlot(NODE_MODULES.migrate)}\n`;
   const migCall = runMigrationsAtBoot
-    ? renderHonoBootMigrate(cfg.systemTables, usingMikro, cfg.databases)
+    ? renderHonoBootMigrate(cfg.systemTables, usingMikro, cfg.databases, cfg.rowsSecured)
     : "";
   const extra = (cfg.databases ?? []).slice(1);
   const extraConnections = extra

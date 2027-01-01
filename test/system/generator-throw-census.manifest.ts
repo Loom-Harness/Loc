@@ -1825,6 +1825,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "How a body binds an answer is the emitter's choice, never the model's; every corpus project is written through the rule, and `typed-bodies-refusal.test.ts` fires it.",
   },
+  "src/generator/typescript/widened-reads.ts#widenReads": {
+    invariant:
+      "The names come from the finds and retrievals the repository module was just rendered from, each of which is a method of it. (src/platform/hono/shared/emit.ts, ownReads)",
+  },
   "src/generator/vue/from-contract.ts#generateVueFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A vue deployable without ui:/hosts: is rejected (verified: parse reports the error).",

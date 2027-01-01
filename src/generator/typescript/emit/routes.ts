@@ -54,12 +54,20 @@ import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesMount } from "../base-reader-builder.js";
 import { databaseArmLines } from "../database-arms.js";
 import { indexRowTooLargeArm } from "../index-row-arm.js";
-import { authModule, barrel, NODE_MODULES, obsFile, obsModule, resourceModule } from "../layout.js";
+import {
+  authModule,
+  barrel,
+  NODE_FILES,
+  NODE_MODULES,
+  obsFile,
+  obsModule,
+  resourceModule,
+} from "../layout.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
-import { connectionOf } from "./database-handle.js";
+import { connectionOf, onConnection, onPlatformRows } from "./database-handle.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
 // The `createApp` composition entry, which mounts each api's router and
 // exposes `/openapi.json`.
@@ -93,12 +101,21 @@ function renderTestSettleRoute(
   tables: SystemTables,
   severalDatabases: boolean,
   outbox: boolean,
+  rowsSecured: boolean | undefined,
 ): string[] {
   const t = tables.ref("outbox");
+  const call = (statement: string): string => {
+    const on = (db: string): string =>
+      usingMikro
+        ? `${db}.${rowsSecured ? "" : "getConnection()."}execute(${JSON.stringify(statement)})`
+        : `${db}.execute(${T.sql}.raw(${JSON.stringify(statement)}))`;
+    // It waits for the events of every tenant.
+    return rowsSecured
+      ? `await ${ref(tsNamed(NODE_MODULES.work, "callAs"))}(db, ${T.systemScope}("test settle"), (held) => ${on("(held as unknown as typeof db)")})`
+      : `await ${on("db")}`;
+  };
   const run = (statement: string): string =>
-    usingMikro
-      ? `(await db.getConnection().execute(${JSON.stringify(statement)}))`
-      : `(await db.execute(${T.sql}.raw(${JSON.stringify(statement)}))).rows`;
+    usingMikro ? `(${call(statement)})` : `(${call(statement)}).rows`;
   const owed = "dispatched_at is null and dead_at is null";
   const perDatabase = (body: string[]): string[] =>
     severalDatabases
@@ -121,7 +138,7 @@ function renderTestSettleRoute(
           "      for (;;) {",
           "        let pending = 0;",
           ...perDatabase([
-            `        ${usingMikro ? "await db.getConnection().execute(" : `await db.execute(${T.sql}.raw(`}${JSON.stringify(`update ${t} set next_attempt_at = null where ${owed} and next_attempt_at is not null`)}${usingMikro ? ")" : "))"};`,
+            `        ${call(`update ${t} set next_attempt_at = null where ${owed} and next_attempt_at is not null`)};`,
             `        const counted = ${run(`select count(*)::int as n from ${t} where ${owed}`)} as { n: number }[];`,
             "        pending += counted[0]?.n ?? 0;",
           ]),
@@ -166,13 +183,14 @@ function renderTestFailSendRoute(): string[] {
 function renderTestMemberRoute(
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
+  rowsSecured: boolean | undefined,
 ): string[] {
   const seat = ref(tsNamed(NODE_MODULES.membershipStore, "seatMember"));
   return [
     `    app.post(${JSON.stringify(TEST_MEMBER_PATH)}, async (c) => {`,
     ...testHookGuard(),
     "      const member = (await c.req.json()) as { user: string; tenant: string; role: string; email: string | null };",
-    `      await ${seat}(${connectionOf(database)}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
+    `      await ${onPlatformRows(rowsSecured, database, "test member", (opened) => `${seat}(${opened}, member.user, member.tenant, member.role, member.email)`)};`,
     `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
     "    });",
   ];
@@ -272,6 +290,7 @@ function renderTestResetRoute(
   testClock?: { timerResets: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
   testMembers?: { database: string | undefined },
+  rowsSecured?: boolean,
 ): string[] {
   // `await asMigrator(<handle>, async (db) => { … }[, url])`, or the same
   // body called on the handle itself.
@@ -316,9 +335,11 @@ function renderTestResetRoute(
   ];
   const at = (pad: number, ls: readonly string[]): string[] => ls.map((l) => " ".repeat(pad) + l);
   // The truncate and the re-seed are DDL-adjacent work the runtime role does
-  // not hold privileges for; under drizzle they run as the migrator.
+  // not hold privileges for; under drizzle they run as the migrator, and on MikroORM
+  // where that has a runtime role too (row-level security).
+  const asRuntime = usingMikro && !rowsSecured;
   const cleared = severalDatabases
-    ? usingMikro
+    ? asRuntime
       ? [
           "      const resetTables: string[] = [];",
           `      for (const { name } of ${T.DATABASES}) {`,
@@ -338,7 +359,7 @@ function renderTestResetRoute(
           noMigrator ? "        })()));" : "        }, migratorUrl)));",
           "      }",
         ]
-    : usingMikro
+    : asRuntime
       ? at(6, clear)
       : [
           `      const targets = ${asOwner("db")}`,
@@ -363,10 +384,16 @@ function renderTestResetRoute(
     "    });",
     ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerResets, noMigrator) : []),
     ...(testDelivery?.settle
-      ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
+      ? renderTestSettleRoute(
+          usingMikro,
+          tables,
+          severalDatabases,
+          testDelivery.outbox,
+          rowsSecured,
+        )
       : []),
     ...(testDelivery?.faults ? renderTestFailSendRoute() : []),
-    ...(testMembers ? renderTestMemberRoute(testMembers.database) : []),
+    ...(testMembers ? renderTestMemberRoute(testMembers.database, rowsSecured) : []),
     "  }",
   ];
 }
@@ -376,12 +403,13 @@ function renderTestResetRoute(
 function renderMembershipRoleLookup(
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
+  rowsSecured: boolean | undefined,
 ): string {
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
   const callerOf = ref(tsNamed(authModule("callers"), "callerOf"));
   return [
     "{",
-    `    roleOf: (asking, userId, org) => ${store("activeRole")}(${connectionOf(database)}, ${callerOf}(asking), userId, org),`,
+    `    roleOf: (asking, userId, org) => ${onConnection(rowsSecured, database, `${callerOf}(asking)`, (opened) => `${store("activeRole")}(${opened}, userId, org)`)},`,
     `    bind: (userId, email, name) => ${store("openMemberships")}(${connectionOf(database)}, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
@@ -420,6 +448,8 @@ export function renderHttpIndex(
     /** The boot migrator ships with drizzle: `/ready` also compares the
      *  database's tables and columns with the ones the app was built with. */
     checkSchema?: boolean;
+    /** Some context has `rowSecurity: on`: `/ready` also compares the policies. */
+    rowsSecured?: boolean;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
      *  the aggregate/workflow routers, before `/openapi.json`.  Empty /
      *  absent → byte-identical to the pre-A2 output. */
@@ -604,7 +634,7 @@ export function renderHttpIndex(
     : null;
   const membershipMount =
     authRequired && options.membershipRole
-      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipDatabase)}));`
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipDatabase, options.rowsSecured)}));`
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
@@ -623,6 +653,7 @@ export function renderHttpIndex(
     authRequired && options.testMembers && options.membershipRole
       ? { database: options.membershipDatabase }
       : undefined,
+    options.rowsSecured,
   );
   // Auth session routes mount under the API base (`/api/auth`): `/api/auth/me`
   // (the frontend guard's session probe) always, plus the OIDC login redirect
@@ -936,6 +967,9 @@ export function renderHttpIndex(
             "  let schemaMatches = false;",
           ]
         : []),
+      ...(options.rowsSecured
+        ? ["  // And 503 while a table lacks its row-level security.", "  let rowsSecured = false;"]
+        : []),
       '  app.get("/ready", async (c) => {',
       "    try {",
       usingMikro
@@ -950,6 +984,19 @@ export function renderHttpIndex(
             `          return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: "database does not match the model; see the server log" }, 503);`,
             "        }",
             "        schemaMatches = true;",
+            "      }",
+          ]
+        : []),
+      ...(options.rowsSecured
+        ? [
+            "      if (!rowsSecured) {",
+            `        const { gaps, foreign } = await ${T.rowPolicyGaps}(${options.severalDatabases ? `${T.DATABASES}.map(({ name }) => ${T.rowPolicyQuery}(${T.databaseHandle}(name)))` : `[${T.rowPolicyQuery}(db)]`}, "./${NODE_FILES.migrations}");`,
+            `        if (foreign.length > 0) ${renderHonoLogCall("rowPolicyForeign", "policies: foreign")}`,
+            "        if (gaps.length > 0) {",
+            `          ${renderHonoLogCall("dbError", 'error: `tables without the row-level security of the model: ${gaps.join(", ")}. The migrator sets it at every start, as their owner.`')}`,
+            `          return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: "row-level security does not match the model; see the server log" }, 503);`,
+            "        }",
+            "        rowsSecured = true;",
             "      }",
           ]
         : []),
