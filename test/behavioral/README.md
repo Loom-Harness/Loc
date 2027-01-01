@@ -135,7 +135,7 @@ the runner's RSS.
   `services: postgres` sidecar). Needs `node` + a reachable `DATABASE_URL`
   (plain `postgres://` form); run: `node run-mikroorm.mjs`. `LOOM_BH_MIKRO_BASE`
   dispatches at an already-running server (skips the npm install + boot).
-  Cases and run-level checks run on up to four lanes at once (`lanes.mjs`), each
+  Cases and run-level checks run on up to four lanes at once (`lanes.mjs`), each a process
   with its own database (`<db>_lane<i>`) and port (100 apart), and are reported
   in list order; `LOOM_BH_MIKRO_LANES=1` runs them in turn. Cases that use a
   sidecar never overlap, since CI has one server of each kind. A run-level check

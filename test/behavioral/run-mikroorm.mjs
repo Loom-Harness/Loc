@@ -27,9 +27,9 @@
 // Postgres via DATABASE_URL.  CI provides a `services: postgres` sidecar;
 // locally, point DATABASE_URL at any Postgres.
 //
-// The cases and the run-level checks run on several lanes at once (lanes.mjs), each with its
-// own database on DATABASE_URL's server and its own port.  LOOM_BH_MIKRO_LANES sets how
-// many; 1 runs them in turn.
+// The cases and the run-level checks run on several lanes at once (lanes.mjs), each a process
+// with its own database on DATABASE_URL's server and its own port.  LOOM_BH_MIKRO_LANES sets
+// how many; 1 runs them in turn.
 //
 // Usage:  node run-mikroorm.mjs [caseName | checkName ...]
 // Exit code is non-zero if any case errors or any api test fails.
@@ -40,12 +40,12 @@ import { build } from "esbuild";
 import { runOpsJobChecks } from "./ops-jobs.mjs";
 import { runUploadCleanupChecks } from "./upload-cleanup.mjs";
 import pg from "pg";
-import { execFile, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, fork, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 import { AUTHZ_LADDERS, declaresE2e, featureCases, fileProbesOf, resetDatabase, awaitOutboxDrained, sharedSystemCases } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { limitMikroPool, reportKeyedIsolation } from "./keyed-isolation.mjs";
@@ -86,7 +86,7 @@ import { runOneConnectionChecks } from "./one-connection.mjs";
 // tries it parks after half an hour, at 5 after 15 seconds.
 process.env.OUTBOX_MAX_ATTEMPTS ??= "5";
 
-/** In-process mock OIDC issuer, started when a case signs callers in. */
+/** In-process mock OIDC issuer of a lane. */
 let oidc = null;
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -107,29 +107,14 @@ const PORT = Number(process.env.LOOM_BH_MIKRO_PORT ?? "8125");
 // for a second connection while it holds one hangs, and its case fails.
 const POOL = Number(process.env.LOOM_BH_MIKRO_POOL ?? "0");
 const EXTERNAL_BASE = process.env.LOOM_BH_MIKRO_BASE;
+const BASE = EXTERNAL_BASE ?? `http://127.0.0.1:${PORT}`;
 /** How many cases run at once.  An external server is one, so its cases run in turn. */
 const LANES = EXTERNAL_BASE ? 1 : Number(process.env.LOOM_BH_MIKRO_LANES ?? Math.min(4, availableParallelism()));
 if (!Number.isInteger(LANES) || LANES < 1) throw new Error("LOOM_BH_MIKRO_LANES must be a whole number above 0");
 
-/** Not the synchronous one: a lane that generates a case must not hold up the requests of
- *  the others. */
-const execute = promisify(execFile);
-
-/** What each lane has to itself.  The first has DATABASE_URL and PORT, the others a
- *  database beside that one and a port far enough away for a check that takes a few. */
-async function prepareLanes() {
-  const lanes = Array.from({ length: LANES }, (_, i) => {
-    const url = new URL(DATABASE_URL);
-    if (i > 0) url.pathname += `_lane${i}`;
-    return { databaseUrl: i > 0 ? url.toString() : DATABASE_URL, port: PORT + 100 * i };
-  });
-  for (const { databaseUrl } of lanes.slice(1)) await ensureDatabase(DATABASE_URL, new URL(databaseUrl).pathname.slice(1));
-  return lanes;
-}
-
-/** Create database `name` on the server of `url`, if it is not there. */
-async function ensureDatabase(url, name) {
-  const admin = new pg.Client({ connectionString: url });
+/** Create database `name` on DATABASE_URL's server, if it is not there. */
+async function ensureDatabase(name) {
+  const admin = new pg.Client({ connectionString: DATABASE_URL });
   await admin.connect();
   try {
     const exists = await admin.query("select 1 from pg_database where datname = $1", [name]);
@@ -210,17 +195,17 @@ const MIKRO_SKIP = {
 };
 
 /** The further databases of a deployable that keeps state in several (the
- *  generated `platform/databases.ts`, first one first), each created beside the
- *  lane's own and emptied; answers the variables naming them. */
-async function prepareExtraDatabases(deplDir, databaseUrl) {
+ *  generated `platform/databases.ts`, first one first), each created beside
+ *  DATABASE_URL's, named after it, and emptied; answers the variables naming them. */
+async function prepareExtraDatabases(deplDir) {
   const file = join(deplDir, "platform/databases.ts");
   if (!existsSync(file)) return {};
   const rows = [...readFileSync(file, "utf8").matchAll(/\{ name: "([^"]+)", url: "([^"]+)"/g)].slice(1);
   const env = {};
   for (const [, name, variable] of rows) {
-    const url = new URL(databaseUrl);
+    const url = new URL(DATABASE_URL);
     url.pathname += `_${name}`;
-    await ensureDatabase(databaseUrl, url.pathname.slice(1));
+    await ensureDatabase(url.pathname.slice(1));
     env[variable] = url.toString();
     await resetDatabase(env[variable]);
   }
@@ -277,7 +262,7 @@ async function waitForHealth(base, timeoutMs = 30_000) {
 
 /** The e2e-run entry (bundled by esbuild): loads the emitted api suite and
  *  dispatches each request over real HTTP at the booted Hono/mikroorm server. */
-function entrySource(e2eFile, caller, authzLadder, fileProbes, base) {
+function entrySource(e2eFile, caller, authzLadder, fileProbes) {
   const J = JSON.stringify;
   return `
 ${recorderPreamble()}
@@ -292,7 +277,7 @@ const BEARER_ENV = { ...${J(caller.env)}, TEST_RESET_TOKEN: process.env.TEST_RES
 const AUTHZ_LADDER = ${J(authzLadder ?? null)};
 const UNAUTHORIZED_CREDS = ${J(caller.unauthorized)};
 const OTHER_TENANT_CREDS = ${J(caller.otherTenant)};
-const BASE = ${J(base)};
+const BASE = ${J(BASE)};
 
 export async function run() {
   const compile = async (ts) => (await esbuildTransform(ts, { loader: "ts", format: "cjs" })).code;
@@ -331,10 +316,9 @@ export async function run() {
 `;
 }
 
-/** Dependency set → the `node_modules` installed for it, or being installed. */
-const installed = new Map();
-const INSTALLS = mkdtempSync(join(tmpdir(), "loom-bhmk-deps-"));
-process.on("exit", () => rmSync(INSTALLS, { recursive: true, force: true }));
+/** Where the dependency sets are installed, one directory per set.  The process that starts
+ *  the lanes makes it and removes it; the lanes share it. */
+const INSTALLS = process.env.LOOM_BH_MIKRO_INSTALLS;
 
 /** The project's dependencies, installed once per distinct set: most cases
  *  generate the same one, and an install takes longer than the case. */
@@ -343,21 +327,32 @@ async function installDeps(deplDir) {
     readFileSync(join(deplDir, "package.json"), "utf8"),
   );
   const set = JSON.stringify([dependencies, devDependencies, optionalDependencies, overrides]);
-  if (!installed.has(set)) {
-    // Of its own: an install that failed leaves its directory behind, and the next set
-    // must not meet it.
-    const dir = mkdtempSync(join(INSTALLS, "set-"));
-    copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
-    const install = execute("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir });
-    installed.set(set, install.then(() => join(dir, "node_modules")));
-    // The next case with this set tries again.
-    install.catch(() => installed.delete(set));
+  const dir = join(INSTALLS, createHash("sha256").update(set).digest("hex"));
+  const deadline = Date.now() + 300_000;
+  while (!existsSync(join(dir, "installed"))) {
+    try {
+      // The lane that makes the directory installs the set; the others wait for it.
+      mkdirSync(dir);
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+      if (Date.now() > deadline) throw new Error(`another lane never finished installing ${set}`);
+      await new Promise((r) => setTimeout(r, 200));
+      continue;
+    }
+    try {
+      copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
+      execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
+      writeFileSync(join(dir, "installed"), "");
+    } catch (err) {
+      // Out of the way, so the next case with this set tries again.
+      renameSync(dir, `${dir}-failed-${process.pid}-${Date.now()}`);
+      throw err;
+    }
   }
-  symlinkSync(await installed.get(set), join(deplDir, "node_modules"), "dir");
+  symlinkSync(join(dir, "node_modules"), join(deplDir, "node_modules"), "dir");
 }
 
-async function runCase(c, { databaseUrl, port }) {
-  const base = EXTERNAL_BASE ?? `http://127.0.0.1:${port}`;
+async function runCase(c) {
   const genDir = mkdtempSync(join(tmpdir(), `loom-bhmk-${c.name}-`));
   const workDir = join(WORK, c.name);
   mkdirSync(workDir, { recursive: true });
@@ -373,9 +368,9 @@ async function runCase(c, { databaseUrl, port }) {
     // Only a model with an extern member or a test case has files to scaffold;
     // `generate` refuses a missing extern file.
     if (/\b(extern|testCase)\b/.test(c.source)) {
-      await execute("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir]);
+      execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir], { stdio: "pipe" });
     }
-    await execute("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir]);
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir], { stdio: "pipe" });
     fakes = await startSidecars(srcPath, c.source, { genDir, caseName: c.name });
     const deplDir = findNodeDeployable(genDir);
     const e2eDir = join(genDir, "e2e");
@@ -411,33 +406,33 @@ async function runCase(c, { databaseUrl, port }) {
       // Clean DB per case (mikroorm schema.update is additive, so a stale table
       // from the previous case would otherwise linger), else the 2nd case sees
       // rows/columns it didn't create.
-      await resetDatabase(databaseUrl);
+      await resetDatabase(DATABASE_URL);
       // A deployable that keeps state in several databases connects to each
       // further one through its own variable: each is created beside
-      // the lane's own on the same server and cleaned the same way.
-      extraDbEnv = await prepareExtraDatabases(deplDir, databaseUrl);
+      // DATABASE_URL's on the same server and cleaned the same way.
+      extraDbEnv = await prepareExtraDatabases(deplDir);
 
       // Boot the generated Hono server (`npm run dev`).  `schema.update()` runs
       // before serve(), so a listening port implies a migrated schema.
-      // Nothing may still be listening on the port: `waitForPort` below cannot tell
+      // Nothing may still be listening on PORT: `waitForPort` below cannot tell
       // this case's server from a previous case's leftover, and answering with
       // the wrong app against a freshly-dropped schema is exactly the 500 this
       // guards (see proc.mjs).
-      await waitForPortFree(port);
+      await waitForPortFree(PORT);
       // A gated broker counts the backend's boot from here.
       fakes.backendStarting();
       server = spawn("npm", ["run", "dev"], {
         cwd: deplDir,
         stdio: "pipe",
         detached: true, // own process group so we can SIGTERM tsx + its child
-        env: { ...process.env, DATABASE_URL: databaseUrl, ...extraDbEnv, PORT: String(port), ...oidcEnv, ...fakes.env },
+        env: { ...process.env, DATABASE_URL, ...extraDbEnv, PORT: String(PORT), ...oidcEnv, ...fakes.env },
       });
       let serverLog = "";
       server.stdout.on("data", (d) => { serverLog += d; });
       server.stderr.on("data", (d) => { serverLog += d; });
       const exited = new Promise((_, rej) => server.on("exit", (code) => rej(new Error(`node/mikroorm server exited early (code ${code})\n${serverLog.slice(-2000)}`))));
-      await Promise.race([waitForPort(port, 90_000), exited]);
-      await waitForHealth(base);
+      await Promise.race([waitForPort(PORT, 90_000), exited]);
+      await waitForHealth(BASE);
     }
 
     const entry = join(workDir, "entry.mts");
@@ -449,16 +444,15 @@ async function runCase(c, { databaseUrl, port }) {
         caller,
         AUTHZ_LADDERS[c.name] ?? null,
         fileProbes,
-        base,
       ),
     );
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const { run } = await import(pathToFileURL(bundle).href);
     const api = await run();
-    const indexProbe = EXTERNAL_BASE ? [] : await outboxIndexProbe(deplDir, databaseUrl);
+    const indexProbe = EXTERNAL_BASE ? [] : await outboxIndexProbe(deplDir);
     // A durable event reaches the broker on the relay's own poll: read the
     // broker effects once the outbox holds nothing still owed delivery.
-    if (!EXTERNAL_BASE && fakes.kinds.includes("broker")) await awaitOutboxDrained(databaseUrl);
+    if (!EXTERNAL_BASE && fakes.kinds.includes("broker")) await awaitOutboxDrained(DATABASE_URL);
     return {
       results: [...api.results.map((r) => ({ tier: "api", ...r })), ...(api.authz ?? []), ...indexProbe],
       wire: api.wire, effects: await fakes.effects(),
@@ -476,10 +470,10 @@ async function runCase(c, { databaseUrl, port }) {
  *  the migration chain gives every other adapter; here `schema.update()` cannot
  *  declare it, so boot creates it.  Probed on the booted database for every
  *  deployable that maps the outbox table. */
-async function outboxIndexProbe(deplDir, databaseUrl) {
+async function outboxIndexProbe(deplDir) {
   const entities = join(deplDir, "host", "entities.ts");
   if (!existsSync(entities) || !readFileSync(entities, "utf8").includes('"__outbox"')) return [];
-  const client = new pg.Client({ connectionString: databaseUrl });
+  const client = new pg.Client({ connectionString: DATABASE_URL });
   await client.connect();
   try {
     const r = await client.query(
@@ -509,8 +503,8 @@ const onEach = async (name, adapters, run) => {
 const at = { databaseUrl: DATABASE_URL, port: PORT };
 
 /** The run-level checks: what a `test e2e` block cannot show, each in its own module.  Each
- *  runs as a process of its own (`--check=<name>`), since several start programs in step and
- *  would hold up the other lanes, and answers whether all of it passed. */
+ *  runs as a process of its own (`--check=<name>`), since a check may hold up its
+ *  process while a program runs, and answers whether all of it passed. */
 const CHECKS = {
   // Who is answered an uploaded file, which a `test e2e` block cannot upload.
   "file-access": () => reported("file-access  [mikroorm]", () => runFileAccessChecksOnMikroorm(at)),
@@ -586,11 +580,11 @@ const CHECKS = {
 };
 
 /** One check in a process of its own, on a lane: what it printed, and whether it passed. */
-function runCheck(name, { databaseUrl, port }) {
+function runCheck(name, { env }) {
   return new Promise((done, fail) => {
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), `--check=${name}`], {
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, DATABASE_URL: databaseUrl, LOOM_BH_MIKRO_PORT: String(port) },
+      env,
     });
     let out = "";
     child.stdout.on("data", (d) => { out += d; });
@@ -606,6 +600,71 @@ if (check !== undefined) {
   // Several of them have their callers' tokens signed by it.
   await startMockIssuer();
   process.exit((await CHECKS[check]()) ? 0 : 1);
+}
+
+/** A lane's process (`--lane`): runs the cases it is sent, one after another, and sends back
+ *  what each gave.  A process, and not a promise of the starting one, because a case starts
+ *  programs and sidecars synchronously: in one process that would stop the requests of every
+ *  other lane for longer than a server keeps an idle connection, and the next of them fail. */
+if (process.argv.includes("--lane")) {
+  oidc = await startMockIssuer();
+  process.on("disconnect", () => process.exit());
+  process.on("message", async (c) => {
+    const answer = await runCase(c).then(
+      (out) => ({ out }),
+      (err) => ({ error: err?.message ?? String(err) }),
+    );
+    process.send(answer);
+  });
+  process.send("ready");
+  // Its work comes from the process that started it.
+  await new Promise(() => {});
+}
+
+/** The lanes: the first has DATABASE_URL and PORT, each other a database beside that one and
+ *  a port far enough away for a check that takes a few. */
+async function prepareLanes() {
+  const installs = mkdtempSync(join(tmpdir(), "loom-bhmk-deps-"));
+  process.on("exit", () => rmSync(installs, { recursive: true, force: true }));
+  const lanes = [];
+  for (let i = 0; i < LANES; i++) {
+    const url = new URL(DATABASE_URL);
+    if (i > 0) {
+      url.pathname += `_lane${i}`;
+      await ensureDatabase(url.pathname.slice(1));
+    }
+    lanes.push({
+      env: { ...process.env, DATABASE_URL: url.toString(), LOOM_BH_MIKRO_PORT: String(PORT + 100 * i), LOOM_BH_MIKRO_INSTALLS: installs },
+      worker: null,
+    });
+  }
+  return lanes;
+}
+
+/** Case `c` on a lane, whose process starts with its first case (and again after it died). */
+async function runOnLane(c, lane) {
+  /** The next message of the lane's process; fails when it ends first. */
+  const next = () =>
+    new Promise((done, fail) => {
+      const { worker } = lane;
+      const ended = (code, signal) => {
+        lane.worker = null;
+        fail(new Error(`the lane's process ended (${signal ?? `code ${code}`})`));
+      };
+      worker.once("exit", ended);
+      worker.once("message", (m) => {
+        worker.off("exit", ended);
+        done(m);
+      });
+    });
+  if (!lane.worker) {
+    lane.worker = fork(fileURLToPath(import.meta.url), ["--lane"], { env: lane.env });
+    await next();
+  }
+  lane.worker.send(c);
+  const { out, error } = await next();
+  if (error !== undefined) throw new Error(error);
+  return out;
 }
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
@@ -645,9 +704,6 @@ for (const c of skipped) {
   process.stdout.write(`\n▶ ${c.name}  [mikroorm]\n  ⤼ SKIPPED (tracked gap): ${MIKRO_SKIP[c.name]}\n`);
 }
 
-// One issuer for the whole run, the hand-written checks included.
-oidc = await startMockIssuer();
-
 // Cross-backend runtime wire differential (M-T9.11).  The persistence adapter
 // must not change the WIRE: this leg is byte-compared against the SAME
 // canonical golden the default-adapter legs are, so an adapter that serializes
@@ -658,11 +714,11 @@ const checks = EXTERNAL_BASE ? [] : Object.keys(CHECKS).filter((name) => only.le
 
 // A sidecar wipes the one server CI has of its kind, so two cases with one never overlap.
 const jobs = [
-  ...active.map((c) => ({ name: c.name, exclusive: mayNeedSidecars(c.source), run: (lane) => runCase(c, lane) })),
+  ...active.map((c) => ({ name: c.name, exclusive: mayNeedSidecars(c.source), run: (lane) => runOnLane(c, lane) })),
   ...checks.map((name) => ({ name, run: (lane) => runCheck(name, lane) })),
 ];
 const seconds = new Map();
-const outcomes = startLanes(jobs, EXTERNAL_BASE ? [at] : await prepareLanes(), async (job, lane) => {
+const outcomes = startLanes(jobs, await prepareLanes(), async (job, lane) => {
   const t0 = Date.now();
   try {
     return await job.run(lane);
