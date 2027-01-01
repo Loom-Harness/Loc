@@ -321,6 +321,23 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
   return [...out, ...collectApiCallSites(root, target, newName)];
 }
 
+/** The routes of `root` whose path has a `{newName}` that `target`, a field of the record they
+ *  send, does not fill: under that name the placeholder would fill it. */
+export function routesTaking(root: AstNode, target: AstNode, newName: string): AstNode[] {
+  const name = (target as { name?: unknown }).name;
+  if (typeof name !== "string" || !isPayloadDecl(target.$container)) return [];
+  return AstUtils.streamAst(root)
+    .filter(isRoute)
+    .filter(
+      (route) =>
+        !!route.$cstNode && // macro-written: its path follows the new name
+        route.path.includes(`{${newName}}`) &&
+        sentRecord(route.sends) === target.$container &&
+        !route.binds.some((b) => b.field === name && b.source === "path" && b.wire === newName),
+    )
+    .toArray();
+}
+
 /** The names a dotted path starts with, one token each. */
 const nameTokens = (path: AstNode): CstNode[] =>
   path.$cstNode

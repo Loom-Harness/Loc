@@ -65,6 +65,31 @@ describe("rename of a field a route's path fills", () => {
   });
 });
 
+describe("rename of a field to a placeholder another field fills", () => {
+  const model = (path: string, binds: string): string => `system S {
+  subdomain D { context O has handlers {
+    query Q { §name: string  other: string }
+    queryHandler Q(c: Q): string { return c.name + c.other }
+  } }
+  api A has routes(of: D) { route GET "${path}" send O.Q { ${binds} } }
+}`;
+
+  it.each([
+    ["beside its own placeholder", "/q/{name}/{label}", 'other: path "label"'],
+    ["from the query string", "/q/{label}", 'other: path "label"'],
+  ])("is refused, %s", async (_, path, binds) => {
+    await expect(rename(model(path, binds), "label")).rejects.toThrow(
+      /main\.ddd:6: the path of this route has a '\{label\}' that another field fills/,
+    );
+  });
+
+  it("goes ahead where the placeholder is its own", async () => {
+    expect(await rename(model("/q/{label}", 'name: path "label"'), "label")).toContain(
+      'label: path "label"',
+    );
+  });
+});
+
 describe("rename beside a parameter with the name of the state it is assigned to", () => {
   const hosts: Record<string, (state: string, param: string, body: string) => string> = {
     component: (s, p, b) =>
@@ -106,6 +131,25 @@ language E { term Task { plural: Tasks } }
   it("goes ahead where it does not", async () => {
     const out = await renamed({ "a.ddd": TASK, "main.ddd": main(": true", "done") }, "heading");
     expect(out["a.ddd"]).toContain("heading: string");
+  });
+
+  it.each([
+    ["title", `title: "Hello" body: Text { "x" }`],
+    ["label", `body: Stat { label: "Hello", value: "1" }`],
+    ["state", `state { n: int = 1 } body: Text { "x" }`],
+    ["data", `body: QueryView { of: A.listTasks(), paged: true, data: rows => Text { "x" } }`],
+  ])("goes ahead beside a word of the language that reads `%s`", async (name, page) => {
+    const main = `import "./a.ddd"
+system S { ui W {
+  page P { route: "/p" ${page} }
+  page Bad { route: "/b" body: Text { "x" : } }
+} }`;
+    const out = await renamed(
+      { "a.ddd": TASK.replace("title", name), "main.ddd": main },
+      "heading",
+    );
+    expect(out["a.ddd"]).toContain("heading: string");
+    expect(out["main.ddd"]).toBe(main);
   });
 
   it("rewrites the same text once the error is gone", async () => {
