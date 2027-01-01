@@ -135,6 +135,11 @@ the runner's RSS.
   `services: postgres` sidecar). Needs `node` + a reachable `DATABASE_URL`
   (plain `postgres://` form); run: `node run-mikroorm.mjs`. `LOOM_BH_MIKRO_BASE`
   dispatches at an already-running server (skips the npm install + boot).
+  Cases and run-level checks run on up to four lanes at once (`lanes.mjs`), each
+  with its own database (`<db>_lane<i>`) and port (100 apart), and are reported
+  in list order; `LOOM_BH_MIKRO_LANES=1` runs them in turn. Cases that use a
+  sidecar never overlap, since CI has one server of each kind. A run-level check
+  is a process of its own: `node run-mikroorm.mjs save-order` runs one.
 - **pagination** — the M-T1.1 / M-T2.6 runtime acceptance capstone
   (`pagination.mjs`, fixture `pagination.ddd`). Boots the generated Hono
   backend on PGlite (same in-process boot as `run.mjs`), then **seeds 1000
