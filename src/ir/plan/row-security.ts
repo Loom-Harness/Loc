@@ -46,10 +46,10 @@ export function holdsTenantRows(
 }
 
 /** The setting of a transaction that names the tenant whose rows it may touch. */
-export const TENANT_SETTING = "loom.tenant";
+export const TENANT_SETTING = "app.tenant";
 
 /** The setting that holds the caller's claim `name` (`kit/node/platform/row-seat.ts`). */
-export const claimSetting = (name: string): string => `loom.claim.${name}`;
+export const claimSetting = (name: string): string => `app.claim.${name}`;
 
 /** A table under policies: its class, and the type its tenant column has. */
 export interface SecuredTable extends TableName {
