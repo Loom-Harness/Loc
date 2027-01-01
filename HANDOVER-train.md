@@ -1,16 +1,16 @@
 # Handover: train conductor
 
-For the session that drives train 11 home and builds train 12. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
+For the session that conducts the trains. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 1 Jan 10:00Z
+## State, 1 Jan, 14:30Z
 
 | Train | State |
 |---|---|
-| 10 + 11 (#9354) | on `main` at 07:32Z (`2c3fc5a5`). The four members with another base than `main` were closed by hand |
-| 12 (#9370) | head `1f8a42e0`, CI green, handed to the merge queue about 09:58Z. Members #9349 #9362 #9353 #9359 #9358 #9360. When it lands, close #9353 #9358 #9359 #9360 by hand: their base is not `main` |
-| 13 | nothing built; the coordinator names the members |
+| 12 (#9370) | on `main` since 10:21Z (`0b70e3b2`) |
+| 13 (#9392) | on `main` since 14:28Z (`8f7fc8e3`). Members #9350 #9351 #9352 #9369 #9374 |
+| 14 | TRAIN-7 (session_01EvP37HbTc9TqZYRRnHJQuU) builds it: #9377 #9378 #9381 #9383 #9390 #9391 and the fix of two fixtures. The author of the row-security stack (session_01EvP37HJ7aL1vE4skfTWiEL) sends new heads for #9378 #9390 #9391, rebased on train 13. #9391 edits a workflow file: ask the coordinator |
 
-The coordinator switches on auto-merge; do not try it yourself. The branch `claude/train-7877-12-fixes` is a leftover and can go.
+Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`. The coordinator switches on auto-merge; do not try it yourself.
 
 ## Building a train
 
@@ -107,3 +107,14 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
   - `extract.mjs`, `sel.mjs`, `scan.mjs <tree> <k> <n> <out>`, `hits.mjs`: every inline and fixture model against the refusals of a member. Change the codes in `hits.mjs`, and the control model in `sel.mjs`.
   - `gen.mjs <k> <n>`: generate every corpus and example model on node, 6 minutes in each of two processes. The 16 parts of multi-file examples and one repro it reports are expected.
   - `checks.sh <sha>`: the checks of a head that are not green.
+
+## Added by train 13's conductor
+
+- **The MikroORM leg is no check of a PR.** It runs on `main` every two hours and nightly. Run it by hand for a member that touches node's stores, `kit/node` or the runner: `DATABASE_URL=… node run-mikroorm.mjs` in `test/behavioral`, 35 minutes on 4 lanes here.
+- **`optional-default` and `tenant-with` swap the order of a list** on that leg, under load: 6 of 12 runs on `main`, 5 of 12 on the train. Train 14 fixes the two fixtures. For such a question run the same cases many times on both trees at once: `handover-scripts/rep.sh`. Without load they passed 15 of 16 times, which proves nothing.
+- **A new word of the language** needs, beside its own tests: a model in `test/language-corpus/surface/` (`language-version`), a row in `repeated-clause`, its member in `test/system/ir-types-optional/`, and its decision's gates in both directions (`decision-gates`). Once a model of the corpus uses it, `tool-name-census` reads its output for the first time: run that one again (13 minutes).
+- **What the corpus does not switch on, CI does not typecheck.** Generate the fixtures with the switch on and typecheck them in one program (`test/sweeps/harness.ts`: `generate`, `projectOf`, `typeErrors`). Write the counts to a file, vitest hides the log of a passing test, and seed one error as a control.
+- **Names that reach a database** are settled before the train lands. A later rename has to clean up in applied databases.
+- `run.sh` with an empty list runs the whole suite. Its list must hold at least one file.
+- Light and heavy lists at once overload the machine: 71 heavy files were not through after 95 minutes. Once CI has passed the same files, stop the local run.
+- `fails.sh <job id>` prints the failing tests of a CI job with their messages.
