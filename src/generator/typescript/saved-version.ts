@@ -15,7 +15,6 @@
 
 import { countsRowVersion, rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import type { AggregateIR, BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
-import { aggregateIsVersioned } from "../../ir/util/versioned-capability.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { allOf, drizzleStoredRow, mikroStoredRow, namesTenant } from "./stored-row.js";
 import { T } from "./ts-symbols.js";
@@ -40,7 +39,8 @@ export const savedVersionOnUpdate = (indent: string, local = "expected"): string
 /** True when `agg` has the member `rowVersion`, which then follows the row's version.  One with
  *  save-time preconditions has it too, though its routes take no `If-Match`. */
 export const showsVersion = (agg: AggregateIR): boolean =>
-  countsRowVersion(agg) && aggregateIsVersioned(agg);
+  countsRowVersion(agg) &&
+  agg.fields.some((f) => f.name === ROW_VERSION_FIELD && f.access === "token");
 
 /** Applied once the write (and its transaction) has succeeded. */
 export const applySavedVersion = (agg: AggregateIR, indent: string): string =>
