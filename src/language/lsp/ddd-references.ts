@@ -52,19 +52,20 @@ export class DddReferencesProvider extends DefaultReferencesProvider {
       return dedupe([...fromDefault, ...refs]);
     }
 
-    const uri = document.textDocument.uri;
-    const extra: Location[] = collectMemberUsages(document, target).map((cst) =>
-      Location.create(uri, cst.range),
-    );
+    const extra: Location[] = [];
     const root = document.parseResult.value as Model;
     for (const model of [root, ...composedFor(root)]) {
-      const modelUri = AstUtils.getDocument(model).textDocument.uri;
+      const doc = AstUtils.getDocument(model);
+      const modelUri = doc.textDocument.uri;
+      for (const cst of collectMemberUsages(doc, target))
+        extra.push(Location.create(modelUri, cst.range));
       for (const site of collectNameSites(model, target, "_"))
         extra.push(Location.create(modelUri, site.cst.range));
     }
     if (params.context?.includeDeclaration) {
       const nameNode = this.nameProvider.getNameNode(target);
-      if (nameNode) extra.push(Location.create(uri, nameNode.range));
+      if (nameNode)
+        extra.push(Location.create(AstUtils.getDocument(target).textDocument.uri, nameNode.range));
     }
     return dedupe([...fromDefault, ...extra]);
   }

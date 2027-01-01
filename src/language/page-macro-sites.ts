@@ -38,7 +38,8 @@ export interface PageMacroSite {
   readonly call: PostfixChain;
   /** The element whose entries it writes. */
   readonly element: BuilderCall;
-  /** What `of:` names, and the expression that names it; `menu` reads the ui around it. */
+  /** What `of:` names, and the expression that names it; `menu` reads the ui around it.
+   *  The declaration may stand in another file, so it is read through `current`. */
   readonly of?: {
     readonly declaration: Aggregate | EntityPart | Workflow | Projection;
     readonly at: Expression;
@@ -55,11 +56,48 @@ export interface PageMacroSite {
   readonly write: () => readonly Expression[];
 }
 
+/** `node` as the last parse of its file has it.  An edit in a body parses a file again and
+ *  leaves the macros that read its declarations as they are, so a node they kept is of the
+ *  former tree: the same declaration is the one of the same kind and name in the same place. */
+export function current<T extends AstNode>(node: T): T {
+  const root = AstUtils.findRootNode(node);
+  const now = root.$document?.parseResult.value;
+  if (!now || now === root) return node;
+  const path: AstNode[] = [];
+  for (let n: AstNode | undefined = node; n && n !== root; n = n.$container) path.unshift(n);
+  let at: AstNode | undefined = now;
+  for (const step of path) {
+    const name = (step as { name?: unknown }).name;
+    at = AstUtils.streamContents(at).find(
+      (c) =>
+        c.$type === step.$type &&
+        (name === undefined
+          ? c.$containerProperty === step.$containerProperty &&
+            c.$containerIndex === step.$containerIndex
+          : (c as { name?: unknown }).name === name),
+    );
+    if (!at) return node;
+  }
+  return at as T;
+}
+
 const _sites = new WeakMap<AstNode, PageMacroSite[]>();
 
 export function recordPageMacroSite(site: PageMacroSite): void {
   const root = AstUtils.findRootNode(site.element);
-  _sites.set(root, [...(_sites.get(root) ?? []), site]);
+  const { of } = site;
+  const kept: PageMacroSite = of
+    ? {
+        ...site,
+        of: {
+          at: of.at,
+          get declaration() {
+            return current(of.declaration);
+          },
+        },
+      }
+    : site;
+  _sites.set(root, [...(_sites.get(root) ?? []), kept]);
 }
 
 /** The page macros written in the file of `root`. */

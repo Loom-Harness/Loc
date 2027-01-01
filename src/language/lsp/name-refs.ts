@@ -60,6 +60,7 @@ import { typingFor } from "../typing/shared.js";
 import { changeableDecl } from "../typing/ty.js";
 import { contextValueObjects } from "../ui-value-object.js";
 import { collectApiCallSites } from "./api-call-refs.js";
+import { lvalueDecl } from "./member-refs.js";
 
 /** One token to rewrite when the target takes a new name. */
 export interface NameSite {
@@ -199,7 +200,7 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       isLValue(node) &&
       !node.thisRef &&
       node.head === name &&
-      envForNode(node).resolve(name)?.origin === target
+      lvalueDecl(node) === target
     ) {
       // `state := "sent"` in a workflow or a fold
       push(at(node, "head"));

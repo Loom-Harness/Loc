@@ -1063,6 +1063,16 @@ export function membersOfType(t: Ty): MemberCompletion[] {
 export function stepIntoNode(t: Ty, name: string): AstNode | undefined {
   switch (t.kind) {
     case "record": {
+      // What a `test e2e` client receives: the members of what the api sends.
+      if (t.shape.of === "wire") return stepIntoNode(t.shape.ref, name);
+      if (t.shape.of === "tagged") {
+        // A field several variants carry is of no one declaration.
+        const { ref } = t.shape;
+        const found = new Set(
+          (ref.kind === "union" ? ref.variants : [ref]).flatMap((v) => stepIntoNode(v, name) ?? []),
+        );
+        return found.size === 1 ? [...found][0] : undefined;
+      }
       const r = declaredRecord(t);
       switch (r?.of) {
         case "aggregate":
