@@ -9,8 +9,16 @@
 // A bare top-level `context` is intentionally NOT flagged here: with zero
 // systems it keeps its legacy single-deployable meaning (loose context).
 
-import { type AstNode, AstUtils, type URI, UriUtils, type ValidationAcceptor } from "langium";
+import {
+  type AstNode,
+  AstUtils,
+  type LangiumDocument,
+  type URI,
+  UriUtils,
+  type ValidationAcceptor,
+} from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { rootToRead } from "../composed-roots.js";
 import type { DddServices } from "../ddd-module.js";
 import type { Model } from "../generated/ast.js";
 import {
@@ -34,12 +42,23 @@ import {
  *  excluded, so two independent single-system projects loaded into the same
  *  LSP workspace don't spuriously count each other's `system` (C12). */
 function importClosure(model: Model, services: DddServices): Set<string> {
+  const docs = services.shared.workspace.LangiumDocuments.all;
+  return connectedTo([AstUtils.getDocument(model).uri.toString()], docs);
+}
+
+/** URI strings of every document connected with one of `starts`, themselves included,
+ *  through `import` edges in both directions, and through `linked` where given. */
+export function connectedTo(
+  starts: Iterable<string>,
+  docs: Iterable<LangiumDocument>,
+  linked: (doc: LangiumDocument) => Iterable<string> = () => [],
+): Set<string> {
   const adj = new Map<string, Set<string>>();
   const link = (a: string, b: string) => {
     (adj.get(a) ?? adj.set(a, new Set()).get(a)!).add(b);
     (adj.get(b) ?? adj.set(b, new Set()).get(b)!).add(a);
   };
-  for (const doc of services.shared.workspace.LangiumDocuments.all) {
+  for (const doc of docs) {
     const root = doc.parseResult?.value as Model | undefined;
     const fromKey = doc.uri.toString();
     if (!adj.has(fromKey)) adj.set(fromKey, new Set());
@@ -53,10 +72,10 @@ function importClosure(model: Model, services: DddServices): Set<string> {
       }
       link(fromKey, to.toString());
     }
+    for (const to of linked(doc)) link(fromKey, to);
   }
-  const start = AstUtils.getDocument(model).uri.toString();
-  const seen = new Set<string>([start]);
-  const queue = [start];
+  const seen = new Set<string>(starts);
+  const queue = [...seen];
   while (queue.length > 0) {
     const cur = queue.shift()!;
     for (const nb of adj.get(cur) ?? []) {
@@ -83,9 +102,9 @@ export function composedRoots(model: Model, services: DddServices | undefined): 
   const closure = importClosure(model, services);
   const out: Model[] = [];
   for (const doc of services.shared.workspace.LangiumDocuments.all) {
-    const root = doc.parseResult?.value as Model | undefined;
-    if (!root || root === model) continue;
-    if (!closure.has(doc.uri.toString())) continue;
+    if (doc === model.$document || !closure.has(doc.uri.toString())) continue;
+    const root = rootToRead(doc);
+    if (!root) continue;
     out.push(root);
   }
   return out;

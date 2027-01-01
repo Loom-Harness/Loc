@@ -22,9 +22,10 @@ export function bootMacros(shared: LangiumSharedServices): void {
 // access (validators, LSP code-actions, tests).
 export {
   collectUnresolvedMacroRefs,
-  drainMacroDiagnostics,
+  expandDocuments,
   getMacroRefDeps,
   type MacroRefDeps,
+  macroDiagnostics,
   registerMacroExpander,
   resolveMacroArgs,
 } from "./expander.js";
