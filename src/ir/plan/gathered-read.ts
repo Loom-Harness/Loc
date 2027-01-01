@@ -28,6 +28,7 @@ import type {
   ProjectionIR,
   SystemIR,
 } from "../types/loom-ir.js";
+import { DATABASE_RESOURCE_KINDS } from "../util/databases.js";
 import { homeOf } from "../util/home-of.js";
 import { rowReads } from "../util/join-read.js";
 import { byIdReadGate } from "./gate-ladder.js";
@@ -82,6 +83,37 @@ export function sharesStorage(
 ): boolean | undefined {
   const sa = stateBinding(dep, sys, a)?.storageName;
   const sb = stateBinding(dep, sys, b)?.storageName;
+  if (sa === undefined || sb === undefined) return undefined;
+  return sa === sb;
+}
+
+/** The storage of the database hosted context `ctx` lives in (`contextDatabase`): its
+ *  `state` binding's, else, for one that keeps only an event log, the deployable's
+ *  first.  Undefined when the deployable binds neither for it. */
+function homeStorage(
+  dep: Pick<DeployableIR, "dataSourceNames">,
+  sys: Pick<SystemIR, "dataSources">,
+  ctx: string,
+): string | undefined {
+  const state = stateBinding(dep, sys, ctx);
+  if (state) return state.storageName;
+  const bound = dep.dataSourceNames.flatMap((name) => {
+    const d = sys.dataSources.find((x) => x.name === name);
+    return d && DATABASE_RESOURCE_KINDS.has(d.kind) ? [d] : [];
+  });
+  return bound.some((d) => d.contextName === ctx) ? bound[0]!.storageName : undefined;
+}
+
+/** Whether hosted contexts `a` and `b` live in the same database of `dep`, an event
+ *  log's context included; undefined when `dep` keeps nothing of either. */
+export function sharesDatabase(
+  dep: Pick<DeployableIR, "dataSourceNames">,
+  sys: Pick<SystemIR, "dataSources">,
+  a: string,
+  b: string,
+): boolean | undefined {
+  const sa = homeStorage(dep, sys, a);
+  const sb = homeStorage(dep, sys, b);
   if (sa === undefined || sb === undefined) return undefined;
   return sa === sb;
 }

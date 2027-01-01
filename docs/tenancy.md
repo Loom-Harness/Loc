@@ -713,6 +713,10 @@ if (!(await customersReadPort.admitsVault([aggregate.vault].filter((v) => v != n
 A reference to the registry asks the port only whether the tenant exists
 (`existsOrg`), under no gate and no read scope.
 
+A context that keeps only an event log lives in the deployable's first database, so
+the references its events name, and those others hold to its aggregates, are checked
+from there (`sharesDatabase`).
+
 There is no foreign key between two databases, so nothing stops a later delete
 of the referenced row; the next save of the referencing row is then refused.
 A context's code names another database's context only through its port
