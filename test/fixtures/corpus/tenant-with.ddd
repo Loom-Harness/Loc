@@ -261,7 +261,10 @@ system TenantWith {
 
   test e2e "a with block creates each reminder in the named tenant, from a reactor and from a request" against d {
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    // Two listeners note each invoice side by side: the reminders are read in the order of
+    // their notes, and the invoices opened one at a time, so equal notes have an order too.
     let a1 = CoreApi.createInvoice(number: "A-1", amountDue: 5)
+    settle
     let a2 = CoreApi.createInvoice(number: "A-2", amountDue: 0)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     let g1 = CoreApi.createInvoice(number: "G-1", amountDue: 7)
@@ -272,7 +275,7 @@ system TenantWith {
 
     settle
     // Each tenant sees the one reminder for its own owing invoice.
-    expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
+    expect(CoreApi.listReminders(sortKey: "note", sortDir: "asc").items.where(r => r.note == "repriced").count).toBe(1)
     // The entries name the tenant here: a wire golden reads every guid as `<uuid>`.
     // The reaction entered each owing tenant once, as the system.  Alice caused it,
     // and only her own tenant is told.
@@ -293,16 +296,16 @@ system TenantWith {
     CoreApi.destroyInvoice(id: a2.id)
     expect(CoreApi.getInvoiceById(id: a2.id)).toThrow(404)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
-    expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
+    expect(CoreApi.listReminders(sortKey: "note", sortDir: "asc").items.where(r => r.note == "repriced").count).toBe(1)
 
     // A request frame: acme's caller puts a reminder into globex.  The row is
     // globex's, acme still sees only its own, and the caller stays alice.
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let sent = CoreApi.remindOrgHandler(org: "00000000-0000-4000-8000-0000000000b2", note: "from acme")
     expect(sent).toBe(1)
-    expect(CoreApi.listReminders().items.where(r => r.note == "from acme").count).toBe(0)
+    expect(CoreApi.listReminders(sortKey: "note", sortDir: "asc").items.where(r => r.note == "from acme").count).toBe(0)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
-    expect(CoreApi.listReminders().items.where(r => r.note == "from acme").count).toBe(1)
+    expect(CoreApi.listReminders(sortKey: "note", sortDir: "asc").items.where(r => r.note == "from acme").count).toBe(1)
   }
 
   test e2e "each entry into a tenant leaves an override entry there, also when the block fails" against d {
@@ -319,7 +322,7 @@ system TenantWith {
     let trail = CoreApi.trail()
     expect(trail.total).toBe(2)
     expect(trail.items.where(e => e.kind == override and e.targetType == "Org" and e.targetId == "00000000-0000-4000-8000-0000000000d4" and e.action == "RemindOrgHandler" and e.operatingTenant == "00000000-0000-4000-8000-0000000000d4").count).toBe(2)
-    expect(CoreApi.listReminders().items.count).toBe(1)
+    expect(CoreApi.listReminders(sortKey: "note", sortDir: "asc").items.count).toBe(1)
     // Entries belong to the tenant entered.
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
     expect(CoreApi.trail().items.where(e => e.targetId == "00000000-0000-4000-8000-0000000000d4").count).toBe(0)
@@ -329,10 +332,10 @@ system TenantWith {
     as { id: "carol", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "clerk" }
     let i = CoreApi.createInvoice(number: "I-1", amountDue: 0)
     settle
-    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" and r.note == "opened").count).toBe(1)
-    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" and r.note == "queued").count).toBe(1)
+    expect(CoreApi.listReminders(sortKey: "note", sortDir: "asc").items.where(r => r.invoice == "I-1" and r.note == "opened").count).toBe(1)
+    expect(CoreApi.listReminders(sortKey: "note", sortDir: "asc").items.where(r => r.invoice == "I-1" and r.note == "queued").count).toBe(1)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
-    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1").count).toBe(0)
+    expect(CoreApi.listReminders(sortKey: "note", sortDir: "asc").items.where(r => r.invoice == "I-1").count).toBe(0)
   }
 
   test e2e "a row saved in another tenant delivers its events there with no user" against d {

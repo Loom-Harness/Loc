@@ -199,19 +199,19 @@
     {
       "seq": 19,
       "method": "GET",
-      "path": "/api/entries",
+      "path": "/api/entries?dir=asc&sort=label",
       "status": 200,
       "body": {
         "items": [
           {
             "empty": true,
             "id": "<volatile:key>",
-            "label": "put out"
+            "label": "put none"
           },
           {
             "empty": true,
             "id": "<volatile:key>",
-            "label": "put none"
+            "label": "put out"
           },
           {
             "empty": false,
@@ -284,14 +284,24 @@
     {
       "seq": 28,
       "method": "GET",
-      "path": "/api/shelves?pageSize=100",
+      "path": "/api/shelves?dir=asc&pageSize=100&sort=label",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
-            "label": "out",
+            "label": "asked none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked out",
             "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "asked three",
+            "slots": 3
           },
           {
             "id": "<volatile:key>",
@@ -300,42 +310,17 @@
           },
           {
             "id": "<volatile:key>",
-            "label": "three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
             "label": "none",
             "slots": null
           },
           {
             "id": "<volatile:key>",
-            "label": "three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "put out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "put none",
+            "label": "noted none",
             "slots": null
           },
           {
             "id": "<volatile:key>",
-            "label": "put three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "ordered out",
+            "label": "noted out",
             "slots": 7
           },
           {
@@ -345,33 +330,48 @@
           },
           {
             "id": "<volatile:key>",
+            "label": "ordered out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
             "label": "ordered three",
             "slots": 3
           },
           {
             "id": "<volatile:key>",
-            "label": "asked out",
+            "label": "out",
             "slots": 7
           },
           {
             "id": "<volatile:key>",
-            "label": "asked none",
+            "label": "out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put none",
             "slots": null
           },
           {
             "id": "<volatile:key>",
-            "label": "asked three",
+            "label": "put out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put three",
             "slots": 3
           },
           {
             "id": "<volatile:key>",
-            "label": "noted out",
-            "slots": 7
+            "label": "three",
+            "slots": 3
           },
           {
             "id": "<volatile:key>",
-            "label": "noted none",
-            "slots": null
+            "label": "three",
+            "slots": 3
           }
         ],
         "page": 1,
@@ -383,49 +383,19 @@
     {
       "seq": 29,
       "method": "GET",
-      "path": "/api/entries?pageSize=100",
+      "path": "/api/entries?dir=asc&pageSize=100&sort=label",
       "status": 200,
       "body": {
         "items": [
           {
             "empty": true,
             "id": "<volatile:key>",
-            "label": "put out"
-          },
-          {
-            "empty": true,
-            "id": "<volatile:key>",
-            "label": "put none"
-          },
-          {
-            "empty": false,
-            "id": "<volatile:key>",
-            "label": "put three"
-          },
-          {
-            "empty": true,
-            "id": "<volatile:key>",
-            "label": "ordered out"
-          },
-          {
-            "empty": true,
-            "id": "<volatile:key>",
-            "label": "ordered none"
-          },
-          {
-            "empty": false,
-            "id": "<volatile:key>",
-            "label": "ordered three"
+            "label": "asked none"
           },
           {
             "empty": true,
             "id": "<volatile:key>",
             "label": "asked out"
-          },
-          {
-            "empty": true,
-            "id": "<volatile:key>",
-            "label": "asked none"
           },
           {
             "empty": false,
@@ -435,12 +405,7 @@
           {
             "empty": true,
             "id": "<volatile:key>",
-            "label": "noted out seen"
-          },
-          {
-            "empty": true,
-            "id": "<volatile:key>",
-            "label": "noted out"
+            "label": "noted none"
           },
           {
             "empty": true,
@@ -450,7 +415,42 @@
           {
             "empty": true,
             "id": "<volatile:key>",
-            "label": "noted none"
+            "label": "noted out"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "noted out seen"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "ordered none"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "ordered out"
+          },
+          {
+            "empty": false,
+            "id": "<volatile:key>",
+            "label": "ordered three"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "put none"
+          },
+          {
+            "empty": true,
+            "id": "<volatile:key>",
+            "label": "put out"
+          },
+          {
+            "empty": false,
+            "id": "<volatile:key>",
+            "label": "put three"
           }
         ],
         "page": 1,
@@ -543,73 +543,13 @@
     {
       "seq": 38,
       "method": "GET",
-      "path": "/api/shelves?pageSize=100",
+      "path": "/api/shelves?dir=asc&pageSize=100&sort=label",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
-            "label": "out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "put out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "put none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "put three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "ordered out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "ordered none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "ordered three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "asked out",
+            "label": "asked",
             "slots": 7
           },
           {
@@ -619,22 +559,17 @@
           },
           {
             "id": "<volatile:key>",
+            "label": "asked out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
             "label": "asked three",
             "slots": 3
           },
           {
             "id": "<volatile:key>",
-            "label": "noted out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "noted none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "hand out",
+            "label": "by hand",
             "slots": 7
           },
           {
@@ -644,18 +579,83 @@
           },
           {
             "id": "<volatile:key>",
+            "label": "hand out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
             "label": "hand three",
             "slots": 3
           },
           {
             "id": "<volatile:key>",
-            "label": "asked",
+            "label": "none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted out",
             "slots": 7
           },
           {
             "id": "<volatile:key>",
-            "label": "by hand",
+            "label": "ordered none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered out",
             "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "three",
+            "slots": 3
           }
         ],
         "page": 1,
@@ -667,73 +667,13 @@
     {
       "seq": 39,
       "method": "GET",
-      "path": "/api/shelves?pageSize=100",
+      "path": "/api/shelves?dir=asc&pageSize=100&sort=label",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
-            "label": "out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "put out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "put none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "put three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "ordered out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "ordered none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "ordered three",
-            "slots": 3
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "asked out",
+            "label": "asked",
             "slots": 7
           },
           {
@@ -743,22 +683,17 @@
           },
           {
             "id": "<volatile:key>",
+            "label": "asked out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
             "label": "asked three",
             "slots": 3
           },
           {
             "id": "<volatile:key>",
-            "label": "noted out",
-            "slots": 7
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "noted none",
-            "slots": null
-          },
-          {
-            "id": "<volatile:key>",
-            "label": "hand out",
+            "label": "by hand",
             "slots": 7
           },
           {
@@ -768,18 +703,83 @@
           },
           {
             "id": "<volatile:key>",
+            "label": "hand out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
             "label": "hand three",
             "slots": 3
           },
           {
             "id": "<volatile:key>",
-            "label": "asked",
+            "label": "none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "noted out",
             "slots": 7
           },
           {
             "id": "<volatile:key>",
-            "label": "by hand",
+            "label": "ordered none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered out",
             "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "ordered three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put none",
+            "slots": null
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put out",
+            "slots": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "put three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "three",
+            "slots": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "label": "three",
+            "slots": 3
           }
         ],
         "page": 1,

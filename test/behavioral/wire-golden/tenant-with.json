@@ -48,7 +48,7 @@
     {
       "seq": 5,
       "method": "GET",
-      "path": "/api/reminders",
+      "path": "/api/reminders?dir=asc&sort=note",
       "status": 200,
       "body": {
         "items": [
@@ -60,14 +60,14 @@
           },
           {
             "id": "<volatile:key>",
-            "invoice": "A-1",
-            "note": "queued",
+            "invoice": "A-2",
+            "note": "opened",
             "rowVersion": 1
           },
           {
             "id": "<volatile:key>",
-            "invoice": "A-2",
-            "note": "opened",
+            "invoice": "A-1",
+            "note": "queued",
             "rowVersion": 1
           },
           {
@@ -274,7 +274,7 @@
     {
       "seq": 16,
       "method": "GET",
-      "path": "/api/reminders",
+      "path": "/api/reminders?dir=asc&sort=note",
       "status": 200,
       "body": {
         "items": [
@@ -313,7 +313,7 @@
     {
       "seq": 18,
       "method": "GET",
-      "path": "/api/reminders",
+      "path": "/api/reminders?dir=asc&sort=note",
       "status": 200,
       "body": {
         "items": [
@@ -325,14 +325,14 @@
           },
           {
             "id": "<volatile:key>",
-            "invoice": "A-1",
-            "note": "queued",
+            "invoice": "A-2",
+            "note": "opened",
             "rowVersion": 1
           },
           {
             "id": "<volatile:key>",
-            "invoice": "A-2",
-            "note": "opened",
+            "invoice": "A-1",
+            "note": "queued",
             "rowVersion": 1
           },
           {
@@ -357,10 +357,16 @@
     {
       "seq": 19,
       "method": "GET",
-      "path": "/api/reminders",
+      "path": "/api/reminders?dir=asc&sort=note",
       "status": 200,
       "body": {
         "items": [
+          {
+            "id": "<volatile:key>",
+            "invoice": "handler",
+            "note": "from acme",
+            "rowVersion": 1
+          },
           {
             "id": "<volatile:key>",
             "invoice": "G-1",
@@ -377,12 +383,6 @@
             "id": "<volatile:key>",
             "invoice": "G-1",
             "note": "repriced",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "handler",
-            "note": "from acme",
             "rowVersion": 1
           }
         ],
@@ -499,7 +499,7 @@
     {
       "seq": 25,
       "method": "GET",
-      "path": "/api/reminders",
+      "path": "/api/reminders?dir=asc&sort=note",
       "status": 200,
       "body": {
         "items": [
@@ -565,7 +565,7 @@
     {
       "seq": 28,
       "method": "GET",
-      "path": "/api/reminders",
+      "path": "/api/reminders?dir=asc&sort=note",
       "status": 200,
       "body": {
         "items": [
@@ -591,7 +591,7 @@
     {
       "seq": 29,
       "method": "GET",
-      "path": "/api/reminders",
+      "path": "/api/reminders?dir=asc&sort=note",
       "status": 200,
       "body": {
         "items": [
@@ -617,10 +617,16 @@
     {
       "seq": 30,
       "method": "GET",
-      "path": "/api/reminders",
+      "path": "/api/reminders?dir=asc&sort=note",
       "status": 200,
       "body": {
         "items": [
+          {
+            "id": "<volatile:key>",
+            "invoice": "handler",
+            "note": "from acme",
+            "rowVersion": 1
+          },
           {
             "id": "<volatile:key>",
             "invoice": "G-1",
@@ -637,12 +643,6 @@
             "id": "<volatile:key>",
             "invoice": "G-1",
             "note": "repriced",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "handler",
-            "note": "from acme",
             "rowVersion": 1
           }
         ],
