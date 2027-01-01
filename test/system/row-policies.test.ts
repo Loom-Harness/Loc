@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   applyRowPolicies,
+  freeColumns,
   preparePlatformRole,
   type Query,
   requireBoundLogin,
@@ -75,7 +76,8 @@ describe("row-security.json", () => {
       ["invoicing.invoices", own, own],
       ["invoicing.lines", own, own],
     ]);
-    expect(open).toEqual([]);
+    // A table whose rows belonged to a tenant once may still have policies.
+    expect(open.map((t) => `${t.schema}.${t.table}`)).toEqual(["api.__inbox"]);
   });
 
   it("names the same tables to open when it is off", async () => {
@@ -228,6 +230,77 @@ describe("on a database", () => {
     security({ open: [rows] });
     await migrated();
     await as("app_login", async () => expect(await notes()).toEqual(["b"]));
+  });
+
+  describe("a migration of a column a policy reads", () => {
+    /** As the migrator runs one: the statements in one transaction, then the policies. */
+    const migrate = async (...statements: string[]): Promise<void> => {
+      await query("begin");
+      try {
+        for (const statement of statements) {
+          await freeColumns(query, statement);
+          await query(statement);
+        }
+        await query("commit");
+      } catch (error) {
+        await query("rollback");
+        throw error;
+      }
+      await migrated();
+    };
+    const seen = () =>
+      as("app_login", async () => {
+        await query("begin");
+        await query(`select set_config('loom.tenant', '${A}', true)`);
+        return notes();
+      });
+
+    it("drops the column, and takes the table out of row-level security", async () => {
+      await migrated();
+      await expect(query('alter table app.rows drop column "tenant_id"')).rejects.toThrow(
+        /depend on it/,
+      );
+      security({ open: [rows] });
+      await migrate('ALTER TABLE "app"."rows" DROP COLUMN "tenant_id";');
+      expect(await policies()).toEqual([]);
+      expect(await seen()).toEqual(["a", "b"]);
+    });
+
+    it("gives the column another type", async () => {
+      await migrated();
+      const text = own.replace("::uuid", "");
+      security({ secured: [{ ...rows, using: text, check: text }] });
+      await migrate(
+        'ALTER TABLE "app"."rows" ALTER COLUMN "tenant_id" TYPE TEXT USING "tenant_id"::TEXT;',
+      );
+      expect(await seen()).toEqual(["a"]);
+    });
+
+    it("drops a table another one's policy reads", async () => {
+      await query('create table app."open ""rows" (note text)');
+      await query("grant select on all tables in schema app to app_login");
+      const other = {
+        ...rows,
+        using: `${own} or exists (select from app."open ""rows")`,
+        check: own,
+      };
+      security({ secured: [other] });
+      await migrated();
+      security({ secured: [{ ...rows, using: own, check: own }] });
+      await migrate('DROP TABLE "app"."open ""rows";');
+      expect(await seen()).toEqual(["a"]);
+    });
+
+    it("leaves every policy in force when it fails, and when no policy reads the column", async () => {
+      await migrated();
+      const before = await policies();
+      const failing = ['ALTER TABLE "app"."rows" DROP COLUMN "tenant_id";', "select 1 / 0"];
+      await expect(migrate(...failing)).rejects.toThrow(/zero/);
+      expect(await policies()).toEqual(before);
+      expect(await seen()).toEqual(["a"]);
+      await freeColumns(query, 'ALTER TABLE "app"."rows" DROP COLUMN "note";');
+      expect(await policies()).toEqual(before);
+    });
   });
 
   it("names the tables that are not in line, and the policies of others", async () => {

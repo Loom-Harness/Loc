@@ -419,6 +419,9 @@ export const rowPolicyQuery = (db: ${d.db}): ${refType(tsNamed(NODE_MODULES.rowP
 /** What the runner uses of it. */
 const policy = (name: string): string => ref(tsNamed(NODE_MODULES.rowPolicies, name));
 
+/** Ahead of each statement of a migration, in its transaction. */
+const freeColumns = `await ${policy("freeColumns")}(rowPolicyQuery(tx), stmt);`;
+
 /** Where the imports of it go. */
 const rowPolicyImports = (security: RowSecurityPlan | undefined): string =>
   security ? `${tsImportSlot(NODE_MODULES.rowPolicies)}\n` : "";
@@ -617,7 +620,14 @@ async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string
     const batch = pending.slice(i, end);
     await db.transaction(async (tx) => {
       for (const m of batch) {
-        for (const stmt of m.sql) await tx.execute(sql.raw(stmt));
+        for (const stmt of m.sql) ${
+          security
+            ? `{
+          ${freeColumns}
+          await tx.execute(sql.raw(stmt));
+        }`
+            : "await tx.execute(sql.raw(stmt));"
+        }
         await tx.execute(record(schema, chain, m, entries.get(m.folderMillis)?.entry));
       }
     });
@@ -981,7 +991,14 @@ async function migrateChain(em: EntityManager, root: string, chain: string, sche
     const batch = pending.slice(i, end);
     await db.transactional(async (tx) => {
       for (const m of batch) {
-        for (const stmt of m.sql) if (stmt.trim().length > 0) await tx.execute(stmt);
+        for (const stmt of m.sql) if (stmt.trim().length > 0) ${
+          security
+            ? `{
+          ${freeColumns}
+          await tx.execute(stmt);
+        }`
+            : "await tx.execute(stmt);"
+        }
         await tx.execute(record(schema, chain, m, entries.get(m.folderMillis)?.entry));
       }
     });

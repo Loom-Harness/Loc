@@ -1024,7 +1024,22 @@ tenant's row (`loom.tenancy-row-security-no-tenant`), and on a frozen backend
 **What the migrator does.** After each migrate the owner of the tables brings them in line
 with `migrations/row-security.json`: it makes its own `loom_*` policies and removes the ones
 that are no longer wanted. It leaves a policy of another name alone, and the app logs
-`row_policy_foreign` for it. `/ready` answers 503 while a table lacks its policies.
+`row_policy_foreign` for it. `/ready` answers 503 while a table lacks its policies. Where a
+migration drops a column a policy reads, or changes its type, the policy goes in the
+migration's own transaction, so a migration that fails leaves the policies as they were.
+
+**Turning it on, and changing it, in a running system.** Stop the old version first. An app
+without the switch sets no tenant, so from the moment the policies stand it reads no rows of a
+tenant and its writes fail, while its `/ready` still answers 200. This holds from the migrate
+of the new version on, until the last old instance is gone. A rolling deploy is safe only when
+both versions have the switch on.
+
+**What the policies let through**, beside the rows of the caller's tenant:
+
+- **Rows of no tenant.** A table that also holds such rows (the audit entries, workflow
+  instances, the outbox) shows them to every caller, and takes new ones.
+- **Any new row of the outbox.** An event for another tenant is stored by whoever raises it,
+  so the app's login may add a row there for any tenant. It reads back only its own.
 
 **The logins.** The app needs a login that owns nothing (`DATABASE_URL`) beside the owner's
 (`MIGRATOR_DATABASE_URL`), on either persistence; the compose stack has both. The migrator

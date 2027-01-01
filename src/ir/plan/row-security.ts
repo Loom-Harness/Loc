@@ -57,7 +57,8 @@ export interface SecuredTable extends TableName {
 
 export interface RowSecurityPlan {
   readonly secured: readonly SecuredTable[];
-  /** The tables an earlier `on` may have left policies on. */
+  /** The tables an earlier model may have left policies on, with the switch off now, or
+   *  with rows that belong to no tenant any more. */
   readonly open: readonly TableName[];
 }
 
@@ -88,8 +89,8 @@ export function rowSecurityPlan(
       : classes.get(chain.name)?.get(table.name)?.class;
     const column = table.columns.find((c) => c.name === TENANT_COLUMN);
     const { schema, name } = table;
-    if (said === "off") open.push({ schema, name });
-    else if (tenancy !== undefined && tenancy !== "none") {
+    if (said === "off" || tenancy === undefined || tenancy === "none") open.push({ schema, name });
+    else {
       if (!column) throw new Error(`internal: '${name}' holds tenant rows and no ${TENANT_COLUMN}`);
       secured.push({
         schema,

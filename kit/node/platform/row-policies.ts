@@ -99,6 +99,38 @@ export async function preparePlatformRole(query: Query, login: string): Promise<
   }
 }
 
+const NAME = '(?:"(?:[^"]|"")+"\\.)?"(?:[^"]|"")+"';
+const COLUMN = '"(?:[^"]|"")+"';
+const DROPS_TABLE = new RegExp(`\\bdrop\\s+table\\s+(?:if\\s+exists\\s+)?(${NAME})`, "gi");
+const CHANGES_COLUMN = new RegExp(
+  `\\balter\\s+table\\s+(${NAME})\\s+(?:drop\\s+column\\s+(?:if\\s+exists\\s+)?(${COLUMN})|alter\\s+column\\s+(${COLUMN})\\s+(?:set\\s+data\\s+)?type\\b)`,
+  "gi",
+);
+
+/** Ahead of a statement of a migration, in its transaction: drops the policies of the app
+ *  that read a column the statement drops or gives another type, which Postgres refuses.
+ *  The rest stand, and a migration that fails leaves every one in force for the version
+ *  that still runs.  `applyRowPolicies` makes the new ones.  As the owner. */
+export async function freeColumns(query: Query, statement: string): Promise<void> {
+  const changed = [
+    ...[...statement.matchAll(DROPS_TABLE)].map(([, table]) => ({ table: table!, column: undefined })),
+    ...[...statement.matchAll(CHANGES_COLUMN)].map(([, table, drops, retypes]) => ({ table: table!, column: (drops ?? retypes)! })),
+  ];
+  for (const { table, column } of changed) {
+    const reading = (await query(
+      `select distinct p.polname as name, n.nspname as schema, c.relname as "table"
+         from pg_catalog.pg_depend d
+         join pg_catalog.pg_policy p on d.classid = 'pg_catalog.pg_policy'::regclass and d.objid = p.oid
+         join pg_catalog.pg_class c on c.oid = p.polrelid
+         join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+         left join pg_catalog.pg_attribute a on a.attrelid = d.refobjid and a.attnum = d.refobjsubid
+        where d.refclassid = 'pg_catalog.pg_class'::regclass and d.refobjid = to_regclass(${text(table)})
+          ${column === undefined ? "" : `and a.attname = ${text(column.slice(1, -1).replaceAll('""', '"'))}`}`,
+    )) as { name: string; schema: string; table: string }[];
+    for (const p of reading) if (p.name.startsWith(OURS)) await query(`DROP POLICY ${id(p.name)} ON ${named(p)}`);
+  }
+}
+
 /** Brings the policies in line with the model, on the tables of `schemas`.  As the owner.
  *  A table that is in line is left alone: each of these statements locks its table. */
 export async function applyRowPolicies(
