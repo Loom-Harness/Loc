@@ -48,7 +48,6 @@ import {
 } from "./repository-save-builder.js";
 import { calledFunctions, fromRow } from "./row-functions.js";
 import { rowTenantOf } from "./row-tenant.js";
-import { allOf, drizzleStoredRow } from "./stored-row.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -253,17 +252,15 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // WHOLE hierarchy's table, so `carRepo.delete(id)` happily deletes a Truck
   // row — and such ids DO reach it: the polymorphic reader hands each concrete
   // repo a base id cast to that concrete's branded id, laundering the brand.
-  // Non-TPH aggregates get `null` here, so their emission is byte-identical.
+  // `null` for an aggregate with a table of its own.
   const kindPred = kindPredicate(agg, ctx);
-  const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete");
-  const _filter = allOf(kindPred ? [...stored, kindPred] : stored);
   const observe = deleteObserve(agg, ctx);
   if (hasSavePreconditions(agg)) {
     return lines(
       ...savePreconditionDeleteMethod(agg, ctx, {
         idType: `${TT.Ids}.${agg.name}Id`,
         tableName,
-        kindPred: kindPredicate(agg, ctx),
+        kindPred,
         ...(observe ? { observe } : {}),
       }),
     );
@@ -272,7 +269,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
     ...rowVersionDeleteMethod(agg, ctx, {
       idType: `${TT.Ids}.${agg.name}Id`,
       tableName,
-      kindPred: kindPredicate(agg, ctx),
+      kindPred,
       ...(observe ? { observe } : {}),
     }),
   );

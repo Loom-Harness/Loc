@@ -147,6 +147,26 @@ describe("loom.version-field-collision — a field on the counter's member or co
     });
   }
 
+  const withPart = (member: string, shape: string) =>
+    without(`contains ${member}: Bit[]  entity Bit { k: int }`).replace(
+      "use: primary }",
+      `use: primary, shape: { Release: ${shape} } }`,
+    );
+
+  for (const member of ["rowVersion", "row_version"]) {
+    it(`refuses a part \`${member}\` an embedded row holds in a column`, async () => {
+      await expect(generateSystemFiles(withPart(member, "embedded"))).rejects.toThrow(
+        /collides with the version counter every row has \(column 'row_version'\)/,
+      );
+    });
+  }
+
+  it("takes a part of that name with a table of its own, beside the counter", async () => {
+    const files = await generateSystemFiles(withPart("rowVersion", "relational"));
+    const sql = [...files].find(([p]) => p.endsWith("_ops_initial.sql"))?.[1] ?? "";
+    expect(sql).toContain(`"row_version" INTEGER NOT NULL DEFAULT 1`);
+  });
+
   it("leaves that field to a frozen backend, which has no such column", async () => {
     await expect(
       generateSystemFiles(without("rowVersion: string", "python")),

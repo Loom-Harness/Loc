@@ -304,7 +304,7 @@ export function validateColumnNameCollisions(
   }
 }
 
-/** A field on the member or the column of the version counter a live backend keeps in every
+/** A member stored on the property or the column of the version counter a live backend keeps in every
  *  root's row (`countsRowVersion`).  With `is optimisticallyConcurrent` the counter is a
  *  member of the aggregate, and the macro expander judges the field. */
 export function validateRowVersionCollisions(
@@ -318,13 +318,27 @@ export function validateRowVersionCollisions(
       if (naming === "field-name") continue;
       for (const agg of ctx.aggregates) {
         if (!countsRowVersion(agg) || aggregateIsVersioned(agg)) continue;
-        if (effectiveSavingShape(agg, resolveDataSourceConfig(agg, ctx, sys)) === "document")
-          continue;
+        const shape = effectiveSavingShape(agg, resolveDataSourceConfig(agg, ctx, sys));
+        if (shape === "document") continue;
+        // What is stored in the root's own row; a list or a part in a table of its own is not.
         const taken = withColumnNaming(naming, () =>
-          agg.fields.find(
-            (f) =>
-              f.name === ROW_VERSION_FIELD ||
-              storedColumns(f, ctx, "tables").some((c) => c.column === ROW_VERSION_COLUMN),
+          [
+            ...agg.fields.map((f) => ({
+              member: f.name,
+              origin: f.origin,
+              columns: storedColumns(f, ctx, shape === "embedded" ? "row" : "tables").map(
+                (c) => c.column,
+              ),
+            })),
+            ...(shape === "embedded" ? agg.contains : []).map((c) => ({
+              member: c.name,
+              origin: undefined,
+              columns: [valueColumn(c.name)],
+            })),
+          ].find(
+            ({ member, columns }) =>
+              columns.includes(ROW_VERSION_COLUMN) ||
+              (columns.length > 0 && member === ROW_VERSION_FIELD),
           ),
         );
         if (taken === undefined) continue;
@@ -332,7 +346,7 @@ export function validateRowVersionCollisions(
           severity: "error",
           code: "loom.version-field-collision",
           message: diagMessage("loom.version-field-collision#counted", {
-            field: taken.name,
+            field: taken.member,
             name: agg.name,
           }),
           source: `${ctx.name}/${agg.name}`,
