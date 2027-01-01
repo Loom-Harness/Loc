@@ -11,6 +11,8 @@ import { builtinDescriptor } from "../../../util/builtin-aggregates.js";
 import { contentHash } from "../../../util/content-hash.js";
 import { snake } from "../../../util/naming.js";
 import { TENANT_COLUMN } from "../../../util/tenant-names.js";
+import { ref } from "../../_imports/symbol.js";
+import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { kitFile } from "../../_kit/kit.js";
 import {
   CHAIN_MANIFEST,
@@ -410,19 +412,16 @@ const MIKRO_SQL: SqlSpelling = {
 const renderRowPolicyQuery = (
   d: SqlSpelling,
 ): string => `/** \`db\`, as platform/row-policies.ts runs its statements. */
-export const rowPolicyQuery = (db: ${d.db}): Query => async (statement) => ${d.rowsOf(`db.execute(${d.open}statement${d.close})`)};
+export const rowPolicyQuery = (db: ${d.db}): ${refType(tsNamed(NODE_MODULES.rowPolicies, "Query"))} => async (statement) => ${d.rowsOf(`db.execute(${d.open}statement${d.close})`)};
 
 `;
 
-/** What the runner imports of it. */
-const rowPolicyImports = (security: RowSecurityPlan | undefined): string => {
-  if (!security) return "";
-  const names = [
-    "applyRowPolicies",
-    ...(security.secured.length > 0 ? ["platformRoleOf", "preparePlatformRole"] : []),
-  ];
-  return `import { ${names.join(", ")}, type Query } from "${NODE_MODULES.rowPolicies}";\n`;
-};
+/** What the runner uses of it. */
+const policy = (name: string): string => ref(tsNamed(NODE_MODULES.rowPolicies, name));
+
+/** Where the imports of it go. */
+const rowPolicyImports = (security: RowSecurityPlan | undefined): string =>
+  security ? `${tsImportSlot(NODE_MODULES.rowPolicies)}\n` : "";
 
 /** The part of the runner that gives the runtime role its rights, the same on both
  *  adapters. */
@@ -494,9 +493,9 @@ async function grantRuntimeRole(
 ${
   secured
     ? `    const query = rowPolicyQuery(owner);
-    await preparePlatformRole(query, role);
+    await ${policy("preparePlatformRole")}(query, role);
     // The platform role sees more rows, and may do no more with a table.
-    const roles = [role, platformRoleOf(role)];
+    const roles = [role, ${policy("platformRoleOf")}(role)];
     for (const role of roles) for (const schema of schemas) await grantSchema(owner, schema, role);
     for (const r of manifest.revoke) for (const role of roles) {`
     : `    for (const schema of schemas) await grantSchema(owner, schema, role);
@@ -514,7 +513,7 @@ ${
     }${
       security
         ? `
-    await applyRowPolicies(${secured ? "query" : "rowPolicyQuery(owner)"}, root, schemas, role);`
+    await ${policy("applyRowPolicies")}(${secured ? "query" : "rowPolicyQuery(owner)"}, root, schemas, role);`
         : ""
     }
   });
