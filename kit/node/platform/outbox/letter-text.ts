@@ -25,6 +25,7 @@ const INSTEAD: Readonly<Record<string, string>> = {
   CauseNotAdmittedError: "the user who caused the event is no longer admitted to its tenant",
   ConcurrencyError: "another change to the same row came first",
   DatabaseUnavailable: "the database is not available",
+  LostRow: "another change to the same row came first",
   ReferencedInUseError: "a row is still referenced by another",
   UnroutedEventError: "no queue is bound for the event",
 };
