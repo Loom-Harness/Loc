@@ -486,6 +486,16 @@ describe("`actions`", () => {
       record("actions(of: Task, via: [CoreApi], id: id, from: dat)"),
       "loom.page-macro-argument: `actions(from: dat)`",
     ],
+    [
+      "a `from:` that is a field of the record",
+      record("actions(of: Task, via: [CoreApi], id: id, from: data.title)"),
+      "loom.page-macro-argument: `actions(from: data.title)`: 'data.title' is of type 'string'",
+    ],
+    [
+      "a `from:` that is an id",
+      record("actions(of: Task, via: [CoreApi], id: id, from: id)"),
+      "loom.page-macro-argument: `actions(from: id)`: 'id' is of type 'Task id'",
+    ],
     ["a `Group` around it", record(`Group { ${ALL} }`), "loom.page-macro-place: "],
     [
       "a component with its name",

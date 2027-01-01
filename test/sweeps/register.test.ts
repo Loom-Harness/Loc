@@ -6,6 +6,7 @@ import {
   type Cell,
   contextCells,
   nodeTypeCells,
+  portCells,
   principalCells,
   reactTypeCells,
   returnCells,
@@ -33,6 +34,7 @@ const CELLS: readonly Cell[] = [
   ...returnCells(),
   ...principalCells(),
   ...contextCells(),
+  ...portCells(),
 ];
 
 const GROUP: KnownFailure = {
@@ -111,16 +113,17 @@ describe("the sweep's cells", () => {
   it("parse, and a string in each position generates", { timeout: 120_000 }, async () => {
     for (const cell of firstOfEach) {
       if (groupsOf(KNOWN_FAILURES, cell.id).length > 0) continue;
-      const g = await generate(cell.source);
+      const g = await generate(cell);
       const crash = "files" in g || g.verdict === "refused" ? [] : g.errors;
       expect(crash, cell.id).toEqual([]);
     }
   });
 
-  // They share one model, so one refusal of it would silence them all.
-  it("read every store without a refusal", async () => {
-    for (const cell of returnCells().filter((c) => c.id.startsWith("return/read."))) {
-      const g = await generate(cell.source);
+  // The cells of each share one model, so one refusal of it would silence them all.
+  it("read every store and call every port without a refusal", async () => {
+    const reads = returnCells().filter((c) => c.id.startsWith("return/read."));
+    for (const cell of [...reads, ...portCells()]) {
+      const g = await generate(cell);
       expect("files" in g ? [] : g.errors, cell.id).toEqual([]);
     }
   });
@@ -129,7 +132,9 @@ describe("the sweep's cells", () => {
     for (const slot of Object.keys(NAME_SLOTS)) {
       expect(
         "files" in
-          (await generate(nameModel(slot, isTypeSlot(slot) ? ["Zz1", "Zz2"] : ["zz1", "zz2"]))),
+          (await generate({
+            source: nameModel(slot, isTypeSlot(slot) ? ["Zz1", "Zz2"] : ["zz1", "zz2"]),
+          })),
         slot,
       ).toBe(true);
     }
@@ -137,7 +142,7 @@ describe("the sweep's cells", () => {
 
   it("declare an ordinary name in every lower-cased slot", async () => {
     for (const slot of Object.keys(LOWERED)) {
-      const g = await generate(loweredModel(slot, ["Zz1", "Zz2"]));
+      const g = await generate({ source: loweredModel(slot, ["Zz1", "Zz2"]) });
       expect("files" in g ? [] : g.errors, slot).toEqual([]);
     }
   });
@@ -160,7 +165,7 @@ describe("the sweep's cells", () => {
 
   it("put an ordinary type in every landing", async () => {
     for (const landing of Object.keys(LANDINGS)) {
-      const g = await generate(landingModel(landing, "Zz1"));
+      const g = await generate({ source: landingModel(landing, "Zz1") });
       expect("files" in g ? [] : g.errors, landing).toEqual([]);
     }
   });

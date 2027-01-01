@@ -46,6 +46,8 @@ export interface PageMacroSite {
   /** What `except:` leaves out (for `menu` the dotted path of a page), each with the
    *  expression that names it. */
   readonly except: readonly { readonly name: string; readonly at: AstNode }[];
+  /** The record it reads. */
+  readonly from?: Expression;
   /** The other expressions the call holds: the record `from:` reads, the `id:` and the
    *  apis of `via:`. */
   readonly reads: readonly Expression[];

@@ -228,6 +228,20 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
     expect(diags).toContain("loom.missing-effect-marker");
   });
 
+  it("refuses an operation of a record a component is given, and names `Action`", async () => {
+    const source = withApi("action go() { }").replace(
+      /\bpage P\b/,
+      'component Row(o: Order) { action run() { o.confirm() } body: Button { "x", onClick: run } }\n    page P',
+    );
+    const { model } = await parseString(source);
+    const found = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+      (d) => d.code === "loom.missing-effect-marker",
+    );
+    expect(found.map((d) => d.message)).toEqual([
+      expect.stringContaining("`Action { o.confirm }`"),
+    ]);
+  });
+
   it("does NOT flag a repository finder call (`Order.all()` — a read)", async () => {
     const diags = await actionDiags(withApi(`action go() { Order.all() }`));
     expect(diags).not.toContain("loom.missing-effect-marker");

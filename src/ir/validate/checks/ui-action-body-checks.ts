@@ -346,6 +346,10 @@ function checkLambdaPurity(
   // stay legal — only a mutating command is rejected.
   const mut = firstMutatingCallInLambda(lambda, ctx);
   if (!mut) return;
+  if (mut.record !== undefined) {
+    refuseRecordWrite(mut, ctx, diags);
+    return;
+  }
   diags.push({
     severity: "error",
     code: "loom.effect-in-lambda",
@@ -799,6 +803,10 @@ function checkMissingEffectMarker(
   if (call.awaited) return;
   const m = mutatingAggCommand(call, ctx);
   if (!m) return;
+  if (m.record !== undefined) {
+    refuseRecordWrite(m, ctx, diags);
+    return;
+  }
   diags.push({
     severity: "error",
     code: "loom.missing-effect-marker",
@@ -809,6 +817,51 @@ function checkMissingEffectMarker(
     }),
     source: ctx.where,
   });
+}
+
+/** A remote write a page's expression spells. */
+interface PageWrite {
+  readonly aggName: string;
+  readonly op: string;
+  /** The record it is called on (`t` of `t.close()`).  A record a page holds is an api
+   *  answer, which has no operations. */
+  readonly record?: string;
+}
+
+/** A record as it is written: `t`, `row.task`. */
+const recordPath = (e: ExprIR): string =>
+  e.kind === "ref"
+    ? e.name
+    : e.kind === "member"
+      ? `${recordPath(e.receiver)}.${e.member}`
+      : "<record>";
+
+function refuseRecordWrite(m: PageWrite, ctx: BodyCheckCtx, diags: LoomDiagnostic[]): void {
+  diags.push({
+    severity: "error",
+    code: "loom.missing-effect-marker",
+    message: diagMessage("loom.missing-effect-marker#on-record", {
+      where: ctx.where,
+      record: m.record,
+      aggName: m.aggName,
+      op: m.op,
+    }),
+    source: ctx.where,
+  });
+}
+
+/** The operation of an aggregate `call` names on a record of it, whatever its visibility:
+ *  none is a member of the answer. */
+function recordOperation(
+  call: Extract<ExprIR, { kind: "method-call" }>,
+  ctx: BodyCheckCtx,
+): PageWrite | undefined {
+  const t = call.receiverType.kind === "optional" ? call.receiverType.inner : call.receiverType;
+  const op = call.member;
+  if (t.kind !== "entity") return undefined;
+  const agg = ctx.aggByName.get(t.name);
+  if (!agg?.operations.some((o) => o.name === op)) return undefined;
+  return { aggName: t.name, op, record: recordPath(call.receiver) };
 }
 
 /** Classify a `method-call` as a REMOTE, MUTATING aggregate command
@@ -824,7 +877,7 @@ function checkMissingEffectMarker(
 function mutatingAggCommand(
   call: Extract<ExprIR, { kind: "method-call" }>,
   ctx: BodyCheckCtx,
-): { aggName: string; op: string } | undefined {
+): PageWrite | undefined {
   let aggName: string | undefined;
   // Pattern E: receiver is a bare aggregate ref.
   if (call.receiver.kind === "ref" && ctx.aggByName.has(call.receiver.name)) {
@@ -839,7 +892,7 @@ function mutatingAggCommand(
   ) {
     aggName = call.receiver.member;
   }
-  if (!aggName) return undefined;
+  if (!aggName) return recordOperation(call, ctx);
   const agg = ctx.aggByName.get(aggName);
   if (!agg) return undefined;
   const op = call.member;
@@ -863,8 +916,8 @@ function mutatingAggCommand(
 function firstMutatingCallInLambda(
   lambda: Extract<ExprIR, { kind: "lambda" }>,
   ctx: BodyCheckCtx,
-): { aggName: string; op: string } | undefined {
-  let found: { aggName: string; op: string } | undefined;
+): PageWrite | undefined {
+  let found: PageWrite | undefined;
   // Both legs ride the sanctioned shallow walkers.  Hand-rolled, the expression
   // leg had no arm for `duration` / `i18nFormat` / `authz-filter` and the
   // statement leg none for `if` — so an inline `X.create(v)` inside an `if`

@@ -6797,6 +6797,17 @@ system VanillaActor {
   // A `when` gate that reads an operation parameter.  The companion
   // `GET /{id}/can_<op>` route takes no arguments, so the gate can only be a
   // predicate over the aggregate's own state.
+  // The method that judges a `when` is not handed the caller.
+  "loom.when-reads-caller": `
+system S {
+  user { id: string }
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud {
+      total: int
+      operation close() when currentUser.id != "x" { total := 0 }
+    }
+  } }
+}`,
   "loom.when-references-op-param": repoOnly(`    aggregate Order has crud {
       total: int
       operation addLine(qty: int) when qty > 0 { total := total + qty }

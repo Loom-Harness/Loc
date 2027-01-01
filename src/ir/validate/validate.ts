@@ -154,6 +154,7 @@ import { validateServicePrincipalGates } from "./checks/service-principal-gate-c
 import { validateSessionEffectAuth } from "./checks/session-effect-checks.js";
 import { validateSharedNames } from "./checks/shared-name-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
+import { validateStateGates } from "./checks/state-gate-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
   validateContainmentCycles,
@@ -540,6 +541,7 @@ function validateLoomModelIn(
     // there, and one the caller's `can` query does not answer.
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateCalledOperations(ctx, diags);
+      for (const ctx of mod.contexts) validateStateGates(ctx, diags);
     }
     // Advisory `loom.loop-gate-not-implied`: a loop over a list read calls a
     // `when`-gated operation whose gate the read's predicate does not carry.

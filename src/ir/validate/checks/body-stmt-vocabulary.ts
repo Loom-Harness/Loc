@@ -34,8 +34,11 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { perLoadReads } from "../../plan/first-value.js";
+import { outsideCallClass } from "../../plan/ports.js";
 import type { BoundedContextIR, ExprIR, StmtIR } from "../../types/loom-ir.js";
 import { type Body, eachContextBody, entryName } from "../../util/bodies.js";
+import { type ExprOwner, walkReachedExprs } from "../../util/reached-exprs.js";
 import {
   walkExprDeep,
   walkStmtChildren,
@@ -111,27 +114,46 @@ function branchStmtsDeep(s: StmtIR, out: StmtIR[]): void {
  *  repository read (`Owners.get(e.ref)` — a fold replays the stream, so a value
  *  read from current storage differs between the first apply and every
  *  replay), a factory create (`Owner.create(…)` — a new aggregate per replay),
- *  and a resource or remote-api operation (I/O).  A statement kind is not
+ *  a resource, remote-api or port operation (I/O), and a read of the clock or
+ *  of the caller, in the body or in what the body calls.  A statement kind is not
  *  enough: these sit in the VALUE of a `let`, an `if` condition or an
  *  assignment, all of which the vocabulary admits.  Deep, lambda blocks
  *  included. */
-function applierImpureExprs(ctx: BoundedContextIR, statements: readonly StmtIR[]): string[] {
+function applierImpureExprs(
+  ctx: BoundedContextIR,
+  owner: ExprOwner,
+  statements: readonly StmtIR[],
+): { calls: string[]; perLoad: string[] } {
   const repos = new Set(ctx.repositories.map((r) => r.name));
   const aggs = new Set(ctx.aggregates.map((a) => a.name));
-  const out: string[] = [];
-  const visit = (e: ExprIR): void => {
+  const calls: string[] = [];
+  const perLoad: string[] = [];
+  const impureCall = (e: ExprIR): string | undefined => {
     if (e.kind === "method-call" && e.receiver.kind === "ref" && e.receiver.refKind === "unknown") {
       const recv = e.receiver.name;
-      if (repos.has(recv)) out.push(`${recv}.${e.member}(…)`);
-      else if (aggs.has(recv) && e.member === "create") out.push(`${recv}.create(…)`);
-    } else if (e.kind === "call") {
-      if (e.callKind === "repo-read" && e.repoRead) out.push(`${e.repoRead.repo}.${e.name}(…)`);
-      else if (e.callKind === "resource-op" || e.callKind === "remote-api-op")
-        out.push(`${e.name}(…)`);
+      if (repos.has(recv)) return `${recv}.${e.member}(…)`;
+      return aggs.has(recv) && e.member === "create" ? `${recv}.create(…)` : undefined;
     }
+    if (e.kind !== "call") return undefined;
+    if (e.callKind === "repo-read") return `${e.repoRead.repo}.${e.name}(…)`;
+    if (e.callKind === "port-op") return outsideCallClass(e)?.label;
+    return outsideCallClass(e) && `${e.name}(…)`;
   };
-  for (const st of statements) walkStmtExprsDeep(st, visit);
-  return out;
+  const judge = (e: ExprIR): void => {
+    walkReachedExprs(
+      e,
+      owner,
+      (x, through) => {
+        const call = impureCall(x);
+        if (call) calls.push(through ?? call);
+      },
+      ctx,
+    );
+    perLoad.push(...perLoadReads(e, owner, ctx));
+  };
+  const enter = (s: StmtIR): void => walkStmtChildren(s, judge, enter);
+  statements.forEach(enter);
+  return { calls: [...new Set(calls)], perLoad: [...new Set(perLoad)] };
 }
 
 /** Rule 4 of the event-sourcing discipline, for BOTH applier owners: an
@@ -160,7 +182,9 @@ export function validateApplierBodies(ctx: BoundedContextIR, diags: LoomDiagnost
     const own: StmtIR[] = [];
     for (const top of statements) branchStmtsDeep(top, own);
     const ownSet = new Set(own);
-    for (const what of new Set(applierImpureExprs(ctx, statements))) {
+    const body = { functions: (wf ?? agg)?.functions ?? [], derived: agg?.derived };
+    const impure = applierImpureExprs(ctx, body, statements);
+    for (const what of impure.calls) {
       diags.push({
         severity: "error",
         code: "loom.applier-impure-call",
@@ -169,6 +193,15 @@ export function validateApplierBodies(ctx: BoundedContextIR, diags: LoomDiagnost
           event: event,
           what,
         }),
+        source,
+        origin,
+      });
+    }
+    for (const what of impure.perLoad) {
+      diags.push({
+        severity: "error",
+        code: "loom.applier-impure-call",
+        message: diagMessage("loom.applier-impure-call#per-load", { owner, event, what }),
         source,
         origin,
       });

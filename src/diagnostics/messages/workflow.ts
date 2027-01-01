@@ -169,6 +169,15 @@ export const messages = {
     `\`match await ${p.aggName}.${p.op}(…) { … }\` so its Result is handled ` +
     `(async-actions-and-effects.md Stage 2b — every remote call is explicitly awaited and its ` +
     `Result matched).`,
+  "loom.missing-effect-marker#on-record": (p: {
+    where: unknown;
+    record: unknown;
+    aggName: unknown;
+    op: unknown;
+  }) =>
+    `${p.where} calls \`${p.record}.${p.op}(…)\`, but the '${p.aggName}' a page holds is what the api answered, ` +
+    `and an answer has no operations. Offer it with \`Action { ${p.record}.${p.op} }\`, or call the api's ` +
+    `operation for '${p.op}' in an \`action\`: \`match await <Api>.<operation>(id: ${p.record}.id, …) { … }\`.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/timer-checks.ts
