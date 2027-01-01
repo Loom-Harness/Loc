@@ -219,6 +219,9 @@ export function boundNames(stripped: string): Set<string> {
   for (const m of stripped.matchAll(/\[\s*(\w+)\s+in\b/g)) add(m[1]);
   for (const m of stripped.matchAll(/\b(?:type|interface|class|function)\s+[\w$]+\s*</g))
     for (const n of typeParameters(stripped, m.index + m[0].length)) add(n);
+  // The ones of an arrow function: `const acted = <Taken, Fresh>(row: Taken) => …`.
+  for (const m of stripped.matchAll(/=\s*(?:async\s*)?<(?=[^<>()]*>\s*\()/g))
+    for (const n of typeParameters(stripped, m.index + m[0].length)) add(n);
   return out;
 }
 
@@ -302,6 +305,7 @@ export const AMBIENT_TS_NAMES: ReadonlySet<string> = new Set([
   "Partial",
   "Pick",
   "Promise",
+  "PropertyKey",
   "Proxy",
   "ReadonlyArray",
   "ReadonlyMap",

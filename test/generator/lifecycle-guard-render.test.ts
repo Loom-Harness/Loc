@@ -99,7 +99,10 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (work.caller.user.isSystem || !work.caller.user.permissions.includes("ops.manage") || shipment.quantity !== 0) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) and quantity == 0");',
-      before: ["await onAllowed?.();", 'pass(work, shipment, "removed")'],
+      before: [
+        "await onAllowed?.();",
+        'pass<RemovedShipment>(work, instanceOf(shipment), "removed")',
+      ],
     },
     ungatedCreate: {
       file: "warehouse/crate.gates.ts",
