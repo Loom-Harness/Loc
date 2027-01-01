@@ -171,6 +171,10 @@ shared IR vocabulary are exempt), and
 - Wired by `bootMacros(shared)` in `src/language/ddd-module.ts`, which
   loads the stdlib once and registers the `DocumentState.IndexedContent`
   listener for the expander.
+- `src/language/ddd-document-builder.ts` — in the editor, expands the
+  macros of a project again when the declarations of one of its files
+  changed: after typing pauses, never from a file with a syntax error, and
+  it rebuilds only the documents the macros write differently.
 
 **Inputs**
 - Raw AST from phase ① with `has X(...)` header items present on

@@ -20,31 +20,24 @@ export type Actor<User> = Extract<Caller<User>, { readonly user: User }>;
 // `#` members: a copied row keeps none of them, and none can meet a field of the
 // model, which may well be called `loaded`.
 // No mark implies another, so a store method takes exactly its own kind.
-declare class LoadedMark {
-  readonly #loaded: true;
-}
-
-declare class ChangedMark {
-  readonly #changed: true;
-}
-
-declare class NewMark {
-  readonly #fresh: true;
-}
-
-declare class RemovedMark {
-  readonly #removed: true;
+declare class Mark<Kind extends string, Instance> {
+  readonly #kind: Kind;
+  /** The class the row is an instance of, for the gates and the stores (`InstanceOf`). */
+  readonly #instance: Instance;
 }
 
 /** A row a store loaded. */
-export type Loaded<Row> = Row & LoadedMark;
+export type Loaded<Row, Instance = unknown> = Row & Mark<"loaded", Instance>;
 /** A loaded row an operation has run on: what `save` takes.  Only the operation's
  *  promise holds it, so a call whose `await` was forgotten leaves nothing to save. */
-export type Changed<Row> = Row & ChangedMark;
+export type Changed<Row, Instance = unknown> = Row & Mark<"changed", Instance>;
 /** A row whose create gate has passed: what `insert` takes. */
-export type New<Row> = Row & NewMark;
+export type New<Row, Instance = unknown> = Row & Mark<"new", Instance>;
 /** A row whose destroy gate has passed: what `remove` takes, and `save` no longer. */
-export type Removed<Row> = Row & RemovedMark;
+export type Removed<Row, Instance = unknown> = Row & Mark<"removed", Instance>;
+
+/** The class behind a marked row; anything else is what it is. */
+export type InstanceOf<Row> = Row extends Mark<string, infer Instance> ? Instance : Row;
 
 /** `Row` as a body reads it: without its operations and the store's own hooks,
  *  every field and list read-only. */

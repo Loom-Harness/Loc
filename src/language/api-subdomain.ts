@@ -2,12 +2,11 @@
 // AST twin of the lowered `ApiIR.sourceModule`, read by the scope provider, the
 // validators and the elaborator.
 
-import { projectNodes, projectSystemMembers } from "./composed-roots.js";
+import { projectContexts, projectSystemMembers } from "./composed-roots.js";
 import { headerCalls } from "./decl-header.js";
 import {
   type Api,
   type BoundedContext,
-  isBoundedContext,
   isMacroArgRef,
   isSubdomain,
   type Subdomain,
@@ -36,8 +35,7 @@ export function apiContexts(api: Api): BoundedContext[] {
   const out: BoundedContext[] = [...(apiCoveredSubdomain(api)?.contexts ?? [])];
   const named = new Set((api.routes ?? []).map((r) => r.sends?.context?.$refText).filter(Boolean));
   if (named.size === 0) return out;
-  for (const node of projectNodes(api)) {
-    if (isBoundedContext(node) && named.has(node.name) && !out.includes(node)) out.push(node);
-  }
+  for (const ctx of projectContexts(api))
+    if (named.has(ctx.name) && !out.includes(ctx)) out.push(ctx);
   return out;
 }

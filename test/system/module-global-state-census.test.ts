@@ -212,10 +212,23 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by a parsed AST root, bound to its workspace's import-closure lookup at the Parsed build phase; a lookup only answers for a root its workspace still holds.",
   },
+  "src/language/composed-roots.ts:lastGood": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by LangiumDocument; an entry goes when its document parses without an error.",
+  },
+  "src/language/composed-roots.ts:lastGoodIsRead": {
+    discipline: "scoped-restore",
+    reason: "`readingLastGood` saves the previous value and restores it in a `finally`.",
+  },
+  "src/language/declarations-text.ts:texts": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by a parsed AST root, a pure function of its source text.",
+  },
   "src/macros/stdlib/scaffold/_operation-names.ts:projectRoots": {
     discipline: "keyed-cache",
     reason:
-      "WeakMap keyed by a parsed AST root, set again on every expansion of its document; dies with that root.",
+      "WeakMap keyed by a parsed AST root; `expandDocuments` deletes the entry in a `finally`.",
   },
   "src/ir/lower/lower-expr.ts:lowerExprObserver": {
     discipline: "scoped-restore",
@@ -339,9 +352,9 @@ const PINNED: Record<string, Pin> = {
     discipline: "scoped-restore",
     reason: "`_withOrigin` saves the previous origin and restores it in a `finally`.",
   },
-  "src/macros/expander.ts:_diagnosticsByDoc": {
+  "src/macros/expander.ts:_diagnosticsByRoot": {
     discipline: "keyed-cache",
-    reason: "WeakMap keyed by LangiumDocument.",
+    reason: "WeakMap keyed by a parsed AST root, filled by its one expansion.",
   },
   "src/macros/expander.ts:_macroDepsByDoc": {
     discipline: "keyed-cache",

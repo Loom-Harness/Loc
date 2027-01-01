@@ -94,7 +94,7 @@ aggregate Order {
 ```ts
 // generated (node) — orders/order.gates.ts
 export type ReadOnlyOrder = ReadOnlyRow<Order, "ship">;
-export type LoadedOrder = Loaded<ReadOnlyOrder>;
+export type LoadedOrder = Loaded<ReadOnlyOrder, Order>;
 
 export function shipOrder<Row extends AnyOrder>(work: HandedWork<Actor<User>>, order: Row, carrier: string, onAllowed?: () => void | Promise<void>): Promise<Acted<Row, NewOrder, ChangedOrder>> {
   return gatedAsync(order, "shipOrder", async () => {
@@ -102,7 +102,7 @@ export function shipOrder<Row extends AnyOrder>(work: HandedWork<Actor<User>>, o
     await onAllowed?.();
     … // the log line and the counter
     writable(order).ship(carrier);
-    return order as unknown as Acted<Row, NewOrder, ChangedOrder>;
+    return acted<Row, NewOrder, ChangedOrder>(order);
   });
 }
 ```

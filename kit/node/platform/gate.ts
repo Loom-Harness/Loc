@@ -25,6 +25,7 @@
 //
 // One entry can work in several tenants (`with currentTenant = …`), so a row that belongs
 // to a tenant is changed and stored by a caller of that tenant only (`ownRow`).
+import type { Acted, InstanceOf } from "./row";
 import {
   afterwards,
   bodyOf,
@@ -102,15 +103,15 @@ const elsewhere = (what: string): UngatedRow =>
 const tenantOf = (work: HandedWork<unknown>): string | null =>
   (work.caller as { tenant?: string | null } | null)?.tenant ?? null;
 
-const ownerOf = <Row extends object>(
+const ownerOf = (
   work: HandedWork<unknown>,
-  row: Row,
-  field: keyof Row | undefined,
+  row: object,
+  field: PropertyKey | undefined,
   shared: boolean,
 ): Owner | undefined =>
   field === undefined
     ? undefined
-    : { tenant: () => row[field], takenIn: new Set([tenantOf(work)]), shared };
+    : { tenant: () => row[field as never], takenIn: new Set([tenantOf(work)]), shared };
 
 /** Refuses a row of another tenant than the caller of `work` works in, and one that has
  *  been given another tenant since it was loaded.  A caller without a tenant, such as the
@@ -202,12 +203,12 @@ function same(a: unknown, b: unknown): boolean {
  *  the database has it now, where the body stored it since.  A row somebody else
  *  changed in between is a new copy, and saving the first is still a version conflict.
  *  Only a store may import it. */
-export function asLoaded<Row extends object>(
+export function asLoaded<Marked>(
   work: HandedWork<unknown>,
-  row: Row,
-  field?: keyof Row,
+  row: (Marked | InstanceOf<Marked>) & object,
+  field?: keyof InstanceOf<Marked>,
   shared = false,
-): Row {
+): Marked {
   const body = bodyOf(work);
   const alone = aside.has(work);
   const held = alone ? undefined : copyOf(body, row);
@@ -226,30 +227,38 @@ export function asLoaded<Row extends object>(
     if (!settled || older || same(held, row)) {
       record.owner?.takenIn.add(tenantOf(work));
       if (record.owner !== undefined && settled) record.owner.stored = record.owner.tenant();
-      return held;
+      return held as Marked;
     }
   }
   const made = { entry: entryOf(work), body, acts: [], owner: ownerOf(work, row, field, shared) };
   if (made.owner !== undefined) made.owner.stored = made.owner.tenant();
   records.set(row, made);
   if (!alone) keep(made, row);
-  return row;
+  return row as Marked;
 }
 
 /** Records that a row's gate has passed; `field` names the tenant of a new one.  Only a
  *  gates module may import it. */
-export function pass<Row extends object>(
+export function pass<Marked>(
   work: HandedWork<unknown>,
-  row: Row,
+  row: (Marked | InstanceOf<Marked>) & object,
   as: Passed,
-  field?: keyof Row,
+  field?: keyof InstanceOf<Marked>,
   shared = false,
-): Row {
+): Marked {
   if (as === "new")
     records.set(row, { entry: entryOf(work), body: bodyOf(work), acts: [], owner: ownerOf(work, row, field, shared), admits: work.caller, passed: as });
   else heldBy(work, row, `no gate makes it ${as}`).passed = as;
-  return row;
+  return row as Marked;
 }
+
+/** The instance behind `row`, which can be changed.  Only a gates module and a store may
+ *  import it. */
+export const instanceOf = <Row>(row: Row): InstanceOf<Row> => row as InstanceOf<Row>;
+
+/** `row` as the act that ran on it leaves it.  Only a gates module may import it. */
+export const acted = <Taken, Fresh, Saved>(row: Taken): Acted<Taken, Fresh, Saved> =>
+  row as Acted<Taken, Fresh, Saved>;
 
 /** Records that the write rules admit `row` for the caller of `work`.  Only a store may
  *  import it. */
@@ -460,13 +469,15 @@ export class LostRow extends Error {
   }
 }
 
-/** Waits for the `write` of a new row.  The next act on it makes it a changed one. */
-export async function stored(row: object, write: Promise<void>): Promise<void> {
+/** Waits for the `write` of a new row, and answers it as a loaded one.  The next act on it
+ *  makes it a changed one.  Only a store may import it. */
+export async function stored<Marked>(row: object, write: Promise<void>): Promise<Marked> {
   const record = await written(row, write);
   record.passed = undefined;
   record.behind = true;
   if (record.owner !== undefined) record.owner.stored = record.owner.tenant();
   keep(record, row);
+  return row as Marked;
 }
 
 /** Waits for the `write` of a changed row.  Until the next act there is nothing to save. */

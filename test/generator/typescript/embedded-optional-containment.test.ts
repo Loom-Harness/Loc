@@ -48,12 +48,10 @@ describe("B14 — node embedded optional single containment", () => {
 
   it("null-guards the optional single containment on hydrate", async () => {
     const repo = await file(/shop\/order\.repository\.ts$/);
-    expect(repo).toContain(
-      "const note = row.note == null ? null : memoFromDoc(row.note as MemoDoc);",
-    );
+    expect(repo).toContain("note: row.note == null ? null : memoFromDoc(row.note as MemoDoc),");
     // The collection containment stays an unguarded `.map(...)`.
     expect(repo).toContain(
-      "const lines = ((row.lines ?? []) as LineItemDoc[]).map((x) => lineItemFromDoc(x));",
+      "lines: ((row.lines ?? []) as LineItemDoc[]).map((x) => lineItemFromDoc(x)),",
     );
   });
 });

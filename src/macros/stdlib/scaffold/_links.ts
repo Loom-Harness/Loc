@@ -3,7 +3,7 @@
 // A link names the page (`to: Orders.List()`), so renaming or removing the page
 // fails the check of the link and not the user's click.
 
-import { AstUtils } from "langium";
+import type { AstNode } from "langium";
 import { headerCalls } from "../../../language/decl-header.js";
 import { type Area, isArea, isPage, type Page } from "../../../language/generated/ast.js";
 import { pageRoute } from "../../../language/page-link.js";
@@ -34,9 +34,7 @@ export function siteLinks(ui: Ui): SiteLinks {
       return path && to(path);
     },
     workflows() {
-      const own = AstUtils.streamAllContents(ui)
-        .filter(isPage)
-        .find((p) => p.name === "WorkflowsIndex");
+      const own = pagesIn(ui.members).find((p) => p.name === "WorkflowsIndex");
       return own || writesHome(ui) ? to(own ? pathOf(own) : ["WorkflowsIndex"]) : undefined;
     },
   };
@@ -45,9 +43,7 @@ export function siteLinks(ui: Ui): SiteLinks {
 /** Where a click on "Home" leads: the author's page at `/`, else the one `home`
  *  writes. */
 function landingPage(ui: Ui): readonly string[] | undefined {
-  const root = AstUtils.streamAllContents(ui)
-    .filter(isPage)
-    .find((p) => pageRoute(p) === "/");
+  const root = pagesIn(ui.members).find((p) => pageRoute(p) === "/");
   if (root) return pathOf(root);
   return writesHome(ui) ? ["Home"] : undefined;
 }
@@ -55,7 +51,7 @@ function landingPage(ui: Ui): readonly string[] | undefined {
 /** The page that lists the aggregate `name`, which a page leaves for once its record is
  *  gone: `Orders.List`, else the author's page at `/orders`. */
 export function listPageOf(ui: Ui, name: string): readonly string[] | undefined {
-  const pages = AstUtils.streamAllContents(ui).filter(isPage).toArray();
+  const pages = pagesIn(ui.members);
   const own = `${plural(name)}.List`;
   const page =
     pages.find((p) => pathOf(p).join(".") === own) ??
@@ -65,6 +61,11 @@ export function listPageOf(ui: Ui, name: string): readonly string[] | undefined 
 
 /** `has home` writes the landing page and the index of the workflows. */
 const writesHome = (ui: Ui): boolean => headerCalls(ui.header).some((c) => c.name === "home");
+
+/** The pages among `members`, those of their areas included. */
+function pagesIn(members: readonly AstNode[]): Page[] {
+  return members.flatMap((m) => (isPage(m) ? [m] : isArea(m) ? pagesIn(m.members) : []));
+}
 
 function pathOf(page: Page): string[] {
   const out = [page.name];
