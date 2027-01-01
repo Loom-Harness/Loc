@@ -123,6 +123,7 @@ export const NODE_FILES = {
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
   rowPolicies: "platform/row-policies.ts",
+  rowSeat: "platform/row-seat.ts",
   migrateCli: "platform/migrate-cli.ts",
   platformSchema: "platform/schema.ts",
   platformEntities: "platform/entities.ts",

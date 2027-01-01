@@ -35,6 +35,8 @@ export interface MembershipsStoreOptions {
   readonly sys: SystemIR;
   readonly plan: MembershipRolePlan;
   readonly usingMikro: boolean;
+  /** Row-level security is on. */
+  readonly rowsSecured: boolean;
   /** An active membership admits its holder into the tenant (`orgAdmission`). */
   readonly admits: boolean;
   /** The model's tests seat members (`seatMember`, behind the test reset). */
@@ -44,8 +46,14 @@ export interface MembershipsStoreOptions {
 }
 
 export function renderMembershipsStore(o: MembershipsStoreOptions): string {
-  const { plan, usingMikro } = o;
+  const { plan, usingMikro, rowsSecured } = o;
   const { bind: b } = plan;
+  /** One statement of `bind`, which stands on no `work`: each is its own, so a claim that
+   *  is refused leaves the others stored, and a cached row goes once it has changed. */
+  const own = (statement: string): string =>
+    rowsSecured ? `each(async (conn) => ${statement})` : statement;
+  const fork = (kept: string): string =>
+    rowsSecured ? "conn.fork({ keepTransactionContext: true })" : kept;
   const handle = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
   const row = ref(tsNamed(barrel("entities"), rowClassOf(plan.aggregate.name)));
   const table = `${T.schema}.${tsTableConst(plan.aggregate.name)}`;
@@ -70,31 +78,36 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   const pending = usingMikro
     ? [
         // The entity's tenant filter would narrow these to the frame's tenant.
-        "      const em = conn.fork();",
+        ...(rowsSecured ? [] : ["      const em = conn.fork();"]),
         '      const address = email.replace(/[\\\\%_]/g, (m) => "\\\\" + m);',
-        `      const invites = await em.find(${row}, { ${plan.statusField}: ${invited}, ${b.emailField}: { $ilike: address }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { filters: false, orderBy: [{ ${b.invitedAtField}: "asc" }, { id: "asc" }] });`,
-        `      const held = new ${jsGlobal("Set")}((await em.find(${row}, { ${plan.userField}: userId, ${plan.statusField}: ${active} }, { filters: false })).map((m) => m.${plan.tenantField}));`,
-        `      const meta = em.getMetadata().get(${row});`,
+        `      const invites = await ${own(`${fork("em")}.find(${row}, { ${plan.statusField}: ${invited}, ${b.emailField}: { $ilike: address }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { filters: false, orderBy: [{ ${b.invitedAtField}: "asc" }, { id: "asc" }] })`)};`,
+        `      const held = new ${jsGlobal("Set")}((await ${own(`${fork("em")}.find(${row}, { ${plan.userField}: userId, ${plan.statusField}: ${active} }, { filters: false })`)}).map((m) => m.${plan.tenantField}));`,
+        `      const meta = ${rowsSecured ? "conn" : "em"}.getMetadata().get(${row});`,
         '      const table = [meta.schema, meta.tableName].filter(Boolean).map((part) => `"${part}"`).join(".");',
-        `      const stale = new ${jsGlobal("Set")}((await conn.execute<{ id: string }[]>(\`select i."id" from \${table} i where ${revokedSinceInviteSql("i", "${table}", "?")}\`, [userId])).map((r) => r.id));`,
+        `      const stale = new ${jsGlobal("Set")}((await ${own(`conn.execute<{ id: string }[]>(\`select i."id" from \${table} i where ${revokedSinceInviteSql("i", "${table}", "?")}\`, [userId])`)}).map((r) => r.id));`,
       ]
     : [
         `      const open = ${T.and}(${T.eq}(${table}.${plan.statusField}, ${invited}), ${T.sql}\`lower(\${${table}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${table}.${b.invitedAtField}} is null or \${${table}.${b.invitedAtField}} > \${${cutoff}})\`, ${T.sql}\`not ${revokedSinceInviteSql(`\${${table}}`, `\${${table}}`, "${userId}")}\`);`,
-        `      const invites = await conn.select({ id: ${table}.id, tenant: ${table}.${plan.tenantField} }).from(${table}).where(open).orderBy(${table}.${b.invitedAtField}, ${table}.id);`,
-        `      const held = new ${jsGlobal("Set")}((await conn.select({ tenant: ${table}.${plan.tenantField} }).from(${table}).where(${T.and}(${T.eq}(${table}.${plan.userField}, userId), ${T.eq}(${table}.${plan.statusField}, ${active})))).map((m) => m.tenant));`,
+        `      const invites = await ${own(`conn.select({ id: ${table}.id, tenant: ${table}.${plan.tenantField} }).from(${table}).where(open).orderBy(${table}.${b.invitedAtField}, ${table}.id)`)};`,
+        `      const held = new ${jsGlobal("Set")}((await ${own(`conn.select({ tenant: ${table}.${plan.tenantField} }).from(${table}).where(${T.and}(${T.eq}(${table}.${plan.userField}, userId), ${T.eq}(${table}.${plan.statusField}, ${active})))`)}).map((m) => m.tenant));`,
       ];
   const tenantOf = usingMikro ? `invite.${plan.tenantField}` : "invite.tenant";
   const claim = usingMikro
-    ? `await conn.fork().nativeUpdate(${row}, { id: invite.id, ${plan.statusField}: ${invited} }, { ${claimed} }, { filters: false })`
-    : `await conn.update(${table}).set({ ${claimed} }).where(${T.and}(${T.eq}(${table}.id, invite.id), ${T.eq}(${table}.${plan.statusField}, ${invited})))`;
+    ? `await ${own(`${fork("conn.fork()")}.nativeUpdate(${row}, { id: invite.id, ${plan.statusField}: ${invited} }, { ${claimed} }, { filters: false })`)}`
+    : `await ${own(`conn.update(${table}).set({ ${claimed} }).where(${T.and}(${T.eq}(${table}.id, invite.id), ${T.eq}(${table}.${plan.statusField}, ${invited})))`)}`;
   const role = usingMikro
     ? `(await ${ref(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${T.sqlOf}<${handle}>(db), by).findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: user, ${plan.statusField}: ${active} }))?.${plan.roleField} ?? null`
     : `(await ${T.sqlOf}<${handle}>(db).select({ role: ${table}.${plan.roleField} }).from(${table}).where(${T.and}(${T.eq}(${table}.${plan.userField}, user), ${T.eq}(${table}.${plan.tenantField}, org), ${T.eq}(${table}.${plan.statusField}, ${active}), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(plan.aggregate)))}({ by }))).limit(1))[0]?.role ?? null`;
   return lines(
     "// Auto-generated — the memberships, read across orgs.",
     "",
-    `export function openMemberships(db: ${TT.Db}, _within: ${TT.SystemScope}) {`,
+    `export function openMemberships(db: ${TT.Db}, ${rowsSecured ? "within" : "_within"}: ${TT.SystemScope}) {`,
     `  const conn = ${T.sqlOf}<${handle}>(db);`,
+    ...(rowsSecured
+      ? [
+          `  const each = <R>(ask: (conn: ${handle}) => Promise<R>): Promise<R> => ${ref(tsNamed(NODE_MODULES.work, "callAs"))}(db, within, (db) => ask(${T.sqlOf}<${handle}>(db)));`,
+        ]
+      : []),
     "  return {",
     ...(o.admits
       ? [

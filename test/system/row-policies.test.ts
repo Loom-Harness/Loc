@@ -99,12 +99,13 @@ describe("row-security.json", () => {
 
   it("gives MikroORM a login of its own, which the app checks at the start", async () => {
     const files = await generateSystemFiles(model(ON, MIKRO));
-    expect(files.get("api/platform/row-policies.ts")).toBe(
-      readFileSync(
-        new URL("../../kit/node/platform/row-policies.ts", import.meta.url),
-        "utf8",
-      ).replaceAll('"~/platform/', '"./'),
-    );
+    for (const name of ["row-policies", "row-seat"])
+      expect(files.get(`api/platform/${name}.ts`)).toBe(
+        readFileSync(
+          new URL(`../../kit/node/platform/${name}.ts`, import.meta.url),
+          "utf8",
+        ).replaceAll('"~/platform/', '"./'),
+      );
     expect(files.get("docker-compose.yml")).toContain("postgres://api_runtime:api_runtime@db");
     expect(files.get("api/host/index.ts")).toContain("await requireBoundLogin(rowPolicyQuery(db)");
     expect(files.get("api/host/app.ts")).toContain("await rowPolicyGaps([rowPolicyQuery(db)]");

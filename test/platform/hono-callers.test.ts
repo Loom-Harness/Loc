@@ -61,6 +61,7 @@ async function project(
   emitWorkFiles(auth, {
     signIn: true,
     several: false,
+    rowsSecured: false,
     reacts: true,
   });
   auth.set(TEST_WORK, renderTestWork({ signIn: true, several: false }));
@@ -145,6 +146,7 @@ it("the entry of a generated test compiles in an app without a sign-in", () => {
   emitWorkFiles(app, {
     signIn: false,
     several: false,
+    rowsSecured: false,
     reacts: true,
   });
   app.set(TEST_WORK, renderTestWork({ signIn: false, several: false }));

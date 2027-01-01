@@ -72,6 +72,24 @@ describe("rowSecurity: who may say it", () => {
     expect(await irCodes(model(OFF, { on: "Accounts" }))).toEqual([]);
   });
 
+  it("is no unused resource on a context that keeps an event log alone", async () => {
+    const stream = (clause: string) =>
+      model(clause)
+        .replace(
+          /aggregate Invoice has crud .*/,
+          "aggregate Invoice persistedAs: eventLog { number: string  create(number: string) { emit Opened { number: number } }  apply(e: Opened) { number := e.number } }\n      event Opened { number: string }",
+        )
+        .replace(
+          /resource billingState .*/,
+          (own) => `${own}\n  resource billingLog { for: Invoicing, kind: eventLog, use: pg }`,
+        )
+        .replace("billingState]", "billingState, billingLog]");
+    const warned = async (src: string) =>
+      validateLoomModel(await buildLoomModel(src)).map((d) => d.code);
+    expect(await warned(stream(""))).toContain("loom.resource-unused");
+    expect(await warned(stream(ON))).not.toContain("loom.resource-unused");
+  });
+
   it.each(["java", "python", "dotnet", "elixir"])("is refused on %s", async (platform) => {
     expect(await irCodes(model(ON, { platform }))).toContain("loom.target-frozen-unsupported");
     expect(await irCodes(model("", { platform }))).not.toContain("loom.target-frozen-unsupported");

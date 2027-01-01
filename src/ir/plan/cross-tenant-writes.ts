@@ -69,7 +69,8 @@ export interface CrossTenantWritePlan {
 
 type Stance = { bypassAll?: boolean; bypassCaps?: readonly string[] } | undefined;
 
-const dropsTenant = (s: Stance): boolean =>
+/** Does a read of this stance answer rows of every tenant? */
+export const dropsTenant = (s: Stance): boolean =>
   s?.bypassAll === true || (s?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
 
 /** Do the rows of `aggName` belong to a tenant? */

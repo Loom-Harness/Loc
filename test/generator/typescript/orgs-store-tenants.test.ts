@@ -42,6 +42,7 @@ async function store(closable: boolean, usingMikro: boolean, rows: Row[]) {
       renderOrgsStore({
         sys,
         usingMikro,
+        rowsSecured: false,
         asked: closableRegistry(sys),
         admission: undefined,
         listsTenants: true,

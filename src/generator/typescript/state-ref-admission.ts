@@ -24,6 +24,7 @@ import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/typ
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { ref as symbolRef } from "../_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../_imports/ts.js";
+import { acrossTenants } from "./emit/database-handle.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { rowRef } from "./emit/mikroorm-shared.js";
 import {
@@ -51,6 +52,8 @@ export interface StateProbe {
   /** The property of the record's row that stores the reference.  A stored event
    *  has none: it is read whole. */
   readonly stored: () => string;
+  /** Row-level security is on: the database shows a caller no row of another tenant. */
+  readonly rowsSecured?: boolean;
 }
 
 /** The references a stored event of an aggregate's stream holds. */
@@ -105,11 +108,11 @@ const handleLine = (usingMikro: boolean): string =>
 
 /** Whether some id names a row of another tenant, or of another type: read without the caller's scope, and
  *  answered as a yes or no. */
-function rivalLines({ target, producer }: StateProbe, usingMikro: boolean): string[] {
+function rivalLines({ target, producer, rowsSecured }: StateProbe, usingMikro: boolean): string[] {
   return [
     `/** Whether some id names a ${target.name} of another tenant, or a row of another type. */`,
     `async function ${rivalMethod(target)}(work: ${STORE_WORK}, ids: readonly string[]): Promise<boolean> {`,
-    "  const tenants = await work.run(async (handle) => {",
+    `  const tenants = await ${acrossTenants(rowsSecured, "work")}.run(async (handle) => {`,
     handleLine(usingMikro),
     `    return ${rowTenantsExpr(target, producer, "[...ids]", usingMikro)};`,
     "  });",

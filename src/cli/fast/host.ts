@@ -16,7 +16,9 @@ import {
   type TestRunPlan,
   type TestRunResult,
 } from "../../api/run-tests.js";
+import { NODE_FILES } from "../../generator/typescript/layout.js";
 import { generateSystemsFromLoom } from "../../system/index.js";
+import { PLATFORM_ROLE_SQL } from "../../util/platform-role-sql.js";
 import { TEST_RESET_ENV, TEST_RESET_TOKEN_ENV } from "../../util/test-reset.js";
 import { bundleRun, bundleRunner } from "./bundle.js";
 import { dependencySet, ensureModules, fastCacheDir } from "./modules.js";
@@ -242,7 +244,8 @@ function drive(
 }
 
 /** Every statement of the deployable's migrations, in the order its own
- *  migrator applies them: the chains in manifest order, each by its journal. */
+ *  migrator applies them: the chains in manifest order, each by its journal.  Under
+ *  row-level security also the role that platform work takes. */
 export function migrationStatements(files: ReadonlyMap<string, string>, api: ApiPlan): string[] {
   const dir = `${api.root}/migrations`;
   const manifest = files.get(`${dir}/chains.json`);
@@ -250,7 +253,7 @@ export function migrationStatements(files: ReadonlyMap<string, string>, api: Api
   const { chains } = JSON.parse(manifest) as { chains: { folder: string; through?: string }[] };
   // A chain listed in several passes goes on where its last pass stopped.
   const applied = new Set<string>();
-  return chains.flatMap(({ folder, through }) => {
+  const statements = chains.flatMap(({ folder, through }) => {
     const journal = JSON.parse(files.get(`${dir}/${folder}/meta/_journal.json`)!) as {
       entries: { tag: string }[];
     };
@@ -266,6 +269,9 @@ export function migrationStatements(files: ReadonlyMap<string, string>, api: Api
         .filter((q) => q.trim() !== ""),
     );
   });
+  return files.has(`${api.root}/${NODE_FILES.rowSeat}`)
+    ? [...statements, PLATFORM_ROLE_SQL]
+    : statements;
 }
 
 function runEnv(api: ApiPlan | undefined): Record<string, string> {

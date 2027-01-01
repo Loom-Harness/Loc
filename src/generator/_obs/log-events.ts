@@ -75,6 +75,8 @@ export const LogEvents = {
   rowSecurityTurnedOn: { event: "row_security_turned_on", level: "info", fields: ["tables"] },
   // A policy the migrator did not write stands on a table of `rowSecurity: on`: it lets
   // through more rows than the model says, or fewer.
+  // The database refused a statement under row-level security (SQLSTATE 42501).
+  rowSecurityRefused: { event: "row_security_refused", level: "error", fields: ["error"] },
   rowPolicyForeign: { event: "row_policy_foreign", level: "warn", fields: ["policies"] },
   // The boot-time migration runner could not reach the database (connection
   // refused, DNS not yet resolvable, "the database system is starting up") and

@@ -6,7 +6,7 @@ import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
-import { connectionOf } from "../../../generator/typescript/emit/database-handle.js";
+import { onPlatformRows } from "../../../generator/typescript/emit/database-handle.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
@@ -227,6 +227,7 @@ import type { StreamProbes } from "../../../generator/typescript/state-ref-admis
 import { TsOutputMap } from "../../../generator/typescript/ts-output.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { dropUnreached } from "../../../generator/typescript/unreached.js";
+import { widenReads } from "../../../generator/typescript/widened-reads.js";
 import { tsSentence } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   brokerBoundChannelsCarrying,
@@ -436,7 +437,7 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
-import { emitWorkFiles } from "./work-files.js";
+import { emitWorkFiles, emitWorkModule } from "./work-files.js";
 import { relayIsolations, renderOutbox } from "./workflow/outbox.js";
 import {
   buildWorkflowsFile,
@@ -1967,7 +1968,7 @@ export function generateTypeScriptForContexts(
       const producer = contexts.find((c) => c.name === ref.context);
       const target = producer?.aggregates.find((a) => a.name === ref.target);
       const stored = () => storedReference(ref, holder, ctx).prop;
-      return producer && target ? [{ ref, target, producer, stored }] : [];
+      return producer && target ? [{ ref, target, producer, stored, rowsSecured }] : [];
     });
   };
   const workflowStore = buildWorkflowStoreFile(merged, {
@@ -2091,6 +2092,7 @@ export function generateTypeScriptForContexts(
       readsOf,
       (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
       portSources,
+      rowsSecured,
     );
     if (built) {
       out.set(NODE_FILES.queryProjections, built.routes);
@@ -2163,6 +2165,7 @@ export function generateTypeScriptForContexts(
         databaseOf: databaseOfContext,
         usingMikro,
         authRequired,
+        rowsSecured,
         ...(authRequired && tenantMember ? { tenantMember } : {}),
         principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
         ...(uploadCleanup
@@ -2181,7 +2184,7 @@ export function generateTypeScriptForContexts(
       writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
       out.set(
         NODE_FILES.uploadCleanup,
-        renderUploadCleanup({ ...fileUpload, recordsIn: databases?.[0]?.name }),
+        renderUploadCleanup({ ...fileUpload, recordsIn: databases?.[0]?.name, rowsSecured }),
       );
     }
   }
@@ -2374,7 +2377,7 @@ export function generateTypeScriptForContexts(
   }
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule(databases !== undefined));
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(databases !== undefined, rowsSecured));
     writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
@@ -2397,6 +2400,7 @@ export function generateTypeScriptForContexts(
       renderOrgsStore({
         sys: system.sys,
         usingMikro,
+        rowsSecured,
         asked: askedRegistry,
         admission,
         listsTenants,
@@ -2418,6 +2422,7 @@ export function generateTypeScriptForContexts(
         sys: system.sys,
         plan: membership,
         usingMikro,
+        rowsSecured,
         admits: admission?.membership !== undefined,
         seats: membershipSeats || contexts.some(testSeatsMember),
         cached: cachedReads.find(
@@ -2506,13 +2511,19 @@ export function generateTypeScriptForContexts(
     const database = databaseOfContext(port.context.name)!;
     out.set(
       contextFiles(port.context.name).readPort,
-      renderReadPort(port, portSources, { database, usingMikro, inProcess: readsInProcess }),
+      renderReadPort(port, portSources, {
+        database,
+        usingMikro,
+        inProcess: readsInProcess,
+        rowsSecured,
+      }),
     );
   }
   // What the gates modules are written in.
   if (contexts.some((ctx) => ctx.aggregates.some((agg) => !agg.isAbstract))) {
-    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.work, NODE_FILES.store])
+    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.store])
       out.set(file, kitFile("node", file));
+    emitWorkModule(out, rowsSecured);
   }
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
@@ -2638,7 +2649,7 @@ export function generateTypeScriptForContexts(
           ...(agg.creates ?? []),
         ].flatMap((d) => d.params.map((p) => p.name)),
       );
-      const repoContent = usingMikro
+      const ownReads = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event
           // store (appliers, MikroORM edition); `shape: document` folds the
           // whole tree into one jsonb blob; `shape: embedded` folds only the
@@ -2706,6 +2717,7 @@ export function generateTypeScriptForContexts(
                   auditEntryActorTenant(actorHosts, agg)?.field,
                   membershipTable(agg, ctx),
                 );
+      const repoContent = rowsSecured ? widenReads(ownReads, agg, ctx, repo) : ownReads;
       place(
         ctx.name,
         "drizzle-repository",
@@ -2943,6 +2955,7 @@ export function generateTypeScriptForContexts(
   if (usesWork) out.set(NODE_FILES.lateStoreCalls, kitFile("node", NODE_FILES.lateStoreCalls));
   if (usesWork)
     emitWorkFiles(out, {
+      rowsSecured,
       signIn: authRequired,
       several: allDatabases.length > 1,
       reacts:
@@ -2983,6 +2996,7 @@ export function generateTypeScriptForContexts(
           .map((r) => r.kind),
         apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
       }),
+    rowsSecured,
   );
   // What a save writes, compared with the stored rows, and the multi-row writes of a drizzle one.
   out.set(NODE_FILES.changes, kitFile("node", NODE_FILES.changes));
@@ -4265,7 +4279,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         `  canRead: (user, org) => ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${registryConnections}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(user), ${ref(tsNamed(NODE_MODULES.delivery, "deliveryOf"))}(${T.NoopDomainEventDispatcher}), (work) => ${orgsStore("orgReadable")}(work, org)),`,
         ...(admission.membership
           ? [
-              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,
+              `  isMember: (user, org) => ${onPlatformRows(cfg.rowsSecured, cfg.membershipDatabase, "tenant gate", (opened) => `${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${opened}).isActive(user, org)`)},`,
             ]
           : []),
         "});",
@@ -4274,7 +4288,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
               "",
               "// A switch to a tenant other than the home tenant writes the access record.",
               `${middleware("registerAccessRecorder")}({`,
-              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(${connectionOf(cfg.registryDatabase)}, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
+              `  record: (actor, org, reason) => ${onPlatformRows(cfg.rowsSecured, cfg.registryDatabase, "access record", (opened) => `${orgsStore("openOrgs")}(${opened}).recordEntry(actor, org, reason)`)},`,
               "});",
             ]
           : []),

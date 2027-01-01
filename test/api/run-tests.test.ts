@@ -18,6 +18,7 @@ import { migrationStatements } from "../../src/cli/fast/host.js";
 import { dependencySet, fastCacheDir } from "../../src/cli/fast/modules.js";
 import { createServer } from "../../src/mcp/server.js";
 import { runTestsTool, TOOLS } from "../../src/tools/index.js";
+import { PLATFORM_ROLE_SQL } from "../../src/util/platform-role-sql.js";
 import { generateSystemResult } from "../_helpers/generate.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
@@ -72,6 +73,17 @@ describe("planTestRun", () => {
     const { plan } = await planned(corpusSourceFor(id, "node"));
     expect(plan.api).toBeUndefined();
     expect(plan.apiSkipped).toMatch(reason);
+  });
+
+  it("makes the platform role of an app with row-level security, and of no other", async () => {
+    const source = corpusSourceFor("timer-each-tenant", "node");
+    const secured = source.replace("for: Work, kind: state, use: primary", "$&, rowSecurity: on");
+    const last = async (src: string) => {
+      const { plan } = await planned(src);
+      return migrationStatements(plan.files, plan.api!).at(-1);
+    };
+    expect(await last(secured)).toBe(PLATFORM_ROLE_SQL);
+    expect(await last(source)).not.toBe(PLATFORM_ROLE_SQL);
   });
 
   it("boots no app that stores through MikroORM, and still runs its unit suites", async () => {

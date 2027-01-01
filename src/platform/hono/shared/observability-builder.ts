@@ -43,13 +43,15 @@ export function emitObservabilityFiles(
   usingMikro = false,
   /** A request may call another system (`callsOtherSystems`). */
   otherSystems = false,
+  /** Some context has `rowSecurity: on`. */
+  rowsSecured = false,
 ): void {
   // The model-independent runtime ships as kit source (`kit/node/platform/obs`);
   // this wiring file carries its inputs: the deployable's service name, and
   // whether a request may have an effect outside the database.
   out.set(
     obsFile("service"),
-    `export const SERVICE_NAME = ${JSON.stringify(serviceName)};\nexport const CALLS_OTHER_SYSTEMS: boolean = ${otherSystems};\n`,
+    `export const SERVICE_NAME = ${JSON.stringify(serviceName)};\nexport const CALLS_OTHER_SYSTEMS: boolean = ${otherSystems};\n${rowsSecured ? "export const ROWS_SECURED: boolean = true;\n" : ""}`,
   );
   for (const name of ["log", "als", "database", "request-id", "metrics", "tracing"]) {
     out.set(obsFile(name), kitFile("node", obsFile(name)));
