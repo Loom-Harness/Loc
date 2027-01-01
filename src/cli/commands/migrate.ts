@@ -23,6 +23,7 @@ import {
   MigrationBackfillDiscardedError,
   MigrationDestructiveError,
   MigrationProjectionFillError,
+  MigrationRowSecurityError,
   MigrationShapeChangeError,
   MigrationSqlScopeError,
   type MigrationWarning,
@@ -50,7 +51,8 @@ export function isMigrationRefusal(err: unknown): err is Error {
     err instanceof MigrationBackfillDiscardedError ||
     err instanceof MigrationShapeChangeError ||
     err instanceof MigrationMoveCycleError ||
-    err instanceof MigrationSqlScopeError
+    err instanceof MigrationSqlScopeError ||
+    err instanceof MigrationRowSecurityError
   );
 }
 

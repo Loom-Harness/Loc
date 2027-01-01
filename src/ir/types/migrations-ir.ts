@@ -309,6 +309,9 @@ export interface SchemaSnapshot {
   /** What the JSON columns of the chain's tables hold
    *  (`src/system/stored-json.ts`).  Absent when there are none. */
   storedJson?: StoredJsonShape[];
+  /** The context's `rowSecurity:`, from the first generation that turned it on: an
+   *  applied database may hold its policies.  Absent before that. */
+  rowSecurity?: "on" | "off";
 }
 
 /** The shape of one JSON column of an aggregate's table. */

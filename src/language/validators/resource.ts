@@ -120,6 +120,14 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
     );
   }
 
+  if (ds.rowSecurity && kind && kind !== "state") {
+    accept(
+      "error",
+      diagMessage("loom.resource-knob-kind-mismatch#security", { name: ds.name, kind }),
+      { node: ds, property: "rowSecurity", code: "loom.resource-knob-kind-mismatch" },
+    );
+  }
+
   // (3) storage.type ↔ knob compatibility — only enforced when
   // storage resolves; otherwise the cross-ref error already points
   // the user there.
@@ -152,6 +160,16 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
           storageType: storage.type,
         }),
         { node: ds, property: "isolationLevel", code: "loom.resource-knob-storage-mismatch" },
+      );
+    }
+    if (ds.rowSecurity && storage.type !== "postgres") {
+      accept(
+        "error",
+        diagMessage("loom.resource-knob-storage-mismatch#security", {
+          name: ds.name,
+          storageType: storage.type,
+        }),
+        { node: ds, property: "rowSecurity", code: "loom.resource-knob-storage-mismatch" },
       );
     }
   }
