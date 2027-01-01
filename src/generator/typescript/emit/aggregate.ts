@@ -5,7 +5,7 @@ import {
   type StreamTenantMetadataField,
   streamTenantMetadata,
 } from "../../../ir/enrich/stream-tenancy.js";
-import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { savesByVersion } from "../../../ir/enrich/version-check.js";
 import {
   createInputFields,
   createOmissionValue,
@@ -263,7 +263,7 @@ interface EntityShape {
    *  emits-and-folds the creation event (appliers A2.2). */
   creates?: OperationIR[];
   /** The `token` field a row-version-guarded root's save advances
-   *  (`rowVersionGuarded`) — drives `_applyVersion`.  Absent otherwise. */
+   *  (`savesByVersion`) — drives `_applyVersion`.  Absent otherwise. */
   versionField?: string;
   /** The `observe` methods the repository calls after a write (root only;
    *  `emit/observe.ts`). */
@@ -440,7 +440,7 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     eventSourced: a.persistedAs === "eventLog",
     streamTenant: isTenantScopedStream(a) ? streamTenantMetadata(a) : undefined,
     creates: a.creates,
-    versionField: rowVersionGuarded(a)
+    versionField: savesByVersion(a)
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
       : undefined,
     // An observer body never assigns, so it has no provenance write to trace.

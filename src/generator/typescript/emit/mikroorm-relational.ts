@@ -8,7 +8,7 @@
 // -------------------------------------------------------------------------
 
 import { readOrderFor } from "../../../ir/enrich/read-scope.js";
-import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { savesByVersion } from "../../../ir/enrich/version-check.js";
 import { claimsReadRows } from "../../../ir/plan/delivery.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
@@ -47,8 +47,8 @@ import {
   type ChildTableWrites,
   childTableWrites,
   keepsRowsBelow,
-  keptDeclaration,
-  rootUpdate,
+  loadedVersion,
+  rootUpdateLine,
   rowsBelowFunction,
 } from "../child-rows.js";
 import { joinColumnName } from "../emit.js";
@@ -96,9 +96,10 @@ import {
   toRowFunction,
 } from "../row-functions.js";
 import { childTenantProjection, mikroChildTenant } from "../row-tenant.js";
-import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
+  clientVersionParam,
+  STORED_AT,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -452,6 +453,8 @@ function mikroChildWrites(
       const order = table.kind === "values" ? `, { orderBy: { ordinal: "asc" } }` : "";
       return `await em.find(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${heldBy(table, owner)} }${order})`;
     },
+    held: (table, ids) =>
+      `await em.count(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}id: { $in: ${ids} } })`,
     remove: (table, ids) => {
       const where =
         table.kind === "refs"
@@ -462,7 +465,10 @@ function mikroChildWrites(
       return `await em.nativeDelete(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${where}: { $in: ${ids} } });`;
     },
     write: (table, rows) =>
-      `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows}${table.kind === "part" && rowTenantField(agg) ? `, { onConflictFields: ["${RUNTIME_ROW_TENANT}", "id"] }` : ""});`,
+      // Another request may have added the same reference since.
+      table.kind === "refs"
+        ? `await em.upsertMany(${rowOf(table)}, ${rows}, { onConflictFields: [${[joinColumnName(table.assoc.ownerFk), table.by].map((c) => JSON.stringify(c)).join(", ")}], onConflictAction: "ignore" });`
+        : `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows}${table.kind === "part" && rowTenantField(agg) ? `, { onConflictFields: ["${RUNTIME_ROW_TENANT}", "id"] }` : ""});`,
   };
 }
 
@@ -639,7 +645,7 @@ export function renderMikroRepository(
   ]);
   const columnsFunction = toRowFunction(
     agg,
-    `The columns a save of ${agg.name} writes beside its id${rowVersionGuarded(agg) ? " and version" : ""}.`,
+    `The columns a save of ${agg.name} writes beside its id${savesByVersion(agg) ? " and version" : ""}.`,
     columns,
   );
   /** The row of `instance`: `before` its columns, and its `version` where it has one. */
@@ -662,7 +668,7 @@ export function renderMikroRepository(
   // `ConcurrencyError` (mapped to 409 by the shared onError arm).  `expected` is
   // the caller's `expectedVersion` (threaded from the route's `If-Match`) falling
   // back to the just-loaded `aggregate.version`.
-  const versioned = rowVersionGuarded(agg);
+  const versioned = savesByVersion(agg);
   const insertProjection = inserted("aggregate", "1");
   // The UPDATE never writes `kind`: the row's discriminator is fixed at insert,
   // and the statement runs through the concrete's Row, which scopes it to that
@@ -672,15 +678,10 @@ export function renderMikroRepository(
     ? stampInsertCall(agg, insertProjection, workStamp())
     : insertProjection;
   const updateSet = audited ? stampUpdateCall(agg, updateData, workStamp()) : updateData;
-  const versionedRoot = rootUpdate(
-    agg,
-    ctx,
-    "      ",
-    mikroRootUpdate(
-      row,
-      `${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected`,
-      updateSet,
-    ),
+  const versionedRoot = mikroRootUpdate(
+    row,
+    `${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected`,
+    updateSet,
   );
   const versionedSaveLines = [
     `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
@@ -696,47 +697,41 @@ export function renderMikroRepository(
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
-    ...versionedRoot.lines,
-    `      if (${versionedRoot.updated} === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+    rootUpdateLine("      ", versionedRoot),
+    `      if (${versionedRoot.matchedNone}) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
     savedVersionOnUpdate("      "),
     `    }`,
   ];
 
   // Save-time preconditions own the write of an aggregate that declares any
-  // (the plan fact, `ir/plan/save-preconditions.ts`).  Transitional: the
-  // name-gated `versioned` guard above steps aside on such an aggregate.
+  // (the plan fact, `ir/plan/save-preconditions.ts`).
   const guarded = hasSavePreconditions(agg);
+  const guardedInsert = inserted("aggregate", versioned ? "1" : undefined);
+  const guardedUpdate = versioned
+    ? rowOf("aggregate", [], `${STORED_AT} + 1`)
+    : toRow(agg, "aggregate");
   const guardedSaveLines = guarded
     ? mikroPreconditionGuardedWrite(agg, ctx, {
         row,
         tableRow,
-        insertValues: audited
-          ? stampInsertCall(agg, inserted("aggregate"), workStamp())
-          : inserted("aggregate"),
-        updateSet: audited
-          ? stampUpdateCall(agg, toRow(agg, "aggregate"), workStamp())
-          : toRow(agg, "aggregate"),
+        insertValues: audited ? stampInsertCall(agg, guardedInsert, workStamp()) : guardedInsert,
+        updateSet: audited ? stampUpdateCall(agg, guardedUpdate, workStamp()) : guardedUpdate,
       })
     : [];
 
   // The id keeps the SET non-empty for an aggregate with no column of its own.
   const unversionedUpdate = rowOf("aggregate", [idOf("aggregate")]);
-  const unversionedRoot = rootUpdate(
-    agg,
-    ctx,
-    "      ",
-    mikroRootUpdate(
-      row,
-      mikroStoredRow(agg, ctx, "aggregate"),
-      audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate,
-    ),
+  const unversionedRoot = mikroRootUpdate(
+    row,
+    mikroStoredRow(agg, ctx, "aggregate"),
+    audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate,
   );
   const unversionedSaveLines = [
     `    if (isNew) {`,
     `      await em.insert(${row}, ${audited ? stampInsertCall(agg, inserted("aggregate"), workStamp()) : inserted("aggregate")});`,
     `    } else {`,
-    ...unversionedRoot.lines,
-    rowLost("      ", `${unversionedRoot.updated} === 0`, agg, ctx),
+    rootUpdateLine("      ", unversionedRoot),
+    rowLost("      ", unversionedRoot.matchedNone, agg, ctx),
     `    }`,
   ];
 
@@ -965,11 +960,7 @@ export function renderMikroRepository(
 
   const builtinStore = agg.builtin && runtimeTableStore(agg.name) !== undefined;
   const authoredSaveLines = () => [
-    saveOpening(
-      agg,
-      ctx,
-      guarded ? expectedParam(agg) : versioned ? ", expectedVersion?: number" : "",
-    ),
+    saveOpening(agg, ctx, clientVersionParam(agg)),
     ...attach,
     pendingEventsLine(agg),
     versioned && savedVersionDecl("    "),
@@ -978,9 +969,14 @@ export function renderMikroRepository(
       // Reference admission first, so a refused reference writes nothing.
       ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
-      ...keptDeclaration(agg, "    "),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : unversionedSaveLines),
-      ...childTableWrites(agg, ctx, mikroChildWrites(agg, ctx), "    "),
+      ...childTableWrites(
+        agg,
+        ctx,
+        mikroChildWrites(agg, ctx),
+        "    ",
+        versioned ? "savedVersion" : undefined,
+      ),
     ]),
     versioned && applySavedVersion("    "),
     `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
@@ -999,7 +995,7 @@ export function renderMikroRepository(
     }),
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     ...queryLines([
-      `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string }${keepsRowsBelow(agg) ? `, { populate: ["xmin"] }` : ""})`)};`,
+      `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string })`)};`,
       `    if (row === null) {`,
       `      ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
       `      return null;`,
@@ -1009,7 +1005,7 @@ export function renderMikroRepository(
         ? partsBelowLines(agg, ctx, {
             indent: "    ",
             work: "this.#work",
-            xmin: "row.xmin",
+            version: loadedVersion(agg, "row"),
             db: "em",
             lists: false,
           })

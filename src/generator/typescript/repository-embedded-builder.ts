@@ -1,4 +1,4 @@
-import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { savesByVersion } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions } from "../../ir/plan/index.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -63,6 +63,7 @@ import {
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import {
+  guardedRows,
   projectFieldEntries,
   rowFunction,
   STAMP,
@@ -70,9 +71,9 @@ import {
   versionedRow,
 } from "./repository-save-builder.js";
 import { calledFunctions, drizzleRows, type FromRow, fromRow, toRow } from "./row-functions.js";
-import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
+  clientVersionParam,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -109,6 +110,7 @@ const N = DOMAIN_NAMES.ts;
  *  `jsonb` array of ids, a value-object list and a part as `jsonb`. */
 const embeddedRows = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): RowStore => ({
   ...drizzleRows(agg, ctx),
+  below: undefined,
   own: (member, row) => {
     const column = `${row}.${member.name}`;
     if ("type" in member) {
@@ -202,7 +204,7 @@ export function buildEmbeddedRepositoryFile(
   // `versioned` capability (e.g. via `crud`) compiles.  `rootEntries` omits
   // `version`, so the guarded path stamps it explicitly (1 on insert, expected
   // + 1 on the CAS update) — mirroring repository-save-builder.ts.
-  const versioned = rowVersionGuarded(agg);
+  const versioned = savesByVersion(agg);
   const guarded = hasSavePreconditions(agg);
   // Persist-time lifecycle stamps (`stamp onCreate / onUpdate`, the tenant
   // among them) land on the row at this write, as in the relational builder:
@@ -288,9 +290,7 @@ export function buildEmbeddedRepositoryFile(
     `    return rows.map((row) => ${from.root("row", "maps")});`,
     `  }`,
     "",
-    guarded
-      ? saveOpening(agg, ctx, expectedParam(agg))
-      : saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
+    saveOpening(agg, ctx, clientVersionParam(agg)),
     ...attach,
     // The row to write and the version it expects, ahead of the transaction.
     guarded || !versioned ? `    const rootRow = ${toRow(agg, "aggregate")};` : false,
@@ -299,17 +299,17 @@ export function buildEmbeddedRepositoryFile(
           // CAS-guarded write: expected version from the route's `If-Match`
           // (falling back to the loaded version), a lost race → ConcurrencyError.
           `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-          savedVersionDecl("    "),
         ]
       : []),
+    versioned && savedVersionDecl("    "),
     ...saveTransaction(agg, [
       ...(guarded
         ? [
             ...savePreconditionGuardedWrite(agg, ctx, {
               tableName,
               indent: "      ",
-              insertValues: inserted("rootRow"),
-              updateSet: updated("rootRow"),
+              insertValues: inserted(guardedRows(agg).inserted),
+              updateSet: updated(guardedRows(agg).updated),
               db: "tx",
             }),
           ]
@@ -333,7 +333,7 @@ export function buildEmbeddedRepositoryFile(
               `      }`,
             ]),
     ]),
-    versioned && !guarded && applySavedVersion("    "),
+    versioned && applySavedVersion("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
     "",

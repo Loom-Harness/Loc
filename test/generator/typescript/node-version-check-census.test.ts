@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { withReadsBeforeWrites } from "../../../src/ir/enrich/builtin-hosting.js";
 import {
   destroyVersionCheck,
   operationVersionCheck,
@@ -136,7 +137,8 @@ describe("node checksVersion census — emitted routes and saves", () => {
       ).toBe(wants);
       return true;
     };
-    for (const ctx of enrichedContexts(loom)) {
+    for (const shared of enrichedContexts(loom)) {
+      const ctx = withReadsBeforeWrites(shared, true);
       for (const agg of ctx.aggregates) {
         // The canonical DELETE reads `If-Match` exactly where the fact says so.
         judge(

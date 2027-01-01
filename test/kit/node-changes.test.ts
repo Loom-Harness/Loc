@@ -2,7 +2,7 @@
 
 import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
-import { batches, changedLists, changes } from "~/platform/changes";
+import { batches, builtOn, changedLists, changedOwners, changes } from "~/platform/changes";
 
 const byId = (row: { id: string }) => row.id;
 const compare = (stored: { id: string }[], rows: { id: string }[]) => {
@@ -68,14 +68,62 @@ describe("changedLists", () => {
   it("replaces a list that differs whole and leaves the others", () => {
     const stored = [row("a", 0, "x"), row("b", 0, "x"), row("a", 1, "y")];
     const rows = [row("a", 0, "x"), row("a", 1, "z"), row("b", 0, "x"), row("c", 0, "n")];
-    expect(changedLists(stored, rows)).toEqual({
+    expect(changedLists(stored, rows, ["a", "b"])).toEqual({
       replaced: ["a"],
       added: [row("a", 0, "x"), row("a", 1, "z"), row("c", 0, "n")],
     });
   });
 
   it("deletes the list of an owner that holds nothing any more", () => {
-    expect(changedLists([row("a", 0, "x")], [])).toEqual({ replaced: ["a"], added: [] });
+    expect(changedLists([row("a", 0, "x")], [], ["a"])).toEqual({
+      replaced: ["a"],
+      added: [],
+    });
+  });
+
+  it("replaces a stored list that was empty, which another request may have filled since", () => {
+    const rows = [row("a", 0, "x"), row("new", 0, "y")];
+    expect(changedLists([], rows, ["a", "b"])).toEqual({ replaced: ["a"], added: rows });
+  });
+});
+
+describe("changedOwners", () => {
+  it("names the stored owners whose one part the save changes, and no other", () => {
+    const part = (id: string, of: string, n = 1) => ({ id, of, n });
+    const before = [
+      part("1", "same"),
+      part("2", "edited"),
+      part("3", "replaced"),
+      part("4", "gone"),
+    ];
+    const rows = [
+      part("1", "same"),
+      part("2", "edited", 2),
+      part("5", "replaced"),
+      part("6", "filled"),
+      part("7", "new"),
+    ];
+    const owners = ["same", "edited", "replaced", "gone", "filled", "empty"];
+    expect(changedOwners(before, rows, (row) => row.of, owners)).toEqual([
+      "edited",
+      "replaced",
+      "gone",
+      "filled",
+    ]);
+  });
+});
+
+describe("builtOn", () => {
+  it("names the parts a save changes or stores something below, of those that were there", () => {
+    const before = ["a", "b", "c"].map((id) => ({ id, n: 1 }));
+    const rows = [
+      { id: "a", n: 1 },
+      { id: "b", n: 2 },
+      { id: "c", n: 1 },
+      { id: "new", n: 1 },
+    ];
+    expect(builtOn(before, rows, ["c", "new"])).toEqual(["b", "c"]);
+    expect(builtOn(undefined, rows, ["c"])).toEqual([]);
   });
 });
 

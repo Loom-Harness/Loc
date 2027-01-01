@@ -18,3 +18,5 @@ where the reach has a tenant floor to sit on, or no rule narrows a read.
 `derivedSurface.writtenRoutes` is absent on a frozen backend's view, which
 derives every route.
 `AggregateIR.outer` is absent until enrichment names what the members reach outside.
+`AggregateIR.versionBesidePreconditions` is absent on a frozen backend's view, and on an
+aggregate without the capability or without a save-time precondition.

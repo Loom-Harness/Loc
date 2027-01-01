@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   asLoaded,
   assertPassed,
+  belowStored,
   change,
   gatedAsync,
   instanceOf,
@@ -13,6 +14,7 @@ import {
   pass,
   readingAside,
   removed as removeStored,
+  rowsBefore,
   saved,
   stored,
   widenedFirst,
@@ -695,6 +697,40 @@ describe("a row read twice in one entry", () => {
     expect(asLoaded(on.as(anonymousScope()), new Tally("t"))).toBe(first);
     await bump(on, second);
     expect([first.n, await save(on, first), await save(on, second)]).toEqual([2, true, false]);
+  });
+
+  it("keeps the rows below it as they were before its first change, until it is stored", async () => {
+    class Basket extends Tally {
+      items: number[];
+      constructor(id: string, ...items: number[]) {
+        super(id);
+        this.items = items;
+      }
+    }
+    const on = start();
+    const below = (row: Basket) => ({ items: row.items });
+    const load = (row: Basket): Basket => asLoaded(on, row, undefined, false, below);
+    const put = (row: Basket, item: number) =>
+      gatedAsync(on, row, "put", async () => change(row, "put", () => void row.items.push(item)));
+    const row = load(new Basket("b", 0));
+    expect(rowsBefore(row)).toBeUndefined();
+    await put(row, 1);
+    await put(row, 2);
+    // What another request stored since is not what this row was made of.
+    load(new Basket("b", 0, 7));
+    expect(rowsBefore(row)).toEqual({ items: [0] });
+    await save(on, row);
+    belowStored(row, below);
+    await put(row, 3);
+    expect(rowsBefore(row)).toEqual({ items: [0, 1, 2] });
+    await save(on, row);
+    // A load after a save puts what the database has into the same row.
+    expect(load(new Basket("b", 9))).toBe(row);
+    await put(row, 4);
+    expect(rowsBefore(row)).toEqual({ items: [9] });
+    const made = pass(on, new Basket("new"), "new");
+    await put(made, 5);
+    expect(rowsBefore(made)).toBeUndefined();
   });
 
   it("is another copy for another id, class or entry", () => {

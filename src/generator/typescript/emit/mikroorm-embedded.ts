@@ -4,7 +4,7 @@
 // logic change.
 // -------------------------------------------------------------------------
 
-import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { savesByVersion } from "../../../ir/enrich/version-check.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
@@ -41,11 +41,16 @@ import type { RowStore } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
-import { projectFieldEntries, rowFunction, versionedRow } from "../repository-save-builder.js";
+import {
+  guardedRows,
+  projectFieldEntries,
+  rowFunction,
+  versionedRow,
+} from "../repository-save-builder.js";
 import { calledFunctions, fromRow, toRow } from "../row-functions.js";
-import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
+  clientVersionParam,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -93,6 +98,7 @@ const mikroEmbeddedRows = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
   const rows = mikroRows(agg, ctx);
   return {
     ...rows,
+    below: undefined,
     root: refType(tsNamed(barrel("entities"), rowClassOf(agg.name))),
     own: (member, row) => {
       const column = `${row}.${member.name}`;
@@ -164,7 +170,7 @@ export function renderMikroEmbeddedRepository(
   // aggregate.version` (a projected field); the guarded path drops it and stamps
   // the CAS value itself (1 on insert, expected + 1 on the update).  A
   // non-versioned embedded aggregate keeps the byte-identical bare upsert.
-  const versioned = rowVersionGuarded(agg);
+  const versioned = savesByVersion(agg);
   const rootRowInsert = versionedRow(agg, "aggregate", "1");
   const rootRowUpdate = versionedRow(agg, "aggregate", "expected + 1");
   const insertValues = audited ? stampInsertCall(agg, rootRowInsert, workStamp()) : rootRowInsert;
@@ -185,8 +191,7 @@ export function renderMikroEmbeddedRepository(
   ];
 
   // Save-time preconditions own the write of an aggregate that declares any
-  // (the plan fact, `ir/plan/save-preconditions.ts`); the name-gated `versioned`
-  // guard above steps aside on it.
+  // (the plan fact, `ir/plan/save-preconditions.ts`), the version check included.
   const guarded = hasSavePreconditions(agg);
   const guardedSaveLines = guarded
     ? [
@@ -194,8 +199,12 @@ export function renderMikroEmbeddedRepository(
         ...mikroPreconditionGuardedWrite(agg, ctx, {
           row,
           tableRow: row,
-          insertValues: audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow",
-          updateSet: audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow",
+          insertValues: audited
+            ? stampInsertCall(agg, guardedRows(agg).inserted, workStamp())
+            : guardedRows(agg).inserted,
+          updateSet: audited
+            ? stampUpdateCall(agg, guardedRows(agg).updated, workStamp())
+            : guardedRows(agg).updated,
         }),
       ]
     : [];
@@ -362,11 +371,7 @@ export function renderMikroEmbeddedRepository(
     ]),
     `  }`,
     "",
-    saveOpening(
-      agg,
-      ctx,
-      guarded ? expectedParam(agg) : versioned ? ", expectedVersion?: number" : "",
-    ),
+    saveOpening(agg, ctx, clientVersionParam(agg)),
     ...attach,
     versioned && savedVersionDecl("    "),
     pendingEventsLine(agg),

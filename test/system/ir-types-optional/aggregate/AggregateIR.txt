@@ -13,3 +13,4 @@ readObservers
 rowScopeSplit
 savingShape
 tenancyFloor
+versionBesidePreconditions

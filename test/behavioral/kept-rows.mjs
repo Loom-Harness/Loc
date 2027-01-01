@@ -1,16 +1,20 @@
-// A save compares with the rows its load kept (`kit/node/platform/kept-rows.ts`), on a real
-// Postgres with each node persistence adapter.  Each case ends in the state it would have if
-// the save had read the stored rows again:
+// A save compares with the rows as its request loaded them (`rowsBefore` in
+// `kit/node/platform/gate.ts`), and a load takes them from an earlier one where it can
+// (`kit/node/platform/kept-rows.ts`), on a real Postgres with each node persistence adapter.
+// `Plain` has no version, `Guarded` is `optimisticallyConcurrent`:
 //
 //   once       a change of the root reads each table below it once, for one line as for twenty
-//   again      three commands of one transaction that leave the parts alone read them once, and
-//              one that changed them has the next one read them again, as they are stored
+//   again      three commands of one transaction that leave the parts alone read them once with
+//              a version, and twice without: the second time under the lock of the first save.
+//              One that changed them has the next one read them again, as they are stored
 //   reloaded   a row that is loaded again before its change is saved keeps that change
 //   twice      two commands of one transaction save one row: the second save is compared
 //              with what the first one stored
 //   undone     what a save in a rolled-back savepoint stored is not there for the next one
-//   overtaken  another writer commits between the load and the save: the save sees its lines,
-//              and the last write wins; with `optimisticallyConcurrent` it answers 409
+//   overtaken  another writer commits between the load and the save: its line stays beside what
+//              the save changed; with `optimisticallyConcurrent` the save answers 409
+//   orphaned   the other writer deleted the line that the save adds a part to, or changes: it
+//              stays deleted, and the save answers 404, as for a row that is gone
 //   between    another writer commits between two loads of one transaction: the second one
 //              answers what it stored
 //   overlaps   a hand-written body reads a row while it saves it: the older rows the read
@@ -44,6 +48,7 @@ const aggregate = (name, is, part = "") => `
           lines += ${part}Line { sku: sku, notes: [Note { text: sku }], subs: [${part}Sub { n: 1 }] }
           tags += Note { text: sku }
         }
+        operation deepen(line: ${part}Line id) { let l = lines.get(line)  l.subs += ${part}Sub { n: 2 } }
         operation only(sku: string) { lines := lines.where(l => l.sku == sku) }
         destroy { }
       }`;
@@ -60,6 +65,13 @@ system Kept {
         first.put("new")
         let second = Plain.get(c.id)
         second.rename("again")
+      }
+      command RetitleGuarded { id: Guarded id  name: string }
+      commandHandler RetitleGuarded(c: RetitleGuarded) { let p = Guarded.get(c.id)  p.rename(c.name) }
+      workflow ThriceGuarded transactional: default {
+        create(id: Guarded id) {
+          send RetitleGuarded { id: id, name: "1" }  send RetitleGuarded { id: id, name: "2" }  send RetitleGuarded { id: id, name: "3" }
+        }
       }
       command Put { id: Plain id }
       commandHandler Put(c: Put) { let p = Plain.get(c.id)  p.put("new") }
@@ -165,12 +177,12 @@ async function checkKept(databaseUrl, persistence) {
       };
       const linesOf = async (path, id) => JSON.parse((await send("GET", `${path}/${id}`)).body).lines.map((l) => l.sku).sort().join(" ");
 
-      const reads = async (path, body) => {
+      const reads = async (path, body, part = "") => {
         writeFileSync(sent, "");
         const { status } = await post(path, body);
         const all = readFileSync(sent, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
         const from = (table) => all.filter((s) => /^select/i.test(s) && new RegExp(`from [^ ]*"${table}"`).test(s.replace(/\(SELECT.*?\) as/g, ""))).length;
-        return { status, statements: all.length, lines: from("lines"), subs: from("subs") };
+        return { status, statements: all.length, lines: from(`${part}lines`), subs: from(`${part}subs`) };
       };
       const small = await reads(`/plains/${await made("/plains", ["a"])}/rename`, { name: "x" });
       const large = await reads(`/plains/${await made("/plains", Array.from({ length: 20 }, (_, i) => `s${i}`))}/rename`, { name: "x" });
@@ -181,10 +193,12 @@ async function checkKept(databaseUrl, persistence) {
       );
 
       const thrice = await reads("/workflows/thrice", { id: await made("/plains", ["a", "b"]) });
-      check("again: three renames in one transaction read the lines and what is in them once", thrice.status < 300 && thrice.lines === 1 && thrice.subs === 1, { thrice, log: log() });
+      check("again: three renames in one transaction read the lines and what is in them twice", thrice.status < 300 && thrice.lines === 2 && thrice.subs === 2, { thrice, log: log() });
+      const versioned = await reads("/workflows/thrice_guarded", { id: await made("/guardeds", ["a", "b"]) }, "guarded_");
+      check("again: with a version they read them once", versioned.status < 300 && versioned.lines === 1 && versioned.subs === 1, { versioned, log: log() });
       const grown = await made("/plains", ["a"]);
       const putTwice = await reads("/workflows/put_twice", { id: grown });
-      check("again: the lines are read again once one of them was added, and both are stored", putTwice.status < 300 && putTwice.lines === 2 && (await linesOf("/plains", grown)) === "a new new", { putTwice, lines: await linesOf("/plains", grown), log: log() });
+      check("again: the lines are read again once one of them was added, and both are stored", putTwice.status < 300 && putTwice.lines === 3 && (await linesOf("/plains", grown)) === "a new new", { putTwice, lines: await linesOf("/plains", grown), log: log() });
 
       const again = await made("/plains", ["a"]);
       const reloaded = await post("/reload", { id: again });
@@ -198,15 +212,15 @@ async function checkKept(databaseUrl, persistence) {
       const cleared = await post("/workflows/undone", { id: undone });
       check("undone: the lines a rolled-back save had deleted are deleted by the next one", cleared.status < 300 && (await linesOf("/plains", undone)) === "", { cleared, lines: await linesOf("/plains", undone), log: log() });
 
-      /** Sends `only a` for the row and, once its save waits for the row's lock, commits what
+      /** Sends `only a`, or another operation, for the row and, once its save waits for the row's lock, commits what
        *  `other` did: another writer that finished between the load and the save. */
-      const overtaken = async (path, id, other) => {
+      const overtaken = async (path, id, other, [op, body] = ["only", { sku: "a" }]) => {
         const client = new pg.Client({ connectionString: url });
         await client.connect();
         try {
           await client.query("begin");
           await client.query(other);
-          const answer = post(`${path}/${id}/only`, { sku: "a" });
+          const answer = post(`${path}/${id}/${op}`, body);
           for (let waiting = 0, tries = 0; waiting === 0; tries++) {
             if (tries > 200) throw new Error(`the save never waited for the row: ${JSON.stringify(await answer)}`);
             await new Promise((r) => setTimeout(r, 25));
@@ -223,11 +237,16 @@ async function checkKept(databaseUrl, persistence) {
 
       const plain = await made("/plains", ["a", "b"]);
       const last = await overtaken("/plains", plain, added("plains", "lines", "plain_id", plain, "name = 'theirs'"));
-      check("overtaken: the save takes away the line another writer added, and the last write wins", last.status < 300 && (await linesOf("/plains", plain)) === "a", { last, lines: await linesOf("/plains", plain), log: log() });
+      check("overtaken: the save takes away the line it was asked to, and the one another writer added stays", last.status < 300 && (await linesOf("/plains", plain)) === "a theirs", { last, lines: await linesOf("/plains", plain), log: log() });
 
       const guarded = await made("/guardeds", ["a", "b"]);
       const refused = await overtaken("/guardeds", guarded, added("guardeds", "guarded_lines", "guarded_id", guarded, "name = 'theirs', row_version = row_version + 1"));
       check("overtaken: with a row version the save answers 409 and the other writer's lines stay", refused.status === 409 && (await linesOf("/guardeds", guarded)) === "a b theirs", { refused, lines: await linesOf("/guardeds", guarded), log: log() });
+
+      const orphaned = await made("/plains", ["a", "b"]);
+      const [line] = JSON.parse((await send("GET", `/plains/${orphaned}`)).body).lines;
+      const orphan = await overtaken("/plains", orphaned, `update store.plains set name = 'theirs' where id = '${orphaned}'; delete from store.lines where id = '${line.id}'`, ["deepen", { line: line.id }]);
+      check("orphaned: a part added to a line that another writer deleted answers 404, and the line stays deleted", orphan.status === 404 && (await linesOf("/plains", orphaned)) === "b", { orphan, lines: await linesOf("/plains", orphaned), log: log(300) });
 
       // The rename in between waits, long enough for the other writer to commit.
       await query(url, `create function store.slow() returns trigger language plpgsql as $f$ begin

@@ -7,6 +7,7 @@ import {
   valueCollectionsFor,
 } from "../../../ir/util/value-collections.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
+import { hasRowsBelow, ROWS_BELOW } from "../child-rows.js";
 import { barrel } from "../layout.js";
 import { deserializeField } from "../repository-document-builder.js";
 import type { RowStore } from "../repository-find-hydrate.js";
@@ -29,4 +30,5 @@ export const mikroRows = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextI
       ? deserializeField(member.type, `${row}.${member.name}`, ctx)
       : undefined,
   beside: (list, row) => deserializeField(list.type, `${row}.${list.name}`, ctx),
+  ...(hasRowsBelow(agg) ? { below: ROWS_BELOW } : {}),
 });
