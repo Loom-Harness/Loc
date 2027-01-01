@@ -24,7 +24,8 @@ import type {
   StoredTypeShape,
   TableShape,
 } from "../ir/types/migrations-ir.js";
-import { columnOf, valueColumn } from "../ir/util/column-name.js";
+import { columnNamingInForce, columnOf, valueColumn } from "../ir/util/column-name.js";
+import { ROW_VERSION_FIELD } from "../util/row-version.js";
 
 /** A field's constant default as the JSON the document writer stores: numbers
  *  and booleans as themselves, `money` / `decimal` / `long` and everything else as text.
@@ -129,6 +130,18 @@ export interface StoredJsonChange {
   value?: string;
 }
 
+/** `before` without the version counter of a document that no longer shows it.  A live
+ *  backend reads the counter from the row's column, so the copy inside the stored document
+ *  can stay where it is. */
+function withoutHiddenCounter(before: StoredTypeShape, after: StoredTypeShape): StoredTypeShape {
+  if (before.kind !== "record" || after.kind !== "record") return before;
+  const counter = before.fields.find((f) => f.name === ROW_VERSION_FIELD && f.default === "1");
+  if (counter === undefined || after.fields.some((f) => f.name === ROW_VERSION_FIELD))
+    return before;
+  if (columnNamingInForce() === "field-name") return before;
+  return { ...before, fields: before.fields.filter((f) => f !== counter) };
+}
+
 /** Judge every JSON column both snapshots hold.  A column gone or new is the
  *  table diff's concern. */
 export function storedJsonChanges(
@@ -136,10 +149,14 @@ export function storedJsonChanges(
   after: readonly StoredJsonShape[],
 ): StoredJsonChange[] {
   return after.flatMap((shape): StoredJsonChange[] => {
-    const old = before.find(
+    const held = before.find(
       (b) => b.table === shape.table && b.schema === shape.schema && b.column === shape.column,
     );
-    if (!old) return [];
+    if (!held) return [];
+    const old =
+      shape.column === "data"
+        ? { ...held, type: withoutHiddenCounter(held.type, shape.type) }
+        : held;
     const violations: string[] = [];
     const column = shape.column;
     const value =

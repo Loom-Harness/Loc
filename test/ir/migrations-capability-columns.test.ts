@@ -245,3 +245,102 @@ describe("versioned on every table layout", () => {
     ).toBe(false);
   });
 });
+
+describe("the version counter of a root table", () => {
+  const SEEN = "is optimisticallyConcurrent, has crud";
+  const COUNTER = { name: "row_version", type: { kind: "int" }, nullable: false, default: "1" };
+
+  const withShape = (source: string, clause: string): string =>
+    source.replace("serves: none }", "serves: none, resources: [rows] }").replace(
+      "  deployable api",
+      `  storage db { type: postgres }
+  resource rows { for: Accounts, kind: state, use: db${clause} }
+  deployable api`,
+    );
+  const SHAPES = {
+    relational: "",
+    embedded: ", shape: { Account: embedded }",
+    document: ", shape: { Account: document }",
+  };
+  const on = (platform: string, source: string): string =>
+    source.replace("platform: node", `platform: ${platform}`);
+  const without = (s: SchemaSnapshot): SchemaSnapshot => ({
+    ...s,
+    tables: s.tables.map((t) => ({
+      ...t,
+      columns: t.columns.filter((c) => c.name !== "row_version"),
+    })),
+  });
+  const counters = (s: SchemaSnapshot) =>
+    s.tables.map((t) => [t.name, t.columns.filter((c) => c.name === "row_version").length]);
+
+  it.each(
+    Object.entries(SHAPES),
+  )("%s: is one NOT NULL column with a default, and `optimisticallyConcurrent` neither adds nor drops it", async (_shape, clause) => {
+    const hidden = withShape(src("has crud"), clause);
+    const seen = withShape(src(SEEN), clause);
+    for (const source of [hidden, seen]) {
+      const snapshot = await snapshotOf(source);
+      expect(counters(snapshot)).toEqual([["accounts", 1]]);
+      expect(snapshot.tables[0]!.columns).toContainEqual(expect.objectContaining(COUNTER));
+    }
+    // A document gains its copy of the field; the table stays as it is.
+    const altered = (steps: readonly MigrationStep[]) => steps.filter((s) => s.op !== "sqlExec");
+    expect(altered(await evolve(hidden, seen))).toEqual([]);
+    expect(altered(await evolve(seen, hidden))).toEqual([]);
+  });
+
+  it("a chain recorded before the counter gains it by a column with a default, no flag needed", async () => {
+    const source = src("has crud");
+    const before = without(await snapshotOf(source));
+    const loom = await buildLoomModel(source);
+    const { steps } = contextDeltas(
+      theSystem(loom),
+      chainStore(theSystem(loom), { Banking: before }),
+      {
+        allowDestructive: false,
+      },
+    )[0]!;
+    expect(steps).toEqual([
+      expect.objectContaining({ op: "addColumn", table: "accounts", column: COUNTER }),
+    ]);
+  });
+
+  it("a frozen host has the column for the capability alone", async () => {
+    expect(counters(await snapshotOf(on("python", src("has crud"))))).toEqual([["accounts", 0]]);
+    expect(counters(await snapshotOf(on("python", src(SEEN))))).toEqual([["accounts", 1]]);
+  });
+
+  it("a context that moves between a frozen host and node keeps the column the capability gave it", async () => {
+    expect(await evolve(on("python", src(SEEN)), src(SEEN))).toEqual([]);
+    expect(await evolve(src(SEEN), on("python", src(SEEN)))).toEqual([]);
+  });
+
+  it("one without the capability gains it on node, and gives it up only past the gate", async () => {
+    expect(await evolve(on("python", src("has crud")), src("has crud"))).toEqual([
+      expect.objectContaining({ op: "addColumn", table: "accounts", column: COUNTER }),
+    ]);
+    const error = await refusal(src("has crud"), on("python", src("has crud")));
+    expect(error.message).toContain("DROP COLUMN accounts.row_version");
+  });
+
+  it.each([
+    ["the base", "abstract aggregate Pet is optimisticallyConcurrent", "aggregate Dog extends Pet"],
+    [
+      "a concrete",
+      "abstract aggregate Pet",
+      "aggregate Dog extends Pet is optimisticallyConcurrent",
+    ],
+    ["nothing", "abstract aggregate Pet", "aggregate Dog extends Pet"],
+  ])("a shared table has one, where %s has the capability", async (_who, base, dog) => {
+    const source = withShape(src("has crud"), ", inheritanceUsing: { Pet: sharedTable }").replace(
+      "aggregate Account has crud { number: string }",
+      `${base} { name: string }
+      ${dog} { barks: bool }
+      aggregate Cat extends Pet { lives: int }`,
+    );
+    const snapshot = await snapshotOf(source);
+    expect(counters(snapshot)).toEqual([["pet", 1]]);
+    expect(snapshot.tables[0]!.columns).toContainEqual(expect.objectContaining(COUNTER));
+  });
+});
