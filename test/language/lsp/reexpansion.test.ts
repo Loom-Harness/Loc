@@ -73,13 +73,12 @@ async function open(files: Record<string, string>, connection?: Connection) {
   DocumentBuilder.updateBuildOptions = { validation: true };
   await DocumentBuilder.build(docs, { validation: true });
 
-  /** The files that reached `state` since the last call. */
-  const reaching = (state: DocumentState): (() => string[]) => {
-    const files: string[] = [];
-    DocumentBuilder.onDocumentPhase(state, (d) => {
-      files.push(d.uri.path.split("/").pop()!);
-    });
-    return () => files.splice(0).sort();
+  const checked: string[] = [];
+  const validator = Ddd.validation.DocumentValidator;
+  const check = validator.validateDocument.bind(validator);
+  validator.validateDocument = (d, ...rest) => {
+    checked.push(d.uri.path.split("/").pop()!);
+    return check(d, ...rest);
   };
   const doc = (rel: string): LangiumDocument => LangiumDocuments.getDocument(uri(rel))!;
   const ast = (rel: string): Model => doc(rel).parseResult.value as Model;
@@ -92,7 +91,8 @@ async function open(files: Record<string, string>, connection?: Connection) {
     WorkspaceLock,
     lsp: Ddd.lsp,
     edit: (texts: Record<string, string>) => DocumentBuilder.update(put(texts), []),
-    built: reaching(DocumentState.Validated),
+    /** The files checked since the last call. */
+    built: () => checked.splice(0).sort(),
     /** Every member the file reads, those its macros wrote included. */
     reads: (rel: string): string =>
       AstUtils.streamAllContents(ast(rel))
@@ -232,6 +232,26 @@ subdomain Notes { context Board { aggregate Note { about: Orders.Order id } } }
     });
     expect(uses.map((u) => u.uri)).toContain(user.textDocument.uri);
   });
+});
+
+it.each([
+  ["a syntax error", withField("priority:")],
+  ["a new field", withField("priority: int")],
+])("a file that waits after %s keeps its errors and answers a code action", async (_, edited) => {
+  const p = await open({ ...FILES, "main.ddd": `${MAIN}ui Other has nothing { }\n` }, editor());
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const before = p.errors("main.ddd");
+  expect(before).not.toEqual([]);
+  await p.edit({ "sales.ddd": edited });
+  await p.DocumentBuilder.waitUntil(DocumentState.Validated, p.uri("main.ddd"));
+  expect(p.built()).toEqual(["sales.ddd"]);
+  expect(p.errors("main.ddd")).toEqual(before);
+  // Once the edit is done, the file is checked again.
+  await p.edit({ "sales.ddd": withField("qty2: int") });
+  vi.advanceTimersByTime(TYPING_PAUSE_MS);
+  await p.WorkspaceLock.read(() => {});
+  expect(p.built()).toEqual(["main.ddd", "sales.ddd"]);
+  expect(p.errors("main.ddd")).toEqual(before);
 });
 
 it("an edit leaves nothing of the former trees in memory", async () => {

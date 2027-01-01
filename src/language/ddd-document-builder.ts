@@ -22,6 +22,7 @@ import {
   type URI,
 } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
+import type { Diagnostic } from "vscode-languageserver";
 import { expandDocuments, getMacroRefDeps, macroDiagnostics } from "../macros/index.js";
 import { keepLastGood, lastGoodRoot, rebindRoot } from "./composed-roots.js";
 import { declarationsOf } from "./declarations-text.js";
@@ -35,6 +36,10 @@ export const TYPING_PAUSE_MS = 400;
 export class DddDocumentBuilder extends DefaultDocumentBuilder {
   /** The documents that wait: linked, and neither expanded again nor checked. */
   private readonly owed = new Set<string>();
+  /** The waiting documents that finished a build with the diagnostics they had. */
+  private readonly unchecked = new Set<LangiumDocument>();
+  /** What the last check of each document reported. */
+  private readonly reported = new WeakMap<LangiumDocument, readonly Diagnostic[]>();
   /** The files whose declarations changed since the macros last ran over their project. */
   private readonly moved = new Set<string>();
   /** The last edit left its file with a syntax error. */
@@ -52,7 +57,7 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
   ): Promise<void> {
     clearTimeout(this.timer);
     const rebuilt = await this.readEdits(changed, deleted);
-    if (!this.halfTyped && this.moved.size === 0) this.owed.clear();
+    if (!this.halfTyped && this.moved.size === 0) this.release();
     await super.update(rebuilt, deleted, cancelToken);
     if (this.halfTyped || this.moved.size === 0) return;
     // Only an editor types; another caller gets the finished project.
@@ -133,9 +138,27 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
   }
 
   /** What an owed document holds of the macros is older than the files it names, so
-   *  checking it would report errors nobody made. */
-  protected override shouldValidate(doc: LangiumDocument): boolean {
-    return !this.owed.has(doc.uri.toString()) && super.shouldValidate(doc);
+   *  checking it would report errors nobody made.  It keeps what its last check
+   *  reported and counts as validated, which a request for code actions waits for. */
+  protected override async validate(
+    doc: LangiumDocument,
+    cancelToken: Cancellation.CancellationToken,
+  ): Promise<void> {
+    if (this.owed.has(doc.uri.toString())) {
+      doc.diagnostics = [...(this.reported.get(doc) ?? [])];
+      this.unchecked.add(doc);
+      return;
+    }
+    await super.validate(doc, cancelToken);
+    this.unchecked.delete(doc);
+    this.reported.set(doc, [...(doc.diagnostics ?? [])]);
+  }
+
+  /** Nothing waits any longer: the next build checks what was not checked. */
+  private release(): void {
+    this.owed.clear();
+    for (const doc of this.unchecked) this.resetToState(doc, DocumentState.IndexedReferences);
+    this.unchecked.clear();
   }
 
   private async expandAgain(cancelToken: Cancellation.CancellationToken): Promise<void> {
@@ -147,7 +170,7 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
     // Nothing is waited for from here to the build, so a newer edit finds either all
     // of it undone or all of it done.
     this.moved.clear();
-    this.owed.clear();
+    this.release();
     for (const doc of different) this.parseAgain(doc);
     await super.update(
       different.map((doc) => doc.uri),
