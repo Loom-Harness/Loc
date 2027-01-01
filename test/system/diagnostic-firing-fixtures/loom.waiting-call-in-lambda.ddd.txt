@@ -1,0 +1,8 @@
+// A port called once per element, in a lambda that cannot wait for it.
+system S {
+  subdomain D { context Billing has handlers {
+    port Gateway { read quote(amount: int): int }
+    command Go { amounts: int[] }
+    commandHandler Go(c: Go): int { let q = c.amounts.map(a => Gateway.quote(amount: a)) return q.count }
+  } }
+}

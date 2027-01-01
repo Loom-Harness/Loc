@@ -66,6 +66,7 @@ async function codes(body: string, binding = ""): Promise<string[]> {
       route: "/"
       state { note: string = "", big: bool = false, n: int = 0, xs: string[] = [] }
       derived shout: string = note
+      action go() { n := 1 }
       body: ${body}
     }
   }
@@ -90,6 +91,8 @@ describe("loom.page-primitive-arg-form", () => {
     'Field { "Note", bind: "note" }',
     'Table { rows: xs, Column { "A", x => Text { "a" } }, striped: big }',
     'Button { "Go", onClick: 3 }',
+    'Button { "Go", onClick: n }',
+    'Button { "Go", onClick: big ? n : 1 }',
   ])("refuses %s", async (body) => {
     expect(await codes(body)).toEqual(["loom.page-primitive-arg-form"]);
   });
@@ -100,6 +103,7 @@ describe("loom.page-primitive-arg-form", () => {
     'Grid { Text { "x" }, cols: [3, 2] }',
     'Field { "Note", bind: note }',
     'Table { rows: xs, Column { "A", x => Text { "a" } }, striped: true, pageSize: 5 }',
+    'Button { "Go", onClick: go }',
   ])("allows %s", async (body) => {
     expect(await codes(body)).toEqual([]);
   });

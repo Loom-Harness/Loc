@@ -129,6 +129,10 @@ export function resourceOpSitePolicy(site: string): ResourceOpSitePolicy {
   return RESOURCE_OP_SITES[site] ?? refused(`an undeclared position (${site})`);
 }
 
+/** Whether an outside call renders at `site`; `typed` for a call of an in-system api. */
+export const resourceCallRendersAt = (site: string, typed: boolean): boolean =>
+  (typed && TYPED_CALL_SITES.has(site)) || resourceOpSitePolicy(site).verdict === "legal";
+
 // ---------------------------------------------------------------------------
 // `loom.resource-op-outside-workflow` — a resource verb call may only appear
 // where a backend actually has the resource client in scope.
@@ -233,8 +237,7 @@ export function validateResourceOpPlacement(
     const key = `${location}\0${called.resourceName}.${called.verb}`;
     if (seen.has(key)) return;
     seen.add(key);
-    const typedCallRenders = !called.raw && TYPED_CALL_SITES.has(site);
-    const policy = typedCallRenders ? LEGAL : resourceOpSitePolicy(site);
+    const policy = resourceCallRendersAt(site, !called.raw) ? LEGAL : resourceOpSitePolicy(site);
     if (policy.verdict === "refused") {
       diags.push({
         severity: "error",

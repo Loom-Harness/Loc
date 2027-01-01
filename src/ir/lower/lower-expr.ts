@@ -103,6 +103,7 @@ import { contextValueObjects } from "../../language/ui-value-object.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
 import {
+  COPIED,
   COPY_WITH,
   collectionOp,
   isCollectionOp,
@@ -2357,9 +2358,6 @@ function lowerWithExpr(expr: WithExpr, env: Env): ExprIR {
   };
 }
 
-/** The parameter a computed value is bound to while its copy is built. */
-const COPIED = "__copied__0";
-
 /** `e` without the parentheses around it; `exposed(…)` stays. */
 const barePath = (e: ExprIR): ExprIR => (e.kind === "paren" && !e.exposed ? barePath(e.inner) : e);
 
@@ -2478,9 +2476,10 @@ function declaredDefault(
   slot: TypeIR | undefined,
   env: Env,
 ): ExprIR | undefined {
-  if (!field.default) return undefined;
+  if (!field.default || env.filling?.has(field)) return undefined;
   const declared: Env = {
     ...env,
+    filling: new Set([...(env.filling ?? []), field]),
     locals: new Map(),
     aggregate: undefined,
     part: undefined,
@@ -2505,8 +2504,9 @@ function completeValueObjectArgs(
   fieldNames: string[],
   omitted: (field: string) => ExprIR | undefined,
 ): ExprIR {
-  if (call.kind !== "call" || !call.argNames) return call;
-  const names = call.argNames;
+  // `V { }` names no field and leaves every one out.
+  if (call.kind !== "call" || (!call.argNames && call.args.length > 0)) return call;
+  const names = call.argNames ?? [];
   if (names.some((n) => n === undefined || !fieldNames.includes(n))) return call;
   if (new Set(names).size !== names.length) return call;
   const byName = new Map(names.map((n, i) => [n as string, call.args[i]!]));
