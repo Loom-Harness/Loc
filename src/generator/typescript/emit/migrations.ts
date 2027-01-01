@@ -1,5 +1,6 @@
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { type ChainPass, chainPasses, passHistories } from "../../../ir/plan/migration-chains.js";
+import { type RowSecurityPlan, TENANT_SETTING } from "../../../ir/plan/row-security.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
@@ -9,12 +10,19 @@ import { refusesAlways } from "../../../ir/util/save-preconditions.js";
 import { builtinDescriptor } from "../../../util/builtin-aggregates.js";
 import { contentHash } from "../../../util/content-hash.js";
 import { snake } from "../../../util/naming.js";
+import { TENANT_COLUMN } from "../../../util/tenant-names.js";
+import { kitFile } from "../../_kit/kit.js";
 import {
   CHAIN_MANIFEST,
   chainFolder,
   renderChainManifest,
 } from "../../_persistence/chain-folders.js";
-import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sql-pg.js";
+import {
+  NO_TRANSACTION_MARKER,
+  renderPgStep,
+  renderPgType,
+  splitPgStatements,
+} from "../../sql-pg.js";
 import { NODE_FILES, NODE_MODULES } from "../layout.js";
 import { T } from "../ts-symbols.js";
 
@@ -141,14 +149,15 @@ export function emitTypescriptMigrations(
   sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
   /** The deployable keeps state in several databases (`platform/databases.ts`). */
   severalDatabases = false,
+  security?: RowSecurityPlan,
 ): void {
   // The runner ships whenever the project migrates at boot — `index.ts`
   // imports it on exactly that condition.
   out.set(
     NODE_FILES.migrate,
     persistence === "mikroorm"
-      ? renderMigrateMikroTs(tables.name.migrations)
-      : renderMigrateTs(tables.name.migrations),
+      ? renderMigrateMikroTs(tables.name.migrations, security)
+      : renderMigrateTs(tables.name.migrations, security),
   );
   out.set(
     NODE_FILES.migrateCli,
@@ -180,6 +189,31 @@ export function emitTypescriptMigrations(
     ),
   );
   out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(passes, sys, tables));
+  if (security) {
+    out.set(NODE_FILES.rowPolicies, kitFile("node", NODE_FILES.rowPolicies));
+    out.set(`${root}/${ROW_SECURITY_MANIFEST}`, renderRowSecurity(security));
+  }
+}
+
+/** The tables under row-level security and what each lets through
+ *  (`platform/row-policies.ts`, `src/ir/plan/row-security.ts`). */
+const ROW_SECURITY_MANIFEST = "row-security.json";
+
+function renderRowSecurity(plan: RowSecurityPlan): string {
+  const secured = plan.secured.map((t) => {
+    // A setting nobody made on a connection is null, and one that ended with its
+    // transaction the empty text, which is no tenant either.
+    const own = `"${TENANT_COLUMN}" = nullif(current_setting('${TENANT_SETTING}', true), '')::${renderPgType(t.tenantType).toLowerCase()}`;
+    const using = t.class === "mixed" ? `"${TENANT_COLUMN}" is null or ${own}` : own;
+    return {
+      schema: t.schema ?? "public",
+      table: t.name,
+      using,
+      check: t.anyTenantWrites ? "true" : using,
+    };
+  });
+  const open = plan.open.map((t) => ({ schema: t.schema ?? "public", table: t.name }));
+  return `${JSON.stringify({ secured, open }, null, 2)}\n`;
 }
 
 /** The manifest the runner reads to grant the runtime role (`RUNTIME_DB_ROLE`)
@@ -347,6 +381,8 @@ interface SqlSpelling {
   transaction: string;
   /** The transaction's handle, out of `tx`. */
   inTx: string;
+  /** The rows a statement answers. */
+  rowsOf: (call: string) => string;
 }
 
 const DRIZZLE_SQL: SqlSpelling = {
@@ -357,6 +393,7 @@ const DRIZZLE_SQL: SqlSpelling = {
     "(await db.execute<{ role: string }>(sql`select current_user as role`)).rows[0]!.role",
   transaction: "db.transaction",
   inTx: "tx as unknown as NodePgDatabase<any>",
+  rowsOf: (call) => `(await ${call}).rows`,
 };
 
 const MIKRO_SQL: SqlSpelling = {
@@ -366,13 +403,32 @@ const MIKRO_SQL: SqlSpelling = {
   currentRole: '(await db.execute<{ role: string }[]>("select current_user as role"))[0]!.role',
   transaction: "db.transactional",
   inTx: "tx",
+  rowsOf: (call) => `await ${call}`,
+};
+
+/** How `platform/row-policies.ts` runs a statement on the adapter's handle. */
+const renderRowPolicyQuery = (
+  d: SqlSpelling,
+): string => `/** \`db\`, as platform/row-policies.ts runs its statements. */
+export const rowPolicyQuery = (db: ${d.db}): Query => async (statement) => ${d.rowsOf(`db.execute(${d.open}statement${d.close})`)};
+
+`;
+
+/** What the runner imports of it. */
+const rowPolicyImports = (security: RowSecurityPlan | undefined): string => {
+  if (!security) return "";
+  const names = [
+    "applyRowPolicies",
+    ...(security.secured.length > 0 ? ["platformRoleOf", "preparePlatformRole"] : []),
+  ];
+  return `import { ${names.join(", ")}, type Query } from "${NODE_MODULES.rowPolicies}";\n`;
 };
 
 /** The part of the runner that gives the runtime role its rights, the same on both
  *  adapters. */
-const renderGrants = (
-  d: SqlSpelling,
-): string => `// Two roles per database: the MIGRATOR owns the schema and runs DDL (and the
+const renderGrants = (d: SqlSpelling, security: RowSecurityPlan | undefined): string => {
+  const secured = (security?.secured.length ?? 0) > 0;
+  return `// Two roles per database: the MIGRATOR owns the schema and runs DDL (and the
 // first-boot seed's marker table); the RUNTIME role owns nothing, so a REVOKE
 // on it binds.  It is the role DATABASE_URL signs in as, unless RUNTIME_DB_ROLE
 // names another.  With MIGRATOR_DATABASE_URL unset there is one role and
@@ -388,7 +444,7 @@ interface RuntimeGrants {
 const readGrants = (root: string): RuntimeGrants =>
   JSON.parse(readFileSync(join(root, ${JSON.stringify(RUNTIME_GRANTS_MANIFEST)}), "utf8")) as RuntimeGrants;
 
-const signedInAs = async (db: ${d.db}): Promise<string> =>
+${security ? renderRowPolicyQuery(d) : ""}const signedInAs = async (db: ${d.db}): Promise<string> =>
   ${d.currentRole};
 
 /** Give the runtime role its rights on every table of \`schema\`, those the owner
@@ -435,8 +491,17 @@ async function grantRuntimeRole(
   // Together, so that a running replica never holds a right it is about to lose.
   await ${d.transaction}(async (tx) => {
     const owner = ${d.inTx};
-    for (const schema of schemas) await grantSchema(owner, schema, role);
-    for (const r of manifest.revoke) {
+${
+  secured
+    ? `    const query = rowPolicyQuery(owner);
+    await preparePlatformRole(query, role);
+    // The platform role sees more rows, and may do no more with a table.
+    const roles = [role, platformRoleOf(role)];
+    for (const role of roles) for (const schema of schemas) await grantSchema(owner, schema, role);
+    for (const r of manifest.revoke) for (const role of roles) {`
+    : `    for (const schema of schemas) await grantSchema(owner, schema, role);
+    for (const r of manifest.revoke) {`
+}
       if (!schemas.includes(r.schema)) continue;
       // Everything, so that a TRUNCATE or TRIGGER right somebody once granted goes too.
       const table = \`\${q(r.schema)}.\${q(r.table)}\`;
@@ -446,11 +511,17 @@ async function grantRuntimeRole(
       if (r.columns) {
         await owner.execute(${d.open}\`GRANT UPDATE (\${r.columns.map(q).join(", ")}) ON \${table} TO \${q(role)}\`${d.close});
       }
+    }${
+      security
+        ? `
+    await applyRowPolicies(${secured ? "query" : "rowPolicyQuery(owner)"}, root, schemas, role);`
+        : ""
     }
   });
 }
 
 `;
+};
 
 /** `db/migrate.ts` — the boot-time runner.  Per chain it is Drizzle's own
  *  `node-postgres` migrator (a hash and `created_at` per applied file, the
@@ -462,7 +533,7 @@ async function grantRuntimeRole(
  *  failed non-transactional file is retried whole on the next boot; its
  *  statements are written to be re-runnable (`DROP INDEX CONCURRENTLY IF
  *  EXISTS` first). */
-function renderMigrateTs(ledgerTable: string): string {
+function renderMigrateTs(ledgerTable: string, security: RowSecurityPlan | undefined): string {
   return `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
 // ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
@@ -483,7 +554,7 @@ import { is, type SQL, sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
-
+${rowPolicyImports(security)}
 const NO_TRANSACTION = ${JSON.stringify(NO_TRANSACTION_MARKER)};
 
 type Migration = ReturnType<typeof readMigrationFiles>[number];
@@ -555,7 +626,7 @@ async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string
   }
 }
 
-${renderGrants(DRIZZLE_SQL)}/** Refuse to start on a \`db\` whose login could change a table the app promises never
+${renderGrants(DRIZZLE_SQL, security)}/** Refuse to start on a \`db\` whose login could change a table the app promises never
  *  to.  Asked of every role the login can act as, inherited or by \`SET ROLE\`: a
  *  superuser, the owner of the table or of its schema, and a role with a right that
  *  changes stored rows or what an insert stores.  \`url\` and \`migratorUrl\` are the
@@ -800,7 +871,7 @@ ${migrateDatabasesMain(
  *  {@link renderMigrateTs} over the same chains, journals and ledger rows (the
  *  `sha256` of a file's text, the journal's \`when\`), executed through the
  *  MikroORM EntityManager. */
-function renderMigrateMikroTs(ledgerTable: string): string {
+function renderMigrateMikroTs(ledgerTable: string, security: RowSecurityPlan | undefined): string {
   return `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
 // ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
@@ -818,7 +889,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type EntityManager, MikroORM } from "@mikro-orm/postgresql";
-
+${rowPolicyImports(security)}
 const NO_TRANSACTION = ${JSON.stringify(NO_TRANSACTION_MARKER)};
 const BREAKPOINT = ${JSON.stringify(STATEMENT_BREAKPOINT)};
 
@@ -919,7 +990,7 @@ async function migrateChain(em: EntityManager, root: string, chain: string, sche
   }
 }
 
-${renderGrants(MIKRO_SQL)}/** Run \`fn\` as the migrator when \`migratorUrl\` (MIGRATOR_DATABASE_URL, or a
+${renderGrants(MIKRO_SQL, security)}/** Run \`fn\` as the migrator when \`migratorUrl\` (MIGRATOR_DATABASE_URL, or a
  *  further database's) names one, else on \`em\`. */
 export async function asMigrator<T>(
   em: EntityManager,

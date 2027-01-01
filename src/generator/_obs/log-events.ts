@@ -70,6 +70,9 @@ export const LogEvents = {
   // wrapper can fire it without a schema change.
   dbPoolExhausted: { event: "db_pool_exhausted", level: "warn", fields: ["waiters"] },
   dbError: { event: "db_error", level: "error", fields: ["error", "query"] },
+  // A policy the migrator did not write stands on a table of `rowSecurity: on`: it lets
+  // through more rows than the model says, or fewer.
+  rowPolicyForeign: { event: "row_policy_foreign", level: "warn", fields: ["policies"] },
   // The boot-time migration runner could not reach the database (connection
   // refused, DNS not yet resolvable, "the database system is starting up") and
   // will try again after `delay_ms`.  Every backend bounds the retry the same

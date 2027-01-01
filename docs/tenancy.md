@@ -1021,6 +1021,21 @@ other than postgres (`loom.resource-knob-storage-mismatch`), on a context that s
 tenant's row (`loom.tenancy-row-security-no-tenant`), and on a frozen backend
 (`loom.target-frozen-unsupported`).
 
+**What the migrator does.** After each migrate the owner of the tables brings them in line
+with `migrations/row-security.json`: it makes its own `loom_*` policies and removes the ones
+that are no longer wanted. It leaves a policy of another name alone, and the app logs
+`row_policy_foreign` for it. `/ready` answers 503 while a table lacks its policies.
+
+**The logins.** The app needs a login that owns nothing (`DATABASE_URL`) beside the owner's
+(`MIGRATOR_DATABASE_URL`), on either persistence; the compose stack has both. The migrator
+makes the role `<login>_platform`, which sees the rows of every tenant. Nobody signs in as
+it: the app's login may take it for the length of a transaction, and has none of its rights
+until then. An owner without `CREATEROLE` cannot make it, and the start says which statements
+an administrator has to run. Before PostgreSQL 16 the login also needs
+`ALTER ROLE … NOINHERIT`. The app refuses to start on a login the policies do not hold: a
+superuser, one with `BYPASSRLS`, one that owns such a table or has its owner's rights, and one
+that has the platform role's rights without taking it.
+
 **Turning it off** is written, not deleted: `rowSecurity: off` takes the policies away. The
 migration chain records the switch, so `ddd migrate add` follows every change of it, and a
 model that stops saying it is refused (`loom.migration-row-security-dropped`): the policies

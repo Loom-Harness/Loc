@@ -1,6 +1,7 @@
 import { withLiveRuleTexts } from "../../../generator/_i18n/rule-text.js";
 import { judgeHandWritten } from "../../../generator/typescript/hand-written.js";
 import { NODE_FILES } from "../../../generator/typescript/layout.js";
+import { deployableSecuresRows } from "../../../ir/plan/row-security.js";
 import { databaseEnvs, databaseOf, databasesOf } from "../../../ir/util/databases.js";
 // ---------------------------------------------------------------------------
 // The shared Hono backend surface.  `makeHonoPlatform(pins)` builds the
@@ -114,9 +115,11 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
       const database = databaseOf(sys, deployable)?.name ?? slug;
       // Two roles per database: the owner runs the migrations, the runtime
       // role owns nothing, so a REVOKE on an append-only table binds.  The
-      // MikroORM adapter takes both too, and gets one here: it does not check
-      // at the start that its login is bound.
-      const twoRoles = deployable.persistence !== "mikroorm";
+      // MikroORM adapter takes both too, and gets one here: it checks at the
+      // start that its login is bound only under row-level security.
+      const twoRoles =
+        deployable.persistence !== "mikroorm" ||
+        deployableSecuresRows(deployable.contextNames, sys);
       const runtimeRole = `${database}_runtime`;
       const dbEnv: Array<[string, string]> = twoRoles
         ? [
