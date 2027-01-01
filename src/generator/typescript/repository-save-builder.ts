@@ -70,6 +70,7 @@ import {
   drizzleAtVersion,
   drizzleVersionNow,
   expectedVersionLine,
+  refusesLostSave,
   savedVersionDecl,
   savedVersionOnUpdate,
   unmatchedWrite,
@@ -240,11 +241,11 @@ export function drizzleVersionedUpdate(
   ]);
   return [
     expectedVersionLine(agg, indent),
-    rootUpdateLine(indent, root),
+    rootUpdateLine(indent, root, !refusesLostSave(agg)),
     ...unmatchedWrite(agg, ctx, {
       indent,
-      when: root.matchedNone,
-      now: drizzleVersionNow(agg, ctx, tableName, "aggregate"),
+      write: root,
+      now: (locked) => drizzleVersionNow(agg, ctx, tableName, "aggregate", locked),
       of: "aggregate",
     }),
     savedVersionOnUpdate(indent),

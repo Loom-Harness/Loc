@@ -16,11 +16,12 @@ import {
 import { mikroPrecondition, storedColumn } from "../save-precondition-sql.js";
 import {
   expectedVersionLine,
-  lostCheck,
   mikroAtVersion,
   mikroVersionNow,
+  refusesLostSave,
   STORED_AT,
   savedVersionOnUpdate,
+  storedAtLines,
   unmatchedGuardedDelete,
   unmatchedWrite,
 } from "../saved-version.js";
@@ -68,14 +69,9 @@ export function mikroPreconditionGuardedWrite(
     // every update is refused there is nothing to tell apart, and the lock would
     // need the UPDATE right the runtime role loses on such a table
     // (`renderRuntimeGrants`).
-    expectedVersionLine(agg, "      ", STORED_AT),
     `      const existing = await em.findOne(${opts.tableRow}, { ${stored} }, { filters: false, disableIdentityMap: true${refused ? "" : `, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE`} });`,
     rowLost("      ", "existing === null", agg, ctx),
-    ...(refused
-      ? []
-      : [
-          `      if (existing.${ROW_VERSION_FIELD} !== ${STORED_AT}) ${lostCheck(agg, "aggregate.id as string")}`,
-        ]),
+    ...storedAtLines(agg, "      ", `existing.${ROW_VERSION_FIELD}`, refused),
     rootUpdateLine("      ", root),
     `      if (${root.matchedNone}) {`,
     ...failureLines(
@@ -105,8 +101,8 @@ export function mikroPreconditionDeleteMethod(
   const host = { stored: storedColumn, writer: "writer" };
   const guard = writeGuard(agg, "delete", host);
   const token = savePreconditionTokenField(agg);
-  const param = `, ${STORED_AT}: number${token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : ""}`;
-  const where = `{ ${mikroStoredRow(agg, ctx, "delete")}, ${mikroAtVersion(STORED_AT)}${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
+  const param = `${refusesLostSave(agg) ? `, ${STORED_AT}: number` : ""}${token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : ""}`;
+  const where = `{ ${mikroStoredRow(agg, ctx, "delete")}${refusesLostSave(agg) ? `, ${mikroAtVersion(STORED_AT)}` : ""}${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
   return [
     `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}${param}): Promise<void> {`,
     ...(reads
@@ -149,15 +145,20 @@ export function mikroRowVersionDeleteMethod(
   opts: { idType: string; row: string; cleanup: readonly string[] },
 ): string[] {
   const where = `{ ${mikroStoredRow(agg, ctx, "delete")}, ${mikroAtVersion()} }`;
+  const write = {
+    local: "deleted",
+    statement: `await em.nativeDelete(${opts.row}, ${where}, { filters: false })`,
+    matchedNone: "deleted === 0",
+  };
   return [
     `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}, expected: number): Promise<void> {`,
     ...deleteLines(
       [
-        `    const deleted = await em.nativeDelete(${opts.row}, ${where}, { filters: false });`,
+        rootUpdateLine("    ", write, !refusesLostSave(agg)),
         ...unmatchedWrite(agg, ctx, {
           indent: "    ",
-          when: "deleted === 0",
-          now: mikroVersionNow(agg, ctx, opts.row, "delete"),
+          write,
+          now: (locked) => mikroVersionNow(agg, ctx, opts.row, "delete", locked),
           of: "delete",
         }),
       ],
@@ -183,11 +184,11 @@ export function mikroVersionedUpdate(
     expectedVersionLine(agg, indent),
     // The save's statements are scoped by the row's id and version alone, so they bypass the
     // read scope: an aggregate the caller loaded `ignoring` a filter must still be savable.
-    rootUpdateLine(indent, root),
+    rootUpdateLine(indent, root, !refusesLostSave(agg)),
     ...unmatchedWrite(agg, ctx, {
       indent,
-      when: root.matchedNone,
-      now: mikroVersionNow(agg, ctx, at.row, "aggregate"),
+      write: root,
+      now: (locked) => mikroVersionNow(agg, ctx, at.row, "aggregate", locked),
       of: "aggregate",
     }),
     savedVersionOnUpdate(indent),

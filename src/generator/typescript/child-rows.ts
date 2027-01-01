@@ -226,8 +226,12 @@ export interface RootUpdate {
 }
 
 /** The line that runs the UPDATE of a root. */
-export const rootUpdateLine = (indent: string, { local, statement }: RootUpdate): string =>
-  `${indent}const ${local} = ${statement};`;
+export const rootUpdateLine = (
+  indent: string,
+  { local, statement }: RootUpdate,
+  /** It may run a second time (`unmatchedWrite`). */
+  again = false,
+): string => `${indent}${again ? "let" : "const"} ${local} = ${statement};`;
 
 /** Binds the rows below the root that are kept of the version the UPDATE has found. */
 export const keptAtLines = (

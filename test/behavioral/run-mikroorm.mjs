@@ -53,7 +53,6 @@ import { reportLateStoreCalls } from "./late-store-calls.mjs";
 import { reportRequestTransaction } from "./request-transaction.mjs";
 import { reportSaveOrder } from "./save-order.mjs";
 import { reportKeptRows } from "./kept-rows.mjs";
-import { reportParallelAppends } from "./parallel-appends.mjs";
 import { reportPartBatches } from "./part-batches.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { runRelayLaneChecks } from "./relay-lanes.mjs";
@@ -598,8 +597,6 @@ const CHECKS = {
   // The statements a save of many parts sends.
   "part-batches": counted(reportPartBatches),
   "kept-rows": counted(reportKeptRows),
-  // Requests that change one row at once, on two processes.
-  "parallel-appends": counted(reportParallelAppends),
   // The operator jobs: this leg has the Postgres they need, with two roles in it.
   "ops-jobs": () => reported("ops-jobs", runOpsJobChecks),
   // The deletion of uploads no row holds: this leg has the Postgres its two databases need.

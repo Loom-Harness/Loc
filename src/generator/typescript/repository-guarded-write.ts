@@ -23,10 +23,10 @@ import {
 import {
   drizzleAtVersion,
   drizzleVersionNow,
-  expectedVersionLine,
-  lostCheck,
+  refusesLostSave,
   STORED_AT,
   savedVersionOnUpdate,
+  storedAtLines,
   unmatchedGuardedDelete,
   unmatchedWrite,
 } from "./saved-version.js";
@@ -86,14 +86,9 @@ export function savePreconditionGuardedWrite(
     // every update is refused there is nothing to tell apart, and the lock would
     // need the UPDATE right the runtime role loses on such a table
     // (`renderRuntimeGrants`).
-    expectedVersionLine(agg, `${i}  `, STORED_AT),
     `${i}  const [existingRow] = await tx.select({ ${ROW_VERSION_FIELD}: ${t}.${ROW_VERSION_FIELD} }).from(${t}).where(${allOf(stored)})${refused ? "" : `.for("update")`};`,
     rowLost(`${i}  `, "existingRow === undefined", agg, ctx),
-    ...(refused
-      ? []
-      : [
-          `${i}  if (existingRow.${ROW_VERSION_FIELD} !== ${STORED_AT}) ${lostCheck(agg, "aggregate.id as string")}`,
-        ]),
+    ...storedAtLines(agg, `${i}  `, `existingRow.${ROW_VERSION_FIELD}`, refused),
     rootUpdateLine(`${i}  `, root),
     `${i}  if (${root.matchedNone}) {`,
     ...failureLines(
@@ -134,10 +129,10 @@ export function savePreconditionDeleteMethod(
   const host = hostFor(shape, "writer");
   const guard = writeGuard(agg, "delete", host);
   const token = savePreconditionTokenField(agg);
-  const param = `, ${STORED_AT}: number${token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : ""}`;
+  const param = `${refusesLostSave(agg) ? `, ${STORED_AT}: number` : ""}${token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : ""}`;
   const conjuncts = [
     ...drizzleStoredRow(agg, ctx, t, "delete"),
-    drizzleAtVersion(tableName, STORED_AT),
+    ...(refusesLostSave(agg) ? [drizzleAtVersion(tableName, STORED_AT)] : []),
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
@@ -212,15 +207,20 @@ export function rowVersionDeleteMethod(
     drizzleAtVersion(tableName),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
+  const write = {
+    local: "deleted",
+    statement: `await tx.delete(${t}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id })`,
+    matchedNone: "deleted.length === 0",
+  };
   return [
     `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}, expected: number): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [
-      `    const deleted = await tx.delete(${t}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+      rootUpdateLine("    ", write, !refusesLostSave(agg)),
       ...unmatchedWrite(agg, ctx, {
         indent: "    ",
-        when: "deleted.length === 0",
-        now: drizzleVersionNow(agg, ctx, tableName, "delete"),
+        write,
+        now: (locked) => drizzleVersionNow(agg, ctx, tableName, "delete", locked),
         of: "delete",
       }),
     ]),

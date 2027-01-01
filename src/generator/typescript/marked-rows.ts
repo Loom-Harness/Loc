@@ -31,6 +31,7 @@ import { aggregateGatesModule } from "./layout.js";
 import { openOnWork } from "./open-repository.js";
 import { domainClassType } from "./render-module-expr.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
+import { refusesLostSave } from "./saved-version.js";
 import { tenantOfDelete } from "./stored-row.js";
 import { T } from "./ts-symbols.js";
 
@@ -122,7 +123,7 @@ export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
   const [param, version] = hasSavePreconditions(agg)
     ? [
         expectedParam(agg),
-        `${loaded}${savePreconditionTokenField(agg) ? `, ${EXPECTED_PARAM}` : ""}`,
+        `${refusesLostSave(agg) ? loaded : ""}${savePreconditionTokenField(agg) ? `, ${EXPECTED_PARAM}` : ""}`,
       ]
     : rowVersionGuarded(agg)
       ? [`, ${EXPECTED_PARAM}?: number`, `, ${EXPECTED_PARAM} ?? ${T.loadedVersion}(row)`]
