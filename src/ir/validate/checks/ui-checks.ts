@@ -108,12 +108,14 @@ const FIND_PATH_READS = frameworksWithScope("reads:derived-find-path");
 function namesFor(loom: EnrichedLoomModel, contexts: readonly EnrichedBoundedContextIR[]) {
   const aggByName = new Map<string, AggregateIR>();
   for (const c of contexts) for (const a of c.aggregates) aggByName.set(a.name, a);
-  const functionsByType = new Map<string, Set<string>>();
+  const unansweredByType = new Map<string, Map<string, "function" | "derived">>();
   for (const c of contexts)
     for (const d of [...c.aggregates, ...c.aggregates.flatMap((a) => a.parts), ...c.valueObjects]) {
-      const known = functionsByType.get(d.name) ?? new Set<string>();
-      for (const f of d.functions) known.add(f.name);
-      functionsByType.set(d.name, known);
+      const known = unansweredByType.get(d.name) ?? new Map<string, "function" | "derived">();
+      for (const f of d.functions) known.set(f.name, "function");
+      if (c.valueObjects.some((v) => v === d))
+        for (const x of d.derived) known.set(x.name, "derived");
+      unansweredByType.set(d.name, known);
     }
   const payloads = contexts.flatMap((c) => c.payloads);
   // The api-hook detector (`tryDetectApiHook`, patterns A–G) resolves a
@@ -195,7 +197,7 @@ function namesFor(loom: EnrichedLoomModel, contexts: readonly EnrichedBoundedCon
   }
   return {
     aggByName,
-    functionsByType,
+    unansweredByType,
     payloads,
     aggNames,
     workflowNames,
@@ -281,7 +283,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
     for (const ui of sys.uis) {
       const {
         aggByName,
-        functionsByType,
+        unansweredByType,
         payloads,
         aggNames,
         workflowNames,
@@ -353,7 +355,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         valueObjects: new Set(allContexts(loom).flatMap((c) => c.valueObjects.map(declaredName))),
         functions: new Set((ui.functions ?? []).map((f) => f.name)),
       };
-      const recordTypes = { aggByName, functionsByType };
+      const recordTypes = { aggByName, unansweredByType };
       const storesByName = new Map(ui.stores.map((s) => [s.name, s]));
       const pageRoutes = new Map(ui.pages.map((p) => [p.name, p.route ?? ""]));
       const refHeads = new Set([...handles, ...projectionNames, ...enumNames]);

@@ -650,6 +650,15 @@ describe("e2e calls — an argument the request never carries", () => {
     expect(await ui("let r = ui.bins.getById(b)  ui.bins.bump(b)")).toEqual([]);
     expect(await ui("let r = ui.bins.getById()")).toEqual(["loom.e2e-call-arity"]);
     expect(await ui("ui.bins.bump()")).toEqual(["loom.e2e-call-arity"]);
+    // A field is read through the `let` that holds the row, and not off the call.
+    expect(await ui("let r = ui.bins.getById(b)  expect(r.n).toBe(1)")).toEqual([]);
+    for (const read of [
+      "expect(ui.bins.getById(b).n).toBe(1)",
+      "let n = ui.bins.getById(b).n",
+      "let i = ui.bins.create({ n: 2 }).id",
+      "let n = ui.bins.bump(b).n",
+    ])
+      expect(await ui(read), read).toEqual(["loom.e2e-ui-read-unbound"]);
   });
 
   it("NON-VACUITY: the declared shapes are clean", async () => {

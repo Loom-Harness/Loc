@@ -75,7 +75,7 @@ into the user's cache on first use.  The MCP server adds it with
 `withHostTools`; a host without a `TestRunner` (`src/api/run-tests.ts`) does not
 offer it.
 
-A symbol address uses the same dotted space as `loom_outline` and the diagnostic `node` fields — short form `Order.customerId` when unambiguous, fully qualified `Sales.Order.customerId` otherwise.
+A symbol address uses the same dotted space as `loom_outline` and the diagnostic `node` fields — short form `Order.customerId` when unambiguous, fully qualified `Sales.Order.customerId` otherwise. An address with its keyword (`context Sales`), as the outline and every `candidates` list write it, is accepted too.
 
 ## Running the stdio server
 

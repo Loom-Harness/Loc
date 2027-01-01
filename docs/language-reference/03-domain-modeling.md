@@ -117,7 +117,7 @@ An `entity` part holds only properties, `contains`, `derived`, `invariant`, `fun
 
 ## `valueObject`
 
-A `valueObject` is an immutable record with no identity, no table, and no repository of its own. It persists *inside* its owning aggregate — relationally as flattened, prefixed columns (`total: Money` → `total_amount`, `total_currency`), and on the wire as a nested object. Members are `Property` / `derived` / `invariant` / `function` / a nested `test` — never operations (a VO has no lifecycle). A VO may not share a name with an aggregate in the same context (`loom.valueobject-shadows-root`).
+A `valueObject` is an immutable record with no identity, no table, and no repository of its own. It persists *inside* its owning aggregate — relationally as flattened, prefixed columns (`total: Money` → `total_amount`, `total_currency`), and on the wire as a nested object. Members are `Property` / `derived` / `invariant` / `function` / a nested `test` — never operations (a VO has no lifecycle). A VO may not share a name with an aggregate in the same context (`loom.valueobject-shadows-root`). A response carries its declared fields and not its `derived` ones, so a page cannot read one (`loom.unknown-member`): declare a `derived` field on the aggregate that takes the value (`derived fullName: string = name.full`) and read that.
 
 ```ddd
 context Orders {

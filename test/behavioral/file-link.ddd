@@ -118,6 +118,29 @@ system FileLink {
         return every
       }
 
+      // A file answered without the row it is on, which may be another tenant's.
+      criterion NoteOf(t: string) of Note = text == t
+      criterion DossierOf(t: string) of Dossier = title == t
+      query FileOf { text: string }
+      queryHandler FileOf(q: FileOf): CopiedResponse {
+        if let n = Note.find(NoteOf(q.text)) ignoring tenantOwned {
+          return CopiedResponse { one: n.attachment }
+        } else { return CopiedResponse { } }
+      }
+      response CopiedResponse { one: File?  scan: Scan?  page: File? }
+      query InsideOf { title: string }
+      queryHandler InsideOf(q: InsideOf): CopiedResponse {
+        if let d = Dossier.find(DossierOf(q.title)) ignoring tenantOwned {
+          return CopiedResponse { scan: d.scan, page: d.pages.first.file }
+        } else { return CopiedResponse { } }
+      }
+      query FlyerFile { flyer: Flyer id }
+      queryHandler FlyerFile(q: FlyerFile): CopiedResponse {
+        let f = Flyer.get(q.flyer)
+        return CopiedResponse { one: f.file }
+      }
+      projection AllNotes { file: File?  from Note as n ignoring tenantOwned  select file = n.attachment }
+
       // Read from other tenants too, so its reader opens the file from their own.
       aggregate Flyer is tenantOwned, changeAudited, optimisticallyConcurrent has crud { file: File }
       aggregate Handout is tenantOwned, optimisticallyConcurrent has crud { flyer: Flyer id  reader: string }
@@ -148,6 +171,9 @@ system FileLink {
     route POST "/show_there" send Books.ShowThere
     route POST "/pin_there" send Books.PinThere
     route GET "/every_note" send Books.EveryNote
+    route GET "/file_of/{text}" send Books.FileOf
+    route GET "/inside_of/{title}" send Books.InsideOf
+    route GET "/flyer_file/{flyer}" send Books.FlyerFile
   }
   storage primary { type: postgres }
   storage disk { type: localDisk }
@@ -178,6 +204,7 @@ language Domain {
   term Led { plural: Leds }
   term Shelf { plural: Shelves }
   term Covers { plural: Covers }
+  term AllNotes { plural: AllNotes }
   term Hold { plural: Holds }
   term Tracker { plural: Trackers }
   term Member { plural: Members }

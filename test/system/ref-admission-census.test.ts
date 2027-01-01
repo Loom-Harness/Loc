@@ -189,6 +189,7 @@ const FOREIGN_FIXTURES = [
   "org-context",
   "policy-row-rules",
   "policy-row-rules-scaffolded",
+  "stream-references",
   "tenancy-gated",
   "tenancy-owned",
   "tenant-links",
@@ -387,9 +388,11 @@ describe("reference admission census — a reached foreign reference is probed o
     for (const persistence of [undefined, "mikroorm"]) {
       const label = persistence ? `node/${persistence}` : "node";
       // node's mikroorm save renders no observer, so it refuses the model
-      // (`loom.observe-persistence-unsupported`).
+      // (`loom.observe-persistence-unsupported`), as it does one whose manifest row says so.
       const refused =
-        persistence === "mikroorm" && /^\s*observe /m.test(corpusSourceFor(fixture, "node"));
+        persistence === "mikroorm" &&
+        (/^\s*observe /m.test(corpusSourceFor(fixture, "node")) ||
+          corpusFeature(fixture)?.behavioural?.xfail?.mikroorm !== undefined);
       it.skipIf(refused)(
         `${fixture} × ${label}: each checking repository spells the foreign probe`,
         async () => {

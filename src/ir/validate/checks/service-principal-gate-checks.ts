@@ -110,7 +110,9 @@ export function validateServicePrincipalGates(
     ): void => {
       const p = known.get(service);
       if (!p) return;
-      for (const r of refusedReferences(s, saver, reach, (gate) => serviceRefuses(gate, p))) {
+      for (const r of refusedReferences(s, saver, reach, "user", (gate) =>
+        serviceRefuses(gate, p),
+      )) {
         const key = `${service}/${r.field}`;
         if (seen.has(key)) continue;
         seen.add(key);

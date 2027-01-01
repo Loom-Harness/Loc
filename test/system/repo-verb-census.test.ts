@@ -60,7 +60,7 @@ const E2E_UI_VERB = "e2e test-client verb: names a generated page object, not a 
 
 const WAIVERS: Record<string, Waiver> = {
   "src/ir/validate/checks/test-checks.ts": { count: 1, reason: E2E_UI_VERB },
-  "src/ir/validate/checks/e2e-ui-call-checks.ts": { count: 1, reason: E2E_UI_VERB },
+  "src/ir/validate/checks/e2e-ui-call-checks.ts": { count: 2, reason: E2E_UI_VERB },
   "src/system/ui-e2e-render.ts": { count: 2, reason: E2E_UI_VERB },
   "src/language/typing/elaborate.ts": {
     count: 2,

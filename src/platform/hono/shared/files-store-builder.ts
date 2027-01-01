@@ -417,6 +417,17 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       '  return typeof (holder as { key?: unknown }).key === "string" ? [holder as FileRef] : [];',
       "}",
       "",
+      ...(o.contexts.some((c) => c.linksNameTenant)
+        ? [
+            "/** `row` as it is loaded, each file at `paths` remembered as one of the row's tenant,",
+            " *  which its `field` names: answered without the row, its address names that tenant. */",
+            "export function filesKept<Row extends object>(row: Row, field: keyof Row, paths: readonly (readonly string[])[]): Row {",
+            `  for (const path of paths) for (const file of filesAt(path, row)) ${T.keepIn}(file, row[field] as string | null);`,
+            "  return row;",
+            "}",
+            "",
+          ]
+        : []),
       ...(o.uploads ? uploadLines(o, o.uploads, conn) : []),
       "/** How the caller may read `key`: through a row they can read that shows it,",
       " *  or, while no row holds it, as its uploader; null when they may not. */",

@@ -271,10 +271,19 @@ describe("loom.reactor-gate-unsatisfiable across contexts", () => {
   const OPEN = 'currentUser.id != ""';
   /** A timer's tick in `Clock` sends a command into `P` for each tenant, and a
    *  reaction in `Q` sends one whose handler saves a row naming a `P.T`. */
-  const model = (o: { read?: string; field?: string; send?: string; platform?: string }) => `
+  const model = (o: {
+    read?: string;
+    field?: string;
+    send?: string;
+    platform?: string;
+    /** `Row` is a stream; `Q` keeps its log alone, or beside a state. */
+    stream?: "log" | "both";
+  }) => `
 system S {
-  user { id: string }
+  roles { janitor  auditor }
+  user { id: string  role: string }
   auth { provider: keycloak  enforcement: opt }
+  user Janitor { role: janitor }
   subdomain D {
     tenancy using Org { }
     context Dir has handlers { aggregate Org has crud { name: string } }
@@ -291,7 +300,16 @@ system S {
     }
     context Q has handlers, multitenancy {
       event Done is tenantOwned { t: P.T id, org: Dir.Org id }
-      aggregate Row { t: ${o.field ?? "P.T id"}  org: Dir.Org id  create(t: P.T id${/\?/.test(o.field ?? "") ? "?" : ""}, org: Dir.Org id) { } }
+      ${
+        o.stream
+          ? `event Kept is tenantOwned { row: Row id  t: P.T id }
+      aggregate Row persistedAs: eventLog {
+        t: P.T id
+        create(t: P.T id, org: Dir.Org id) { emit Kept { row: id, t: t } }
+        apply(k: Kept) { t := k.t }
+      }`
+          : `aggregate Row { t: ${o.field ?? "P.T id"}  org: Dir.Org id  create(t: P.T id${/\?/.test(o.field ?? "") ? "?" : ""}, org: Dir.Org id) { } }`
+      }
       command Keep { t: P.T id${/\?/.test(o.field ?? "") ? "?" : ""}, org: Dir.Org id }
       commandHandler Keep(cmd: Keep) requires currentUser.isSystem { let r = Row.create(cmd.t, cmd.org) }
       workflow Follow { ref: P.T id  create(e: Done) by e.t { ${o.send ?? "send Keep { t: e.t, org: e.org }"} } }
@@ -301,8 +319,9 @@ system S {
   resource a { for: Dir, kind: state, use: pg }
   resource b { for: P, kind: state, use: pg }
   resource c { for: Clock, kind: state, use: pg }
-  resource q { for: Q, kind: state, use: pg }
-  deployable d { platform: ${o.platform ?? "node"}, contexts: [Dir, P, Clock, Q], resources: [a, b, c, q], port: 3000, auth: required, serves: none }
+  ${o.stream === "log" ? "" : "resource q { for: Q, kind: state, use: pg }"}
+  ${o.stream ? "resource l { for: Q, kind: eventLog, use: pg }" : ""}
+  deployable d { platform: ${o.platform ?? "node"}, contexts: [Dir, P, Clock, Q], resources: [${{ log: "a, b, c, l", both: "a, b, c, q, l", state: "a, b, c, q" }[o.stream ?? "state"]}], port: 3000, auth: required, serves: none }
 }`;
   const hits = async (o: Parameters<typeof model>[0]) => {
     const { ast, ir } = await diags(model(o));
@@ -325,6 +344,31 @@ system S {
     expect(found[0]!.message).toContain("Follow.create(e: Done)");
     expect(found[0]!.message).toContain("'Row.t'");
     expect(found[0]!.message).toContain("'P.T'");
+  });
+
+  it.each([
+    "log",
+    "both",
+  ] as const)("admits a reaction whose save appends to a stream, which asks it no read gate (%s)", async (stream) => {
+    const found = await hits({ stream });
+    expect(found.map((d) => d.source)).toEqual(["Clock/Nightly"]);
+  });
+
+  it("still refuses a stream's save that runs as a service principal the gate shuts out", async () => {
+    const saves = async (role: string) => {
+      const { ir } = await diags(
+        model({
+          stream: "log",
+          send: "with currentUser = Janitor { send Keep { t: e.t, org: e.org } }",
+          read: `currentUser.isSystem or currentUser.role == ${role}`,
+        }),
+      );
+      return ir.filter(
+        (d) => d.code === "loom.service-gate-unsatisfiable" && d.message.includes("saves 'Row.t'"),
+      );
+    };
+    expect((await saves("auditor")).map((d) => d.severity)).toEqual(["error"]);
+    expect(await saves("janitor")).toEqual([]);
   });
 
   it("is silent once the read gate admits the system principal", async () => {

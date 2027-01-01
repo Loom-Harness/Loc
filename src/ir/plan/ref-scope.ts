@@ -80,7 +80,7 @@ import { walkStmtsDeep, workflowEmits } from "../util/walk.js";
 import { aggregateAt } from "./declaration-home.js";
 import { foldedEventNames } from "./event-log.js";
 import { byIdReadGate } from "./gate-ladder.js";
-import { sharesStorage } from "./gathered-read.js";
+import { sharesDatabase } from "./gathered-read.js";
 import { observersOf } from "./observers.js";
 import { raisedBy } from "./row-ruled-events.js";
 import { voLeaves } from "./value-object-columns.js";
@@ -403,8 +403,8 @@ export interface ForeignReference extends Omit<ScopedReference, "scope"> {
    *  storage, so the save probes the row with the producer's by-id read.
    *  `port`: hosted beside the writer on another storage, so the save asks the
    *  producer's read port.
-   *  `unreachable`: another deployable, or a context with no state binding
-   *  here — nothing to probe.
+   *  `unreachable`: another deployable, or a context it keeps nothing of here —
+   *  nothing to probe.
    *  `unchecked`: the field is declared `unchecked` — stored as given. */
   reach: "checked" | "port" | "unreachable" | "unchecked";
   /** The producer's by-id read gate, evaluated as the caller; undefined when
@@ -436,7 +436,7 @@ export function foreignReferences(
     const producer = found.home;
     const { dep, sys } = deployment;
     const shares = dep.contextNames.includes(producer.name)
-      ? sharesStorage(dep, sys, ctx.name, producer.name)
+      ? sharesDatabase(dep, sys, ctx.name, producer.name)
       : undefined;
     const reached = shares === undefined ? "unreachable" : shares ? "checked" : "port";
     const gate = byIdReadGate(found.agg, producer);
