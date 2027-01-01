@@ -52,7 +52,9 @@ jobs:
   # owns nothing.  The job above proves the filters alone, this one the policies under them.
   row-security:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # docs/ci-gating.md, "Sizing a job's `timeout-minutes`": 1.5 times the one measured run
+    # (48m44s, 2027-01-01), rounded up to 5 minutes.  Re-derive it from ten green runs.
+    timeout-minutes: 75
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:18-alpine
