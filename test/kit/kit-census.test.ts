@@ -47,6 +47,9 @@ describe("runtime kit census", () => {
       // The outbox kit ships with a deployable that has a durable channel; its
       // verbatim-copy check is in test/generator/typescript/outbox-emission.test.ts.
       if (f.startsWith("platform/outbox/")) continue;
+      // The policies ship with a model that has `rowSecurity:`; their verbatim-copy check
+      // is in test/system/row-policies.test.ts.
+      if (f === "platform/row-policies.ts") continue;
       // The batch helpers ship with a drizzle project; checked below.
       if (f === "platform/batch.ts") continue;
       // The guarded fetch ships with a project that binds an adapter; checked below.
