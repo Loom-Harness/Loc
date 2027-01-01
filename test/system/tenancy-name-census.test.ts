@@ -37,6 +37,7 @@ const ALLOWED: Record<string, { n: number; why: string }> = {
   "src/ir/enrich/enrichments.ts": { n: 2, why: "a tenancy: no two have a registry of one name" },
   "src/ir/enrich/demo-tenant.ts": { n: 1, why: "in the membership's context, asked above" },
   "src/ir/plan/access-record.ts": { n: 1, why: "a rule of the registry's own context" },
+  "src/ir/plan/row-openings.ts": { n: 1, why: "in the membership's context, asked beside it" },
   "src/ir/plan/tenant-compare.ts": {
     n: 1,
     why: "the name, where a refused model has no one registry",

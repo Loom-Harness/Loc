@@ -1,6 +1,6 @@
 // `rowSecurity:` on a context's state resource (docs/tenancy.md, "Row-level
 // security"): who may say it, and that the migration chain remembers it, so that
-// the policies an applied database holds are never left behind unsaid.
+// the policies an applied database holds are never left behind unsaid (D-ROW-SECURITY).
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";

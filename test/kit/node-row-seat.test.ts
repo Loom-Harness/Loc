@@ -1,6 +1,6 @@
 // What a statement of a `work` runs as under `rowSecurity: on` (`kit/node/platform/work.ts`,
 // `row-seat.ts`), on a database with the policies: the caller's tenant alone, the platform
-// role for the system, and nothing of either left on the connection.
+// role for the system, and nothing of either left on the connection (D-ROW-SECURITY).
 //
 // There is one connection, so what one piece of work left on it the next would have.
 

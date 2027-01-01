@@ -2,5 +2,6 @@ apiName
 inheritanceLayouts
 isolationLevel
 readonly
+rowSecurity
 schema
 shapes
