@@ -1,18 +1,18 @@
 # Handover: train conductor
 
-For the session that builds train 11. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
+For the session that drives train 11 home and builds train 12. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 1 Jan 02:20Z
+## State, 1 Jan 05:36Z
 
 | Train | State |
 |---|---|
-| 9 (#9333) | on `main` (`01ca0467`) |
-| 10 (#9342) | head `fe7e98d3`, in CI, auto-merge is the coordinator's to switch on. Members #9332 #9310 #9313 #9327 #9335 #9308. Not seen locally: `test/conformance/corpus-storage-names.test.ts`, the 14 slowest whole-corpus censuses on the final tree, the full suite |
-| 11 | nothing built |
+| 10 (#9342) | head `0813d047`, all checks green, in the merge queue since 05:32Z. If the queue runs into the 30 s limit of `playground-feature-examples` (`erp/main.ddd`), the coordinator decided: push the longer limit (`ccfc46d8`, already in train 11) to train 10 |
+| 11 (#9354) | head `9760f127`, base `main`, in its first CI run. Members #9338 #9340 #9343 #9311. Auto-merge is the coordinator's to switch on. Closed: no further member |
+| 12 | nothing built |
 
-#9311 is not ready; its open point is in its body. Ask the coordinator for the rest.
+Subscribe to both PRs. The branch `claude/train-7877-10-fixes` only carried a diff for review; delete it once train 10 is on `main`. Open: #9346 (`scripts/route-table.mjs`).
 
-The coordinator switches on auto-merge; the owner approved it that way. A conductor session's own attempt was refused, so do not retry it: open the PR, then send the coordinator its number and head.
+The coordinator switches on auto-merge; do not try it yourself.
 
 ## Building a train
 
@@ -79,3 +79,13 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - **A `settle` in a corpus model** is refused by the frozen backends. A test that fills in `__PLATFORM__` itself must use `corpusCopy` (`test/fixtures/corpus/backends.ts`).
 - **A new corpus fixture needs a caller for each of its routes** (`test/ir/api-caller-census`). Re-record its golden with `cd test/behavioral && npm ci && LOOM_WIRE_UPDATE=1 node run.mjs <case>`, run it again without the variable, and read the golden's diff.
 - Also run `test/system/diagnostic-message-hygiene` when a member adds a message, and `test/conformance/*` except `corpus-mutation-*`, which times out here under load.
+
+## Added by train 10's and 11's conductor
+
+- **A gate that reads emitted text breaks when a member changes how the text is spelled.** #9310 wrote constant gates differently, and `test/ir/authz-emitted-census-node` turned red with 268 cases. Run it (8 to 10 minutes alone, 4 GB) for any member that touches `src/generator/typescript` or `src/platform/hono`. To split it: `-t "× node$"` and `-t "× mikroorm$"` in two processes; its tallies need the whole file in one.
+- **A stale waiver can mean lost coverage.** `generated-name-uniqueness` asked to delete a waiver; in truth the fixture was no longer generated, because a frozen backend refuses `settle`. Ask why the finding is gone before you delete the line. A census that fills in `__PLATFORM__` uses `corpusCopy`.
+- **Always run, they are cheap:** `test/system/doc-fence-syntax`, `test/platform/assertion-free-tests`, `test/system/census-reach`, `test/system/rule-flow`. Each was red once in these two trains. A member that refuses more models also needs the inline models of `test/generator/<frozen>/`.
+- **Memory.** Two of four workers were killed on the heaviest censuses (3.5 GB each). Use two workers for files over 200 s of weight, and read the JSON report: a killed file is listed as `passed` with its cases `pending`.
+- **Corpus generate:** one process over node alone, in three parts, takes about 10 minutes for 504 models. `capture-corpus-snapshot.mjs` had not finished one side after 30.
+- **Re-runs.** The steward rule does not cover a timeout on a slow runner. I asked; the coordinator allowed one re-run.
+- `send_later` is refused in this session (lineage depth), so nothing wakes a conductor when the queue stalls without an event.
