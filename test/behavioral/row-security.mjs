@@ -5,7 +5,10 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import pg from "pg";
+
+/** `pg` is installed here and not at the root, where the gate's tests read this module. */
+const connectionTo = async (connectionString) =>
+  new (await import("pg")).default.Client({ connectionString });
 
 const { validate } = await import(new URL("../../out/api/index.js", import.meta.url).href);
 
@@ -62,7 +65,7 @@ export async function asAppLogin(databases) {
   for (const [variable, owner] of Object.entries(databases)) {
     const url = new URL(owner);
     const role = `app_${url.pathname.slice(1)}`;
-    const client = new pg.Client({ connectionString: owner });
+    const client = await connectionTo(owner);
     await client.connect();
     try {
       const made = await client.query("select from pg_roles where rolname = $1", [role]);
@@ -85,7 +88,7 @@ export async function freshDatabases(dir, server, { appLogin }) {
   const variables = declared.length > 0 ? declared : ["DATABASE_URL"];
   const names = variables.map(() => `loom_${randomUUID().replaceAll("-", "")}`);
   const asAdmin = async (sql) => {
-    const admin = new pg.Client({ connectionString: server });
+    const admin = await connectionTo(server);
     await admin.connect();
     try { for (const q of names.map(sql)) await admin.query(q); } finally { await admin.end(); }
   };
