@@ -118,6 +118,22 @@ system MaskBranchClaims {
     ShopApi.closeCard(id: c.id)
     expect(ShopApi.canCloseCard(id: c.id).allowed).toBe(false)
   }
+
+  test e2e "the list masks as a single read does, and a card is changed and deleted" against d {
+    as { id: "sue", role: "manager", desk: "south" }
+    let c = ShopApi.createCard(name: "Zoe", limit: 3, score: 2)
+    ShopApi.updateCard(id: c.id, name: "Zoe B")
+    let seen = ShopApi.listCards(sortKey: "name", sortDir: "desc").items.where(x => x.name == "Zoe B").first()
+    expect(seen.limit).toBe(3)
+    expect(seen.score).toBe(2)
+    as { id: "nia", role: "clerk", desk: "north" }
+    let blind = ShopApi.listCards(sortKey: "name", sortDir: "desc").items.where(x => x.name == "Zoe B").first()
+    expect(blind.limit).toBeNull()
+    expect(blind.score).toBeNull()
+    as { id: "sue", role: "manager", desk: "south" }
+    ShopApi.destroyCard(id: c.id)
+    expect(ShopApi.getCardById(id: c.id)).toThrow(404)
+  }
 }
 
 language Domain {
