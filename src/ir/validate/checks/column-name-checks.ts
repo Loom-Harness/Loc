@@ -79,6 +79,15 @@ const PG_NAME_LENGTH = 63;
 
 const ROW_ID: Column = { column: "id", member: "the row's own id" };
 
+/** `columns` of the row of `agg`, with the version counter a live backend keeps there.  A member
+ *  that takes its column is `validateRowVersionCollisions`'s to refuse. */
+const withCounter = (agg: EnrichedAggregateIR, columns: Column[]): Column[] =>
+  columnNamingInForce() === "field-name" ||
+  !countsRowVersion(agg) ||
+  columns.some((c) => c.column === ROW_VERSION_COLUMN)
+    ? columns
+    : [...columns, { column: ROW_VERSION_COLUMN, member: "the version of the row" }];
+
 /** The columns the tables of `ctx` hold, a table each. */
 export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
   const pool = ctx.aggregates;
@@ -136,14 +145,14 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
         table: tableNameFor(agg.name),
         owner: `aggregate '${agg.name}'`,
         declaredName: agg.name,
-        columns: [
+        columns: withCounter(agg, [
           ROW_ID,
           ...(shared ? [{ column: "kind", member: "the row's subtype" }] : []),
           ...fieldColumns(own, shape === "embedded" ? "row" : "tables"),
           ...(shape === "embedded"
             ? agg.contains.map((c) => ({ column: valueColumn(c.name), member: `'${c.name}'` }))
             : []),
-        ],
+        ]),
         origin: agg.origin,
       });
     }
