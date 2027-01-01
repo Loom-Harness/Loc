@@ -613,6 +613,76 @@
     },
     {
       "seq": 53,
+      "method": "GET",
+      "path": "/api/trips",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "riders": [
+            "<uuid>"
+          ],
+          "ticket": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/parties/{id}/travel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 55,
+      "method": "GET",
+      "path": "/api/trips",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "riders": [
+            "<uuid>"
+          ],
+          "ticket": "<uuid>"
+        },
+        {
+          "id": "<volatile:key>",
+          "riders": [
+            "<uuid>"
+          ],
+          "ticket": null
+        }
+      ]
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/workflows/depart/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "party": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/workflows/depart/instances/{id}",
+      "status": 200,
+      "body": {
+        "party": "<uuid>"
+      }
+    },
+    {
+      "seq": 58,
       "method": "POST",
       "path": "/api/parties",
       "status": 201,
@@ -621,7 +691,16 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/parties",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 60,
       "method": "POST",
       "path": "/api/deals",
       "status": 201,
@@ -630,7 +709,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 61,
       "method": "POST",
       "path": "/api/deals",
       "status": 201,
@@ -639,21 +718,21 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 62,
       "method": "POST",
       "path": "/api/parties/{id}/nominate",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 57,
+      "seq": 63,
       "method": "POST",
       "path": "/api/parties/{id}/nominate",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 58,
+      "seq": 64,
       "method": "GET",
       "path": "/api/deals/{id}",
       "status": 200,
@@ -665,7 +744,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 65,
       "method": "GET",
       "path": "/api/deals/{id}",
       "status": 200,
@@ -677,7 +756,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 66,
       "method": "PATCH",
       "path": "/api/parties",
       "status": 405,
@@ -691,7 +770,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 67,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -705,7 +784,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 68,
       "method": "POST",
       "path": "/api/parties",
       "status": 400,
@@ -719,7 +798,21 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 69,
+      "method": "GET",
+      "path": "/api/workflows/depart/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Depart {id} not found",
+        "instance": "/api/workflows/depart/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -733,7 +826,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 71,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -744,7 +837,49 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 72,
+      "method": "POST",
+      "path": "/api/parties/{id}/travel",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/parties/{id}/travel",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "POST",
+      "path": "/api/parties/{id}/travel",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/parties/{id}/travel",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "POST",
+      "path": "/api/parties/{id}/travel",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/parties/{id}/travel",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 75,
       "method": "POST",
       "path": "/api/deals/{id}/assign",
       "status": 422,

@@ -24,7 +24,8 @@
 //      send can never succeed.  So is the read gate of another context that a
 //      sent command's save asks before it stores a reference to a row there
 //      (`foreignReferences`): the save refuses the reference, though the row
-//      exists.
+//      exists.  The save of an event-sourced aggregate does not ask it of a
+//      reaction (`state-ref-admission.ts`), so there it is no error.
 //
 //   2. `loom.reactor-cause-claim` (warning) — a command sent under
 //      `with currentUser = cause` has a gate that reads a claim the stored copy
@@ -65,6 +66,7 @@ import {
   type ForeignReference,
   foreignReferences,
   referencePath,
+  unprobedInStream,
   writtenReferences,
 } from "../../plan/ref-scope.js";
 import { sentBody } from "../../plan/route-handler.js";
@@ -255,6 +257,10 @@ export function sentGates(record: string, ctx: BoundedContextIR): SentGate[] {
   return gates;
 }
 
+/** Who a save runs as: the system principal of a reaction, or a user, which a service
+ *  principal is too. */
+export type SavesAs = "reaction" | "user";
+
 /** What a reactor reaches in other contexts, resolved for a live host. */
 export interface ReactorReach {
   /** Another context of the system, as its host reads it (its read gates run
@@ -262,8 +268,13 @@ export interface ReactorReach {
   contextOf(name: string): BoundedContextIR | undefined;
   /** The references of an aggregate of the reactor's context that a save checks
    *  with the other context's by-id read, each with that read's gate.  Empty on
-   *  a frozen host, which checks none. */
-  gatedReferences(agg: AggregateIR, ctx: BoundedContextIR): readonly ForeignReference[];
+   *  a frozen host, which checks none.  The save of a stream asks a reaction no read
+   *  gate, so what it checks itself is left out for one (`unprobedInStream`). */
+  gatedReferences(
+    agg: AggregateIR,
+    ctx: BoundedContextIR,
+    as: SavesAs,
+  ): readonly ForeignReference[];
 }
 
 /** {@link ReactorReach} over the whole system `sys`. */
@@ -277,10 +288,15 @@ export function reactorReach(sys: DeclaredSystemIR | undefined): ReactorReach {
   };
   return {
     contextOf,
-    gatedReferences: (agg, ctx) =>
+    gatedReferences: (agg, ctx, as) =>
       sys.deployables
         .filter((dep) => isLivePlatform(dep.platform) && dep.contextNames.includes(ctx.name))
-        .flatMap((dep) => foreignReferences(agg, ctx, contexts, { sys, dep }))
+        .flatMap((dep) => {
+          const refs = foreignReferences(agg, ctx, contexts, { sys, dep });
+          return as === "reaction"
+            ? unprobedInStream(refs, agg, ctx, contexts, { sys, dep })
+            : refs;
+        })
         .filter((r) => {
           const target = contextOf(r.context)?.aggregates.find((a) => a.name === r.target);
           // A reference to the tenancy registry names a tenant: the save asks no
@@ -311,12 +327,13 @@ export function refusedReferences(
   s: WorkflowStmtIR,
   saver: BoundedContextIR,
   reach: ReactorReach,
+  as: SavesAs,
   refuses: (gate: ExprIR) => boolean,
 ): RefusedReference[] {
   if (s.kind !== "factory-let" && s.kind !== "op-call") return [];
   const agg = saver.aggregates.find((a) => a.name === s.aggName);
   if (!agg) return [];
-  return writtenReferences(s, agg, reach.gatedReferences(agg, saver))
+  return writtenReferences(s, agg, reach.gatedReferences(agg, saver, as))
     .filter((r) => r.gate !== undefined && refuses(r.gate))
     .map((r) => ({
       field: `${agg.name}.${referencePath(r)}`,
@@ -497,6 +514,7 @@ export function validateReactorGates(
           s,
           saver,
           reach,
+          "reaction",
           gateExcludesSystem,
         )) {
           report(`the save of '${field}', which reads '${target}',`, gate, true, { field, target });

@@ -26,6 +26,7 @@ system StreamReferences {
         name: string
         create(name: string) { name := name }
         operation nominate(deal: Deal id, other: Party id) { emit Nominated { deal: deal, party: other } }
+        operation travel() { emit Travelled { party: this.id } }
       }
       valueObject Citation { paper: Vault.Paper id unchecked }
       valueObject Terms { guarantor: Party id?  note: string }
@@ -54,10 +55,12 @@ system StreamReferences {
       }
       policy {
         allow local on Party when currentUser.role == clerk
+        read Party requires currentUser.role == clerk
         read DeadLetter requires false
         write DeadLetter requires false
       }
       event Nominated is tenantOwned { deal: Deal id  party: Party id }
+      published event Travelled is tenantOwned { party: Party id }
       event Opened is tenantOwned { deal: Deal id  party: Party id }
       event Assigned is tenantOwned { deal: Deal id  lead: Party id }
       event Invited is tenantOwned { deal: Deal id  guests: Party id[] }
@@ -84,6 +87,11 @@ system StreamReferences {
         apply(e: Started) { riders += e.rider }
         apply(e: Joined) { riders += e.rider }
         apply(e: Ticketed) { ticket := e.paper }
+      }
+      // A reaction is asked no read gate for what it appends, and `Party` has one.
+      workflow Depart {
+        party: Crm.Party id
+        create(e: Crm.Travelled) by e.party { send CreateTrip { rider: e.party } }
       }
     }
     context Claims has handlers {
@@ -177,6 +185,17 @@ system StreamReferences {
     let c = CrmApi.createClaim(trip: t.id)
     expect(CrmApi.getClaimById(id: c.id).trip).toBe(t.id)
     expect(CrmApi.listClaims().total).toBe(1)
+  }
+
+  test e2e "a reaction appends a reference whose read gate admits no reaction" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let mine = CrmApi.createParty(name: "Mine")
+    let before = CrmApi.listTrips().length
+    CrmApi.travelParty(id: mine.id)
+    settle
+    expect(CrmApi.listTrips().length).toBe(before + 1)
+    expect(CrmApi.listDepartInstances().total).toBe(1)
+    expect(CrmApi.getDepartInstance(id: mine.id).party).toBe(mine.id)
   }
 
   test e2e "a reaction stores no reference to a row of another tenant" against d {
