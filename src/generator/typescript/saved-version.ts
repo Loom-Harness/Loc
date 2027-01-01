@@ -1,35 +1,117 @@
+// The version a save expects its row at, and the one it leaves.
+//
+//   const expected = expectedVersion ?? loadedVersion(aggregate);   // `If-Match`, else the load
+//   … UPDATE … SET row_version = expected + 1 WHERE id = … AND row_version = expected …
+//   atVersion(aggregate, savedVersion);
+//
+// One check for every aggregate with a row, in every saving shape of both adapters.  The
+// version travels beside the instance (`kit/node/platform/gate.ts`) and is no member of it,
+// so nothing that reads the instance can show it.  `is optimisticallyConcurrent` adds the
+// member `rowVersion`, which the client sees and sends back; a save keeps the two in step.
+//
+// The instance takes its new version once the write, and its whole transaction or savepoint,
+// has succeeded, so an undone save leaves it as it was.  Its next save in the same request
+// then expects the version this one left.
+
+import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import type { AggregateIR, BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
-// The in-memory half of a row-version-guarded save (`rowVersionGuarded`).
-//
-// Every TypeScript save shape (drizzle relational / embedded / document, and
-// their MikroORM twins) writes `version: 1` on the insert branch and
-// `version: expected + 1` on the guarded update.  The saved instance must then
-// carry the version its row now holds — a handle read after its save
-// (`a.version` later in a body, the audited `after` snapshot, the response) or
-// saved a second time must not see the version it was loaded at.  The domain
-// root exposes `_applyVersion` for exactly this (emit/aggregate.ts).
-//
-// The counter is recorded where each branch writes it and applied only once
-// the write — and, for the transactional shapes, its whole transaction — has
-// succeeded, so a rolled-back save leaves the instance untouched.  .NET and
-// java advance their instance the same way.
+import { allOf, drizzleStoredRow, mikroStoredRow, namesTenant } from "./stored-row.js";
+import { T } from "./ts-symbols.js";
+import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
-/** Declared before the save's write block. */
-export function savedVersionDecl(indent: string): string {
-  return `${indent}let savedVersion = aggregate.${ROW_VERSION_FIELD};`;
-}
+/** The parameter that takes the client's `If-Match`, with its leading comma: of an
+ *  aggregate whose client sees the version. */
+export const clientVersionParam = (agg: AggregateIR): string =>
+  rowVersionGuarded(agg) ? ", expectedVersion?: number" : "";
 
-/** Recorded right after the insert branch's write. */
-export function savedVersionOnInsert(indent: string): string {
-  return `${indent}savedVersion = 1;`;
-}
+/** Binds the version an UPDATE expects to `local`. */
+export const expectedVersionLine = (agg: AggregateIR, indent: string, local = "expected"): string =>
+  `${indent}const ${local} = ${rowVersionGuarded(agg) ? "expectedVersion ?? " : ""}${T.loadedVersion}(aggregate);`;
 
-/** Recorded right after the guarded update's zero-rows check. */
-export function savedVersionOnUpdate(indent: string): string {
-  return `${indent}savedVersion = expected + 1;`;
-}
+/** Declared before the save's write block: an insert leaves its row at 1. */
+export const savedVersionDecl = (indent: string): string => `${indent}let savedVersion = 1;`;
+
+/** Recorded once the guarded update has found its row. */
+export const savedVersionOnUpdate = (indent: string, local = "expected"): string =>
+  `${indent}savedVersion = ${local} + 1;`;
 
 /** Applied once the write (and its transaction) has succeeded. */
-export function applySavedVersion(indent: string): string {
-  return `${indent}aggregate._applyVersion(savedVersion);`;
+export const applySavedVersion = (agg: AggregateIR, indent: string): string =>
+  [
+    `${indent}${T.atVersion}(aggregate, savedVersion);`,
+    ...(rowVersionGuarded(agg) ? [`${indent}aggregate._applyVersion(savedVersion);`] : []),
+  ].join("\n");
+
+/** The refusal of a lost check.  A client that holds the version has to load the row again;
+ *  one that does not can send the same request again. */
+export const lostCheck = (agg: AggregateIR, id: string): string =>
+  `throw new ${rowVersionGuarded(agg) ? T.ConcurrencyError : T.LostRow}("${agg.name}", ${id});`;
+
+/** What a write does that matched no row (`when`).  `now` reads the version the row has.
+ *
+ *  - The row is there at another version: another request saved it, and the check is lost.
+ *  - It is there at the version expected, so what refused the write is the database's row
+ *    security or the row's kind: for this caller there is no such row to write (404).
+ *  - It is gone.  One of a tenant may have moved to another as well, so its write is a lost
+ *    check; any other was deleted, and a save answers as a load of it does.  A delete then
+ *    has nothing left to do. */
+export function unmatchedWrite(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  at: { indent: string; when: string; now: string; expected?: string; of: "aggregate" | "delete" },
+): string[] {
+  const { indent: i, when, now, expected = "expected", of } = at;
+  const id = of === "aggregate" ? "aggregate.id as string" : "id as string";
+  const lost = lostCheck(agg, id);
+  const absent = tsNotFoundThrow(agg.name, id);
+  const goneIsLost = rowVersionGuarded(agg) || namesTenant(agg, ctx);
+  return [
+    `${i}if (${when}) {`,
+    `${i}  const now = ${now};`,
+    ...(goneIsLost
+      ? [`${i}  if (now === ${expected}) ${absent}`, `${i}  ${lost}`]
+      : of === "aggregate"
+        ? [`${i}  if (now === undefined || now === ${expected}) ${absent}`, `${i}  ${lost}`]
+        : [`${i}  if (now === ${expected}) ${absent}`, `${i}  if (now !== undefined) ${lost}`]),
+    `${i}}`,
+  ];
 }
+
+/** The local that holds the version a write with save-time preconditions expects, beside the
+ *  `expected` of a precondition's own token. */
+export const STORED_AT = "storedAt";
+
+/** The same inside the `if` of a delete whose preconditions are asked next. */
+export const unmatchedGuardedDelete = (agg: EnrichedAggregateIR, now: string): string[] => [
+  `      const now = ${now};`,
+  `      if (now !== undefined && now !== ${STORED_AT}) ${lostCheck(agg, "id as string")}`,
+];
+
+/** The version the row of `aggregate`, or of `id` in `#delete`, has now, on Drizzle. */
+export function drizzleVersionNow(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  tableName: string,
+  of: "aggregate" | "delete",
+): string {
+  const t = `${T.schema}.${tableName}`;
+  return `(await tx.select({ ${ROW_VERSION_FIELD}: ${t}.${ROW_VERSION_FIELD} }).from(${t}).where(${allOf(drizzleStoredRow(agg, ctx, t, of))}))[0]?.${ROW_VERSION_FIELD}`;
+}
+
+/** The same on MikroORM, past what its manager remembers of the row. */
+export const mikroVersionNow = (
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  row: string,
+  of: "aggregate" | "delete",
+): string =>
+  `(await em.findOne(${row}, { ${mikroStoredRow(agg, ctx, of)} }, { filters: false, disableIdentityMap: true }))?.${ROW_VERSION_FIELD}`;
+
+/** The conjunct of an UPDATE or a DELETE on Drizzle that asks for the version. */
+export const drizzleAtVersion = (tableName: string, expected = "expected"): string =>
+  `${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, ${expected})`;
+
+/** The property of a MikroORM `where` that does. */
+export const mikroAtVersion = (expected = "expected"): string =>
+  `${ROW_VERSION_FIELD}: ${expected}`;

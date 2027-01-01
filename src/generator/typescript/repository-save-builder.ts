@@ -7,7 +7,7 @@
 // repository-find-builder.ts.
 
 import { sizeOf } from "../../ir/enrich/codec.js";
-import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { countsRowVersion } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions, observesAt } from "../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import { rowScopeDiscriminator } from "../../ir/plan/row-scope.js";
@@ -34,8 +34,9 @@ import {
   type ChildTable,
   type ChildTableWrites,
   childTableWrites,
+  keptAtLines,
   keptDeclaration,
-  rootUpdate,
+  rootUpdateLine,
   rowsBelowFunction,
 } from "./child-rows.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
@@ -65,11 +66,15 @@ import {
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
+  clientVersionParam,
+  drizzleAtVersion,
+  drizzleVersionNow,
+  expectedVersionLine,
   savedVersionDecl,
-  savedVersionOnInsert,
   savedVersionOnUpdate,
+  unmatchedWrite,
 } from "./saved-version.js";
-import { drizzleRootUpdate, drizzleStoredRow, rowLost } from "./stored-row.js";
+import { drizzleRootUpdate, drizzleStoredRow } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -173,89 +178,69 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   // and that is a PRIMARY-KEY question about the whole shared table — a
   // kind-scoped probe would answer "no row" for a foreign id and then INSERT a
   // duplicate id.  The guard belongs on the WRITE, so a foreign-subtype id
-  // matches nothing, changes nothing, and raises the same ConcurrencyError the
-  // lost-race path raises.  `null` for a non-TPH aggregate ⇒ byte-identical.
+  // matches nothing and changes nothing.  `null` for a non-TPH aggregate ⇒ byte-identical.
   const kindPred = drizzleKindPredicate(agg, ctx);
 
-  // Optimistic concurrency (`versioned` capability, versioned-capability.ts):
-  // the unconditional `insert...onConflictDoUpdate` upsert becomes a guarded
-  // write.  No existing row → plain insert seeding `version: 1` (a fresh
-  // aggregate can't conflict).  An existing row → an UPDATE conditioned on
-  // the *expected* version — the caller's `expectedVersion` argument (the
-  // route thread it from an `If-Match` header on the versioned `update` op;
-  // see routes-builder) falling back to the just-loaded `aggregate.version`
-  // (write-time CAS) when the caller doesn't pass one, so every mutate path
-  // stays a coherent guarded write, not just `update`.  Zero rows affected
-  // means another request won the race in between — `ConcurrencyError`,
-  // mapped to 409 by the shared `onError` arm.
-  // Save-time preconditions (the plan fact, `ir/plan/save-preconditions.ts`)
-  // own the write of an aggregate that declares any: the UPDATE carries the
-  // predicate in its WHERE, and a write that matches no row raises the declared
-  // error.  Transitional: the name-gated `versioned` guard below steps aside on
-  // such an aggregate.
-  const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
-  if (hasSavePreconditions(agg)) {
+  // The existing row is written only at the version the save expects (`saved-version.ts`);
+  // save-time preconditions (`ir/plan/save-preconditions.ts`) are asked beside that, and
+  // raise their declared error.
+  const inserted = versionedRow(agg, "aggregate", "1");
+  const insertValues = audited ? stampInsertCall(agg, inserted, STAMP) : inserted;
+  const updateSet = (expected: string): string => {
+    const row = versionedRow(agg, "aggregate", `${expected} + 1`);
+    return audited ? stampUpdateCall(agg, row, STAMP) : row;
+  };
+  if (hasSavePreconditions(agg))
     return [
       ...keptDeclaration(agg, "      "),
-      `      const rootRow = ${toRow(agg, "aggregate")};`,
       ...savePreconditionGuardedWrite(agg, ctx, {
         tableName,
         indent: "      ",
-        insertValues: audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow",
-        updateSet: audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow",
+        insertValues,
+        updateSet,
         kindPred,
       }),
       ...childWrites,
     ];
-  }
-  if (rowVersionGuarded(agg)) {
-    const insertRow = versionedRow(agg, "aggregate", "1");
-    const updateRow = versionedRow(agg, "aggregate", "expected + 1");
-    const insertValues = audited ? stampInsertCall(agg, insertRow, STAMP) : insertRow;
-    const updateSet = audited ? stampUpdateCall(agg, updateRow, STAMP) : updateRow;
-    const root = rootUpdate(
-      agg,
-      ctx,
-      "        ",
-      drizzleRootUpdate(tableName, updateSet, [
-        ...stored,
-        `${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)`,
-        ...(kindPred ? [kindPred] : []),
-      ]),
-    );
-    return [
-      ...keptDeclaration(agg, "      "),
-      `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-      `      if (isNew) {`,
-      `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
-      savedVersionOnInsert("        "),
-      `      } else {`,
-      ...root.lines,
-      `        if (${root.updated} === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
-      savedVersionOnUpdate("        "),
-      `      }`,
-      ...childWrites,
-    ];
-  }
-
-  const insertValues = audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow";
-  const updateSet = audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow";
-  const root = rootUpdate(
-    agg,
-    ctx,
-    "        ",
-    drizzleRootUpdate(tableName, updateSet, kindPred ? [...stored, kindPred] : stored),
-  );
   return [
     ...keptDeclaration(agg, "      "),
-    `      const rootRow = ${toRow(agg, "aggregate")};`,
     `      if (isNew) {`,
     `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
     `      } else {`,
-    ...root.lines,
-    rowLost("        ", `${root.updated} === 0`, agg, ctx),
+    ...drizzleVersionedUpdate(agg, ctx, {
+      tableName,
+      indent: "        ",
+      updateSet: updateSet("expected"),
+      kindPred,
+    }),
     `      }`,
     ...childWrites,
+  ];
+}
+
+/** The UPDATE of a stored root on `tx`, at the version it expects. */
+export function drizzleVersionedUpdate(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  at: { tableName: string; indent: string; updateSet: string; kindPred?: string | null },
+): string[] {
+  const { tableName, indent, updateSet, kindPred } = at;
+  const root = drizzleRootUpdate(tableName, updateSet, [
+    ...drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate"),
+    drizzleAtVersion(tableName),
+    ...(kindPred ? [kindPred] : []),
+  ]);
+  return [
+    expectedVersionLine(agg, indent),
+    rootUpdateLine(indent, root),
+    ...unmatchedWrite(agg, ctx, {
+      indent,
+      when: root.matchedNone,
+      now: drizzleVersionNow(agg, ctx, tableName, "aggregate"),
+      of: "aggregate",
+    }),
+    savedVersionOnUpdate(indent),
+    ...keptAtLines(agg, ctx, indent),
   ];
 }
 
@@ -284,21 +269,11 @@ export function saveMethod(
     ...refAdmissionLines(agg, ctx, foreign),
     ...saveTxBody(agg, ctx, emitTrace),
   ];
-  // A versioned aggregate's save accepts the client's expected version
-  // (threaded from the route's `If-Match` header) as an optional second
-  // arg — optional so every other mutate route, which only ever loaded
-  // and mutated `aggregate` itself, can keep calling `repo.save(aggregate)`
-  // and still get a guarded write (the tx body falls back to
-  // `aggregate.version`).  A non-versioned aggregate's signature is
-  // byte-identical to before.
+  // A client that sees the version can name the one it expects (the route's `If-Match`).
   const saveSig = saveOpening(
     agg,
     ctx,
-    hasSavePreconditions(agg)
-      ? expectedParam(agg)
-      : rowVersionGuarded(agg)
-        ? ", expectedVersion?: number"
-        : "",
+    hasSavePreconditions(agg) ? expectedParam(agg) : clientVersionParam(agg),
   );
   // Transactional outbox (docs/channels.md): the pending events are drained before
   // the transaction opens and raised at its end, on its `work`.  The durable ones are
@@ -306,7 +281,6 @@ export function saveMethod(
   // once the outermost transaction has committed.
   const drainLines = [`    const pendingEvents = ${pulledEvents(agg, "aggregate")};`];
   const raise = `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents", "aggregate.id as string")}`;
-  const versioned = rowVersionGuarded(agg);
   // `observe` (src/ir/plan/observers.ts): the row as stored before the write
   // is loaded first (null for a new row), the observers run after the write
   // and before the outbox record, and what they emit joins the pending events.
@@ -317,7 +291,7 @@ export function saveMethod(
     ...attach,
     ...drainLines,
     ...observe.before,
-    versioned && savedVersionDecl("    "),
+    savedVersionDecl("    "),
     ...refPortLines(agg, ctx, foreign, "drizzle"),
     emitTrace
       ? [
@@ -331,7 +305,7 @@ export function saveMethod(
           `    }`,
         ]
       : inWork(DB, "    ", "", deeper(body, 2), then),
-    versioned && applySavedVersion("    "),
+    applySavedVersion(agg, "    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
   );
@@ -396,7 +370,7 @@ function saveObserveLines(
   };
 }
 
-/** The row of `instance` at `version`, for a root that keeps one. */
+/** The row of `instance` at `version`. */
 export const versionedRow = (agg: EnrichedAggregateIR, instance: string, version: string): string =>
   `{ ...${toRow(agg, instance)}, ${ROW_VERSION_FIELD}: ${version} }`;
 
@@ -408,7 +382,7 @@ export const rowFunction = (
 ): RowFunction =>
   toRowFunction(
     agg,
-    `The row a save of ${agg.name} writes${rowVersionGuarded(agg) ? ", without its version" : ""}.`,
+    `The row a save of ${agg.name} writes${countsRowVersion(agg) ? ", without its version" : ""}.`,
     withoutCounted(agg, columns),
   );
 
@@ -417,7 +391,7 @@ export const withoutCounted = <C extends { fieldName: string }>(
   agg: EnrichedAggregateIR,
   columns: readonly C[],
 ): readonly C[] =>
-  rowVersionGuarded(agg) ? columns.filter((c) => c.fieldName !== ROW_VERSION_FIELD) : columns;
+  countsRowVersion(agg) ? columns.filter((c) => c.fieldName !== ROW_VERSION_FIELD) : columns;
 
 /** The columns of a root's row, over `aggregate`. */
 export function rootColumns(

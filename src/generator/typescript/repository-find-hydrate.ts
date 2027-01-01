@@ -4,6 +4,7 @@
 // shared TPH row, and what its caller has to hand it.
 
 import { sizeOf } from "../../ir/enrich/codec.js";
+import { countsRowVersion } from "../../ir/enrich/version-check.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type {
@@ -26,6 +27,7 @@ import {
 import { idTypeName } from "../../ir/util/view-names.js";
 import { storedEventField } from "../../util/builtin-aggregates.js";
 import { nestedKey } from "../../util/naming.js";
+import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { storedValueObject } from "./emit/value-objects.js";
@@ -153,7 +155,7 @@ export function rootOfRow(
   const forceNonNull = isTphConcrete(agg, ctx.aggregates);
   const given = givenOfRoot(agg, ctx, store);
   const handed = new Set(given.map((g) => g.name));
-  return rehydrated(domainClass(agg), given, [
+  const instance = rehydrated(domainClass(agg), given, [
     `id: ${T.Ids}.${agg.name}Id(${ROW}.id)`,
     ...agg.fields
       .filter((f) => !handed.has(f.name))
@@ -166,7 +168,12 @@ export function rootOfRow(
       .filter((c) => !handed.has(c.name))
       .map((c) => `${c.name}: ${store.own(c, ROW)}`),
   ]);
+  return atRowVersion(agg, instance, ROW);
 }
+
+/** `instance` with the version of the stored `row` it is made of. */
+export const atRowVersion = (agg: EnrichedAggregateIR, instance: string, row: string): string =>
+  countsRowVersion(agg) ? `${T.atVersion}(${instance}, ${row}.${ROW_VERSION_FIELD})` : instance;
 
 const rehydrated = (
   cls: string,

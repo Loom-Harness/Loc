@@ -4,7 +4,6 @@
 // logic change.
 // -------------------------------------------------------------------------
 
-import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
@@ -21,7 +20,6 @@ import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
 import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
-import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel } from "../layout.js";
@@ -38,19 +36,12 @@ import {
 } from "../repository-document-builder.js";
 import { embeddedIds, embeddedPart } from "../repository-embedded-builder.js";
 import type { RowStore } from "../repository-find-hydrate.js";
-import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
 import { projectFieldEntries, rowFunction, versionedRow } from "../repository-save-builder.js";
-import { calledFunctions, fromRow, toRow } from "../row-functions.js";
+import { calledFunctions, fromRow } from "../row-functions.js";
 import { expectedParam } from "../save-precondition-repo.js";
-import {
-  applySavedVersion,
-  savedVersionDecl,
-  savedVersionOnInsert,
-  savedVersionOnUpdate,
-} from "../saved-version.js";
-import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
+import { applySavedVersion, clientVersionParam, savedVersionDecl } from "../saved-version.js";
 import { T, TT } from "../ts-symbols.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import { rowClassOf } from "./mikroorm-entities.js";
@@ -59,6 +50,7 @@ import {
   mikroPreconditionDeleteMethod,
   mikroPreconditionGuardedWrite,
   mikroRowVersionDeleteMethod,
+  mikroVersionedUpdate,
 } from "./mikroorm-guarded-write.js";
 import { mikroRetrievalMethod, valueCollFieldsOf } from "./mikroorm-relational.js";
 import { mikroRows } from "./mikroorm-rows.js";
@@ -158,47 +150,30 @@ export function renderMikroEmbeddedRepository(
   const from = fromRow(agg, ctx, mikroEmbeddedRows(agg, ctx));
 
   const audited = aggregateIsAudited(agg);
-  // Versioned optimistic-concurrency save (M-T3.4, default-on via `crud`) —
-  // the embedded analogue of the relational `versionedSaveLines` and the drizzle
-  // embedded builder's guarded write.  `rootEntries` already carries `version:
-  // aggregate.version` (a projected field); the guarded path drops it and stamps
-  // the CAS value itself (1 on insert, expected + 1 on the update).  A
-  // non-versioned embedded aggregate keeps the byte-identical bare upsert.
-  const versioned = rowVersionGuarded(agg);
-  const rootRowInsert = versionedRow(agg, "aggregate", "1");
-  const rootRowUpdate = versionedRow(agg, "aggregate", "expected + 1");
-  const insertValues = audited ? stampInsertCall(agg, rootRowInsert, workStamp()) : rootRowInsert;
-  const updateSet = audited ? stampUpdateCall(agg, rootRowUpdate, workStamp()) : rootRowUpdate;
-  const versionedSaveLines = [
-    `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-    // The save's statements are scoped by id (and version) alone: they bypass
-    // the read scope, so a loaded-`ignoring` aggregate stays savable and a
-    // soft-deleted row is still found as existing.
-    `    if (isNew) {`,
-    `      await em.insert(${row}, ${insertValues});`,
-    savedVersionOnInsert("      "),
-    `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
-    `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
-    savedVersionOnUpdate("      "),
-    `    }`,
-  ];
-
+  const insertValues = versionedRow(agg, "aggregate", "1");
+  const insertSet = audited ? stampInsertCall(agg, insertValues, workStamp()) : insertValues;
+  const updateSet = (expected: string): string => {
+    const set = versionedRow(agg, "aggregate", `${expected} + 1`);
+    return audited ? stampUpdateCall(agg, set, workStamp()) : set;
+  };
   // Save-time preconditions own the write of an aggregate that declares any
-  // (the plan fact, `ir/plan/save-preconditions.ts`); the name-gated `versioned`
-  // guard above steps aside on it.
+  // (the plan fact, `ir/plan/save-preconditions.ts`).
   const guarded = hasSavePreconditions(agg);
-  const guardedSaveLines = guarded
-    ? [
-        `    const rootRow = ${toRow(agg, "aggregate")};`,
-        ...mikroPreconditionGuardedWrite(agg, ctx, {
-          row,
-          tableRow: row,
-          insertValues: audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow",
-          updateSet: audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow",
-        }),
-      ]
-    : [];
+  const saveLines = guarded
+    ? mikroPreconditionGuardedWrite(agg, ctx, {
+        row,
+        tableRow: row,
+        insertValues: insertSet,
+        updateSet,
+        keepsRows: false,
+      })
+    : [
+        `    if (isNew) {`,
+        `      await em.insert(${row}, ${insertSet});`,
+        `    } else {`,
+        ...mikroVersionedUpdate(agg, ctx, { row, updateSet: updateSet("expected") }),
+        `    }`,
+      ];
 
   const dbg = (find: string, rowsExpr: string) =>
     `    ${T.requestLog}().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
@@ -310,20 +285,7 @@ export function renderMikroEmbeddedRepository(
   const deleteMethod = canonicalDestroy(agg)
     ? guarded
       ? lines(...mikroPreconditionDeleteMethod(agg, ctx, { idType: idVar, row, cleanup: [] }))
-      : deletesByRowVersion(agg)
-        ? lines(...mikroRowVersionDeleteMethod(agg, ctx, { idType: idVar, row, cleanup: [] }))
-        : lines(
-            `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
-            ...queryLines([
-              ...mikroDeleteLines(
-                "    ",
-                agg,
-                ctx,
-                `await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false })`,
-              ),
-            ]),
-            `  }`,
-          )
+      : lines(...mikroRowVersionDeleteMethod(agg, ctx, { idType: idVar, row, cleanup: [] }))
     : "";
 
   const body = lines(
@@ -362,31 +324,12 @@ export function renderMikroEmbeddedRepository(
     ]),
     `  }`,
     "",
-    saveOpening(
-      agg,
-      ctx,
-      guarded ? expectedParam(agg) : versioned ? ", expectedVersion?: number" : "",
-    ),
+    saveOpening(agg, ctx, guarded ? expectedParam(agg) : clientVersionParam(agg)),
     ...attach,
-    versioned && savedVersionDecl("    "),
+    savedVersionDecl("    "),
     pendingEventsLine(agg),
-    ...saveTransactionLines(
-      agg,
-      guarded
-        ? guardedSaveLines
-        : versioned
-          ? versionedSaveLines
-          : [
-              `    const rootRow = ${toRow(agg, "aggregate")};`,
-              `    if (isNew) {`,
-              `      await em.insert(${row}, ${audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow"});`,
-              `    } else {`,
-              `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")} }, ${audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow"}, { filters: false });`,
-              rowLost("      ", "affected === 0", agg, ctx),
-              `    }`,
-            ],
-    ),
-    versioned && applySavedVersion("    "),
+    ...saveTransactionLines(agg, saveLines),
+    applySavedVersion(agg, "    "),
     `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     `  }`,
     deleteMethod ? "" : null,

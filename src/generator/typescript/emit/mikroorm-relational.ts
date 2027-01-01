@@ -8,7 +8,7 @@
 // -------------------------------------------------------------------------
 
 import { readOrderFor } from "../../../ir/enrich/read-scope.js";
-import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
+import { countsRowVersion } from "../../../ir/enrich/version-check.js";
 import { claimsReadRows } from "../../../ir/plan/delivery.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
@@ -48,7 +48,6 @@ import {
   childTableWrites,
   keepsRowsBelow,
   keptDeclaration,
-  rootUpdate,
   rowsBelowFunction,
 } from "../child-rows.js";
 import { joinColumnName } from "../emit.js";
@@ -78,7 +77,6 @@ import {
   partsReadMethod,
 } from "../repository-find-builder.js";
 import { storedLocal } from "../repository-find-hydrate.js";
-import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
 import {
@@ -97,19 +95,7 @@ import {
 } from "../row-functions.js";
 import { childTenantProjection, mikroChildTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
-import {
-  applySavedVersion,
-  savedVersionDecl,
-  savedVersionOnInsert,
-  savedVersionOnUpdate,
-} from "../saved-version.js";
-import {
-  mikroDeleteLines,
-  mikroRootUpdate,
-  mikroStoredRow,
-  rowLost,
-  tenantOfDelete,
-} from "../stored-row.js";
+import { applySavedVersion, clientVersionParam, savedVersionDecl } from "../saved-version.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
@@ -125,6 +111,7 @@ import {
   mikroPreconditionDeleteMethod,
   mikroPreconditionGuardedWrite,
   mikroRowVersionDeleteMethod,
+  mikroVersionedUpdate,
 } from "./mikroorm-guarded-write.js";
 import { mikroRows } from "./mikroorm-rows.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
@@ -137,7 +124,6 @@ import {
   rowRef,
 } from "./mikroorm-shared.js";
 import {
-  deleteLines,
   mikroWorkMembers,
   pendingEventsLine,
   queryLines,
@@ -639,7 +625,7 @@ export function renderMikroRepository(
   ]);
   const columnsFunction = toRowFunction(
     agg,
-    `The columns a save of ${agg.name} writes beside its id${rowVersionGuarded(agg) ? " and version" : ""}.`,
+    `The columns a save of ${agg.name} writes beside its id${countsRowVersion(agg) ? " and version" : ""}.`,
     columns,
   );
   /** The row of `instance`: `before` its columns, and its `version` where it has one. */
@@ -654,91 +640,39 @@ export function renderMikroRepository(
     rowOf(instance, [idOf(instance), ...(kind ? [`kind: ${JSON.stringify(kind)}`] : [])], version);
 
   const audited = aggregateIsAudited(agg);
-  // Versioned optimistic-concurrency save (M-T3.4, default-on) — the MikroORM
-  // analogue of the drizzle guarded write (repository-save-builder.ts).  No
-  // existing row → `em.insert` seeding `version: 1`.  Existing row → a guarded
-  // `em.nativeUpdate` whose WHERE pins `version = expected` and whose SET bumps
-  // it; zero affected rows means another request won the race in between →
-  // `ConcurrencyError` (mapped to 409 by the shared onError arm).  `expected` is
-  // the caller's `expectedVersion` (threaded from the route's `If-Match`) falling
-  // back to the just-loaded `aggregate.version`.
-  const versioned = rowVersionGuarded(agg);
   const insertProjection = inserted("aggregate", "1");
-  // The UPDATE never writes `kind`: the row's discriminator is fixed at insert,
-  // and the statement runs through the concrete's Row, which scopes it to that
-  // `kind` already.
-  const updateData = rowOf("aggregate", [], "expected + 1");
   const insertValues = audited
     ? stampInsertCall(agg, insertProjection, workStamp())
     : insertProjection;
-  const updateSet = audited ? stampUpdateCall(agg, updateData, workStamp()) : updateData;
-  const versionedRoot = rootUpdate(
-    agg,
-    ctx,
-    "      ",
-    mikroRootUpdate(
-      row,
-      `${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected`,
-      updateSet,
-    ),
-  );
-  const versionedSaveLines = [
-    `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-    // The save's statements are scoped by the row's id (and version) alone, so
-    // they bypass the read scope: an aggregate the caller loaded `ignoring` a
-    // filter must still be savable, and a soft-deleted row must still be found
-    // as existing (else the save would INSERT a duplicate key).  The probe asks
-    // a primary-key question about the whole table (the root's Row); the
-    // UPDATE goes through the concrete's Row, whose discriminator the ORM adds,
-    // so a foreign-subtype id matches nothing and raises ConcurrencyError
-    // instead of rewriting that row.
-    `    if (isNew) {`,
-    `      await em.insert(${row}, ${insertValues});`,
-    savedVersionOnInsert("      "),
-    `    } else {`,
-    ...versionedRoot.lines,
-    `      if (${versionedRoot.updated} === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
-    savedVersionOnUpdate("      "),
-    `    }`,
-  ];
-
+  // The UPDATE never writes `kind`: the row's discriminator is fixed at insert, and the
+  // statement runs through the concrete's Row, which scopes it to that `kind` already, so
+  // the id of another subtype matches nothing.
+  const updateSet = (expected: string): string => {
+    const set = rowOf("aggregate", [], `${expected} + 1`);
+    return audited ? stampUpdateCall(agg, set, workStamp()) : set;
+  };
   // Save-time preconditions own the write of an aggregate that declares any
-  // (the plan fact, `ir/plan/save-preconditions.ts`).  Transitional: the
-  // name-gated `versioned` guard above steps aside on such an aggregate.
+  // (the plan fact, `ir/plan/save-preconditions.ts`).
   const guarded = hasSavePreconditions(agg);
-  const guardedSaveLines = guarded
+  const saveLines = guarded
     ? mikroPreconditionGuardedWrite(agg, ctx, {
         row,
         tableRow,
-        insertValues: audited
-          ? stampInsertCall(agg, inserted("aggregate"), workStamp())
-          : inserted("aggregate"),
-        updateSet: audited
-          ? stampUpdateCall(agg, toRow(agg, "aggregate"), workStamp())
-          : toRow(agg, "aggregate"),
+        insertValues,
+        updateSet,
+        keepsRows: true,
       })
-    : [];
-
-  // The id keeps the SET non-empty for an aggregate with no column of its own.
-  const unversionedUpdate = rowOf("aggregate", [idOf("aggregate")]);
-  const unversionedRoot = rootUpdate(
-    agg,
-    ctx,
-    "      ",
-    mikroRootUpdate(
-      row,
-      mikroStoredRow(agg, ctx, "aggregate"),
-      audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate,
-    ),
-  );
-  const unversionedSaveLines = [
-    `    if (isNew) {`,
-    `      await em.insert(${row}, ${audited ? stampInsertCall(agg, inserted("aggregate"), workStamp()) : inserted("aggregate")});`,
-    `    } else {`,
-    ...unversionedRoot.lines,
-    rowLost("      ", `${unversionedRoot.updated} === 0`, agg, ctx),
-    `    }`,
-  ];
+    : [
+        `    if (isNew) {`,
+        `      await em.insert(${row}, ${insertValues});`,
+        `    } else {`,
+        ...mikroVersionedUpdate(agg, ctx, {
+          row,
+          updateSet: updateSet("expected"),
+          keepsRows: true,
+        }),
+        `    }`,
+      ];
 
   const dbg = (find: string, rowsExpr: string) =>
     `    ${T.requestLog}().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
@@ -923,66 +857,31 @@ export function renderMikroRepository(
             cleanup: deleteCleanup(),
           }),
         )
-      : deletesByRowVersion(agg)
-        ? lines(
-            ...mikroRowVersionDeleteMethod(agg, ctx, {
-              idType: `${TT.Ids}.${agg.name}Id`,
-              row,
-              cleanup: deleteCleanup(),
-            }),
-          )
-        : hasChildren
-          ? lines(
-              `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
-              ...deleteLines(
-                [
-                  // The root goes first, as a save locks it first: the other order
-                  // deadlocks with a save that is writing the parts.
-                  ...mikroDeleteLines(
-                    "    ",
-                    agg,
-                    ctx,
-                    `await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false })`,
-                  ),
-                ],
-                deleteCleanup(),
-              ),
-              `  }`,
-            )
-          : lines(
-              `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
-              ...queryLines([
-                ...mikroDeleteLines(
-                  "    ",
-                  agg,
-                  ctx,
-                  `await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false })`,
-                ),
-              ]),
-              `  }`,
-            )
+      : lines(
+          ...mikroRowVersionDeleteMethod(agg, ctx, {
+            idType: `${TT.Ids}.${agg.name}Id`,
+            row,
+            cleanup: deleteCleanup(),
+          }),
+        )
     : "";
 
   const builtinStore = agg.builtin && runtimeTableStore(agg.name) !== undefined;
   const authoredSaveLines = () => [
-    saveOpening(
-      agg,
-      ctx,
-      guarded ? expectedParam(agg) : versioned ? ", expectedVersion?: number" : "",
-    ),
+    saveOpening(agg, ctx, guarded ? expectedParam(agg) : clientVersionParam(agg)),
     ...attach,
     pendingEventsLine(agg),
-    versioned && savedVersionDecl("    "),
+    savedVersionDecl("    "),
     ...refPortLines(agg, ctx, foreign, "mikroorm"),
     ...saveTransactionLines(agg, [
       // Reference admission first, so a refused reference writes nothing.
       ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
       ...keptDeclaration(agg, "    "),
-      ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : unversionedSaveLines),
+      ...saveLines,
       ...childTableWrites(agg, ctx, mikroChildWrites(agg, ctx), "    "),
     ]),
-    versioned && applySavedVersion("    "),
+    applySavedVersion(agg, "    "),
     `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     `  }`,
   ];
@@ -999,7 +898,7 @@ export function renderMikroRepository(
     }),
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     ...queryLines([
-      `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string }${keepsRowsBelow(agg) ? `, { populate: ["xmin"] }` : ""})`)};`,
+      `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string })`)};`,
       `    if (row === null) {`,
       `      ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
       `      return null;`,
@@ -1009,7 +908,7 @@ export function renderMikroRepository(
         ? partsBelowLines(agg, ctx, {
             indent: "    ",
             work: "this.#work",
-            xmin: "row.xmin",
+            version: `row.${ROW_VERSION_FIELD}`,
             db: "em",
             lists: false,
           })
@@ -1039,7 +938,7 @@ export function renderMikroRepository(
       agg,
       ctx,
       `this.#query((em) => em.insertMany(${row}, ROWS))`,
-      inserted("entry", versioned ? `entry.${ROW_VERSION_FIELD}` : undefined),
+      inserted("entry", "1"),
     ),
     ...findMethods.flatMap((m) => ["", m]),
     ...retrievalMethods.flatMap((m) => ["", m]),

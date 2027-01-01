@@ -3,7 +3,6 @@
 // mikroorm.ts by packet 2.6 (wave-2) — mechanical move, no logic change.
 // -------------------------------------------------------------------------
 
-import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   EnrichedAggregateIR,
@@ -41,16 +40,9 @@ import {
   pagedReturnType,
   storedDocumentFn,
 } from "../repository-document-builder.js";
-import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
-import {
-  applySavedVersion,
-  savedVersionDecl,
-  savedVersionOnInsert,
-  savedVersionOnUpdate,
-} from "../saved-version.js";
-import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
+import { applySavedVersion, clientVersionParam, savedVersionDecl } from "../saved-version.js";
 import { T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
@@ -60,7 +52,7 @@ import {
 } from "./audit-stamp.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
-import { mikroRowVersionDeleteMethod } from "./mikroorm-guarded-write.js";
+import { mikroRowVersionDeleteMethod, mikroVersionedUpdate } from "./mikroorm-guarded-write.js";
 import { rowRef } from "./mikroorm-shared.js";
 import {
   mikroWorkMembers,
@@ -96,10 +88,7 @@ export function renderMikroDocumentRepository(
 ): string {
   const row = rowRef(rowClassOf(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
-  const versioned = rowVersionGuarded(agg);
   const emitsDelete = !!canonicalDestroy(agg);
-  // Root rehydrate — a versioned root takes the authoritative `version` COLUMN
-  // (the blob copy lags a write), matching the drizzle document path.
   const fromDocOf = (rowVar: string): string => documentFromRow(agg, rowVar);
   // In-app capability predicate over a rehydrated aggregate (soft-delete /
   // tenancy).  On `shape: document` the filter CANNOT be pushed into the query
@@ -213,26 +202,7 @@ export function renderMikroDocumentRepository(
   const docAudited = aggregateIsAudited(agg);
   const deleteMethod = !emitsDelete
     ? ""
-    : deletesByRowVersion(agg)
-      ? lines(
-          ...mikroRowVersionDeleteMethod(agg, ctx, {
-            idType: idVar,
-            row,
-            cleanup: [],
-          }),
-        )
-      : lines(
-          `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
-          ...queryLines([
-            ...mikroDeleteLines(
-              "    ",
-              agg,
-              ctx,
-              `await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} })`,
-            ),
-          ]),
-          `  }`,
-        );
+    : lines(...mikroRowVersionDeleteMethod(agg, ctx, { idType: idVar, row, cleanup: [] }));
 
   // The `onCreate` stamps land on the doc payload at INSERT, exactly as on the
   // drizzle document path (repository-document-builder.ts) and the relational
@@ -260,28 +230,16 @@ export function renderMikroDocumentRepository(
     agg,
     stampsOnUpdate(agg) ? stampDocumentUpdateData(agg, "data", workStamp()) : "data",
   );
-  const stored = mikroStoredRow(agg, ctx, "aggregate");
-  const saveLines = versioned
-    ? [
-        `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-        `    if (isNew) {`,
-        `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
-        savedVersionOnInsert("      "),
-        `    } else {`,
-        `      const affected = await em.nativeUpdate(${row}, { ${stored}, ${ROW_VERSION_FIELD}: expected }, { ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 });`,
-        `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
-        savedVersionOnUpdate("      "),
-        `    }`,
-      ]
-    : [
-        `    if (isNew) {`,
-        `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
-        `    } else {`,
-        `      const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
-        `      const affected = await em.nativeUpdate(${row}, { ${stored} }, { ${updateData}, ${ROW_VERSION_FIELD}: (existing?.${ROW_VERSION_FIELD} ?? 0) + 1 });`,
-        rowLost("      ", "affected === 0", agg, ctx),
-        `    }`,
-      ];
+  const saveLines = [
+    `    if (isNew) {`,
+    `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
+    `    } else {`,
+    ...mikroVersionedUpdate(agg, ctx, {
+      row,
+      updateSet: `{ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }`,
+    }),
+    `    }`,
+  ];
 
   const body = lines(
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
@@ -323,15 +281,15 @@ export function renderMikroDocumentRepository(
     ]),
     `  }`,
     "",
-    saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
+    saveOpening(agg, ctx, clientVersionParam(agg)),
     ...attach,
-    versioned && savedVersionDecl("    "),
+    savedVersionDecl("    "),
     pendingEventsLine(agg),
     ...saveTransactionLines(agg, [
       `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
       ...saveLines,
     ]),
-    versioned && applySavedVersion("    "),
+    applySavedVersion(agg, "    "),
     `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     `  }`,
     deleteMethod ? "" : null,

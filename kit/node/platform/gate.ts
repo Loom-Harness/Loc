@@ -85,6 +85,9 @@ interface Owner {
 
 const records = new WeakMap<object, RowRecord>();
 
+/** The version (`row_version`) each instance was read or last stored at. */
+const versions = new WeakMap<object, number>();
+
 /** A store was handed a row no gated function made ready for it.  The code that wrote
  *  around them is wrong, not the request, so this is answered as a 500. */
 class UngatedRow extends Error {
@@ -198,6 +201,11 @@ function same(a: unknown, b: unknown): boolean {
   return keys.every((key) => Object.hasOwn(b, key) && same(a[key as never], b[key as never]));
 }
 
+function sameVersion(held: object, row: object): void {
+  const version = versions.get(row);
+  if (version !== undefined) versions.set(held, version);
+}
+
 /** Records that a store on `work` loaded `row`; `field` names its tenant.  Answers the
  *  copy the body holds of it: with its changes, where some are not stored yet, and as
  *  the database has it now, where the body stored it since.  A row somebody else
@@ -223,8 +231,10 @@ export function asLoaded<Marked>(
     if (settled && record.behind && !older) {
       Object.assign(held, row);
       record.behind = false;
+      sameVersion(held, row);
     }
     if (!settled || older || same(held, row)) {
+      if (settled && !older) sameVersion(held, row);
       record.owner?.takenIn.add(tenantOf(work));
       if (record.owner !== undefined && settled) record.owner.stored = record.owner.tenant();
       return held as Marked;
@@ -449,6 +459,21 @@ export function loadedTenant<T = string>(row: object): T {
   return records.get(row)!.owner!.stored as T;
 }
 
+/** `row`, an instance made of a stored row or just stored, as the `version` the row has.
+ *  Every save raises that by one.  Only a store may import it. */
+export function atVersion<Row extends object>(row: Row, version: number): Row {
+  versions.set(row, version);
+  return row;
+}
+
+/** The version `row` was loaded at, or last stored at, which its UPDATE and its DELETE
+ *  expect.  Only a store may import it. */
+export function loadedVersion(row: object): number {
+  const version = versions.get(row);
+  if (version === undefined) throw new UngatedRow("a store does not take this row: it was not loaded");
+  return version;
+}
+
 /** The tenant `row` is stored under: the one it was loaded with, or `stamped`, the one the
  *  insert of a new row gave it.  Hand-written code can make the row itself say another, so
  *  its events are raised under this one.  Only a store may import it. */
@@ -456,15 +481,15 @@ export function storedTenant<T>(row: object, stamped: T): T {
   return (records.get(row)?.owner?.stored as T | undefined) ?? stamped;
 }
 
-/** A write matched no row: since `aggregate` was loaded, another request deleted it or
- *  moved it to another tenant.  It carries the SQLSTATE of the refusal the database itself
- *  gives a transaction whose row was changed under it, so it is answered as one
- *  (`refused-commit.ts`). */
+/** A write found no row at the version it expects: since `aggregate` was loaded, another
+ *  request saved it, deleted it or moved it to another tenant.  It carries the SQLSTATE of the
+ *  refusal the database itself gives a transaction whose row was changed under it, so it is
+ *  answered as one (`refused-commit.ts`). */
 export class LostRow extends Error {
   readonly code = "40001";
 
   constructor(aggregate: string, id: string) {
-    super(`${aggregate} ${id} was deleted or moved to another tenant by another request`);
+    super(`${aggregate} ${id} was changed or deleted by another request`);
     this.name = "LostRow";
   }
 }

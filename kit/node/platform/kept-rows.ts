@@ -1,17 +1,16 @@
 // The rows below an aggregate's root (its parts and lists), kept from its load to its save,
 // which then compares with them and reads no table again, and to the next load.
 //
-//   const kept = keptBelow(work, "Store.Order", id, xmin);                       // a load
-//   keepLoaded(work, "Store.Order", id, xmin, kept, () => rowsBelow(order));     // its end
-//   const { updated, rows } = await updateKept(work, "Store.Order", id, update); // a save
-//   keepSaved(work, "Store.Order", id, rowsBelow(order));                        // its end
+//   const kept = keptBelow(work, "Store.Order", id, version);                    // a load
+//   keepLoaded(work, "Store.Order", id, version, kept, () => rowsBelow(order));  // its end
+//   const rows = keptAt(work, "Store.Order", id, expected);                      // a save
+//   keepSaved(work, "Store.Order", id, expected + 1, rowsBelow(order));          // its end
 //
-// They must still be what the tables hold.  Every save updates the root's row, which gives
-// it a new `xmin`, the id Postgres keeps with each version of a row.  So an update that asks
-// for the `xmin` of the load and finds its row proves that nobody saved the aggregate since.
-//
-// A row this transaction saved needs no such proof: it is locked until the commit.  What a
-// savepoint kept goes when it is rolled back (`keep` in `work.ts`).
+// They must still be what the tables hold.  Every save raises the version of the root's row
+// (`row_version`) and finds it only at the version it expects.  So a save that found its row
+// at the version the rows were kept with knows that nobody saved the aggregate since, and the
+// row is locked from there to the commit.  What a savepoint kept goes when it is rolled back
+// (`keep` in `work.ts`).
 //
 // A load always reads the root: the database says who may see the row, and which version it
 // is.  It takes the rest from memory only as the database answered it before: once this
@@ -29,8 +28,8 @@ import {
 } from "./work";
 
 interface Kept {
-  /** The version of the root the rows were read with; undefined for rows stored here. */
-  readonly xmin: string | undefined;
+  /** The version of the root the rows belong to. */
+  readonly version: number;
   readonly rows: object;
   /** They are the rows as the database answered them, in its order. */
   readonly read: boolean;
@@ -40,15 +39,6 @@ interface Kept {
 export interface KeptBelow<Rows> {
   readonly entry: Kept | undefined;
   /** The rows below the root, a copy of its own; undefined where the load reads them. */
-  readonly rows: Rows | undefined;
-}
-
-/** What the UPDATE of a root came to. */
-export interface UpdatedRoot<Rows> {
-  /** How many rows it changed: none, when the row is gone or a condition of it failed. */
-  readonly updated: number;
-  /** The rows the tables below the root still hold; undefined where the save has to read
-   *  them. */
   readonly rows: Rows | undefined;
 }
 
@@ -66,66 +56,60 @@ function copied(value: unknown): unknown {
 const held = (work: HandedWork<unknown>, aggregate: string, id: string): Kept | undefined =>
   kept(work, aggregate, id) as Kept | undefined;
 
-/** What is kept of a row whose root was just read with `xmin`. */
+/** What is kept of a row whose root was just read at `version`. */
 export function keptBelow<Rows>(
   work: HandedWork<unknown>,
   aggregate: string,
   id: string,
-  xmin: string | undefined,
+  version: number,
 ): KeptBelow<Rows> {
   const entry = held(work, aggregate, id);
-  const holds = entry?.read === true && xmin !== undefined && (entry.xmin ?? xmin) === xmin;
+  const holds = entry?.read === true && entry.version === version;
   return { entry, rows: holds ? (copied(entry.rows) as Rows) : undefined };
 }
 
-/** Keeps the `rows` a load has read below a root it read with `xmin`.  The root has to be read
- *  first: a save that commits between the two reads then shows as another `xmin`.  They are the
+/** Keeps the `rows` a load has read below a root it read at `version`.  The root has to be read
+ *  first: a save that commits between the two reads then shows as another version.  They are the
  *  rows as read, never those of a copy a body has changed.  `before` is what the load found
  *  kept; where a save has replaced that since, its rows stay. */
 export function keepLoaded(
   work: HandedWork<unknown>,
   aggregate: string,
   id: string,
-  xmin: string | undefined,
+  version: number,
   before: KeptBelow<unknown>,
   rows: () => object,
 ): void {
-  if (xmin === undefined || before.rows !== undefined || !mayWrite(work)) return;
+  if (before.rows !== undefined || !mayWrite(work)) return;
   if (held(work, aggregate, id) !== before.entry) return;
-  keep(work, aggregate, id, { xmin, rows: copied(rows()) as object, read: true } satisfies Kept);
+  keep(work, aggregate, id, { version, rows: copied(rows()) as object, read: true } satisfies Kept);
 }
 
-/** Keeps the `rows` a save has just stored. */
+/** The rows the tables below a root hold, for a save that has just found it at `version`;
+ *  undefined where the save has to read them. */
+export function keptAt<Rows>(
+  work: HandedWork<unknown>,
+  aggregate: string,
+  id: string,
+  version: number,
+): Rows | undefined {
+  const entry = held(work, aggregate, id);
+  return entry?.version === version ? (entry.rows as Rows) : undefined;
+}
+
+/** Keeps the `rows` a save has just stored, whose root is at `version` now. */
 export function keepSaved(
   work: HandedWork<unknown>,
   aggregate: string,
   id: string,
+  version: number,
   rows: object,
 ): void {
   const before = held(work, aggregate, id);
   const unchanged = before?.read === true && same(before.rows, rows) ? before.rows : undefined;
   keep(work, aggregate, id, {
-    xmin: undefined,
+    version,
     rows: unchanged ?? (copied(rows) as object),
     read: unchanged !== undefined,
   } satisfies Kept);
-}
-
-/** Runs the `update` of a root, which answers how many rows it changed.  The first try asks
- *  for the `xmin` the kept rows were read with; when somebody has saved the aggregate since,
- *  or nothing is kept, it runs without. */
-export async function updateKept<Rows>(
-  work: HandedWork<unknown>,
-  aggregate: string,
-  id: string,
-  update: (xmin: string | undefined) => Promise<number>,
-): Promise<UpdatedRoot<Rows>> {
-  const before = held(work, aggregate, id);
-  if (before !== undefined) {
-    const updated = await update(before.xmin);
-    if (updated > 0) return { updated, rows: before.rows as Rows };
-    keep(work, aggregate, id, undefined);
-    if (before.xmin === undefined) return { updated, rows: undefined };
-  }
-  return { updated: await update(undefined), rows: undefined };
 }

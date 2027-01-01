@@ -12,6 +12,7 @@ import {
   projectionTableName,
   tableNameFor,
 } from "../ir/enrich/storage-names.js";
+import { countsRowVersion } from "../ir/enrich/version-check.js";
 import { crossContextForeignKeys } from "../ir/plan/cross-context-fk.js";
 import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
 import {
@@ -6457,6 +6458,18 @@ function stampCapabilityColumns(agg: AggregateIR, columns: ColumnShape[]): void 
       if (dbDefault !== undefined) col.default = dbDefault;
     }
   }
+  // A live backend counts the saves of every row (`countsRowVersion`).
+  if (
+    columnNamingInForce() !== "field-name" &&
+    countsRowVersion(agg) &&
+    !columns.some((c) => c.name === ROW_VERSION_COLUMN)
+  )
+    columns.push({
+      name: ROW_VERSION_COLUMN,
+      type: { kind: "int" },
+      nullable: false,
+      default: "1",
+    });
 }
 
 function isSoftDeletable(agg: AggregateIR): boolean {

@@ -64,23 +64,12 @@ import {
   drizzleOrderBy,
   readScopeUsesPrincipal,
 } from "./repository-find-predicate.js";
-import { deletesByRowVersion, rowVersionDeleteMethod } from "./repository-guarded-write.js";
+import { rowVersionDeleteMethod } from "./repository-guarded-write.js";
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
-import { STAMP, saveTransaction } from "./repository-save-builder.js";
-import {
-  applySavedVersion,
-  savedVersionDecl,
-  savedVersionOnInsert,
-  savedVersionOnUpdate,
-} from "./saved-version.js";
-import {
-  allOf,
-  drizzleDeleteLines,
-  drizzleStoredRow,
-  rowLost,
-  tenantOfDelete,
-} from "./stored-row.js";
+import { drizzleVersionedUpdate, STAMP, saveTransaction } from "./repository-save-builder.js";
+import { applySavedVersion, clientVersionParam, savedVersionDecl } from "./saved-version.js";
+import { drizzleStoredRow } from "./stored-row.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -118,7 +107,7 @@ export function buildDocumentRepositoryFile(
   attach: readonly string[] = [],
 ): string {
   const tableName = tsTableConst(agg.name);
-  const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
+  const _stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // A principal-referencing (tenancy) capability filter evaluates the user
   // IN-APP over the rehydrated document: each read binds the user of the repository's
@@ -130,7 +119,6 @@ export function buildDocumentRepositoryFile(
   // aggregate with a reachable `destroy` / a `versioned` capability (e.g. via
   // `crud`) compiles: the routes call `repo.delete(id)` and
   // `repo.save(agg, expectedVersion)` regardless of saving shape.
-  const versioned = rowVersionGuarded(agg);
   // Lifecycle stamps land on the doc payload at INSERT — see the save()
   // comment below for why only the insert branch stamps.
   const audited = aggregateIsAudited(agg);
@@ -139,8 +127,6 @@ export function buildDocumentRepositoryFile(
     stampsOnUpdate(agg) ? stampDocumentUpdateData(agg, "data", STAMP) : "data",
   );
   const emitsDelete = !!canonicalDestroy(agg);
-  // Root rehydrate call — a versioned root takes the authoritative `version`
-  // COLUMN (`<rowVar>.version`), not the stale blob copy (see entityFromDocFn).
   const fromDocOf = (rowVar: string): string => documentFromRow(agg, rowVar);
 
   // Declared finds PLUS the query-time projections sourced from this aggregate.
@@ -222,19 +208,10 @@ export function buildDocumentRepositoryFile(
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
-    // Versioned: the UPDATE is CAS-guarded on the expected version (from the
-    // route's `If-Match`, falling back to the loaded version) and a 0-row
-    // update is a lost race → `ConcurrencyError` (409).  Non-versioned keeps
-    // the unconditional write.  Mirrors repository-save-builder.ts.
-    saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
+    saveOpening(agg, ctx, clientVersionParam(agg)),
     ...attach,
     `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
-    ...(versioned
-      ? [
-          `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-          savedVersionDecl("    "),
-        ]
-      : []),
+    savedVersionDecl("    "),
     ...saveTransaction(agg, [
       `      if (isNew) {`,
       // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
@@ -254,45 +231,22 @@ export function buildDocumentRepositoryFile(
       // read filter is correct, and `"" === currentUser.tenantId` is false, so a
       // 201 create was followed by a 404 on every read, update and destroy.
       `        await tx.insert(${T.schema}.${tableName}).values({ id: aggregate.id as string, ${documentInsert(agg, audited ? stampInsertCall(agg, "data", STAMP) : "data")}, ${ROW_VERSION_FIELD}: 1 });`,
-      versioned && savedVersionOnInsert("        "),
       `      } else {`,
-      ...(versioned
-        ? [
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(${T.and}(${stored.join(", ")}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
-            `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
-            savedVersionOnUpdate("        "),
-          ]
-        : [
-            `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: ${T.schema}.${tableName}.${ROW_VERSION_FIELD} }).from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id));`,
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${allOf(stored)}).returning({ id: ${T.schema}.${tableName}.id });`,
-            rowLost("        ", "updated.length === 0", agg, ctx),
-          ]),
+      ...drizzleVersionedUpdate(agg, ctx, {
+        tableName,
+        indent: "        ",
+        updateSet: `{ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }`,
+      }),
       `      }`,
     ]),
-    versioned && applySavedVersion("    "),
+    applySavedVersion(agg, "    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
     "",
     // Hard-delete the single document row.  Contained parts / references live
     // inside the jsonb, so there's nothing to cascade.  Gated on a reachable
     // `destroy` (the routes only call `repo.delete` then).
-    ...(emitsDelete
-      ? deletesByRowVersion(agg)
-        ? [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""]
-        : [
-            `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
-            ...drizzleDeleteLines(
-              "    ",
-              agg,
-              ctx,
-              `${T.schema}.${tableName}`,
-              (rest) =>
-                `await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete"))})${rest})`,
-            ),
-            `  }`,
-            "",
-          ]
-      : []),
+    ...(emitsDelete ? [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""] : []),
     removeMethod(agg, ctx),
     "",
     ...findMethods.flatMap((m) => [m, ""]),
@@ -342,8 +296,7 @@ export function documentFromRow(agg: EnrichedAggregateIR, row: string): string {
   const data = tenant
     ? `{ ...(${row}.data as Omit<${type}, ${JSON.stringify(tenant)}>), ${tenant}: ${row}.${tenant} } as ${type}`
     : `${row}.data as ${type}`;
-  const version = rowVersionGuarded(agg) ? `, ${row}.${ROW_VERSION_FIELD}` : "";
-  return `${N.stem(agg.name)}FromDoc(this.#work, ${data}${version})`;
+  return `${N.stem(agg.name)}FromDoc(this.#work, ${data}, ${row}.${ROW_VERSION_FIELD})`;
 }
 
 const storedDocument = (agg: AggregateIR): string => `${N.stem(agg.name)}StoredDoc`;
@@ -782,12 +735,7 @@ export function entityFromDocFn(
   ctx: EnrichedBoundedContextIR,
 ): string {
   const fnName = `${N.stem(entity.name)}FromDoc`;
-  // The `version` COLUMN is authoritative — the blob's copy lags a write (it's
-  // serialised at save time, before the column is bumped), so a versioned ROOT
-  // takes the column as a `version` param and ignores `d.version`.  Without
-  // this the loaded aggregate's version is stale, and the CAS `save` (which the
-  // route feeds `aggregate.version` when there's no `If-Match`) 409s on the
-  // next update.  Parity with the python document repo (`_x_from_doc(raw, version)`).
+  // The version is the COLUMN's: the document's own copy is from before the save that raised it.
   const isRoot = entity === agg;
   const versionedRoot = isRoot && rowVersionGuarded(agg);
   const entries: string[] = [`id: ${T.Ids}.${entity.name}Id(d.id)`];
@@ -811,8 +759,8 @@ export function entityFromDocFn(
   }
   const instance = `${domainClass(agg, entity)}._rehydrate({ ${entries.join(", ")} })`;
   return lines(
-    `function ${fnName}(${isRoot ? `work: ${STORE_WORK}, ` : ""}d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${isRoot ? storedRowType(agg, ctx) : domainClassType(agg, entity)} {`,
-    `  return ${isRoot ? markLoaded(agg, ctx, instance, "work") : instance};`,
+    `function ${fnName}(${isRoot ? `work: ${STORE_WORK}, ` : ""}d: ${docType(entity.name)}${isRoot ? ", rowVersion: number" : ""}): ${isRoot ? storedRowType(agg, ctx) : domainClassType(agg, entity)} {`,
+    `  return ${isRoot ? markLoaded(agg, ctx, `${T.atVersion}(${instance}, rowVersion)`, "work") : instance};`,
     `}`,
   );
 }

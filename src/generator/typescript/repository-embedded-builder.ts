@@ -1,4 +1,3 @@
-import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions } from "../../ir/plan/index.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -17,7 +16,6 @@ import { sortableFields } from "../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { idTypeName } from "../../ir/util/view-names.js";
 import { lines } from "../../util/code-builder.js";
-import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
@@ -55,7 +53,6 @@ import {
   writeScopeGuardLines,
 } from "./repository-find-predicate.js";
 import {
-  deletesByRowVersion,
   rowVersionDeleteMethod,
   savePreconditionDeleteMethod,
   savePreconditionGuardedWrite,
@@ -63,27 +60,17 @@ import {
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import {
+  drizzleVersionedUpdate,
   projectFieldEntries,
   rowFunction,
   STAMP,
   saveTransaction,
   versionedRow,
 } from "./repository-save-builder.js";
-import { calledFunctions, drizzleRows, type FromRow, fromRow, toRow } from "./row-functions.js";
+import { calledFunctions, drizzleRows, type FromRow, fromRow } from "./row-functions.js";
 import { expectedParam } from "./save-precondition-repo.js";
-import {
-  applySavedVersion,
-  savedVersionDecl,
-  savedVersionOnInsert,
-  savedVersionOnUpdate,
-} from "./saved-version.js";
-import {
-  allOf,
-  drizzleDeleteLines,
-  drizzleStoredRow,
-  rowLost,
-  tenantOfDelete,
-} from "./stored-row.js";
+import { applySavedVersion, clientVersionParam, savedVersionDecl } from "./saved-version.js";
+import { drizzleStoredRow } from "./stored-row.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -146,7 +133,7 @@ export function buildEmbeddedRepositoryFile(
   attach: readonly string[] = [],
 ): string {
   const tableName = tsTableConst(agg.name);
-  const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
+  const _stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // A `shape: embedded` aggregate keeps its root scalars as real columns, so a
   // (non-principal) capability `filter` AND-s into every root read as a Drizzle
@@ -197,12 +184,6 @@ export function buildEmbeddedRepositoryFile(
     }
   }
   const from = fromRow(agg, ctx, embeddedRows(agg, ctx));
-  // Versioned save + delete under the same gates the relational builder /
-  // routes-builder use, so an embedded aggregate with a reachable `destroy` /
-  // `versioned` capability (e.g. via `crud`) compiles.  `rootEntries` omits
-  // `version`, so the guarded path stamps it explicitly (1 on insert, expected
-  // + 1 on the CAS update) — mirroring repository-save-builder.ts.
-  const versioned = rowVersionGuarded(agg);
   const guarded = hasSavePreconditions(agg);
   // Persist-time lifecycle stamps (`stamp onCreate / onUpdate`, the tenant
   // among them) land on the row at this write, as in the relational builder:
@@ -211,8 +192,6 @@ export function buildEmbeddedRepositoryFile(
   const inserted = (row: string): string => (audited ? stampInsertCall(agg, row, STAMP) : row);
   const updated = (row: string): string => (audited ? stampUpdateCall(agg, row, STAMP) : row);
   const emitsDelete = !!canonicalDestroy(agg);
-  const rootRowInsert = versionedRow(agg, "aggregate", "1");
-  const rootRowUpdate = versionedRow(agg, "aggregate", "expected + 1");
 
   // Declared finds PLUS the query-time projections sourced from this
   // aggregate.  A query-time projection route calls `repo.<projName>()` by name
@@ -288,52 +267,31 @@ export function buildEmbeddedRepositoryFile(
     `    return rows.map((row) => ${from.root("row", "maps")});`,
     `  }`,
     "",
-    guarded
-      ? saveOpening(agg, ctx, expectedParam(agg))
-      : saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
+    saveOpening(agg, ctx, guarded ? expectedParam(agg) : clientVersionParam(agg)),
     ...attach,
-    // The row to write and the version it expects, ahead of the transaction.
-    guarded || !versioned ? `    const rootRow = ${toRow(agg, "aggregate")};` : false,
-    ...(versioned && !guarded
-      ? [
-          // CAS-guarded write: expected version from the route's `If-Match`
-          // (falling back to the loaded version), a lost race → ConcurrencyError.
-          `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-          savedVersionDecl("    "),
-        ]
-      : []),
-    ...saveTransaction(agg, [
-      ...(guarded
-        ? [
-            ...savePreconditionGuardedWrite(agg, ctx, {
+    savedVersionDecl("    "),
+    ...saveTransaction(
+      agg,
+      guarded
+        ? savePreconditionGuardedWrite(agg, ctx, {
+            tableName,
+            indent: "      ",
+            insertValues: inserted(versionedRow(agg, "aggregate", "1")),
+            updateSet: (expected) => updated(versionedRow(agg, "aggregate", `${expected} + 1`)),
+          })
+        : [
+            `      if (isNew) {`,
+            `        await tx.insert(${T.schema}.${tableName}).values(${inserted(versionedRow(agg, "aggregate", "1"))});`,
+            `      } else {`,
+            ...drizzleVersionedUpdate(agg, ctx, {
               tableName,
-              indent: "      ",
-              insertValues: inserted("rootRow"),
-              updateSet: updated("rootRow"),
-              db: "tx",
+              indent: "        ",
+              updateSet: updated(versionedRow(agg, "aggregate", "expected + 1")),
             }),
-          ]
-        : versioned
-          ? [
-              `      if (isNew) {`,
-              `        await tx.insert(${T.schema}.${tableName}).values(${inserted(rootRowInsert)});`,
-              savedVersionOnInsert("        "),
-              `      } else {`,
-              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated(rootRowUpdate)}).where(${T.and}(${stored.join(", ")}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
-              `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
-              savedVersionOnUpdate("        "),
-              `      }`,
-            ]
-          : [
-              `      if (isNew) {`,
-              `        await tx.insert(${T.schema}.${tableName}).values(${inserted("rootRow")});`,
-              `      } else {`,
-              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated("rootRow")}).where(${allOf(stored)}).returning({ id: ${T.schema}.${tableName}.id });`,
-              rowLost("        ", "updated.length === 0", agg, ctx),
-              `      }`,
-            ]),
-    ]),
-    versioned && !guarded && applySavedVersion("    "),
+            `      }`,
+          ],
+    ),
+    applySavedVersion(agg, "    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
     "",
@@ -342,21 +300,7 @@ export function buildEmbeddedRepositoryFile(
     ...(emitsDelete
       ? guarded
         ? [...savePreconditionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""]
-        : deletesByRowVersion(agg)
-          ? [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""]
-          : [
-              `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
-              ...drizzleDeleteLines(
-                "    ",
-                agg,
-                ctx,
-                `${T.schema}.${tableName}`,
-                (rest) =>
-                  `await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete"))})${rest})`,
-              ),
-              `  }`,
-              "",
-            ]
+        : [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""]
       : []),
     removeMethod(agg, ctx),
     "",

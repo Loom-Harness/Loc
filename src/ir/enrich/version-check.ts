@@ -40,6 +40,7 @@
 // its own: a silent retry would apply a command against state the caller never
 // saw.  Owner rulings: https://github.com/Loom-Harness/Loc/issues/3593#issuecomment-6417721869
 
+import { keepsRowsInRuntimeTable } from "../../util/builtin-aggregates.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import type { EffectIR } from "../types/effect-ir.js";
 import type { AggregateIR, OperationIR, SavingShape } from "../types/loom-ir.js";
@@ -137,6 +138,15 @@ function ifMatchCheck(agg: AggregateIR, guard: VersionGuard, store: WriteStore):
  *  aggregate with no version. */
 export function rowVersionGuarded(agg: AggregateIR): boolean {
   return saveGuardFor(agg) === "row-version";
+}
+
+/** True when the row of `agg` holds the version counter on a target that counts
+ *  every save (node): each aggregate with a row of its own.  An event stream is
+ *  guarded by its stream version, and a built-in kept in a table of the runtime
+ *  has no row Loom saves.  Whether the client sees the counter is
+ *  `rowVersionGuarded`. */
+export function countsRowVersion(agg: AggregateIR): boolean {
+  return !aggregateIsEventSourced(agg) && !keepsRowsInRuntimeTable(agg);
 }
 
 /** The contract of a `create` route: an insert, never checked. */

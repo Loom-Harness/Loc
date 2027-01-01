@@ -248,6 +248,8 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
       "stored",
       "removed",
       "loadedTenant",
+      "atVersion",
+      "loadedVersion",
       "storedTenant",
       "LostRow",
     ],
@@ -358,7 +360,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("keptRows"),
-    names: ["keptBelow", "keepLoaded", "keepSaved", "updateKept"],
+    names: ["keptBelow", "keepLoaded", "keepSaved", "keptAt"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
   },

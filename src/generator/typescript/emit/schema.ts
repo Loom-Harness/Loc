@@ -5,6 +5,7 @@ import {
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
 import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
+import { countsRowVersion } from "../../../ir/enrich/version-check.js";
 import {
   DELIVERY_COLUMNS,
   DELIVERY_KEY_INDEX,
@@ -831,6 +832,7 @@ function emitEmbeddedTable(
     const not = c.optional && !c.collection ? "" : ".notNull()";
     lines.push(`  ${c.name}: ${T.jsonb}("${valueColumn(c.name)}")${not},`);
   }
+  lines.push(...rowVersionLines(agg));
   const indexEntries = [...indexedColumns].map(
     (col) =>
       `    ${lowerFirst(agg.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
@@ -952,6 +954,14 @@ function emitEventLogTable(
   ].join("\n");
 }
 
+const ROW_VERSION_LINE = `  ${ROW_VERSION_FIELD}: ${T.integer}("${ROW_VERSION_COLUMN}").notNull().default(1),`;
+
+/** The version counter of a root's table, where no field of it is the counter. */
+const rowVersionLines = (agg: AggregateIR | undefined): string[] =>
+  agg && countsRowVersion(agg) && !agg.fields.some((f) => f.name === ROW_VERSION_FIELD)
+    ? [ROW_VERSION_LINE]
+    : [];
+
 function emitDocumentTable(
   agg: AggregateIR,
   ctx: BoundedContextIR,
@@ -974,7 +984,7 @@ function emitDocumentTable(
     // The row's tenant stands beside the document, where SQL compares it.
     tenant && `  ${tenant.name}: ${tenantColumn(columnOf(tenant))}.notNull(),`,
     `  data: ${T.jsonb}("data").notNull(),`,
-    `  ${ROW_VERSION_FIELD}: ${T.integer}("${ROW_VERSION_COLUMN}").notNull(),`,
+    ROW_VERSION_LINE,
     ...(indexes.length > 0 ? [`}, (table) => ({`, ...indexes, `}));`] : [`});`]),
   ]
     .filter((l) => l !== undefined)
@@ -1011,6 +1021,7 @@ function emitTphTable(
   for (const f of base.fields) {
     lines.push(...columnLines(storedColumns(f, ctx, "tables"), enums));
   }
+  lines.push(...rowVersionLines(base));
   const seen = new Set(base.fields.map((f) => f.name));
   for (const concrete of tphConcretesOf(base, ctx.aggregates)) {
     for (const f of ownFieldsOf(concrete, base)) {
@@ -1215,6 +1226,7 @@ function emitTable(
       `  ${tsProvSibling(f.name)}: ${T.jsonb}("${lineage.column}").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
     );
   }
+  lines.push(...rowVersionLines(options.uniqueOf));
   // Index callback — Drizzle's pgTable accepts a second arg
   // `(table) => ({ idxName: index(...).on(table.col) })`.  We emit
   // an entry for parts' `parentId` (joined every read) plus every

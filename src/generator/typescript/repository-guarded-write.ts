@@ -2,10 +2,10 @@
 // (relational and embedded saving shapes, whose root scalars are columns; a
 // document row reads them out of its `data` column).
 
-import { destroyVersionCheck } from "../../ir/enrich/version-check.js";
 import { refusesAlways, savePreconditionTokenField } from "../../ir/plan/index.js";
-import type { AggregateIR, BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
-import { rootUpdate } from "./child-rows.js";
+import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
+import { ROW_VERSION_FIELD } from "../../util/row-version.js";
+import { keptAtLines, rootUpdateLine } from "./child-rows.js";
 import { inWork } from "./open-repository.js";
 import {
   deleteReadsWriter,
@@ -20,6 +20,16 @@ import {
   storedColumn,
   storedDocumentField,
 } from "./save-precondition-sql.js";
+import {
+  drizzleAtVersion,
+  drizzleVersionNow,
+  expectedVersionLine,
+  lostCheck,
+  STORED_AT,
+  savedVersionOnUpdate,
+  unmatchedGuardedDelete,
+  unmatchedWrite,
+} from "./saved-version.js";
 import {
   allOf,
   drizzleRootUpdate,
@@ -46,14 +56,12 @@ export function savePreconditionGuardedWrite(
     tableName: string;
     indent: string;
     insertValues: string;
-    updateSet: string;
+    updateSet: (expected: string) => string;
     kindPred?: string | null;
     shape?: GuardedShape;
-    /** The handle statements run on: the save transaction (`tx`) or the pool. */
-    db?: string;
   },
 ): string[] {
-  const { tableName, indent: i, shape = "columns", db = "tx" } = opts;
+  const { tableName, indent: i, shape = "columns" } = opts;
   const t = `${T.schema}.${tableName}`;
   const host = hostFor(shape, "aggregate");
   const guard = writeGuard(agg, "update", host);
@@ -63,25 +71,29 @@ export function savePreconditionGuardedWrite(
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
-  const update = drizzleRootUpdate(tableName, opts.updateSet, conjuncts, db);
-  const root =
-    shape === "columns"
-      ? rootUpdate(agg, ctx, `${i}  `, update)
-      : { lines: [`${i}  const updated = ${update.statement()};`], updated: "updated.length" };
+  const root = drizzleRootUpdate(tableName, opts.updateSet(STORED_AT), conjuncts);
+  // Where every update is refused, the declared error is the answer whatever the version.
+  const refused = refusesAlways(agg, "update");
   return [
     ...expectedLocalLine(agg, "aggregate", i),
     `${i}if (isNew) {`,
-    `${i}  await ${db}.insert(${t}).values(${opts.insertValues});`,
+    `${i}  await tx.insert(${t}).values(${opts.insertValues});`,
     `${i}} else {`,
     // Locked, so a row that is there stays until the guarded update: finding
     // nothing then means the precondition failed, not that the row went.  Where
     // every update is refused there is nothing to tell apart, and the lock would
     // need the UPDATE right the runtime role loses on such a table
     // (`renderRuntimeGrants`).
-    `${i}  const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(${allOf(stored)})${refusesAlways(agg, "update") ? "" : `.for("update")`};`,
-    rowLost(`${i}  `, "existingRow.length === 0", agg, ctx),
-    ...root.lines,
-    `${i}  if (${root.updated} === 0) {`,
+    expectedVersionLine(agg, `${i}  `, STORED_AT),
+    `${i}  const [existingRow] = await tx.select({ ${ROW_VERSION_FIELD}: ${t}.${ROW_VERSION_FIELD} }).from(${t}).where(${allOf(stored)})${refused ? "" : `.for("update")`};`,
+    rowLost(`${i}  `, "existingRow === undefined", agg, ctx),
+    ...(refused
+      ? []
+      : [
+          `${i}  if (existingRow.${ROW_VERSION_FIELD} !== ${STORED_AT}) ${lostCheck(agg, "aggregate.id as string")}`,
+        ]),
+    rootUpdateLine(`${i}  `, root),
+    `${i}  if (${root.matchedNone}) {`,
     ...failureLines(
       agg,
       "update",
@@ -89,9 +101,11 @@ export function savePreconditionGuardedWrite(
       `${i}    `,
       host,
       (g) =>
-        `(await ${db}.select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.id, aggregate.id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
+        `(await tx.select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.id, aggregate.id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
     ),
     `${i}  }`,
+    savedVersionOnUpdate(`${i}  `, STORED_AT),
+    ...(shape === "columns" ? keptAtLines(agg, ctx, `${i}  `, STORED_AT) : []),
     `${i}}`,
   ];
 }
@@ -118,9 +132,10 @@ export function savePreconditionDeleteMethod(
   const host = hostFor(shape, "writer");
   const guard = writeGuard(agg, "delete", host);
   const token = savePreconditionTokenField(agg);
-  const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
+  const param = `, ${STORED_AT}: number${token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : ""}`;
   const conjuncts = [
     ...drizzleStoredRow(agg, ctx, t, "delete"),
+    drizzleAtVersion(tableName, STORED_AT),
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
@@ -137,6 +152,7 @@ export function savePreconditionDeleteMethod(
     ...onHandle(observe, [
       `    const deleted = await tx.delete(${t}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
       `    if (deleted.length === 0) {`,
+      ...unmatchedGuardedDelete(agg, drizzleVersionNow(agg, ctx, tableName, "delete")),
       ...failureLines(
         agg,
         "delete",
@@ -175,15 +191,7 @@ export function onHandle(observe: DeleteObserve | undefined, body: string[]): st
 
 const indented = (body: string[]): string[] => body.map((l) => `    ${l}`);
 
-/** Whether this aggregate's destroy compares the built-in row version: its
- *  `delete` then takes the version the caller loaded and removes only that one. */
-export function deletesByRowVersion(agg: AggregateIR): boolean {
-  const check = destroyVersionCheck(agg);
-  return check.checksVersion !== "none" && check.guard === "row-version";
-}
-
-/** `delete(id, expectedVersion?)` of a row-versioned aggregate: a row that moved
- *  (or went) since it was loaded matches nothing and is a conflict, so a gate
+/** `delete(id, expected)`: a row that was saved since it was loaded matches nothing, so a gate
  *  judged against the loaded row never removes another version of it. */
 export function rowVersionDeleteMethod(
   agg: EnrichedAggregateIR,
@@ -199,17 +207,20 @@ export function rowVersionDeleteMethod(
   const t = `${T.schema}.${tableName}`;
   const conjuncts = [
     ...drizzleStoredRow(agg, ctx, t, "delete"),
-    `expectedVersion === undefined ? undefined : ${T.eq}(${t}.rowVersion, expectedVersion)`,
+    drizzleAtVersion(tableName),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
   return [
-    `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}, expectedVersion?: number): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}, expected: number): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [
       `    const deleted = await tx.delete(${t}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
-      `    if (expectedVersion !== undefined && deleted.length === 0) {`,
-      `      throw new ${T.ConcurrencyError}("${agg.name}", id as string);`,
-      `    }`,
+      ...unmatchedWrite(agg, ctx, {
+        indent: "    ",
+        when: "deleted.length === 0",
+        now: drizzleVersionNow(agg, ctx, tableName, "delete"),
+        of: "delete",
+      }),
     ]),
     `  }`,
   ];

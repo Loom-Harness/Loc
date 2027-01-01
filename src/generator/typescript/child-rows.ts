@@ -7,8 +7,8 @@
 // from there to the commit, so nothing changes them in between.  Only the difference is written.
 //
 // The rows of the parts and lists come from one function of the store module, `rowsBelow`.
-// The load keeps what it answers, and a save that finds the root unchanged compares with that
-// and reads no table (`kit/node/platform/kept-rows.ts`).  A reference list is always read:
+// The load keeps what it answers, and a save, which finds the root at the version it was loaded
+// at, compares with that and reads no table (`kit/node/platform/kept-rows.ts`).  A reference list is always read:
 // deleting a target takes its row away without touching the root.
 //
 // Removed rows go first, descendants before their parents; then the added and changed ones,
@@ -32,7 +32,7 @@ import { domainClassType } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { projectValueEntries } from "./repository-save-builder.js";
 import { childTenantEntry } from "./row-tenant.js";
-import { T, TT } from "./ts-symbols.js";
+import { T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -200,56 +200,51 @@ export function rowsBelowFunction(
 export const keptBelowLine = (
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  at: Readonly<Record<"indent" | "work" | "xmin", string>>,
+  at: Readonly<Record<"indent" | "work" | "version", string>>,
 ): string =>
-  `${at.indent}const ${KEPT_BELOW} = ${T.keptBelow}<${ROWS_BELOW_TYPE}>(${at.work}, ${keptAs(agg, ctx)}, id as string, ${at.xmin});`;
+  `${at.indent}const ${KEPT_BELOW} = ${T.keptBelow}<${ROWS_BELOW_TYPE}>(${at.work}, ${keptAs(agg, ctx)}, id as string, ${at.version});`;
 
 export const KEPT_BELOW = "__kept__0";
 
 /** The line of a by-id load that keeps the rows below the aggregate `read`, which no body has
- *  seen yet.  `xmin` is the version its root was read with. */
+ *  seen yet.  `version` is the one its root was read with. */
 export const keepLoadedLine = (
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  at: Readonly<Record<"indent" | "work" | "xmin" | "read", string>>,
+  at: Readonly<Record<"indent" | "work" | "version" | "read", string>>,
 ): string =>
-  `${at.indent}${T.keepLoaded}(${at.work}, ${keptAs(agg, ctx)}, id as string, ${at.xmin}, ${KEPT_BELOW}, () => ${ROWS_BELOW}(${at.read}));`;
+  `${at.indent}${T.keepLoaded}(${at.work}, ${keptAs(agg, ctx)}, id as string, ${at.version}, ${KEPT_BELOW}, () => ${ROWS_BELOW}(${at.read}));`;
 
 /** How an adapter spells the UPDATE of a root. */
 export interface RootUpdate {
   /** The local that takes the answer. */
   readonly local: string;
-  /** The statement, awaited, on the condition that the root's version is `xmin` where one is
-   *  given. */
-  statement(xmin?: string): string;
-  /** How many rows an answer says it changed. */
-  count(answer: string): string;
+  /** The statement, awaited. */
+  readonly statement: string;
+  /** Whether the answer says it changed no row. */
+  readonly matchedNone: string;
 }
 
-/** The UPDATE of the root of `aggregate`, and the expression that says how many rows it
- *  changed. */
-export function rootUpdate(
+/** The line that runs the UPDATE of a root. */
+export const rootUpdateLine = (indent: string, { local, statement }: RootUpdate): string =>
+  `${indent}const ${local} = ${statement};`;
+
+/** Binds the rows below the root that are kept of the version the UPDATE has found. */
+export const keptAtLines = (
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   indent: string,
-  { local, statement, count }: RootUpdate,
-): { readonly lines: string[]; readonly updated: string } {
-  if (!keepsRowsBelow(agg))
-    return { lines: [`${indent}const ${local} = ${statement()};`], updated: count(local) };
-  const counted = count(`(${statement("xmin")})`);
-  return {
-    lines: [
-      `${indent}${KEPT} = await ${T.updateKept}(work, ${keptAs(agg, ctx)}, aggregate.id as string, async (xmin) => ${counted});`,
-    ],
-    updated: `${KEPT}.updated`,
-  };
-}
-
-/** The local that takes the answer of `rootUpdate`, declared before the root is written. */
-export const keptDeclaration = (agg: EnrichedAggregateIR, indent: string): string[] =>
+  expected = "expected",
+): string[] =>
   keepsRowsBelow(agg)
-    ? [`${indent}let ${KEPT}: ${TT.UpdatedRoot}<ReturnType<typeof ${ROWS_BELOW}>> | undefined;`]
+    ? [
+        `${indent}${KEPT} = ${T.keptAt}<${ROWS_BELOW_TYPE}>(work, ${keptAs(agg, ctx)}, aggregate.id as string, ${expected});`,
+      ]
     : [];
+
+/** The local `keptAtLines` binds, declared before the root is written. */
+export const keptDeclaration = (agg: EnrichedAggregateIR, indent: string): string[] =>
+  keepsRowsBelow(agg) ? [`${indent}let ${KEPT}: ${ROWS_BELOW_TYPE} | undefined;`] : [];
 
 // The locals of the save, settled by `spellLocals`.
 const KEPT = "__stored__0";
@@ -282,7 +277,7 @@ export function childTableWrites(
     const below = keeps && table.kind !== "refs";
     return [
       `${indent}const ${table.rows} = ${below ? `${BELOW}.${name}` : rowsExpr};`,
-      `${indent}const ${stored} = ${below ? `${KEPT}?.rows?.${name} ?? ` : ""}${below ? `(${none} ? [] : ${read})` : `${none} ? [] : ${read}`};`,
+      `${indent}const ${stored} = ${below ? `${KEPT}?.${name} ?? ` : ""}${below ? `(${none} ? [] : ${read})` : `${none} ? [] : ${read}`};`,
       table.kind === "values"
         ? `${indent}const ${changesOf(name)} = ${T.changedLists}(${stored}, ${table.rows});`
         : `${indent}const ${changesOf(name)} = ${T.changes}(${stored}, ${table.rows}, (r) => r.${key}, (r) => r.${key});`,
@@ -319,7 +314,9 @@ export function childTableWrites(
     ...remove,
     ...write,
     ...(keeps
-      ? [`${indent}${T.keepSaved}(work, ${keptAs(agg, ctx)}, aggregate.id as string, ${BELOW});`]
+      ? [
+          `${indent}${T.keepSaved}(work, ${keptAs(agg, ctx)}, aggregate.id as string, savedVersion, ${BELOW});`,
+        ]
       : []),
   ];
 }

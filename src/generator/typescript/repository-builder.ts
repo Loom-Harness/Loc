@@ -1,4 +1,3 @@
-import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import type {
@@ -9,7 +8,6 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { lines } from "../../util/code-builder.js";
-import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
@@ -36,8 +34,6 @@ import {
 import { writeScopeGuardLines } from "./repository-find-predicate.js";
 import {
   type DeleteObserve,
-  deletesByRowVersion,
-  onHandle,
   rowVersionDeleteMethod,
   savePreconditionDeleteMethod,
 } from "./repository-guarded-write.js";
@@ -50,9 +46,9 @@ import {
   saveMethod,
   versionedRow,
 } from "./repository-save-builder.js";
-import { calledFunctions, fromRow, toRow } from "./row-functions.js";
+import { calledFunctions, fromRow } from "./row-functions.js";
 import { rowTenantOf } from "./row-tenant.js";
-import { allOf, drizzleDeleteLines, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
+import { allOf, drizzleStoredRow } from "./stored-row.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -183,9 +179,7 @@ export function buildRepositoryFile(
       agg,
       ctx,
       `this.#work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(${T.schema}.${repoTableName(agg, ctx)}).values(ROWS))`,
-      rowVersionGuarded(agg)
-        ? versionedRow(agg, "entry", `entry.${ROW_VERSION_FIELD}`)
-        : toRow(agg, "entry"),
+      versionedRow(agg, "entry", "1"),
     ),
     "",
     ...findMs.flatMap((m) => [m, ""]),
@@ -262,7 +256,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // Non-TPH aggregates get `null` here, so their emission is byte-identical.
   const kindPred = kindPredicate(agg, ctx);
   const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete");
-  const filter = allOf(kindPred ? [...stored, kindPred] : stored);
+  const _filter = allOf(kindPred ? [...stored, kindPred] : stored);
   const observe = deleteObserve(agg, ctx);
   if (hasSavePreconditions(agg)) {
     return lines(
@@ -274,30 +268,13 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
       }),
     );
   }
-  if (deletesByRowVersion(agg)) {
-    return lines(
-      ...rowVersionDeleteMethod(agg, ctx, {
-        idType: `${TT.Ids}.${agg.name}Id`,
-        tableName,
-        kindPred: kindPredicate(agg, ctx),
-        ...(observe ? { observe } : {}),
-      }),
-    );
-  }
   return lines(
-    `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
-    ...(observe?.before ?? []),
-    ...onHandle(
-      observe,
-      drizzleDeleteLines(
-        "    ",
-        agg,
-        ctx,
-        `${T.schema}.${tableName}`,
-        (rest) => `await tx.delete(${T.schema}.${tableName}).where(${filter})${rest}`,
-      ),
-    ),
-    `  }`,
+    ...rowVersionDeleteMethod(agg, ctx, {
+      idType: `${TT.Ids}.${agg.name}Id`,
+      tableName,
+      kindPred: kindPredicate(agg, ctx),
+      ...(observe ? { observe } : {}),
+    }),
   );
 }
 

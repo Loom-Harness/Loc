@@ -9,6 +9,7 @@
 
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../../ir/util/value-collections.js";
+import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { keepLoadedLine, keepsRowsBelow } from "./child-rows.js";
 import { markLoaded } from "./marked-rows.js";
@@ -218,7 +219,7 @@ export function loadedRootLines(
   const read = "__read__0";
   return [
     `${indent}const ${read} = ${from.stored(row, "locals")};`,
-    keepLoadedLine(agg, ctx, { indent, work, xmin: `${row}.xmin`, read }),
+    keepLoadedLine(agg, ctx, { indent, work, version: `${row}.${ROW_VERSION_FIELD}`, read }),
     `${indent}const loaded = ${markLoaded(agg, ctx, read)};`,
   ];
 }
