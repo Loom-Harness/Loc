@@ -98,9 +98,9 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     const repo = nodeFile(files, "db/repositories/wishlist-repository.ts")!;
     // Root hydrated from columns + items rebuilt from the jsonb column.
     expect(repo).toContain(
-      "const items = ((row.items ?? []) as WishItemDoc[]).map((x) => wishItemFromDoc(x));",
+      "items: ((row.items ?? []) as WishItemDoc[]).map((x) => wishItemFromDoc(x)),",
     );
-    expect(repo).toContain("Wishlist._rehydrate({ id: Ids.WishlistId(row.id)");
+    expect(repo).toMatch(/Wishlist\._rehydrate\(\{\s+id: Ids\.WishlistId\(row\.id\)/);
     // Save writes root columns + items jsonb, CAS-guarded on the expected
     // version (versioned is default-on) — a lost race raises ConcurrencyError,
     // so the crud `update` route's `repo.save(agg, expectedVersion)` type-checks.

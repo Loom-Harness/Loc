@@ -177,7 +177,7 @@ const run = (databaseUrl, persistence) => {
     await query(url, `create table public.seen (role text, tenant text);
       grant insert on public.seen to public;
       create function public.see() returns trigger language plpgsql as $f$ begin
-        insert into public.seen values (current_user, current_setting('loom.tenant', true)); return new; end $f$;
+        insert into public.seen values (current_user, current_setting('app.tenant', true)); return new; end $f$;
       create trigger see before insert or update on d.__timer for each row execute function public.see()`);
 
     const made = await call(A, "POST", "/notes", { text: "acme" });

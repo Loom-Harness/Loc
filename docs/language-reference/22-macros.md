@@ -290,7 +290,7 @@ Card {
 - Every field a Detail page shows belongs to exactly one of `fields` and `cards`. An entity part has no `cards`: its columns and lines show all of it.
 - A field the api never sends (`secret`, `internal`) is not shown, and one that becomes so later leaves the page by itself. `except:` never needs it, and naming it there is an error: hiding a field asks you to delete it from the `except:` that names it.
 - `of:` names an aggregate, or else an entity part; `columns` takes a workflow that keeps instances too (`columns(of: Checkout, except: [order])`). An instance has no `id`, so its table names the row's key: `key: row => row.order`. Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
-- `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—".
+- `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—". An expression whose type is no record (`data.title`) is refused, whether what the macro writes reads it or not.
 - `columns` leaves nothing out by itself. What `has pages(…)` does not show in a list it names there: what the label column shows already, the bookkeeping of `timestamped` / `attributed`, and every column past the sixth. A field you delete is an error in the `except:` that names it.
 
 They expand after every `has` macro, since `pages` writes them, and so do [`actions`](#actions--inside-a-page-body), [`stats`](#stats--inside-a-group) and [`menu`](#menu--inside-a-frames-nav). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
@@ -630,7 +630,7 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
 | `loom.scaffold-handlers-of` | error — `handlers(of: X)` stands beside `handlers` or another one for `X`, names a declaration of another context, or has nothing to write |
 | `loom.page-macro-place` | `columns`, `fields`, `cards` or `actions` stands anywhere but directly among the entries of its element |
-| `loom.page-macro-argument` | one of them has an argument it does not take, lacks one it needs, an `except:` that is no list of names, or a `via:` that is no list of apis |
+| `loom.page-macro-argument` | one of them has an argument it does not take, lacks one it needs, a `from:` that is no record, an `except:` that is no list of names, or a `via:` that is no list of apis |
 | `loom.page-macro-of-unknown` | its `of:` names no aggregate or entity part, or `cards` or `actions` is given a part (`loom.ambiguous-name` when several declarations have the name) |
 | `loom.page-macro-except` | its `except:` names a field or an action that does not exist, or one it would not write anyway |
 | `loom.page-macro-no-list` | `actions` offers a delete, and the ui has no page that lists the aggregate |
@@ -734,7 +734,7 @@ aggregate Product is optimisticallyConcurrent {
 
 > **It changes no meaning.** The unfolded source parses, validates and generates the same tree; only the order inside a file can differ, because unfold writes at the end of the body. `routes(of: …)` and the scaffolded pages reach a handler by its name, whoever wrote it. Unfold runs the macro on the project as it was when the macro first ran, so nothing written later changes the result. `attributed` writes the `user { id }` type for `createdBy`. `test/macro/unfold-same-meaning-*.test.ts` holds this for every macro.
 >
-> **Limits.** The `api` macros (`routes`, `pagedRoute`, `getRoute`, `disclosuresRoute`) offer no unfold, and neither does `multitenancy(<Registry>)`, whose registry `is tenantOwned` cannot name. A capability Loom knows by name does not unfold either ([Capabilities](../capabilities.md#relationship-to-macros)). Under `enforcement: denyByDefault` a handler in the source states its own `requires`, so an unfolded `handlers` asks for one on each (`loom.default-deny-ungated`).
+> **Limits.** `routes(of: S)` offers no unfold: it also says that the api covers the subdomain `S`, and no list of routes says that. The other `api` macros (`getRoute`, `pagedRoute`, `disclosuresRoute`) unfold into their route. `multitenancy(<Registry>)` offers no unfold: its registry is one `is tenantOwned` cannot name. A capability Loom knows by name does not unfold either ([Capabilities](../capabilities.md#relationship-to-macros)). Under `enforcement: denyByDefault` a handler in the source states its own `requires`, so an unfolded `handlers` asks for one on each (`loom.default-deny-ungated`).
 
 ## Cross-references
 

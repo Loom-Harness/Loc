@@ -7,6 +7,7 @@
 
 import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../../language/builtin-libraries.js";
+import { composedFor } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Aggregate,
@@ -29,12 +30,21 @@ import { takesCommand } from "../../../language/served-operation.js";
 import { plural, upperFirst } from "../../../util/naming.js";
 import { BUILTIN_MULTI_WORD_OPERATIONS } from "../builtin-operation-names.js";
 
-/** The files a project's names are unique over, per root document. */
+/** The files a project's names are unique over, per root document, while its macros
+ *  expand.  Gone afterwards: each root would keep the former roots of the files it read
+ *  alive, and those the ones before them. */
 const projectRoots = new WeakMap<Model, readonly Model[]>();
 
 export function setNamingScope(model: Model, roots: readonly Model[]): void {
   projectRoots.set(model, roots);
 }
+
+export function clearNamingScope(model: Model): void {
+  projectRoots.delete(model);
+}
+
+const scopeOf = (root: Model): readonly Model[] =>
+  projectRoots.get(root) ?? [...composedFor(root), root];
 
 /** An operation named like one the built-in macros write (`has softDelete`)
  *  keeps the aggregate: models put it on several aggregates, so its short name
@@ -53,7 +63,7 @@ function modelOf(node: AstNode): Model | undefined {
 function isFree(name: string, opName: string, agg: Aggregate): boolean {
   const root = modelOf(agg);
   if (!root) return false;
-  for (const model of projectRoots.get(root) ?? [root]) {
+  for (const model of scopeOf(root)) {
     for (const node of AstUtils.streamAllContents(model)) {
       if (!isBoundedContext(node)) continue;
       for (const member of contextMembers(node)) {
@@ -146,7 +156,7 @@ export function writtenNames(opName: string, agg: Aggregate): readonly string[] 
 function sentByAuthor(ctx: BoundedContext, name: string): boolean {
   const root = modelOf(ctx);
   if (!root) return false;
-  return (projectRoots.get(root) ?? [root]).some((model) =>
+  return scopeOf(root).some((model) =>
     AstUtils.streamAllContents(model).some(
       (n) =>
         isRoute(n) &&

@@ -19,7 +19,7 @@ export type Seat = { readonly platform: true } | { readonly says: readonly strin
 
 export const PLATFORM: Seat = { platform: true };
 
-const SETTINGS = ["loom.tenant", ...ROW_CLAIMS.map((claim) => `loom.claim.${claim}`)];
+const SETTINGS = ["app.tenant", ...ROW_CLAIMS.map((claim) => `app.claim.${claim}`)];
 
 /** The seat of a `work.caller`.  A caller of no known kind sees the rows of no tenant. */
 export function seatOf(caller: unknown): Seat {

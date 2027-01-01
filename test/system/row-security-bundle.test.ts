@@ -161,7 +161,7 @@ describe("the skeleton's policies", () => {
       insert into work.shares (id, doc_id, grantee_id, team, write, tenant_id) values ('${B}', '${B}', '${A}', 'red', false, '${B}');`);
     const readme = get("README.md")!;
     expect(opening(readme)).toBe(
-      "SELECT set_config('loom.tenant', $1, true), set_config('loom.claim.team', $2, true);",
+      "SELECT set_config('app.tenant', $1, true), set_config('app.claim.team', $2, true);",
     );
     const titles = async (tenant: string, team: string): Promise<unknown[]> => {
       await db.exec(`set session authorization ${LOGIN}; begin`);

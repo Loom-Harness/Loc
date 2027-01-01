@@ -766,6 +766,11 @@ const TYPE_PREDICATE = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/ir/util/reached-exprs.ts#look": {
+    standing:
+      "names the declarations an expression uses (a function, a derived field, a service's operation); " +
+      "a kind left out names none, and every child is reached through walk.ts's walkExprDeep",
+  },
   "src/ir/validate/checks/e2e-call-checks.ts#checkValue": {
     standing:
       "walks an argument by its declared TYPE, down a list literal and a value object's literal; a value of another shape is not known at compile time and is not judged",

@@ -63,6 +63,7 @@ const KEYWORD_BY_TYPE: Record<string, string> = {
   Workflow: "workflow",
   Projection: "projection",
   Ui: "ui",
+  Api: "api",
   Area: "area",
   Page: "page",
   Component: "component",

@@ -79,8 +79,8 @@ const TS_EMITTER_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** The functions a repository module builds from a name of the model:
- *  `titledCriterion`, `orderFromDoc`. */
-const TS_EMITTER_BUILT = /(?:Criterion|FromDoc)$/;
+ *  `titledCriterion`, `orderFromDoc`, `orderFromRow`, `orderToRow`. */
+const TS_EMITTER_BUILT = /(?:Criterion|FromDoc|FromRow|ToRow)$/;
 
 /** An author's binding as the node backend writes it, at its declaration and at
  *  every read: escaped where it is a reserved word, and marked where an emitter

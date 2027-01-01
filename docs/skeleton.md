@@ -37,7 +37,7 @@ With [`rowSecurity: on`](tenancy.md#row-level-security--rowsecurity-on) the bund
 
 ```sql
 BEGIN;
-SELECT set_config('loom.tenant', $1, true);   -- and 'loom.claim.<name>' for each claim a share rule compares
+SELECT set_config('app.tenant', $1, true);   -- and 'app.claim.<name>' for each claim a share rule compares
 ```
 
 The bundle's `README.md` gives the statement with the claims of the model, the login to sign in as, and the role that work for every tenant takes. Form C's shell applies the chains alone, so the script is run by hand there too. The policies are the second layer: the server still filters every query by tenant, and the gate judges that.

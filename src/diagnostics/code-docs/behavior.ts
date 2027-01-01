@@ -48,6 +48,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.function-return-type-mismatch":
     "07-invariants-derived-functions.md#function--a-pure-helper",
   "loom.function-block-impure": "07-invariants-derived-functions.md#function--a-pure-helper",
+  "loom.when-reads-caller":
+    "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
   "loom.when-references-op-param":
     "06-behavior-and-statements.md#when-also-auto-exposes-get-idcan_op",
   "loom.if-not-bool": "06-behavior-and-statements.md#if--the-boolean-branch",

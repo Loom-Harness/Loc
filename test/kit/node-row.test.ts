@@ -8,6 +8,7 @@ import {
   assertPassed,
   change,
   gatedAsync,
+  instanceOf,
   loadedTenant,
   pass,
   readingAside,
@@ -20,6 +21,7 @@ import type { Acted, Actor, Changed, Loaded, New, ReadOnlyRow, Removed } from "~
 import { anonymousScope, type Db, principalScope, reactionScope } from "~/platform/store";
 import {
   type Delivery,
+  type HandedWork,
   handOn,
   LateStoreCall,
   mayRaiseOn,
@@ -146,6 +148,31 @@ describe("what an act hands back", () => {
     store.save(act(fresh));
     // @ts-expect-error
     store.insert(act(loaded));
+  });
+});
+
+describe("the class behind a row", () => {
+  type LoadedOrder = Loaded<Row, Order>;
+  const work = {} as HandedWork<unknown>;
+
+  it("is what a store and a gate mark as its row, and no other class", () => {
+    class Parcel {
+      weight = 1;
+    }
+    // Checked, never run: the marks are types.
+    const typed = () => {
+      const row: LoadedOrder = asLoaded<LoadedOrder>(work, new Order());
+      // @ts-expect-error a parcel is no order
+      asLoaded<LoadedOrder>(work, new Parcel());
+      // @ts-expect-error
+      pass<New<Row, Order>>(work, new Parcel(), "new");
+      // @ts-expect-error a body does not run an operation itself
+      row.ship("DHL");
+      instanceOf(row).ship("DHL");
+      const absent: Order | null = instanceOf(row as LoadedOrder | null);
+      return absent;
+    };
+    expect(typed).toBeTypeOf("function");
   });
 });
 

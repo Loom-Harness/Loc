@@ -84,7 +84,12 @@ export function renderRowSecuritySql(
   const all = schemas.map(qIdent).join(", ");
   const named = (t: { schema?: string; name: string }) =>
     `${qIdent(t.schema ?? "public")}.${qIdent(t.name)}`;
-  const names = ["loom_tenant", "loom_shared", "loom_shared_write", "loom_platform"];
+  const names = [
+    "row_security_tenant",
+    "row_security_shared",
+    "row_security_shared_write",
+    "row_security_platform",
+  ];
   const drops = (t: { schema?: string; name: string }) =>
     names.map((n) => `DROP POLICY IF EXISTS "${n}" ON ${named(t)};`);
   const secured = plan.secured.flatMap((t) => {
@@ -94,19 +99,19 @@ export function renderRowSecuritySql(
     return [
       "",
       ...drops(t),
-      policy("loom_tenant", `TO ${app} USING (${using}) WITH CHECK (${check})`),
+      policy("row_security_tenant", `TO ${app} USING (${using}) WITH CHECK (${check})`),
       ...(shownToOthers
-        ? [policy("loom_shared", `FOR SELECT TO ${app} USING (${shownToOthers})`)]
+        ? [policy("row_security_shared", `FOR SELECT TO ${app} USING (${shownToOthers})`)]
         : []),
       ...(changedByOthers
         ? [
             policy(
-              "loom_shared_write",
+              "row_security_shared_write",
               `TO ${app} USING (${changedByOthers}) WITH CHECK (${changedByOthers})`,
             ),
           ]
         : []),
-      policy("loom_platform", `TO ${platform} USING (true) WITH CHECK (true)`),
+      policy("row_security_platform", `TO ${platform} USING (true) WITH CHECK (true)`),
       `ALTER TABLE ${named(t)} ENABLE ROW LEVEL SECURITY;`,
     ];
   });

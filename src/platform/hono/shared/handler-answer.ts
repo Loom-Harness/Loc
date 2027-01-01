@@ -380,11 +380,16 @@ function answeredFieldTypes(t: TypeIR, ctx: BoundedContextIR): TypeIR[] {
 
 /** `return answer(__c, <value>, <status>);`, preceded under `trace` by the
  *  `wire_out` line naming the answer's keys. */
-export function answerLines(value: string, status: number, trace = false): string[] {
+export function answerLines(
+  value: string,
+  status: number,
+  /** What the trace lists the keys of: a record, or one that may be absent. */
+  trace?: "record" | "optional",
+): string[] {
   if (!trace) return [`    return ${kit("answer")}(__c, ${value}, ${status});`];
   return [
     `    const __wire = ${value};`,
-    `    ${renderHonoLogCall("wireOut", "keys: Object.keys(__wire)", "__c")}`,
+    `    ${renderHonoLogCall("wireOut", `keys: Object.keys(${trace === "optional" ? "__wire ?? {}" : "__wire"})`, "__c")}`,
     `    return ${kit("answer")}(__c, __wire, ${status});`,
   ];
 }
