@@ -15,6 +15,7 @@
 // documents wait.
 
 import {
+  type BuildOptions,
   Cancellation,
   DefaultDocumentBuilder,
   DocumentState,
@@ -29,6 +30,7 @@ import { expandDocuments, getMacroRefDeps, macroDiagnostics } from "../macros/in
 import { keepLastGood, lastGoodRoot, rebindRoot } from "./composed-roots.js";
 import { declarationsOf } from "./declarations-text.js";
 import type { Model } from "./generated/ast.js";
+import { startReading, stopReading } from "./read-run.js";
 import { sameTree } from "./same-tree.js";
 import { connectedTo } from "./validators/composition.js";
 
@@ -142,6 +144,22 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
     if (!this.owed.has(key)) return false;
     const doc = this.langiumDocuments.all.find((d) => d.uri.toString() === key);
     return !!doc && doc.state >= DocumentState.Linked;
+  }
+
+  /** The phases up to validation write to the trees, and validation, the last one, only
+   *  reads them: its runs share what they read. */
+  protected override async buildDocuments(
+    documents: LangiumDocument[],
+    options: BuildOptions,
+    cancelToken: Cancellation.CancellationToken,
+  ): Promise<void> {
+    const validating = this.onBuildPhase(DocumentState.IndexedReferences, startReading);
+    try {
+      await super.buildDocuments(documents, options, cancelToken);
+    } finally {
+      validating.dispose();
+      stopReading();
+    }
   }
 
   /** What an owed document holds of the macros is older than the files it names, so

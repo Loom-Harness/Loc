@@ -12,6 +12,7 @@
 // pass leaves its aggregate alone so the refusal is the only report.
 
 import { type AstNode, AstUtils } from "langium";
+import { contextsAmong } from "../../language/composed-roots.js";
 import {
   type Aggregate,
   type BoundedContext,
@@ -102,7 +103,7 @@ export function aggregateRepositories(ctx: BoundedContext) {
 export function rewriteAggregateReads(model: Model): void {
   const byContext = new Map<BoundedContext, Set<string>>();
   const contextsOf = new Map<string, number>();
-  for (const ctx of AstUtils.streamAllContents(model).filter(isBoundedContext)) {
+  for (const ctx of contextsAmong(model.members)) {
     const names = new Set(readable(ctx).map((a) => a.name));
     byContext.set(ctx, names);
     for (const n of names) contextsOf.set(n, (contextsOf.get(n) ?? 0) + 1);

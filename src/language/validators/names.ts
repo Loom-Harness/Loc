@@ -71,6 +71,7 @@ import {
   type NameRef,
 } from "../generated/ast.js";
 import { originOf } from "../macro-origin.js";
+import { oncePerRun } from "../read-run.js";
 import { stdFunctions } from "../stdlib.js";
 import { typingFor } from "../typing/shared.js";
 import { modelContents } from "./model-contents.js";
@@ -134,6 +135,17 @@ function collectDeclNames(node: AstNode, into: Set<string>, skip?: ReadonlySet<s
   if ("param" in node && typeof node.param === "string") into.add(node.param); // OnDecl / Apply / Lambda
 }
 
+/** The names `root`'s document declares, by the kind of node that declares them. */
+const declaredNames = oncePerRun((root: AstNode): ReadonlyMap<string, ReadonlySet<string>> => {
+  const out = new Map<string, Set<string>>();
+  for (const node of [root, ...modelContents(root)]) {
+    let names = out.get(node.$type);
+    if (!names) out.set(node.$type, (names = new Set()));
+    collectDeclNames(node, names);
+  }
+  return out;
+});
+
 /** Build the resolvable-name universe: every declaration / binding name in
  *  every loaded document, plus the cross-file exported symbol names from the
  *  workspace index, plus the magic identifiers. */
@@ -159,10 +171,9 @@ export function buildNameUniverse(
     collectDeclNames(m, names, skip);
     for (const node of AstUtils.streamAllContents(m)) collectDeclNames(node, names, skip);
   }
-  for (const root of roots) {
-    collectDeclNames(root, names, skip);
-    for (const node of modelContents(root)) collectDeclNames(node, names, skip);
-  }
+  for (const root of roots)
+    for (const [type, declared] of declaredNames(root))
+      if (!skip?.has(type)) for (const name of declared) names.add(name);
   // Cross-file exported declarations that may not be among the loaded
   // document roots (kernel / library symbols surfaced through the index).
   const index = services?.shared.workspace.IndexManager;

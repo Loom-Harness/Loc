@@ -4,7 +4,7 @@
 
 import { AstUtils } from "langium";
 import { apiContexts } from "./api-subdomain.js";
-import { projectNodes } from "./composed-roots.js";
+import { projectDeclarations } from "./composed-roots.js";
 import { headerCalls } from "./decl-header.js";
 import {
   type Aggregate,
@@ -48,7 +48,7 @@ function scaffoldedBy(call: MacroCall): Scaffolded[] {
       ),
   );
   const out: Scaffolded[] = [];
-  for (const node of projectNodes(call)) {
+  for (const node of projectDeclarations(call)) {
     if (isSubdomain(node) && names.has(node.name)) out.push(...node.contexts.flatMap(pageOwners));
     else if (isBoundedContext(node) && names.has(node.name)) out.push(...pageOwners(node));
     else if ((isAggregate(node) || isWorkflow(node)) && names.has(node.name)) out.push(node);
@@ -81,7 +81,7 @@ export function pagesReplacement(ui: Ui): PagesReplacement {
       return list && isMacroArgRefList(list) ? list.refs : [];
     }),
   );
-  const all = projectNodes(ui).filter(isApi).toArray();
+  const all = projectDeclarations(ui).filter(isApi);
   const apis = all.filter((a) => named.has(a.name));
   const unrouted: BoundedContext[] = [];
   const ambiguous: BoundedContext[] = [];
