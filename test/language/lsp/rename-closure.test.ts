@@ -244,12 +244,13 @@ describe("rename — from a use site", () => {
     await expect(renameAt(tokenIn(line, name), newName)).rejects.toThrow(/would name another/);
   });
 
-  // The assignment is to the state, but is typed as one to the local.
+  // The assignment writes the state, whatever local has its name.
   it.each([
-    ["a state field to a local of another type", "last := e.total", "last", "z"],
-    ["a local to a state field of another type", "let z =", "z", "last"],
-  ])("refuses %s", async (_, line, name, newName) => {
-    await expect(renameAt(tokenIn(line, name), newName)).rejects.toThrow(/Cannot assign/);
+    ["a state field to a local of another type", "last := e.total", "last", "z", "let z =", "z :="],
+    ["a local to a state field of another type", "let z =", "z", "last", "let last =", "last :="],
+  ])("renames %s", async (_, line, name, newName, local, assigned) => {
+    const out = await renameAt(tokenIn(line, name), newName);
+    expect(out).toContain(`{ ${local} Receipt.get(e.receipt)  ${assigned} e.total }`);
   });
 
   it("refuses a name whose declaration it cannot find, naming the site", async () => {

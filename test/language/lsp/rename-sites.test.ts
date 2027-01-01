@@ -141,10 +141,10 @@ describe("rename of a parameter to a placeholder another field of its command fi
   it("is refused", async () => {
     const source = `system S {
   subdomain D { context O has handlers {
-    aggregate Task has crud { title: string  operation ship(§carrier: string) { title := carrier } }
+    aggregate Task has crud { title: string  operation ship(§carrier: string, note: string) { title := carrier + note } }
   } }
   api A has routes(of: D) {
-    route POST "/t/{key}/{carrier}" send O.ShipTask { id: path "key" }
+    route POST "/t/{id}/{key}/{carrier}" send O.ShipTask { note: path "key" }
   }
 }`;
     await expect(rename(source, "key")).rejects.toThrow(
