@@ -4,6 +4,7 @@ import {
   CstUtils,
   type LangiumDocument,
   type LangiumDocuments,
+  type Lexer,
   type MaybePromise,
 } from "langium";
 import { DefaultRenameProvider, type LangiumServices } from "langium/lsp";
@@ -18,11 +19,11 @@ import {
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { composedFor } from "../composed-roots.js";
 import { qualifiedNameOf } from "../ddd-scope.js";
-import { isLanguageTerm, isTargetable, type Model } from "../generated/ast.js";
+import { isLanguageTerm, isLValue, isTargetable, type Model } from "../generated/ast.js";
 import { collectMemberUsages, isRenameableMember, memberDeclAt } from "./member-refs.js";
 import { collectNameSites, declarationAt, termSubjects, USE_SITE_TYPES } from "./name-refs.js";
 import { capturedUses } from "./rename-capture.js";
-import { newErrors, RenameRefused } from "./rename-check.js";
+import { newErrors, type Problem, RenameRefused } from "./rename-check.js";
 
 // ---------------------------------------------------------------------------
 // DddRenameProvider — cross-reference renames (aggregate / value-object /
@@ -39,12 +40,22 @@ import { newErrors, RenameRefused } from "./rename-check.js";
 // references to the declaration itself and to anything declared inside it.
 // ---------------------------------------------------------------------------
 
+/** The use sites that name an argument, and say so by where they stand. */
+const ARGUMENT_NAMES: ReadonlySet<string> = new Set([
+  "CallArg",
+  "BuilderEntry",
+  "UiParamBinding",
+  "LanguageTerm",
+]);
+
 export class DddRenameProvider extends DefaultRenameProvider {
   private readonly documents: LangiumDocuments;
+  private readonly lexer: Lexer;
 
   constructor(services: LangiumServices) {
     super(services);
     this.documents = services.shared.workspace.LangiumDocuments;
+    this.lexer = services.parser.Lexer;
   }
 
   override async rename(
@@ -123,6 +134,8 @@ export class DddRenameProvider extends DefaultRenameProvider {
     const oldName = (target as { name?: unknown }).name;
     if (typeof oldName !== "string") return;
     const documents = this.projectDocuments(document);
+    const hidden = documents.flatMap((d) => this.hiddenUses(d, oldName));
+    if (hidden.length > 0) throw new RenameRefused(oldName, newName, hidden);
     const captured = documents.flatMap((d) => capturedUses(d.parseResult.value, target, newName));
     if (captured.length > 0) throw new RenameRefused(oldName, newName, captured);
     const before = documents.map((d) => ({
@@ -135,6 +148,38 @@ export class DddRenameProvider extends DefaultRenameProvider {
     });
     const broken = await newErrors(before, after, oldName, newName);
     if (broken.length > 0) throw new RenameRefused(oldName, newName, broken);
+  }
+
+  /** The tokens spelled `name` of a `document` with a syntax error that nothing says the
+   *  meaning of: the parser skipped them, or read them as a use that names nothing.  What it
+   *  read as a keyword or as the name of an argument is no use, unless it stopped right
+   *  after it: then it was guessing. */
+  private hiddenUses(document: LangiumDocument, name: string): Problem[] {
+    const { parserErrors, lexerErrors, value } = document.parseResult;
+    if (parserErrors.length + lexerErrors.length === 0) return [];
+    const parsed = new Map<number, AstNode>();
+    if (value.$cstNode)
+      for (const leaf of CstUtils.flattenCst(value.$cstNode)) parsed.set(leaf.offset, leaf.astNode);
+    const { tokens } = this.lexer.tokenize(document.textDocument.getText());
+    const errorsAt = new Set(parserErrors.map((e) => e.token.startOffset));
+    const unknown = (offset: number, i: number): boolean => {
+      const node = parsed.get(offset);
+      if (!node || errorsAt.has(tokens[i + 1]?.startOffset ?? Number.NaN)) return true;
+      const use =
+        isLValue(node) || (USE_SITE_TYPES.has(node.$type) && !ARGUMENT_NAMES.has(node.$type));
+      return use && !this.targetAt(document, document.textDocument.positionAt(offset));
+    };
+    return tokens
+      .filter(
+        (t, i) =>
+          (t.image === name && unknown(t.startOffset, i)) ||
+          (t.image.includes(`{${name}}`) && !parsed.has(t.startOffset)),
+      )
+      .map((t) => ({
+        message: `'${name}' stands in text that a syntax error hides, so it may be a use of it; fix the error first`,
+        line: document.textDocument.positionAt(t.startOffset).line + 1,
+        uri: document.textDocument.uri,
+      }));
   }
 
   /** Rewrites, in every dotted reference to `target` or to a declaration

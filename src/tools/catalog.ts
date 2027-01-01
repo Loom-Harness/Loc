@@ -138,7 +138,7 @@ const SYMBOL_SCHEMA = {
     symbol: {
       type: "string",
       description:
-        "Dotted symbol path — short form 'Order.customerId' when unambiguous, fully qualified 'Sales.Order.customerId' otherwise. Same address space as loom_outline and the diagnostic node fields.",
+        "Dotted symbol path — short form 'Order.customerId' when unambiguous, fully qualified 'Sales.Order.customerId' or a whole address ('aggregate Sales.Order') otherwise. Same address space as loom_outline and the diagnostic node fields.",
     },
   },
   required: ["source", "symbol"],

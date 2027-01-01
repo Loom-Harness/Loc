@@ -22,6 +22,7 @@ import { tenantField } from "../../ir/util/tenant-field.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
+import { filesKept } from "./file-keys.js";
 import { gateNames, tenantArgs } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
 import { openOnWork } from "./open-repository.js";
@@ -62,7 +63,7 @@ export const markLoaded = (
 ): string => {
   const tenant = tenantArgs(agg, ctx);
   const ahead = [", undefined", ", false"].slice(tenant === "" ? 0 : tenant.split(", ").length - 1);
-  return `${T.asLoaded}<${storedRowType(agg, ctx)}>(${work}, ${expr}${tenant}${below ? `${ahead.join("")}, ${below}` : ""})`;
+  return `${T.asLoaded}<${storedRowType(agg, ctx)}>(${work}, ${filesKept(agg, ctx, expr)}${tenant}${below ? `${ahead.join("")}, ${below}` : ""})`;
 };
 
 /** The answer of `getById`, which has asked the write rules about the row it `found`. */

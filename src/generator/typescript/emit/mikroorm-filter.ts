@@ -11,7 +11,6 @@ import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import { orderingCollatesByCodePoint } from "../../../ir/plan/sort-order.js";
 import type {
-  AssociationIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   ExprIR,
@@ -64,11 +63,19 @@ const FILTER_OP: Record<string, string> = {
   "!=": "$ne",
 };
 
-/** The aggregate a predicate's `this` names: its associations resolve a
- *  `this.<refColl>.contains(x)` membership to the join table, the rest names
- *  its columns inside a raw fragment (`rowColumnName`).  Absent for a read-model
+/** The aggregate a predicate's `this` names: its associations and its shape resolve a
+ *  `this.<refColl>.contains(x)` membership to the join table or to the row's own json
+ *  list, the rest names its columns inside a raw fragment (`rowColumnName`).  Absent for a read-model
  *  Row (a projection over a workflow's state or a folded projection). */
-export type FilterRoot = RowOwner & Pick<EnrichedAggregateIR, "associations">;
+export type FilterRoot = RowOwner & Pick<EnrichedAggregateIR, "associations" | "savingShape">;
+
+/** The column of an embedded row that holds the ids `field` lists, or null where a join
+ *  table holds them. */
+function heldIdsColumn(field: string | null, root: FilterRoot | undefined): string | null {
+  if (root?.savingShape !== "embedded") return null;
+  const f = root.fields.find((x) => x.name === field);
+  return f ? mikroIdent(rowColumnName(root, f)) : null;
+}
 
 /** The FilterQuery property name for a `this`-rooted field access, or null.
  *  Accepts `this.<field>` (a `member` over `this` — the shape a repository
@@ -590,7 +597,7 @@ function predicateEntry(
   // on `<table>.id` would fail with "missing FROM-clause entry", while a bare
   // `id` resolves in the outer scope exactly like every other unqualified
   // column this file emits.
-  const membership = containsMembershipFragment(inner, acc, root?.associations ?? []);
+  const membership = containsMembershipFragment(inner, acc, root);
   if (membership) return rawEntry(membership, "[]");
   // `ids.contains(this.<col>)` — the column is one of a bound list.
   const listed = listMembership(inner);
@@ -635,7 +642,8 @@ function predicateEntry(
   throw new Error(`mikroorm: unsupported find predicate '${inner.kind}'`);
 }
 
-/** `this.<refColl>.contains(x)` → an `id in (select <ownerFk> from <joinTable>
+/** `this.<refColl>.contains(x)` → `<column> @> '["<x>"]'` on an embedded row, which holds
+ *  its ids as a json list, else an `id in (select <ownerFk> from <joinTable>
  *  where <targetFk> = ?)` raw fragment, the FilterQuery mirror of Dapper's
  *  EXISTS subquery and EF's `_db.<JoinDbSet>.Any(...)`.
  *
@@ -651,7 +659,7 @@ function predicateEntry(
 function containsMembershipFragment(
   e: ExprIR,
   acc: string,
-  assocs: readonly AssociationIR[],
+  root: FilterRoot | undefined,
 ): MikroRawFragment | null {
   if (
     e.kind !== "method-call" ||
@@ -662,7 +670,13 @@ function containsMembershipFragment(
   )
     return null;
   const fieldName = refCollectionFieldName(e.receiver);
-  const assoc = fieldName ? assocs.find((a) => a.fieldName === fieldName) : undefined;
+  const held = heldIdsColumn(fieldName, root);
+  if (held)
+    return {
+      sql: `${held} @> ?::jsonb`,
+      params: [`JSON.stringify([${filterValue(e.args[0]!, acc)}])`],
+    };
+  const assoc = root?.associations?.find((a) => a.fieldName === fieldName);
   if (!assoc) return null;
   const sql =
     `id in (select __j.${assoc.ownerFk} from ${assoc.joinTable} __j ` +

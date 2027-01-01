@@ -28,7 +28,8 @@ value that was stored. What does the form show, and what does it send?
   and saved at 14:10 stores 14:02.
 - **No value to show.** With no session (signed out, or the session has not
   answered yet) a `currentUser` default has nothing to pre-fill: the field is
-  blank and an optional blank is sent absent, so the server fills it as before.
+  blank, and a blank optional field is sent as `null`, as in every form: the user
+  saw no value, so none is stored.
 - **Managed fields** are never in the form and never sent.
 
 The fact is decided once: `clientPrefillDefault`

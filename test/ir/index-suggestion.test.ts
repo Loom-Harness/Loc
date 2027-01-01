@@ -198,6 +198,24 @@ describe("loom.index-suggestion — over criteria and retrievals", () => {
     expect(columns(d)).toEqual(["Product.stockOnHand"]);
   });
 
+  it("suggests nothing for a column read through a function no index serves", async () => {
+    const d = await suggestions(
+      CATALOG(`criterion Has(q: string) of Product = this.sku.contains(q)
+               criterion Starts(q: string) of Product = this.sku.startsWith(q)
+               criterion Trimmed(q: string) of Product = this.sku.trim() == q
+               criterion Twice(n: int) of Product = this.stockOnHand + 1 > n
+               criterion Listed(s: Stock[]) of Product = s.contains(this.status)`),
+    );
+    expect(columns(d)).toEqual(["Product.status"]);
+  });
+
+  it("still suggests a column that one of its reads compares as it is", async () => {
+    const d = await suggestions(
+      CATALOG(`criterion Has(q: string) of Product = this.sku.contains(q) or this.sku == q`),
+    );
+    expect(columns(d)).toEqual(["Product.sku"]);
+  });
+
   it("still honours the coverage rules for a criterion-filtered column", async () => {
     const { model } = await parseString(
       `

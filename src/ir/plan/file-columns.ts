@@ -82,7 +82,7 @@ function filesInFields(
 function filesInParts(
   agg: EnrichedAggregateIR,
   owner: Pick<EnrichedAggregateIR, "contains">,
-  ctx: EnrichedBoundedContextIR,
+  ctx: ValueObjectsOf,
   open: readonly string[] = [],
 ): FilePath[] {
   return owner.contains.flatMap((c) => {
@@ -98,7 +98,7 @@ function filesInParts(
 
 /** Every `File` an aggregate holds: in its fields, their value objects and its
  *  contained parts. */
-export function filePaths(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): FilePath[] {
+export function filePaths(agg: EnrichedAggregateIR, ctx: ValueObjectsOf): FilePath[] {
   return [...filesInFields(agg.fields, ctx), ...filesInParts(agg, agg, ctx)];
 }
 

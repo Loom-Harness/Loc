@@ -1,4 +1,5 @@
-// Membership of a reference collection (`X id[]`, a join table) inside and
+// Membership of a reference collection (`X id[]`, a join table, or the list an
+// `embedded` row holds) inside and
 // beside `exists`, at each query position that renders it without a repository
 // handle in scope: a named criterion (reified as a module-level function) and a
 // row `filter` (the shared read-scope helper).  The member tested is a bound
@@ -22,6 +23,14 @@ system Favourites {
         filter exists Profile as p where not p.hidden and this.owners.contains(p.id)
       }
 
+      // Saved as an embedded row, which holds its ids itself: there is no join table.
+      aggregate Shelf is optimisticallyConcurrent, has crud {
+        label: string
+        holders: Profile id[]
+      }
+      criterion ShelfOf(p: Profile id) of Shelf = this.holders.contains(p)
+      criterion ShelfWithout(t: string, p: Profile id) of Shelf = this.label == t and not this.holders.contains(p)
+
       // The member is a column of the quantified row.
       criterion FavoritedByName(name: string) of Article = exists Profile as u where u.username == name and this.favoritedBy.contains(u.id)
       // The member is a parameter, under a quantifier and on its own.
@@ -43,15 +52,27 @@ system Favourites {
         let r = Article.all(FavoritedByProfile(q.p))
         return r
       }
+      query ShelvesOf { p: Profile id }
+      queryHandler ShelvesOf(q: ShelvesOf): Shelf paged {
+        let r = Shelf.all(ShelfOf(q.p))
+        return r
+      }
+      query ShelvesWithout { label: string  p: Profile id }
+      queryHandler ShelvesWithout(q: ShelvesWithout): int {
+        let r = Shelf.all(ShelfWithout(q.label, q.p))
+        return r.count
+      }
     }
   }
   api BlogApi has routes(of: Catalog) {
     route GET "/articles/by_name/{name}" send Blog.ByName
     route GET "/articles/while_named/{p}/{name}" send Blog.WhileNamed
     route GET "/articles/by_profile/{p}" send Blog.ByProfile
+    route GET "/shelves/of/{p}" send Blog.ShelvesOf
+    route GET "/shelves/without/{label}/{p}" send Blog.ShelvesWithout
   }
   storage primary { type: postgres }
-  resource blogState { for: Blog, kind: state, use: primary }
+  resource blogState { for: Blog, kind: state, use: primary, shape: { Shelf: embedded } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Blog]
@@ -103,6 +124,20 @@ system Favourites {
     BlogApi.destroyRack(id: gone.id)
     expect(BlogApi.getRackById(id: gone.id)).toThrow(404)
 
+    // Membership of an embedded row.
+    let top = BlogApi.createShelf(label: "Top", holders: [ann.id, bob.id])
+    let low = BlogApi.createShelf(label: "Low", holders: [bob.id])
+    expect(BlogApi.shelvesOf(p: bob.id).total).toBe(2)
+    expect(BlogApi.shelvesOf(p: ann.id).items.first().label).toBe("Top")
+    expect(BlogApi.shelvesOf(p: eve.id).total).toBe(0)
+    expect(BlogApi.shelvesWithout(label: "Low", p: ann.id)).toBe(1)
+    expect(BlogApi.shelvesWithout(label: "Top", p: ann.id)).toBe(0)
+    BlogApi.updateShelf(id: top.id, label: "Top", holders: [])
+    expect(BlogApi.shelvesOf(p: ann.id).total).toBe(0)
+    expect(BlogApi.getShelfById(id: low.id).label).toBe("Low")
+    BlogApi.destroyShelf(id: top.id)
+    expect(BlogApi.listShelves().length).toBe(1)
+
     // The aggregates the quantifiers read are unfiltered.
     BlogApi.updateProfile(id: eve.id, username: "eve", hidden: true)
     expect(BlogApi.getProfileById(id: eve.id).username).toBe("eve")
@@ -120,4 +155,5 @@ language Domain {
   term Profile { plural: Profiles }
   term Article { plural: Articles }
   term Rack { plural: Racks }
+  term Shelf { plural: Shelves }
 }

@@ -12,9 +12,11 @@
 import { type AstNode, AstUtils, type CstNode, GrammarUtils, type LangiumDocument } from "langium";
 import {
   type Aggregate,
+  type Component,
   type EntityPart,
   isAggregate,
   isBoundedContext,
+  isComponent,
   isEntityPart,
   isEnumDecl,
   isEnumValue,
@@ -23,18 +25,31 @@ import {
   isLValue,
   isMemberSuffix,
   isNameRef,
+  isPage,
   isPayloadDecl,
   isPostfixChain,
+  isProjection,
+  isProperty,
+  isStateBlock,
+  isStore,
   isValueObject,
+  isWorkflow,
   type LValue,
   type MemberSuffix,
   type NameRef,
+  type Page,
+  type Projection,
+  type Property,
+  type StateField,
+  type Store,
   type ValueObject,
+  type Workflow,
 } from "../generated/ast.js";
 import { writtenNodes } from "../page-macro-sites.js";
 import {
   envForNode,
   iterateEntityMembers,
+  resolveTypeRef,
   stepInto,
   stepIntoNode,
   suffixType,
@@ -222,11 +237,26 @@ function localShadows(node: AstNode, name: string): boolean {
   return false;
 }
 
-/** The member of the entity around it that the head of `lv` names.  An assignment writes a
- *  member whatever local has its name (`note := note`), as it is typed and lowered; a call
- *  (`order.confirm()`) is on the local. */
-function lvalueMember(lv: LValue) {
+/** The state an assignment at `node` can write: what the host around it declares. */
+function stateAround(node: AstNode): readonly (StateField | Property)[] {
+  const host = AstUtils.getContainerOfType(
+    node,
+    (n): n is Component | Page | Store | Workflow | Projection =>
+      isComponent(n) || isPage(n) || isStore(n) || isWorkflow(n) || isProjection(n),
+  );
+  if (!host) return [];
+  if (isWorkflow(host) || isProjection(host)) return host.members.filter(isProperty);
+  const members: readonly AstNode[] = isPage(host) ? host.props : host.decls;
+  return members.filter(isStateBlock).flatMap((b) => b.fields);
+}
+
+/** The member of the entity around it, or the state of the component, page, store, workflow
+ *  or projection, that the head of `lv` names.  An assignment writes that whatever local has
+ *  its name (`note := note`), as it is lowered; a call (`order.confirm()`) is on the local. */
+function lvalueMember(lv: LValue): { node: AstNode; type: Ty } | undefined {
   if (lv.call && !lv.thisRef && localShadows(lv, lv.head)) return undefined;
+  const state = lv.call ? undefined : stateAround(lv).find((f) => f.name === lv.head);
+  if (state) return { node: state, type: resolveTypeRef(state.type) };
   const seen = new Set<AstNode>();
   let owner = nearestEntity(lv);
   while (owner && !seen.has(owner)) {

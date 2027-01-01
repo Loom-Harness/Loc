@@ -14,6 +14,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-call-argument": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-unrouted-verb": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
+  "loom.e2e-ui-read-unbound": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-call-arity": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-impossible-status": "18-testing.md#tothrow--the-throw-assertion",
   "loom.e2e-body-type-mismatch":

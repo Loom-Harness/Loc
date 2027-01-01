@@ -112,14 +112,14 @@ const withField = (field: string): string =>
   SALES.replace("qty: int\n", `qty: int\n      ${field}\n`);
 
 describe("macros that read an edited file", () => {
-  it("run again for the document they write differently, and for no other", async () => {
+  it("rebuild the document they write differently, and no other; all are checked again", async () => {
     const p = await open(FILES);
     const [main, stock] = [p.ast("main.ddd"), p.ast("stock.ddd")];
     await p.edit({ "sales.ddd": withField("priority: int") });
     expect(p.reads("main.ddd")).toContain("priority");
     expect(p.ast("main.ddd") === main).toBe(false);
     expect(p.ast("stock.ddd") === stock).toBe(true);
-    expect(p.built()).toEqual(["main.ddd", "sales.ddd"]);
+    expect(p.built()).toEqual(["main.ddd", "sales.ddd", "sales.ddd", "stock.ddd"]);
     expect(p.errors("main.ddd")).toEqual([]);
   });
 
@@ -351,7 +351,7 @@ it.each([
   await p.edit({ "sales.ddd": withField("qty2: int") });
   vi.advanceTimersByTime(TYPING_PAUSE_MS);
   await p.WorkspaceLock.read(() => {});
-  expect(p.built()).toEqual(["main.ddd", "sales.ddd"]);
+  expect(p.built()).toEqual(["main.ddd", "sales.ddd", "sales.ddd", "stock.ddd"]);
   expect(p.errors("main.ddd")).toEqual(before);
 });
 
@@ -370,6 +370,51 @@ it("an edit leaves nothing of the former trees in memory", async () => {
   expect(former.filter((root) => root.deref())).toHaveLength(0);
 });
 
+describe("a rule that reads the whole project", () => {
+  const TEXTS = MAIN.replace(
+    "StockApi]) {",
+    "StockApi]) { component Say() { body: Text { label(Shelf.label) } }",
+  );
+  const TWICE = `import "./more.ddd"\n${STOCK}`;
+  const MORE = `subdomain More { context Extra { aggregate Shelf { label: string } } }\n`;
+  const NO_STOCK = MAIN.replace('import "./stock.ddd"\n', "").replace(", StockApi", "");
+
+  // Each edit, and the files of the project after it.
+  it.each<[string, Record<string, string>, Record<string, string>[]]>([
+    ["an import is dropped", FILES, [{ "main.ddd": NO_STOCK }]],
+    ["an import is added", { ...FILES, "main.ddd": NO_STOCK }, [{ "main.ddd": MAIN }]],
+    [
+      "an import is dropped and comes back",
+      FILES,
+      [{ "main.ddd": NO_STOCK }, { "main.ddd": MAIN }],
+    ],
+    ["the one system goes", FILES, [{ "main.ddd": MAIN.replace("system S { }\n", "") }]],
+    [
+      "a broken import is repaired",
+      { "sales.ddd": SALES, "more.ddd": MORE, "stock.ddd": STOCK, "main.ddd": TEXTS },
+      [{ "stock.ddd": TWICE.replace('"./more', "./more") }, { "stock.ddd": TWICE }],
+    ],
+    [
+      "a file outside the project changes",
+      { "sales.ddd": SALES, "more.ddd": MORE, "stock.ddd": STOCK, "main.ddd": TEXTS },
+      [{ "more.ddd": MORE.replaceAll("Shelf", "Board") }],
+    ],
+  ])("reports what a first build does once %s", async (_, files, edits) => {
+    const p = await open(files);
+    let last = files;
+    const seen = [Object.keys(files).map(p.errors)];
+    for (const e of edits) {
+      await p.edit(e);
+      last = { ...last, ...e };
+      seen.push(Object.keys(files).map(p.errors));
+    }
+    const first = await open(last);
+    for (const rel of Object.keys(files)) expect(p.errors(rel), rel).toEqual(first.errors(rel));
+    // NON-VACUITY: a file inside the project changed what it reports.
+    if (!("more.ddd" in edits[0]!)) expect(seen[1]).not.toEqual(seen[0]);
+  });
+});
+
 describe("in an editor", () => {
   it("they wait until typing pauses", async () => {
     const p = await open(FILES, editor());
@@ -382,7 +427,7 @@ describe("in an editor", () => {
     }
     vi.advanceTimersByTime(1);
     await p.WorkspaceLock.read(() => {});
-    expect(p.built()).toEqual(["main.ddd"]);
+    expect(p.built()).toEqual(["main.ddd", "sales.ddd", "stock.ddd"]);
     expect(p.reads("main.ddd")).toMatch(/\bpri\b/);
     expect(p.reads("main.ddd")).not.toMatch(/\bpr?\b/);
   });
