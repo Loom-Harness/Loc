@@ -14,16 +14,6 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 2,
-      "method": "POST",
       "path": "/api/boxes",
       "status": 422,
       "body": {
@@ -43,7 +33,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "POST",
       "path": "/api/boxes",
       "status": 422,
@@ -64,7 +54,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 3,
       "method": "POST",
       "path": "/api/boxes",
       "status": 422,
@@ -85,7 +75,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 4,
       "method": "POST",
       "path": "/api/boxes",
       "status": 201,
@@ -94,7 +84,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 5,
       "method": "GET",
       "path": "/api/boxes/{id}",
       "status": 200,
@@ -110,7 +100,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 6,
       "method": "POST",
       "path": "/api/boxes",
       "status": 201,
@@ -119,7 +109,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 7,
       "method": "GET",
       "path": "/api/boxes/{id}",
       "status": 200,
@@ -134,7 +124,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 8,
       "method": "POST",
       "path": "/__test/clock",
       "status": 200,
@@ -143,17 +133,7 @@
       }
     },
     {
-      "seq": 10,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 11,
+      "seq": 9,
       "method": "GET",
       "path": "/api/sweeps",
       "status": 200,
@@ -166,7 +146,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 10,
       "method": "POST",
       "path": "/__test/clock",
       "status": 200,
@@ -175,27 +155,7 @@
       }
     },
     {
-      "seq": 13,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 14,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 15,
+      "seq": 11,
       "method": "GET",
       "path": "/api/sweeps",
       "status": 200,
@@ -214,7 +174,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 12,
       "method": "PATCH",
       "path": "/api/boxes",
       "status": 405,
@@ -228,7 +188,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 13,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -242,7 +202,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 14,
       "method": "POST",
       "path": "/api/boxes",
       "status": 400,

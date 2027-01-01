@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.precondition-caller-answer": "17-auth.md#named-policy-functions",
   "loom.param-default-unsupported": "06-behavior-and-statements.md#parameter-defaults",
   "loom.i18n-source-invalid": "02-systems-and-topology.md#i18n",
   "loom.i18n-duplicate": "02-systems-and-topology.md#i18n",

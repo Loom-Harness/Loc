@@ -1,0 +1,57 @@
+// The browser suite of a generated React app, type-checked: its page objects take what a
+// form holds.  Money and `long` are typed as text there and parsed by the schema, so a
+// create, an operation, a workflow start and an authored create each have a field whose
+// form value and request value differ; a file is picked and a json value written out.
+system BrowserSuite {
+  subdomain Shop {
+    context Sales has handlers {
+      enum Size { Small, Large }
+      valueObject Price { amount: money  currency: string }
+      aggregate Doc is optimisticallyConcurrent, has crud {
+        title: string
+        sum: money
+        views: long
+        count: int
+        weight: decimal
+        price: Price
+        size: Size?
+        raw: json
+        blob: File
+        thumbnail: File?
+        bonus: money?
+        operation retitle(to: string) { title := to }
+      }
+      aggregate Bill {
+        note: string
+        total: money
+        protected serial: long?
+        create(note: string, total: money) { }
+        operation pay(amount: money, number: long) { total := total - amount  serial := number }
+      }
+      command OpenBill { note: string  total: money }
+      commandHandler OpenBill(cmd: OpenBill): Bill id {
+        let b = Bill.create(note: cmd.note, total: cmd.total)
+        return b.id
+      }
+      workflow Settle {
+        create(amount: money, count: int) { precondition amount > 0.00 and count > 0 }
+      }
+    }
+  }
+  api SalesApi has routes(of: Shop) { route POST "/bills" send Sales.OpenBill }
+  ui Web has pages(of: [SalesApi]), home { }
+  storage pg { type: postgres }
+  storage uploads { type: localDisk }
+  resource st { for: Sales, kind: state, use: pg }
+  resource files { for: Sales, kind: objectStore, use: uploads }
+  deployable api { platform: node, contexts: [Sales], resources: [st, files], serves: SalesApi, port: 3000 }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web { SalesApi: api }, port: 3001 }
+
+  test e2e "a bill is opened with money" against web {
+    let b = ui.bills.create({ note: "tea", total: money("12.50") })
+    let read = ui.bills.getById(b)
+    expect(read.note).toBe("tea")
+    ui.bills.pay(b, { amount: money("1.25"), number: 9007199254740993 })
+  }
+}
+language D { term Doc { plural: Docs } term Bill { plural: Bills } }

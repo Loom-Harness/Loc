@@ -45,7 +45,7 @@ it("a value object in a page's and a component's state", async () => {
     "<Pin at={({ lat: at?.lat!, lng: 8 })} />",
   ]);
   expect(lines("src/components/Pin.tsx")).toEqual([
-    `const [start, setStart] = useState<${cell}>(({ lat: 3, lng: 4 }));`,
+    `const [start] = useState<${cell}>(({ lat: 3, lng: 4 }));`,
   ]);
 });
 

@@ -43,8 +43,8 @@ system FulfillmentSys {
 
       workflow OrderFulfillment {
         orderId: Order id           // correlation field → @EmbeddedId
-        attempts: int               // scalar saga state column
-        status: FulfillmentStatus   // enum saga state column
+        attempts: int = 0               // scalar saga state column
+        status: FulfillmentStatus = AwaitingShipment   // enum saga state column
 
         create(p: OrderPlaced) by p.order {
           let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }

@@ -74,6 +74,7 @@ system ExplicitDispatcherSys {
   test e2e "a fold runs on the dispatcher boot builds" against d {
     let o = SalesApi.createOrder(customerId: "c-1", status: "Draft")
     SalesApi.placeOrder(id: o.id)
+    settle
     expect(SalesApi.getOrderBoard(key: o.id).note).toBe("placed")
     expect(SalesApi.listOrderBoard().items.count()).toBe(1)
     expect(SalesApi.getOrderById(id: o.id).status).toBe("Placed")

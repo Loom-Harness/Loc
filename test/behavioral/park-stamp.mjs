@@ -7,13 +7,13 @@
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
 import { build } from "esbuild";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 // A delivery that waits for its next try would outlast the checks: at the default of 12
 // tries it parks after half an hour, at 5 after 15 seconds.
@@ -110,7 +110,7 @@ export async function runParkStampChecks() {
   mkdirSync(workDir, { recursive: true });
   try {
     const out = join(genDir, "out");
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", join(HERE, "park-stamp.ddd"), "-o", out], { stdio: "pipe" });
+    await generateWithHelpers(join(HERE, "park-stamp.ddd"), out);
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
     writeFileSync(entry, entrySource(join(out, "d")));

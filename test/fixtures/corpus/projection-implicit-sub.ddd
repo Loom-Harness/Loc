@@ -88,12 +88,14 @@ system ProjectionImplicitSub {
   test e2e "an uncarried event still folds the read model and drives the reactor" against d {
     let ord = OrdersApi.createOrder(customerId: "c-1", status: "Draft")
     OrdersApi.placeOrder(id: ord.id)
+    settle
     let placed = OrdersApi.getOrderBoard(key: ord.id)
     expect(placed.status).toBe(Placed)
     let started = OrdersApi.getFulfilmentInstance(id: ord.id)
     expect(started.shippedAt).toBe(null)
     expect(OrdersApi.listFulfilmentInstances().items.count()).toBe(1)
     OrdersApi.shipOrder(id: ord.id)
+    settle
     let shipped = OrdersApi.getOrderBoard(key: ord.id)
     expect(shipped.status).toBe(Shipped)
     let reacted = OrdersApi.getFulfilmentInstance(id: ord.id)

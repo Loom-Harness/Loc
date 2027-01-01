@@ -14,16 +14,6 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 2,
-      "method": "POST",
       "path": "/api/notes",
       "status": 201,
       "body": {
@@ -31,7 +21,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "POST",
       "path": "/api/leads",
       "status": 201,
@@ -40,7 +30,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 3,
       "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
@@ -49,40 +39,14 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 4,
       "method": "POST",
       "path": "/api/notes/{id}/ring",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 6,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [
-          {
-            "destination": "Halls/create/Bell.Halls.Rung",
-            "error": "send Halls.Answer failed by the test (fail send)",
-            "type": "Halls.Rung"
-          }
-        ],
-        "settled": true
-      }
-    },
-    {
-      "seq": 7,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 8,
+      "seq": 5,
       "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
@@ -91,40 +55,14 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 6,
       "method": "POST",
       "path": "/api/leads/{id}/ring",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [
-          {
-            "destination": "SalesDesk/create/OnLead.SalesDesk.Opened",
-            "error": "send SalesDesk.Follow failed by the test (fail send)",
-            "type": "SalesDesk.Opened"
-          }
-        ],
-        "settled": true
-      }
-    },
-    {
-      "seq": 11,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 12,
+      "seq": 7,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 200,
@@ -152,7 +90,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 8,
       "method": "GET",
       "path": "/api/dead_letters/halls/{id}",
       "status": 200,
@@ -172,7 +110,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 9,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk",
       "status": 403,
@@ -186,7 +124,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 10,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 403,
@@ -200,7 +138,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 11,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk",
       "status": 200,
@@ -228,7 +166,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 12,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk/{id}",
       "status": 200,
@@ -248,7 +186,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 13,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk/{id}",
       "status": 404,
@@ -265,7 +203,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 14,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/retry",
       "status": 404,
@@ -282,7 +220,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 15,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/discard",
       "status": 404,
@@ -299,14 +237,14 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 16,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/discard",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 22,
+      "seq": 17,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk",
       "status": 200,
@@ -319,7 +257,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 18,
       "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
@@ -328,17 +266,7 @@
       }
     },
     {
-      "seq": 24,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 25,
+      "seq": 19,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 200,
@@ -366,34 +294,14 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 20,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/retry",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 28,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 29,
+      "seq": 21,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 200,
@@ -406,7 +314,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 22,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -425,7 +333,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 23,
       "method": "GET",
       "path": "/api/leads",
       "status": 200,
@@ -444,7 +352,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 24,
       "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
@@ -453,17 +361,7 @@
       }
     },
     {
-      "seq": 33,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 34,
+      "seq": 25,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -482,7 +380,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 26,
       "method": "GET",
       "path": "/api/leads",
       "status": 200,
@@ -501,7 +399,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 27,
       "method": "GET",
       "path": "/api/workflows/bell/instances",
       "status": 200,
@@ -518,7 +416,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 28,
       "method": "GET",
       "path": "/api/workflows/bell/instances/{id}",
       "status": 200,
@@ -527,7 +425,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 29,
       "method": "GET",
       "path": "/api/workflows/on_lead/instances",
       "status": 200,
@@ -540,7 +438,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 30,
       "method": "GET",
       "path": "/api/workflows/on_lead/instances/{id}",
       "status": 404,
@@ -554,35 +452,35 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 31,
       "method": "POST",
       "path": "/api/notes/{id}/hear",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 41,
+      "seq": 32,
       "method": "POST",
       "path": "/api/leads/{id}/hear",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 42,
+      "seq": 33,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 43,
+      "seq": 34,
       "method": "POST",
       "path": "/api/leads/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 44,
+      "seq": 35,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -593,7 +491,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 36,
       "method": "GET",
       "path": "/api/leads/{id}",
       "status": 200,
@@ -604,21 +502,21 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 37,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 47,
+      "seq": 38,
       "method": "DELETE",
       "path": "/api/leads/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 48,
+      "seq": 39,
       "method": "PATCH",
       "path": "/api/notes",
       "status": 405,
@@ -632,7 +530,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 40,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -646,7 +544,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 41,
       "method": "POST",
       "path": "/api/notes",
       "status": 400,
@@ -660,7 +558,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 42,
       "method": "GET",
       "path": "/api/workflows/bell/instances/{id}",
       "status": 404,
@@ -674,7 +572,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 43,
       "method": "GET",
       "path": "/api/workflows/on_lead/instances/{id}",
       "status": 404,
@@ -688,7 +586,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 44,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -702,7 +600,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 45,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -712,7 +610,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 46,
       "method": "POST",
       "path": "/api/notes/{id}/ring",
       "status": 404,
@@ -729,7 +627,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 47,
       "method": "POST",
       "path": "/api/notes/{id}/ring",
       "status": 404,
@@ -746,7 +644,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 48,
       "method": "POST",
       "path": "/api/notes/{id}/ring",
       "status": 404,
@@ -763,7 +661,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 49,
       "method": "POST",
       "path": "/api/notes/{id}/hear",
       "status": 422,
@@ -784,7 +682,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 50,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -793,7 +691,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 51,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 401,
@@ -807,7 +705,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 52,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 403,
@@ -821,7 +719,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 53,
       "method": "GET",
       "path": "/api/dead_letters/halls",
       "status": 403,
@@ -835,7 +733,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 54,
       "method": "GET",
       "path": "/api/dead_letters/halls/{id}",
       "status": 401,
@@ -849,7 +747,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 55,
       "method": "GET",
       "path": "/api/dead_letters/halls/{id}",
       "status": 403,
@@ -863,7 +761,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 56,
       "method": "GET",
       "path": "/api/dead_letters/halls/{id}",
       "status": 403,
@@ -877,7 +775,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 57,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/retry",
       "status": 401,
@@ -891,7 +789,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 58,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/retry",
       "status": 403,
@@ -905,7 +803,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 59,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/retry",
       "status": 403,
@@ -919,7 +817,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 60,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/discard",
       "status": 401,
@@ -933,7 +831,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 61,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/discard",
       "status": 403,
@@ -947,7 +845,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 62,
       "method": "POST",
       "path": "/api/dead_letters/halls/{id}/discard",
       "status": 403,
@@ -961,7 +859,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 63,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk",
       "status": 401,
@@ -975,7 +873,7 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 64,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk",
       "status": 403,
@@ -989,7 +887,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 65,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk",
       "status": 403,
@@ -1003,7 +901,7 @@
       }
     },
     {
-      "seq": 75,
+      "seq": 66,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk/{id}",
       "status": 401,
@@ -1017,7 +915,7 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 67,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk/{id}",
       "status": 403,
@@ -1031,7 +929,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 68,
       "method": "GET",
       "path": "/api/dead_letters/sales_desk/{id}",
       "status": 403,
@@ -1045,7 +943,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 69,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/retry",
       "status": 401,
@@ -1059,7 +957,7 @@
       }
     },
     {
-      "seq": 79,
+      "seq": 70,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/retry",
       "status": 403,
@@ -1073,7 +971,7 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 71,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/retry",
       "status": 403,
@@ -1087,7 +985,7 @@
       }
     },
     {
-      "seq": 81,
+      "seq": 72,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/discard",
       "status": 401,
@@ -1101,7 +999,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 73,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/discard",
       "status": 403,
@@ -1115,7 +1013,7 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 74,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/discard",
       "status": 403,

@@ -47,6 +47,7 @@ import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { workflowStartOperation } from "../../src/ir/plan/command-bus.js";
 import { callGates, routedGates } from "../../src/ir/plan/gate-ladder.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
+import type { RoutedHandler } from "../../src/ir/plan/route-handler.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
 import {
@@ -72,7 +73,9 @@ import { lifecycleGates } from "../../src/ir/util/op-gates.js";
 import { principalTerm } from "../../src/ir/util/principal-term.js";
 import { projectionSourceContext } from "../../src/ir/util/projection-source.js";
 import { queryProjectionArm } from "../../src/ir/util/query-projection-arm.js";
+import { byIdRouteFind } from "../../src/ir/util/read-gates.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
+import { foldConst } from "../../src/ir/util/row-scope.js";
 import {
   walkExprChildren,
   walkExprDeep,
@@ -89,6 +92,8 @@ import { camelId } from "../../src/util/openapi-ids.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import {
+  applies,
+  type NodeGateSite,
   type NodeGates,
   nodeAppsOf,
   nodeGates,
@@ -166,6 +171,8 @@ export interface ReadFact {
   /** An abstract base's row read: its concretes' repositories hold the sites,
    *  each covered under its own aggregate. */
   readonly onConcretes?: boolean;
+  /** Its gate is constant false in the IR, so node writes the refusal alone. */
+  readonly closed?: boolean;
 }
 
 export interface AggFacts {
@@ -178,6 +185,8 @@ export interface AggFacts {
    *  rows are read through its concretes (and, where one exists, the base's
    *  polymorphic reader, which the sweep still checks). */
   readonly abstract: boolean;
+  /** The gate of its by-id read is constant false in the IR (`ReadFact.closed`). */
+  readonly closed: boolean;
   readonly filters: readonly FilterFact[];
   /** `writeScopeFilter` — narrows the command load below the read scope. */
   readonly writeScope: FilterFact | undefined;
@@ -240,8 +249,10 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
     const storedWrite = loweredAggregate(agg).writeScopeFilter;
     const writeScope = storedWrite ? filterFact(storedWrite, undefined) : undefined;
     const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
+    const shut = refusesAll(loweredFind(byIdRouteFind(repo))?.requires);
     const finds: ReadFact[] = [
       ...(repo?.finds ?? []).map((f) => ({
+        closed: loweredFind(f).requires ? refusesAll(loweredFind(f).requires) : shut,
         name: f.name,
         nodeMethod: pageMethodName(ctx, agg.name, f.name),
         bypass: { bypassAll: f.bypassAll === true, bypassCaps: f.bypassCaps ?? [] },
@@ -251,6 +262,7 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
         .filter((r) => (r.targetType as { name?: string }).name === agg.name)
         .map((r) => ({
           name: r.name,
+          closed: shut,
           nodeMethod: queryMethodName(ctx, r.name),
           elixirModule: queryModuleName(ctx, r),
           // A retrieval carries its read's `ignoring` stance (`Bypassing`).
@@ -292,6 +304,7 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
       name: agg.name,
       table: tableOwnerName(agg, ctx.aggregates),
       abstract: agg.isAbstract === true,
+      closed: shut,
       filters,
       writeScope,
       shape: (agg as AggregateIR & { shape?: string }).shape,
@@ -1553,8 +1566,13 @@ export interface SweepResult {
 export function uncoveredReads(
   sites: readonly ClassifiedSite[],
   facts: readonly AggFacts[],
+  variant: VariantId,
 ): string[] {
   const out: string[] = [];
+  // Node writes nothing behind a gate that refuses everyone.  A read it does write is
+  // swept like any other, and its refusal is sweep G's and B's.
+  const refused = (r: { readonly closed?: boolean }): boolean =>
+    isNodeVariant(variant) && r.closed === true;
   for (const agg of facts) {
     // A read nothing calls serves no request, so it proves nothing about one.
     const mine = sites.filter((s) => s.aggregate === agg.name && !s.unreached);
@@ -1575,11 +1593,12 @@ export function uncoveredReads(
       const uncalled = sites.some(
         (s) => s.aggregate === agg.name && s.read === r.name && s.unreached,
       );
-      if (!mine.some((s) => s.read === r.name) && !(uncalled && byBase))
+      if (!mine.some((s) => s.read === r.name) && !(uncalled && byBase) && !refused(r))
         out.push(`${agg.name}.${r.name}`);
     }
     if (
       !agg.abstract &&
+      !refused(agg) &&
       !mine.some(
         (s) => (s.kind === "root" || s.kind === "commandLoad") && /byid/.test(norm(s.scope)),
       )
@@ -1679,11 +1698,27 @@ export interface GateFact {
   /** A token the context must ALSO contain when set — the owning aggregate,
    *  so `destroy` on `Crate` cannot be satisfied by `destroy` on `Shipment`. */
   readonly owner?: string;
-  /** The model wrote `requires true`: a guard that refuses nobody applies it. */
+  /** Constant true in the IR: it refuses nobody.  Node writes nothing for it; another
+   *  backend may write a guard that always passes.  `OPEN_GATES` lists every one. */
   readonly open?: boolean;
+  /** Constant false in the IR: it refuses everyone.  Node writes its bare `throw`. */
+  readonly closed?: boolean;
+  /** An open read: whether a backend writes the guard is spelling. */
+  readonly unwritten?: boolean;
+  /** The routed handlers that reach the surface, when each holds a closed gate: one
+   *  that is refused ahead of everything else reaches no other gate.  Node only. */
+  readonly doors?: readonly Door[];
   /** The folder of the context whose rows the gate guards, for a built-in
    *  aggregate several contexts hold. */
   readonly holder?: string;
+}
+
+/** A routed handler with a gate that refuses everyone. */
+interface Door {
+  /** The names it may be emitted under. */
+  readonly names: readonly string[];
+  /** The 403 details of its closed gates. */
+  readonly closed: readonly string[];
 }
 
 type Requires = Extract<StmtIR | WorkflowStmtIR, { kind: "requires" }>;
@@ -1708,11 +1743,73 @@ function workflowRequiresIn(stmts: readonly WorkflowStmtIR[]): Requires[] {
 
 const gateDetail = (g: Pick<Requires, "source" | "expr">) => ({
   details: [`Forbidden: ${g.source}`],
-  open: isLiteralTrue(g.expr),
+  ...constancy(g.expr),
 });
 
-const isLiteralTrue = (e: ExprIR): boolean =>
-  e.kind === "literal" && e.lit === "bool" && e.value === "true";
+// A gate is constant by its IR expression, folded.  What the emitted text looks like
+// never makes it one.
+const admitsAll = (e: ExprIR | undefined): boolean => e !== undefined && foldConst(e) === true;
+const refusesAll = (e: ExprIR | undefined): boolean => e !== undefined && foldConst(e) === false;
+const constancy = (e: ExprIR) => ({ open: admitsAll(e), closed: refusesAll(e) });
+
+const routedOf = (ctx: BoundedContextIR): RoutedHandler[] => [
+  ...(ctx.commandHandlers ?? []).map((handler) => ({ kind: "command" as const, handler })),
+  ...(ctx.queryHandlers ?? []).map((handler) => ({ kind: "query" as const, handler })),
+];
+
+/** What a routed handler's code may be called: the function answering its record
+ *  (whole, or a page of it), or the route it is bound to. */
+function emittedNames(h: RoutedHandler["handler"], ctx: BoundedContextIR): string[] {
+  const record = h.params.map((p) => requestRecordFor(p.type, ctx)?.name).find((n) => n);
+  return [`dispatch${record}`, `page${record}`, lowerFirst(h.name)];
+}
+
+/** The acts the statements of a body name, as the gates call them. */
+function actsOf(stmts: readonly WorkflowStmtIR[]): Set<string> {
+  const owes = new Set<string>();
+  for (const s of stmts)
+    walkWorkflowStmtsDeep(s, (n) => {
+      if (n.kind === "op-call") owes.add(`operation ${n.aggName}.${n.op}`);
+      else if (n.kind === "factory-let") owes.add(`create ${n.aggName}`);
+      else if (n.kind === "repo-delete") owes.add(`destroy ${n.aggName}`);
+    });
+  return owes;
+}
+
+const closedDetails = (r: RoutedHandler, ctx: BoundedContextIR): string[] => [
+  ...new Set(
+    routedGates(r, ctx)
+      .filter((g) => refusesAll(g.expr))
+      .map((g) => gateDetail(g).details[0]!),
+  ),
+];
+
+/** The `doors` of `surface` (`handler X`, `create T`, …): none when a handler that
+ *  reaches it holds no closed gate, or a workflow reaches it too. */
+function doorsOf(surface: string, ctx: BoundedContextIR): { doors?: readonly Door[] } {
+  const inWorkflow = ctx.workflows.some((wf) =>
+    [...wf.creates, ...(wf.subscriptions ?? [])].some((b) => actsOf(b.statements).has(surface)),
+  );
+  if (inWorkflow) return {};
+  const doors = routedOf(ctx)
+    .filter(
+      (r) => `handler ${r.handler.name}` === surface || actsOf(r.handler.statements).has(surface),
+    )
+    .map((r) => ({ names: emittedNames(r.handler, ctx), closed: closedDetails(r, ctx) }));
+  return doors.length > 0 && doors.every((d) => d.closed.length > 0) ? { doors } : {};
+}
+
+/** Every gate of a model that is constant true, as `<surface>: <detail>`. */
+export function openGates(model: LoomModel): string[] {
+  const out = gateFacts(model).flatMap((g) =>
+    g.open ? g.details.map((d) => `${g.key}: ${d}`) : [],
+  );
+  for (const ctx of model.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts)))
+    for (const r of routedOf(ctx))
+      for (const g of routedGates(r, ctx))
+        if (admitsAll(g.expr)) out.push(`handler ${r.handler.name}: ${gateDetail(g).details[0]}`);
+  return [...new Set(out)].sort();
+}
 
 /** Every `requires` gate a BACKEND-served context carries. */
 export function gateFacts(model: LoomModel): GateFact[] {
@@ -1735,6 +1832,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
               out.push({
                 key: `operation ${agg.name}.${op.name}`,
                 ...gateDetail(g),
+                ...doorsOf(`operation ${agg.name}.${op.name}`, ctx),
                 anchors: [op.name],
                 // A handler named by the operation alone (`ChangeRole`) says
                 // which aggregate by being unambiguous, not by spelling it.
@@ -1749,6 +1847,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
             out.push({
               key: `create ${agg.name}`,
               ...gateDetail(g),
+              ...doorsOf(`create ${agg.name}`, ctx),
               anchors: ["create"],
               owner: agg.name,
             });
@@ -1757,6 +1856,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
             out.push({
               key: `destroy ${agg.name}`,
               ...gateDetail(g),
+              ...doorsOf(`destroy ${agg.name}`, ctx),
               anchors: ["destroy", "delete"],
               owner: agg.name,
             });
@@ -1764,11 +1864,11 @@ export function gateFacts(model: LoomModel): GateFact[] {
         }
         for (const repo of ctx.repositories) {
           for (const f of repo.finds) {
-            // `requires true` admits every caller: there is no refusal to emit,
-            // so whether a backend writes the always-passing guard is spelling.
             const gate = loweredFind(f).requires;
-            if (!gate || isLiteralTrue(gate)) continue;
+            if (!gate) continue;
             out.push({
+              ...constancy(gate),
+              unwritten: admitsAll(gate),
               key: `find ${repo.aggregateName}.${f.name}`,
               details: [`Forbidden: find ${f.name}`],
               anchors: f.name === "all" ? ["all", "list", "index"] : [f.name],
@@ -1776,8 +1876,10 @@ export function gateFacts(model: LoomModel): GateFact[] {
             });
           }
           const historyGate = loweredFind(repo.historyFind)?.requires;
-          if (repo.historyFind && historyGate && !isLiteralTrue(historyGate)) {
+          if (repo.historyFind && historyGate) {
             out.push({
+              ...constancy(historyGate),
+              unwritten: admitsAll(historyGate),
               key: `history ${repo.aggregateName}`,
               details: [`Forbidden: find ${repo.historyFind.name}`],
               anchors: ["history"],
@@ -1786,16 +1888,20 @@ export function gateFacts(model: LoomModel): GateFact[] {
           }
         }
         for (const p of ctx.projections ?? []) {
-          if (!(p.query && loweredProjectionQuery(p.query).requires)) continue;
+          const gate = p.query && loweredProjectionQuery(p.query).requires;
+          if (!gate) continue;
           out.push({
+            ...constancy(gate),
             key: `projection ${p.name}`,
             details: [`Forbidden: projection ${p.name}`],
             anchors: [p.name, "projection"],
           });
         }
         for (const wf of ctx.workflows) {
-          if (loweredWorkflow(wf).instanceReadGate) {
+          const instanceGate = loweredWorkflow(wf).instanceReadGate;
+          if (instanceGate) {
             out.push({
+              ...constancy(instanceGate),
               key: `workflowInstances ${wf.name}`,
               details: [`Forbidden: workflow ${wf.name} instances`],
               anchors: [wf.name, "instance"],
@@ -1829,6 +1935,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
             out.push({
               key: `handler ${h.name}`,
               ...gateDetail(g),
+              ...doorsOf(`handler ${h.name}`, ctx),
               // A handler a `send` reaches is emitted under its record's name.
               anchors: [
                 h.name,
@@ -1849,6 +1956,12 @@ export interface GateSite {
   readonly detail: string;
   /** Its condition is constant: it refuses nobody.  Told for node only. */
   readonly vacuous?: boolean;
+  /** A bare refusal (`Refusal.closed`).  Told for node only. */
+  readonly closed?: NonNullable<NodeGateSite["closed"]>;
+  /** The gated function it is applied through.  Told for node only. */
+  readonly through?: string;
+  /** The name of the body that applies it.  Told for node only. */
+  readonly label?: string;
   /** Normalized `<file label>|<enclosing scope label>` — what anchors match. */
   readonly context: string;
 }
@@ -1917,7 +2030,7 @@ function nodeGatesOf(files: ReadonlyMap<string, string>): NodeGates[] {
 
 function nodeGateSites(files: ReadonlyMap<string, string>): GateSite[] {
   return nodeGatesOf(files).flatMap((app) =>
-    app.sites.map(({ file, line, detail, vacuous, body }) => {
+    app.sites.map(({ file, line, detail, vacuous, closed, through, body }) => {
       const label = (file.split("/").pop() ?? file).replace(/\.[^.]+$/, "");
       const folder = file.split("/").slice(-3, -1).join("");
       return {
@@ -1925,6 +2038,9 @@ function nodeGateSites(files: ReadonlyMap<string, string>): GateSite[] {
         line,
         detail,
         vacuous,
+        ...(closed ? { closed } : {}),
+        ...(through ? { through } : {}),
+        label: body.label,
         context: `${norm(folder)}|${norm(label)}|${norm(body.label)}`,
       };
     }),
@@ -1942,6 +2058,7 @@ export function ungatedActs(
       act: g.key,
       detail,
       open: g.open === true,
+      closed: g.closed === true,
       ...(g.holder ? { holder: g.holder } : {}),
     })),
   );
@@ -1957,15 +2074,9 @@ export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel
   const apps = nodeGatesOf(files);
   for (const sys of model.systems) {
     for (const ctx of sys.subdomains.flatMap((sd) => sd.contexts)) {
-      const routed = [
-        ...(ctx.commandHandlers ?? []).map((handler) => ({ kind: "command" as const, handler })),
-        ...(ctx.queryHandlers ?? []).map((handler) => ({ kind: "query" as const, handler })),
-      ];
-      for (const r of routed) {
+      for (const r of routedOf(ctx)) {
         const h = r.handler;
-        // The function answering its record (whole, or a page of it), or the route it is bound to.
-        const record = h.params.map((p) => requestRecordFor(p.type, ctx)?.name).find((n) => n);
-        const names = [`dispatch${record}`, `page${record}`, lowerFirst(h.name)];
+        const names = emittedNames(h, ctx);
         const emitted = apps.flatMap((app) =>
           [...app.runs]
             .filter(([b]) => names.includes(b.label))
@@ -1974,14 +2085,12 @@ export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel
               sites: app.sites.filter((s) => s.body === body),
             })),
         );
-        const owes = new Set<string>();
-        for (const s of h.statements)
-          walkWorkflowStmtsDeep(s, (n) => {
-            if (n.kind === "op-call") owes.add(`operation ${n.aggName}.${n.op}`);
-            else if (n.kind === "factory-let") owes.add(`create ${n.aggName}`);
-            else if (n.kind === "repo-delete") owes.add(`destroy ${n.aggName}`);
-          });
-        for (const act of owes) {
+        // One of its gates refuses everyone ahead of everything: it owes nothing else,
+        // since nothing else is reached.
+        const shut = closedDetails(r, ctx);
+        if (emitted.some((e) => e.sites.some((s) => s.closed?.leads && shut.includes(s.detail))))
+          continue;
+        for (const act of actsOf(h.statements)) {
           if (!emitted.some((e) => e.ran.includes(norm(act))))
             out.push(`${ctx.name}.${h.name}: ${act}`);
         }
@@ -1989,16 +2098,20 @@ export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel
         if (emitted.length === 0) continue;
         // Two gates may refuse with one detail (a row's read gate and its trail's),
         // so a detail is owed once per predicate the plan gives it.
-        const byDetail = new Map<string, { open: boolean; predicates: Set<string> }>();
+        // One that refuses nobody is not written (`OPEN_GATES` lists it).
+        const byDetail = new Map<string, Set<string>>();
         for (const g of routedGates(r, ctx)) {
           const { details, open } = gateDetail(g);
-          const owed = byDetail.get(details[0]!) ?? { open, predicates: new Set() };
-          owed.predicates.add(JSON.stringify(g.expr, (k, x) => (k === "origin" ? undefined : x)));
-          byDetail.set(details[0]!, { ...owed, open: owed.open || open });
+          if (open) continue;
+          const predicates = byDetail.get(details[0]!) ?? new Set();
+          predicates.add(JSON.stringify(g.expr, (k, x) => (k === "origin" ? undefined : x)));
+          byDetail.set(details[0]!, predicates);
         }
-        for (const [detail, { open, predicates }] of byDetail) {
+        for (const [detail, predicates] of byDetail) {
           const passes = (e: (typeof emitted)[number]): boolean => {
-            const guards = e.sites.filter((s) => s.detail === detail && (open || !s.vacuous));
+            const guards = e.sites.filter(
+              (s) => s.detail === detail && applies(s, shut.includes(detail)),
+            );
             return new Set(guards.map((s) => s.when)).size >= predicates.size;
           };
           if (!emitted.some(passes)) out.push(`${ctx.name}.${h.name}: ${detail}`);
@@ -2049,6 +2162,7 @@ export function gateSites(variant: VariantId, files: ReadonlyMap<string, string>
  *  surface (and the owner, when the gate has one)? */
 export function siteAppliesGate(s: GateSite, g: GateFact): boolean {
   if (!g.details.includes(s.detail)) return false;
+  if (s.closed && !applies({ ...s, vacuous: false, when: "" }, g.closed === true)) return false;
   if (s.vacuous && !g.open) return false;
   // The owner may be spelled singular or plural in the path (`Categories/`).
   if (g.owner && !s.context.includes(norm(g.owner)) && !s.context.includes(norm(plural(g.owner))))
@@ -2057,8 +2171,21 @@ export function siteAppliesGate(s: GateSite, g: GateFact): boolean {
 }
 
 /** Sweep G: the gates the IR carries that NO emission applies. */
-export function unappliedGates(gates: readonly GateFact[], sites: readonly GateSite[]): string[] {
-  return gates.filter((g) => !sites.some((s) => siteAppliesGate(s, g))).map((g) => g.key);
+export function unappliedGates(
+  gates: readonly GateFact[],
+  sites: readonly GateSite[],
+  variant: VariantId,
+): string[] {
+  const node = isNodeVariant(variant);
+  const shut = (d: Door): boolean =>
+    sites.some(
+      (s) => s.closed?.leads && d.names.includes(s.label ?? "") && d.closed.includes(s.detail),
+    );
+  const owes = (g: GateFact): boolean =>
+    !g.unwritten && !(node && (g.open || g.doors?.every(shut)));
+  return gates
+    .filter((g) => owes(g) && !sites.some((s) => siteAppliesGate(s, g)))
+    .map((g) => g.key);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

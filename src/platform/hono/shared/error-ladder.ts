@@ -62,7 +62,7 @@ export interface ErrorLadderScope {
 }
 
 /** The 429 arm: `Retry-After` carries the seconds left in the window. */
-export function rateLimitArmLines(): string[] {
+function rateLimitArmLines(): string[] {
   const error = ref(tsNamed(NODE_MODULES.rateLimitStore, "RateLimitedError"));
   return [
     `    if (err instanceof ${error}) {`,

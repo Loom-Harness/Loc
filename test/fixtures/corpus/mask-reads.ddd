@@ -118,6 +118,7 @@ system MaskReads {
     PeopleApi.gradeEmployee(id: e.id)
     PeopleApi.awardEmployee(id: e.id, days: 3, amount: 700)
     PeopleApi.tallyEmployee(id: e.id)
+    settle
     let mine = PeopleApi.getEmployeeById(id: e.id)
     expect(mine.cost.value).toBe("184000.0000")
     expect(mine.cost.lineage.inputs.where(i => i.path == "salary").first().value).toBe("92000.0000")

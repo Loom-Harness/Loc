@@ -77,8 +77,8 @@ export interface FrontendAggregate {
   readonly scope: TypeScope<ScopeEnum, SchemaValueObject>;
   /** The aggregate serves a REST create. */
   readonly restCreate: boolean;
-  /** The request schema the New page's form sends in place of the create's own:
-   *  the author's command at the create's route, off the routes module. */
+  /** What the request schema the New page's form sends in place of the create's own
+   *  is named after: the author's command at the create's route, off the routes module. */
   readonly authoredCreate?: string;
   /** The fields of its create request. */
   readonly createFields: readonly FrontendField[];

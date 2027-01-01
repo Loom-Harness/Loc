@@ -41,12 +41,18 @@ import { operationCallsIn } from "../../plan/called-operations.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
+import {
+  type CreateBodyEffect,
+  eventLogCreateEffects,
+  workflowCreateEffects,
+} from "../../plan/create-body.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import { e2eTestsCalling } from "../../plan/e2e-calls.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
 } from "../../plan/effective-permissions.js";
+import { startDefault } from "../../plan/first-value.js";
 import { foldParts } from "../../plan/fold-parts.js";
 import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import {
@@ -92,6 +98,7 @@ import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { servedRows } from "../../plan/served-rows.js";
+import { isStateZero } from "../../plan/state-zero.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { structuralCrossings } from "../../plan/structural-crossings.js";
 import { tenantLoopsOf } from "../../plan/tenant-loop.js";
@@ -106,6 +113,7 @@ import type {
   DeployableIR,
   EnrichedAggregateIR,
   ExprIR,
+  FieldIR,
   StmtIR,
   SystemIR,
   TypeIR,
@@ -158,6 +166,18 @@ const writeRules = (ctx: BoundedContextIR): { aggregate: string; source: string 
   ...(ctx.policyDenies ?? []).filter((d) => d.access === "write"),
   ...(ctx.policyRowRules ?? []),
 ];
+
+/** The `fields` whose default some starting body leaves standing or reads. */
+const startingDefaults = (
+  fields: readonly FieldIR[],
+  stored: "row" | "stream",
+  starts: readonly { effect: CreateBodyEffect }[],
+): (FieldIR & { default: ExprIR })[] =>
+  fields.filter(
+    (f): f is FieldIR & { default: ExprIR } =>
+      startDefault(f, stored) !== undefined &&
+      starts.some((s) => s.effect.unassigned.has(f.name) || s.effect.readEarly.has(f.name)),
+  );
 
 const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
   ctx.valueObjects.flatMap((vo) =>
@@ -658,6 +678,48 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         what: `port '${ctx.name}.${p.name}'`,
         source: `${ctx.name}/${p.name}`,
       })),
+  },
+  "default:firstValue@eventLog": {
+    label: "a default that a new event-sourced aggregate starts at",
+    backend: (ctx) =>
+      ctx.aggregates
+        .filter((a) => aggregateIsEventSourced(a) && !a.isAbstract)
+        .flatMap((a) =>
+          startingDefaults(
+            a.fields,
+            "stream",
+            eventLogCreateEffects(
+              a,
+              a.fields.map((f) => f.name),
+            ),
+          ).map((f) => ({
+            what: `field '${ctx.name}.${a.name}.${f.name}'`,
+            source: `${ctx.name}/${a.name}.${f.name}`,
+            origin: f.origin,
+          })),
+        ),
+  },
+  "default:firstValue@workflowState": {
+    label: "a default other than the zero of its type on a workflow's state field",
+    backend: (ctx) =>
+      ctx.workflows
+        .filter((w) => w.correlationField)
+        .flatMap((w) =>
+          startingDefaults(
+            w.stateFields.filter((f) => f.name !== w.correlationField),
+            w.eventSourced ? "stream" : "row",
+            workflowCreateEffects(
+              w,
+              w.stateFields.map((f) => f.name),
+            ),
+          )
+            .filter((f) => !isStateZero(f.default, f, ctx))
+            .map((f) => ({
+              what: `state field '${ctx.name}.${w.name}.${f.name}'`,
+              source: `${ctx.name}/${w.name}.${f.name}`,
+              origin: f.origin,
+            })),
+        ),
   },
   "default:storeValueObject@ui": {
     label: "a value object as a store field's initial value",

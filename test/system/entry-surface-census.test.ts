@@ -41,7 +41,7 @@ import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.
 import type { Cell, CellResult, Finding } from "../_helpers/entry-surface-cell.js";
 import { gatewayExample } from "../_helpers/gateway-example.js";
 import type { MountedBackend } from "../_helpers/mounted-entries.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
+import { corpusCopy, platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS: readonly MountedBackend[] = ["node", "dotnet", "java", "python", "elixir"];
 
@@ -114,7 +114,7 @@ function cells(): Cell[] {
       for (const b of BACKENDS) {
         out.push({
           ddd: `${ddd} [${b}]`,
-          source: template.replaceAll("__PLATFORM__", platformSource(b)),
+          source: corpusCopy(template, b),
           templated: true,
         });
       }

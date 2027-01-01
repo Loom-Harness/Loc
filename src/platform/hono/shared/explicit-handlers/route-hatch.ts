@@ -25,13 +25,20 @@ import {
   hatchResultName,
   renderHatchWrapper,
 } from "../hatch-wrapper.js";
+import { SENT_RECORD } from "../workflow/shared.js";
 import { countLines, takeLine } from "../workflow-builder.js";
 import { dispatchFunction, entryArg, entryRef } from "./dispatch.js";
 import type { Materialised } from "./request.js";
 import { maskBind } from "./responses.js";
 import { type AnsweredBody, exitLines, type RouteAnswers } from "./route-answers.js";
 import type { RequestLocals } from "./route-registration.js";
-import { externImplRef, type Handler, handlerKebab, hasDispatchEntry } from "./shared.js";
+import {
+  externImplRef,
+  type Handler,
+  handlerKebab,
+  hasDispatchEntry,
+  omissionsOf,
+} from "./shared.js";
 
 /** An extern handler's route body: no DSL body — no workflow statements.  The
  *  generated wrapper (`handlerHatch`: gates, unit of work, call, commit, events)
@@ -84,6 +91,7 @@ export function hatchBody(at: {
     ctxType: contractType(hatchCtxName(h)),
     requestType: contractType(hatchRequestName(h)),
     paramExprs,
+    sent: dispatched && omissionsOf(h, ctx).readBeside ? SENT_RECORD : undefined,
     errorAnswer: dispatched ? "dispatch" : "route",
     ...(h.returnType
       ? {

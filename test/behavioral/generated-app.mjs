@@ -38,11 +38,12 @@ export function cases(only) {
 }
 
 /** Generate in this process: `ddd scaffold` + `ddd generate system`, without
- *  two CLI start-ups per model.  Returns why the compiler refused, if it did. */
-export function generateHere(parsed, src, gen) {
+ *  two CLI start-ups per model; `options` are more of the generator's own.  Returns why
+ *  the compiler refused, if it did. */
+export function generateHere(parsed, src, gen, options = {}) {
   const errors = validateLoomModel(parsed.loom).filter((d) => d.severity === "error");
   if (errors.length > 0) return errors.map((d) => d.code).join(", ");
-  const emission = generateSystemsFromLoom(parsed.loom, { migrationChain: readMigrationChain(src), sourceTexts: parsed.sourceTexts });
+  const emission = generateSystemsFromLoom(parsed.loom, { migrationChain: readMigrationChain(src), sourceTexts: parsed.sourceTexts, ...options });
   const put = (path, text) => {
     mkdirSync(dirname(join(gen, path)), { recursive: true });
     writeFileSync(join(gen, path), text);

@@ -1357,7 +1357,11 @@ export function generateTypeScriptForContexts(
     migrations?: MigrationsIR[];
     styleAdapter?: StyleAdapter;
   },
-  options: { emitTrace?: boolean; sourcemap?: SourceMapRecorder } = {},
+  options: {
+    emitTrace?: boolean;
+    wholeHelpers?: boolean;
+    sourcemap?: SourceMapRecorder;
+  } = {},
 ): Map<string, string> {
   const emitTrace = !!options.emitTrace;
   const sourcemap = options.sourcemap;
@@ -1905,15 +1909,18 @@ export function generateTypeScriptForContexts(
       out.set(path, workflowBodiesFile(bodies));
       if (!sourcemap || !bodies.fragments) continue;
       const spelling = out.spellingOf(path);
-      for (const frag of bodies.fragments)
+      for (const frag of bodies.fragments) {
+        const written = out.settledFragment(path, frag.fragmentText);
+        const height = written.split("\n").length;
         sourcemap.fragment(
           path,
           spelling.reserved,
-          spellMarkers(frag.fragmentText),
-          frag.subRegions,
+          spellMarkers(written),
+          frag.subRegions.filter((r) => r.rel[1] <= height),
           undefined,
           spelling,
         );
+      }
     }
     // The instances a workflow's own routes answer, where no record says the same.
     const wires = merged.workflows
@@ -3580,7 +3587,7 @@ export function generateTypeScriptForContexts(
   // (no tsx/tsup loader) can resolve the whole module graph, chaining
   // through the phase-5 `.ts.map` sidecars straight to `.ddd` coordinates.
   // Flag-off keeps today's extensionless (Bundler-style) imports untouched.
-  for (const path of dropUnreached(out)) sourcemap?.drop(path);
+  for (const path of dropUnreached(out, options.wholeHelpers)) sourcemap?.drop(path);
   if (chPlan.hasOutbox) out.set(outboxFile("known-texts"), renderKnownTexts(out));
   if (sourcemap) addTsExtensionsForNodeDebug(out);
   return out.assertFinal();

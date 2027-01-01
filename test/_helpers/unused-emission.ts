@@ -179,6 +179,9 @@ function projectsOf(files: ReadonlyMap<string, string>): Map<string, Map<string,
   return out;
 }
 
+/** Serves each of its metrics by declaring it, whoever counts in it. */
+const METRICS = "platform/obs/metrics.ts";
+
 const YOURS = "This file is yours";
 const holdsHandWritten = (project: ReadonlyMap<string, string>): boolean =>
   [...project.values()].some((text) => text.includes(YOURS));
@@ -191,8 +194,10 @@ export const NODE_KEPT: Readonly<
   "an aggregate the model declares, by its repository": (f) => f.endsWith(".repository.ts"),
   "a value object or domain service the model declares": (f, project) =>
     /\/(?:value-objects|services)\.ts$/.test(f) && /^export (?:class|const)/m.test(project.get(f)!),
+  "the clients of a resource the model declares": (f) => f.startsWith("platform/resources/"),
   "a module the docs offer to a hand-written file (docs/extern.md)": (f, project) =>
-    f === "platform/fetch-outside.ts" && holdsHandWritten(project),
+    /^platform\/(?:work|fetch-outside|auth\/(?:callers|user-types|verifier))\.ts$/.test(f) &&
+    holdsHandWritten(project),
 };
 
 /** The reasons a module of a React project may stay with nothing loading it.  What it
@@ -205,6 +210,22 @@ export const REACT_KEPT: Readonly<Record<string, RegExp>> = {
 };
 /** A file of the component library is written whole or not at all, as shadcn installs it. */
 const LIBRARY = /^src\/components\/ui\//;
+
+/** `package.json name` of each runtime dependency that no file of a project names. */
+function unnamedPackages(project: ReadonlyMap<string, string>): string[] {
+  const { dependencies = {} } = JSON.parse(project.get("package.json")!) as {
+    dependencies?: Record<string, string>;
+  };
+  const named = new Set(
+    [...project]
+      .filter(([p]) => !p.endsWith(".json"))
+      .flatMap(([, t]) => [...t.matchAll(/["']((?:@[\w.-]+\/)?[\w.-]+)[^"'\n]*["']/g)])
+      .map((m) => m[1]!),
+  );
+  return Object.keys(dependencies)
+    .filter((name) => !named.has(name))
+    .map((name) => `package.json ${name}`);
+}
 
 export interface UnusedEmission {
   readonly node: number;
@@ -223,18 +244,17 @@ export function unusedEmission(files: ReadonlyMap<string, string>): UnusedEmissi
       node++;
       const entries = new Set(manifest.match(/[\w./-]+\.ts\b/g));
       const kept = Object.values(NODE_KEPT);
-      const loose = unloadedModules(
-        project,
-        (f) =>
-          entries.has(f) ||
-          kept.some((k) => k(f, project)) ||
-          /\.(?:config|test)\.ts$/.test(f) ||
-          project.get(f)!.includes(YOURS) ||
-          // The tool configs name the schema and the test set-up as text.
-          [...project].some(([p, t]) => p.endsWith(".config.ts") && t.includes(f)),
-      );
-      unused.push(...loose.map((f) => folder + f));
-    } else if (project.has("src/main.tsx") && manifest.includes('"class-variance-authority"')) {
+      const root = (f: string): boolean =>
+        entries.has(f) ||
+        kept.some((k) => k(f, project)) ||
+        /\.(?:config|test)\.ts$/.test(f) ||
+        project.get(f)!.includes(YOURS) ||
+        // The tool configs name the schema and the test set-up as text.
+        [...project].some(([p, t]) => p.endsWith(".config.ts") && t.includes(f));
+      const loose = unloadedModules(project, root);
+      const helpers = unusedIn(project, (f) => !/^platform\//.test(f) || f === METRICS || root(f));
+      unused.push(...[...loose, ...helpers.names].map((n) => folder + n));
+    } else if (project.has("src/main.tsx") && manifest.includes('"tw-animate-css"')) {
       react++;
       const sources = new Map([...project].filter(([p]) => /^(?:src|e2e)\//.test(p)));
       const kept = Object.values(REACT_KEPT);
@@ -249,6 +269,8 @@ export function unusedEmission(files: ReadonlyMap<string, string>): UnusedEmissi
           sources.get(f)!.includes(YOURS),
       );
       const names = found.names.filter((n) => !LIBRARY.test(n));
+      // What a hand-written file imports is not there to be read.
+      if (!holdsHandWritten(project)) names.push(...unnamedPackages(project));
       unused.push(...[...found.files, ...names].map((n) => folder + n));
     }
   }

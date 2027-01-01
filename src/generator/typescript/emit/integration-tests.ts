@@ -214,6 +214,15 @@ function operationAct(
 
 type OperationAct = NonNullable<ReturnType<typeof operationAct>>;
 
+/** The line that reads the row a `let` holds again, ahead of `call`.  A call that is to be
+ *  `refused` may be made by a caller who cannot see the row: the test then keeps the copy
+ *  it holds, for this call and for the lines after it. */
+const readAgain = (call: OperationAct, { bound }: Acting, refused = false): string[] => {
+  if (!bound.has(call.held ?? "")) return [];
+  const read = `(await ${repoHandle(call.agg.name)}.findById(${call.row}.id))`;
+  return [`${call.row} = ${read}${refused ? ` ?? ${call.row}` : "!"};`];
+};
+
 /** The call of an operation as a route makes it: the row a `let` holds is read again, the
  *  operation runs, and its row is stored, which delivers its events.  The read comes
  *  first because a save of the same row through another binding, or by a reaction, moved
@@ -221,9 +230,7 @@ type OperationAct = NonNullable<ReturnType<typeof operationAct>>;
  *  `errors` left the row as it was, and a store takes no such row. */
 function storedOperation(call: OperationAct, acting: Acting, answer?: string): string[] {
   const repo = repoHandle(call.agg.name);
-  const reload = acting.bound.has(call.held ?? "")
-    ? [`${call.row} = (await ${repo}.findById(${call.row}.id))!;`]
-    : [];
+  const reload = readAgain(call, acting);
   if (!call.answers) return [...reload, `await ${repo}.save(${call.act});`];
   const errors = errorTags(call.answers);
   if (answer === undefined && errors.length === 0) {
@@ -299,17 +306,17 @@ const letNames = (t: TestIR): Set<string> =>
   new Set(t.statements.flatMap((s) => (s.kind === "let" ? [s.name] : [])));
 
 /** The names an operation is called on, each read again ahead of the call
- *  (`storedOperation`), so its binding is a `let`.  A call that is expected to be refused
- *  is made on the row as the test holds it. */
+ *  (`readAgain`), so its binding is a `let`. */
 function reassignedBindings(t: TestIR): Set<string> {
   const names = new Set<string>();
   for (const s of t.statements) {
     const roots: ExprIR[] =
-      s.kind === "expect-throws" && s.expr.kind === "method-call"
-        ? [s.expr.receiver, ...s.expr.args]
-        : s.kind === "let" || s.kind === "expression" || s.kind === "expect"
-          ? [s.expr]
-          : [];
+      s.kind === "expect-throws" ||
+      s.kind === "let" ||
+      s.kind === "expression" ||
+      s.kind === "expect"
+        ? [s.expr]
+        : [];
     for (const root of roots)
       walkExprDeep(root, (e) => {
         if (
@@ -402,11 +409,14 @@ function seatedLine(
     : undefined;
 }
 
-/** The body of the call a rejection expects to be refused: its acts, then what is left. */
+/** The body of the call a rejection expects to be refused: its acts, then what is left.
+ *  An operation's row is read again first, as for a call that succeeds: an earlier refusal
+ *  spent the copy the test holds. */
 function rejectedActs(call: ExprIR, acting: Acting): string {
   const { before: inside, expr: direct } = actsAhead(call, acting, true);
-  const only =
-    createAct(direct, acting) ?? operationAct(direct, acting) ?? serviceRead(direct, acting);
+  const refused = operationAct(direct, acting);
+  if (refused) return [...inside, ...readAgain(refused, acting, true), `${refused.act};`].join(" ");
+  const only = createAct(direct, acting) ?? serviceRead(direct, acting);
   if (only) return [...inside, `${only.act};`].join(" ");
   const { before, expr } = actsAhead(call, acting);
   return [...before, `${renderTestExpr(expr, acting.ctx)};`].join(" ");

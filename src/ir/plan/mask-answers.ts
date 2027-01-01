@@ -23,6 +23,7 @@ import {
 } from "../enrich/mask-flow.js";
 import type { BoundedContextIR } from "../types/loom-ir.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
+import type { ClaimReading } from "../util/row-scope.js";
 import { maskScope } from "./mask-scope.js";
 
 /** One masked value that leaves in an answer. */
@@ -142,8 +143,9 @@ function answerOf(b: Body, scope: BodyScope): { unit: string; flow: AnswerFlow }
 export function maskedAnswers(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
+  claims: ClaimReading,
 ): MaskedAnswer[] {
-  return labelledAnswers(ctx, maskScope(ctx, contexts));
+  return labelledAnswers(ctx, maskScope(ctx, contexts, { claims }));
 }
 
 /** Every value `scope` labels that a routed body of `ctx` answers as a value of

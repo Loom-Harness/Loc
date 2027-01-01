@@ -137,7 +137,7 @@ system SourceMapDemo {
       // hazard above).
       workflow fulfillOrder persistedAs: eventLog {
         orderId: Order id
-        paid: int
+        paid: int = 0
         create(p: OrderPlaced) by p.order {
           emit PaymentTaken { order: p.order, amount: 1 }
         }
@@ -836,7 +836,7 @@ describe("debug/sourcemap.json", () => {
      *  none). */
     wholeFile: boolean;
   }[] = [
-    { platform: "node", file: "orders/confirmOrder.workflow.ts", wholeFile: false },
+    { platform: "node", file: "orders/confirm-order.workflow.ts", wholeFile: false },
     { platform: "dotnet", file: "Application/Workflows/ConfirmOrderHandler.cs", wholeFile: true },
     { platform: "python", file: "app/host/workflow_routes.py", wholeFile: false },
     {
@@ -976,7 +976,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "node",
-      file: "orders/notifyPlaced.workflow.ts",
+      file: "orders/notify-placed.workflow.ts",
       construct: "Orders.notifyPlaced",
       wholeFile: false,
     },
@@ -1078,7 +1078,7 @@ describe("debug/sourcemap.json", () => {
   // `archiveOrder transactional` pins that replay on both backends.
   it.each([
     { platform: "dotnet", file: "Application/Workflows/ArchiveOrderHandler.cs" },
-    { platform: "node", file: "orders/archiveOrder.workflow.ts" },
+    { platform: "node", file: "orders/archive-order.workflow.ts" },
   ])("transactional workflow bodies anchor through the re-indent on $platform", async ({
     platform,
     file,

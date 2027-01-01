@@ -661,7 +661,7 @@ describe("`columns` over a workflow", () => {
 
   it("shows a state field added after the unfold", async () => {
     const add = (source: string) =>
-      source.replace("since: datetime?", "since: datetime?  tries: int");
+      source.replace("since: datetime?", "since: datetime?  tries: int = 0");
     const unfolded = await unfold(flow(), "pages", "Web");
     expect(unfolded).toContain("columns(of: Delivery, except: [parcel])");
     const app = await web(add(unfolded));

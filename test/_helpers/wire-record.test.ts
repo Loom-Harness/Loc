@@ -721,11 +721,12 @@ describe("infra requests stay out of the wire recording", () => {
   // DOMAIN wire contract, and this endpoint is neither domain nor a contract:
   // its `{status, tables}` body legitimately differs per backend, because the
   // table count is a fact about where that backend keeps its migration ledger.
-  it("excludes the state-reset path, whatever the origin", () => {
+  it("excludes the state reset and `settle`, whatever the origin", () => {
     for (const url of [
       "http://localhost:4000/__test/reset",
       "http://127.0.0.1:8080/__test/reset",
       "https://api.example.com/__test/reset",
+      "http://localhost:4000/__test/settle",
     ]) {
       expect(isInfraRequest(url), url).toBe(true);
     }

@@ -152,6 +152,7 @@ system WorkflowExpectedFailure {
     let receipt = BankApi.startPay(account: a.id, amt: 30)
     expect(receipt.type).toBe("Receipt")
     expect(receipt.left).toBe(70)
+    settle
     expect(BankApi.getAccountById(id: a.id).balance).toBe(70)
     let notes = BankApi.listNotes()
     expect(notes.items.length).toBe(1)

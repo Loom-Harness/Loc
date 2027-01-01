@@ -20,7 +20,7 @@ system Shop {
       // A workflow with state: its `updated` notice has a ui listener below.
       workflow Restock {
         cardId: Card id
-        count: int
+        count: int = 0
         create(cardId: Card id) { count := count + 1 }
       }
       query FindCard { cardId: Card id }

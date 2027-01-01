@@ -103,6 +103,7 @@ system SeedGated {
     as { id: "alice", role: "agent", email: "alice@acme.test" }
     let c = DeskApi.createCard(title: "from a card")
     DeskApi.fileCard(id: c.id)
+    expect(settle).toPark()
     expect(DeskApi.listRules().items.where(r => r.name == "from a card").count).toBe(0)
     expect(DeskApi.listRuleFromCardInstances().items.count()).toBe(0)
     let made = DeskApi.listBadges().items.where(b => b.name == "from a card")

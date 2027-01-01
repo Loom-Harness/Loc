@@ -92,7 +92,7 @@ describe("dashboard — projections inherit the aggregate's read gate", () => {
     // On a node host the projection reads are scaffolded query handlers.
     const nodeDispatch = [...node].find(([p]) => p.endsWith("/dispatch.ts"))?.[1] ?? "";
     expect(nodeDispatch).toContain(
-      `if (!((!currentUser.isSystem) && (currentUser.role === "clerk"))) throw new ForbiddenError("Forbidden: projection OrderTotals`,
+      `if (currentUser.isSystem || currentUser.role !== "clerk") throw new ForbiddenError("Forbidden: projection OrderTotals`,
     );
     // So is a paged read, as the function its route calls.
     expect(nodeDispatch).toContain(`Forbidden: projection OrderPerDay`);

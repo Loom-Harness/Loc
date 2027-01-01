@@ -55,6 +55,7 @@ system HandWrittenTenant {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     let d = WorkApi.createDoc(text: "ours")
     WorkApi.tellDoc(id: d.id, to: "own", how: "set")
+    settle
     expect(WorkApi.listHeards().total).toBe(1)
     expect(WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2", how: "set")).toThrow(500)
     expect(WorkApi.getDocById(id: d.id).text).toBe("ours")
@@ -63,6 +64,7 @@ system HandWrittenTenant {
     as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2" }
     WorkApi.tellDoc(id: d.id, to: "own", how: "set")
     expect(WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2", how: "set")).toThrow(500)
+    settle
     expect(WorkApi.listHeards().total).toBe(0)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     expect(WorkApi.getDocById(id: d.id).text).toBe("ours")
@@ -70,6 +72,7 @@ system HandWrittenTenant {
     // Named while the save runs, another tenant hears nothing: the event is the row's tenant's.
     WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2", how: "late")
     WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2", how: "says")
+    settle
     expect(WorkApi.listHeards().total).toBe(4)
     as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2" }
     expect(WorkApi.listHeards().total).toBe(0)

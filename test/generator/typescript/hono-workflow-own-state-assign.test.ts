@@ -30,9 +30,9 @@ const SRC = (persistence: string) => `
         channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
         workflow OrderFulfillment {
           orderId: Order id
-          attempts: int
-          total: money
-          rate: decimal
+          attempts: int = 0
+          total: money = money("0.00")
+          rate: decimal = 0
           create(p: OrderPlaced) by p.order { attempts += 1  total -= money("5.00")  rate += 0.5 }
         }
       }
@@ -75,7 +75,7 @@ describe("Hono workflow own-state — numeric state crosses the persistence boun
       expect(store).toContain(
         `const row = { ...state, total: storedMoney(state.total), rate: storedDecimal(state.rate) };`,
       );
-      expect(wf).toContain('total: new Decimal("0"), rate: 0 }');
+      expect(wf).toContain('total: new Decimal("0.00"), rate: 0 }');
       const start = wf.slice(wf.indexOf("orderFulfillmentStartOrderPlaced"));
       expect(start).toContain('state.total = state.total.minus(new Decimal("5.00"));');
     });

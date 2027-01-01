@@ -32,11 +32,16 @@ import {
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateCalledOperations } from "./checks/called-operation-checks.js";
+import { validateCallerAnswers } from "./checks/caller-answer-checks.js";
 import { validateCanWriteScope } from "./checks/can-write-scope-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
 import { validateColumnNameCollisions } from "./checks/column-name-checks.js";
-import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
+import {
+  validateEventLogStarts,
+  validateServerInitialisedFields,
+  validateWorkflowStarts,
+} from "./checks/constructibility-checks.js";
 import { validateContextRootNames } from "./checks/context-root-name-checks.js";
 import { validateContractNames } from "./checks/contract-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
@@ -53,7 +58,6 @@ import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import { validateEnumValuesNeverSet } from "./checks/enum-value-never-set-checks.js";
 import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
-import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateForeignAnswers } from "./checks/foreign-answer-checks.js";
 import { validateFrozenTargets, warnExperimentalTargets } from "./checks/frozen-target-checks.js";
@@ -133,6 +137,7 @@ import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
 import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
 import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
+import { validateRoleCompares } from "./checks/role-compare-checks.js";
 import { validateRootTypeNames } from "./checks/root-type-name-checks.js";
 import { validateRowRuledEvents } from "./checks/row-ruled-event-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
@@ -397,6 +402,8 @@ function validateLoomModelIn(
   validateListenersAtMostOnce([...allContexts(loom)], diags);
   // The `as { … }` test principals, against each system's `user { … }` block.
   validateTestPrincipals(loom, diags);
+  validateRoleCompares(loom, diags);
+  validateCallerAnswers(loom, diags);
   validateTestTenantContexts(loom, diags);
   validateTestClock(loom, diags);
   validateTestDelivery(loom, diags);
@@ -634,6 +641,7 @@ function validateLoomModelIn(
     validateApplierBodies(c, diags);
     validateLambdaBlocks(c, diags);
     validateEventLogStarts(c, diags);
+    validateWorkflowStarts(c, diags);
     validatePartConstructionOwner(c, diags);
     validateProjections(c, diags, systemOfContext.get(c));
     validateAggregateConstructible(c, diags);

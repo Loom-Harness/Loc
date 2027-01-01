@@ -323,7 +323,7 @@ const TS_SYM = {
   CreateInput: tsNamed(NODE_MODULES.row, "CreateInput"),
   ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
   gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
-  own: tsNamed(NODE_MODULES.work, "own"),
+  storeWork: tsNamed(NODE_MODULES.work, "storeWork"),
   entryOf: tsNamed(NODE_MODULES.work, "entryOf"),
   handOn: tsNamed(NODE_MODULES.work, "handOn"),
   mayRaiseOn: tsNamed(NODE_MODULES.work, "mayRaiseOn"),

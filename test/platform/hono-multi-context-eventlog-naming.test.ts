@@ -40,7 +40,7 @@ system MC {
       event Ticked { job: Job id, by: int }
       workflow Counter persistedAs: eventLog {
         jobId: Job id
-        total: int
+        total: int = 0
         create(s: Started) by s.job { emit Ticked { job: s.job, by: 1 } }
         on(t: Ticked) by t.job { emit Ticked { job: t.job, by: total } }
         apply(t: Ticked) { total := total + t.by }

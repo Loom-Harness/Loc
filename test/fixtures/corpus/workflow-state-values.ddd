@@ -60,6 +60,7 @@ system WorkflowStateValues {
     expect(ship.gift).toBe(null)
     expect(ship.weight).toBe(1.25)
     ShopApi.moveItem(id: item.id)
+    settle
     let moved = ShopApi.getShipInstance(id: item.id)
     expect(moved.gift.row).toBe(2)
     expect(moved.weight).toBe(1.75)

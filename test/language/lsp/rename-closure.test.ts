@@ -19,12 +19,25 @@ const MODEL = `system Shop {
   roles { admin grants [manage] }
   user { id: string  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
-  api SalesApi has routes(of: Core)
+  api SalesApi has routes(of: Core) {
+    route POST "/receipts/issue" send Sales.IssueReceipt { note: header "X-Note" }
+  }
   ui WebApp has pages(of: [SalesApi]), home {
     on Sales.ReceiptIssued(e) { }
     component Glance(shown: Item) {
       body: Stack { actions(of: Item, via: [SalesApi], id: shown.id, from: shown, except: [waive]) }
     }
+    page About {
+      route: "/about"
+      action leave() { navigate(About) }
+      action open() { navigate(Help.Faq()) }
+      body: Stack { Button { "Leave", onClick: leave }, Button { "Open", onClick: open } }
+    }
+    area Help {
+      page Faq { route: "/faq" body: Anchor { "About", to: About() } }
+      page Terms { route: "/terms" body: Anchor { "Questions", to: Help.Faq() } }
+    }
+    frame: Frame { nav: Nav { NavLink { About(), label: "About" }, menu(except: [About, Help.Faq]) } }
   }
   subdomain Core {
     permissions { manage }
@@ -68,13 +81,14 @@ const MODEL = `system Shop {
       }
       workflow Issue {
         receipt: Receipt id
+        last: int = 0
         create(n: string) {
           let made: Receipt id = send IssueReceipt { note: n }
           send TouchAll { by: n }
           let again = Receipt.get(made)
           emit ReceiptIssued { receipt: made, total: again.total }
         }
-        on(e: ReceiptIssued) by e.receipt { let z = Receipt.get(e.receipt) }
+        on(e: ReceiptIssued) by e.receipt { let z = Receipt.get(e.receipt)  last := e.total }
       }
       projection Totals {
         total: int
@@ -83,6 +97,11 @@ const MODEL = `system Shop {
         where r.total > 0
         join Item as i on r.item
         select total = r.total, note = i.title
+      }
+      projection Issued key: receipt {
+        receipt: Receipt id
+        sum: int
+        on(e: ReceiptIssued) by e.receipt { sum := sum + e.total }
       }
       policy { write Item requires currentUser.permissions.contains(manage) }
     }
@@ -188,7 +207,16 @@ describe("rename — from a use site", () => {
     ["a macro argument naming an api", "pages(of: [SalesApi])", "SalesApi", "ShopApi", "["],
     ["the api of a page macro", "via: [SalesApi]", "SalesApi", "ShopApi", "["],
     ["an operation a page macro leaves out", "except: [waive]", "waive", "forgo", "["],
+    ["the page of a link", "to: Help.Faq()", "Faq", "Questions", "."],
+    ["the area of a link", "to: Help.Faq()", "Help", "Aid"],
+    ["the page of a bare `navigate`", "navigate(About)", "About", "Us"],
+    ["a page the menu leaves out", "menu(except: [About", "About", "Us", "["],
+    ["a state field a workflow assigns", "last := e.total", "last", "latest"],
+    ["a field a fold assigns", "sum := sum", "sum", "amount"],
+    ["the key of a projection", "key: receipt", "receipt", "slip"],
     ["a traceability ref", "Core.Sales.Item.touch,", "Item", "Product"],
+    ["a record a route sends", "send Sales.IssueReceipt {", "IssueReceipt", "BookReceipt"],
+    ["a field a route binds", '{ note: header "X-Note" }', "note", "memo"],
     ["a retrieval", "Item.all(ItemsByTitle)", "ItemsByTitle", "ByTitle"],
   ];
   it.each(cases)("%s", async (_label, line, name, newName, after) => {
@@ -201,6 +229,20 @@ describe("rename — from a use site", () => {
     await expect(renameAt(tokenIn("aggregate Receipt has", "Receipt"), "Item")).rejects.toThrow(
       /would leave the model invalid/,
     );
+  });
+
+  it.each([
+    ["a page a bare `navigate` would confuse with another", "navigate(About)", "About", "Faq"],
+    ["a page of an area that takes the name `navigate` reads", "page Terms {", "Terms", "About"],
+    ["a state field a local hides", "last := e.total", "last", "z"],
+    [
+      "a state field that hides an outer name",
+      "receipt: Receipt id\n        last",
+      "receipt",
+      "Receipt",
+    ],
+  ])("refuses %s", async (_, line, name, newName) => {
+    await expect(renameAt(tokenIn(line, name), newName)).rejects.toThrow(/would name another/);
   });
 
   it("refuses a name whose declaration it cannot find, naming the site", async () => {
@@ -278,6 +320,11 @@ describe("rename — the toolkit", () => {
     expect(patched.ok).toBe(false);
     expect(patched.text).toBe(MODEL);
     expect(patched.errors[0]!.message).toContain("derived display");
+  });
+
+  it("answers a refusal of the editor's rename, and does not throw it", async () => {
+    const renamed = await rename(MODEL, "Sales.Receipt", "Item");
+    expect("error" in renamed && renamed.error).toBe("refused");
   });
 
   it("`applyPatches` rewrites a dotted traceability ref", async () => {

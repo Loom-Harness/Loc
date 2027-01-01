@@ -32,7 +32,7 @@ system FulfillmentSys {
 
       workflow OrderFulfillment {
         orderId: Order id          // correlation — one instance per order
-        attempts: int              // typed saga state
+        attempts: int = 0              // typed saga state
 
         // Starter: allocates the instance, requests a shipment.
         create(p: OrderPlaced) by p.order {

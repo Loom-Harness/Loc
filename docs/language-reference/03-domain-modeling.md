@@ -957,7 +957,7 @@ context Orders {
     immutable slug: string             // set once at creation
     protected reviews: int = 0         // an operation changes it; clients only read
     stamped createdAt: datetime        // the stamp below sets it; clients only read
-    token revision: int                // server-owned; on reads only
+    token revision: int = 0            // server-owned; on reads only
     secret couponCode: string          // accepted on write; never sent back
     internal internalScore: int = 0    // hidden from clients
     status: Status = Open
@@ -1055,7 +1055,7 @@ class OrderResponse(BaseModel):
 
 ### A server-owned field must have a value
 
-`protected` / `internal` take a field off the create input, so the model has to say its first value. (A `stamped` field has its rule, and a `token` is the server's own counter.) There are three ways:
+`protected` / `internal` / `token` take a field off the create input, so the model has to say its first value. (A `stamped` field has its rule. The built-in token `rowVersion` starts at 1; a `token` you declare is a field like any other, and nothing counts it up by itself.) There are three ways:
 
 | Write | A new row holds |
 |---|---|
@@ -1098,6 +1098,8 @@ so it is not on the create input, and nothing in the model says its first value.
 ('protected total: … = <expr>'), set it in the body of the 'create' ('total := …'), or make it optional
 ('protected total: …?'). If a rule sets it, declare it 'stamped' with its 'stamp onCreate'.
 ```
+
+How a record is stored does not change this rule. It holds for [the state of a workflow](13-workflows.md#a-state-field-must-have-a-first-value) and for every field of [an event-sourced aggregate](06-behavior-and-statements.md#applye-event--the-event-sourcing-fold), which have no create input at all. A folded projection has its own rule: a fresh row starts at [its type's zero](10-repositories-and-queries.md#folded--key--one-event).
 
 ## `unique (…)` — the set-level invariant
 

@@ -18,6 +18,7 @@ import { historyStoreModule, NODE_MODULES } from "../../../../generator/typescri
 import { readHeld } from "../../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
+import { gateStatements, tsNot, tsPlain } from "../../../../generator/typescript/ts-syntax.js";
 import {
   refusalWith,
   tsNotFoundThrow,
@@ -53,7 +54,6 @@ import {
   type WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import type { RequiresStmtIR } from "../../../../ir/util/op-gates.js";
-import { walkExprDeep, walkWorkflowStmtsDeep } from "../../../../ir/util/walk.js";
 import { notFoundStmtDetail } from "../../../../ir/util/wire-policy.js";
 import { type RepoOp, repoOpVerb, repoVerbMethod } from "../../../../util/repository-contract.js";
 import type { BodyActs, GateArgs } from "../body-acts.js";
@@ -142,22 +142,6 @@ export function carriedLetLines(
   };
 }
 
-/** Whether a gate compares a claim to a literal or an enum value, and tests
- *  nothing for null. */
-function narrowsAClaim(gate: ExprIR): boolean {
-  let compares = false;
-  let testsNull = false;
-  const isNull = (e: ExprIR) => e.kind === "literal" && e.lit === "null";
-  const isValue = (e: ExprIR) =>
-    e.kind === "literal" || (e.kind === "ref" && e.refKind === "enum-value");
-  walkExprDeep(gate, (e) => {
-    if (e.kind !== "binary" || (e.op !== "==" && e.op !== "!=")) return;
-    if (isNull(e.left) || isNull(e.right)) testsNull = true;
-    else if (isValue(e.left) || isValue(e.right)) compares = true;
-  });
-  return compares && !testsNull;
-}
-
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -217,36 +201,22 @@ export function honoWorkflowStmtTarget(
   // A field handed on as it was sent keeps "left out" apart from `null`, which a create
   // field with a default asks for.
   const given = (e: ExprIR): string => asSent.get(e) ?? renderArg(e);
-  // How many gates the body runs: past the throw of one that compares a claim to
-  // a literal, TypeScript narrows the claim, and a later gate comparing it to
-  // another literal does not compile (TS2367).
-  let gateCount = 0;
-  for (const top of gates.statements) {
-    walkWorkflowStmtsDeep(top, (s) => {
-      if (s.kind === "requires") gateCount++;
-      gateCount +=
-        gates.beforeRead(s).length +
-        gates.atCall(s).length +
-        gates.beforeLoad(s).length +
-        gates.afterLoad(s).length;
-    });
-  }
-  // A refusal's predicate, widened to `boolean` where it would narrow a claim
-  // another gate may read.  A null test stays: the body may rely on it.
-  const gatePredicate = (expr: ExprIR, rendered: string, widen = false): string =>
-    expr.kind !== "literal" && (widen || (gateCount > 1 && narrowsAClaim(expr)))
-      ? `(${rendered}) as boolean`
-      : rendered;
+  const gateLine = (holds: string, g: { source: string }, indent: string): string[] =>
+    gateStatements([
+      {
+        holds,
+        refuse: `throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`,
+      },
+    ]).map((l) => `${indent}${l}`);
   // The read gate of a row, which opens the body: 403.  A gate of the act that follows
-  // is a function of the gates module (`hoistedArgs`), never text here.  Widened to
-  // `boolean`: a claim compared to literals would otherwise narrow, past the throw, the
-  // claim a later gate compares to other literals (TS2367).
-  const readGateLine = (g: { expr: ExprIR; source: string }, indent: string): string => {
-    // A reactor reaches this gate as the system principal.
-    const expr = gateForAnyPrincipal(g.expr);
-    const rendered = renderModuleExpr(expr, { thisName: "this", existsWork: WORK });
-    return `${indent}if (!(${gatePredicate(expr, rendered, true)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
-  };
+  // is a function of the gates module (`hoistedArgs`), never text here.  A reactor
+  // reaches this one as the system principal.
+  const readGateLine = (g: { expr: ExprIR; source: string }, indent: string): string[] =>
+    gateLine(
+      renderModuleExpr(gateForAnyPrincipal(g.expr), { thisName: "this", existsWork: WORK }),
+      g,
+      indent,
+    );
   // A row the body read across tenants is written inside a tenant block only
   // when it is of that block's tenant: the write is refused, and the
   // reaction's transaction rolls back (`plan/cross-tenant-writes.ts`).
@@ -330,12 +300,10 @@ export function honoWorkflowStmtTarget(
         ? tsRuleParams(st, renderArg, undefined, ctx, `${WORK}.caller.user ?? null`)
         : undefined;
       return [
-        `${indent}if (!(${renderArg(st.expr)})) throw ${refusalWith(params, (given) => `new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${given})`)};`,
+        `${indent}if (${tsNot(tsPlain(renderArg(st.expr)))}) throw ${refusalWith(params, (given) => `new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${given})`)};`,
       ];
     },
-    requires: (st, indent) => [
-      `${indent}if (!(${gatePredicate(st.expr, renderArg(gateForAnyPrincipal(st.expr)))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
-    ],
+    requires: (st, indent) => gateLine(renderArg(gateForAnyPrincipal(st.expr)), st, indent),
     emit: (st, indent) => {
       const fieldList = [
         `type: "${st.eventName}"`,
@@ -401,7 +369,7 @@ export function honoWorkflowStmtTarget(
       // calls on its row before it, and their row-reading gates right after it
       // (`gates`), as the derived route's ladder does.
       return [
-        ...gates.beforeRead(st).map((g) => readGateLine(g, indent)),
+        ...gates.beforeRead(st).flatMap((g) => readGateLine(g, indent)),
         ...gatesAtLoad(gates.beforeLoad(st), false, indent),
         ...load,
         ...gatesAtLoad(gates.afterLoad(st), true, indent),
@@ -475,7 +443,7 @@ export function honoWorkflowStmtTarget(
       const thenCarry = carry(st.thenBody, inner);
       const elseCarry = carry(st.elseBody, inner);
       // A by-id source runs its read gates before the read (`gates`).
-      const readGateLines = gates.beforeRead(st).map((g) => readGateLine(g, indent));
+      const readGateLines = gates.beforeRead(st).flatMap((g) => readGateLine(g, indent));
       // A guard — nothing on a hit, the 404 on a miss — reads as one negated
       // branch; the binding stays narrowed to non-null after it.
       if (thenLines.length === 0 && thenCarry.length === 0 && elseLines.length > 0) {

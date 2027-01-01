@@ -25,10 +25,9 @@
 //
 // A predicate over claims every caller has is left as written.
 
-import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import type { DomainServiceOperationIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
-import { catalogueRoleNames } from "../util/role-names.js";
+import { claimReadingOf } from "../util/caller-claims.js";
 import {
   absentableClaims,
   admitsOnlyOnTrue,
@@ -42,9 +41,7 @@ import {
 } from "../util/row-scope.js";
 import { isIdOf } from "../util/tenancy-registry.js";
 import { walkExprDeep } from "../util/walk.js";
-import { membershipRole } from "./membership-role.js";
 import {
-  callerTenantClaims,
   comparesCarriers,
   heldKey,
   heldWhere,
@@ -53,40 +50,6 @@ import {
   tenantCompareOf,
   tenantComparesOf,
 } from "./tenant-compare.js";
-
-/** Which claims a caller of `sys` can lack, or undefined when none. */
-export function claimReadingOf(sys: SystemIR): ClaimReading | undefined {
-  const optional = new Set(
-    (sys.user?.fields ?? [])
-      .filter((f) => f.optional || f.type.kind === "optional")
-      .map((f) => f.name),
-  );
-  const roles = catalogueRoleNames(sys);
-  if (roles.length > 0 || membershipRole(sys) !== undefined) optional.add(PRINCIPAL_ROLE);
-  for (const claim of callerTenantClaims(sys)) optional.add(claim);
-  if (optional.size === 0) return undefined;
-  return {
-    mayLack: (claim) => optional.has(claim),
-    // A role outside the catalogue counts as absent.
-    present: (claim) =>
-      roles.length > 0 && claim.kind === "member" && claim.member === PRINCIPAL_ROLE
-        ? anyOf(roles.map((r) => isRole(claim, r)))
-        : present(claim),
-  };
-}
-
-function isRole(claim: ClaimRead, role: string): ExprIR {
-  const string = { kind: "primitive", name: "string" } as const;
-  return {
-    kind: "binary",
-    op: "==",
-    left: claim,
-    right: { kind: "literal", lit: "string", value: role },
-    leftType: string,
-    rightType: string,
-    resultType: { kind: "primitive", name: "bool" },
-  };
-}
 
 /** Properties whose value is an authorization predicate, wherever they occur. */
 const PREDICATE_KEYS: ReadonlySet<string> = new Set([
@@ -193,7 +156,7 @@ function readsOfServices(sys: SystemIR): ServiceReads {
   return reads;
 }
 
-const ABSENT: ClaimReading = { mayLack: () => true, present };
+const ABSENT: ClaimReading = { mayLack: () => true, present, shownBy: () => true };
 const PRINCIPAL = { kind: "entity", name: "__User__", declKind: "principal" } as const;
 const absentClaim = (member: string): ClaimRead => ({
   kind: "member",
@@ -275,7 +238,10 @@ class Rewrite {
     if (!isObject(stmt) || (stmt.kind !== "let" && stmt.kind !== "expr-let")) return scope;
     const name = stmt.name as string;
     const value = stmt.expr as ExprIR;
-    const read = absentableClaims(value, this.reading, scope.claims);
+    // A permission query answers a caller without the claim: what it says is known.
+    const read = isPermissionQuery(value)
+      ? []
+      : absentableClaims(value, this.reading, scope.claims);
     const claims =
       read.length > 0 || scope.claims.has(name)
         ? new Map([...scope.claims, [name, read]])
@@ -294,7 +260,11 @@ class Rewrite {
     };
     for (const [key, value] of Object.entries(node)) {
       if (key === "origin") continue;
-      if (isExpr(value) && this.holdsPredicate(node, key)) set(key, this.predicate(value, scope));
+      if (
+        isExpr(value) &&
+        (this.holdsPredicate(node, key) || this.isCallerPrecondition(node, key, value, scope))
+      )
+        set(key, this.predicate(value, scope));
       else if (isExpr(value) && this.reads && holdsQuery(node, key))
         set(key, this.predicate(value, scope));
       else if (key === "contextFilters" && Array.isArray(value)) {
@@ -311,6 +281,8 @@ class Rewrite {
     if (PREDICATE_KEYS.has(key)) return true;
     // `requires …` as a statement.
     if (key === "expr") return node.kind === "requires";
+    // The gates a permission query answers with.
+    if (key === "inner") return node.kind === "paren" && node.can !== undefined;
     // The row condition of a policy rule, and the rows a subquery may see: the
     // read scope of the aggregate it quantifies is part of its `where`.
     if (key === "where")
@@ -318,6 +290,16 @@ class Rewrite {
         node.kind === "exists" || ("aggregate" in node && ("level" in node || "access" in node))
       );
     return false;
+  }
+
+  /** A `precondition` that asks of a claim the caller can lack is a gate.  One over the row
+   *  and the arguments alone is a condition of the body. */
+  private isCallerPrecondition(node: Fields, key: string, value: ExprIR, scope: Scope): boolean {
+    return (
+      key === "expr" &&
+      node.kind === "precondition" &&
+      absentableClaims(value, this.reading, scope.claims).length > 0
+    );
   }
 
   /** `scope` where `condition` was found to be `want`, for as long as the caller stays: the
@@ -518,6 +500,9 @@ function canBeNull(e: ExprIR): boolean {
   const type = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
   return type?.kind === "optional";
 }
+
+const isPermissionQuery = (e: ExprIR | undefined): boolean =>
+  e?.kind === "paren" && (e.can !== undefined || isPermissionQuery(e.inner));
 
 /** How `heldKey` names a claim. */
 const CLAIM = "currentUser.";

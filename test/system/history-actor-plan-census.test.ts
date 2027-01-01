@@ -59,7 +59,7 @@ system S {
           : ""
       }
       aggregate Note is changeAudited, tenantOwned has crud { body: string }
-      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.membersManage)  write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
   storage pg { type: postgres }

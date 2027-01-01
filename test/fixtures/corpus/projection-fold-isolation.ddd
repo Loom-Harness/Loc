@@ -45,8 +45,10 @@ system FoldIsolationSys {
   test e2e "a failing fold leaves the command committed and the read model as it was" against d {
     let a = BillingApi.createAccount(owner: "Ada", charges: 0)
     BillingApi.chargeAccount(id: a.id, amount: "600000000000000.00")
+    settle
     let before = BillingApi.getTotals(key: a.id)
     BillingApi.chargeAccount(id: a.id, amount: "600000000000000.00")
+    expect(settle).toPark()
     expect(BillingApi.getAccountById(id: a.id).charges).toBe(2)
     expect(BillingApi.getTotals(key: a.id).total).toBe(before.total)
     expect(BillingApi.listTotals().items.count()).toBe(1)

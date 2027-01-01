@@ -68,6 +68,10 @@ const PREDICATED: Record<string, readonly [count: number, why: string]> = {
     1,
     "the zod emitters every target shares spell `z` as plain text, and this reads the finished module",
   ],
+  "src/generator/react/enums-module.ts": [
+    1,
+    "a schema file takes a long value list from the enum module once both are finished",
+  ],
 };
 const ROOTS = Object.values(SURFACES).flatMap((s): readonly string[] => s.roots);
 

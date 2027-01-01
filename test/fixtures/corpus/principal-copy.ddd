@@ -96,6 +96,7 @@ system PrincipalCopy {
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
     let n = NotesApi.createNote(body: "hello")
     NotesApi.fileNote(id: n.id)
+    settle
     let receipts = NotesApi.listReceipts()
     expect(receipts.total).toBe(1)
     expect(receipts.items.first().note).toBe("hello")

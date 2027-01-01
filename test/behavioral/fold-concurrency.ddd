@@ -35,10 +35,10 @@ system FoldConcurrency {
       }
       workflow Tally {
         order: Order id
-        kept: int
-        packed: int
-        paid: int
-        sent: int
+        kept: int = 0
+        packed: int = 0
+        paid: int = 0
+        sent: int = 0
         create(e: Kept) by e.order { kept := kept + 1 }
         create byPacked(e: Packed) by e.order { packed := packed + 1 }
         on(e: Kept) by e.order { kept := kept + 1 }
@@ -49,15 +49,15 @@ system FoldConcurrency {
       // Started by a request, once, and continued by a reaction.
       workflow Visit {
         orderId: Order id
-        visits: int
-        paid: int
+        visits: int = 0
+        paid: int = 0
         create(orderId: Order id, n: int) { visits := visits + n }
         on(e: Paid) by e.order { paid := paid + 1 }
       }
       event Counted { order: Order id }
       workflow Ledger persistedAs: eventLog {
         order: Order id
-        total: int
+        total: int = 0
         create(e: Kept) by e.order { emit Counted { order: e.order } }
         create byPacked(e: Packed) by e.order { emit Counted { order: e.order } }
         on(e: Kept) by e.order { emit Counted { order: e.order } }
@@ -68,7 +68,7 @@ system FoldConcurrency {
       event Called { order: Order id }
       workflow Log persistedAs: eventLog {
         orderId: Order id
-        calls: int
+        calls: int = 0
         create(orderId: Order id) { emit Called { order: orderId } }
         apply(c: Called) { calls := calls + 1 }
       }

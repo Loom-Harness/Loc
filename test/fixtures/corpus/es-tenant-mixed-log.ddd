@@ -24,7 +24,7 @@ system EsTenantMixedLog {
       event Tracked { ledger: Ledger id }
       workflow Track persistedAs: eventLog {
         ledger: Ledger id
-        seen: int
+        seen: int = 0
         create(e: Opened) by e.ledger { emit Tracked { ledger: e.ledger } }
         on(e: Noted) by e.ledger { emit Tracked { ledger: e.ledger } }
         apply(e: Tracked) { ledger := e.ledger  seen := seen + 1 }

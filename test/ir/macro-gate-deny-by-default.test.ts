@@ -132,7 +132,7 @@ describe("the spliced gate reaches the generated routes", () => {
       file: "api/projects/project.gates.ts",
       // The update and the destroy check once more before they load the row.
       gates: 5,
-      gate: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "manager")) as boolean)) throw new ForbiddenError("Forbidden: Manager()");',
+      gate: 'if (work.caller.user.isSystem || work.caller.user.role !== "manager") throw new ForbiddenError("Forbidden: Manager()");',
       markers: ["function newProject", "function updateProject", "function destroyProject"],
     },
     {
@@ -246,7 +246,7 @@ system Demo {
     const src = files.get("api/projects/project.gates.ts")!;
     const hits =
       src.split(
-        'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "manager")) as boolean)) throw new ForbiddenError',
+        'if (work.caller.user.isSystem || work.caller.user.role !== "manager") throw new ForbiddenError',
       ).length - 1;
     // Each checks once before the load and once at the act.
     expect(hits).toBe(4);

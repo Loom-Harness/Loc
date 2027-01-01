@@ -5,16 +5,6 @@
     {
       "seq": 0,
       "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 1,
-      "method": "POST",
       "path": "/api/sheets",
       "status": 201,
       "body": {
@@ -22,7 +12,7 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 1,
       "method": "POST",
       "path": "/api/sheets/{id}/scale",
       "status": 422,
@@ -36,7 +26,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "POST",
       "path": "/api/sheets/{id}/raise",
       "status": 422,
@@ -50,14 +40,14 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 3,
       "method": "POST",
       "path": "/api/sheets/{id}/total",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 5,
+      "seq": 4,
       "method": "POST",
       "path": "/api/sheets/{id}/total",
       "status": 422,
@@ -71,14 +61,14 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 5,
       "method": "POST",
       "path": "/api/sheets/{id}/count",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 7,
+      "seq": 6,
       "method": "POST",
       "path": "/api/sheets/{id}/count",
       "status": 422,
@@ -92,7 +82,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 7,
       "method": "POST",
       "path": "/api/sheets/{id}/measure",
       "status": 422,
@@ -106,7 +96,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 8,
       "method": "POST",
       "path": "/api/sheets/{id}/extend",
       "status": 422,
@@ -120,7 +110,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 9,
       "method": "POST",
       "path": "/api/sheets/{id}/cut",
       "status": 422,
@@ -134,7 +124,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 10,
       "method": "GET",
       "path": "/api/sheets/{id}",
       "status": 200,
@@ -151,35 +141,35 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 11,
       "method": "POST",
       "path": "/api/sheets/{id}/scale",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 12,
       "method": "POST",
       "path": "/api/sheets/{id}/extend",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 14,
+      "seq": 13,
       "method": "POST",
       "path": "/api/sheets/{id}/cut",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 14,
       "method": "POST",
       "path": "/api/sheets/{id}/measure",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
+      "seq": 15,
       "method": "GET",
       "path": "/api/sheets/{id}",
       "status": 200,
@@ -206,7 +196,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 16,
       "method": "GET",
       "path": "/api/sheets",
       "status": 200,
@@ -235,17 +225,7 @@
       ]
     },
     {
-      "seq": 18,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 19,
+      "seq": 17,
       "method": "POST",
       "path": "/api/crates",
       "status": 201,
@@ -254,7 +234,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 18,
       "method": "POST",
       "path": "/api/crates/{id}/cut",
       "status": 422,
@@ -268,14 +248,14 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 19,
       "method": "POST",
       "path": "/api/crates/{id}/cut",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 22,
+      "seq": 20,
       "method": "GET",
       "path": "/api/crates/{id}",
       "status": 200,
@@ -292,7 +272,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 21,
       "method": "GET",
       "path": "/api/crates",
       "status": 200,
@@ -311,7 +291,7 @@
       ]
     },
     {
-      "seq": 24,
+      "seq": 22,
       "method": "POST",
       "path": "/api/reels",
       "status": 201,
@@ -320,7 +300,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 23,
       "method": "POST",
       "path": "/api/reels/{id}/scale",
       "status": 422,
@@ -334,14 +314,14 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 24,
       "method": "POST",
       "path": "/api/reels/{id}/scale",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 25,
       "method": "GET",
       "path": "/api/reels/{id}",
       "status": 200,
@@ -353,7 +333,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 26,
       "method": "GET",
       "path": "/api/reels",
       "status": 200,
@@ -367,7 +347,7 @@
       ]
     },
     {
-      "seq": 29,
+      "seq": 27,
       "method": "GET",
       "path": "/api/reels/{id}/events",
       "status": 200,
@@ -395,7 +375,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 28,
       "method": "POST",
       "path": "/api/tallies",
       "status": 201,
@@ -404,7 +384,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 29,
       "method": "POST",
       "path": "/api/tallies/{id}/tell",
       "status": 422,
@@ -418,34 +398,14 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 30,
       "method": "POST",
       "path": "/api/tallies/{id}/tell",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 33,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 34,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 35,
+      "seq": 31,
       "method": "GET",
       "path": "/api/projections/heard/{id}",
       "status": 200,
@@ -455,7 +415,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 32,
       "method": "GET",
       "path": "/api/projections/heard",
       "status": 200,
@@ -473,7 +433,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 33,
       "method": "GET",
       "path": "/api/tallies/{id}",
       "status": 200,
@@ -484,7 +444,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 34,
       "method": "GET",
       "path": "/api/tallies",
       "status": 200,
@@ -503,17 +463,7 @@
       }
     },
     {
-      "seq": 39,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 40,
+      "seq": 35,
       "method": "POST",
       "path": "/api/reels",
       "status": 201,
@@ -522,14 +472,14 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 36,
       "method": "POST",
       "path": "/api/reels/{id}/add",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 42,
+      "seq": 37,
       "method": "POST",
       "path": "/api/reels/{id}/add",
       "status": 422,
@@ -543,14 +493,14 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 38,
       "method": "POST",
       "path": "/api/reels/{id}/pay",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 44,
+      "seq": 39,
       "method": "POST",
       "path": "/api/reels/{id}/pay",
       "status": 422,
@@ -564,14 +514,14 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 40,
       "method": "POST",
       "path": "/api/reels/{id}/turn",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 46,
+      "seq": 41,
       "method": "POST",
       "path": "/api/reels/{id}/turn",
       "status": 422,
@@ -585,7 +535,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 42,
       "method": "GET",
       "path": "/api/reels/{id}",
       "status": 200,
@@ -602,7 +552,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 43,
       "method": "GET",
       "path": "/api/reels/{id}/events",
       "status": 200,
@@ -644,7 +594,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 44,
       "method": "POST",
       "path": "/api/crates",
       "status": 201,
@@ -653,7 +603,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 45,
       "method": "POST",
       "path": "/api/workflows/till",
       "status": 422,
@@ -667,14 +617,14 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 46,
       "method": "POST",
       "path": "/api/workflows/till",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 52,
+      "seq": 47,
       "method": "GET",
       "path": "/api/workflows/till/instances/{id}",
       "status": 200,
@@ -684,7 +634,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 48,
       "method": "GET",
       "path": "/api/workflows/till/instances",
       "status": 200,
@@ -702,17 +652,7 @@
       }
     },
     {
-      "seq": 54,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 55,
+      "seq": 49,
       "method": "POST",
       "path": "/api/entries",
       "status": 201,
@@ -721,7 +661,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 50,
       "method": "GET",
       "path": "/api/entries/{id}",
       "status": 200,
@@ -732,7 +672,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 51,
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
@@ -751,14 +691,14 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 52,
       "method": "GET",
       "path": "/api/entries-over?limit=1e-7",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 59,
+      "seq": 53,
       "method": "GET",
       "path": "/api/projections/entry_sum",
       "status": 200,
@@ -767,7 +707,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 54,
       "method": "POST",
       "path": "/api/entries",
       "status": 201,
@@ -776,7 +716,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 55,
       "method": "GET",
       "path": "/api/projections/entry_sum_wide",
       "status": 200,
@@ -785,7 +725,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 56,
       "method": "GET",
       "path": "/api/projections/entry_sum",
       "status": 500,
@@ -802,7 +742,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 57,
       "method": "PATCH",
       "path": "/api/sheets",
       "status": 405,
@@ -816,7 +756,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 58,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -830,7 +770,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 59,
       "method": "POST",
       "path": "/api/sheets",
       "status": 400,
@@ -844,7 +784,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 60,
       "method": "GET",
       "path": "/api/projections/heard/{id}",
       "status": 404,
@@ -858,7 +798,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 61,
       "method": "GET",
       "path": "/api/workflows/till/instances/{id}",
       "status": 404,
@@ -872,7 +812,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 62,
       "method": "POST",
       "path": "/api/sheets/{id}/total",
       "status": 422,

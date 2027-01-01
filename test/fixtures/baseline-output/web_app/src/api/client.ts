@@ -90,6 +90,7 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
   log.debug(`<- ${response.status} ${method} ${path} (${durationMs}ms)`);
   return body;
 }
+
 // Silent renewal (auth: ui): a 401 usually means the access-token cookie
 // expired, so POST /auth/refresh once to rotate it (the backend swaps the
 // HttpOnly session + refresh cookies) and retry the original request.  A single

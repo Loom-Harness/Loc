@@ -84,7 +84,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/invoice.gates.ts",
-        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "agent")) as boolean))',
+        find: 'if (work.caller.user.isSystem || work.caller.user.role !== "agent")',
         replace: "if (false)",
         everywhere: true,
       },
@@ -121,7 +121,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/ticket.gates.ts",
-        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "agent")) as boolean))',
+        find: 'if (work.caller.user.isSystem || work.caller.user.role !== "agent")',
         replace: "if (false)",
         everywhere: true,
       },
@@ -158,7 +158,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     sweep: "mask read Note.secret POST /api/workflows/note_title",
     edits: [
       {
-        file: "billing/noteTitle.workflow.ts",
+        file: "billing/note-title.workflow.ts",
         find: "workflowResult = n.title;",
         replace: "workflowResult = n.secret;",
       },
@@ -227,7 +227,7 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "people/member.gates.ts",
-        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "admin")) as boolean))',
+        find: 'if (work.caller.user.isSystem || work.caller.user.role !== "admin")',
         replace: "if (false)",
         everywhere: true,
       },
@@ -242,7 +242,7 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "people/member.gates.ts",
-        find: '((work.caller.user.isSystem === true) || (work.caller.user.permissions).includes("core.membersManage")) && ',
+        find: '(work.caller.user.isSystem === true || work.caller.user.permissions.includes("core.membersManage")) && ',
         replace: "(true) && ",
         everywhere: true,
       },

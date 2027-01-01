@@ -234,6 +234,22 @@ export class TypeChecker {
     };
   }
 
+  /** A key of the files of a project that declare past their importers, each with what
+   *  it imports: one with no import or export is a script to TypeScript.  Projects with one key may share a program (`checkAmbient`). */
+  ambientKey(p: Project): string {
+    const keys = this.closureKeys(p.files);
+    return [...p.files]
+      .filter(
+        ([f, text]) =>
+          isModule(f) &&
+          !f.endsWith(".json") &&
+          (/^declare (?:module "|global\b)/m.test(text) || !/^(?:import|export)\b/m.test(text)),
+      )
+      .map(([f]) => `${f} ${keys(f)}`)
+      .sort()
+      .join("\n");
+  }
+
   /** Remove the install, and the compiler loaded from it: `require` would keep
    *  one compiler per sweep for as long as the process runs. */
   dispose(): void {

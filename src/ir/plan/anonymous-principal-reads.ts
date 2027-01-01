@@ -47,32 +47,53 @@ import {
   requiresSignIn,
 } from "./entry-surface.js";
 import { observersOf } from "./observers.js";
+import { projectionReadTargets } from "./route-scope.js";
 import { type ReadBypass, rowScopeRestrictions } from "./row-scope.js";
 import { serverDefaultedFields } from "./server-default.js";
 import { workflowBodyReads } from "./tenant-scope.js";
 
-/** Everything one route runs that reads the principal, as named places. */
-class RouteReads {
-  readonly sites = new Set<string>();
-  private readonly seen = new Set<object>();
+/** A place a route reaches, and the context it is declared in. */
+interface Site {
+  readonly site: string;
+  readonly context: BoundedContextIR;
+}
 
+/** Everything one route runs in `ctx` that reads the principal, as named places. */
+class RouteReads {
   constructor(
     private readonly ctx: BoundedContextIR,
     private readonly sys: SystemIR,
     /** The route knows a caller who presents a token, so testing for one means
      *  something. */
     private readonly knowsCallers: boolean,
+    /** By context and name; shared with the other contexts the route's sends reach. */
+    readonly sites = new Map<string, Site>(),
+    private readonly seen = new Set<object>(),
   ) {}
 
-  /** Needs a caller, for itself or for the rows an `exists` in it looks at. */
-  private asks(e: ExprIR | undefined): boolean {
-    return needsCaller(e, this.ctx, (name) =>
-      this.sys.subdomains.flatMap((sd) => sd.contexts).find((c) => c.name === name),
-    );
+  /** The same route in the context `name`, where a record it sends is handled. */
+  private within(name: string): RouteReads | undefined {
+    if (name === this.ctx.name) return this;
+    const ctx = this.contextNamed(name);
+    return ctx && new RouteReads(ctx, this.sys, this.knowsCallers, this.sites, this.seen);
+  }
+
+  /** Needs a caller, for itself or for the rows an `exists` in it looks at.
+   *  `home` is the context `e` is written in. */
+  private asks(e: ExprIR | undefined, home: BoundedContextIR = this.ctx): boolean {
+    return needsCaller(e, home, (name) => this.contextNamed(name));
+  }
+
+  private contexts(): BoundedContextIR[] {
+    return this.sys.subdomains.flatMap((sd) => sd.contexts);
+  }
+
+  private contextNamed(name: string): BoundedContextIR | undefined {
+    return this.contexts().find((c) => c.name === name);
   }
 
   private note(site: string): void {
-    this.sites.add(site);
+    this.sites.set(`${this.ctx.name}/${site}`, { site, context: this.ctx });
   }
 
   private once(node: object): boolean {
@@ -86,14 +107,15 @@ class RouteReads {
   }
 
   /** The row filters one read of `name` applies.  A tenant-owned aggregate is
-   *  `loom.anonymous-route-tenant-data`'s. */
-  rowFilters(name: string, ignoring?: ReadBypass): void {
-    const agg = this.aggregate(name);
+   *  `loom.anonymous-route-tenant-data`'s.  `home` is the context that declares
+   *  the aggregate: a projection may read and join another one's. */
+  rowFilters(name: string, ignoring?: ReadBypass, home: BoundedContextIR = this.ctx): void {
+    const agg = home.aggregates.find((a) => a.name === name);
     if (!agg || (this.sys.tenancy && isTenantData(agg))) return;
-    const scope = rowScopeRestrictions(agg, this.ctx.aggregates, { ignoring });
+    const scope = rowScopeRestrictions(agg, home.aggregates, { ignoring });
     const own = [...scope.restrictions, ...scope.subtypeRestrictions.map((g) => g.restriction)];
     for (const r of own) {
-      if (this.asks(r.predicate)) this.note(`the row filter on '${name}'`);
+      if (this.asks(r.predicate, home)) this.note(`the row filter on '${name}'`);
     }
   }
 
@@ -172,7 +194,13 @@ class RouteReads {
     this.observers(agg, "delete");
   }
 
+  /** A read of `p`: its query, and the row filters of what it reads and joins. */
   projection(p: ProjectionIR): void {
+    for (const t of projectionReadTargets(p, this.ctx, this.contexts())) {
+      if (t.kind === "aggregate") {
+        this.rowFilters(t.aggregate, p.query, this.contextNamed(t.context));
+      }
+    }
     const q = p.query;
     if (!q) return;
     const exprs = [
@@ -247,17 +275,9 @@ class RouteReads {
         if (p) this.projection(p);
         break;
       }
-      case "send": {
-        const target = handlerFor(this.ctx, s.record)?.handler;
-        if (target?.form === "workflow-create") this.commandCreates(target.workflow);
-        else if (target) {
-          const h = this.handlerNamed(target.name);
-          if (h && this.once(h)) {
-            this.body(`handler '${h.name}'`, h.statements, h.returnValue, true, h.rateLimit?.key);
-          }
-        }
+      case "send":
+        this.within(s.context)?.sent(s.record);
         break;
-      }
       // No body or load of their own beyond the expressions read above.
       case "precondition":
       case "requires":
@@ -282,6 +302,18 @@ class RouteReads {
       }
     }
     for (const n of nested) this.bodyStatement(site, n.stmt, tests, n.present);
+  }
+
+  /** What handles the record `record` of this context. */
+  private sent(record: string): void {
+    const target = handlerFor(this.ctx, record)?.handler;
+    if (target?.form === "workflow-create") this.commandCreates(target.workflow);
+    else if (target) {
+      const h = this.handlerNamed(target.name);
+      if (h && this.once(h)) {
+        this.body(`handler '${h.name}'`, h.statements, h.returnValue, true, h.rateLimit?.key);
+      }
+    }
   }
 
   private handlerNamed(name: string) {
@@ -341,9 +373,6 @@ class RouteReads {
       const p = this.ctx.projections?.find((x) => x.name === projection);
       if (p) {
         this.projection(p);
-        for (const t of e.rowScopes) {
-          if ("aggregate" in t) this.rowFilters(t.aggregate, p.query);
-        }
       }
     }
   }
@@ -381,9 +410,8 @@ export function anonymousPrincipalReads(sys: SystemIR): AnonymousPrincipalRead[]
       if (!open.has(route) || !context) continue;
       const reads = new RouteReads(context, sys, knowing.has(route));
       reads.entry(e);
-      for (const site of reads.sites) {
-        const key = `${context.name}/${site}`;
-        const hit = found.get(key) ?? { site, context, routes: new Set<string>() };
+      for (const [key, at] of reads.sites) {
+        const hit = found.get(key) ?? { ...at, routes: new Set<string>() };
         hit.routes.add(route);
         found.set(key, hit);
       }

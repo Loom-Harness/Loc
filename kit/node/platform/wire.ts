@@ -18,6 +18,7 @@ import type { ProblemParams } from "../kernel/problem-params";
 declare class Serialized {
   private readonly serialized: true;
 }
+
 declare class Unredacted {
   private readonly unredacted: true;
 }
@@ -31,12 +32,14 @@ export type Snapshot<T> = T & Unredacted;
 declare class ReleasedMark {
   private readonly released: true;
 }
+
 /** A stored object as the file store holds it: its bytes, and the media type
  *  recorded when it was uploaded. */
 export interface StoredObject {
   readonly body: Uint8Array;
   readonly contentType: string;
 }
+
 /** A stored object its store released to the caller it answers. */
 export type Released = StoredObject & ReleasedMark;
 
@@ -64,6 +67,7 @@ export interface AnswerContext {
   readonly req: { readonly path: string };
   readonly header: Context["header"];
 }
+
 const sender = (c: AnswerContext): Context => c as unknown as Context;
 
 /** Adds nothing for a serialized value or a scalar.  Any other value fails at

@@ -776,7 +776,7 @@ case "OrderBoard.updated":
 ```
 
 ```ddd
-workflow Shipment requires currentUser.role == agent { orderId: Order id  steps: int … }
+workflow Shipment requires currentUser.role == agent { orderId: Order id  steps: int = 0 … }
 ui Web { on Shipment.updated(k) { refetch(Shipment) } … }
 ```
 

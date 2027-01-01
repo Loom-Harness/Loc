@@ -81,6 +81,7 @@ import {
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
+import { claimsOf } from "../util/caller-claims.js";
 import { ownerKeyColumn } from "../util/column-name.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
@@ -206,6 +207,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
               rootPayloads,
             ),
           ),
+          claimsOf(undefined),
         ),
       ),
     ),
@@ -384,7 +386,12 @@ function enrichSystem(
   // A read that filters or orders by a masked field inherits the mask as a
   // gate (`mask-gates.ts`), ahead of the handler's own `policy { read … }` one.
   // Then every operation a body calls has its gates judged (`called-gates.ts`).
-  const gated = applyCalledOperationGates(applyMaskReadGates(ungated.flatMap((m) => m.contexts)));
+  const gated = applyCalledOperationGates(
+    applyMaskReadGates(
+      ungated.flatMap((m) => m.contexts),
+      claimsOf(sys),
+    ),
+  );
   const subdomains = ungated.map((m) => ({ ...m, contexts: gated.splice(0, m.contexts.length) }));
   // Derive the registry's self-scope filter from the tenancy.  See `applyRegistrySelfScope` below.
   const subdomainsScopedInContext = subdomains

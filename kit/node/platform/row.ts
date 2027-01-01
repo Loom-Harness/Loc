@@ -23,12 +23,15 @@ export type Actor<User> = Extract<Caller<User>, { readonly user: User }>;
 declare class LoadedMark {
   readonly #loaded: true;
 }
+
 declare class ChangedMark {
   readonly #changed: true;
 }
+
 declare class NewMark {
   readonly #fresh: true;
 }
+
 declare class RemovedMark {
   readonly #removed: true;
 }

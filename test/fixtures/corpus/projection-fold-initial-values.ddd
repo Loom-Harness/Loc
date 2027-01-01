@@ -56,6 +56,7 @@ system FoldInitialValuesSys {
   test e2e "a fresh folded row starts every unwritten column at its seed" against d {
     let p = ReadingApi.createArticle(path: "/home")
     ReadingApi.viewArticle(id: p.id)
+    settle
     let stats = ReadingApi.getArticleStats(key: p.id)
     expect(stats.views).toBe(1)
     expect(stats.bonus).toBe(6)

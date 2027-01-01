@@ -232,7 +232,7 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
     const go = "operation go() { emit Go { a: id } }";
     const state = (
       kept: string,
-    ) => `event Go { a: Acct id } workflow W { a: Acct id  ${kept} seen: string
+    ) => `event Go { a: Acct id } workflow W { a: Acct id  ${kept} seen: string = ""
       create(g: Go) by g.a { let e = Acct.get(g.a)  seen := e.hash } }`;
     expect(await codes(state(""), go)).toEqual(["loom.mask-flow"]);
     expect(await codes(state("secret"), go)).toEqual([]);
@@ -256,7 +256,9 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
     expect(await codes(board("secret", off), emit)).toEqual(["loom.mask-flow"]);
     const over = "projection R { h: string  from B as b  select h = b.last }";
     expect(await codes(board("secret", over), emit)).toEqual(["loom.mask-flow"]);
-    const flow = (more: string) => `${event} workflow W { a: Acct id  secret seen: string  n: int
+    const flow = (
+      more: string,
+    ) => `${event} workflow W { a: Acct id  secret seen: string = ""  n: int = 0
       create(r: Reset) by r.a { seen := r.h } } ${more}`;
     expect(await codes(flow(""), emit)).toEqual([]);
     const rows = "projection R { h: string  from W as w  select h = w.seen }";

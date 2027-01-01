@@ -252,6 +252,9 @@ export interface PlatformSurface extends PlatformDescriptor {
      * `value_computed`, `precondition_evaluated`, etc.).  Off keeps the
      * artefact lean and the domain layer pure. */
     emitTrace?: boolean;
+    /** For tests alone: keep the helpers nothing in the app reads.  Only the node
+     *  backend leaves any out. */
+    wholeHelpers?: boolean;
     /** Top-level (workspace-wide) components declared as bare
      *  `ModelMember`s in any reachable `.ddd` document — pure render
      *  functions visible to every page in every ui.  Today only the

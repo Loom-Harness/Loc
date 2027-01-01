@@ -79,17 +79,23 @@ export function pageLinkShape(chain: PostfixChain): PageLinkShape | undefined {
   return undefined;
 }
 
-/** The page a dotted path names in `ui`: a top-level page for one segment,
- *  `Area.….Page` through nested areas otherwise. */
-function pageAt(ui: Ui, path: readonly string[]): Page | undefined {
+/** What each segment of a dotted page path names in `ui`: the nested areas, then the
+ *  page.  Undefined where there is no such page. */
+export function declarationsOnPath(
+  ui: Ui,
+  path: readonly string[],
+): [...areas: Area[], page: Page] | undefined {
+  const areas: Area[] = [];
   let members: readonly AstNode[] = ui.members;
   for (let i = 0; i < path.length - 1; i++) {
     const area = members.find((m): m is Area => isArea(m) && m.name === path[i]);
     if (!area) return undefined;
+    areas.push(area);
     members = area.members;
   }
   const name = path[path.length - 1];
-  return members.find((m): m is Page => isPage(m) && m.name === name);
+  const page = members.find((m): m is Page => isPage(m) && m.name === name);
+  return page && [...areas, page];
 }
 
 /** True when `head` names a top-level area of `ui`, and no store or api. */
@@ -122,7 +128,7 @@ export function resolvePageLink(chain: PostfixChain): ResolvedPageLink | undefin
   } else if (!namesArea(ui, shape.path[0]!)) {
     return undefined;
   }
-  const page = pageAt(ui, shape.path);
+  const page = declarationsOnPath(ui, shape.path)?.at(-1) as Page | undefined;
   return page ? { ...shape, page, ui } : undefined;
 }
 

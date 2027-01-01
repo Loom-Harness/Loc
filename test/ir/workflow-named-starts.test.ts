@@ -91,7 +91,7 @@ describe("named workflow starts", () => {
         `event Counted { account: Account id, n: int }
     workflow t persistedAs: eventLog {
       ref: Account id
-      n: int
+      n: int = 0
       create(ref: Account id) { emit Counted { account: ref, n: 1 } }
       create more(${key}: Account id) { emit Counted { account: ${key}, n: 2 } }
       apply(c: Counted) { n := n + c.n }

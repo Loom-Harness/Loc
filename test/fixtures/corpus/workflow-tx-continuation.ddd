@@ -89,6 +89,7 @@ system WorkflowTxContinuation {
 
     // The on handler commits on its own.
     BankApi.startRelease(account: a.id)
+    settle
     expect(BankApi.getHoldInstance(id: a.id).amount).toBe(0)
     let notes = BankApi.listNotes()
     expect(notes.items.length).toBe(1)

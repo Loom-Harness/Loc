@@ -38,7 +38,7 @@ system KwSys {
       }
       workflow Clock persistedAs: eventLog {
         kwId: Kw id
-        total: int
+        total: int = 0
         create(end: Tock) by end.kw {
           let do = end.after + 1
           emit Tock { kw: end.kw, after: do }

@@ -39,8 +39,8 @@ system FulfillmentSys {
       // by an apply(...)).  The reactor reads folded state in a precondition.
       workflow OrderFulfillment persistedAs: eventLog {
         orderId: Order id          // correlation field → stream key
-        paid: int                  // folded state
-        cancelled: bool
+        paid: int = 0                  // folded state
+        cancelled: bool = false
 
         create(p: OrderPlaced) by p.order {
           emit PaymentRegistered { order: p.order, amount: 0 }

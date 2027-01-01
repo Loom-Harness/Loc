@@ -51,6 +51,7 @@ system FoldRow {
     as { id: "a", role: "agent" }
     let e = StaffApi.createEmployee(name: "Ada", tier: Gold, home: { street: "Main", since: "2026-01-01T10:00:00Z", fee: money("2.50"), rate: 0.5 })
     StaffApi.placeEmployee(id: e.id)
+    settle
     let b = StaffApi.getOverview(key: e.id)
     expect(b.pay).toBe("9.0000")
     expect(b.rate).toBe(1.5)
@@ -67,6 +68,7 @@ system FoldRow {
     StaffApi.updateEmployee(id: e.id, name: "Ada L.", tier: Silver, home: { street: "Side", since: "2026-02-01T10:00:00Z", fee: money("3.00"), rate: 0.25 })
     expect(StaffApi.getEmployeeById(id: e.id).name).toBe("Ada L.")
     StaffApi.placeEmployee(id: e.id)
+    settle
     expect(StaffApi.getOverview(key: e.id).moved).toBe(true)
     expect(StaffApi.getOverview(key: e.id).raised).toBe(true)
     expect(StaffApi.listEmployees().total).toBe(1)

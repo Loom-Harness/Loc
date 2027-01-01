@@ -48,6 +48,7 @@ system RaisedFile {
     DeskApi.startKeep(trail: a.id)
     DeskApi.keepIt(trail: b.id)
     DeskApi.keepByHand(trail: c.id)
+    settle
     expect(DeskApi.listTrails().items.where(t => t.note == "kept").count).toBe(3)
     DeskApi.getTrailById(id: a.id)
     expect(DeskApi.listFollowInstances().items.count()).toBe(3)

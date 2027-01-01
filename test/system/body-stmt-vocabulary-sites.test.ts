@@ -33,7 +33,7 @@ system Ledger {
   subdomain Core { context Accounts has handlers {
     event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
-      owner: string
+      owner: string?
       create open(owner: string) { ${createBody} }
       apply(e: Opened) { ${applyBody} }
     }
@@ -53,7 +53,7 @@ system Reaping {
     workflow SweepRun persistedAs: eventLog {
       sweep: Sweep id
       firedAt: datetime
-      count: int
+      count: int = 0
       create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at, n: t.n } }
       apply(r: SweepRan) { ${applyBody} }
     }
@@ -108,7 +108,7 @@ system WFN {
     event Added { order: Order id, sku: string }
     workflow Track persistedAs: eventLog {
       orderId: Order id
-      last: string
+      last: string = ""
       create(p: Started) by p.order { emit Added { order: p.order, sku: "x" } }
       apply(a: Added) {
         let l = Line { sku: a.sku }
@@ -199,7 +199,7 @@ system R {
     event Noted { order: Order id }
     workflow Fulfil {
       orderId: Order id
-      note: string
+      note: string = ""
       create(p: OrderPlaced) by p.order { note := "x" }
       on(s: Noted) by s.order {
         if let o6 = Order.find(Placed) { send PlaceOrder { id: o6.id } }

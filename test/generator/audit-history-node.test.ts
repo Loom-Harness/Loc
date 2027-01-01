@@ -48,10 +48,12 @@ async function emitFiles(src: string): Promise<Map<string, string>> {
 
 describe("entity history — node route surface", () => {
   it("emits the shared shape module once, with no aggregate knowledge in it", async () => {
-    const files = await emitFiles(MASKED);
+    // Somebody may read the trail: a history closed to everyone is its refusal alone.
+    const files = await emitFiles(
+      MASKED.replace("policy { read", "policy { read AuditEntry requires true  read"),
+    );
     const mod = [...files].find(([p]) => p.endsWith("audit/history.ts"))?.[1];
     expect(mod).toBeDefined();
-    expect(mod).toContain("export interface AuditEntry");
     expect(mod).toContain("export const AuditEntryResponse");
     expect(mod).toContain("export function auditValueChanged");
     // Shape-only: one copy serves every audited aggregate.

@@ -15,7 +15,7 @@ const SRC = `
       event Paid { order: Order id }
       workflow Fulfil {
         orderId: Order id
-        attempts: int
+        attempts: int = 0
         create(p: OrderPlaced) by p.order { emit Paid { order: p.order } }
       }
       projection ActiveFulfils {

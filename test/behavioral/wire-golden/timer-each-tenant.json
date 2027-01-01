@@ -13,16 +13,6 @@
     },
     {
       "seq": 1,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 2,
       "method": "GET",
       "path": "/api/orgs",
       "status": 200,
@@ -41,7 +31,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "GET",
       "path": "/api/orgs/{id}",
       "status": 404,
@@ -55,6 +45,19 @@
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
       }
     },
     {
@@ -72,19 +75,6 @@
     },
     {
       "seq": 5,
-      "method": "GET",
-      "path": "/api/notes",
-      "status": 200,
-      "body": {
-        "items": [],
-        "page": 1,
-        "pageSize": 20,
-        "total": 0,
-        "totalPages": 0
-      }
-    },
-    {
-      "seq": 6,
       "method": "POST",
       "path": "/__test/clock",
       "status": 200,
@@ -93,23 +83,75 @@
       }
     },
     {
-      "seq": 7,
-      "method": "POST",
-      "path": "/__test/settle",
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/notes",
       "status": 200,
       "body": {
-        "parked": [],
-        "settled": true
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Acme"
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Swept"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Acme"
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Swept"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
       }
     },
     {
       "seq": 8,
-      "method": "POST",
-      "path": "/__test/settle",
+      "method": "GET",
+      "path": "/api/notes",
       "status": 200,
       "body": {
-        "parked": [],
-        "settled": true
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Acme"
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "Swept"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
       }
     },
     {
@@ -122,7 +164,7 @@
           {
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "text": "Acme"
+            "text": "Globex"
           },
           {
             "id": "<volatile:key>",
@@ -146,7 +188,7 @@
           {
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "text": "Acme"
+            "text": "Globex"
           },
           {
             "id": "<volatile:key>",
@@ -163,78 +205,6 @@
     {
       "seq": 11,
       "method": "GET",
-      "path": "/api/notes",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "Acme"
-          },
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "Swept"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 12,
-      "method": "GET",
-      "path": "/api/notes",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "Globex"
-          },
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "Swept"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 13,
-      "method": "GET",
-      "path": "/api/notes",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "Globex"
-          },
-          {
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "Swept"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 14,
-      "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
       "body": {
@@ -244,7 +214,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 12,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -261,7 +231,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 13,
       "method": "PATCH",
       "path": "/api/orgs",
       "status": 405,
@@ -275,7 +245,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 14,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -289,7 +259,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 15,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -303,7 +273,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 16,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

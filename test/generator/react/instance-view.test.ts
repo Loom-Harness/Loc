@@ -29,7 +29,9 @@ system Shop {
         parent: Order id?
         startedOn: datetime
         tags: string[]
-        create(o: Order id) { order := o }
+        create(o: Order id, s: ShipStatus, t: Money, d: Address) {
+          order := o  status := s  total := t  dest := d  startedOn := now()
+        }
       }
     }
   }

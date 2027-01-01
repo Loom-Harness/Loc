@@ -5,8 +5,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { callerTenantClaims } from "../../src/ir/plan/tenant-compare.js";
 import type { EnrichedLoomModel, ExprIR } from "../../src/ir/types/loom-ir.js";
+import { callerTenantClaims } from "../../src/ir/util/caller-claims.js";
 import { viewForEmission } from "../../src/system/deployable-view.js";
 import { dropTsComments } from "../../src/util/ts-scan.js";
 import { expectReach } from "../_helpers/census-reach.js";

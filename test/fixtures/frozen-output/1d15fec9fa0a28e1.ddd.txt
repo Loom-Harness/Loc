@@ -43,7 +43,7 @@ system Shop {
       }
       workflow assignInIfLet {
         orderId: Order id
-        seen: int
+        seen: int = 0
         create(orderId: Order id, d: bool) {
           if let o = Order.find(Pending(d)) {
             seen := 1

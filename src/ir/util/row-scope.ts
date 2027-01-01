@@ -356,6 +356,8 @@ export interface ClaimReading {
   mayLack(claim: string): boolean;
   /** Holds exactly where the caller has the claim. */
   present(claim: ExprIR): ExprIR;
+  /** Whether a caller whose claim equals `value`, which is not null, has the claim. */
+  shownBy(claim: string, value: ExprIR): boolean;
 }
 
 /** How a condition's tenant compares read (`plan/tenant-compare.ts`): a reference to the
@@ -586,6 +588,8 @@ function known(e: ExprIR, want: boolean, k: Known): ExprIR {
   const { reading, locals } = k;
   const refs = k.refs?.within(e) ? k.refs : undefined;
   if (!refs && absentableClaims(e, reading, locals).length === 0) return want ? e : negate(e);
+  // A permission query answers true or false of everybody, so its opposite is known too.
+  if (e.kind === "paren" && e.can && !want) return notExpr(known(e.inner, true, k));
   if (e.kind === "paren") return known(e.inner, want, k);
   if (e.kind === "unary" && e.op === "!") return known(e.operand, !want, k);
   if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {
@@ -594,7 +598,7 @@ function known(e: ExprIR, want: boolean, k: Known): ExprIR {
       const shown = want ? other : negate(other);
       return {
         ...k,
-        held: new Set([...k.held, ...shownPresent(shown)]),
+        held: new Set([...k.held, ...shownPresent(shown, reading)]),
         heldRefs: new Set([...k.heldRefs, ...(k.refs?.shown(shown) ?? [])]),
       };
     };
@@ -654,11 +658,14 @@ function quantified(e: ExprIR, want: boolean, k: Known): ExprIR | undefined {
   return want ? list : notExpr(list);
 }
 
-/** `<claim> == <value that is never null>`: false for a caller without it. */
+/** `<claim> == <value that is never null>`: false for a caller without it, where the value
+ *  is one that only a present claim equals. */
 function failsWhenAbsent(e: ExprIR, k: Known): boolean {
   if (e.kind !== "binary" || e.op !== "==") return false;
-  const isLackable = (x: ExprIR): boolean =>
-    x.kind === "paren" ? isLackable(x.inner) : isClaim(x) && k.reading.mayLack(x.member);
+  const isLackable = (x: ExprIR, value: ExprIR): boolean =>
+    x.kind === "paren"
+      ? isLackable(x.inner, value)
+      : isClaim(x) && k.reading.mayLack(x.member) && k.reading.shownBy(x.member, value);
   const never = (x: ExprIR, t: TypeIR | undefined): boolean =>
     x.kind === "paren"
       ? never(x.inner, t)
@@ -668,22 +675,27 @@ function failsWhenAbsent(e: ExprIR, k: Known): boolean {
           t.kind !== "optional" &&
           absentableClaims(x, k.reading, k.locals).length === 0;
   return (
-    (isLackable(e.left) && never(e.right, e.rightType)) ||
-    (isLackable(e.right) && never(e.left, e.leftType))
+    (isLackable(e.left, e.right) && never(e.right, e.rightType)) ||
+    (isLackable(e.right, e.left) && never(e.left, e.leftType))
   );
 }
 
-/** The claims that are there wherever `e` is true, read off its conjuncts. */
-function shownPresent(e: ExprIR): string[] {
-  if (e.kind === "paren") return shownPresent(e.inner);
+/** The claims that are there wherever `e` is true, read off its conjuncts.  A null test shows
+ *  only that the token carries the claim: a role outside the catalogue passes one, and still
+ *  counts as absent. */
+function shownPresent(e: ExprIR, reading: ClaimReading): string[] {
+  if (e.kind === "paren") return shownPresent(e.inner, reading);
   if (e.kind !== "binary") return [];
-  if (e.op === "&&") return [...shownPresent(e.left), ...shownPresent(e.right)];
+  if (e.op === "&&") return [...shownPresent(e.left, reading), ...shownPresent(e.right, reading)];
   const sides = [e.left, e.right];
   const claim = sides.find(isClaim);
   const other = sides.find((s) => s !== claim);
   if (claim === undefined || other?.kind !== "literal") return [];
   const isNull = other.lit === "null";
-  return (e.op === "!=" && isNull) || (e.op === "==" && !isNull) ? [claim.member] : [];
+  const shows = isNull
+    ? e.op === "!=" && asksAboutAbsence(reading.present(claim))
+    : e.op === "==" && reading.shownBy(claim.member, other);
+  return shows ? [claim.member] : [];
 }
 
 /** Definitely-true (`want`) or definitely-false (`!want`) as a two-valued
@@ -784,7 +796,7 @@ function isIsSystem(e: ExprIR): boolean {
 
 /** Constant-fold the boolean skeleton: true / false where it is decided,
  *  undefined where it still depends on something. */
-function foldConst(e: ExprIR): boolean | undefined {
+export function foldConst(e: ExprIR): boolean | undefined {
   if (e.kind === "paren") return foldConst(e.inner);
   if (e.kind === "literal" && e.lit === "bool") return e.value === "true";
   if (e.kind === "unary" && e.op === "!") {

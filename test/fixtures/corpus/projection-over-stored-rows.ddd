@@ -74,6 +74,7 @@ system StoredRows {
   test e2e "a read over a stored row answers each field in its declared form" against d {
     let p = ShopApi.createProduct(name: "Lamp")
     ShopApi.rateProduct(id: p.id, score: 4.5, fee: money("2.50"))
+    settle
     let first = ShopApi.listRecentRatings().items.first()
     expect(first.product).toBe(p.id)
     expect(first.score).toBe(4.5)
@@ -84,6 +85,7 @@ system StoredRows {
     expect(opened.verdict).toBeNull()
     expect(opened.rounds).toBe(1)
     ShopApi.judgeProduct(id: p.id)
+    settle
     expect(ShopApi.listRecentRatings().items.first().verdict).toBe(Good)
     expect(ShopApi.listOpenReviews().items.first().verdict).toBe(Good)
 

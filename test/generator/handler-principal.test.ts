@@ -120,7 +120,7 @@ describe("a routed handler that reads currentUser binds it", () => {
     expect(dispatch.split(bind).length - 1).toBe(2);
     expect(fileEndingWith(files, "api/routes.ts")).not.toContain("currentUser");
     expect(dispatch).toContain(
-      'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError(',
+      'if (currentUser.isSystem || currentUser.role !== "agent") throw new ForbiddenError(',
     );
     const plain = fileEndingWith(
       await generateSystemFiles(withPlurals(handWritten("node", false))),

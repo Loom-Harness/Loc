@@ -81,6 +81,7 @@ system SeveralDatabases {
   test e2e "an event raised in one database reaches a reactor of the other" against shop {
     let o = ShopApi.createOrder(ref: "o2", amt: 7)
     ShopApi.placeOrder(id: o.id)
+    settle
     let bills = ShopApi.listBills(sortKey: "ref", sortDir: "asc")
     expect(bills.items.length).toBe(1)
   }

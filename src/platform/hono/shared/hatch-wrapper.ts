@@ -16,11 +16,13 @@ import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-targ
 import { authModule, resourceModule } from "../../../generator/typescript/layout.js";
 import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
 import { raisableCall, raisableType } from "../../../generator/typescript/raisable.js";
+import { hostedContext } from "../../../generator/typescript/repository-find-predicate.js";
 import {
   handedRepoRef,
   repoPortRef,
 } from "../../../generator/typescript/repository-port-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { createOmissions } from "../../../ir/plan/create-omissions.js";
 import { widenedReadsOf } from "../../../ir/plan/cross-tenant-writes.js";
 import { bodyRaisedFilePaths } from "../../../ir/plan/file-columns.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -76,6 +78,8 @@ export interface HatchWrapperEnv {
   readonly requestType: string;
   /** Parameter name → the local the route bound it to. */
   readonly paramExprs: ReadonlyMap<string, string>;
+  /** The request as it was sent, where the local above has `null` for a field left out. */
+  readonly sent?: string | undefined;
   /** The declared result, absent on a handler that returns nothing: the contract
    *  type the body's value has, and the serialized `__result` with the lines
    *  ahead of it. */
@@ -236,7 +240,7 @@ export function failureArms(tags: readonly string[]): EntryResult {
  *  parameters as one object keyed by name. */
 function requestExpr(hatch: HandlerHatch, env: HatchWrapperEnv): string {
   const local = (name: string): string => env.paramExprs.get(name) ?? DOMAIN_NAMES.ts.binding(name);
-  if (hatch.request.kind === "record") return local(hatch.request.param.name);
+  if (hatch.request.kind === "record") return env.sent ?? local(hatch.request.param.name);
   const fields = hatch.request.params.map((p) =>
     local(p.name) === p.name ? p.name : `${p.name}: ${local(p.name)}`,
   );
@@ -355,8 +359,11 @@ export function renderHatchContract(
   let requestType: string;
   if (hatch.request.kind === "record") {
     const rec = requestRecordFor(hatch.request.param.type, ctx);
-    const fields = [...(rec?.fields ?? []), ...hatch.request.controls].map(
-      (f) => `${f.name}: ${modelType(f.type, ctx)}`,
+    const asSent = createOmissions(ctx, h, hostedContext).fields;
+    const fields = [...(rec?.fields ?? []), ...hatch.request.controls].map((f) =>
+      asSent.has(f.name)
+        ? `${f.name}?: ${modelType(f.type, ctx)} | undefined`
+        : `${f.name}: ${modelType(f.type, ctx)}`,
     );
     requestType = `{ ${fields.join("; ")} }`;
   } else {

@@ -14,6 +14,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const calls = vi.hoisted(() => ({
   tsNot: new Map<string, string>(),
   tsBare: new Map<string, string>(),
+  tsPlain: new Map<string, string>(),
 }));
 
 vi.mock("../../../src/generator/typescript/ts-syntax.js", async (original) => {
@@ -29,6 +30,12 @@ vi.mock("../../../src/generator/typescript/ts-syntax.js", async (original) => {
     ...real,
     tsNot: kept("tsNot"),
     tsBare: kept("tsBare"),
+    tsPlain: kept("tsPlain"),
+    // Which reads each condition with `tsPlain` itself.
+    gateStatements: (gates: Parameters<typeof real.gateStatements>[0]) => {
+      for (const { holds } of gates) calls.tsPlain.set(holds, real.tsPlain(holds));
+      return real.gateStatements(gates);
+    },
   };
 });
 
@@ -149,6 +156,7 @@ describe("the parentheses of a condition", () => {
       const text = i % 2 === 0 ? given : unwrapped(given);
       if (!negations(text).includes(shape(syntax.tsNot(text)))) wrong.push(`not ${text}`);
       if (shape(syntax.tsBare(text)) !== shape(text)) wrong.push(`bare ${text}`);
+      if (shape(syntax.tsPlain(text)) !== shape(text)) wrong.push(`plain ${text}`);
     }
     expect(wrong).toEqual([]);
   });
@@ -177,10 +185,11 @@ describe("the parentheses of a condition", () => {
     it("group what they did", () => {
       const wrong = [
         ...[...calls.tsNot].filter(([t, out]) => !negations(t).includes(shape(out))),
-        ...[...calls.tsBare].filter(([t, out]) => shape(out) !== shape(t)),
+        ...[...calls.tsBare, ...calls.tsPlain].filter(([t, out]) => shape(out) !== shape(t)),
       ];
       expect(wrong).toEqual([]);
       expect(calls.tsNot.size).toBeGreaterThan(20);
+      expect(calls.tsPlain.size).toBeGreaterThan(10);
       expect([...calls.tsNot.keys()].filter((t) => t.includes('/"/'))).not.toEqual([]);
     });
   });

@@ -1,7 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import type { Page, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
-import type { CreateOrderRequest, UpdateOrderRequest, AddLineRequest, OrderResponse } from "../../src/api/order";
+import type { CreateOrderRequest, UpdateOrderRequest, AddLineFormState, OrderResponse } from "../../src/api/order";
 
 export class OrderListPage {
   static readonly url = "/orders";
@@ -131,7 +131,7 @@ export class OrderDetailPage {
   }
 
   /** addLine — opens the modal, fills the form, submits. */
-  async addLine(input: AddLineRequest): Promise<this> {
+  async addLine(input: AddLineFormState): Promise<this> {
     await this.page.getByTestId("orders-op-addLine").click();
     await this.page.getByTestId("orders-op-addLine-form").waitFor();
     if (input.productId !== undefined) {

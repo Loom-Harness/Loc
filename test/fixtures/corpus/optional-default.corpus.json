@@ -2,7 +2,7 @@
   "title": "an optional field with a default: left out, null and a value, through a generated, an unfolded and a hand-written create",
   "doc": "language",
   "backends": ["node"],
-  "note": "Node only: the frozen backends refuse the `settle` of its tests, and their factories store the default for an explicit null too.",
+  "note": "Node only: the frozen backends refuse the gate on its hand-written handler, and their factories store the default for an explicit null too.",
   "frozenRefused": ["dotnet", "java", "python", "vanilla"],
   "apiCaller": {
     "//": "The subject is what a create stores; these routes are other fixtures'.",
@@ -15,9 +15,12 @@
       "route:DELETE /api/entries/{id}": "destroy"
     }
   },
+  "authzGate": {
+    "explicitHandler POST /api/hand": "requestDataGate"
+  },
   "typing": {
     "ir-differs": {
-      "n": 3,
+      "n": 4,
       "why": "a bare `null` compared with an optional field (`cmd.slots == null`): the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
   }

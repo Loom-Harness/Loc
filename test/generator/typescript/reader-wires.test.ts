@@ -5,7 +5,10 @@
 // (`event-stream` in the corpus); no fixture reaches the other two.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finalizeTsModule } from "../../../src/generator/_imports/ts.js";
-import { renderHistoryWire } from "../../../src/generator/typescript/emit/audit-history.js";
+import {
+  renderAuditHistoryModule,
+  renderHistoryWire,
+} from "../../../src/generator/typescript/emit/audit-history.js";
 import { renderEventStreamWire } from "../../../src/generator/typescript/event-stream-read.js";
 import { renderInstanceWire } from "../../../src/generator/typescript/instance-wire.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -17,17 +20,17 @@ import { type TsProject, tsProject } from "../../_helpers/ts-project.js";
 
 const STATE = `
         orderRef: Order id
-        total: money
+        total: money = money("0.00")
         paid: money?
-        rate: decimal
+        rate: decimal = 0
         tip: decimal?
-        phase: Phase
+        phase: Phase = Open
         at: datetime
         seenAt: datetime?
         to: Address
         via: Address?
-        count: int
-        open: bool
+        count: int = 0
+        open: bool = false
         note: string?
         peers: Order id[]`;
 
@@ -48,6 +51,7 @@ system Readers {
         operation place() { emit Placed { orderRef: id } }
       }
       event Placed { orderRef: Order id }
+      event Sited { orderRef: Order id, at: datetime, to: Address }
       event Opened { account: Account id, at: datetime, owner: string }
       event Pinned { account: Account id, pin: string mask unless currentUser.role == hr }
       aggregate Account persistedAs: eventLog {
@@ -58,10 +62,19 @@ system Readers {
         apply(e: Pinned) { owner := owner }
       }
       workflow Track {${STATE}
-        create(e: Placed) by e.orderRef { count := 1 }
+        create(e: Placed) by e.orderRef {
+          count := 1  at := now()
+          to := Address { street: "", since: now(), fee: money("0.00") }
+        }
       }
       workflow Ledger persistedAs: eventLog {${STATE}
-        create(e: Placed) by e.orderRef { emit Placed { orderRef: e.orderRef } }
+        create(e: Placed) by e.orderRef {
+          emit Placed { orderRef: e.orderRef }
+          emit Sited {
+            orderRef: e.orderRef, at: now(), to: Address { street: "", since: now(), fee: money("0.00") }
+          }
+        }
+        apply(s: Sited) { at := s.at  to := s.to }
         apply(e: Placed) { count := count + 1 }
       }
     }
@@ -96,7 +109,7 @@ beforeAll(async () => {
   project = tsProject("reader-wires");
   for (const [rel, text] of await generateSystemFiles(SOURCE)) {
     if (
-      /^d\/(sales\/(value-objects|ids|events)|kernel\/.*|host\/events|platform\/audit\/history|platform\/auth\/user-types)\.ts$/.test(
+      /^d\/(sales\/(value-objects|ids|events)|kernel\/.*|host\/events|platform\/auth\/user-types)\.ts$/.test(
         rel,
       )
     )
@@ -105,6 +118,8 @@ beforeAll(async () => {
   const emit = (file: string, text: string) => project.write(file, finalize(text, file));
   emit("host/track.wire.ts", renderInstanceWire(workflow("Track"), ctx)!);
   emit("host/ledger.wire.ts", renderInstanceWire(workflow("Ledger"), ctx)!);
+  // Whole: the app ships of it what its own readers use.
+  emit("platform/audit/history.ts", renderAuditHistoryModule(false));
   emit("sales/order.history.wire.ts", renderHistoryWire(ctx, aggregate("Order")));
   emit(
     "sales/account.events.wire.ts",

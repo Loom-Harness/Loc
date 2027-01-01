@@ -43,6 +43,7 @@ import { routeWriteHookName } from "../../_frontend/routes-module.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import { finalizeFrontendModule } from "../../_frontend/ts-frontend-symbols.js";
 import { spellMarkers } from "../../_imports/symbol.js";
+import { tidyTsModule } from "../../_imports/tidy.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
@@ -114,6 +115,7 @@ import {
 } from "../react-symbols.js";
 import { routeParamPlan } from "../route-params.js";
 import { ABSENT, StateTypes, stateType } from "../state-type.js";
+import { withoutUnread } from "../unread.js";
 import { srcPrefixFrom, takeReactSpecifiers } from "./import-lines.js";
 import { aliasImports, componentTags, type ModelNames, unshadowModule } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
@@ -665,6 +667,7 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
 `;
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}${component}`;
   return finishView(belowImports, {
+    live: !isBuiltinFrozenPack(pack.manifest.name),
     path: emitPath,
     slots: (code) => [
       authSlot(),
@@ -700,13 +703,15 @@ interface ViewHead {
   readonly name: string;
   readonly externComponents: ReadonlySet<string>;
   readonly model: ModelNames;
+  /** The page is not a frozen pack's. */
+  readonly live: boolean;
 }
 
 /** The finished file of a page or component whose code is `below`: its imports
  *  follow from the references `below` holds, and the names the model shares with
  *  the shell are kept apart (`./shadowing.ts`). */
 function finishView(below: string, head: ViewHead): string {
-  const code = aliasImports(below, head.model);
+  const code = aliasImports(head.live ? withoutUnread(below) : below, head.model);
   const slots = head.slots(code);
   const file = (tags: ReadonlyMap<string, string>): string =>
     [
@@ -725,7 +730,8 @@ function finishView(below: string, head: ViewHead): string {
   // The names the file binds without its user components decide their tags.
   const tags =
     used.length === 0 ? new Map<string, string>() : componentTags(finalize(new Map()), used);
-  return unshadowModule(finalize(tags), head.name);
+  const module = unshadowModule(finalize(tags), head.name);
+  return head.live ? tidyTsModule(module, { oneLine: true }) : module;
 }
 
 /** The api hooks the walk bound, one slot per api module. */
@@ -1518,6 +1524,7 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
 `;
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}${component}`;
   return finishView(belowImports, {
+    live: !isBuiltinFrozenPack(pack.manifest.name),
     path: `src/components/${name}.tsx`,
     slots: (code) => [
       authSlot(),

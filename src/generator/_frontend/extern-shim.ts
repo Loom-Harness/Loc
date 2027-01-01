@@ -140,6 +140,9 @@ export function componentImportSpecifier(
  *  Every web frontend keeps it under `src/lib/`. */
 export const EXTERN_FUNCTION_DIR = `src/lib/${EXTERN_DIR}`;
 
+/** Whether the file at `path` is a shim or contract of a hand-written module. */
+export const isExternPath = (path: string): boolean => path.includes(`/${EXTERN_DIR}/`);
+
 /** The conformance shim's path, e.g. `src/lib/_extern/fmt.ts`. */
 export function externFunctionShimPath(name: string): string {
   return `${EXTERN_FUNCTION_DIR}/${name}.ts`;

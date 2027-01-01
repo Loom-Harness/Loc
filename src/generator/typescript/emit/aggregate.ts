@@ -102,7 +102,7 @@ import {
   tracedRule,
 } from "../render-stmt.js";
 import { T, TT } from "../ts-symbols.js";
-import { tsAndOperand, tsBare, tsNot } from "../ts-syntax.js";
+import { gateStatements, tsAndOperand, tsBare, tsNot } from "../ts-syntax.js";
 import { refusalWith, tsRuleParams } from "../wire-policy-ts.js";
 import {
   isBareCurrentUserRef,
@@ -165,17 +165,18 @@ function calledMethod(
   const returns = op.returnType
     ? renderOperationReturnType(op.returnType, ctx, renderModuleType)
     : "void";
+  const asked = gateStatements(
+    gates.map((g) => ({
+      holds: renderModuleExpr(g.expr),
+      refuse: `throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`,
+    })),
+  );
   return [
     ofPart
       ? `  /** @internal \`${op.name}\` with its gates judged first. */`
       : `  /** \`${op.name}\` as a body of this row calls it: its gates are judged first. */`,
     `  ${ofPart ? `[${partOperationKey(op.name, true)}]` : `${open ? "protected" : "private"} ${judgedMethod(op.name)}`}(${params.join(", ")}): ${returns} {`,
-    // Widened: a refused claim would narrow the principal, and a later gate that compares the
-    // claim to another literal would not compile (TS2367).
-    ...gates.map(
-      (g) =>
-        `    if (!((${renderModuleExpr(g.expr)}) as boolean)) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`,
-    ),
+    ...asked.map((l) => `    ${l}`),
     op.returnType ? `    return ${call};` : `    ${call};`,
     "  }",
     "",
