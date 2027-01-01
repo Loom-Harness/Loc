@@ -1,0 +1,569 @@
+{
+  "case": "row-security",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/doc_shares",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/doc_shares",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/docs",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "lines": [],
+            "rowVersion": 1,
+            "title": {
+              "lineage": null,
+              "value": "read"
+            }
+          },
+          {
+            "id": "<volatile:key>",
+            "lines": [],
+            "rowVersion": 1,
+            "title": {
+              "lineage": null,
+              "value": "written"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/doc_shares",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "doc": "<uuid>",
+            "grantee": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "write": false
+          },
+          {
+            "doc": "<uuid>",
+            "grantee": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "write": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Doc {id} not found",
+        "instance": "/api/docs/{id}",
+        "params": {
+          "type": "Work.Doc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/docs/{id}/extend",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Doc {id} not found",
+        "instance": "/api/docs/{id}/extend",
+        "params": {
+          "type": "Work.Doc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/docs/{id}/extend",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "text": "by bob"
+          }
+        ],
+        "rowVersion": 2,
+        "title": {
+          "lineage": {
+            "computedValue": "written!",
+            "inputs": [
+              {
+                "path": "title",
+                "value": "written"
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "title",
+              "type": "Doc"
+            }
+          },
+          "value": "written!"
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/projections/extensions/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Extensions {id} not found",
+        "instance": "/api/projections/extensions/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/docs",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "lines": [],
+            "rowVersion": 1,
+            "title": {
+              "lineage": null,
+              "value": "read"
+            }
+          },
+          {
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "text": "by bob"
+              }
+            ],
+            "rowVersion": 2,
+            "title": {
+              "lineage": {
+                "computedValue": "written!",
+                "inputs": [
+                  {
+                    "path": "title",
+                    "value": "written"
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "title",
+                  "type": "Doc"
+                }
+              },
+              "value": "written!"
+            }
+          },
+          {
+            "id": "<volatile:key>",
+            "lines": [],
+            "rowVersion": 1,
+            "title": {
+              "lineage": null,
+              "value": "kept"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "by bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/projections/extensions/{id}",
+      "status": 200,
+      "body": {
+        "doc": "<uuid>",
+        "times": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/projections/extensions",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "doc": "<uuid>",
+            "times": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/workflows/following/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "doc": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/orgs/search?q=glo",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Globex",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": "Acme",
+          "role": "admin",
+          "tenant": "<uuid>"
+        },
+        {
+          "name": "Globex",
+          "role": "admin",
+          "tenant": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/hear-in",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "by bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/everywhere",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "from acme"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/orgs/search?q=acm",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": "Globex",
+          "role": "admin",
+          "tenant": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "from acme"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 27,
+      "method": "PATCH",
+      "path": "/api/docs",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/docs",
+        "instance": "/api/docs",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating tenant",
+        "instance": "/api/docs",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/projections/extensions/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating tenant",
+        "instance": "/api/projections/extensions/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "email": null,
+        "emailVerified": null,
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": null,
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/docs/{id}/extend",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating tenant",
+        "instance": "/api/docs/{id}/extend",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

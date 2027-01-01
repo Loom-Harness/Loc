@@ -23,9 +23,12 @@
 //   LOOM_SWEEP_JSON=<file>   also write every report as JSON
 //   LOOM_NOT_REACHED_UPDATE=1  rewrite not-reached/ for the models swept
 //   LOOM_SWEEP_PERSISTENCE=mikroorm  sweep the MikroORM apps instead
+//   LOOM_SWEEP_ROW_SECURITY=on  sweep the models with a tenancy with `rowSecurity: on`.  A
+//                            planted defect that drops a tenant filter
+//                            (`stoppedByTheDatabase`) must then NOT be reported
 //
-// MikroORM's driver needs a real Postgres, so that mode creates a database per
-// app on the server DATABASE_URL names, and drops it after.  Its lists are its
+// MikroORM's driver and a login the policies hold need a real Postgres, so those modes create a database per
+// app on the server DATABASE_URL names, and drop it after.  MikroORM's lists are its
 // own (known-leaks.mikroorm.json, not-reached.mikroorm/): the adapter refuses
 // some models the default one renders.
 //
@@ -34,15 +37,14 @@
 
 import { build } from "esbuild";
 import { execFile, fork } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import pg from "pg";
 import { MIGRATOR_IMPORT, applyMigrationsStmt, databasesOfDeployable } from "./emitted-schema.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
 import { cases, ddds, generateHere } from "./generated-app.mjs";
+import { freshDatabases, migrated, onNodePg, secureRows } from "./row-security.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { diffLineFiles, writeLineFiles } from "../_helpers/line-files.ts";
 import { SWEEP_PLANTS } from "../conformance/sweep-plants.ts";
@@ -62,6 +64,7 @@ const CLI = process.env.LOOM_SWEEP_CLI ? resolve(process.env.LOOM_SWEEP_CLI) : u
 const PERSISTENCE = process.env.LOOM_SWEEP_PERSISTENCE ?? "drizzle";
 if (!["drizzle", "mikroorm"].includes(PERSISTENCE)) throw new Error(`LOOM_SWEEP_PERSISTENCE=${PERSISTENCE}: drizzle or mikroorm`);
 const MIKRO = PERSISTENCE === "mikroorm";
+const ROW_SECURITY = process.env.LOOM_SWEEP_ROW_SECURITY === "on";
 const PG_URL = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/postgres";
 const JOBS = Number(process.env.LOOM_SWEEP_JOBS ?? 4);
 const WORK = mkdtempSync(join(HERE, ".leaks-"));
@@ -72,27 +75,6 @@ const SCRAPE_TOKEN = "sweep-scrape-token";
 /** `text` with every node deployable on MikroORM. */
 const onMikro = (text) => text.replace(/(platform\s*:\s*node)\b(?!\s*[{@])/g, "$1 { persistence: mikroorm }");
 
-/** A new Postgres database per database of the app in `dir`: the variables
- *  that name them, their URLs (the first one first), and how to drop them. */
-async function freshDatabases(dir) {
-  const file = join(dir, "platform/databases.ts");
-  const declared = existsSync(file) ? [...readFileSync(file, "utf8").matchAll(/\{ name: "[^"]+", url: "([^"]+)"/g)].map((m) => m[1]) : [];
-  const variables = declared.length > 0 ? declared : ["DATABASE_URL"];
-  const names = variables.map(() => `leaks_${randomUUID().replaceAll("-", "")}`);
-  const asAdmin = async (sql) => {
-    const admin = new pg.Client({ connectionString: PG_URL });
-    await admin.connect();
-    try { for (const q of names.map(sql)) await admin.query(q); } finally { await admin.end(); }
-  };
-  await asAdmin((n) => `create database "${n}"`);
-  const urls = names.map((n) => { const u = new URL(PG_URL); u.pathname = `/${n}`; return u.toString(); });
-  return {
-    env: Object.fromEntries(variables.map((v, i) => [v, urls[i]])),
-    urls,
-    drop: () => asAdmin((n) => `drop database if exists "${n}" with (force)`),
-  };
-}
-
 /** Sweep every node deployable of one model. */
 async function sweepCase(c) {
   const work = join(WORK, c.plant ? `planted-${SWEEP_PLANTS.indexOf(c.plant)}` : c.name);
@@ -100,10 +82,12 @@ async function sweepCase(c) {
   mkdirSync(gen, { recursive: true });
   // A multi-file model stays where its imports are; a corpus fixture is
   // written out with its platform filled in.
-  const text = readFileSync(c.path, "utf8");
+  const authored = readFileSync(c.path, "utf8");
+  const text = ROW_SECURITY && !/^import /m.test(authored) ? await secureRows(authored.replaceAll("__PLATFORM__", "node")) : authored;
+  if (text === undefined) return [{ skipped: "no rows of a tenant" }];
   let src = c.path;
-  if (MIKRO && /^import /m.test(text)) return [{ skipped: "a multi-file model, whose persistence is not switched" }];
-  if (MIKRO || text.includes("__PLATFORM__")) {
+  if ((MIKRO || ROW_SECURITY) && /^import /m.test(text)) return [{ skipped: "a multi-file model, which is not rewritten" }];
+  if (MIKRO || ROW_SECURITY || text.includes("__PLATFORM__")) {
     src = join(work, "model.ddd");
     const node = text.replaceAll("__PLATFORM__", "node");
     writeCaseSource(src, MIKRO ? onMikro(node) : node, localesBeside(c.path));
@@ -133,10 +117,10 @@ async function sweepCase(c) {
     let databases;
     try {
       const dir = join(gen, serviceSlug(t.deployable.name));
-      if (MIKRO) databases = await freshDatabases(dir);
+      if (MIKRO || ROW_SECURITY) databases = await freshDatabases(dir, PG_URL, { appLogin: ROW_SECURITY });
       const bundle = join(work, `${t.deployable.name}.mjs`);
       const entry = join(work, `${t.deployable.name}.entry.mts`);
-      writeFileSync(entry, entrySource(dir, t.facts, databases?.urls));
+      writeFileSync(entry, entrySource(dir, t.facts, databases));
       await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "error" });
       fakes.backendStarting();
       reports.push(await inWorker(bundle, { ...fakes.env, ...databases?.env, SCRAPE_TOKEN, LOG_LEVEL: "silent", SECURE_TRANSPORT: "false", OIDC_ISSUER: "http://127.0.0.1:1", OIDC_CLIENT_ID: "sweep", OIDC_AUDIENCE: "sweep" }));
@@ -183,22 +167,25 @@ import * as schema from ${JSON.stringify(join(dir, "host/schema.ts"))};`,
 });
 
 /** The app on its own MikroORM configuration, over the databases at `urls`. */
-const onMikroOrm = (dir, names, urls) => ({
+const onMikroOrm = (dir, names, { urls, appUrls }) => ({
   imports: `
 import { MikroORM } from "@mikro-orm/postgresql";
 import mikroConfig${names.length > 1 ? ", { mikroConfigFor }" : ""} from ${JSON.stringify(join(dir, "mikro-orm.config.ts"))};
-import { overPg } from ${JSON.stringify(join(HERE, "leak-pg.mjs"))};`,
+import { overPg } from ${JSON.stringify(join(HERE, "leak-pg.mjs"))};${ROW_SECURITY ? `
+import { migrate } from ${JSON.stringify(join(dir, "platform/migrate.ts"))};` : ""}`,
   open: `const pglites = ${JSON.stringify(urls)}.map(overPg);`,
-  connect: `const orms = [await MikroORM.init(mikroConfig)${names.slice(1).map((n, k) => `, await MikroORM.init(mikroConfigFor(${JSON.stringify(urls[k + 1])}, ${JSON.stringify(n)}))`).join("")}];
-  const dbs = orms.map((o) => o.em);`,
+  connect: `const orms = [await MikroORM.init(mikroConfig)${names.slice(1).map((n, k) => `, await MikroORM.init(mikroConfigFor(${JSON.stringify(appUrls[k + 1])}, ${JSON.stringify(n)}))`).join("")}];
+  const dbs = orms.map((o) => o.em);${ROW_SECURITY ? names.map((n, i) => `
+  { const owner = await MikroORM.init({ ...${n === undefined || i === 0 ? "mikroConfig" : `mikroConfigFor(${JSON.stringify(urls[i])}, ${JSON.stringify(n)})`}, clientUrl: ${JSON.stringify(urls[i])} });
+    ${migrated(dir, "owner.em.fork()", `dbs[${i}].fork()`, n)} }`).join("") : ""}`,
 });
 
-function entrySource(dir, facts, urls) {
+function entrySource(dir, facts, databases) {
   const J = JSON.stringify;
   const dbs = databasesOfDeployable(dir);
   const names = dbs.length > 0 ? dbs : [undefined];
   const more = names.slice(1).map((n, i) => `${J(n)}: dbs[${i + 1}]`).join(", ");
-  const store = MIKRO ? onMikroOrm(dir, names, urls) : onDrizzle(dir, names);
+  const store = MIKRO ? onMikroOrm(dir, names, databases) : ROW_SECURITY ? onNodePg(dir, names, databases) : onDrizzle(dir, names);
   return `
 ${MIGRATOR_IMPORT}${store.imports}
 import { bootApp } from ${J(join(dir, "host/boot.ts"))};
@@ -213,7 +200,7 @@ export async function run() {
   let s = 0x5eed;
   const random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   ${store.open}
-  ${names.map((n, i) => `{ const pg = pglites[${i}]; ${applyMigrationsStmt(dir, "pg", n)} }`).join("\n  ")}
+  ${ROW_SECURITY ? "" : names.map((n, i) => `{ const pg = pglites[${i}]; ${applyMigrationsStmt(dir, "pg", n)} }`).join("\n  ")}
   ${store.connect}
   const booted = await bootApp(dbs[0]${more ? `, { databases: { ${more} }, infra: "in-process" }` : `, { infra: "in-process" }`});
   registerUserVerifier(sweepVerifier);
@@ -291,7 +278,7 @@ const count = (p) => results.filter(p).length;
 const sum = (f) => results.reduce((n, r) => n + (r.findings ? f(r) : 0), 0);
 const known = JSON.parse(readFileSync(KNOWN_LEAKS, "utf8"));
 // Another build has its own leaks: list them, and judge nothing.
-const problems = CLI ? [] : [...plantProblems, ...(PLANTED ? [] : judge(results, known, NAMED.length > 0))];
+const problems = CLI ? [] : [...plantProblems, ...(PLANTED ? [] : judge(results, known, NAMED.length > 0 || ROW_SECURITY))];
 console.log(`\n${count((r) => r.findings)} app(s) swept, ${count((r) => r.skipped)} model(s) skipped, ${sum((r) => r.requests)} requests, ${sum((r) => r.notReached.length)} of ${sum((r) => r.routes)} routes not reached, ${sum((r) => r.findings.length)} finding(s), ${Math.round((Date.now() - started) / 1000)} s`);
 console.log(`not reached: ${Object.entries(causes(results)).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`);
 for (const g of known.gaps) console.log(`never seen by this sweep: ${g.what} — ${g.why}`);
@@ -311,6 +298,15 @@ async function sweepPlants() {
         why = reports.map((r) => r.skipped).filter(Boolean).join(", ");
       } catch (e) {
         why = e.message;
+      }
+      if (ROW_SECURITY && why === "no rows of a tenant") continue;
+      if (ROW_SECURITY && plant.stoppedByTheDatabase) {
+        // Of its kind, nothing: the same edit may also open rows within the tenant.
+        const kind = plant.finding.split(" ")[0];
+        const stopped = why === "" && !found.some((f) => f.startsWith(`${kind} `));
+        console.log(`${stopped ? "stopped" : "LET BY"} ${plant.name} (${plant.model}): ${plant.finding}`);
+        if (!stopped) plantProblems.push(`planted: ${plant.name} (${plant.model}) was not stopped by the policies: ${why.slice(0, 300) || found.join("; ")}`);
+        continue;
       }
       const caught = found.includes(plant.finding);
       console.log(`${caught ? "caught" : "MISSED"} ${plant.name} (${plant.model}): ${plant.finding}`);
@@ -362,7 +358,7 @@ function judge(results, known, partial) {
     if (!r?.findings.some((f) => findingKey(f) === k.finding)) out.push(`stale: ${k.app} no longer shows "${k.finding}" (${k.issue ?? k.why}); remove it from known-leaks.json`);
   }
   // A leak model the compiler refuses proves nothing until that is written down.
-  for (const r of results.filter((x) => x.skipped && ddds(join(HERE, "leaks")).some((p) => basename(p, ".ddd") === x.model))) {
+  for (const r of results.filter((x) => x.skipped && !ROW_SECURITY && ddds(join(HERE, "leaks")).some((p) => basename(p, ".ddd") === x.model))) {
     if (!known.refused.some((k) => k.model === r.model && r.skipped.includes(k.code))) out.push(`${r.model}: ${r.skipped}`);
   }
   return [...out, ...judgeReach(swept, partial)];
