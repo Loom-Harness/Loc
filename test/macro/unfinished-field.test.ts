@@ -4,7 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../_helpers/parse.js";
 
-const model = (at: { field?: string; part?: string; value?: string; derived?: string }): string => `
+type At = { field?: string; part?: string; value?: string; derived?: string };
+
+const model = (at: At): string => `
 system S {
   subdomain D { context C has handlers, dashboard {
     valueObject P { a: int ${at.value ?? ""} }
@@ -25,7 +27,7 @@ system S {
 language E { term Task { plural: Tasks }  term Leg { plural: Legs } }`;
 
 describe("a field without a type yet", () => {
-  it.each([
+  it.each<[string, At]>([
     ["an aggregate", { field: "note: " }],
     ["a part", { part: "note: " }],
     ["a value object", { value: "note: " }],
