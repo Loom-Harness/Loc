@@ -317,6 +317,9 @@ export function checkContext(ctx: BoundedContext, accept: ValidationAcceptor): v
     else if (isValueObject(member)) checkValueObject(member, accept);
     else if (isWorkflow(member)) checkWorkflow(member, accept);
     if (isWorkflow(member) || isProjection(member)) checkStateMaskTypes(member.members, accept);
+    if (isProjection(member))
+      for (const m of member.members)
+        if (isProperty(m)) checkPropertyDefault(m, envForNode(m), accept);
   }
 }
 

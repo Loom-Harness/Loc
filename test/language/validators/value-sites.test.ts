@@ -39,6 +39,12 @@ const LOG = (apply: string) => `aggregate Log persistedAs: eventLog is optimisti
 /** `[the slot, a value that fits, one that does not, the code it takes]` */
 const SITES: readonly [string, string, string, string][] = [
   [
+    "the default of a folded projection's field",
+    "projection Tally key: item { item: Item id  k: int = 1  on(e: Added) { k := e.n } }",
+    'projection Tally key: item { item: Item id  k: int = "x"  on(e: Added) { k := e.n } }',
+    "loom.property-default-type-mismatch",
+  ],
+  [
     "a value object built in its own function",
     "valueObject V { n: int  function up(o: V): V = V { n: n + o.n } }",
     "valueObject V { n: int  function up(o: V): V = V { n: n >= o.n } }",

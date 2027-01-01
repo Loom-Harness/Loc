@@ -94,6 +94,30 @@ describe("loom.field-default-not-constant", () => {
     expect(errors).toEqual([]);
   });
 
+  const board = (fields: string) => `
+      aggregate Order {
+        code: string
+        create(code: string) { }
+        operation place() { emit Placed { order: id } }
+      }
+      event Placed { order: Order id }
+      channel L { carries: [Placed]  delivery: broadcast  retention: ephemeral }
+      projection OrderBook key: order {
+        order: Order id
+        n: int = 5
+        ${fields}
+        on(e: Placed) { n := 1 }
+      }`;
+  const ofDefault = (errors: string[]) => errors.filter((e) => e.includes("field-default-not"));
+
+  it("rejects a folded projection's default that reads another column", async () => {
+    const [error, ...rest] = ofDefault(await errorsFor(board("m: int = n + 1")));
+    expect(rest).toEqual([]);
+    expect(error).toContain("default for state field 'OrderBook.m' reads this.n");
+    expect(error).toContain("'on(…)'");
+    expect(ofDefault(await errorsFor(board("m: int = 2 + 1")))).toEqual([]);
+  });
+
   it("catches the same shape on an entity part and a value object", async () => {
     const part = await errorsFor(`
       aggregate Metric has crud {

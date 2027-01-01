@@ -1187,7 +1187,7 @@ function instanceDependence(e: ExprIR): string | undefined {
 }
 
 export function validateFieldDefaults(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const check = (owner: string, fields: readonly FieldIR[], workflow = false): void => {
+  const check = (owner: string, fields: readonly FieldIR[], assignedIn?: string): void => {
     for (const f of fields) {
       if (f.default === undefined) continue;
       let found: string | undefined;
@@ -1198,8 +1198,13 @@ export function validateFieldDefaults(ctx: BoundedContextIR, diags: LoomDiagnost
       diags.push({
         severity: "error",
         code: "loom.field-default-not-constant",
-        message: workflow
-          ? diagMessage("loom.field-default-not-constant#workflow", { owner, name: f.name, found })
+        message: assignedIn
+          ? diagMessage("loom.field-default-not-constant#state", {
+              owner,
+              name: f.name,
+              found,
+              assignedIn,
+            })
           : diagMessage("loom.field-default-not-constant", { owner, name: f.name, found }),
         source: `${ctx.name}/${owner}.${f.name}`,
         origin: f.origin,
@@ -1211,7 +1216,8 @@ export function validateFieldDefaults(ctx: BoundedContextIR, diags: LoomDiagnost
     for (const part of agg.parts) check(part.name, part.fields);
   }
   for (const vo of ctx.valueObjects) check(vo.name, vo.fields);
-  for (const wf of ctx.workflows) check(wf.name, wf.stateFields, true);
+  for (const wf of ctx.workflows) check(wf.name, wf.stateFields, "the 'create'");
+  for (const p of ctx.projections) check(p.name, p.stateFields, "the 'on(…)' that folds the event");
 }
 
 /** Walk every expression inside an entity's invariants, derived

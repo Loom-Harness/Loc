@@ -46,7 +46,7 @@ import { type CallDoor, callGates, routedRefusals } from "./gate-ladder.js";
 import { invariantBreakIsDefect } from "./invariant-answer.js";
 import { referencePath, type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
-import { type RowScopeTarget, workflowInstanceTarget } from "./route-scope.js";
+import { bodyTargets, type RowScopeTarget, workflowInstanceTarget } from "./route-scope.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { type EntryConcurrency, entryConcurrency, tenantContextDeclared } from "./version-rung.js";
 import { sendsIn } from "./workflow-sends.js";
@@ -444,6 +444,16 @@ function reachedBodies(
     }
   }
   return out;
+}
+
+/** The rows the handlers of the records `entry` sends reach, in whichever context they are:
+ *  the entry's own `rowScopes` are of its own body. */
+export function sentReads(entry: Entry, contexts: readonly BoundedContextIR[]): RowScopeTarget[] {
+  const own = new Set<EffectBodyIR>(entryBodies(entry, contexts));
+  return reachedBodies(entry, contexts).flatMap(({ context, body }) => {
+    const ctx = own.has(body) ? undefined : contexts.find((c) => c.name === context);
+    return ctx ? bodyTargets(ctx, contexts, [body.statements]) : [];
+  });
 }
 
 /** The operations of `agg` the bodies behind `entry` call. */
