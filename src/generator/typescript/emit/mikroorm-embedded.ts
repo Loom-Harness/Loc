@@ -19,30 +19,30 @@ import { directParentName } from "../../../ir/util/containment-parent.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
-import { idTypeName } from "../../../ir/util/view-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { refType, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { barrel } from "../layout.js";
 import { removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderModuleType } from "../render-module-expr.js";
 import {
   aggregateRetrievals,
-  deserializeField,
-  docType,
   docTypeAlias,
   entityFromDocFn,
   entityToDocFn,
   serializeField,
 } from "../repository-document-builder.js";
-import { hydrateRootExpr } from "../repository-find-builder.js";
-import { storedLocal } from "../repository-find-hydrate.js";
+import { embeddedIds, embeddedPart } from "../repository-embedded-builder.js";
+import type { RowStore } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
-import { projectFieldEntries } from "../repository-save-builder.js";
+import { projectFieldEntries, rowFunction, versionedRow } from "../repository-save-builder.js";
+import { calledFunctions, fromRow, toRow } from "../row-functions.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -61,6 +61,7 @@ import {
   mikroRowVersionDeleteMethod,
 } from "./mikroorm-guarded-write.js";
 import { mikroRetrievalMethod, valueCollFieldsOf } from "./mikroorm-relational.js";
+import { mikroRows } from "./mikroorm-rows.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import {
   mikroClientSortEntry,
@@ -87,52 +88,21 @@ const N = DOMAIN_NAMES.ts;
 // `<part>FromDoc` helpers the document repository uses.  No child tables.
 // ---------------------------------------------------------------------------
 
-/** Per-containment local-const decls that materialise the jsonb columns into
- *  part instances, named `<c.name>` so `hydrateRootExpr`'s bare-name refs
- *  resolve.  Also materialises each `Id[]` reference collection from its folded
- *  jsonb id-string array (re-branded to the target id), the embedded analogue of
- *  the relational pivot-table load and the mirror of the drizzle embedded
- *  `hydrateLocals` ref-collection branch. */
-
-function embeddedHydrateLocals(
-  agg: EnrichedAggregateIR,
-  rowVar: string,
-  indent: string,
-  ctx: EnrichedBoundedContextIR,
-): string[] {
-  const out: string[] = [];
-  for (const f of agg.fields) {
-    if (!isRefCollectionType(f.type)) continue;
-    const target = idTypeName(f.type.element);
-    out.push(
-      `${indent}const ${storedLocal(f.name)} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
-    );
-  }
-  // Value-object collections (`<VO>[]`) fold onto an inline jsonb column, so
-  // deserialise each into its `<field>` local (the embedded analogue of the
-  // relational `valueCollRowDeclLines`).
-  for (const f of valueCollFieldsOf(agg)) {
-    out.push(
-      `${indent}const ${storedLocal(f.name)} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`,
-    );
-  }
-  for (const c of agg.contains) {
-    const fromDoc = `${N.stem(c.partName)}FromDoc`;
-    if (c.collection)
-      out.push(
-        `${indent}const ${storedLocal(c.name)} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
-      );
-    else if (c.optional)
-      out.push(
-        `${indent}const ${storedLocal(c.name)} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
-      );
-    else
-      out.push(
-        `${indent}const ${storedLocal(c.name)} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
-      );
-  }
-  return out;
-}
+/** The rows of an embedded module: the root's row holds its lists and parts. */
+const mikroEmbeddedRows = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): RowStore => {
+  const rows = mikroRows(agg, ctx);
+  return {
+    ...rows,
+    root: refType(tsNamed(barrel("entities"), rowClassOf(agg.name))),
+    own: (member, row) => {
+      const column = `${row}.${member.name}`;
+      if (!("type" in member)) return embeddedPart(member, column);
+      return isRefCollectionType(member.type)
+        ? embeddedIds(member.type, column)
+        : rows.own(member, row);
+    },
+  };
+};
 
 export function renderMikroEmbeddedRepository(
   agg: EnrichedAggregateIR,
@@ -157,26 +127,35 @@ export function renderMikroEmbeddedRepository(
   // per `Id[]` reference collection (folded onto the root, no pivot table) +
   // one jsonb array per value-object collection (serialised through the shared
   // `serializeField`) + one jsonb entry per containment (via `<part>ToDoc`).
-  const rootEntries: string[] = ["id: aggregate.id as string"];
+  const rootEntries = [{ fieldName: "id", expr: "aggregate.id as string" }];
   for (const f of scalarFields)
-    for (const e of projectFieldEntries(f, "aggregate", ctx))
-      rootEntries.push(`${e.fieldName}: ${e.expr}`);
+    for (const e of projectFieldEntries(f, "aggregate", ctx)) rootEntries.push(e);
   for (const f of agg.fields)
     if (isRefCollectionType(f.type))
-      rootEntries.push(`${f.name}: aggregate.${N.prop(f.name)}.map((x) => x as string)`);
+      rootEntries.push({
+        fieldName: f.name,
+        expr: `aggregate.${N.prop(f.name)}.map((x) => x as string)`,
+      });
   for (const f of valueCollFieldsOf(agg))
-    rootEntries.push(`${f.name}: ${serializeField(f.type, `aggregate.${N.prop(f.name)}`, ctx)}`);
+    rootEntries.push({
+      fieldName: f.name,
+      expr: serializeField(f.type, `aggregate.${N.prop(f.name)}`, ctx),
+    });
   for (const c of agg.contains) {
     const toDoc = `${N.stem(c.partName)}ToDoc`;
     if (c.collection)
-      rootEntries.push(`${c.name}: aggregate.${N.prop(c.name)}.map((e) => ${toDoc}(e))`);
+      rootEntries.push({
+        fieldName: c.name,
+        expr: `aggregate.${N.prop(c.name)}.map((e) => ${toDoc}(e))`,
+      });
     else if (c.optional)
-      rootEntries.push(
-        `${c.name}: aggregate.${N.prop(c.name)} == null ? null : ${toDoc}(aggregate.${N.prop(c.name)})`,
-      );
-    else rootEntries.push(`${c.name}: ${toDoc}(aggregate.${N.prop(c.name)}!)`);
+      rootEntries.push({
+        fieldName: c.name,
+        expr: `aggregate.${N.prop(c.name)} == null ? null : ${toDoc}(aggregate.${N.prop(c.name)})`,
+      });
+    else rootEntries.push({ fieldName: c.name, expr: `${toDoc}(aggregate.${N.prop(c.name)}!)` });
   }
-  const rootRow = `{ ${rootEntries.join(", ")} }`;
+  const from = fromRow(agg, ctx, mikroEmbeddedRows(agg, ctx));
 
   const audited = aggregateIsAudited(agg);
   // Versioned optimistic-concurrency save (M-T3.4, default-on via `crud`) —
@@ -186,9 +165,8 @@ export function renderMikroEmbeddedRepository(
   // the CAS value itself (1 on insert, expected + 1 on the update).  A
   // non-versioned embedded aggregate keeps the byte-identical bare upsert.
   const versioned = rowVersionGuarded(agg);
-  const rootEntriesNoVersion = rootEntries.filter((e) => !e.startsWith(`${ROW_VERSION_FIELD}:`));
-  const rootRowInsert = `{ ${rootEntriesNoVersion.join(", ")}, ${ROW_VERSION_FIELD}: 1 }`;
-  const rootRowUpdate = `{ ${rootEntriesNoVersion.join(", ")}, ${ROW_VERSION_FIELD}: expected + 1 }`;
+  const rootRowInsert = versionedRow(agg, "aggregate", "1");
+  const rootRowUpdate = versionedRow(agg, "aggregate", "expected + 1");
   const insertValues = audited ? stampInsertCall(agg, rootRowInsert, workStamp()) : rootRowInsert;
   const updateSet = audited ? stampUpdateCall(agg, rootRowUpdate, workStamp()) : rootRowUpdate;
   const versionedSaveLines = [
@@ -212,7 +190,7 @@ export function renderMikroEmbeddedRepository(
   const guarded = hasSavePreconditions(agg);
   const guardedSaveLines = guarded
     ? [
-        `    const rootRow = ${rootRow};`,
+        `    const rootRow = ${toRow(agg, "aggregate")};`,
         ...mikroPreconditionGuardedWrite(agg, ctx, {
           row,
           tableRow: row,
@@ -281,10 +259,7 @@ export function renderMikroEmbeddedRepository(
           `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
           `    const rows = await em.find(${row}, ${filter}, { limit: pageSize, offset: (page - 1) * pageSize, ${L.orderBy === "orderBy" ? "orderBy" : `orderBy: ${L.orderBy}`}${ignoring ? `, ${ignoring}` : ""} });`,
           dbg(f.name, "rows.length"),
-          `    const ${L.items} = rows.map((row) => {`,
-          ...embeddedHydrateLocals(agg, "row", "      ", ctx),
-          `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-          `    });`,
+          `    const ${L.items} = rows.map((row) => ${from.root("row", "maps")});`,
           `    return ${pagedEnvelopeLiteral(L)};`,
         ]),
         `  }`,
@@ -296,10 +271,7 @@ export function renderMikroEmbeddedRepository(
         ...queryLines([
           `    const rows = await em.find(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
           dbg(f.name, "rows.length"),
-          `    return rows.map((row) => {`,
-          ...embeddedHydrateLocals(agg, "row", "      ", ctx),
-          `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-          `    });`,
+          `    return rows.map((row) => ${from.root("row", "maps")});`,
         ]),
         `  }`,
       );
@@ -314,8 +286,7 @@ export function renderMikroEmbeddedRepository(
         optional
           ? `    if (row === null) return null;`
           : `    if (row === null) throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)});`,
-        ...embeddedHydrateLocals(agg, "row", "    ", ctx),
-        `    return ${hydrateRootExpr(agg, "row", ctx)};`,
+        `    return ${from.root("row", "maps")};`,
       ]),
       `  }`,
     );
@@ -330,12 +301,7 @@ export function renderMikroEmbeddedRepository(
       ctx,
       r,
       row,
-      ({ rows }) => [
-        `    return ${rows}.map((row) => {`,
-        ...embeddedHydrateLocals(agg, "row", "      ", ctx),
-        `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-        `    });`,
-      ],
+      ({ rows }) => [`    return ${rows}.map((row) => ${from.root("row", "maps")});`],
       mikroFilterOption(agg, pool, { bypassAll: r.bypassAll, bypassCaps: r.bypassCaps }),
       pool,
     ),
@@ -371,8 +337,7 @@ export function renderMikroEmbeddedRepository(
       `      ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
       `      return null;`,
       `    }`,
-      ...embeddedHydrateLocals(agg, "row", "    ", ctx),
-      `    const loaded = ${hydrateRootExpr(agg, "row", ctx)};`,
+      `    const loaded = ${from.root("row", "maps")};`,
       `    ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
       `    return loaded;`,
     ]),
@@ -384,10 +349,7 @@ export function renderMikroEmbeddedRepository(
     `    if (ids.length === 0) return [];`,
     ...queryLines([
       `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
-      `    return rows.map((row) => {`,
-      ...embeddedHydrateLocals(agg, "row", "      ", ctx),
-      `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-      `    });`,
+      `    return rows.map((row) => ${from.root("row", "maps")});`,
     ]),
     `  }`,
     "",
@@ -396,10 +358,7 @@ export function renderMikroEmbeddedRepository(
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...queryLines([
       `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
-      `    return rows.map((row) => {`,
-      ...embeddedHydrateLocals(agg, "row", "      ", ctx),
-      `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-      `    });`,
+      `    return rows.map((row) => ${from.root("row", "maps")});`,
     ]),
     `  }`,
     "",
@@ -418,7 +377,7 @@ export function renderMikroEmbeddedRepository(
         : versioned
           ? versionedSaveLines
           : [
-              `    const rootRow = ${rootRow};`,
+              `    const rootRow = ${toRow(agg, "aggregate")};`,
               `    if (isNew) {`,
               `      await em.insert(${row}, ${audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow"});`,
               `    } else {`,
@@ -447,5 +406,6 @@ export function renderMikroEmbeddedRepository(
     ]),
   );
 
-  return lines(...repositoryHeader(agg), "", body, "") + "\n";
+  const functions = calledFunctions([...from.functions, rowFunction(agg, rootEntries)], body);
+  return lines(...repositoryHeader(agg), "", ...functions, body, "") + "\n";
 }

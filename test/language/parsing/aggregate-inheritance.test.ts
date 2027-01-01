@@ -815,7 +815,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(repo).toMatch(/kind: "Customer"/);
     // Nullable shared columns are asserted non-null on hydrate (kind filter
     // guarantees presence) so the domain `_create` stays strictly typed.
-    expect(repo).toMatch(/Number\(customerRow\.creditLimit!\)/);
+    expect(repo).toMatch(/Number\(row\.creditLimit!\)/);
   });
 
   it("serves the concretes from the api's router, and the abstract base as a read-only one", async () => {
@@ -883,7 +883,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     );
     expect(reader).toMatch(/switch \(root\.kind\)/);
     expect(reader).toMatch(
-      /case "Customer": return \[asLoaded\(this\.#work, Customer\._rehydrate\(/,
+      /case "Customer": return \[asLoaded\(this\.#work, customerFromRow\(root\)\)/,
     );
     expect(reader, "no per-subtype read concatenated").not.toMatch(/this\.customerRepo\.all\(\)/);
   });
