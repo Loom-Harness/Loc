@@ -14,6 +14,7 @@
 // entry that no longer fails.
 //
 //   LOOM_CONFORM_JOBS=4      models at once
+//   LOOM_CONFORM_SHARD=1/4   the first of four parts, which together are every model
 //   LOOM_CONFORM_JSON=<file> also write every report as JSON
 
 import { build } from "esbuild";
@@ -167,7 +168,11 @@ function judge(app, failures) {
   ];
 }
 
-const queue = cases(process.argv.slice(2));
+const [shard, shards] = (process.env.LOOM_CONFORM_SHARD ?? "1/1").split("/").map(Number);
+if (!(Number.isInteger(shard) && Number.isInteger(shards) && shard >= 1 && shard <= shards)) {
+  throw new Error(`LOOM_CONFORM_SHARD is part/parts, as in 1/4: ${process.env.LOOM_CONFORM_SHARD}`);
+}
+const queue = cases(process.argv.slice(2)).filter((_, i) => i % shards === shard - 1);
 const results = [];
 const started = Date.now();
 await Promise.all(

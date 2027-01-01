@@ -377,6 +377,29 @@ describe("the attack sweep", () => {
     });
   }
 
+  it("takes another tenant's id for a reference, but not in a field declared `string`", async () => {
+    /** The app, whose rename by tenant B stores the id of a row of tenant A. */
+    const storing = (): SweepHost => {
+      const app = fakeApp();
+      let theirs: string | undefined;
+      return {
+        ...app,
+        async send(caller, req) {
+          const swap = theirs && caller.tenant === "B" && req.path.endsWith("/rename");
+          const a = await app.send(caller, swap ? { ...req, body: { name: theirs } } : req);
+          if (caller.tenant === "A" && req.path === "/emps" && a.status === 201)
+            theirs ??= (JSON.parse(a.body) as { id: string }).id;
+          return a;
+        },
+      };
+    };
+    const f = await facts();
+    const key = "reference write Emp.name POST /emps/{id}/rename";
+    expect((await runSweep(f, storing())).findings.map(findingKey)).not.toContain(key);
+    const untyped = { ...f, tables: f.tables.map(({ texts: _, ...t }) => t) };
+    expect((await runSweep(untyped, storing())).findings.map(findingKey)).toContain(key);
+  });
+
   describe("the reference a caller gives an event", () => {
     const EVENTS = MODEL.replace(
       "context Work has handlers {",

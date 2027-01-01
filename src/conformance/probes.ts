@@ -68,7 +68,12 @@ import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { isBoundAggregate, isRegistry } from "../ir/util/tenancy-registry.js";
 import { tenantField } from "../ir/util/tenant-field.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
-import { walkExprDeep, walkWorkflowStmtChildren } from "../ir/util/walk.js";
+import {
+  walkExprDeep,
+  walkStmtExprsDeep,
+  walkStmtsDeep,
+  walkWorkflowStmtChildren,
+} from "../ir/util/walk.js";
 import {
   INVITE_EMAIL_CLAIM,
   INVITE_VERIFIED_CLAIM,
@@ -461,6 +466,7 @@ class Generator {
   private readonly tenantField: string | undefined;
   private readonly orgNamedByRequest: boolean;
   private readonly sourceKind: string;
+  private readonly tellingNumbers = new Map<string, number>();
   private readonly userFields: { name: string; type: TypeIR; optional: boolean }[];
   /** Set where `currentUser.role` is the caller's membership row: a principal
    *  of a tenant is then a member of it, not a set of claims. */
@@ -494,8 +500,9 @@ class Generator {
     this.sourceKind = source?.kind ?? "claim";
     this.orgNamedByRequest = source !== undefined && source.kind !== "claim";
     const tf = this.userFields.find((f) => f.name === this.tenantField);
+    const claim = tf && bare(tf.type);
     this.tenantFormat =
-      tf && (tf.type.kind === "id" || (tf.type.kind === "primitive" && tf.type.name === "guid"))
+      claim && (claim.kind === "id" || (claim.kind === "primitive" && claim.name === "guid"))
         ? "uuid"
         : "string";
     this.signIn = surface.entries.some((e) => e.principal === "caller");
@@ -1568,7 +1575,7 @@ class Generator {
     const schema = requestSchemaOf(this.a.openapi, this.op(entry));
     const props = (schema?.properties ?? {}) as Record<string, Json>;
     const owner = this.aggregateOf(entry);
-    const params = this.idParams(entry);
+    const params = this.idParams(entry).filter((p) => !this.onlyTakesOut(entry, p.name));
     for (const save of rules.saves) {
       for (const ref of save.references) {
         if (ref.part || ref.scope !== "row-tenant" || !this.a.sys.tenancy) continue;
@@ -1665,13 +1672,44 @@ class Generator {
     return /"bypassAll":true|"bypassCaps":\[[^\]]*"tenantOwned"/.test(JSON.stringify(bodies));
   }
 
+  /** The entry's operation uses `param` to take it out of a list (`trucks -= truck`)
+   *  and for nothing it stores: a foreign id is then no reference, and the operation
+   *  answers it as one that was not in the list. */
+  private onlyTakesOut(entry: Entry, param: string): boolean {
+    const op = this.operationOf(entry);
+    if (!op) return false;
+    let removed = 0;
+    let used = 0;
+    const count = (e: ExprIR): number => {
+      let n = 0;
+      walkExprDeep(e, (x) => {
+        if (x.kind === "ref" && x.refKind === "param" && x.name === param) n++;
+      });
+      return n;
+    };
+    for (const top of op.statements) {
+      walkStmtExprsDeep(top, (e) => {
+        if (e.kind === "ref" && e.refKind === "param" && e.name === param) used++;
+      });
+      walkStmtsDeep(top, (s) => {
+        if (s.kind === "remove" && s.collection) removed += count(s.value);
+      });
+    }
+    return removed > 0 && removed === used;
+  }
+
+  private operationOf(entry: Entry) {
+    const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
+    const agg = ctx?.aggregates.find((a) => a.name === entry.owner.aggregate);
+    return agg
+      ? [...agg.operations, ...(agg.creates ?? [])].find((o) => o.name === entry.owner.operation)
+      : undefined;
+  }
+
   /** Parameters of the entry's operation or workflow typed `<X> id`. */
   private idParams(entry: Entry): { name: string; target: string }[] {
     const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
-    const agg = ctx?.aggregates.find((a) => a.name === entry.owner.aggregate);
-    const op = agg
-      ? [...agg.operations, ...(agg.creates ?? [])].find((o) => o.name === entry.owner.operation)
-      : undefined;
+    const op = this.operationOf(entry);
     const wf = ctx?.workflows.find((w) => w.name === entry.owner.workflow);
     const params = [
       ...(op?.params ?? []),
@@ -2111,21 +2149,24 @@ class Generator {
   ): { value: number; along: Json } | undefined {
     const types = this.fieldTypes(create);
     if (!create || typeof amounts(body, types)[field] !== "number") return undefined;
+    const telling = this.tellingNumber(
+      `${create.owner.context}.${create.owner.aggregate}.${field}`,
+    );
     const props = requestSchemaOf(this.a.openapi, this.op(create))?.properties as
       | Record<string, Json>
       | undefined;
     const schema = resolveSchema(this.a.openapi, props?.[field]) ?? {};
     const top = Number(schema.maximum ?? schema.exclusiveMaximum ?? Number.POSITIVE_INFINITY);
-    if (top <= TELLING) return undefined;
-    const row = { ...amounts(body, types), [field]: TELLING };
+    if (top <= telling) return undefined;
+    const row = { ...amounts(body, types), [field]: telling };
     const save = this.rulesOf(create).saves.find((x) => x.aggregate === create.owner.aggregate);
     const about = (save?.invariants ?? [])
       .map((i) => i.expr)
       .filter((e) => rowFieldsRead(e).has(field));
-    if (about.every((e) => holds(e, { row }) === true)) return { value: TELLING, along: {} };
+    if (about.every((e) => holds(e, { row }) === true)) return { value: telling, along: {} };
     // Next to the value, never equal to it: that field may be shown.
     const near = (f: string): unknown[] =>
-      props?.[f] && typeof row[f] === "number" ? [row[f], TELLING - 1, TELLING + 1] : [];
+      props?.[f] && typeof row[f] === "number" ? [row[f], telling - 1, telling + 1] : [];
     const vary = new Map(
       about
         .flatMap((e) => [...rowFieldsRead(e)])
@@ -2137,7 +2178,15 @@ class Generator {
     if (!found || found === "undecidable") return undefined;
     const along: Json = {};
     for (const k of vary.keys()) along[k] = onWire(found[k], types.get(k));
-    return { value: TELLING, along };
+    return { value: telling, along };
+  }
+
+  /** `field`'s own telling number: with one for all, a field the caller may read would
+   *  pass for a masked one beside it.  Ten apart, since a number moved along is next to it. */
+  private tellingNumber(field: string): number {
+    const n = this.tellingNumbers.get(field) ?? TELLING + 10 * this.tellingNumbers.size;
+    this.tellingNumbers.set(field, n);
+    return n;
   }
 
   private concurrency(entry: Entry): void {

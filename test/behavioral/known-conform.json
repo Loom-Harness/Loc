@@ -20,6 +20,11 @@
     "why": "the handler reads `ignoring *`"
   },
   {
+    "app": "projection-source-mask/d",
+    "failure": "sweep: mask read projection Starts.start GET /api/projections/seat_pay",
+    "why": "`SeatPay.shown` is `exposed(e.pay)`, and a new hire's `Starts.start` is that same pay"
+  },
+  {
     "app": "service-principal-gates/d",
     "failure": "sweep: gate write Booking POST /api/book/cancel",
     "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"

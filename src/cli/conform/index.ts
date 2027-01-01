@@ -48,6 +48,14 @@ export interface ConformOptions {
   readonly log?: (line: string) => void;
 }
 
+/** A connection per request.  The server closes an idle one after a few seconds; a gate
+ *  that was busy meanwhile would send its next request on it, and that request fails. */
+export const gateFetch = (url: string, init: RequestInit): Promise<Response> => {
+  const headers = new Headers(init.headers);
+  headers.set("connection", "close");
+  return fetch(url, { ...init, headers });
+};
+
 /** Run the gate for `loom` against the server `opts.config` names. */
 export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Promise<GateReport> {
   const { config } = opts;
@@ -106,7 +114,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       expected: opts.expected ?? [],
       env: {
         baseUrl: config.baseUrl,
-        fetch: (url, init) => fetch(url, init),
+        fetch: gateFetch,
         tokens: issuer,
         uuid: randomUUID,
         runId: randomUUID().slice(0, 6),
@@ -119,7 +127,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       baseUrl: config.baseUrl,
       openapi: merged.openapi,
       facts,
-      fetch: (url, init) => fetch(url, init),
+      fetch: gateFetch,
       tokens: issuer,
       toClaims: (claims) => toClaimPaths(set, claims),
     });

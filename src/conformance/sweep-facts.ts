@@ -162,6 +162,9 @@ export interface TableFacts {
   /** The column each field of the row is stored in.  A field of a value object
    *  has no entry: its column is the path to it ({@link columnIn}). */
   readonly columns: Readonly<Record<string, string>>;
+  /** The columns of the fields declared `string`.  One may hold any text a caller
+   *  sent, an id included, and names no row by it. */
+  readonly texts?: readonly string[];
   /** `policy { read AuditEntry requires … }` over an aggregate whose changes are
    *  recorded: who reads the values the trail holds, as recorded
    *  (docs/audit.md).  Absent when the model opens no trail over the rows. */
@@ -336,6 +339,7 @@ function factsOf(
         read,
         hidden,
         columns: columnsOf(agg.fields),
+        texts: textsOf(agg.fields),
         ...(trail ? { trail } : {}),
         ...(bySystem ? { byEvents: true as const } : { writes }),
         ...waysOf(),
@@ -351,6 +355,7 @@ function factsOf(
           read,
           hidden: hiddenColumns(part.fields, sys, ctx.valueObjects),
           columns: columnsOf(part.fields),
+          texts: textsOf(part.fields),
           ...(trail ? { trail } : {}),
           ...waysOf(part.name),
         });
@@ -632,11 +637,18 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
     read: declaredInstanceReadGates(wf),
     hidden: hiddenColumns(wf.stateFields, sys, ctx.valueObjects),
     columns: columnsOf(wf.stateFields ?? []),
+    texts: textsOf(wf.stateFields ?? []),
   };
 }
 
 const columnsOf = (fields: readonly FieldIR[]): Record<string, string> =>
   Object.fromEntries(fields.map((f) => [f.name, columnOf(f)]));
+
+const textsOf = (fields: readonly FieldIR[]): string[] =>
+  fields.flatMap((f) => {
+    const t = f.type.kind === "optional" ? f.type.inner : f.type;
+    return t.kind === "primitive" && t.name === "string" ? [columnOf(f)] : [];
+  });
 
 /** A folded projection's rows belong to the tenant whose events they fold.  An
  *  event no context declares counts as a tenant's. */
@@ -664,6 +676,7 @@ function foldTable(
       contexts.flatMap((c) => c.valueObjects),
     ),
     columns: columnsOf(p.stateFields),
+    texts: textsOf(p.stateFields),
   };
 }
 

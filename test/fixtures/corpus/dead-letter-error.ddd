@@ -40,7 +40,7 @@ system DeadLetterError {
       queryHandler ParkedOrder(q: ParkedOrder): Order {
         let up = DeadLetter.all(LettersOf(q.type), sort: [occurredAt])
         let down = DeadLetter.all(LettersOf(q.type), sort: [occurredAt desc, error])
-        return Order { bySort: up.first().occurredAt < down.first().occurredAt }
+        return Order { bySort: up.count() > 0 and up.first().occurredAt < down.first().occurredAt }
       }
     }
   }

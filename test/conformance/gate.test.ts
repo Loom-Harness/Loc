@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 // The probe executor and the gate's tiers (`src/conformance/run.ts`,
 // `gate.ts`, `wire.ts`), driven against an in-memory server.  These pin the
 // gate's own decisions — how a verdict is reached, which tier a failure
@@ -6,6 +8,7 @@
 // exit proof's (`exit-proof.test.ts`).
 
 import { describe, expect, it } from "vitest";
+import { gateFetch } from "../../src/cli/conform/index.js";
 import { renderGateReport, runGate } from "../../src/conformance/gate.js";
 import type { OpenApiDoc, Probe, ProbeSet } from "../../src/conformance/probes.js";
 import { type RunEnv, runProbe } from "../../src/conformance/run.js";
@@ -426,5 +429,23 @@ describe("the server's own OpenAPI document", () => {
     const nullable = { oneOf: [{ type: "string" }, { type: "null" }] };
     expect((await notesOf(served({ id: uuid, name: nullable }))).notes).toEqual([]);
     expect((await notesOf(undefined)).notes).toEqual([]);
+  });
+});
+
+describe("the gate's connection to the server", () => {
+  it("is a new one for each request, so none is sent on one the server has closed", async () => {
+    const asked: unknown[] = [];
+    const server = createServer((req, res) => {
+      asked.push([req.headers.connection, req.headers["x-kept"]]);
+      res.end();
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+      await gateFetch(url, { method: "POST", headers: { "x-kept": "yes" }, body: "{}" });
+      expect(asked).toEqual([["close", "yes"]]);
+    } finally {
+      server.close();
+    }
   });
 });
