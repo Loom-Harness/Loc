@@ -18,8 +18,9 @@
 // the wrong kind (a `commandHandler` taking a `query` record) is not a
 // candidate for that record.
 
-import { snake, upperFirst } from "../../util/naming.js";
+import { snake } from "../../util/naming.js";
 import { type OpIdTokens, opHandler } from "../../util/openapi-ids.js";
+import { startRecordName } from "../../util/start-record.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
@@ -120,13 +121,6 @@ function bindings(ctx: CommandBusContext, only?: string): HandlerBinding[] {
     });
   }
   return out;
-}
-
-/** The implicit record a positional workflow `create` catches: `Start<W>` for
- *  the unnamed one, `<Name><W>` for `create <name>(…)` (`create raise(…)` on
- *  `Escalation` → `RaiseEscalation`). */
-export function startRecordName(workflow: string, createName: string | null = null): string {
-  return `${upperFirst(createName ?? "start")}${upperFirst(workflow)}`;
 }
 
 /** The operationId tokens of the command route `wf` is started by: the name of the

@@ -22,7 +22,7 @@ import { boundDecl, tenancyDecls, tenancyOf } from "./tenancy-scope.js";
 /** The name of the registry of the tenancy `ctx` belongs to, where `ctx` declares it. */
 function ownRegistry(ctx: BoundedContext): string | undefined {
   const bound = boundDecl(tenancyOf(ctx, tenancyDecls(projectSystemMembers(ctx))), "registry");
-  return bound?.context === ctx.name ? bound.name : undefined;
+  return bound && bound.context === ctx.name ? bound.name : undefined;
 }
 
 /** Does `ctx` hold the tenancy registry and its read rung, so a caller may

@@ -17,13 +17,23 @@ import {
   type WorkspaceEdit,
 } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
+import { inLanguageOf } from "../../util/naming.js";
 import { composedFor } from "../composed-roots.js";
 import { qualifiedNameOf } from "../ddd-scope.js";
 import { isLanguageTerm, isLValue, isTargetable, type Model } from "../generated/ast.js";
+import { projectLanguage } from "../language-terms.js";
+import { derivedRenames } from "./derived-names.js";
+import { renamedTogether } from "./filled-fields.js";
 import { collectMemberUsages, isRenameableMember, memberDeclAt } from "./member-refs.js";
 import { collectNameSites, declarationAt, termSubjects, USE_SITE_TYPES } from "./name-refs.js";
-import { capturedUses } from "./rename-capture.js";
-import { newErrors, type Problem, RenameRefused } from "./rename-check.js";
+import { capturedUses, type Edited } from "./rename-capture.js";
+import {
+  type EditedProject,
+  editedProject,
+  newErrors,
+  type Problem,
+  RenameRefused,
+} from "./rename-check.js";
 
 // ---------------------------------------------------------------------------
 // DddRenameProvider — cross-reference renames (aggregate / value-object /
@@ -38,6 +48,9 @@ import { newErrors, type Problem, RenameRefused } from "./rename-check.js";
 // `Customers.Customer id`) names its target through every ancestor, so a
 // rename rewrites the one segment that spells the renamed declaration — in
 // references to the declaration itself and to anything declared inside it.
+//
+// A declaration a macro writes is named after one of the source (`send ShipTask`), so
+// the uses of each one that the new name changes are rewritten too (`derived-names.ts`).
 // ---------------------------------------------------------------------------
 
 /** The use sites that name an argument, and say so by where they stand. */
@@ -79,23 +92,103 @@ export class DddRenameProvider extends DefaultRenameProvider {
         ]);
       return super.rename(document, params);
     }
+    const targets = renamedTogether(target);
+    let edit: WorkspaceEdit = { changes: {} };
+    for (const each of targets)
+      edit = merged(edit, await this.renameDeclaration(document, each, params));
+    this.refuseIfUnsafe(document, targets, params.newName);
+    // The macros name what they write after the new name only once it is there.
+    let edited = await this.editedProject(document, edit);
+    const derived = this.renameDerived(document, edited.documents, edit);
+    if (derived) {
+      edit = derived;
+      edited = await this.editedProject(document, edit);
+    }
+    await this.refuseIfBroken(edited, target, params.newName);
+    return edit;
+  }
+
+  /** What renaming the declaration `target` alone rewrites. */
+  private async renameDeclaration(
+    document: LangiumDocument,
+    target: AstNode,
+    params: RenameParams,
+  ): Promise<WorkspaceEdit> {
+    const { newName } = params;
     // Langium renames what stands under the cursor, so hand it the
     // declaration's own name: the cursor may sit on a use.
     const declName = this.nameProvider.getNameNode(target);
-    const atDeclaration =
-      declName && AstUtils.getDocument(target) === document
-        ? { ...params, position: declName.range.start }
-        : params;
+    const home = AstUtils.getDocument(target);
     const base = isRenameableMember(target)
-      ? this.renameMember(document, target, params.newName)
-      : await super.rename(document, atDeclaration);
-    const edit = this.renameDottedReferences(
-      this.renameNameSites(base ?? { changes: {} }, document, target, params.newName),
+      ? this.renameMember(document, target, newName)
+      : declName
+        ? await super.rename(home, { ...params, position: declName.range.start })
+        : await super.rename(document, params);
+    return this.renameDottedReferences(
+      this.renameNameSites(base ?? { changes: {} }, document, target, newName),
       target,
-      params.newName,
+      newName,
     );
-    await this.refuseIfBroken(document, edit, target, params.newName);
-    return edit;
+  }
+
+  /** `edit`, and the uses of each macro-written declaration that `edited`, the project
+   *  after it, names anew; `undefined` where there is no such use. */
+  private renameDerived(
+    document: LangiumDocument,
+    edited: readonly LangiumDocument[],
+    edit: WorkspaceEdit,
+  ): WorkspaceEdit | undefined {
+    const documents = this.projectDocuments(document);
+    const texts = documents.map((d) => d.textDocument.getText().toLowerCase());
+    const pairs = documents.map(
+      (d, i): Edited => [d.parseResult.value, edited[i]!.parseResult.value],
+    );
+    const changes: Record<string, TextEdit[]> = {};
+    const replace = (uri: string, range: Range, newText: string): void => {
+      changes[uri] ??= [];
+      changes[uri].push(TextEdit.replace(range, newText));
+    };
+    // The edited project's build put its own plurals in place.
+    inLanguageOf(projectLanguage(document.parseResult.value), () => {
+      for (const { declaration, oldName, newName } of derivedRenames(pairs)) {
+        if (!texts.some((t) => t.includes(oldName.toLowerCase()))) continue;
+        for (const doc of documents) {
+          const { uri } = doc.textDocument;
+          if (isRenameableMember(declaration))
+            for (const cst of collectMemberUsages(doc, declaration))
+              replace(uri, cst.range, newName);
+          for (const site of collectNameSites(doc.parseResult.value, declaration, newName))
+            replace(uri, site.cst.range, site.newText);
+        }
+        for (const ref of this.references.findReferences(declaration, {
+          includeDeclaration: false,
+        })) {
+          const text = this.documents.getDocument(ref.sourceUri)?.textDocument;
+          const written = text?.getText(ref.segment.range);
+          if (!written || written.split(".").at(-1) !== oldName) continue;
+          const context = written.slice(0, written.length - oldName.length);
+          replace(ref.sourceUri.toString(), ref.segment.range, `${context}${newName}`);
+        }
+      }
+    });
+    const all = merged(edit, { changes });
+    return countEdits(all) > countEdits(edit) ? all : undefined;
+  }
+
+  /** The documents of the project as `edit` leaves them, built, in the order of
+   *  `projectDocuments`. */
+  private async editedProject(
+    document: LangiumDocument,
+    edit: WorkspaceEdit,
+  ): Promise<EditedProject> {
+    return editedProject(
+      this.projectDocuments(document).map((d) => {
+        const uri = d.textDocument.uri;
+        const before = d.textDocument.getText();
+        const doc = TextDocument.create(uri, "ddd", 0, before);
+        return { uri, before, text: TextDocument.applyEdits(doc, edit.changes?.[uri] ?? []) };
+      }),
+    );
   }
 
   /** The documents of the project `document` belongs to. */
@@ -122,31 +215,45 @@ export class DddRenameProvider extends DefaultRenameProvider {
     return { ...edit, changes };
   }
 
+  /** Refuses a rename that cannot be told to be complete, or that gives a use another
+   *  meaning. */
+  private refuseIfUnsafe(
+    document: LangiumDocument,
+    targets: readonly AstNode[],
+    newName: string,
+  ): void {
+    const oldName = (targets[0] as { name?: unknown }).name;
+    if (typeof oldName !== "string") return;
+    const documents = this.projectDocuments(document);
+    const hidden = documents.flatMap((d) => this.hiddenUses(d, oldName));
+    if (hidden.length > 0) throw new RenameRefused(oldName, newName, hidden);
+    // A field a macro writes keeps its name, so what fills it has to.
+    const unwritten = targets.filter((t) => !t.$cstNode);
+    if (targets.length > 1 && unwritten.length > 0)
+      throw new RenameRefused(
+        oldName,
+        newName,
+        unwritten.map(() => ({
+          message: `'${oldName}' is the name of a field that no line of this project declares, and the parameter fills it by that name`,
+        })),
+      );
+    const captured = targets.flatMap((target) =>
+      documents.flatMap((d) => capturedUses(d.parseResult.value, target, newName)),
+    );
+    if (captured.length > 0) throw new RenameRefused(oldName, newName, captured);
+  }
+
   /** Refuses a rename whose result has an error the source does not, or a use that
    *  names something else, naming each one: a site no resolver here can rewrite must
    *  not answer "done". */
   private async refuseIfBroken(
-    document: LangiumDocument,
-    edit: WorkspaceEdit,
+    edited: EditedProject,
     target: AstNode,
     newName: string,
   ): Promise<void> {
     const oldName = (target as { name?: unknown }).name;
     if (typeof oldName !== "string") return;
-    const documents = this.projectDocuments(document);
-    const hidden = documents.flatMap((d) => this.hiddenUses(d, oldName));
-    if (hidden.length > 0) throw new RenameRefused(oldName, newName, hidden);
-    const captured = documents.flatMap((d) => capturedUses(d.parseResult.value, target, newName));
-    if (captured.length > 0) throw new RenameRefused(oldName, newName, captured);
-    const before = documents.map((d) => ({
-      uri: d.textDocument.uri,
-      text: d.textDocument.getText(),
-    }));
-    const after = before.map(({ uri, text }) => {
-      const doc = TextDocument.create(uri, "ddd", 0, text);
-      return { uri, text: TextDocument.applyEdits(doc, edit.changes?.[uri] ?? []) };
-    });
-    const broken = await newErrors(before, after, oldName, newName);
+    const broken = await newErrors(edited, oldName, newName);
     if (broken.length > 0) throw new RenameRefused(oldName, newName, broken);
   }
 
@@ -265,6 +372,17 @@ export class DddRenameProvider extends DefaultRenameProvider {
     return memberDeclAt(leaf) ?? declarationAt(document.parseResult.value, leaf.offset, leaf.text);
   }
 }
+
+/** The edits of both, a range of `a` rewritten as `a` says. */
+function merged(a: WorkspaceEdit, b: WorkspaceEdit): WorkspaceEdit {
+  const changes = { ...a.changes };
+  for (const [uri, edits] of Object.entries(b.changes ?? {}))
+    changes[uri] = dedupeEdits([...(changes[uri] ?? []), ...edits]);
+  return { ...a, changes };
+}
+
+const countEdits = (edit: WorkspaceEdit): number =>
+  Object.values(edit.changes ?? {}).reduce((n, edits) => n + edits.length, 0);
 
 function dedupeEdits(edits: TextEdit[]): TextEdit[] {
   const seen = new Set<string>();

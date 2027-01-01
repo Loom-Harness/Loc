@@ -13,11 +13,14 @@
 import { type AstNode, AstUtils, type CstNode, CstUtils, GrammarUtils } from "langium";
 import { lookupMacro } from "../../macros/registry.js";
 import { termKey } from "../../util/naming.js";
+import { startRecordName } from "../../util/start-record.js";
 import { catalogueEntry, grantedPermission } from "../catalogue.js";
 import { projectNodes } from "../composed-roots.js";
+import { declaredCreateParams } from "../factory-call.js";
 import {
   isAggregate,
   isApi,
+  isApiStatus,
   isArea,
   isBoundedContext,
   isBuilderCall,
@@ -44,15 +47,21 @@ import {
   isRetrieval,
   isRoleDecl,
   isRoute,
+  isSeed,
+  isSeedRow,
   isSendRhs,
   isSendTarget,
   isUi,
   isUserBlock,
   isWithExpr,
+  isWorkflow,
+  isWorkflowCreateDecl,
   type LanguageTerm,
+  type PayloadDecl,
   type RecordRef,
   type Route,
   type SendTarget,
+  type WorkflowCreateDecl,
 } from "../generated/ast.js";
 import { namedAfter } from "../macro-origin.js";
 import { declarationsOnPath, isLinkPosition, resolvePageLink } from "../page-link.js";
@@ -61,7 +70,7 @@ import { envForNode } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
 import { changeableDecl } from "../typing/ty.js";
 import { contextValueObjects } from "../ui-value-object.js";
-import { collectApiCallSites } from "./api-call-refs.js";
+import { collectApiCallSites, valueSites } from "./api-call-refs.js";
 import { lvalueDecl } from "./member-refs.js";
 
 /** One token to rewrite when the target takes a new name. */
@@ -262,14 +271,16 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
     } else if (isSendTarget(node)) {
       const record = sentRecord(node);
       if (!record) continue;
-      if (record === target) push(at(node, "record"));
+      const spelled = recordSpelling(record, target, newName);
+      if (spelled) push(at(node, "record"), spelled);
       if (isSendRhs(node.$container))
         for (const field of node.$container.fields)
           if (field.name === name && carries(record, name, target)) push(at(field, "name"));
     } else if (isRecordRef(node)) {
       // `route POST "/orders/{id}/ship" send Ordering.ShipOrder`
       const record = sentRecord(node);
-      if (record === target) push(at(node, "record"));
+      const spelled = record && recordSpelling(record, target, newName);
+      if (spelled) push(at(node, "record"), spelled);
       // `{ payload: raw body }` fills a field of the record
       if (record && isRoute(node.$container))
         for (const bind of node.$container.binds)
@@ -287,7 +298,21 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       }
     } else if (isCallArg(node)) {
       const built = node.name === name && factoryReceiver(node);
-      if (built && memberNamed(built, name) === target) push(at(node, "name"));
+      if (built && inputNamed(built, name) === target) push(at(node, "name"));
+    } else if (isApiStatus(node)) {
+      // `httpStatus OutOfStock -> 409`, `httpStatus CreateItem -> 201`
+      if (node.error === name && isPayloadDecl(target)) push(at(node, "error"));
+    } else if (isSeedRow(node)) {
+      // `seed raw` writes columns; any other row is what the aggregate's create takes
+      const built = node.aggregate?.ref;
+      const raw = isSeed(node.$container) && node.$container.raw;
+      for (const field of node.value?.fields ?? []) {
+        const input =
+          built && (raw ? memberNamed(built, field.name) : inputNamed(built, field.name));
+        if (!input) continue;
+        if (input === target) push(at(field, "name"));
+        valueSites(field.value, declaredType(input), target, newName, push);
+      }
     } else if (isBuilderCall(node)) {
       const built =
         projectDecl(node, node.type, "EntityPart") ??
@@ -369,11 +394,43 @@ function isCatalogueKind(kind: string): boolean {
 }
 
 /** The `command` / `query` record a `send [Ctx.]Record` names: the qualified
- *  context's, else the one its own context sees. */
-function sentRecord(send: SendTarget | RecordRef): AstNode | undefined {
-  if (!send.context) return projectDecl(send, send.record, "PayloadDecl");
-  return send.context.ref?.members.find((m) => isPayloadDecl(m) && m.name === send.record);
+ *  context's, else the one its own context sees.  The record a workflow's positional
+ *  `create` starts on is declared nowhere, so that `create` stands for it. */
+export function sentRecord(
+  send: SendTarget | RecordRef,
+): PayloadDecl | WorkflowCreateDecl | undefined {
+  const context = send.context
+    ? send.context.ref
+    : AstUtils.getContainerOfType(send, isBoundedContext);
+  const own = context?.members.find(
+    (m): m is PayloadDecl => isPayloadDecl(m) && m.name === send.record,
+  );
+  const declared =
+    own ?? (send.context ? undefined : projectDecl(send, send.record, "PayloadDecl"));
+  if (declared) return declared as PayloadDecl;
+  return (context?.members ?? [])
+    .filter(isWorkflow)
+    .flatMap((w) => w.members.filter(isWorkflowCreateDecl))
+    .find((c) => startRecordName(c.$container.name, c.name) === send.record);
 }
+
+/** How a use of `record` reads once `target` is called `newName`; `undefined` where its
+ *  name does not say `target`'s. */
+function recordSpelling(
+  record: PayloadDecl | WorkflowCreateDecl,
+  target: AstNode,
+  newName: string,
+): string | undefined {
+  if (isPayloadDecl(record)) return record === target ? newName : undefined;
+  if (record === target) return startRecordName(record.$container.name, newName);
+  return record.$container === target ? startRecordName(newName, record.name) : undefined;
+}
+
+/** What the input `name` of the factory of `built` is: the parameter of its create that
+ *  the author wrote, else the field. */
+const inputNamed = (built: AstNode, name: string): AstNode | undefined =>
+  (isAggregate(built) ? declaredCreateParams(built)?.find((p) => p.name === name) : undefined) ??
+  memberNamed(built, name);
 
 /** The aggregate or value object a `<Name>.create(…)` argument builds. */
 function factoryReceiver(arg: AstNode): AstNode | undefined {
@@ -439,7 +496,10 @@ function typeRefTarget(type: unknown): AstNode | undefined {
 
 function memberNamed(record: AstNode, name: string): AstNode | undefined {
   const members =
-    (record as { members?: AstNode[] }).members ?? (record as { fields?: AstNode[] }).fields ?? [];
+    (record as { members?: AstNode[] }).members ??
+    (record as { fields?: AstNode[] }).fields ??
+    (record as { params?: AstNode[] }).params ??
+    [];
   return members.find((m) => (m as { name?: string }).name === name);
 }
 

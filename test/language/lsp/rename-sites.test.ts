@@ -241,3 +241,188 @@ system S { ui W {
     expect(out["main.ddd"]).toBe(main("true", "heading"));
   });
 });
+
+describe("rename of what a macro names a declaration after", () => {
+  /** The names `has handlers` and its kin build, each where the source spells it. */
+  const model = (n: { agg?: string; op?: string; by?: string; small?: string; flow?: string }) => {
+    const { agg = "Task", op = "ship", by = "Titled", small = "Small", flow = "Track" } = n;
+    const plain = (name: string): string => name.replace("§", "");
+    const cap = (name: string): string => plain(name).replace(/^./, (c) => c.toUpperCase());
+    const ship = /[A-Z]/.test(plain(op)) ? cap(op) : `${cap(op)}${plain(agg)}`;
+    return `system S {
+  subdomain D { context O has handlers, pagedHandler(of: ${plain(by)}) {
+    aggregate ${agg} has crud { title: string  operation ${op}(carrier: string) { title := carrier } }
+    criterion ${by}(called: string) of ${plain(agg)} = title == called
+    projection ${small}(max: int) { from ${plain(agg)} where title.length < max }
+    workflow ${flow} { create(note: string) { let m = 1 } }
+    command Look { id: ${plain(agg)} id }
+    commandHandler Look(q: Look): ${plain(agg)}Response { return ${plain(agg)}.get(q.id) }
+    workflow W { create(x: ${plain(agg)} id) {
+      send ${ship} { id: x, carrier: "a" }
+      send Create${plain(agg)} { title: "b" }
+      send Start${plain(flow)} { note: "c" }
+    } }
+  } }
+  api A has routes(of: D) {
+    httpStatus Create${plain(agg)} -> 201
+    route POST "/mk/{id}" send O.${ship}
+    route GET "/titled/{called}" send O.List${plain(agg)}By${plain(by)}
+    route GET "/small/{max}" send O.List${plain(small)}
+  }
+}`;
+  };
+
+  it.each([
+    ["an operation", { op: "§ship" }, "dispatch", { op: "dispatch" }],
+    ["an operation, to a name that stands alone", { op: "§ship" }, "shipIt", { op: "shipIt" }],
+    ["an operation, from a name that stands alone", { op: "§shipIt" }, "ship", { op: "ship" }],
+    ["an aggregate", { agg: "§Task" }, "Job", { agg: "Job" }],
+    ["a criterion", { by: "§Titled" }, "Named", { by: "Named" }],
+    ["a projection", { small: "§Small" }, "Short", { small: "Short" }],
+    ["a workflow", { flow: "§Track" }, "Follow", { flow: "Follow" }],
+  ])("rewrites the uses of the names of %s", async (_, from, to, want) => {
+    expect(await rename(model(from), to)).toBe(model(want));
+  });
+
+  it("rewrites the name another declaration gives up for the new one", async () => {
+    // `addLine` of one aggregate alone is `AddLine`; of two it is `AddLineOrder`.
+    const two = (op: string, sent: string): string => `system S {
+  subdomain D { context O has handlers {
+    aggregate Order has crud { note: string  operation addLine(l: string) { note := l } }
+    aggregate Quote has crud { note: string  operation ${op}(l: string) { note := l } }
+    workflow W { create(x: Order id) { send ${sent} { id: x, l: "a" } } }
+  } }
+  api A has routes(of: D)
+}`;
+    expect(await rename(two("§jot", "AddLine"), "addLine")).toBe(two("addLine", "AddLineOrder"));
+  });
+
+  it("leaves a record of the same name in another context", async () => {
+    const both = (op: string, sent: string): string => `system S {
+  subdomain D {
+    context O has handlers {
+      aggregate Task has crud { title: string  operation ${op}(c: string) { title := c } }
+    }
+    context P { command ShipTask { c: string }  commandHandler Ship(q: ShipTask): string { return q.c } }
+  }
+  api A has routes(of: D) {
+    route POST "/a/{id}" send O.${sent}
+    route POST "/b/{c}" send P.ShipTask
+  }
+}`;
+    expect(await rename(both("§ship", "ShipTask"), "dispatch")).toBe(
+      both("dispatch", "DispatchTask"),
+    );
+  });
+});
+
+describe("rename of a field and the parameter that fills it", () => {
+  const model = (field: string, param: string, body = ""): string => `system S {
+  subdomain D { context O has handlers {
+    aggregate Task { ${field}: string  size: int  create(${param}: string, size: int) { ${body} } }
+    workflow W { create(y: string) { send CreateTask { ${param.replace("§", "")}: y, size: 1 } } }
+  } }
+  api A has routes(of: D) { route POST "/mk/{${param.replace("§", "")}}" send O.CreateTask }
+}`;
+
+  it.each([
+    ["the parameter", model("title", "§title")],
+    ["the field", model("§title", "title")],
+  ])("takes both, from %s", async (_, source) => {
+    expect(await rename(source, "heading")).toBe(model("heading", "heading"));
+  });
+
+  it("takes the one where the body assigns the field", async () => {
+    expect(await rename(model("title", "§title", "title := title"), "heading")).toBe(
+      model("title", "heading", "title := heading"),
+    );
+  });
+
+  it("takes the create of a subtype", async () => {
+    const sub = (
+      name: string,
+      at = "",
+    ): string => `system S { subdomain D { context O has handlers {
+  abstract aggregate Base { ${at}${name}: string }
+  aggregate Leaf extends Base { size: int  create(${name}: string, size: int) { } }
+} } }`;
+    expect(await rename(sub("title", "§"), "heading")).toBe(sub("heading"));
+  });
+
+  it("takes the id of a workflow and the parameter that gives it", async () => {
+    const flow = (
+      name: string,
+      at = "",
+    ): string => `system S { subdomain D { context O has handlers {
+  aggregate Task has crud { title: string }
+  workflow W { ${at}${name}: Task id  create(${name}: Task id) { let m = 1 } }
+} } }`;
+    expect(await rename(flow("task", "§"), "job")).toBe(flow("job"));
+  });
+});
+
+describe("rename of an argument in a `test e2e`", () => {
+  const model = (create: string, param: string, field = "title", body = ""): string => `system S {
+  subdomain D { context O has handlers {
+    aggregate Task has crud(updateOnly: true) { ${field}: string  create(${create}: string) { ${body} }
+      operation addNote(${param}: string) { ${field.replace("§", "")} := ${param.replace("§", "")} } }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: O, kind: state, use: pg }
+  deployable d { platform: node contexts: [O] resources: [st] serves: A port: 4000 }
+  test e2e "t" against d {
+    let p = A.createTask(${create.replace("§", "")}: "a")
+    A.addNote(id: p.id, ${param.replace("§", "")}: "b")
+    A.updateTask(id: p.id, ${field.replace("§", "")}: "c")
+  }
+}`;
+
+  it("follows the parameter of an operation", async () => {
+    expect(await rename(model("title", "§a"), "b")).toBe(model("title", "b"));
+  });
+
+  it("follows the parameter of a create, and not the field it is assigned to", async () => {
+    const assigned = (create: string, field: string): string => {
+      const [c, f] = [create, field].map((n) => n.replace("§", ""));
+      return model(create, "a", field, `${f} := ${c}`);
+    };
+    expect(await rename(assigned("§title", "title"), "called")).toBe(assigned("called", "title"));
+    expect(await rename(assigned("title", "§title"), "called")).toBe(assigned("title", "called"));
+  });
+});
+
+describe("rename of what a `seed` row names", () => {
+  const model = (n: { field?: string; amount?: string; mood?: string }): string => {
+    const { field = "title", amount = "amount", mood = "calm" } = n;
+    const [f, a, m] = [field, amount, mood].map((x) => x.replace("§", ""));
+    return `system S { subdomain D { context O has handlers {
+  enum Mood { ${mood}, loud }
+  valueObject Price { ${amount}: int }
+  aggregate Task has crud { ${field}: string  price: Price  mood: Mood }
+  seed raw { Task { id: "11111111-1111-1111-1111-111111111111", ${f}: "x", price: { ${a}: 1 }, mood: ${m} } }
+  seed more { Task { ${f}: "y", price: { ${a}: 2 }, mood: ${m} } }
+} } }`;
+  };
+
+  it.each([
+    ["a field", { field: "§title" }, "heading", { field: "heading" }],
+    ["a field of a value object", { amount: "§amount" }, "cents", { amount: "cents" }],
+    ["an enum value", { mood: "§calm" }, "quiet", { mood: "quiet" }],
+  ])("rewrites %s", async (_, from, to, want) => {
+    expect(await rename(model(from), to)).toBe(model(want));
+  });
+});
+
+describe("rename of an error an api maps to a status", () => {
+  it("rewrites the `httpStatus`", async () => {
+    const model = (
+      name: string,
+      at = "",
+    ): string => `system S { subdomain D { context O has handlers {
+  error ${at}${name} { why: string }
+  aggregate Task has crud { title: string  operation close(): string or ${name} { fail ${name} { why: title } } }
+} } api A has routes(of: D) { httpStatus ${name} -> 409 } }`;
+    expect(await rename(model("Refused", "§"), "Denied")).toBe(model("Denied"));
+  });
+});

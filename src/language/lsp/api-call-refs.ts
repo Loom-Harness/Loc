@@ -6,7 +6,7 @@
 // arguments are the fields and parameters of the request it sends.  Rename and
 // find-references read both here, for a page and for a `test e2e` alike.
 
-import { type AstNode, type CstNode, GrammarUtils } from "langium";
+import { type AstNode, AstUtils, type CstNode, GrammarUtils } from "langium";
 import { type GetReadSource, getHandlerName } from "../../macros/stdlib/scaffold/_get-shared.js";
 import {
   canHandlerName,
@@ -22,6 +22,7 @@ import { operationBaseName } from "../../macros/stdlib/scaffold/_operation-names
 import { pagedHandlerName } from "../../macros/stdlib/scaffold/_paged-shared.js";
 import { pluralsOf, termKey, upperFirst } from "../../util/naming.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
+import { startRecordName } from "../../util/start-record.js";
 import { projectNodes } from "../composed-roots.js";
 import {
   type Aggregate,
@@ -30,6 +31,7 @@ import {
   type Expression,
   isAggregate,
   isApi,
+  isBoundedContext,
   isCommandHandler,
   isCreate,
   isCriterion,
@@ -54,6 +56,7 @@ import {
   type Parameter,
 } from "../generated/ast.js";
 import { projectLanguage } from "../language-terms.js";
+import { namedAfter } from "../macro-origin.js";
 import { writtenNodes } from "../page-macro-sites.js";
 import type { NameSite } from "./name-refs.js";
 
@@ -145,7 +148,9 @@ function operationSpellings(target: AstNode, project: Project): ((name: string) 
   if (isPayloadDecl(target)) return [(n) => n];
   if (isWorkflow(target)) {
     return [
-      (n) => `Start${upperFirst(n)}`,
+      ...target.members
+        .filter(isWorkflowCreateDecl)
+        .map((c) => (n: string) => startRecordName(n, c.name)),
       instanceListHandlerName,
       instanceGetHandlerName,
       (n) => n,
@@ -181,6 +186,7 @@ function operationSpellings(target: AstNode, project: Project): ((name: string) 
       (n: string) => canHandlerName(operationBaseName(n, a)),
     ]);
   }
+  if (isWorkflowCreateDecl(target)) return [(n) => startRecordName(target.$container.name, n)];
   if (isCreate(target) && isAggregate(target.$container)) {
     const { name } = target.$container;
     return [(n) => handlerName(n, name)];
@@ -222,40 +228,34 @@ const fieldsOf = (agg: Aggregate, project: Project): AstNode[] =>
 
 type Member = AstNode & { readonly name: string };
 
-/** The declarations an argument of `operation` may name: the parameters and
- *  record fields of the handler, action or workflow start behind it, and the
- *  aggregate's fields where the request is made of them. */
+/** The declarations an argument of `operation` may name: what the parameters and record
+ *  fields of the handler or workflow start behind it are named after.  A handler the
+ *  macros write takes a record of the create's or the operation's parameters. */
 function requestMembers(operation: string, project: Project): readonly Member[] {
   const named = (handler: string): boolean => camelId(opHandler(handler)) === operation;
   const out: AstNode[] = [];
   for (const node of project.nodes) {
     if ((isCommandHandler(node) || isQueryHandler(node)) && named(node.name)) {
       out.push(...recordFields(node.params));
-    } else if (isWorkflow(node) && (named(`Start${upperFirst(node.name)}`) || named(node.name))) {
+    } else if (isWorkflow(node)) {
       for (const c of node.members.filter(isWorkflowCreateDecl))
-        out.push(...recordFields(c.params));
+        if (named(startRecordName(node.name, c.name)) || named(node.name))
+          out.push(...recordFields(c.params));
     }
   }
-  for (const agg of project.aggregates) {
-    for (const create of agg.members.filter(isCreate)) {
-      if (named(handlerName(create.name ?? "create", agg.name))) out.push(...create.params);
-    }
-    for (const op of chainOf(agg, project).flatMap((a) =>
-      (a.members as AstNode[]).filter(isOperation),
-    )) {
-      if (named(handlerName(op.name, agg.name))) out.push(...op.params);
-    }
-    if (named(`Create${upperFirst(agg.name)}`) || named(`Update${upperFirst(agg.name)}`)) {
-      out.push(...fieldsOf(agg, project));
-    }
-  }
-  return out.filter((n): n is Member => typeof (n as { name?: unknown }).name === "string");
+  return out
+    .map(namedAfter)
+    .filter((n): n is Member => typeof (n as { name?: unknown }).name === "string");
 }
 
-/** `params`, a request record's fields in place of the parameter it types. */
+/** `params`, a request record's fields in place of the parameter it types.  The handlers
+ *  macros write name their record without a link to it, so it is found in the context. */
 function recordFields(params: readonly Parameter[]): AstNode[] {
   return params.flatMap((p): AstNode[] => {
-    const type = isNamedType(p.type?.base) ? p.type.base.target.ref : undefined;
+    if (!isNamedType(p.type?.base)) return [p];
+    const { ref, $refText } = p.type.base.target;
+    const beside = AstUtils.getContainerOfType(p, isBoundedContext)?.members ?? [];
+    const type = ref ?? beside.find((m) => isPayloadDecl(m) && m.name === $refText);
     return isPayloadDecl(type) ? [...type.fields] : [p];
   });
 }
@@ -268,7 +268,7 @@ function declaredType(member: AstNode): AstNode | undefined {
 
 /** The sites inside one sent value: a value object's keys, and an enum value,
  *  written bare or as its wire string. */
-function valueSites(
+export function valueSites(
   value: Expression,
   type: AstNode | undefined,
   target: AstNode,

@@ -316,3 +316,16 @@ describe("runChecked — the per-theme guard", () => {
     expect(guardDiags[0].message).toContain("a bare string");
   });
 });
+
+describe("a name that is still missing", () => {
+  it("is a syntax error and no stack trace per type reference", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errors = await errorsOverBrokenParse(`system S { subdomain D {
+      context { aggregate Task { title: string  lines: Line[]  entity Line { q: int } } }
+    } }`);
+    const traces = logged.mock.calls.map((call) => String(call[0]));
+    logged.mockRestore();
+    expect(traces).toEqual([]);
+    expect(errors).toContainEqual(expect.stringContaining("Unexpected '{'"));
+  });
+});
