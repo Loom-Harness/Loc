@@ -23,6 +23,15 @@ const model = (members: string, context: string) => `system S {
       private operation again(r: string): bool { return sent(r) }
       private operation plain(r: string): bool { return note == r }
       private operation gated(): bool { precondition currentUser.role == hr  return note != "" }
+      private operation desk(): string? { return currentUser.desk }
+      private operation names(): string[] { return [currentUser.role] }
+      private operation early(): bool { if currentUser.role == hr { return true }  return false }
+      private operation held(): bool { let who = currentUser.role  let ok = who == note  return ok }
+      private operation stamped(): int { note := currentUser.id  return 3 }
+      private operation noted(): int {
+        let who = currentUser.id  if currentUser.role == hr { note := who }  stamped()  return 3
+      }
+      operation deskOf(): string? { return currentUser.desk }
       operation check(r: string): bool { return currentUser.role == r }
       operation same(r: string): bool { return note == r }
       operation touch() { note := "t" }
@@ -57,6 +66,14 @@ describe("a condition on what an operation that reads the caller answers", () =>
     ["through an operation it calls", "precondition again(r)", "again"],
     ["through a local", "let ok = sent(r)  precondition ok", "sent"],
     ["through a local of a local", "let ok = sent(r)  let no = not ok  precondition no", "sent"],
+    ["where the caller picks the branch that returns", "precondition early()", "early"],
+    ["where the operation returns a local", "precondition held()", "held"],
+    ["through an element of a list", "for n in names() { precondition n == r }", "names"],
+    [
+      "through the binding of a `match` arm",
+      "let x = desk()  match x { string d => { precondition d == r } else => { } }",
+      "desk",
+    ],
     ["in a branch", `if note != "" { precondition sent(r) }`, "sent"],
   ])("is refused %s", async (_, body, name) => {
     expect(await refused(op(body))).toEqual([`loom.precondition-caller-answer Work/Obs/a ${name}`]);
@@ -75,6 +92,11 @@ describe("a condition on what an operation that reads the caller answers", () =>
       "let who = currentUser.role  let ok = o.same(who)  precondition ok",
       "same",
     ],
+    [
+      "one bound in a `match` arm",
+      "let x = o.deskOf()  match x { string d => { precondition d == c.r } else => { } }",
+      "deskOf",
+    ],
   ])("is refused in a handler, of %s", async (_, body, name) => {
     expect(await refused("", handler(body))).toEqual([
       `loom.precondition-caller-answer Work/K Obs.${name}`,
@@ -88,6 +110,8 @@ describe("is accepted:", () => {
     ["a policy through a local", "let ok = Is(r)  precondition ok"],
     ["an operation that reads the row alone", "precondition plain(r)"],
     ["an operation whose gate reads the caller", "precondition gated()"],
+    ["an operation that only writes the caller down", "precondition stamped() < 5"],
+    ["one that does so in a branch and a call", "precondition noted() < 5"],
     ["a function", "precondition isLong()"],
     ["a service handed the claim in the condition", "precondition Names.same(currentUser.role, r)"],
     ["an answer no gate uses", `let ok = sent(r)  if ok { note := "x" }`],

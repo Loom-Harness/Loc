@@ -6,8 +6,9 @@
 // (`src/ir/plan/absent-claims.ts`): that holds for what the condition itself reads, and a
 // policy is part of the condition.  The body of an operation or a handler means what it
 // says, so its answer is not read that way.  What an operation reads in a gate of its own
-// counts for nothing here: such a gate refuses the caller itself.  Neither does `can …`,
-// which answers as the gate it asks about.  Of a handler its `return` alone counts: its
+// counts for nothing here: such a gate refuses the caller itself.  Neither does what it
+// writes or emits (`touchedBy := currentUser.id`), which is no answer, nor `can …`, which
+// answers as the gate it asks about.  Of a handler its `return` alone counts: its
 // reads are scoped to the caller, and the rows they find are no access rule.
 //
 // A function and a domain service read no `currentUser` at all
@@ -26,7 +27,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../types/loom-ir.js";
 import { type Body, type BodyExclusions, eachContextBody } from "../../util/bodies.js";
-import { calledKey, isOpCallExpr, isOpCallStmt } from "../../util/operation-calls.js";
+import { calledKey, isOpCallExpr } from "../../util/operation-calls.js";
 import {
   mapExprChildren,
   walkExprDeep,
@@ -83,7 +84,7 @@ export function validateCallerAnswers(loom: LoomModel, diags: LoomDiagnostic[]):
 
 type BlockBody = Exclude<Body, { form: "expr" }>;
 
-/** Whether the operation `key` (`calledKey`) of `agg` reads the caller outside its gates. */
+/** Whether the caller picks what the operation `key` (`calledKey`) of `agg` answers. */
 type Reads = (agg: string | undefined, key: string) => boolean;
 
 /** Which answers of the operations and handlers of one system the caller picks. */
@@ -188,9 +189,23 @@ class CallerAnswers {
       const picked = this.reads(ctx)(s.aggName, s.op) || s.args.some(held);
       return picked ? { answer: `operation '${s.aggName}.${s.op}'` } : undefined;
     };
+    /** The locals inside `s`: an element of a list and the binding of a `match` arm hold what
+     *  the list and the subject do. */
+    const within = (s: StmtIR | WorkflowStmtIR, locals: Locals): Locals => {
+      const inner = new Map(locals);
+      const bind = (name: string, from: ExprIR): void => {
+        const holds = this.heldBy(ctx, aggregate, from, locals);
+        inner.set(name, holds);
+        if (holds) all.set(name, holds);
+      };
+      if (s.kind === "for-each" && "iterable" in s) bind(s.var, s.iterable);
+      if (s.kind === "variant-match")
+        for (const arm of s.arms) if (arm.binding) bind(arm.binding, s.subject);
+      return inner;
+    };
     const inStmt = (s: StmtIR, locals: Locals): void => {
       visit(s, locals);
-      const inner = new Map(locals);
+      const inner = within(s, locals);
       walkStmtChildren(
         s,
         () => {},
@@ -199,7 +214,7 @@ class CallerAnswers {
     };
     const inWorkflow = (s: WorkflowStmtIR, locals: Locals): void => {
       visit(s, locals);
-      const inner = new Map(locals);
+      const inner = within(s, locals);
       walkWorkflowStmtChildren(s, { workflowStmt: (n) => inWorkflow(n, inner) });
     };
     const locals: Locals = new Map();
@@ -209,7 +224,32 @@ class CallerAnswers {
   }
 }
 
-/** The operations of `ctx` that read the caller, themselves or in one they call. */
+/** What picks the answer of an operation with the body `stmts`: what it returns, what a
+ *  statement around a `return` branches on, and the locals those use. */
+function answering(stmts: readonly StmtIR[]): ExprIR[] {
+  const picks: ExprIR[] = [];
+  const lets = new Map<string, ExprIR[]>();
+  for (const top of stmts)
+    walkStmtsDeep(top, (s) => {
+      if (s.kind === "let") lets.set(s.name, [...(lets.get(s.name) ?? []), s.expr]);
+      let returns = false;
+      walkStmtsDeep(s, (n) => {
+        returns ||= n.kind === "return";
+      });
+      if (!returns) return;
+      walkStmtChildren(s, (e) => picks.push(e));
+    });
+  // `picks` grows while it is read: a local is followed once, where it is first used.
+  for (const e of picks)
+    walkExprDeep(e, (x) => {
+      if (x.kind !== "ref" || x.refKind !== "let") return;
+      picks.push(...(lets.get(x.name) ?? []));
+      lets.delete(x.name);
+    });
+  return picks;
+}
+
+/** The operations of `ctx` whose answer the caller picks, themselves or in one they call. */
 function readingOperations(ctx: BoundedContextIR): Reads {
   const bodies = new Map<string, readonly StmtIR[]>();
   const parts = new Map<object, string>();
@@ -229,17 +269,12 @@ function readingOperations(ctx: BoundedContextIR): Reads {
     calls.set(at, called);
     const agg = at.slice(0, at.indexOf("/"));
     const call = (key: string): void => void called.push(named({ name: agg }, key));
-    for (const top of stmts)
-      walkStmtsDeep(top, (s) => {
-        if (isOpCallStmt(s)) call(calledKey(s));
-        if (isGate(s)) return;
-        walkStmtChildren(s, (e) => {
-          if (exprUsesCurrentUser(outsideCan(e))) reading.add(at);
-          walkExprDeep(e, (x) => {
-            if (isOpCallExpr(x)) call(calledKey(x));
-          });
-        });
+    for (const e of answering(stmts)) {
+      if (exprUsesCurrentUser(outsideCan(e))) reading.add(at);
+      walkExprDeep(e, (x) => {
+        if (isOpCallExpr(x)) call(calledKey(x));
       });
+    }
   }
   for (let size = -1; size !== reading.size; ) {
     size = reading.size;
