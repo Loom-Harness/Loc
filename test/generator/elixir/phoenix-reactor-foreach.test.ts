@@ -89,7 +89,7 @@ const RICH = `system S { subdomain D { context Community has handlers {
     // route to, so every inbound event logs event_unrouted and returns
     // (refused by loom.reactor-without-starter, M-T5.34 / audit #2864 G2).
     // This command create names the correlation field, so it is addressable.
-    create(postId: Post id) { }
+    create(postId: Post id) { fanned := 0 }
     fanned: int
     on(e: PostPublished) by e.post {
       let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
