@@ -4,6 +4,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 
 const DIR = new URL("../behavioral/", import.meta.url);
 
@@ -41,7 +42,7 @@ it("a script that calls an app's helpers generates it with every helper", () => 
     .filter((f) => f.endsWith(".mjs") && f !== "repositories.mjs")
     .map((name) => ({ name, source: readFileSync(new URL(name, DIR), "utf8") }));
   const calling = scripts.filter(({ source }) => helpersOf(source).length > 0);
-  expect(calling.length).toBeGreaterThan(8);
+  expectReach("scripts that call a helper", calling.length, 9);
   const pruned = calling
     .filter(({ source }) => !/\bawait generateWithHelpers\(/.test(source))
     .map(({ name, source }) => `${name}: ${helpersOf(source).join(", ")}`);
