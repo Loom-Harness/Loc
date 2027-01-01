@@ -355,9 +355,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   body.push(
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
     `export type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
-    `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
-    `export type ${names.changed} = ${TT.Changed}<${readOnly}>;`,
-    `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
+    `export type ${names.loaded} = ${TT.Loaded}<${readOnly}, ${A}>;`,
+    `export type ${names.changed} = ${TT.Changed}<${readOnly}, ${A}>;`,
+    `export type ${names.fresh} = ${TT.New}<${readOnly}, ${A}>;`,
     "",
     `export const ${names.is} = (value: unknown): value is ${names.loaded} => value instanceof ${A};`,
   );
@@ -365,7 +365,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     body.push(
       "",
       `type ${names.any} = ${held} | ${names.fresh};`,
-      `const writable = (${row}: ${names.any}): ${A} => ${row} as unknown as ${A};`,
+      `const writable = (${row}: ${names.any}): ${A} => ${T.instanceOf}(${row});`,
     );
   }
 
@@ -392,7 +392,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         ...(saysWho ? [`by = ${T.stampedBy}(work.caller)`] : []),
       ].join(", ")}): Promise<${names.fresh}> {`,
       ...gateStatements(gates.map((g) => check(g, input))).map((l) => `  ${l}`),
-      `  return ${T.pass}(work, ${refused(`${A}.create(input${passesUser ? ", work.caller.user" : ""}${saysWho ? ", by" : ""})`)}, "new"${tenantArgs(agg, ctx)}) as unknown as ${names.fresh};`,
+      `  return ${T.pass}<${names.fresh}>(work, ${refused(`${A}.create(input${passesUser ? ", work.caller.user" : ""}${saysWho ? ", by" : ""})`)}, "new"${tenantArgs(agg, ctx)});`,
       "}",
     );
   }
@@ -432,6 +432,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
           ),
         )
       : undefined;
+    const marked = `${T.acted}<${taken}, ${names.fresh}, ${names.changed}>(${row})`;
     const run = [
       ...admits(own.run),
       ...(patch
@@ -477,9 +478,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
             : []),
         ].join(", ")})`,
       )}${errors.length > 0 ? `, ${JSON.stringify(errors)}` : ""});`,
-      op.returnType
-        ? `return { row: ${row} as unknown as ${acted}, result };`
-        : `return ${row} as unknown as ${acted};`,
+      op.returnType ? `return { row: ${marked}, result };` : `return ${marked};`,
     ];
     const answer = op.returnType
       ? `{ row: ${acted}; result: ${TT.ResultOf}<${A}, ${JSON.stringify(N.method(lowerFirst(op.name)))}> }`
@@ -513,7 +512,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     rung(names.mayDestroyRow, gates.late, undefined, names.destroy);
     body.push(
       "",
-      `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
+      `export type ${names.removed} = ${TT.Removed}<${readOnly}, ${A}>;`,
       "",
       `export async function ${names.destroy}(${[
         frame(reads),
@@ -526,7 +525,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         ? [`  ${T.judgedByLists}(${row});`]
         : []),
       ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
-      `  return ${T.pass}(work, ${row}, "removed") as unknown as ${names.removed};`,
+      `  return ${T.pass}<${names.removed}>(work, ${T.instanceOf}(${row}), "removed");`,
       "}",
     );
   }

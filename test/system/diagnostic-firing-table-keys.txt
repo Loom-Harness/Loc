@@ -641,6 +641,7 @@ loom.version-repeated
 loom.web-deployable-missing-ui
 loom.when-not-bool
 loom.when-private-operation
+loom.when-reads-caller
 loom.when-references-op-param
 loom.with-operation
 loom.with-placement

@@ -1,3 +1,4 @@
+import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import type {
@@ -8,6 +9,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { lines } from "../../util/code-builder.js";
+import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
@@ -16,7 +18,6 @@ import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { pulledEvents } from "./raisable.js";
 import { type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
-import { domainClassType } from "./render-module-expr.js";
 import {
   contextFilterPredicate,
   drizzlePartsReadMethod,
@@ -42,7 +43,14 @@ import {
 } from "./repository-guarded-write.js";
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
-import { drizzleRowsBelow, rootProjection, saveMethod } from "./repository-save-builder.js";
+import {
+  drizzleRowsBelow,
+  rootColumns,
+  rowFunction,
+  saveMethod,
+  versionedRow,
+} from "./repository-save-builder.js";
+import { calledFunctions, fromRow, toRow } from "./row-functions.js";
 import { rowTenantOf } from "./row-tenant.js";
 import {
   allOf,
@@ -181,7 +189,9 @@ export function buildRepositoryFile(
       agg,
       ctx,
       `this.#work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(${T.schema}.${repoTableName(agg, ctx)}).values(ROWS))`,
-      rootProjection(agg, "entry", ctx),
+      rowVersionGuarded(agg)
+        ? versionedRow(agg, "entry", `entry.${ROW_VERSION_FIELD}`)
+        : toRow(agg, "entry"),
     ),
     "",
     ...findMs.flatMap((m) => [m, ""]),
@@ -195,6 +205,10 @@ export function buildRepositoryFile(
   // of "what this file spells".
   const admissionHelper = refAdmissionHelper(agg, ctx, foreign);
   const rowsBelow = [...drizzleRowsBelow(agg, ctx), ...partsBelowFunction(agg, ctx, true)];
+  const rowFunctions = calledFunctions(
+    [...fromRow(agg, ctx).functions, rowFunction(agg, rootColumns(agg, ctx))],
+    [...rowsBelow, bodyStr].join("\n"),
+  );
   const renderedBody = [...criterionFns, ...admissionHelper, ...rowsBelow, bodyStr].join("\n");
   const usesTx = renderedBody.includes(TX);
   return lines(
@@ -209,6 +223,7 @@ export function buildRepositoryFile(
     criterionFns.length > 0 && "",
     // The refusal a reference-admission probe miss throws (ref-admission.ts).
     ...admissionHelper,
+    ...rowFunctions,
     ...rowsBelow,
     bodyStr,
     "",
@@ -304,7 +319,7 @@ function deleteObserve(
   return {
     before: [
       // The observers run on the class: a store may, on a row nobody else holds.
-      `    const persisted = (await ${storedRowRead(agg, ctx)}(id)) as unknown as ${domainClassType(agg)} | null;`,
+      `    const persisted = ${T.instanceOf}(await ${storedRowRead(agg, ctx)}(id));`,
     ],
     inTx: [
       `      if (persisted !== null) {`,

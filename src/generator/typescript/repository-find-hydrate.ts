@@ -1,15 +1,14 @@
 // Repository hydrate family — row → domain `_rehydrate(...)` expression
-// builders for the Hono/Drizzle read paths.  Extracted from
-// repository-find-builder.ts: these turn a Drizzle row (root, contained
-// entity part, or shared TPH row) into the domain constructor call the
-// find methods splice into their emitted bodies.  Pure leaf — the find
-// method builders depend on these, never the other way around.
+// builders for the read paths of both node adapters: what the body of a
+// `…FromRow` function (`row-functions.ts`) makes of a root's, a part's or a
+// shared TPH row, and what its caller has to hand it.
 
 import { sizeOf } from "../../ir/enrich/codec.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type {
   BoundedContextIR,
+  ContainmentIR,
   EnrichedAggregateIR,
   EntityPartIR,
   FieldIR,
@@ -29,86 +28,156 @@ import { storedEventField } from "../../util/builtin-aggregates.js";
 import { nestedKey } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
-import { asRead, keepLoadedLine, keepsRowsBelow } from "./child-rows.js";
 import { storedValueObject } from "./emit/value-objects.js";
-import { markLoaded } from "./marked-rows.js";
 import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { OWN_CALLER } from "./open-repository.js";
 import { type PartPlace, placesBelow, rowOwner } from "./part-rows.js";
 import { tsProvSibling } from "./prov-names.js";
-import { domainClass, domainTypeRef, renderModuleType } from "./render-module-expr.js";
+import {
+  domainClass,
+  domainClassType,
+  domainTypeRef,
+  renderModuleType,
+} from "./render-module-expr.js";
 import { storedLocal } from "./stored-local.js";
 import { T } from "./ts-symbols.js";
 
-/** `name` in the state a read hands on: `lines`, or `rows: rows2`. */
-const storedEntry = (name: string): string =>
-  storedLocal(name) === name ? name : `${name}: ${storedLocal(name)}`;
+/** How a repository module holds the rows it turns into instances. */
+export interface RowStore {
+  /** The type of a root's row. */
+  readonly root: string;
+  /** The type of a row of `part`. */
+  part(part: EntityPartIR): string;
+  /** The type of a row of a value-object list with a table of its own. */
+  list(list: ValueCollectionIR): string;
+  /** A list or a part of the root that its row itself holds, read off `row`; undefined for one
+   *  that is loaded from rows of its own. */
+  own(member: FieldIR | ContainmentIR, row: string): string | undefined;
+  /** A list a loaded row of a part carries beside its columns, read off `row`.  A row kept for a
+   *  save carries none, so it is handed in all the same. */
+  beside?(list: FieldIR, row: string): string;
+}
 
-/** What `hydrateRootExpr` needs to know: the repository's own work and the row's version. */
-const readFrom = (row: string) => ({ work: "this.#work", xmin: `${row}.xmin` });
+/** The parameters of a `…FromRow` function. */
+export const ROW = "row";
+export const REST = "rest";
 
-/** The aggregate a load made of `rowVar`, marked as loaded.  The row comes with its `xmin`
- *  where the aggregate has a part or a list (`savesAsRead`). */
-export const hydrateRootExpr = (
+/** What the caller of a `…FromRow` function hands in beside the row, by member: what is loaded
+ *  from rows of its own, and a masked payload, which depends on who asks. */
+export interface GivenMember {
+  readonly name: string;
+  readonly type: string;
+  readonly from:
+    | { readonly kind: "loaded"; readonly map: string; readonly none: string }
+    | { readonly kind: "beside"; read(row: string): string }
+    | { readonly kind: "payload"; readonly field: FieldIR };
+}
+
+const isList = (t: TypeIR): boolean => isRefCollectionType(t) || isValueCollectionType(t);
+
+const isField = (m: FieldIR | ContainmentIR): m is FieldIR => "type" in m;
+
+/** The members of `agg` its `…FromRow` function is handed. */
+export function givenOfRoot(
   agg: EnrichedAggregateIR,
-  rowVar: string,
   ctx: BoundedContextIR,
-): string =>
-  markLoaded(agg, ctx, asRead(agg, ctx, rehydratedRoot(agg, rowVar, ctx), readFrom(rowVar)));
+  store: RowStore,
+): GivenMember[] {
+  return [...agg.fields, ...agg.contains].flatMap((m): GivenMember[] => {
+    if (isField(m) && !isList(m.type))
+      return asksWhoReads(agg, m, ctx)
+        ? [
+            {
+              name: m.name,
+              type: `${renderModuleType(m.type)}${m.optional ? " | null" : ""}`,
+              from: { kind: "payload", field: m },
+            },
+          ]
+        : [];
+    if (store.own(m, ROW) !== undefined) return [];
+    const map = `${storedLocal(m.name)}${isField(m) && isRefCollectionType(m.type) ? "ByOwner" : "ByParent"}`;
+    return [
+      isField(m)
+        ? {
+            name: m.name,
+            type: renderModuleType(m.type),
+            from: { kind: "loaded", map, none: "[]" },
+          }
+        : givenPart(agg, m, map),
+    ];
+  });
+}
 
-/** The same for a read whose rows nobody saves: it answers them as the abstract base. */
-export const hydrateReadOnlyRoot = (
-  agg: EnrichedAggregateIR,
-  rowVar: string,
-  ctx: BoundedContextIR,
-): string => markLoaded(agg, ctx, rehydratedRoot(agg, rowVar, ctx));
+const givenPart = (agg: EnrichedAggregateIR, c: ContainmentIR, map: string): GivenMember => ({
+  name: c.name,
+  type: `${domainClassType(agg, { name: c.partName })}${c.collection ? "[]" : " | null"}`,
+  from: { kind: "loaded", map, none: c.collection ? "[]" : "null" },
+});
 
-/** Binds the aggregate a by-id load answers to `loaded`.  Where the load keeps the rows below
- *  the root for the save, they are listed first: a body that has changed the row already is
- *  answered its changed copy, and those rows are not stored yet. */
-export function loadedRootLines(
+/** The members of the part at `place` its `…FromRow` function is handed. */
+export function givenOfPart(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  at: { readonly indent: string; readonly row: string; readonly work: string },
-): string[] {
-  const { indent, row, work } = at;
-  if (!keepsRowsBelow(agg)) return [`${indent}const loaded = ${hydrateRootExpr(agg, row, ctx)};`];
-  const read = "__read__0";
+  store: RowStore,
+  place: PartPlace,
+): GivenMember[] {
   return [
-    `${indent}const ${read} = ${asRead(agg, ctx, rehydratedRoot(agg, row, ctx), { work, xmin: `${row}.xmin` })};`,
-    keepLoadedLine(agg, ctx, { indent, work, xmin: `${row}.xmin`, read }),
-    `${indent}const loaded = ${markLoaded(agg, ctx, read)};`,
+    ...place.part.fields
+      .filter((f) => isValueCollectionType(f.type))
+      .map(
+        (f): GivenMember => ({
+          name: f.name,
+          type: renderModuleType(f.type),
+          from: store.beside
+            ? { kind: "beside", read: (row) => store.beside!(f, row) }
+            : { kind: "loaded", map: partValueCollectionMap(place, f), none: "[]" },
+        }),
+      ),
+    ...placesBelow(agg, ctx, place).map(({ containment, local }) =>
+      givenPart(agg, containment, `${local}ByParent`),
+    ),
   ];
 }
 
-/** The aggregate its rows make, as the database holds it. */
-function rehydratedRoot(agg: EnrichedAggregateIR, rowVar: string, ctx: BoundedContextIR): string {
+/** The instance of `agg` its `row` and the `rest` make, as the database holds it. */
+export function rootOfRow(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  store: RowStore,
+): string {
   // A TPH concrete reads from the shared table, where its own (non-base)
   // columns are nullable (only this `kind`'s rows populate them). The `kind`
   // filter on every read guarantees they're present, so assert non-null on
   // hydrate — otherwise `string | null` columns fail the domain `_create`
   // signature under strict tsc.
   const forceNonNull = isTphConcrete(agg, ctx.aggregates);
-  const fields: string[] = [];
-  fields.push(`id: ${T.Ids}.${agg.name}Id(${rowVar}.id)`);
-  for (const f of agg.fields) {
-    if (isRefCollectionType(f.type) || isValueCollectionType(f.type)) {
-      // Loaded into a local const from its join / child table (see
-      // findByIdMethod): a reference collection from the join table, a
-      // value-object collection from its id-less child table.
-      fields.push(storedEntry(f.name));
-    } else {
-      fields.push(
-        `${f.name}: ${shownPayload(agg, f, ctx, hydrateFieldExpr(f, rowVar, ctx, forceNonNull))}`,
-      );
-    }
-  }
-  fields.push(...provHydrateEntries(agg.fields, rowVar));
-  for (const c of agg.contains) {
-    fields.push(storedEntry(c.name));
-  }
-  return `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`;
+  const given = givenOfRoot(agg, ctx, store);
+  const handed = new Set(given.map((g) => g.name));
+  return rehydrated(domainClass(agg), given, [
+    `id: ${T.Ids}.${agg.name}Id(${ROW}.id)`,
+    ...agg.fields
+      .filter((f) => !handed.has(f.name))
+      .map(
+        (f) =>
+          `${f.name}: ${(isList(f.type) ? store.own(f, ROW) : undefined) ?? hydrateFieldExpr(f, ROW, ctx, forceNonNull)}`,
+      ),
+    ...provHydrateEntries(agg.fields, ROW),
+    ...agg.contains
+      .filter((c) => !handed.has(c.name))
+      .map((c) => `${c.name}: ${store.own(c, ROW)}`),
+  ]);
 }
+
+const rehydrated = (
+  cls: string,
+  given: readonly GivenMember[],
+  entries: readonly string[],
+): string =>
+  [
+    `${cls}._rehydrate({`,
+    ...[...entries, ...(given.length > 0 ? [`...${REST}`] : [])].map((e) => `    ${e},`),
+    "  })",
+  ].join("\n");
 
 /** Construct one value object from a child-collection row.  Each VO field
  *  reads its own column off the row via `hydrateValueExpr` (decimal→Number,
@@ -127,80 +196,32 @@ export function valueCollectionElementExpr(
   return storedValueObject(vo, domainTypeRef(vc.voName), args);
 }
 
-/** Hydrate a TPH concrete directly from a shared-table row — used by the
- *  polymorphic base reader (`PartyRepository`), which scans the shared table
- *  and dispatches on `kind`.  Reads scalar / value-object / enum / id columns
- *  with the non-null assertion (the row is known to be this concrete's
- *  `kind`).  Contained parts and `X id[]` reference collections aren't eagerly
- *  loaded by the base read (the per-concrete repository loads those fully) —
- *  they default to empty/null here so the `_create` stays strictly typed;
- *  v1 TPH concretes are expected to be flat (aggregate-inheritance.md). */
-export function hydrateConcreteFromSharedRow(
-  agg: EnrichedAggregateIR,
-  rowVar: string,
-  ctx: BoundedContextIR,
-): string {
-  const fields: string[] = [`id: ${T.Ids}.${agg.name}Id(${rowVar}.id)`];
-  for (const f of agg.fields) {
-    if (isRefCollectionType(f.type)) {
-      fields.push(`${f.name}: []`);
-    } else {
-      fields.push(`${f.name}: ${hydrateFieldExpr(f, rowVar, ctx, true)}`);
-    }
-  }
-  fields.push(...provHydrateEntries(agg.fields, rowVar));
-  for (const c of agg.contains) {
-    fields.push(`${c.name}: ${c.collection ? "[]" : "null"}`);
-  }
-  return markLoaded(agg, ctx, `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`);
-}
-
 function provHydrateEntries(fields: FieldIR[], rowVar: string): string[] {
   return fields
     .filter((f) => f.provenanced)
     .map((f) => `${tsProvSibling(f.name)}: ${rowVar}.${tsProvSibling(f.name)} ?? null`);
 }
 
-export function hydrateEntityExpr(
-  part: EntityPartIR,
-  rowVar: string,
+/** The part its `row` at `place` and the `rest` make. */
+export function partOfRow(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
+  store: RowStore,
   place: PartPlace,
-  /** Opt-in override for a COLLECTION (array-typed) part field, `undefined`
-   *  for the default read.  MikroORM reads a part's value-object collection as
-   *  one aggregated json value and supplies its deserialisation here. */
-  opts?: { collectionField?: (f: FieldIR, rowVar: string) => string | undefined },
 ): string {
-  const fields: string[] = [];
-  fields.push(`id: ${T.Ids}.${part.name}Id(${rowVar}.id)`);
-  // The parent's id is branded to the entity whose clause holds the row, a sibling
-  // part's for a nested one, matching the key it was loaded through.
-  fields.push(`parentId: ${T.Ids}.${place.key.key.owner}Id(${rowOwner(place, rowVar)})`);
-  for (const f of part.fields) {
-    const arr = f.type.kind === "optional" ? f.type.inner : f.type;
-    const override = arr.kind === "array" ? opts?.collectionField?.(f, rowVar) : undefined;
-    if (override !== undefined) {
-      fields.push(`${f.name}: ${override}`);
-      continue;
-    }
-    if (isValueCollectionType(f.type)) {
-      // Loaded from the part's id-less child table into a per-part-row map
-      // just before this hydrate (see `partValueCollectionLoads`).
-      fields.push(`${f.name}: ${partValueCollectionMap(place, f)}.get(${rowVar}.id) ?? []`);
-      continue;
-    }
-    fields.push(`${f.name}: ${hydrateFieldExpr(f, rowVar, ctx)}`);
-  }
-  fields.push(...provHydrateEntries(part.fields, rowVar));
-  // Nested containments: reference the per-direct-parent maps the caller loaded
-  // just before this hydrate (`<name>ByParent`, keyed by this part row's id).
-  for (const { containment, local } of placesBelow(agg, ctx, place)) {
-    fields.push(
-      `${containment.name}: ${local}ByParent.get(${rowVar}.id) ?? ${containment.collection ? "[]" : "null"}`,
-    );
-  }
-  return `${domainClass(agg, part)}._rehydrate({ ${fields.join(", ")} })`;
+  const { part } = place;
+  const given = givenOfPart(agg, ctx, store, place);
+  const handed = new Set(given.map((g) => g.name));
+  return rehydrated(domainClass(agg, part), given, [
+    `id: ${T.Ids}.${part.name}Id(${ROW}.id)`,
+    // The parent's id is branded to the entity whose clause holds the row, a sibling
+    // part's for a nested one, matching the key it was loaded through.
+    `parentId: ${T.Ids}.${place.key.key.owner}Id(${rowOwner(place, ROW)})`,
+    ...part.fields
+      .filter((f) => !handed.has(f.name))
+      .map((f) => `${f.name}: ${hydrateFieldExpr(f, ROW, ctx)}`),
+    ...provHydrateEntries(part.fields, ROW),
+  ]);
 }
 
 /** The local `Map<partRowId, Vo[]>` a part's value-object collection field is
@@ -389,58 +410,18 @@ function hydrateValueObject(name: string, cx: ColumnRead): string {
   return storedValueObject(vo, domainTypeRef(name), args);
 }
 
-/** `value`, the column of `f`, as the caller of the repository may read it: the payload
- *  of a stored event with masked fields asks who that is. */
-function shownPayload(
+/** Whether what `f` shows depends on who asks: the payload of a stored event with masked
+ *  fields. */
+const asksWhoReads = (agg: EnrichedAggregateIR, f: FieldIR, ctx: BoundedContextIR): boolean =>
+  storedEventField(agg) === f.name && eventPayloadMasks({ events: letterEvents(ctx) }).length > 0;
+
+/** The payload `f` of `row`, a row of `agg`, as the caller of the repository may read it. */
+export const payloadShown = (
   agg: EnrichedAggregateIR,
   f: FieldIR,
+  row: string,
   ctx: BoundedContextIR,
-  value: string,
-): string {
-  if (
-    storedEventField(agg) !== f.name ||
-    eventPayloadMasks({ events: letterEvents(ctx) }).length === 0
-  )
-    return value;
-  return `${T.payloadFor}(${value}, ${T.stampedBy}(${OWN_CALLER}).currentUser)`;
-}
-
-/** Variant of `hydrateRootExpr` where ALL containments
- * (collections + singulars) are pre-loaded into per-parent maps.
- * Used by the array-returning find path to fully hydrate every root
- * in one batched read.  Singular containments default to `null` if
- * the parent had no row in the bulk join. */
-export function hydrateRootForFindAllExpr(
-  agg: EnrichedAggregateIR,
-  rowVar: string,
-  ctx: BoundedContextIR,
-): string {
-  // See hydrateRootExpr: TPH concrete own columns are nullable in the shared
-  // table but present for this `kind`, so assert non-null on read.
-  const forceNonNull = isTphConcrete(agg, ctx.aggregates);
-  const fields: string[] = [];
-  fields.push(`id: ${T.Ids}.${agg.name}Id(${rowVar}.id)`);
-  for (const f of agg.fields) {
-    if (isRefCollectionType(f.type)) {
-      fields.push(`${f.name}: ${storedLocal(f.name)}ByOwner.get(${rowVar}.id) ?? []`);
-    } else if (isValueCollectionType(f.type)) {
-      fields.push(`${f.name}: ${storedLocal(f.name)}ByParent.get(${rowVar}.id) ?? []`);
-    } else {
-      fields.push(
-        `${f.name}: ${shownPayload(agg, f, ctx, hydrateFieldExpr(f, rowVar, ctx, forceNonNull))}`,
-      );
-    }
-  }
-  fields.push(...provHydrateEntries(agg.fields, rowVar));
-  for (const c of agg.contains) {
-    if (c.collection) {
-      fields.push(`${c.name}: ${storedLocal(c.name)}ByParent.get(${rowVar}.id) ?? []`);
-    } else {
-      fields.push(`${c.name}: ${storedLocal(c.name)}ByParent.get(${rowVar}.id) ?? null`);
-    }
-  }
-  const instance = `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`;
-  return markLoaded(agg, ctx, asRead(agg, ctx, instance, readFrom(rowVar)));
-}
+): string =>
+  `${T.payloadFor}(${hydrateFieldExpr(f, row, ctx, isTphConcrete(agg, ctx.aggregates))}, ${T.stampedBy}(${OWN_CALLER}).currentUser)`;
 
 export { storedLocal };

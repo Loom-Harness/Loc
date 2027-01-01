@@ -238,6 +238,9 @@ export interface MacroDefinition<
    * lost.  A macro whose capability has another name applies it instead
    * (`applyCapability`), as `has sharing` writes `is shareable`. */
   marker?: boolean;
+  /** Why `unfold` leaves a call of this macro alone: what it says beside the members it
+   * writes, which those do not say. */
+  noUnfold?: string;
   /** The arguments of the smaller calls of this macro that write the same together:
    * `unfold` replaces the call by them.  Absent, or undefined for these arguments:
    * `unfold` writes the members out. */

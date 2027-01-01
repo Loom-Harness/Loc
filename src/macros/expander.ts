@@ -32,7 +32,7 @@ import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
 import { contextMembers, redecideBuiltins } from "../language/builtin-libraries.js";
-import { composedFor } from "../language/composed-roots.js";
+import { composedFor, readingLastGood, rootToRead } from "../language/composed-roots.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
   type Aggregate,
@@ -135,7 +135,7 @@ import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { writeRegistrySearch } from "./stdlib/registry-search.js";
-import { setNamingScope } from "./stdlib/scaffold/_operation-names.js";
+import { clearNamingScope, setNamingScope } from "./stdlib/scaffold/_operation-names.js";
 import { tenancyFacts } from "./tenancy-facts.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
@@ -202,22 +202,20 @@ const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   softDeleteByDefault: "softDelete",
 };
 
-const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
+const _diagnosticsByRoot = new WeakMap<AstNode, ExpansionDiagnostic[]>();
 
-/** Validator-side hook: drain accumulated macro expansion
- * diagnostics for the given document and emit them via
- * ValidationAcceptor.  See `ddd-validator.ts:checkMacros`. */
-export function drainMacroDiagnostics(doc: LangiumDocument): ExpansionDiagnostic[] {
-  const out = _diagnosticsByDoc.get(doc) ?? [];
-  _diagnosticsByDoc.delete(doc);
-  return out;
+/** What the macro expansion of `root` reported.  Kept for as long as the AST is: a
+ *  document that is only linked again validates again, and does not expand again. */
+export function macroDiagnostics(root: AstNode): readonly ExpansionDiagnostic[] {
+  return _diagnosticsByRoot.get(root) ?? [];
 }
 
 function recordDiagnostic(doc: LangiumDocument, d: ExpansionDiagnostic): void {
-  let list = _diagnosticsByDoc.get(doc);
+  const root = doc.parseResult.value;
+  let list = _diagnosticsByRoot.get(root);
   if (!list) {
     list = [];
-    _diagnosticsByDoc.set(doc, list);
+    _diagnosticsByRoot.set(root, list);
   }
   list.push(d);
 }
@@ -270,10 +268,20 @@ export function asBefore<T>(call: MacroCall, body: () => T): T {
 }
 
 export function registerMacroExpander(shared: LangiumSharedServices): void {
-  // Ensure stdlib is registered before the first document is built.
   shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, async (docs) => {
+    expandDocuments(docs, shared);
+  });
+}
+
+/** Expand the macros of `docs`, once per parsed root.  Another file is read as it last
+ *  parsed without an error (`readingLastGood`). */
+export function expandDocuments(
+  docs: readonly LangiumDocument[],
+  shared: LangiumSharedServices,
+): void {
+  const expanded: { root: Model; doc: LangiumDocument }[] = [];
+  const expand = (): void => {
     const late: (() => void)[] = [];
-    const expanded: { root: Model; doc: LangiumDocument }[] = [];
     for (const doc of docs) {
       const root = doc.parseResult.value as Model | undefined;
       // Macros name handlers and routes through `plural()`, so each sweep runs
@@ -293,7 +301,12 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
       inLanguageOf(projectLanguage(root), () =>
         expandPageMacros(root, buildInventory(root, shared), (d) => recordDiagnostic(doc, d)),
       );
-  });
+  };
+  try {
+    readingLastGood(expand);
+  } finally {
+    for (const { root } of expanded) clearNamingScope(root);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -382,13 +395,24 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
   };
   // What a file outside the project declares gives way to the project's own.
   const outside = new Set<AstNode>();
-  const scanNames = (root: Model, own: boolean): void => {
+  // What a project states about itself (who it serves, its tenancy, its user).
+  const stateFact = (node: AstNode): void => {
+    if (isUi(node)) inv.uiFrameworks.set(node.name, node.framework);
+    else if (isDeployable(node)) inv.deployables.set(node.name, node);
+    else if (isUserBlock(node)) {
+      const id = node.fields.find((f) => f.name === "id");
+      if (id?.type) inv.userIdType = id.type;
+      inv.userFields = new Set(node.fields.map((f) => f.name));
+    }
+  };
+  const scan = (root: Model, own: boolean): void => {
     const declare = (into: Declared, name: string, node: AstNode): void => {
       const known = into.get(name) ?? [];
       if (!own) outside.add(node);
       into.set(name, [...(own ? known.filter((n) => !outside.has(n)) : known), node]);
     };
     for (const node of AstUtils.streamAllContents(root)) {
+      if (own) stateFact(node);
       const named = node as AstNode & { name?: string };
       if (typeof named.name !== "string") continue;
       if (isAggregate(node)) declare(inv.Aggregate, named.name, node);
@@ -409,18 +433,6 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       else if (isCapability(node)) inv.Capability.set(named.name, node);
     }
   };
-  // What a project states about itself (who it serves, its tenancy, its user).
-  const scanFacts = (root: Model): void => {
-    for (const node of AstUtils.streamAllContents(root)) {
-      if (isUi(node)) inv.uiFrameworks.set(node.name, node.framework);
-      if (isDeployable(node)) inv.deployables.set(node.name, node);
-      if (isUserBlock(node)) {
-        const id = node.fields.find((f) => f.name === "id");
-        if (id?.type) inv.userIdType = id.type;
-        inv.userFields = new Set(node.fields.map((f) => f.name));
-      }
-    }
-  };
   // A later scan wins a name collision: the rest of the workspace first, then
   // the import closure, then this document.  Scanning the closure lets a macro
   // ref-list argument (e.g. `pages(of: [SalesApi])`) resolve a
@@ -430,13 +442,11 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
   // otherwise apply its tenancy entries a second time.
   const project = composedFor(model);
   for (const doc of shared?.workspace.LangiumDocuments.all ?? []) {
-    const root = doc.parseResult?.value as Model | undefined;
-    if (root && root !== model && !project.includes(root)) scanNames(root, false);
+    if (doc === model.$document) continue;
+    const root = rootToRead(doc);
+    if (root && !project.includes(root)) scan(root, false);
   }
-  for (const root of [...project, model]) {
-    scanNames(root, true);
-    scanFacts(root);
-  }
+  for (const root of [...project, model]) scan(root, true);
   inv.tenancies = declaredTenancies(projectMembers(model, project));
   return inv;
 }

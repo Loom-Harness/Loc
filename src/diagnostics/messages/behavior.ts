@@ -192,6 +192,11 @@ export const messages = {
   "loom.when-references-op-param": (p: { name: unknown; param: unknown }) =>
     `'when' on operation '${p.name}' references parameter '${p.param}' — a 'when' gate is a predicate over the aggregate's state only (its can-${p.name} query has no arguments). Move argument-aware checks into a 'precondition' in the body.`,
 
+  "loom.when-reads-caller": (p: { where: unknown; through: unknown }) =>
+    `'when' on operation '${p.where}' reads 'currentUser'${p.through ? ` through '${p.through}'` : ""}. ` +
+    "A 'when' says in which state of the row the operation is open, the same for every caller (409). " +
+    "Write who may call it as a 'requires' (403): 'requires <condition on currentUser>', ahead of the 'when'.",
+
   "loom.when-private-operation": (p: { name: unknown }) =>
     `'when' on private operation '${p.name}' gates the domain method but exposes nothing — a private operation has no HTTP entry point, so no can-${p.name} query is emitted for a UI to read the gate.`,
   "loom.when-not-bool": (p: { branch?: unknown; actual: unknown }) =>

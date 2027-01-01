@@ -192,7 +192,8 @@ function expandCall(
   if (!args) return refused();
   const { from, declaration } = args;
   const of = { declaration, at: args.of };
-  const site = { macro, call, element, of, except: args.except, reads: args.reads };
+  const { except: left, reads } = args;
+  const site = { macro, call, element, of, except: left, reads, ...(from ? { from } : {}) };
   if (macro === "actions") {
     const write = actionsOf(args, call, record);
     if (!write) return refused();

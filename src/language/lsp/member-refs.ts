@@ -136,7 +136,7 @@ export function memberDeclAt(cstNode: CstNode): AstNode | undefined {
  *  repository find filters (where the aggregate comes
  *  through a cross-reference, not containment) — and a closer param / let /
  *  lambda binding correctly shadows the member (env precedence). */
-function nameRefDecl(nr: NameRef): AstNode | undefined {
+export function nameRefDecl(nr: NameRef): AstNode | undefined {
   const name = nr.name;
   if (typeof name !== "string") return undefined;
   // A closer same-named binding (lambda param, operation/function/workflow

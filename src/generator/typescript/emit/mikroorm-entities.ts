@@ -257,7 +257,7 @@ function mikroColumn(c: StoredColumn, ctx: EnrichedBoundedContextIR): MikroColum
 /** Co-located provenance sidecar columns (provenance.md): a `<field>_provenance`
  *  jsonb column holding the current lineage for each provenanced field.  Typed
  *  `ProvLineage | null` on the Row so the shared save-projection / hydrate seams
- *  (`provColumnEntries` / `hydrateRootExpr`) line up without a cast — mirrors the
+ *  (`provColumnEntries` / `rootOfRow`) line up without a cast — mirrors the
  *  drizzle `$type<ProvLineage>()` column. */
 
 function provColumnsOf(fields: readonly FieldIR[]): MikroColumn[] {

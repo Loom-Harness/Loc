@@ -51,6 +51,7 @@ import {
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
 import { isServedOperation } from "../../../language/served-operation.js";
 import { serverSortable } from "../../../language/server-sortable.js";
+import { SOFT_DELETE_FLAG } from "../../../language/soft-delete-flag.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { exactDecimalType } from "../../../util/exact-decimal.js";
@@ -203,11 +204,6 @@ export function scaffoldNewForm(
     { name: "testid", value: stringLit(`${slug}-new-page`) },
   ]);
 }
-
-/** The field the built-in `softDeletable` capability adds (`src/macros/prelude.ts`)
- *  and whose query filter (`filter not this.isDeleted`) hides a flagged row from
- *  every read. */
-const SOFT_DELETE_FLAG = "isDeleted";
 
 /** An operation that takes the record OUT of the reads this Detail page makes —
  *  a parameterless op whose body sets the `softDeletable` flag (`isDeleted :=

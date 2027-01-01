@@ -94,17 +94,17 @@ describe("Hono optional value-object field", () => {
     expect(repo).toBeDefined();
 
     // Read: the null-probe is the first FLATTENED leaf column, and the outer
-    // (wrong) `orderRow.billing == null` guard is gone.  Every OTHER leaf carries
+    // (wrong) `row.billing == null` guard is gone.  Every OTHER leaf carries
     // the non-null assertion the probe cannot narrow for it — without it the
     // constructor call is a TS2345 per subfield, on every read path.
     expect(repo).toContain(
-      "billing: (orderRow.billingStreet == null && orderRow.billingCity == null ? null : new Address(orderRow.billingStreet!, orderRow.billingCity!))",
+      "billing: (row.billingStreet == null && row.billingCity == null ? null : new Address(row.billingStreet!, row.billingCity!))",
     );
-    // The buggy nested double-guard (outer probe on the nonexistent `orderRow.billing`
+    // The buggy nested double-guard (outer probe on the nonexistent `row.billing`
     // column) must be gone.
-    expect(repo).not.toContain("orderRow.billing == null ? null : (orderRow.billingStreet");
+    expect(repo).not.toContain("row.billing == null ? null : (row.billingStreet");
     // The un-narrowed form the audit measured.
-    expect(repo).not.toContain("new Address(orderRow.billingStreet, orderRow.billingCity)");
+    expect(repo).not.toContain("new Address(row.billingStreet, row.billingCity)");
 
     // Save: the parent VO deref is guarded, so a null `billing` persists as null
     // columns instead of throwing on `.street`.
@@ -122,25 +122,23 @@ describe("Hono optional value-object field", () => {
     // The optional VO: the probe names every REQUIRED leaf, each REQUIRED
     // leaf is asserted non-null, and the nested VO's leaves are asserted too —
     // the assertion has to survive the recursion AND land inside the numeric
-    // conversion (`Number(personRow.officeGeoLat!)`), not outside it.
+    // conversion (`Number(row.officeGeoLat!)`), not outside it.
     expect(src).toContain(
-      "personRow.officeLine1 == null && personRow.officeRent == null && personRow.officeGeoLat == null && personRow.officeGeoLng == null ? null : new Addr(personRow.officeLine1!",
+      "row.officeLine1 == null && row.officeRent == null && row.officeGeoLat == null && row.officeGeoLng == null ? null : new Addr(row.officeLine1!",
     );
-    expect(src).toContain("personRow.officeRent!");
-    expect(src).toContain(
-      "new Geo(Number(personRow.officeGeoLat!), Number(personRow.officeGeoLng!))",
-    );
+    expect(src).toContain("row.officeRent!");
+    expect(src).toContain("new Geo(Number(row.officeGeoLat!), Number(row.officeGeoLng!))");
 
     // …but the subfield that is OPTIONAL IN THE VO keeps its own null: it can
     // legitimately be null with the VO present, so asserting it would be a lie.
-    expect(src).toContain("(personRow.officeLine2 == null ? null : personRow.officeLine2)");
-    expect(src).not.toContain("personRow.officeLine2!");
+    expect(src).toContain("(row.officeLine2 == null ? null : row.officeLine2)");
+    expect(src).not.toContain("row.officeLine2!");
 
     // The REQUIRED sibling is untouched — its columns are NOT NULL, so nothing
     // to narrow.  This is the guard against "fix it by asserting everything".
-    expect(src).toContain("new Addr(personRow.homeLine1, ");
-    expect(src).not.toContain("personRow.homeLine1!");
-    expect(src).not.toContain("personRow.homeCity!");
+    expect(src).toContain("new Addr(row.homeLine1, ");
+    expect(src).not.toContain("row.homeLine1!");
+    expect(src).not.toContain("row.homeCity!");
   });
 
   it("guards the save path ONCE per group rather than per hop", async () => {

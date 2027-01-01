@@ -72,15 +72,12 @@ import {
   refPortLines,
 } from "../ref-admission.js";
 import { domainClassType, renderModuleType } from "../render-module-expr.js";
-import { deserializeField } from "../repository-document-builder.js";
 import {
-  hydrateRootExpr,
-  loadedRootLines,
   partsBelowFunction,
   partsBelowLines,
   partsReadMethod,
 } from "../repository-find-builder.js";
-import { hydrateEntityExpr, storedLocal } from "../repository-find-hydrate.js";
+import { storedLocal } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
@@ -88,7 +85,16 @@ import {
   projectFieldEntries,
   projectionObject,
   provColumnEntries,
+  withoutCounted,
 } from "../repository-save-builder.js";
+import {
+  calledFunctions,
+  type FromRow,
+  fromRow,
+  loadedRootLines,
+  toRow,
+  toRowFunction,
+} from "../row-functions.js";
 import { childTenantProjection, mikroChildTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
@@ -122,6 +128,7 @@ import {
   mikroPreconditionGuardedWrite,
   mikroRowVersionDeleteMethod,
 } from "./mikroorm-guarded-write.js";
+import { mikroRows } from "./mikroorm-rows.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import {
   mikroClientSortEntry,
@@ -146,9 +153,8 @@ const N = DOMAIN_NAMES.ts;
 
 // ---------------------------------------------------------------------------
 // `Id[]` reference-collection associations (many-to-many pivot tables).  The
-// domain aggregate carries the collection as a bare `<field>` in `_rehydrate`
-// (hydrateRootExpr emits `${f.name}`), so each read loads the target-id list
-// from the pivot table into that local; the save writes the pairs that differ
+// domain aggregate carries the collection as a bare `<field>`, which each read
+// loads from the pivot table and hands to `…FromRow`; the save writes the pairs that differ
 // (`child-rows.ts`).  The aggregate delete also clears the owner's pivot rows.
 // ---------------------------------------------------------------------------
 
@@ -179,15 +185,6 @@ function assocMapLoadLines(
   });
 }
 
-/** Per-row `const <field> = <field>ByOwner.get(row.id) ?? [];` decls. */
-
-function assocRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: string): string[] {
-  return (agg.associations ?? []).map(
-    (a) =>
-      `${indent}const ${storedLocal(a.fieldName)} = ${storedLocal(a.fieldName)}ByOwner.get(${rowVar}.id) ?? [];`,
-  );
-}
-
 /** Inline single-owner association loads (findById) — `const <field> = (await
  *  em.find(pivot, { owner: id })).map(jr => Id(jr.target));`. */
 
@@ -205,9 +202,6 @@ function assocInlineLoadLines(
   });
 }
 
-/** The array-hydration statement(s) binding `rows` → `${targetVar}`.  With
- *  associations it bulk-loads the pivot maps and assembles each row's list in a
- *  block; without, it stays the byte-identical single `.map(...)`. */
 /** The value-object collection fields of an aggregate (`<VO>[]` root fields) —
  *  each stored INLINE as one jsonb column on the owner row. */
 
@@ -215,25 +209,8 @@ export function valueCollFieldsOf(agg: EnrichedAggregateIR): FieldIR[] {
   return agg.fields.filter((f) => isValueCollectionType(f.type));
 }
 
-/** Per-row value-collection decls binding `<field>` from the owner row's inline
- *  jsonb column (`const lineItems = (row.lineItems ?? []).map((x) => new Money(
- *  Number(x.amount), x.currency));`).  No DB round-trip — the array rides on the
- *  root row, so this is pure deserialisation.  The value-collection analogue of
- *  `assocRowDeclLines`; empty for an aggregate without VO collections, so the
- *  output stays byte-identical. */
-
-function valueCollRowDeclLines(
-  agg: EnrichedAggregateIR,
-  ctx: EnrichedBoundedContextIR,
-  rowVar: string,
-  indent: string,
-): string[] {
-  return valueCollFieldsOf(agg).map(
-    (f) =>
-      `${indent}const ${storedLocal(f.name)} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`,
-  );
-}
-
+/** The statements that turn the loaded root rows into instances, answered or bound to
+ *  `targetVar`: what is loaded beside them comes first, in maps by owner. */
 function assocHydrateBind(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
@@ -246,24 +223,18 @@ function assocHydrateBind(
   names: { rows: string; rootIds: string } = { rows: "rows", rootIds: "rootIds" },
 ): string[] {
   const { rows, rootIds } = names;
-  const hy = hydrateRootExpr(agg, "row", ctx);
+  const instance = mikroFromRow(agg, ctx).root("row", "maps");
   const head = keyword === "return" ? "return" : `const ${targetVar} =`;
-  const hasValueColls = valueCollFieldsOf(agg).length > 0;
-  const hasChildren =
-    (agg.associations ?? []).length > 0 || (agg.contains ?? []).length > 0 || hasValueColls;
-  if (!hasChildren) {
-    return [`${indent}${head} ${rows}.map((row) => ${hy});`];
-  }
+  const loadsBeside = (agg.associations ?? []).length > 0 || (agg.contains ?? []).length > 0;
   return [
-    `${indent}const ${rootIds} = ${rows}.map((r) => r.id);`,
-    ...assocMapLoadLines(agg, emVar, indent, rootIds),
-    ...containMapLoadLines(agg, ctx, emVar, indent, rootIds),
-    `${indent}${head} ${rows}.map((row) => {`,
-    ...assocRowDeclLines(agg, "row", `${indent}  `),
-    ...containRowDeclLines(agg, "row", `${indent}  `),
-    ...valueCollRowDeclLines(agg, ctx, "row", `${indent}  `),
-    `${indent}  return ${hy};`,
-    `${indent}});`,
+    ...(loadsBeside
+      ? [
+          `${indent}const ${rootIds} = ${rows}.map((r) => r.id);`,
+          ...assocMapLoadLines(agg, emVar, indent, rootIds),
+          ...containMapLoadLines(agg, ctx, emVar, indent, rootIds),
+        ]
+      : []),
+    `${indent}${head} ${rows}.map((row) => ${instance});`,
   ];
 }
 
@@ -271,9 +242,8 @@ function assocHydrateBind(
 // Contained entity parts (`contains <name>: <Part>[]` / singular).  Relational
 // shape: each part is a parent-scoped `<Part>Row` child table.  Mirrors the
 // `Id[]` association machinery — bulk-load into a `<name>ByParent` map on the
-// array reads, inline-load on findById, diff-sync on save.  The domain root
-// hydrates each containment from a bare `<name>` local (hydrateRootExpr), so
-// these helpers just supply those locals.  NESTED parts (part-in-part) recurse
+// array reads, inline-load on findById, diff-sync on save.  `…FromRow`
+// of the root is handed each containment, and these helpers load it.  NESTED parts (part-in-part) recurse
 // (deepest-first loads / tree-position-stamped saves / cascade deletes), and a
 // COLLECTION field on a part folds into one jsonb column — so the full
 // containment tree round-trips (validator only gates event-sourced /
@@ -287,28 +257,16 @@ function _partForContainment(agg: EnrichedAggregateIR, c: ContainmentIR): Entity
   return (agg.parts ?? []).find((p) => p.name === c.partName);
 }
 
-/** The MikroORM part hydrate — `hydrateEntityExpr` with the collection-field
- *  override wired in: a part's array field is stored as one serialised jsonb
- *  column, so it (de)serialises through the shared `deserializeField` (VO/id/
- *  money elements reconstructed) rather than the drizzle native-array
- *  passthrough.  For a part with no collection field this is byte-identical to a
- *  bare `hydrateEntityExpr` (the override never fires). */
-
 /** A part's row entity. */
 const partRow = (part: string): string => rowRef(partRowClassOf(part));
 
-function mikroHydrateEntity(
-  part: EntityPartIR,
-  rowVar: string,
-  agg: EnrichedAggregateIR,
-  ctx: EnrichedBoundedContextIR,
-  place: PartPlace,
-): string {
-  return hydrateEntityExpr(part, rowVar, agg, ctx, place, {
-    collectionField: (f, rv) =>
-      isValueCollectionType(f.type) ? deserializeField(f.type, `${rv}.${f.name}`, ctx) : undefined,
-  });
-}
+/** How the module turns its rows into instances. */
+const mikroFromRow = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): FromRow =>
+  fromRow(agg, ctx, mikroRows(agg, ctx));
+
+/** The same of the rows kept for a save, where a part's lists are rows of their own. */
+const fromKeptRows = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): FromRow =>
+  fromRow(agg, ctx, { ...mikroRows(agg, ctx), beside: undefined });
 
 /** Save projection for a child part row — `{ id, <keys>, <fields> }`, reusing the
  *  shared field projector so the columns match the Row entity.  `keys` ties the row to
@@ -335,7 +293,7 @@ function partProjection(
 
 /** Recursively bulk-load a part's OWN nested containments (part-in-part) into
  *  per-direct-parent `<name>ByParent` maps keyed by the child row's id, emitted
- *  BEFORE the `hydrateEntityExpr` that references them.  `rowsVar` is the parent
+ *  BEFORE the call that hands them in.  `rowsVar` is the parent
  *  level's already-loaded rows array local.  Deepest-first: each level loads its
  *  rows (`parentId $in <parent ids>`), recurses to build grandchild maps, then
  *  groups its own rows (whose hydrate now finds the grandchild maps in scope).
@@ -353,7 +311,7 @@ function nestedContainMikroLoads(
   return placesBelow(agg, ctx, place).flatMap((below) => {
     const { part, containment, local } = below;
     const owner = rowOwner(below, "r");
-    const value = mikroHydrateEntity(part, "r", agg, ctx, below);
+    const value = mikroFromRow(agg, ctx).part(below, "r");
     const rows = `${local}Rows`;
     const map = `${local}ByParent`;
     const held = mikroPartRows(below, `{ $in: ${rowsVar}.map((r) => r.id) }`);
@@ -404,25 +362,25 @@ function containInlineLoadLines(
     if (c.collection) {
       if (!hasNested)
         return [
-          `${indent}const ${local} = (await ${emVar}.find(${prow}, ${mikroPartRows(place, ownerIdExpr)}, { orderBy: { id: "asc" } })).map((r) => ${mikroHydrateEntity(part, "r", agg, ctx, place)});`,
+          `${indent}const ${local} = ${mikroFromRow(agg, ctx).parts(place, `(await ${emVar}.find(${prow}, ${mikroPartRows(place, ownerIdExpr)}, { orderBy: { id: "asc" } }))`)};`,
         ];
       const rows = `${local}Rows`;
       return [
         `${indent}const ${rows} = await ${emVar}.find(${prow}, ${mikroPartRows(place, ownerIdExpr)}, { orderBy: { id: "asc" } });`,
         ...nestedContainMikroLoads(place, rows, emVar, indent, agg, ctx),
-        `${indent}const ${local} = ${rows}.map((r) => ${mikroHydrateEntity(part, "r", agg, ctx, place)});`,
+        `${indent}const ${local} = ${mikroFromRow(agg, ctx).parts(place, rows)};`,
       ];
     }
     if (!hasNested)
       return [
         `${indent}const ${local}Row = await ${emVar}.findOne(${prow}, ${mikroPartRows(place, ownerIdExpr)});`,
-        `${indent}const ${local} = ${local}Row === null ? null : ${mikroHydrateEntity(part, `${local}Row`, agg, ctx, place)};`,
+        `${indent}const ${local} = ${local}Row === null ? null : ${mikroFromRow(agg, ctx).part(place, `${local}Row`)};`,
       ];
     const rows = `${local}Rows`;
     return [
       `${indent}const ${rows} = await ${emVar}.find(${prow}, ${mikroPartRows(place, ownerIdExpr)}, { orderBy: { id: "asc" } });`,
       ...nestedContainMikroLoads(place, rows, emVar, indent, agg, ctx),
-      `${indent}const ${local} = ${rows}.length === 0 ? null : ${mikroHydrateEntity(part, `${rows}[0]!`, agg, ctx, place)};`,
+      `${indent}const ${local} = ${rows}.length === 0 ? null : ${mikroFromRow(agg, ctx).part(place, `${rows}[0]!`)};`,
     ];
   });
 }
@@ -457,7 +415,7 @@ function containMapLoadLines(
         mapDecl,
         `${indent}for (const r of ${rows}) {`,
         `${indent}  const list = ${map}.get(${rowOwner(place, "r")}) ?? [];`,
-        `${indent}  list.push(${mikroHydrateEntity(part, "r", agg, ctx, place)});`,
+        `${indent}  list.push(${mikroFromRow(agg, ctx).part(place, "r")});`,
         `${indent}  ${map}.set(${rowOwner(place, "r")}, list);`,
         `${indent}}`,
       ];
@@ -466,19 +424,9 @@ function containMapLoadLines(
       rowsDecl,
       ...nested,
       mapDecl,
-      `${indent}for (const r of ${rows}) ${map}.set(${rowOwner(place, "r")}, ${mikroHydrateEntity(part, "r", agg, ctx, place)});`,
+      `${indent}for (const r of ${rows}) ${map}.set(${rowOwner(place, "r")}, ${mikroFromRow(agg, ctx).part(place, "r")});`,
     ];
   });
-}
-
-/** Per-row containment decls binding `<name>` from the bulk `<name>ByParent`
- *  map (the array-read analogue of `assocRowDeclLines`). */
-
-function containRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: string): string[] {
-  return (agg.contains ?? []).map(
-    (c) =>
-      `${indent}const ${storedLocal(c.name)} = ${storedLocal(c.name)}ByParent.get(${rowVar}.id) ?? ${c.collection ? "[]" : "null"};`,
-  );
 }
 
 /** The statements of the tables below the root on MikroORM (`child-rows.ts`). */
@@ -664,8 +612,7 @@ export function renderMikroRepository(
   const kind = discriminatorValue(agg, pool);
   const row = rowRef(heldRowClassOf(agg, ctx));
   const tableRow = servedPerContext(agg) ? row : rowRef(rowClassOf(tableOwnerName(agg, pool)));
-  const kindProjection = kind ? [{ fieldName: "kind", expr: JSON.stringify(kind) }] : [];
-  const hydrate = (rowVar: string) => hydrateRootExpr(agg, rowVar, ctx);
+  const from = mikroFromRow(agg, ctx);
   /** `<where>[, <options>]` — the call tail of a read. */
   const readArgs = (where: string, options: string | null): string =>
     options ? `${where}, ${options}` : where;
@@ -677,32 +624,32 @@ export function renderMikroRepository(
   const scalarFields = agg.fields.filter(
     (f) => !isRefCollectionType(f.type) && !isValueCollectionType(f.type),
   );
-  const valueCollFields = valueCollFieldsOf(agg);
-  const hasAssocs = (agg.associations ?? []).length > 0;
   const hasContains = (agg.contains ?? []).length > 0;
-  const hasValueColls = valueCollFields.length > 0;
-  const hasChildren = hasAssocs || hasContains;
-  // Whether a read must declare per-row hydrate locals before the `_rehydrate`
-  // (associations / contained parts / value-object collections all bind a bare
-  // `<field>` local `hydrateRootExpr` references).  A plain flat aggregate has
-  // none, so its single-row reads stay the byte-identical inline expression.
-  const hasHydrateLocals = hasChildren || hasValueColls;
-  // The id (primary key) leads the upsert payload — `projectFieldEntries`
-  // covers only the declared fields, so it's prepended explicitly (matching
-  // the drizzle save row).
-  // Co-located provenance sidecar (provenance.md): each provenanced field's
-  // `<field>_provenance` jsonb column reads straight off the domain getter, the
-  // same shared entries the drizzle root projection uses.  Empty for a plain
-  // aggregate → byte-identical mikro output.
-  const provEntries = provColumnEntries(agg.fields, "aggregate");
-  const projectionOf = (instance: string): string =>
-    projectionObject(instance, [
-      { fieldName: "id", expr: `${instance}.id as string` },
-      ...kindProjection,
-      ...scalarFields.flatMap((f) => projectFieldEntries(f, instance, ctx)),
-      ...provColumnEntries(agg.fields, instance),
-    ]);
-  const saveProjection = projectionOf("aggregate");
+  // Whether a read loads rows of other tables beside the root's.
+  const hasChildren = (agg.associations ?? []).length > 0 || hasContains;
+  // What a save writes beside the id, the `kind` and the version it counts: those differ
+  // between an INSERT and an UPDATE.
+  const columns = withoutCounted(agg, [
+    ...scalarFields.flatMap((f) => projectFieldEntries(f, "aggregate", ctx)),
+    // Each provenanced field's `<field>_provenance` column reads straight off the domain
+    // getter, as in the drizzle root row.
+    ...provColumnEntries(agg.fields, "aggregate"),
+  ]);
+  const columnsFunction = toRowFunction(
+    agg,
+    `The columns a save of ${agg.name} writes beside its id${rowVersionGuarded(agg) ? " and version" : ""}.`,
+    columns,
+  );
+  /** The row of `instance`: `before` its columns, and its `version` where it has one. */
+  const rowOf = (instance: string, before: readonly string[], version?: string): string =>
+    `{ ${[
+      ...before,
+      ...(columns.length > 0 ? [`...${toRow(agg, instance)}`] : []),
+      ...(version === undefined ? [] : [`${ROW_VERSION_FIELD}: ${version}`]),
+    ].join(", ")} }`;
+  const idOf = (instance: string): string => `id: ${instance}.id as string`;
+  const inserted = (instance: string, version?: string): string =>
+    rowOf(instance, [idOf(instance), ...(kind ? [`kind: ${JSON.stringify(kind)}`] : [])], version);
 
   const audited = aggregateIsAudited(agg);
   // Versioned optimistic-concurrency save (M-T3.4, default-on) — the MikroORM
@@ -714,29 +661,11 @@ export function renderMikroRepository(
   // the caller's `expectedVersion` (threaded from the route's `If-Match`) falling
   // back to the just-loaded `aggregate.version`.
   const versioned = rowVersionGuarded(agg);
-  // Every scalar the UPDATE of a guarded write sets (the `kind` discriminator
-  // and the id are fixed at insert).
-  const nonVersionEntriesAll = scalarFields.flatMap((f) =>
-    projectFieldEntries(f, "aggregate", ctx),
-  );
-  const nonVersionEntries = scalarFields
-    .filter((f) => f.name !== ROW_VERSION_FIELD)
-    .flatMap((f) => projectFieldEntries(f, "aggregate", ctx));
-  const insertProjection = projectionObject("aggregate", [
-    { fieldName: "id", expr: "aggregate.id as string" },
-    ...kindProjection,
-    ...nonVersionEntries,
-    ...provEntries,
-    { fieldName: ROW_VERSION_FIELD, expr: "1" },
-  ]);
+  const insertProjection = inserted("aggregate", "1");
   // The UPDATE never writes `kind`: the row's discriminator is fixed at insert,
   // and the statement runs through the concrete's Row, which scopes it to that
   // `kind` already.
-  const updateData = projectionObject("aggregate", [
-    ...nonVersionEntries,
-    ...provEntries,
-    { fieldName: ROW_VERSION_FIELD, expr: "expected + 1" },
-  ]);
+  const updateData = rowOf("aggregate", [], "expected + 1");
   const insertValues = audited
     ? stampInsertCall(agg, insertProjection, workStamp())
     : insertProjection;
@@ -773,11 +702,7 @@ export function renderMikroRepository(
   ];
 
   // The id keeps the SET non-empty for an aggregate with no column of its own.
-  const unversionedUpdate = projectionObject("aggregate", [
-    { fieldName: "id", expr: "aggregate.id as string" },
-    ...nonVersionEntriesAll,
-    ...provEntries,
-  ]);
+  const unversionedUpdate = rowOf("aggregate", [idOf("aggregate")]);
   // Save-time preconditions own the write of an aggregate that declares any
   // (the plan fact, `ir/plan/save-preconditions.ts`).  Transitional: the
   // name-gated `versioned` guard above steps aside on such an aggregate.
@@ -786,7 +711,9 @@ export function renderMikroRepository(
     ? mikroPreconditionGuardedWrite(agg, ctx, {
         row,
         tableRow,
-        insertValues: audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection,
+        insertValues: audited
+          ? stampInsertCall(agg, inserted("aggregate"), workStamp())
+          : inserted("aggregate"),
         updateSet: audited
           ? stampUpdateCall(agg, unversionedUpdate, workStamp())
           : unversionedUpdate,
@@ -806,7 +733,7 @@ export function renderMikroRepository(
   );
   const unversionedSaveLines = [
     `    if (isNew) {`,
-    `      await em.insert(${row}, ${audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection});`,
+    `      await em.insert(${row}, ${audited ? stampInsertCall(agg, inserted("aggregate"), workStamp()) : inserted("aggregate")});`,
     `    } else {`,
     ...unversionedRoot.lines,
     rowLost("      ", `${unversionedRoot.updated} === 0`, agg, ctx),
@@ -932,7 +859,7 @@ export function renderMikroRepository(
     const onMiss = optional
       ? "return null"
       : `throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)})`;
-    if (hasHydrateLocals) {
+    if (hasChildren) {
       return lines(
         `  async ${name}(${params}): Promise<${rowType}> {`,
         ...queryLines([
@@ -940,8 +867,7 @@ export function renderMikroRepository(
           `    if (row === null) ${onMiss};`,
           ...assocInlineLoadLines(agg, "em", "row.id", "    "),
           ...containInlineLoadLines(agg, ctx, "em", "row.id", "    "),
-          ...valueCollRowDeclLines(agg, ctx, "row", "    "),
-          `    return ${hydrate("row")};`,
+          `    return ${from.root("row", "locals")};`,
         ]),
         `  }`,
       );
@@ -951,18 +877,17 @@ export function renderMikroRepository(
       ...queryLines([
         `    const row = ${reads.one("em", `em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(agg, f, ignoring))})`)};`,
         ...(optional
-          ? [`    return row === null ? null : ${hydrate("row")};`]
-          : [`    if (row === null) ${onMiss};`, `    return ${hydrate("row")};`]),
+          ? [`    return row === null ? null : ${from.root("row", "locals")};`]
+          : [`    if (row === null) ${onMiss};`, `    return ${from.root("row", "locals")};`]),
       ]),
       `  }`,
     );
   });
 
   // Context `retrieval` query bundles targeting this aggregate (retrieval.md) —
-  // `run<Name>(...)` methods (`mikroRetrievalMethod`).  The hydrate is the
-  // flat `hydrateRootExpr` the finds use; `Id[]` reference collections
-  // (associations) bulk-load from their pivot tables via `assocHydrateBind`,
-  // same as an array find.
+  // `run<Name>(...)` methods (`mikroRetrievalMethod`).  Its rows
+  // become instances as those of an array find do; `Id[]` reference collections
+  // (associations) bulk-load from their pivot tables via `assocHydrateBind`.
   const retrievalMethods = (ctx.retrievals ?? [])
     .filter(
       (r): r is RetrievalIR => r.targetType.kind === "entity" && r.targetType.name === agg.name,
@@ -1089,8 +1014,7 @@ export function renderMikroRepository(
             lists: false,
           })
         : []),
-      ...valueCollRowDeclLines(agg, ctx, "row", "    "),
-      ...loadedRootLines(agg, ctx, { indent: "    ", row: "row", work: "this.#work" }),
+      ...loadedRootLines(agg, ctx, from, { indent: "    ", row: "row", work: "this.#work" }),
       `    ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
       `    return loaded;`,
     ]),
@@ -1115,21 +1039,30 @@ export function renderMikroRepository(
       agg,
       ctx,
       `this.#query((em) => em.insertMany(${row}, ROWS))`,
-      projectionOf("entry"),
+      inserted("entry", versioned ? `entry.${ROW_VERSION_FIELD}` : undefined),
     ),
     ...findMethods.flatMap((m) => ["", m]),
     ...retrievalMethods.flatMap((m) => ["", m]),
     `}`,
   );
 
+  const rowsBelow = [
+    ...rowsBelowFunction(agg, ctx, mikroChildWrites(agg, ctx).partRow),
+    // The kept rows of a part hold no lists: those are rows of their own.
+    ...partsBelowFunction(agg, ctx, false, fromKeptRows(agg, ctx)),
+  ];
+  const rowFunctions = calledFunctions(
+    [...from.functions, ...fromKeptRows(agg, ctx).functions, columnsFunction],
+    [...rowsBelow, body].join("\n"),
+  );
   return (
     lines(
       ...repositoryHeader(agg),
       "",
       // The refusal a reference-admission probe miss throws (ref-admission.ts).
       ...refAdmissionHelper(agg, ctx, foreign),
-      ...rowsBelowFunction(agg, ctx, mikroChildWrites(agg, ctx).partRow),
-      ...partsBelowFunction(agg, ctx, false),
+      ...rowFunctions,
+      ...rowsBelow,
       body,
       "",
     ) + "\n"

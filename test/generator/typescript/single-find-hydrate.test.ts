@@ -47,7 +47,7 @@ describe("typescript generator — single-result read hydrates in place", () => 
     // off the same rows (mirroring the array branch).
     expect(warehouses).toContain("const warehouseIds = warehouseRows.map((row) => row.id);");
     expect(warehouses).toMatch(
-      /const result = asLoaded\(this\.#work, asRead\(this\.#work, "Inventory\.Warehouse", Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/,
+      /const result = asLoaded<LoadedWarehouse>\(this\.#work, asRead\(this\.#work, "Inventory\.Warehouse", warehouseFromRow\(warehouseRows\[0\]!, \{ bays: /,
     );
     expect(warehouses).toContain('find: "findByCode", rows: 1');
 
@@ -55,7 +55,7 @@ describe("typescript generator — single-result read hydrates in place", () => 
     const skus = method(files.get("inventory/sku.repository.ts")!, "findByName");
     expect(skus).not.toContain("await this.findById(");
     expect(skus).toMatch(
-      /const result = asLoaded\(this\.#work, Sku\._rehydrate\(\{[\s\S]*skuRows\[0\]!/,
+      /const result = asLoaded<LoadedSku>\(this\.#work, skuFromRow\(skuRows\[0\]!\)\)/,
     );
     expect(skus).not.toContain("const skuIds");
   });

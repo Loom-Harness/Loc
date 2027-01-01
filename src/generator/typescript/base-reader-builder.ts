@@ -53,6 +53,7 @@ import { jsGlobal, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import { mikroRows } from "./emit/mikroorm-rows.js";
 import { mikroQueryMember } from "./emit/mikroorm-work.js";
 import { readOnlyRow } from "./gates-builder.js";
 import { instanceLocal } from "./instance-names.js";
@@ -77,8 +78,8 @@ import {
 import { synthProjectionFinds } from "./projection-finds.js";
 import { recordedAnswer, recordsRow, servedArg, servedParam } from "./read-record.js";
 import { domainClassType, renderModuleExpr } from "./render-module-expr.js";
-import { hydrateReadOnlyRoot } from "./repository-find-hydrate.js";
 import { drizzleOrderBy, drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
+import { calledFunctions, fromRow } from "./row-functions.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNot, tsPlain } from "./ts-syntax.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
@@ -203,7 +204,7 @@ export function buildBaseReaderFile(
     const c = byConcrete.get(v.aggregate)!;
     const arm = JSON.stringify(v.discriminator);
     return hydratesFromRow(c)
-      ? [`        case ${arm}: return [${hydrateReadOnlyRoot(c, "root", ctx)}];`]
+      ? [`        case ${arm}: return [${fromRow(c, ctx).readOnly("root", "maps")}];`]
       : [
           `        case ${arm}: {`,
           `          const hit = ${N.stem(c.name)}ById.get(root.id);`,
@@ -260,7 +261,13 @@ export function buildBaseReaderFile(
     `  }`,
     `}`,
   );
-  const fullBody = lines(`type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`, "", body);
+  const made = concretes.flatMap((c) => fromRow(c, ctx).functions);
+  const fullBody = lines(
+    `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
+    "",
+    ...calledFunctions(made, body),
+    body,
+  );
   return lines("// Auto-generated.  Do not edit by hand.", ...READER_SLOTS, "", fullBody, "");
 }
 
@@ -432,7 +439,7 @@ export function buildMikroBaseReaderFile(
       ? [
           `        case ${arm}: {`,
           `          const r = row as ${refType(tsNamed(barrel("entities"), rowClassOf(c.name)))};`,
-          `          return [${hydrateReadOnlyRoot(c, "r", ctx)}];`,
+          `          return [${fromRow(c, ctx, mikroRows(c, ctx)).readOnly("r", "maps")}];`,
           `        }`,
         ]
       : [
@@ -491,7 +498,15 @@ export function buildMikroBaseReaderFile(
     `  }`,
     `}`,
   );
-  return lines("// Auto-generated.  Do not edit by hand.", ...READER_SLOTS, "", body, "");
+  const made = concretes.flatMap((c) => fromRow(c, ctx, mikroRows(c, ctx)).functions);
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    ...READER_SLOTS,
+    "",
+    ...calledFunctions(made, body),
+    body,
+    "",
+  );
 }
 
 /** `read<Base>Page`, `read<Base>`: the reads of an abstract base. */
