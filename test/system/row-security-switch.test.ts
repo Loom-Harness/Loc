@@ -8,7 +8,6 @@ import { EMPTY_CHAIN, type MigrationChain } from "../../src/system/migration-cha
 import { migrationStatus, recordPendingMigrations } from "../../src/system/migration-diff.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
-import { withPlurals } from "../_helpers/plurals.js";
 
 const model = (clause: string, opts: { platform?: string; on?: string; extra?: string } = {}) => `
 system Billder {
@@ -37,12 +36,12 @@ const ON = ", rowSecurity: on";
 const OFF = ", rowSecurity: off";
 
 const irCodes = async (src: string): Promise<string[]> =>
-  validateLoomModel(await buildLoomModel(withPlurals(src)))
+  validateLoomModel(await buildLoomModel(src))
     .filter((d) => d.severity === "error")
     .map((d) => d.code ?? "");
 
 async function record(chain: MigrationChain, src: string, name: string): Promise<MigrationChain> {
-  const entries = recordPendingMigrations(await buildLoomModel(withPlurals(src)), chain, {
+  const entries = recordPendingMigrations(await buildLoomModel(src), chain, {
     name,
     now: "20270101000000",
     allowDestructive: false,
@@ -52,7 +51,7 @@ async function record(chain: MigrationChain, src: string, name: string): Promise
 
 /** The chains whose newest entry is behind the model. */
 const unrecorded = async (src: string, chain: MigrationChain): Promise<string[]> =>
-  migrationStatus(await buildLoomModel(withPlurals(src)), chain)
+  migrationStatus(await buildLoomModel(src), chain)
     .modules.filter((m) => m.unrecordedSteps > 0)
     .map((m) => m.module);
 
@@ -85,7 +84,7 @@ describe("rowSecurity: who may say it", () => {
     ],
     [model(ON).replace("type: postgres", "type: sqlite"), "loom.resource-knob-storage-mismatch"],
   ])("is refused in the source (%#)", async (src, code) => {
-    const { diagnostics } = await parseString(withPlurals(src), { validate: true });
+    const { diagnostics } = await parseString(src, { validate: true });
     expect(diagnostics.map((d) => (d.data as { code?: string })?.code ?? d.code)).toContain(code);
   });
 });
