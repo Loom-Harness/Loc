@@ -4912,6 +4912,15 @@ function buildMigrationsIn(
         unit.kind === "context" ? contextRowSecurity(unit.name, sys) : undefined;
       if (secured && declaredSecurity === undefined) throw new MigrationRowSecurityError(m.name);
       const rowSecurity = secured || declaredSecurity === "on" ? declaredSecurity : undefined;
+      // The app that runs now sets no tenant, and the policies hold it too.  A system that
+      // has no chain yet has no such app.
+      const runs = [...baselineOf.values()].some((b) => b !== null && b !== undefined);
+      if (runs && rowSecurity === "on" && baseline?.rowSecurity !== "on")
+        options.warnings?.push({
+          code: "loom.migration-row-security-on",
+          module: m.name,
+          message: diagMessage("loom.migration-row-security-on", { module: m.name }),
+        });
       const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
       const stamped: SchemaSnapshot = {
         ...next,

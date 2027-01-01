@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { EMPTY_CHAIN, type MigrationChain } from "../../src/system/migration-chain.js";
 import { migrationStatus, recordPendingMigrations } from "../../src/system/migration-diff.js";
+import type { MigrationWarning } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -99,6 +100,26 @@ describe("rowSecurity: what the migration chain remembers", () => {
     expect(recorded(on)).toEqual([undefined, "on"]);
     expect(on.entries.at(-1)?.steps).toEqual([]);
     expect(await unrecorded(model(ON), on)).toEqual([]);
+  });
+
+  it("says what turning it on does to the version that runs", async () => {
+    const warned = async (src: string, chain: MigrationChain): Promise<string[]> => {
+      const warnings: MigrationWarning[] = [];
+      const loom = await buildLoomModel(src);
+      const now = "20270101000000";
+      recordPendingMigrations(loom, chain, { name: "x", now, allowDestructive: false, warnings });
+      return warnings.map((w) => `${w.code}: ${w.message}`);
+    };
+    const plain = await record(EMPTY_CHAIN, model(""), "initial");
+    expect(await warned(model(ON), plain)).toEqual([
+      expect.stringMatching(
+        /^loom\.migration-row-security-on: context "Invoicing" .*Stop every running version/,
+      ),
+    ]);
+    // Nothing runs yet; and a system that has it on already.
+    expect(await warned(model(ON), EMPTY_CHAIN)).toEqual([]);
+    const on = await record(EMPTY_CHAIN, model(ON), "initial");
+    expect(await warned(model(ON, { extra: " note: string?" }), on)).toEqual([]);
   });
 
   it("refuses a model that stops saying it, once it was on", async () => {
