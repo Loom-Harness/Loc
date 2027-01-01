@@ -18,7 +18,6 @@ import type {
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
 import { tenantField } from "../../ir/util/tenant-field.js";
-import { hasTenantOwned } from "../../ir/util/tenant-stance.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 
@@ -28,13 +27,11 @@ function widenedMethods(
   ctx: EnrichedBoundedContextIR,
   repo: RepositoryIR | undefined,
 ): string[] {
-  // An entry the app writes itself is of the tenant its row is of, which a read across
-  // tenants may have taken from another one than the caller's.
-  const entries =
-    agg.name === AUDIT_ENTRY_AGGREGATE && tenantField(agg) !== undefined ? ["insertAll"] : [];
-  if (!hasTenantOwned(agg)) return entries;
+  if (tenantField(agg) === undefined) return [];
   return [
-    ...entries,
+    // An entry the app writes itself is of the tenant its row is of, which a read across
+    // tenants may have taken from another one than the caller's.
+    ...(agg.name === AUDIT_ENTRY_AGGREGATE ? ["insertAll"] : []),
     ...(repo?.finds ?? []).filter(dropsTenant).map((f) => f.name),
     ...widenedReadsOf(ctx, agg.name).retrievals.map((name) => queryMethodName(ctx, name)),
     ...synthProjectionFinds(agg.name, ctx)
