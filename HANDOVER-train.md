@@ -2,15 +2,17 @@
 
 For the session that drives train 11 home and builds train 12. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 1 Jan 05:36Z
+## State, 1 Jan 06:45Z
 
 | Train | State |
 |---|---|
-| 10 (#9342) | head `0813d047`, all checks green, in the merge queue since 05:32Z. If the queue runs into the 30 s limit of `playground-feature-examples` (`erp/main.ddd`), the coordinator decided: push the longer limit (`ccfc46d8`, already in train 11) to train 10 |
-| 11 (#9354) | head `9760f127`, base `main`, in its first CI run. Members #9338 #9340 #9343 #9311. Auto-merge is the coordinator's to switch on. Closed: no further member |
-| 12 | nothing built |
+| 10 (#9342) | closed, not merged. The queue refused it at 05:37Z: the channels suites run only there, and their models read a counter with no first value (#9335). All its commits are in #9354 |
+| 10 + 11 (#9354) | head `0a50cacf`, base `main`, second CI run just started. Members #9332 #9310 #9313 #9327 #9335 #9308 #9338 #9340 #9343 #9311. Auto-merge is on. Closed: no further member |
+| 12 | nothing built. So far #9349 (c4af8dcd, on #9311) and its point 5 follow-up; the coordinator names the rest |
 
-Subscribe to both PRs. The branch `claude/train-7877-10-fixes` only carried a diff for review; delete it once train 10 is on `main`. Open: #9346 (`scripts/route-table.mjs`).
+Subscribe to #9354. When it lands, check that the ten member PRs close. Open: #9346 (`scripts/route-table.mjs`).
+
+Watch the compile oracle's times in this run: it now checks apps in more groups. Its slowest sweep took 400 s before, and the limit is 900 s.
 
 The coordinator switches on auto-merge; do not try it yourself.
 
@@ -89,3 +91,6 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - **Corpus generate:** one process over node alone, in three parts, takes about 10 minutes for 504 models. `capture-corpus-snapshot.mjs` had not finished one side after 30.
 - **Re-runs.** The steward rule does not cover a timeout on a slow runner. I asked; the coordinator allowed one re-run.
 - `send_later` is refused in this session (lineage depth), so nothing wakes a conductor when the queue stalls without an event.
+- **A member that refuses more models: check the suites CI does not run on a PR.** Channels, api-call, most of tenancy and the compose OIDC leg run in the queue only; others by label or nightly. Take every model out of them, inline ones too (TypeScript syntax tree, template literals with `system X {`), and validate on the train; then on `main` only what the train refuses. 680 models took 2 minutes in four processes. Put one known break back in as a control: the scan must name it.
+- **Channels run here:** start `dockerd` with the mirror, pull `rabbitmq:4-management-alpine`, `apache/kafka:4.1.0`, `valkey/valkey:8-alpine`, `postgres:18-alpine`, then the `test:channels*` scripts. Three to four minutes each.
+- **The compile oracle runs on a PR, about 25 minutes.** Locally: `LOOM_COMPILE_SHARD=3/8 npm run test:compile-sweep`, about 8 minutes. Run it when a member changes what a node app's `platform/` holds.
