@@ -106,6 +106,8 @@ export default defineMacro({
   name: "routes",
   target: "api",
   late: true,
+  // `routes(of: S)` also says that the api covers `S`, which no written route says.
+  marker: true,
   apiVersion: 1,
   description:
     "Emits a route per operation, create, and get-by-id read of every " +

@@ -12,6 +12,7 @@ import type {
   ActionDecl,
   Aggregate,
   Api,
+  ApiStatus,
   AuthBlock,
   AuthConfigValue,
   BoundedContext,
@@ -36,6 +37,7 @@ import type {
   Property,
   Requirement,
   RolesBlock,
+  Route,
   Solution,
   StateBlock,
   Storage,
@@ -208,6 +210,10 @@ export function printStructural(node: AstNode): string {
       return printUi(node as Ui);
     case "Api":
       return printApi(node as Api);
+    case "ApiStatus":
+      return printApiStatus(node as ApiStatus);
+    case "Route":
+      return printRoute(node as Route);
     case "Storage":
       return printStorage(node as Storage);
     case "Adapter":
@@ -496,32 +502,34 @@ function printConnectionSource(node: import("../generated/ast.js").ConnectionSou
 function printApi(node: Api): string {
   const head = `api ${node.name}${printHeader(node.header)}`;
   const items: string[] = [];
-  for (const s of node.statuses ?? []) items.push(`httpStatus ${s.error} -> ${s.code}`);
-  // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4):
-  //   route POST "/orders" send Ordering.PlaceOrder
-  for (const r of node.routes ?? []) {
-    const sends = r.sends;
-    const binds = r.binds.map(
-      (b) =>
-        `${b.field}: ${b.rawBody ? "raw body" : `${b.source} ${JSON.stringify(b.wire ?? "")}`}`,
-    );
-    const replies = r.replies.map(
-      (b) =>
-        `${b.field}: ${
-          b.rawBody
-            ? `raw body ${JSON.stringify(b.mediaType ?? "")}`
-            : b.attachment
-              ? "attachment"
-              : `header ${JSON.stringify(b.header ?? "")}`
-        }`,
-    );
-    items.push(
-      `route ${r.method} ${JSON.stringify(r.path)} send ${sends.context.$refText}.${sends.record}${
-        binds.length > 0 ? ` { ${binds.join(", ")} }` : ""
-      }${replies.length > 0 ? ` reply { ${replies.join(", ")} }` : ""}`,
-    );
-  }
+  for (const s of node.statuses ?? []) items.push(printApiStatus(s));
+  for (const r of node.routes ?? []) items.push(printRoute(r));
   return items.length === 0 ? head : block(head, () => items);
+}
+
+function printApiStatus(node: ApiStatus): string {
+  return `httpStatus ${node.error} -> ${node.code}`;
+}
+
+/** An explicit transport binding: `route POST "/orders" send Ordering.PlaceOrder`. */
+function printRoute(node: Route): string {
+  const { sends } = node;
+  const binds = node.binds.map(
+    (b) => `${b.field}: ${b.rawBody ? "raw body" : `${b.source} ${JSON.stringify(b.wire ?? "")}`}`,
+  );
+  const replies = node.replies.map(
+    (b) =>
+      `${b.field}: ${
+        b.rawBody
+          ? `raw body ${JSON.stringify(b.mediaType ?? "")}`
+          : b.attachment
+            ? "attachment"
+            : `header ${JSON.stringify(b.header ?? "")}`
+      }`,
+  );
+  return `route ${node.method} ${JSON.stringify(node.path)} send ${sends.context.$refText}.${sends.record}${
+    binds.length > 0 ? ` { ${binds.join(", ")} }` : ""
+  }${replies.length > 0 ? ` reply { ${replies.join(", ")} }` : ""}`;
 }
 
 function printDeployable(node: Deployable): string {
