@@ -203,6 +203,46 @@ describe("macros that read an edited file", () => {
   });
 });
 
+describe("a page macro whose record an edit in a body parsed again", () => {
+  const PAGES = `import "./sales.ddd"
+import "./stock.ddd"
+system S { }
+ui Web {
+  page Board {
+    route: "/board"
+    body: QueryView { of: SalesApi.listOrders(), paged: true, data: rows => Table { columns(of: Order, except: [qty]), rows: rows.items } }
+  }
+  component One(o: Order) { body: Stack { fields(of: Order, from: o) } }
+}
+`;
+  const noted = SALES.replace("qty: int\n", "qty: int\n      note: string\n");
+
+  it("is renamed with it, and its page is judged as before", async () => {
+    const p = await open({ ...FILES, "sales.ddd": noted, "main.ddd": PAGES });
+    const before = p.errors("main.ddd");
+    const rename = async (token: string, newName: string) => {
+      const sales = p.doc("sales.ddd");
+      const edit = await p.lsp.RenameProvider!.rename(sales, {
+        textDocument: { uri: sales.textDocument.uri },
+        position: sales.textDocument.positionAt(
+          sales.textDocument.getText().search(new RegExp(`\\b${token}\\b`)),
+        ),
+        newName,
+      });
+      return edit!.changes![p.doc("main.ddd").textDocument.uri]!.map((e) => e.range);
+    };
+    const first = { qty: await rename("qty", "amount"), order: await rename("Order", "Sale") };
+    expect(first.qty).toHaveLength(1);
+
+    await p.edit({ "sales.ddd": noted.replace("let extra = 1", "let extra = 2") });
+    expect(await rename("qty", "amount")).toEqual(first.qty);
+    expect(await rename("Order", "Sale")).toEqual(first.order);
+
+    await p.DocumentBuilder.build([p.doc("main.ddd")], { validation: true });
+    expect(p.errors("main.ddd")).toEqual(before);
+  });
+});
+
 describe("while the documents that read a file wait", () => {
   const USER = `import "./sales.ddd"
 subdomain Notes { context Board { aggregate Note { about: Orders.Order id } } }

@@ -20,22 +20,18 @@ import {
   isEnumValue,
   isEventDecl,
   isFunctionDecl,
-  isLambda,
   isLetStmt,
   isLValue,
   isMemberSuffix,
   isNameRef,
-  isOnDecl,
   isPayloadDecl,
   isPostfixChain,
   isValueObject,
-  isWorkflowCreateDecl,
   type LValue,
   type MemberSuffix,
   type NameRef,
   type ValueObject,
 } from "../generated/ast.js";
-import { isAnyOperation } from "../operation-decl.js";
 import { writtenNodes } from "../page-macro-sites.js";
 import {
   envForNode,
@@ -216,33 +212,36 @@ function nearestEntity(node: AstNode): EntityLike | undefined {
 function localShadows(node: AstNode, name: string): boolean {
   let n: AstNode | undefined = node.$container;
   while (n && !isEntityLike(n)) {
-    if (isLambda(n) && n.param === name) return true;
-    if ((isAnyOperation(n) || isFunctionDecl(n)) && n.params.some((p) => p.name === name)) {
-      return true;
-    }
-    // A workflow body is members-only (A2-S5f) — params + free statements live
-    // inside `create` members, so the param/let shadowing checks live
-    // on those, not on the workflow itself.
-    if (
-      isWorkflowCreateDecl(n) &&
-      (n.params.some((p) => p.name === name) || n.body.some((s) => isLetStmt(s) && s.name === name))
-    ) {
-      return true;
-    }
-    // Operation bodies are `Statement[]`; a `let` of the same name shadows the
-    // member. (FunctionDecl.body is a single Expression — no lets.)
-    if (isAnyOperation(n) && n.body.some((s) => isLetStmt(s) && s.name === name)) {
-      return true;
-    }
-    // Inside an `on(e: Event) { … }` reactor, the event binding and the
-    // reactor body's own lets shadow.
-    if (isOnDecl(n) && (n.param === name || n.body.some((s) => isLetStmt(s) && s.name === name))) {
-      return true;
-    }
+    // Every kind that binds says so with one of these three properties: a lambda, a
+    // reactor and a fold their `param`, a callable its `params`, a block its `let`s.
+    const { param, params, body } = n as { param?: unknown; params?: unknown; body?: unknown };
+    if (param === name) return true;
+    if (Array.isArray(params) && params.some((p) => p.name === name)) return true;
+    if (Array.isArray(body) && body.some((s) => isLetStmt(s) && s.name === name)) return true;
     n = n.$container;
   }
   return false;
 }
+
+/** The member of the entity around it that the head of `lv` names.  An assignment writes a
+ *  member whatever local has its name (`note := note`), as it is typed and lowered; a call
+ *  (`order.confirm()`) is on the local. */
+function lvalueMember(lv: LValue) {
+  if (lv.call && !lv.thisRef && localShadows(lv, lv.head)) return undefined;
+  const seen = new Set<AstNode>();
+  let owner = nearestEntity(lv);
+  while (owner && !seen.has(owner)) {
+    seen.add(owner);
+    const own = iterateEntityMembers(owner).find((m) => m.name === lv.head);
+    if (own) return own;
+    owner = isAggregate(owner) ? owner.superType?.ref : undefined;
+  }
+  return undefined;
+}
+
+/** The declaration the head of `lv` names: that member, else what the name is bound to. */
+export const lvalueDecl = (lv: LValue): AstNode | undefined =>
+  lvalueMember(lv)?.node ?? envForNode(lv).resolve(lv.head)?.origin;
 
 /** The member segments of an `LValue` — a `this`-member target (`status := …`,
  *  `a.b := …`) or a call statement on a value (`order.confirm()`).  A head that
@@ -251,12 +250,8 @@ function localShadows(node: AstNode, name: string): boolean {
  *  it are.  Walks them through the type system, collecting the tokens that
  *  resolve to `target`. */
 function collectLValueUsages(lv: LValue, target: AstNode, out: CstNode[]): void {
-  const owner = nearestEntity(lv);
   const head = lv.head;
-  const info =
-    owner && !localShadows(lv, head)
-      ? iterateEntityMembers(owner).find((m) => m.name === head)
-      : undefined;
+  const info = lvalueMember(lv);
   if (info?.node === target) pushCst(memberNameCstOf(lv, "head"), out);
   let cur: Ty | undefined = info?.type ?? envForNode(lv).resolve(head)?.type;
   if (!cur) return;
