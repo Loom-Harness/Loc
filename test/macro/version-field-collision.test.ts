@@ -46,7 +46,7 @@ describe("a user `version` field is plain data", () => {
       expect(sql).toMatch(/"version" (INTEGER|TEXT|DECIMAL)/);
       const repo = files.get("svc/ops/release.repository.ts") ?? "";
       // The read/compare/bump names the counter, never the user's field.
-      expect(repo).toContain("const expected = expectedVersion ?? release.rowVersion;");
+      expect(repo).toContain("const expected = expectedVersion ?? loadedVersion(release);");
       expect(repo).toContain("rowVersion: expected + 1");
       expect(repo).not.toMatch(/\bversion: expected/);
     });
@@ -131,5 +131,25 @@ describe("loom.version-field-collision — a field on the counter's member or co
     // this event-sourced context" refusal is unrelated to the counter.
     const { errors } = await parseString(src("rowVersion: int", "persistedAs: eventLog"));
     expect(errors).toEqual([]);
+  });
+
+  const without = (field: string, platform = "node") =>
+    system(field)
+      .replace("is optimisticallyConcurrent, has crud", "has crud")
+      .replace("platform: node", `platform: ${platform}`);
+
+  // Without the capability the counter is still a column of every row on node.
+  for (const field of ["rowVersion: string", "rowVersion: int", "row_version: int"]) {
+    it(`refuses \`${field}\` on an aggregate without the capability`, async () => {
+      await expect(generateSystemFiles(without(field))).rejects.toThrow(
+        /collides with the version counter every row has \(column 'row_version'\)/,
+      );
+    });
+  }
+
+  it("leaves that field to a frozen backend, which has no such column", async () => {
+    await expect(
+      generateSystemFiles(without("rowVersion: string", "python")),
+    ).resolves.toBeDefined();
   });
 });
