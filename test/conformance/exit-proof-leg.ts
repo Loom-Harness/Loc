@@ -209,7 +209,12 @@ export function describeExitProof(name: keyof typeof MODELS): void {
             }
             const report = await conform(loom, { config: config() });
             if (stopped) {
-              expect([...failingRules(report)]).not.toContain(leak.rule);
+              // A write it refuses is an error the app did not expect (500), which the probe fails.
+              const letBy = report.results
+                .filter((x) => x.verdict !== "pass" && x.rule.statement === leak.rule)
+                .flatMap((x) => x.failures.map((f) => f.message))
+                .filter((message) => !/, got 500\b/.test(message));
+              expect(letBy).toEqual([]);
               expect((report.sweep?.findings ?? []).map(findingKey)).toEqual([]);
               return;
             }
