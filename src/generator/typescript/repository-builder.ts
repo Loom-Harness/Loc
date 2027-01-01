@@ -44,7 +44,13 @@ import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { drizzleRowsBelow, rootProjection, saveMethod } from "./repository-save-builder.js";
 import { rowTenantOf } from "./row-tenant.js";
-import { allOf, drizzleDeleteLines, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
+import {
+  allOf,
+  drizzleDeleteLines,
+  drizzleRemovalVersion,
+  drizzleStoredRow,
+  tenantOfDelete,
+} from "./stored-row.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -170,7 +176,7 @@ export function buildRepositoryFile(
     ...writeAppendedMethodLines(agg, ctx),
     ...(storedM ? [storedM, ""] : []),
     ...(deleteM ? [deleteM, ""] : []),
-    removeMethod(agg, ctx),
+    removeMethod(agg, ctx, drizzleRemovalVersion(`${T.schema}.${repoTableName(agg, ctx)}`)),
     ...insertAllMember(
       agg,
       ctx,

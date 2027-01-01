@@ -14,13 +14,15 @@
 // Removed rows go first, descendants before their parents; then the added and changed ones,
 // parents before their descendants.
 
-import { isList, listMembers } from "../../ir/plan/list-judged.js";
+import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
+import { isList, listMembers, plainFieldGroups } from "../../ir/plan/list-judged.js";
 import type {
   AggregateIR,
   AssociationIR,
   BoundedContextIR,
   EnrichedAggregateIR,
   EntityPartIR,
+  FieldIR,
 } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
@@ -29,13 +31,18 @@ import {
   type ValueCollectionIR,
   valueCollectionsFor,
 } from "../../ir/util/value-collections.js";
+import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { type PartPlace, placesBelow } from "./part-rows.js";
 import { domainClassType } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
-import { projectValueEntries } from "./repository-save-builder.js";
+import {
+  projectFieldEntries,
+  projectValueEntries,
+  provColumnEntries,
+} from "./repository-save-builder.js";
 import { childTenantEntry } from "./row-tenant.js";
 import { T, TT } from "./ts-symbols.js";
 
@@ -181,10 +188,11 @@ export const savesAsRead = (agg: AggregateIR): boolean =>
   !agg.isAbstract && !agg.builtin && agg.persistedAs !== "eventLog" && listMembers(agg).length > 0;
 
 const ROWS_BELOW = "rowsBelow";
+const PLAIN_FIELDS = "plainFields";
 
 /** What the rows are kept under: two contexts may have an aggregate of one name and ids that
  *  meet. */
-const keptAs = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string =>
+export const keptAs = (agg: AggregateIR, ctx: BoundedContextIR): string =>
   JSON.stringify(`${ctx.name}.${agg.name}`);
 
 /** The function of the store module that lists what a save of `agg`, stored relationally,
@@ -202,6 +210,7 @@ export function rowsBelowFunction(
     ...scalarLists(agg).map((name) => `  ${name}: aggregate.${N.prop(name)},`),
     `});`,
     "",
+    ...plainFieldsFunction(agg, ctx),
   ];
 }
 
@@ -231,6 +240,28 @@ export function listsInRowFunction(
   ];
 }
 
+/** The function of the store module that lists the plain fields of `agg` by their columns, those
+ *  an invariant ties together as one.  `columns` is what the row stores of one field, as the
+ *  members of an object. */
+export function plainFieldsFunction(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  columns: (field: FieldIR) => string = (f) =>
+    [...projectFieldEntries(f, "aggregate", ctx), ...provColumnEntries([f], "aggregate")]
+      .map((e) => `${e.fieldName}: ${e.expr}`)
+      .join(", "),
+): string[] {
+  if (!savesAsRead(agg)) return [];
+  const groups = plainFieldGroups(agg, rowVersionGuarded(agg) ? [ROW_VERSION_FIELD] : []);
+  return [
+    `/** The plain fields of an aggregate, as its row stores them. */`,
+    `const ${PLAIN_FIELDS} = (${groups.length > 0 ? "aggregate" : "_aggregate"}: ${domainClassType(agg)}) => [`,
+    ...groups.map((fields) => `  { ${fields.map(columns).join(", ")} },`),
+    `];`,
+    "",
+  ];
+}
+
 /** `instance`, which a load on `work` made of a row with this `xmin`, with what it holds noted
  *  for the save. */
 export const asRead = (
@@ -240,7 +271,7 @@ export const asRead = (
   at: Readonly<Record<"work" | "xmin", string>>,
 ): string =>
   savesAsRead(agg)
-    ? `${T.asRead}(${at.work}, ${keptAs(agg, ctx)}, ${instance}, ${at.xmin}, ${ROWS_BELOW})`
+    ? `${T.asRead}(${at.work}, ${keptAs(agg, ctx)}, ${instance}, ${at.xmin}, ${ROWS_BELOW}, ${PLAIN_FIELDS})`
     : instance;
 
 /** The line of a by-id load that asks what is kept of its row, into the local `KEPT_BELOW`. */
@@ -267,7 +298,7 @@ export interface RootUpdate {
   /** The local that takes the answer. */
   readonly local: string;
   /** The statement, awaited.  `asRead` names the version it asks the root for, where that is
-   *  not `undefined`, and whether it writes the plain fields alone. */
+   *  not `undefined`, and what it may write of the plain fields where it asks for none. */
   statement(asRead?: { readonly xmin: string; readonly plain: string }): string;
   /** How many rows an answer says it changed. */
   count(answer: string): string;
@@ -285,7 +316,7 @@ export function rootUpdate(
 ): { readonly lines: string[]; readonly updated: string } {
   if (!savesAsRead(agg))
     return { lines: [`${indent}const ${local} = ${statement()};`], updated: count(local) };
-  const call = `${ROOT} = await ${T.updateRoot}(work, ${keptAs(agg, ctx)}, aggregate, ${BELOW}, async (xmin, plain) =>`;
+  const call = `${ROOT} = await ${T.updateRoot}(work, ${keptAs(agg, ctx)}, aggregate, ${BELOW}, ${FIELDS}, async (xmin, plain) =>`;
   const counted = count(`(${statement({ xmin: "xmin", plain: "plain" })})`);
   return {
     lines:
@@ -301,29 +332,15 @@ export function rootUpdate(
   };
 }
 
-/** Which parts and lists are columns of the root's own row: the scalar lists, all of them, or
- *  none, where the row is one document. */
-export type ListColumns = "scalars" | "all" | "none";
-
-/** What an UPDATE sets: `row`, without the lists of `agg` that are its columns where it writes
- *  the plain fields alone. */
-export function plainSet(
+/** What an UPDATE sets: `row`, or what of it a write of the `plain` fields may. */
+export const plainSet = (
   agg: EnrichedAggregateIR,
   row: string,
   plain: string | undefined,
-  columns: ListColumns,
-): string {
-  const lists = { scalars: scalarLists, all: listMembers, none: () => [] }[columns](agg);
-  return plain === undefined || lists.length === 0
+): string =>
+  plain === undefined
     ? row
-    : `${T.setOf}(${row}, ${plain}, ${JSON.stringify(lists)})`;
-}
-
-/** The members `{ …: stored.… }` that take the parts and lists of `agg` from `stored`. */
-export const listsFrom = (agg: EnrichedAggregateIR, stored: string): string =>
-  listMembers(agg)
-    .map((m) => `${m}: ${stored}.${m}`)
-    .join(", ");
+    : `${T.setOf}(${row}, ${plain}${rowVersionGuarded(agg) ? `, ${JSON.stringify(ROW_VERSION_FIELD)}` : ""})`;
 
 /** The locals `rootUpdate` and the writes below the root use, declared before the root is
  *  written. */
@@ -331,6 +348,7 @@ export const rootLocals = (agg: EnrichedAggregateIR, indent: string): string[] =
   savesAsRead(agg)
     ? [
         `${indent}const ${BELOW} = ${ROWS_BELOW}(aggregate);`,
+        `${indent}const ${FIELDS} = ${PLAIN_FIELDS}(aggregate);`,
         `${indent}let ${ROOT}: ${TT.UpdatedRoot}<typeof ${BELOW}> | undefined;`,
       ]
     : [];
@@ -345,13 +363,14 @@ export const keepSavedLine = (
 ): string[] =>
   savesAsRead(agg)
     ? [
-        `${indent}await ${T.keepSaved}(work, ${keptAs(agg, ctx)}, aggregate, ${BELOW}, async () => ${version});`,
+        `${indent}await ${T.keepSaved}(work, ${keptAs(agg, ctx)}, aggregate, ${BELOW}, ${FIELDS}, async () => ${version});`,
       ]
     : [];
 
 // The locals of the save, settled by `spellLocals`.
 const ROOT = "__stored__0";
 const BELOW = "__rows__0";
+const FIELDS = "__fields__0";
 const rowsOf = (name: string): string => `__${name}Rows__0`;
 const changesOf = (name: string): string => `__${name}Changes__0`;
 

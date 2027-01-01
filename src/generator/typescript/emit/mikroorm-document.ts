@@ -55,6 +55,7 @@ import {
 } from "../saved-version.js";
 import {
   mikroDeleteLines,
+  mikroRemovalVersion,
   mikroRootUpdate,
   mikroStoredRow,
   mikroVersion,
@@ -279,7 +280,7 @@ export function renderMikroDocumentRepository(
     );
     const set = `{ ${data}, ${ROW_VERSION_FIELD}: ${version} }`;
     return rootUpdate(agg, ctx, "      ", {
-      ...mikroRootUpdate(agg, row, where, set, "none"),
+      ...mikroRootUpdate(agg, row, where, set, true),
       before,
     });
   };
@@ -308,7 +309,7 @@ export function renderMikroDocumentRepository(
       ];
 
   const body = lines(
-    ...documentListsFunction(agg),
+    ...documentListsFunction(agg, ctx),
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
@@ -364,7 +365,7 @@ export function renderMikroDocumentRepository(
     deleteMethod ? "" : null,
     deleteMethod || null,
     "",
-    removeMethod(agg, ctx),
+    removeMethod(agg, ctx, mikroRemovalVersion(row)),
     ...findMethods.flatMap((m) => ["", m]),
     ...runMethods.flatMap((m) => ["", m]),
     `}`,

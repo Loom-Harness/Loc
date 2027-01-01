@@ -4,7 +4,7 @@
 
 import { refusesAlways, savePreconditionTokenField } from "../../../ir/plan/index.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../../ir/types/loom-ir.js";
-import { type ListColumns, rootUpdate } from "../child-rows.js";
+import { rootUpdate } from "../child-rows.js";
 import {
   deleteReadsWriter,
   EXPECTED_PARAM,
@@ -28,7 +28,6 @@ export function mikroPreconditionGuardedWrite(
     tableRow: string;
     insertValues: string;
     updateSet: string;
-    lists?: ListColumns;
   },
 ): string[] {
   const host = { stored: storedColumn, writer: "aggregate" };
@@ -43,7 +42,6 @@ export function mikroPreconditionGuardedWrite(
       opts.row,
       `${stored}${guard ? `, ${mikroPrecondition(guard)}` : ""}`,
       opts.updateSet,
-      opts.lists,
     ),
   );
   return [

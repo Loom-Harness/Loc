@@ -226,7 +226,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // Records what a row has passed; a store takes it by that record.
     from: kit("gate"),
-    names: ["gatedAsync", "pass", "change", "mayWrite", "judgedByLists"],
+    names: ["gatedAsync", "pass", "change", "mayWrite"],
     only: ["gates"],
     why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
   },
@@ -244,6 +244,18 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     ],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) loads or stores a row",
+  },
+  {
+    from: kit("gate"),
+    names: ["judgedByLists"],
+    only: ["gates", "withBlocks"],
+    why: "only what acts on a row says that its parts decided the act",
+  },
+  {
+    from: kit("keptRows"),
+    names: ["sendsByLists"],
+    only: ["withBlocks"],
+    why: "only a workflow says that it decided by a row's parts what it sends",
   },
   {
     from: kit("gate"),
@@ -361,7 +373,15 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("keptRows"),
-    names: ["keptBelow", "asRead", "keepLoaded", "keepSaved", "updateRoot", "setOf"],
+    names: [
+      "keptBelow",
+      "asRead",
+      "keepLoaded",
+      "keepSaved",
+      "updateRoot",
+      "setOf",
+      "removeAsRead",
+    ],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
   },

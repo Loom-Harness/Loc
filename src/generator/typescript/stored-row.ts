@@ -9,8 +9,8 @@
 
 import { tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
-import { type ListColumns, plainSet, type RootUpdate, savesAsRead } from "./child-rows.js";
-import { T } from "./ts-symbols.js";
+import { plainSet, type RootUpdate, savesAsRead } from "./child-rows.js";
+import { DB, T } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 interface TenantField {
@@ -87,7 +87,16 @@ export const drizzleRootColumns = (agg: EnrichedAggregateIR, table: string): str
 export const drizzleVersion = (table: string): string =>
   `(await tx.select({ xmin: ${drizzleXmin(table)} }).from(${table}).where(${T.eq}(${table}.id, aggregate.id)))[0]?.xmin`;
 
-/** The same over the MikroORM `em`. */
+/** The version of the row a removal takes, locked until it is gone, as an awaited expression over
+ *  the Drizzle `work`. */
+export const drizzleRemovalVersion = (table: string): string =>
+  `(await work.run(async (handle) => ${T.sqlOf}<${DB}>(handle).select({ xmin: ${drizzleXmin(table)} }).from(${table}).where(${T.eq}(${table}.id, row.id)).for("update")))[0]?.xmin`;
+
+/** The same over MikroORM. */
+export const mikroRemovalVersion = (row: string): string =>
+  `(await this.#query((em) => em.findOne(${row}, { id: row.id as string }, { filters: false, refresh: true, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE }), work))?.xmin`;
+
+/** The version the saved row has now, over the MikroORM `em`. */
 export const mikroVersion = (row: string): string =>
   `(await em.findOne(${row}, { id: aggregate.id as string }, { filters: false, refresh: true }))?.xmin`;
 
@@ -121,10 +130,8 @@ export function drizzleRootUpdate(
   tableName: string,
   set: string,
   conjuncts: readonly string[],
-  {
-    db = "tx",
-    lists = "scalars",
-  }: { readonly db?: string; readonly lists?: ListColumns | undefined } = {},
+  /** `set` says itself what a write of the plain fields is. */
+  { db = "tx", whole = false }: { readonly db?: string; readonly whole?: boolean } = {},
 ): RootUpdate {
   const t = `${T.schema}.${tableName}`;
   return {
@@ -134,7 +141,7 @@ export function drizzleRootUpdate(
       const same =
         xmin && `${xmin} === undefined ? undefined : ${T.eq}(${drizzleXmin(t)}, ${xmin})`;
       const where = allOf(same ? [...conjuncts, same] : conjuncts);
-      return `await ${db}.update(${t}).set(${plainSet(agg, set, read?.plain, lists)}).where(${where}).returning({ id: ${t}.id })`;
+      return `await ${db}.update(${t}).set(${whole ? set : plainSet(agg, set, read?.plain)}).where(${where}).returning({ id: ${t}.id })`;
     },
     count: (rows) => `${rows}.length`,
   };
@@ -146,11 +153,11 @@ export const mikroRootUpdate = (
   row: string,
   where: string,
   set: string,
-  lists: ListColumns = "scalars",
+  whole = false,
 ): RootUpdate => ({
   local: "affected",
   statement: (read) =>
-    `await em.nativeUpdate(${row}, { ${where}${read ? `, ...(${read.xmin} === undefined ? {} : { xmin: ${read.xmin} })` : ""} }, ${plainSet(agg, set, read?.plain, lists)}, { filters: false })`,
+    `await em.nativeUpdate(${row}, { ${where}${read ? `, ...(${read.xmin} === undefined ? {} : { xmin: ${read.xmin} })` : ""} }, ${whole ? set : plainSet(agg, set, read?.plain)}, { filters: false })`,
   count: (affected) => affected,
 });
 

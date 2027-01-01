@@ -4,7 +4,16 @@
 
 import { describe, expect, it } from "vitest";
 import { judgedByLists } from "~/platform/gate";
-import { asRead, keepLoaded, keepSaved, keptBelow, setOf, updateRoot } from "~/platform/kept-rows";
+import {
+  asRead,
+  keepLoaded,
+  keepSaved,
+  keptBelow,
+  removeAsRead,
+  sendsByLists,
+  setOf,
+  updateRoot,
+} from "~/platform/kept-rows";
 import { type Db, principalScope } from "~/platform/store";
 import { type Delivery, type Work, withWork } from "~/platform/work";
 
@@ -26,14 +35,23 @@ type Below = { line: object[] };
 /** An order with the lines it holds. */
 interface Order extends Below {
   readonly id: string;
+  title?: string;
 }
 const order = (...line: object[]): Order => ({ id: "1", line });
 const rowsBelow = ({ line }: Below): Below => ({ line });
+const plainFields = ({ title }: Order): object[] => [{ title }, { total: 5 }];
 
 /** A load of order 1, whose root has the version `xmin` and whose tables hold `line`. */
 const load = (work: Work<unknown>, xmin: string, line: object[]): Order => {
   const kept = keptBelow<Below>(work, "Order", "1", xmin);
-  const read = asRead<Order>(work, "Order", order(...(kept.rows?.line ?? line)), xmin, rowsBelow);
+  const read = asRead<Order>(
+    work,
+    "Order",
+    order(...(kept.rows?.line ?? line)),
+    xmin,
+    rowsBelow,
+    plainFields,
+  );
   keepLoaded(work, "Order", "1", xmin, kept, read);
   return read;
 };
@@ -50,12 +68,13 @@ async function save(on: Work<unknown>, held: Order, xmin: string | undefined) {
       "Order",
       held,
       below,
+      plainFields(held),
       async (version, plain) => {
-        asked.push([version, plain]);
+        asked.push([version, plain !== undefined]);
         return xmin !== undefined && (version === undefined || version === xmin) ? 1 : 0;
       },
     );
-    if (updated > 0) await keepSaved(work, "Order", held, below, now);
+    if (updated > 0) await keepSaved(work, "Order", held, below, plainFields(held), now);
     return { asked, updated, was: was.line };
   });
 }
@@ -157,7 +176,7 @@ describe("a save", () => {
     request(async (work) => {
       // Both loads read the root as this transaction wrote it, so its `xmin` is the same.
       const made = order();
-      await keepSaved(work, "Order", made, rowsBelow(made), now);
+      await keepSaved(work, "Order", made, rowsBelow(made), plainFields(made), now);
       const [first, second] = [load(work, "9", []), load(work, "9", [])];
       first.line.push({ id: "a" });
       await save(work, first, "9");
@@ -183,7 +202,7 @@ describe("a save", () => {
   it("needs the version its aggregate was loaded with", () =>
     request(async (work) => {
       await expect(save(work, order(), "7")).rejects.toThrow("loaded without its version");
-      expect(() => asRead(work, "Order", order(), undefined, rowsBelow)).toThrow(
+      expect(() => asRead(work, "Order", order(), undefined, rowsBelow, plainFields)).toThrow(
         "without its xmin",
       );
     }));
@@ -195,16 +214,82 @@ describe("a save", () => {
       };
       // The load has asked the database for the root.
       await work.run(async () => undefined);
-      expect(asRead(work, "Order", order(), "7", listed)).toEqual(order());
+      expect(asRead(work, "Order", order(), "7", listed, plainFields)).toEqual(order());
     }, true));
 });
 
 describe("what an UPDATE sets", () => {
-  it("is the row, or the row without its lists", () => {
-    const row = { id: "1", title: "t", tags: ["x"] };
-    expect(setOf(row, false, ["tags"])).toBe(row);
-    expect(setOf(row, true, ["tags"])).toEqual({ id: "1", title: "t" });
+  const row = { id: "1", title: "new", total: 5, updatedBy: "bob", tags: ["x"], rowVersion: 3 };
+  const own = { title: "new", total: 5, updatedBy: "ann", rowVersion: 2 };
+  const plain = (...changed: string[]) => ({ changed: new Set(changed), own });
+
+  it("is the row, where nobody saved it since", () => {
+    expect(setOf(row, undefined)).toBe(row);
   });
+  it("is what the copy changed and what the store fills in, otherwise", () => {
+    expect(setOf({ ...row, rowVersion: 2 }, plain("title"))).toEqual({
+      id: "1",
+      title: "new",
+      updatedBy: "bob",
+    });
+  });
+  it("is the id alone for a copy that changed nothing, beside a column every save counts", () => {
+    expect(setOf(row, plain())).toEqual({ id: "1" });
+    expect(setOf(row, plain(), "rowVersion")).toEqual({ id: "1", rowVersion: 3 });
+  });
+  it("holds the columns of each changed field", () =>
+    request(async (work) => {
+      const held = load(work, "7", []);
+      held.title = "new";
+      const changed: string[][] = [];
+      const write = async (
+        on: string | undefined,
+        by: { changed: ReadonlySet<string> } | undefined,
+      ) => {
+        changed.push([...(by?.changed ?? [])]);
+        return on === undefined ? 1 : 0;
+      };
+      await updateRoot(work, "Order", held, rowsBelow(held), plainFields(held), write);
+      expect(changed).toEqual([[], ["title"]]);
+    }));
+});
+
+describe("a removal", () => {
+  const removal = (work: Work<unknown>, held: Order, xmin: string | undefined) =>
+    removeAsRead(work, "Order", held, async () => xmin);
+
+  it("that the parts decided is refused once somebody else has saved the root", () =>
+    request(async (work) => {
+      const held = load(work, "7", []);
+      judgedByLists(held);
+      await removal(work, held, "7");
+      await removal(work, held, undefined);
+      await expect(removal(work, held, "8")).rejects.toMatchObject(refused);
+    }));
+
+  it("that nothing read the parts for asks for no version", () =>
+    request(async (work) => {
+      const asked = async (): Promise<string> => {
+        throw new Error("asked");
+      };
+      await expect(
+        removeAsRead(work, "Order", load(work, "7", []), asked),
+      ).resolves.toBeUndefined();
+    }));
+});
+
+describe("what a workflow sends by the parts it read", () => {
+  it("is held to the version it read them with", () =>
+    request(async (work) => {
+      sendsByLists(work, "Order", load(work, "7", []));
+      sendsByLists(work, "Order", null);
+      // Saved by somebody else after the workflow read it, before or after the handler did.
+      await expect(save(work, load(work, "8", []), "8")).rejects.toMatchObject(refused);
+      await expect(save(work, load(work, "7", []), "8")).rejects.toMatchObject(refused);
+      await save(work, load(work, "7", []), "7");
+      // The row is locked by then.
+      expect((await save(work, load(work, "now", []), "now")).updated).toBe(1);
+    }));
 });
 
 describe("a second load", () => {
@@ -268,7 +353,7 @@ describe("a second load", () => {
         "1",
         "9",
         kept,
-        asRead(work, "Order", order({ id: "old" }), "9", rowsBelow),
+        asRead(work, "Order", order({ id: "old" }), "9", rowsBelow, plainFields),
       );
       expect(lines(work, "9", [])).toEqual([{ id: "a" }]);
     }));

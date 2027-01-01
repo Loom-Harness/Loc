@@ -44,13 +44,19 @@ commits it before the answer goes out.
   transaction changes one of them.
 - **A save compares a row's parts and lists with what the row held when it was loaded**
   (`platform/kept-rows.ts`), and writes the difference.  It asks for the version (`xmin`) the
-  root was loaded with.  Where somebody saved the row since, a save that changes a part or a
-  list is refused with 409 `problem.concurrent-write`: written beside a change it has not
-  seen, it would take that back.  So is a save whose operation read a part or a list, or
-  assigned a field that an invariant holds together with one: it was decided by parts that may
-  be others by now (`src/ir/plan/list-judged.ts`).  Any other save stores its plain fields, where
-  the last write wins, and leaves the parts and lists alone.  A list is a list of value
-  objects, of scalars or of `X id`, and the rule is the same for every saving shape.
+  root was loaded with.  Where somebody saved the row since:
+  - A write that changes a part or a list, or was decided by one, is refused with 409
+    `problem.concurrent-write`: written beside a change it has not seen, it would take that
+    back.  `src/ir/plan/list-judged.ts` says which are decided so: an operation or a `destroy`
+    that reads a part or a list, an operation that assigns a field an invariant ties to them
+    or to a stored total of them, and what a handler or a workflow does to a row whose parts
+    its body read.
+  - Any other save writes the plain fields it has changed and no more, so the last write wins
+    for each of them, and a total the other request stored beside its part stays.  Fields an
+    invariant ties together are written together.
+
+  A list is a list of value objects, of scalars or of `X id`, and the rule is the same for
+  every saving shape.
 - **Two copies of a row in one transaction are held to the same**, which only hand-written
   code can have: of two that each change a part, the second save is refused.
 - **A statement run by hand on a part's table alone is not seen**: a later load in the

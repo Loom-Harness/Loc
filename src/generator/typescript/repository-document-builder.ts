@@ -35,8 +35,8 @@ import { type PositionTable, renderAt, renderElementAt } from "../_type/position
 import {
   asRead,
   keepSavedLine,
-  listsFrom,
   listsInRowFunction,
+  plainFieldsFunction,
   rootLocals,
   rootUpdate,
   savesAsRead,
@@ -86,6 +86,7 @@ import {
 import {
   allOf,
   drizzleDeleteLines,
+  drizzleRemovalVersion,
   drizzleRootColumns,
   drizzleRootUpdate,
   drizzleStoredRow,
@@ -203,7 +204,7 @@ export function buildDocumentRepositoryFile(
     );
     const set = `{ ${data}, ${ROW_VERSION_FIELD}: ${version} }`;
     return rootUpdate(agg, ctx, "        ", {
-      ...drizzleRootUpdate(agg, tableName, set, conjuncts, { lists: "none" }),
+      ...drizzleRootUpdate(agg, tableName, set, conjuncts, { whole: true }),
       before,
     });
   };
@@ -214,7 +215,7 @@ export function buildDocumentRepositoryFile(
   const plainRoot = rootOn(`(existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1`, stored);
 
   const classStr = lines(
-    ...documentListsFunction(agg),
+    ...documentListsFunction(agg, ctx),
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
@@ -327,7 +328,7 @@ export function buildDocumentRepositoryFile(
             "",
           ]
       : []),
-    removeMethod(agg, ctx),
+    removeMethod(agg, ctx, drizzleRemovalVersion(`${T.schema}.${tableName}`)),
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
@@ -395,11 +396,20 @@ export function documentUpdate(agg: AggregateIR, data: string): string {
   return data === "data" ? "data" : `data: ${data}`;
 }
 
-/** `rowsBelow` of a document store module. */
-export const documentListsFunction = (agg: EnrichedAggregateIR): string[] =>
-  listsInRowFunction(agg, (member) => `__doc__0.${member}`, [
+/** `rowsBelow` and `plainFields` of a document store module. */
+export const documentListsFunction = (
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): string[] => [
+  ...listsInRowFunction(agg, (member) => `__doc__0.${member}`, [
     `const __doc__0 = ${N.stem(agg.name)}ToDoc(aggregate);`,
-  ]);
+  ]),
+  ...plainFieldsFunction(
+    agg,
+    ctx,
+    (f) => `${f.name}: ${serializeField(f.type, `aggregate.${f.name}`, ctx)}`,
+  ),
+];
 
 /** What an UPDATE of the document writes, and the lines before it.  One that writes the plain
  *  fields alone takes the parts and lists of the stored document: `row` reads it, and locks
@@ -415,7 +425,7 @@ export function documentRootData(
   return {
     before: [
       `const __held__0 = plain ? ((await ${row})?.data as ${type} | undefined) : undefined;`,
-      `const __saved__0 = __held__0 === undefined ? ${own} : { ...${own}, ${listsFrom(agg, "__held__0")} };`,
+      `const __saved__0 = plain === undefined ? ${own} : { ...__held__0, ...${T.setOf}(${own}, plain) };`,
     ],
     data: "data: __saved__0",
   };

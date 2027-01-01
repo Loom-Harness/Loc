@@ -52,7 +52,7 @@ describe("node delete of a versioned aggregate", () => {
       expect(body, name).toContain("throw new ConcurrencyError(");
     }
     expect(file(files, "docs/doc.repository.ts")).toContain(
-      "await removed(row, this.#delete(row.id, expectedVersion ?? row.rowVersion));",
+      ".#delete(row.id, expectedVersion ?? row.rowVersion);",
     );
   });
 

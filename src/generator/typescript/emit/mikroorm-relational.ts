@@ -99,6 +99,7 @@ import {
 } from "../saved-version.js";
 import {
   mikroDeleteLines,
+  mikroRemovalVersion,
   mikroRootUpdate,
   mikroStoredRow,
   mikroVersion,
@@ -771,6 +772,12 @@ export function renderMikroRepository(
     `    }`,
   ];
 
+  // The id keeps the SET non-empty for an aggregate with no column of its own.
+  const unversionedUpdate = projectionObject("aggregate", [
+    { fieldName: "id", expr: "aggregate.id as string" },
+    ...nonVersionEntriesAll,
+    ...provEntries,
+  ]);
   // Save-time preconditions own the write of an aggregate that declares any
   // (the plan fact, `ir/plan/save-preconditions.ts`).  Transitional: the
   // name-gated `versioned` guard above steps aside on such an aggregate.
@@ -781,21 +788,11 @@ export function renderMikroRepository(
         tableRow,
         insertValues: audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection,
         updateSet: audited
-          ? stampUpdateCall(
-              agg,
-              projectionObject("aggregate", [...nonVersionEntriesAll, ...provEntries]),
-              workStamp(),
-            )
-          : projectionObject("aggregate", [...nonVersionEntriesAll, ...provEntries]),
+          ? stampUpdateCall(agg, unversionedUpdate, workStamp())
+          : unversionedUpdate,
       })
     : [];
 
-  // The id keeps the SET non-empty for an aggregate with no column of its own.
-  const unversionedUpdate = projectionObject("aggregate", [
-    { fieldName: "id", expr: "aggregate.id as string" },
-    ...nonVersionEntriesAll,
-    ...provEntries,
-  ]);
   const unversionedRoot = rootUpdate(
     agg,
     ctx,
@@ -1113,7 +1110,7 @@ export function renderMikroRepository(
     deleteMethod ? "" : null,
     deleteMethod || null,
     "",
-    removeMethod(agg, ctx),
+    removeMethod(agg, ctx, mikroRemovalVersion(row)),
     ...insertAllMember(
       agg,
       ctx,

@@ -222,6 +222,8 @@ const TS_SYM = {
   asRead: tsNamed(NODE_MODULES.keptRows, "asRead"),
   updateRoot: tsNamed(NODE_MODULES.keptRows, "updateRoot"),
   setOf: tsNamed(NODE_MODULES.keptRows, "setOf"),
+  removeAsRead: tsNamed(NODE_MODULES.keptRows, "removeAsRead"),
+  sendsByLists: tsNamed(NODE_MODULES.keptRows, "sendsByLists"),
   UpdatedRoot: tsNamed(NODE_MODULES.keptRows, "UpdatedRoot"),
   drizzle: tsNamed("drizzle-orm/node-postgres", "drizzle"),
   pg: tsDefault("pg", "pg"),

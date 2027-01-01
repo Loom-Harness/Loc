@@ -26,6 +26,7 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
+import { keptAs, savesAsRead } from "./child-rows.js";
 import { gateNames, tenantArgs } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
 import { openOnWork } from "./open-repository.js";
@@ -119,17 +120,31 @@ export function saveOpening(
 
 /** `remove`, for an aggregate with a destroy.  A row-versioned one is removed at the
  *  version the caller names, else at the row's own. */
-export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string | null {
+export function removeMethod(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  /** An awaited expression over the `work` of the removal: the version the stored root has
+   *  now, locked.  Absent for an event-sourced one. */
+  version = "",
+): string | null {
   if (!canonicalDestroy(agg)) return null;
-  const [param, version] = hasSavePreconditions(agg)
+  const [param, expected] = hasSavePreconditions(agg)
     ? [expectedParam(agg), savePreconditionTokenField(agg) ? `, ${EXPECTED_PARAM}` : ""]
     : deletesByRowVersion(agg)
       ? [`, ${EXPECTED_PARAM}?: number`, `, ${EXPECTED_PARAM} ?? row.${ROW_VERSION_FIELD}`]
       : ["", ""];
+  const args = `row.id${tenantOfDelete(agg, ctx).arg}${expected}`;
   return [
     `  async remove(row: ${rowType(agg, ctx, "removed")}${param}): Promise<void> {`,
     `    ${T.assertPassed}(this.#work, row, "removed", ${JSON.stringify(agg.name)});`,
-    `    await ${T.removed}(row, this.#delete(row.id${tenantOfDelete(agg, ctx).arg}${version}));`,
+    ...(savesAsRead(agg)
+      ? [
+          `    await ${T.removed}(row, this.#work.join(async (work) => {`,
+          `      await ${T.removeAsRead}(work, ${keptAs(agg, ctx)}, row, async () => ${version});`,
+          `      await ${openOnWork(`${agg.name}Repository`)}.#delete(${args});`,
+          `    }));`,
+        ]
+      : [`    await ${T.removed}(row, this.#delete(${args}));`]),
     `  }`,
   ].join("\n");
 }

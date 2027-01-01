@@ -37,6 +37,10 @@ const aggregate = (name) => `
         entity ${name}Target { label: string  hits: int = 0  contains marks: ${name}Mark[] }
         entity ${name}Mark { text: string }
         capacity: int = 99
+        total: int = 0
+        limit: int = 9999
+        closed: bool = false
+        invariant within: total <= limit
         invariant roomy: targets.count <= capacity
         create(title: string) { title := title }
         operation add(label: string) { targets += ${name}Target { label: label } }
@@ -44,6 +48,13 @@ const aggregate = (name) => `
         operation hit(target: ${name}Target id) { let t = targets.get(target)  t.hits += 1 }
         operation mark(target: ${name}Target id, text: string) { let t = targets.get(target)  t.marks += ${name}Mark { text: text } }
         operation shrink(to: int) { capacity := to }
+        operation sell(qty: int) { precondition open: not closed  targets += ${name}Target { label: "s", hits: qty }  total := total + qty }
+        operation raise(limit: int) { this.limit := limit }
+        operation nothing() { emit ${name}Poked { row: id } }
+        operation recount() { total := targets.sum(t => t.hits) }
+        operation close() { precondition empty: targets.count == 0  closed := true }
+        operation seal() { closed := true }
+        destroy requires targets.count == 0 { }
         operation drop(label: string) { targets := targets.where(t => t.label != label) }
         operation note(text: string) { notes += Note { text: text } }
         operation tag(text: string) { tags += text }
@@ -51,6 +62,12 @@ const aggregate = (name) => `
         operation rename(title: string) { title := title }
         operation ping(label: string) { emit ${name}Pinged { row: id, label: label } }
       }
+      event ${name}Poked { row: ${name} id }
+      command Finish${name} { row: ${name} id }
+      commandHandler Finish${name}(c: Finish${name}) { let r = ${name}.get(c.row)  if r.targets.count == 0 { r.seal() } }
+      command Shut${name} { row: ${name} id }
+      commandHandler Shut${name}(c: Shut${name}) { let r = ${name}.get(c.row)  r.seal() }
+      workflow Shutting${name} { create(row: ${name} id) { let r = ${name}.get(row)  if r.targets.count == 0 { send Shut${name} { row: row } } } }
       event ${name}Pinged { row: ${name} id  label: string }
       command Append${name} { row: ${name} id  label: string }
       commandHandler Append${name}(c: Append${name}) { let r = ${name}.get(c.row)  r.add(c.label) }
@@ -75,7 +92,7 @@ system ParallelAppends {
     }
   }
   api AdsApi has routes(of: Sales) {
-    ${names.map((n) => `route POST "/add_all/${n.toLowerCase()}" send Ads.AppendAll${n}`).join("\n    ")}
+    ${names.map((n) => `route POST "/add_all/${n.toLowerCase()}" send Ads.AppendAll${n}  route POST "/seal/${n.toLowerCase()}" send Ads.Finish${n}`).join("\n    ")}
   }
   storage primary { type: postgres }
   resource state { for: Ads, kind: state, use: primary, shape: { ${names.map((n) => `${n}: ${SHAPES[n]}`).join(", ")} } }
@@ -234,6 +251,38 @@ const checkAppends = (databaseUrl, persistence) =>
         const { title, targets } = await read(id);
         return ok(renamed) && title === "new" && targets.length === (ok(added) ? 1 : 0) ? undefined : { title, targets, added, renamed };
       });
+      // Another operation beside `sell`, which adds a part and keeps the total in step with it.
+      const beside = (what, op, body, wrong) =>
+        rounds(`${what} beside a part that is added`, async (noted, at) => {
+          const id = await made();
+          const sent = [["sell", { qty: 1 }], [op, body(id)]];
+          const to = ([o, b]) => [o.startsWith("/") ? o : `${path}/${id}/${o}`, b];
+          const results = await together((at % 2 ? sent.reverse() : sent).map(to));
+          const [, other] = at % 2 ? [results[1], results[0]] : results;
+          // Run after the part, a rule over the parts refuses the other one.
+          noted(results.filter((r) => ![403, 422].includes(r.status)));
+          const row = await read(id);
+          return wrong(row, other) ? { row, other } : undefined;
+        });
+      const apart = (row) => row.total !== row.targets.reduce((n, t) => n + t.hits, 0);
+      // `sell` refuses a closed row, so whichever came first, a closed one has no part.
+      const shut = (row) => row.closed && row.targets.length > 0;
+      const plain = await beside("a rename: the total agrees with the parts,", "rename", () => ({ title: "new" }), (row, renamed) => apart(row) || row.title !== "new" || !ok(renamed));
+      check(`${SHAPES[name]}: nobody is refused beside a rename but the one that adds`, (plain[204] ?? 0) >= ROUNDS, plain);
+      await beside("an operation that changes nothing: the total agrees with the parts,", "nothing", () => ({}), (row, other) => apart(row) || !ok(other));
+      await beside("a field an invariant ties to the total: the total agrees with the parts,", "raise", () => ({ limit: 5 }), (row, raised) => apart(row) || (ok(raised) && row.limit !== 5));
+      await beside("a recount: the total agrees with the parts,", "recount", () => ({}), apart);
+      await beside("a close of an empty row: no closed row has a part", "close", () => ({}), shut);
+      await beside("a handler that read the parts: no sealed row has a part", `/seal/${name.toLowerCase()}`, (id) => ({ row: id }), shut);
+      await beside("a workflow that read the parts: no sealed row has a part", `/workflows/shutting_${name.toLowerCase()}`, (id) => ({ row: id }), shut);
+      await rounds("a part added beside a delete of an empty row: not both", async (noted, at) => {
+        const id = await made();
+        const both = [() => elsewhere(`${path}/${id}/add`, { label: "n" }), () => send("DELETE", `${path}/${id}`)];
+        const results = await Promise.all((at % 2 ? both.reverse() : both).map((f) => f()));
+        noted(results.filter((r) => ![403, 404].includes(r.status)));
+        return results.filter(ok).length === 1 ? undefined : { results };
+      });
+
       const renames = await rounds("plain fields alone: every rename is answered with success", async (noted) => {
         const id = await made(["a"]);
         noted(await together(seq(AT_ONCE).map((i) => [`${path}/${id}/rename`, { title: `t${i}` }])));

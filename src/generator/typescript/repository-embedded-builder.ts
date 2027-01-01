@@ -19,7 +19,13 @@ import { lines } from "../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
-import { keepSavedLine, listsInRowFunction, rootLocals, rootUpdate } from "./child-rows.js";
+import {
+  keepSavedLine,
+  listsInRowFunction,
+  plainFieldsFunction,
+  rootLocals,
+  rootUpdate,
+} from "./child-rows.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { markAdmitted, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, queryMember, workMember } from "./open-repository.js";
@@ -74,6 +80,7 @@ import {
 import {
   allOf,
   drizzleDeleteLines,
+  drizzleRemovalVersion,
   drizzleRootColumns,
   drizzleRootUpdate,
   drizzleStoredRow,
@@ -217,12 +224,7 @@ export function buildEmbeddedRepositoryFile(
   const updated = (row: string): string => (audited ? stampUpdateCall(agg, row, STAMP) : row);
   const emitsDelete = !!canonicalDestroy(agg);
   const rootOn = (set: string, conjuncts: readonly string[]) =>
-    rootUpdate(
-      agg,
-      ctx,
-      "        ",
-      drizzleRootUpdate(agg, tableName, set, conjuncts, { lists: "all" }),
-    );
+    rootUpdate(agg, ctx, "        ", drizzleRootUpdate(agg, tableName, set, conjuncts));
   const plainRoot = rootOn(updated("rootRow"), stored);
   // A versioned aggregate carries `version` as a projected column entry
   // (`version: aggregate.version`); the guarded path stamps version itself, so
@@ -280,6 +282,7 @@ export function buildEmbeddedRepositoryFile(
 
   const classStr = lines(
     ...listsInRowFunction(agg, listEntry),
+    ...plainFieldsFunction(agg, ctx),
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
@@ -348,7 +351,6 @@ export function buildEmbeddedRepositoryFile(
               insertValues: inserted("rootRow"),
               updateSet: updated("rootRow"),
               db: "tx",
-              lists: "all",
             }),
           ]
         : versioned
@@ -397,7 +399,7 @@ export function buildEmbeddedRepositoryFile(
               "",
             ]
       : []),
-    removeMethod(agg, ctx),
+    removeMethod(agg, ctx, drizzleRemovalVersion(`${T.schema}.${tableName}`)),
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),

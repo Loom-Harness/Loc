@@ -5,7 +5,7 @@
 import { destroyVersionCheck } from "../../ir/enrich/version-check.js";
 import { refusesAlways, savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { AggregateIR, BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
-import { type ListColumns, rootUpdate } from "./child-rows.js";
+import { rootUpdate } from "./child-rows.js";
 import { inWork } from "./open-repository.js";
 import {
   deleteReadsWriter,
@@ -49,7 +49,6 @@ export function savePreconditionGuardedWrite(
     updateSet: string;
     kindPred?: string | null;
     shape?: GuardedShape;
-    lists?: ListColumns;
     /** The handle statements run on: the save transaction (`tx`) or the pool. */
     db?: string;
   },
@@ -64,10 +63,7 @@ export function savePreconditionGuardedWrite(
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
-  const update = drizzleRootUpdate(agg, tableName, opts.updateSet, conjuncts, {
-    db,
-    lists: opts.lists,
-  });
+  const update = drizzleRootUpdate(agg, tableName, opts.updateSet, conjuncts, { db });
   const root = rootUpdate(agg, ctx, `${i}  `, update);
   return [
     ...expectedLocalLine(agg, "aggregate", i),

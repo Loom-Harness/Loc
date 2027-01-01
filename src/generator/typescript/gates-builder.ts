@@ -31,7 +31,7 @@ import {
   ladderGates,
   operationLadder,
 } from "../../ir/plan/gate-ladder.js";
-import { judgesByLists } from "../../ir/plan/list-judged.js";
+import { destroyJudgesByLists, judgesByLists } from "../../ir/plan/list-judged.js";
 import { asksWriteRules, tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type {
   AggregateIR,
@@ -523,6 +523,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       ].join(", ")}): Promise<${names.removed}> {`,
       ...admits(names.destroy).map((l) => `  ${l}`),
       ...gateStatements(all.map((g) => check(g, local))).map((l) => `  ${l}`),
+      ...(savesAsRead(agg) && destroyJudgesByLists(agg, all)
+        ? [`  ${T.judgedByLists}(${row});`]
+        : []),
       ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
       `  return ${T.pass}(work, ${row}, "removed") as unknown as ${names.removed};`,
       "}",

@@ -1543,25 +1543,29 @@ These can still deadlock:
 - one transaction over several sent commands;
 - rows of an aggregate with a `unique` key, which keep the body's order because one row may take the value another gives up.
 
-Two requests that change the parts or lists of one row do not take each other's change back. Every aggregate is held to this, with `optimisticallyConcurrent` or without:
+On node, a write that changes a part or a list of a row, or reads one to decide what it does, answers 409 with the code `problem.concurrent-write` when somebody else saved the row since it was loaded, and can be sent again as it is. Any other write stores the plain fields it changed and leaves the rest as it is, so among plain fields the last write wins.
 
 ```ddd
-aggregate Campaign has crud {
+aggregate Order has crud {
   title: string
-  tags: string[]
-  contains targets: Target[]
-  entity Target { label: string }
-  operation addTarget(label: string) { targets += Target { label: label } }
-  operation rename(title: string) { title := title }
+  total: int = 0
+  stock: int = 0
+  contains lines: Line[]
+  entity Line { qty: int }
+  operation add(qty: int) { lines += Line { qty: qty }  total := total + qty }  // may answer 409
+  operation recount() { total := lines.sum(l => l.qty) }                        // may answer 409
+  destroy requires lines.count == 0 { }                                         // may answer 409
+  operation rename(title: string) { title := title }                            // last write wins
+  operation take() { stock := stock - 1 }                                       // two at once may take one
 }
 ```
 
 ```ts
-// node — ads/campaign.repository.ts: `xmin` is the version the row was loaded with
-stored = await updateRoot(work, "Ads.Campaign", campaign, rows, async (xmin, plain) => …);
+// node — orders/order.repository.ts: `xmin` is the version the row was loaded with
+stored = await updateRoot(work, "Shop.Order", order, rows, fields, async (xmin, plain) => …);
 ```
 
-Of several `addTarget` sent at once for one campaign, each that answers success is stored. One that loses the race answers 409 with the code `problem.concurrent-write`, and can be sent again as it is. The same holds for changing or removing a part, and for a list of value objects, of scalars or of `X id`. An operation that changes plain fields only, such as `rename`, is not refused, unless it reads the parts or an invariant holds its field together with them (`invariant targets.count <= capacity`): the last write wins among those fields, and the parts stay as the other request left them. Declare `is optimisticallyConcurrent` where a plain field needs the check too.
+A counter such as `stock := stock - 1` reads plain fields alone, so it is not guarded: declare `is optimisticallyConcurrent` on its aggregate. A list is a list of value objects, of scalars or of `X id`. What a handler or a workflow does to a row whose parts its body read is held to the same rule, and so is a field that an invariant ties to the parts or to a total of them.
 
 When Postgres refuses a transaction, because of a deadlock or because it could not be serialized, the request answers 409 with the code `problem.concurrent-write`. Nothing of that transaction is stored and node does not repeat it: the client may send the request again as it is. If the body may already have sent a mail, changed a stored file, queued a job, called another service, run `extern` code or sent a command that committed in another database, the `detail` names that instead of saying that the request can be sent again. An api call to another deployable that answers this 409 is not tried again: it fails the calling body.
 

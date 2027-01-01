@@ -12,6 +12,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsRepoHandle } from "../../../generator/_symbols/plan.js";
+import { savesAsRead } from "../../../generator/typescript/child-rows.js";
 import {
   destroyGates,
   destroyPauses,
@@ -21,12 +22,14 @@ import {
   sentFlag,
 } from "../../../generator/typescript/gates-builder.js";
 import { aggregateGatesModule } from "../../../generator/typescript/layout.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import {
   type AnnouncementPlan,
   type AnnouncingSave,
   announcementPlan,
 } from "../../../ir/plan/after-save.js";
 import type { HoistedGate } from "../../../ir/plan/gate-ladder.js";
+import { rowsReadByLists } from "../../../ir/plan/list-judged.js";
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { firstStored, type PlacedSave } from "../../../ir/plan/save-order.js";
@@ -135,6 +138,12 @@ export function bodyActs(env: ActEnv): BodyActs {
     return agg;
   };
   const names = (agg: string) => gateNames(aggregate(agg), ctx);
+  // What the body does to a row whose parts it has read is held to those parts.
+  const readByLists = rowsReadByLists(statements, ctx.aggregates);
+  const judged = (agg: string, row: string, indent: string): string[] =>
+    readByLists.has(row) && savesAsRead(aggregate(agg))
+      ? [`${indent}${T.judgedByLists}(${N.binding(row)});`]
+      : [];
   const fn = (agg: string, name: string): string => ref(tsNamed(aggregateGatesModule(agg), name));
   const type = (agg: string, name: string): string =>
     refType(tsNamed(aggregateGatesModule(agg), name));
@@ -287,11 +296,13 @@ export function bodyActs(env: ActEnv): BodyActs {
       const isShared = [...shared.values()].some((v) => v.name === held);
       const call = `await ${fn(st.aggName, own.run)}`;
       const given = [work, rowOf(st), ...passed];
+      const decided = judged(st.aggName, st.target, indent);
       if (op.returnType) {
         const result = st.result ? N.binding(st.result.name) : undefined;
         if (held && isShared) {
           const answer = free("acted");
           return [
+            ...decided,
             ...act(`const ${answer} = ${call}`, given, st, "", indent),
             `${indent}${held} = ${answer}.row;`,
             ...(result ? [`${indent}const ${result} = ${answer}.result;`] : []),
@@ -302,20 +313,22 @@ export function bodyActs(env: ActEnv): BodyActs {
           ...(result ? [result === "result" ? result : `result: ${result}`] : []),
         ];
         const bind = parts.length > 0 ? `const { ${parts.join(", ")} } = ` : "";
-        return act(`${bind}${call}`, given, st, "", indent);
+        return [...decided, ...act(`${bind}${call}`, given, st, "", indent)];
       }
       const bind = held ? (isShared ? `${held} = ` : `const ${held} = `) : "";
-      return act(`${bind}${call}`, given, st, "", indent);
+      return [...decided, ...act(`${bind}${call}`, given, st, "", indent)];
     },
 
-    remove: (st, row, indent) =>
-      act(
+    remove: (st, row, indent) => [
+      ...(st.entity.kind === "ref" ? judged(st.aggName, st.entity.name, indent) : []),
+      ...act(
         `await ${env.handleOf(st.repoName)}.remove(await ${fn(st.aggName, names(st.aggName).destroy)}`,
         [work, stored.get(createOf.get(st) as Create) ?? row],
         st,
         ")",
         indent,
       ),
+    ],
 
     // A row whose operation may not have run is `undefined`, and `saveAll` skips it.
     saveAll: (saves, indent) => [

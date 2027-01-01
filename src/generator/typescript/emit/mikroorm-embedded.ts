@@ -24,7 +24,13 @@ import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import { keepSavedLine, listsInRowFunction, rootLocals, rootUpdate } from "../child-rows.js";
+import {
+  keepSavedLine,
+  listsInRowFunction,
+  plainFieldsFunction,
+  rootLocals,
+  rootUpdate,
+} from "../child-rows.js";
 import { removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
@@ -53,6 +59,7 @@ import {
 } from "../saved-version.js";
 import {
   mikroDeleteLines,
+  mikroRemovalVersion,
   mikroRootUpdate,
   mikroStoredRow,
   mikroVersion,
@@ -189,7 +196,7 @@ export function renderMikroEmbeddedRepository(
   const listEntry = (member: string): string =>
     rootEntries.find((e) => e.startsWith(`${member}: `))!.slice(member.length + 2);
   const rootOn = (where: string, set: string) =>
-    rootUpdate(agg, ctx, "      ", mikroRootUpdate(agg, row, where, set, "all"));
+    rootUpdate(agg, ctx, "      ", mikroRootUpdate(agg, row, where, set));
 
   const audited = aggregateIsAudited(agg);
   // Versioned optimistic-concurrency save (M-T3.4, default-on via `crud`) —
@@ -239,7 +246,6 @@ export function renderMikroEmbeddedRepository(
           tableRow: row,
           insertValues: audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow",
           updateSet: audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow",
-          lists: "all",
         }),
       ]
     : [];
@@ -384,6 +390,7 @@ export function renderMikroEmbeddedRepository(
 
   const body = lines(
     ...listsInRowFunction(agg, listEntry),
+    ...plainFieldsFunction(agg, ctx),
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
@@ -457,7 +464,7 @@ export function renderMikroEmbeddedRepository(
     deleteMethod ? "" : null,
     deleteMethod || null,
     "",
-    removeMethod(agg, ctx),
+    removeMethod(agg, ctx, mikroRemovalVersion(row)),
     ...findMethods.flatMap((m) => ["", m]),
     ...runMethods.flatMap((m) => ["", m]),
     `}`,

@@ -56,6 +56,8 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   asRead: "work",
   updateRoot: "work",
   setOf: "work",
+  removeAsRead: "work",
+  sendsByLists: "work",
   noteRead: "work",
   readOf: "work",
   wasJudgedByLists: "work",

@@ -20,6 +20,21 @@ export function membersRead(
   agg: Pick<AggregateIR, "derived" | "functions">,
   roots: readonly (ExprIR | undefined)[],
 ): Set<string> {
+  return readFrom(agg, (visit) => {
+    for (const r of roots) visit(r);
+  });
+}
+
+/** The member `name` of `agg`, with those a derived value or a function of that name reads. */
+export const membersReached = (
+  agg: Pick<AggregateIR, "derived" | "functions">,
+  name: string,
+): Set<string> => readFrom(agg, (_visit, follow) => follow(name));
+
+function readFrom(
+  agg: Pick<AggregateIR, "derived" | "functions">,
+  start: (visit: (e: ExprIR | undefined) => void, follow: (name: string) => void) => void,
+): Set<string> {
   const read = new Set<string>();
   const follow = (name: string): void => {
     if (read.has(name)) return;
@@ -38,6 +53,6 @@ export function membersRead(
     else if (e.kind === "method-call" && e.receiver.kind === "this") follow(e.member);
   };
   const visit = (e: ExprIR | undefined): void => walkExprDeep(e, enter);
-  for (const r of roots) visit(r);
+  start(visit, follow);
   return read;
 }

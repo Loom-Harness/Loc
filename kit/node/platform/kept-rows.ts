@@ -1,10 +1,10 @@
 // The parts and lists of an aggregate, kept from its load to its save and to the next load.
 //
 //   const kept = keptBelow(work, "Store.Order", id, xmin);                     // a load by id
-//   const read = asRead(work, "Store.Order", order, xmin, rowsBelow);          // any load
+//   const read = asRead(work, "Store.Order", order, xmin, rowsBelow, plainFields);
 //   keepLoaded(work, "Store.Order", id, xmin, kept, read);                     // its end
-//   const { updated, was } = await updateRoot(work, "Store.Order", order, below, update);
-//   await keepSaved(work, "Store.Order", order, below, xmin);                  // a save
+//   const { updated, was } = await updateRoot(work, "Store.Order", order, below, fields, update);
+//   await keepSaved(work, "Store.Order", order, below, fields, xmin);          // a save
 //
 // A save knows what its own row held when it was loaded (`asRead`) and writes what differs,
 // so it must not write beside a change it has never seen: two requests that each append a part
@@ -16,8 +16,9 @@
 //   - a save that changes a part or a list is refused (`LostRow`, a 409), and so is one whose
 //     operation decided something by them (`judgedByLists`): the request can be sent again,
 //     and then works on what is there;
-//   - any other save writes the plain fields alone.  The last write wins among those, and the
-//     parts and lists stay as the other one left them.
+//   - any other save writes the plain fields it has changed, and no more: the last write wins
+//     for each, and whatever else the other one stored stays.  A whole stale row would take
+//     back a total the other one stored beside its part.
 //
 // The `xmin` is that of the transaction, so it does not tell two saves of one transaction
 // apart.  `stored` does: each save leaves another one.  It lasts as long as the transaction, so
@@ -62,6 +63,8 @@ interface Read {
   /** The version of its root; undefined once this copy was saved in the open transaction. */
   readonly xmin: string | undefined;
   readonly below: object;
+  /** Its plain fields: for each, or for several an invariant ties together, their columns. */
+  readonly fields: readonly object[];
   readonly stored: object | undefined;
 }
 
@@ -115,12 +118,14 @@ export function asRead<Aggregate extends object>(
   aggregate: Aggregate & { readonly id: string },
   xmin: string | undefined,
   rowsBelow: (aggregate: Aggregate) => object,
+  plainFields: (aggregate: Aggregate) => readonly object[],
 ): Aggregate {
   if (xmin === undefined) throw new Error(`${name} ${aggregate.id} was read without its xmin`);
   // A request that only reads saves nothing.
   if (hasOpened(work) && !mayWrite(work)) return aggregate;
   const below = copied(rowsBelow(aggregate)) as object;
-  noteRead(aggregate, { xmin, below, stored: held(work, name, aggregate.id)?.stored } satisfies Read);
+  const fields = copied(plainFields(aggregate)) as object[];
+  noteRead(aggregate, { xmin, below, fields, stored: held(work, name, aggregate.id)?.stored } satisfies Read);
   return aggregate;
 }
 
@@ -141,19 +146,22 @@ export function keepLoaded(
   keep(work, aggregate, id, { xmin, rows: below, read: true, stored: before.entry?.stored } satisfies Kept);
 }
 
-/** Keeps the rows `below` the `aggregate` a save has just stored.  `xmin` reads the version the
+/** Keeps the rows `below` and the `plain` fields of the `aggregate` a save has just stored.  `xmin` reads the version the
  *  root has now. */
 export async function keepSaved(
   work: HandedWork<unknown>,
   name: string,
   aggregate: object & { readonly id: string },
   below: object,
+  plain: readonly object[],
   xmin: () => Promise<string | undefined>,
 ): Promise<void> {
+  const fields = copied(plain) as object[];
   const before = held(work, name, aggregate.id);
   const stored = {};
   if (overtaken.delete(aggregate)) {
     // Its parts are not those in the tables, so a later change of them is refused.
+    noteRead(aggregate, { ...(readOf(aggregate) as Read), fields } satisfies Read);
     keep(work, name, aggregate.id, { xmin: undefined, rows: undefined, read: false, stored } satisfies Kept);
     return;
   }
@@ -161,49 +169,113 @@ export async function keepSaved(
   const rows = unchanged ?? (copied(below) as object);
   keep(work, name, aggregate.id, { xmin: undefined, rows, read: unchanged !== undefined, stored } satisfies Kept);
   const read: Read = endsWithBody(work)
-    ? { xmin: await xmin(), below: rows, stored: undefined }
-    : { xmin: undefined, below: rows, stored };
+    ? { xmin: await xmin(), below: rows, fields, stored: undefined }
+    : { xmin: undefined, below: rows, fields, stored };
   noteRead(aggregate, read);
 }
 
 /** The aggregates whose save is writing the plain fields alone. */
 const overtaken = new WeakSet<object>();
 
-/** Runs the `update` of the root of `aggregate`, which holds the rows `below` it now.  The
- *  first try asks for the version the aggregate was loaded with.  Where that is gone, the
- *  second asks for none: it says whether the row is still there, and with `plain` it writes
- *  no list the row itself holds. */
+/** What an UPDATE writes that takes back nothing of a save in between. */
+export interface PlainWrite {
+  /** The columns whose fields this copy has changed since it was loaded. */
+  readonly changed: ReadonlySet<string>;
+  /** The plain fields of the copy, by column. */
+  readonly own: object;
+}
+
+/** What `aggregate` has changed of its plain `fields` since the load noted them. */
+function plainWrite(read: Read, fields: readonly object[]): PlainWrite {
+  const changed = fields.filter((field, at) => !same(read.fields[at], field));
+  return { changed: new Set(changed.flatMap(Object.keys)), own: Object.assign({}, ...fields) as object };
+}
+
+/** Runs the `update` of the root of `aggregate`, which holds the rows `below` it and the
+ *  plain `fields` now.  The first try asks for the version the aggregate was loaded with.
+ *  Where that is gone, the second asks for none: it says whether the row is still there, and
+ *  writes no more than `setOf` lets it. */
 export async function updateRoot<Rows extends object>(
   work: HandedWork<unknown>,
   name: string,
   aggregate: object & { readonly id: string },
   below: Rows,
-  update: (xmin: string | undefined, plain: boolean) => Promise<number>,
+  fields: readonly object[],
+  update: (xmin: string | undefined, plain: PlainWrite | undefined) => Promise<number>,
 ): Promise<UpdatedRoot<Rows>> {
   const read = readOf(aggregate) as Read | undefined;
   if (read === undefined) throw new Error(`${name} ${aggregate.id} was loaded without its version, so it cannot be saved`);
+  const decided = sentByLists(work, name, aggregate.id, read) || wasJudgedByLists(aggregate);
   if (held(work, name, aggregate.id)?.stored === read.stored) {
-    const updated = await update(read.xmin, false);
+    const updated = await update(read.xmin, undefined);
     if (updated > 0) return { updated, was: read.below as Rows };
   }
-  const updated = await update(undefined, true);
+  const updated = await update(undefined, plainWrite(read, fields));
   if (updated > 0) {
     // The transaction is undone with this error, and the second try with it.
-    if (wasJudgedByLists(aggregate) || !same(read.below, below)) throw new LostRow(name, aggregate.id);
+    if (decided || !same(read.below, below)) throw new LostRow(name, aggregate.id);
     overtaken.add(aggregate);
   }
   return { updated, was: below };
 }
 
-/** What the UPDATE of a root sets: `row`, or without the lists in it where it writes the
- *  `plain` fields alone. */
-export function setOf<Row extends object, List extends keyof Row>(
+/** What the UPDATE of a root sets: `row`, or of it what a `plain` write may.  That is the
+ *  columns this copy has changed, and with them those the store fills in itself, such as who
+ *  changed the row when: they are not what the copy says.  A copy that changed nothing sets
+ *  its `id` alone.  `always` is a column every save counts up. */
+export function setOf<Row extends object>(
   row: Row,
-  plain: boolean,
-  lists: readonly List[],
-): Row | Omit<Row, List> {
-  if (!plain) return row;
-  const set: Partial<Row> = { ...row };
-  for (const list of lists) delete set[list];
-  return set as Omit<Row, List>;
+  plain: PlainWrite | undefined,
+  always?: keyof Row & string,
+): Partial<Row> {
+  if (plain === undefined) return row;
+  const { changed, own } = plain;
+  const written = ([column, value]: [string, unknown]): boolean =>
+    column === "id" ||
+    column === always ||
+    changed.has(column) ||
+    (changed.size > 0 && Object.hasOwn(own, column) && !same(Reflect.get(own, column), value));
+  return Object.fromEntries(Object.entries(row).filter(written)) as Partial<Row>;
+}
+
+/** Refuses to remove `aggregate` where that was decided by its parts or lists and somebody has
+ *  saved it since it was loaded.  `xmin` reads the version its root has now, and locks it; a
+ *  row that is gone is left to the DELETE. */
+export async function removeAsRead(
+  work: HandedWork<unknown>,
+  name: string,
+  aggregate: object & { readonly id: string },
+  xmin: () => Promise<string | undefined>,
+): Promise<void> {
+  const read = readOf(aggregate) as Read | undefined;
+  const sent = read !== undefined && sentByLists(work, name, aggregate.id, read);
+  if (!sent && !wasJudgedByLists(aggregate)) return;
+  if (read === undefined) throw new Error(`${name} ${aggregate.id} was loaded without its version, so it cannot be removed`);
+  const now = await xmin();
+  if (now === undefined) return;
+  const moved = held(work, name, aggregate.id)?.stored !== read.stored || (read.xmin !== undefined && read.xmin !== now);
+  if (moved) throw new LostRow(name, aggregate.id);
+}
+
+const seenAs = (name: string): string => `${name} seen`;
+
+/** Says that the workflow that loaded `aggregate` decides by its parts or lists what it sends.
+ *  The handler it sends to loads a copy of its own, so the version is kept for that one. */
+export function sendsByLists(
+  work: HandedWork<unknown>,
+  name: string,
+  aggregate: (object & { readonly id: string }) | null | undefined,
+): void {
+  const read = aggregate ? (readOf(aggregate) as Read | undefined) : undefined;
+  if (aggregate && read?.xmin !== undefined) keep(work, seenAs(name), aggregate.id, read.xmin);
+}
+
+/** Whether a workflow around this one decided by the parts or lists of the row that `read` is a
+ *  copy of.  Refuses the write where that copy is newer than the one the workflow saw, unless
+ *  this transaction has saved the row in between: it is locked since. */
+function sentByLists(work: HandedWork<unknown>, name: string, id: string, read: Read): boolean {
+  const seen = kept(work, seenAs(name), id);
+  if (seen === undefined || read.stored !== undefined) return false;
+  if (read.xmin !== seen) throw new LostRow(name, id);
+  return true;
 }

@@ -117,12 +117,20 @@ describe("the table", () => {
       admits: ["sales/order.gates.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows": {
-      line: 'import { asRead, keepLoaded, keepSaved, keptBelow, updateRoot } from "../platform/kept-rows";',
+      line: 'import { asRead, keepLoaded, keepSaved, keptBelow, removeAsRead, updateRoot } from "../platform/kept-rows";',
       admits: ["sales/order.repository.ts"],
     },
     "only `platform/kept-rows.ts` keeps rows": {
       line: 'import { endsWithBody, keep, kept } from "~/platform/work";',
       admits: ["platform/kept-rows.ts"],
+    },
+    "only what acts on a row says": {
+      line: 'import { judgedByLists } from "../platform/gate";',
+      admits: ["sales/order.gates.ts", "sales/dispatch.ts"],
+    },
+    "only a workflow says that it decided": {
+      line: 'import { sendsByLists } from "../platform/kept-rows";',
+      admits: ["sales/ship.workflow.ts"],
     },
     "only what writes a row knows": {
       line: 'import { LostRow } from "../platform/gate";',

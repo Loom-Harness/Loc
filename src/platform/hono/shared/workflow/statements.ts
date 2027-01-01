@@ -12,6 +12,7 @@ import {
   type PresenceSide,
   presenceSides,
 } from "../../../../generator/_workflow/stmt-target.js";
+import { keptAs, savesAsRead } from "../../../../generator/typescript/child-rows.js";
 import { historyReaderRef } from "../../../../generator/typescript/emit/history-query.js";
 import { RECORD_OVERRIDE } from "../../../../generator/typescript/emit/history-store.js";
 import { historyStoreModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
@@ -34,6 +35,7 @@ import {
 } from "../../../../ir/plan/gate-ladder.js";
 import { importedStampFields } from "../../../../ir/plan/imported-stamps.js";
 import { type ByIdLoadScopes, bodyPorts, LIVE_SAVES, lookupOp } from "../../../../ir/plan/index.js";
+import { rowsReadByLists } from "../../../../ir/plan/list-judged.js";
 import { recordsOverrides } from "../../../../ir/plan/override-record.js";
 import { projectionQueryParams } from "../../../../ir/plan/projection-params.js";
 import { queryMethodName } from "../../../../ir/plan/query-method.js";
@@ -244,6 +246,16 @@ export function honoWorkflowStmtTarget(
     const arg = i === undefined ? undefined : call.args[i];
     return arg === undefined ? undefined : renderArg(arg);
   };
+  // A workflow changes no row itself: it sends, and the handler loads a copy of its own.
+  const readByLists = acts ? new Set<string>() : rowsReadByLists(gates.statements, ctx.aggregates);
+  const sentByLists = (row: string, aggName: string, indent: string): string[] => {
+    const agg = readByLists.has(row) && ctx.aggregates.find((a) => a.name === aggName);
+    return agg && savesAsRead(agg)
+      ? [
+          `${indent}${T.sendsByLists}(${WORK}, ${keptAs(agg, ctx)}, ${DOMAIN_NAMES.ts.binding(row)});`,
+        ]
+      : [];
+  };
   const act = (st: WorkflowStmtIR): BodyActs => {
     if (!acts) throw new Error(`internal: a '${st.kind}' in a body that changes no row`);
     return acts;
@@ -372,6 +384,7 @@ export function honoWorkflowStmtTarget(
         ...gates.beforeRead(st).flatMap((g) => readGateLine(g, indent)),
         ...gatesAtLoad(gates.beforeLoad(st), false, indent),
         ...load,
+        ...sentByLists(st.name, st.aggName, indent),
         ...gatesAtLoad(gates.afterLoad(st), true, indent),
       ];
     },
@@ -411,6 +424,7 @@ export function honoWorkflowStmtTarget(
       // +2 indent (`indentUnit`).
       return [
         `${indent}for (const ${DOMAIN_NAMES.ts.binding(st.var)} of ${renderArg(st.iterable)}) {`,
+        ...sentByLists(st.var, st.varAggName, `${indent}  `),
         ...bodyLines,
         `${indent}}`,
       ];
@@ -450,6 +464,7 @@ export function honoWorkflowStmtTarget(
         return [
           ...readGateLines,
           `${indent}const ${DOMAIN_NAMES.ts.binding(st.var)} = ${lookup};`,
+          ...sentByLists(st.var, st.aggName, indent),
           `${indent}if (${DOMAIN_NAMES.ts.binding(st.var)} === null) {`,
           ...elseLines,
           ...elseCarry,
@@ -459,6 +474,7 @@ export function honoWorkflowStmtTarget(
       const out = [
         ...readGateLines,
         `${indent}const ${DOMAIN_NAMES.ts.binding(st.var)} = ${lookup};`,
+        ...sentByLists(st.var, st.aggName, indent),
         `${indent}if (${DOMAIN_NAMES.ts.binding(st.var)} !== null) {`,
         ...thenLines,
         ...thenCarry,
