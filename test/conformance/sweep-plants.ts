@@ -18,6 +18,9 @@ export interface SweepPlant {
   readonly app: string;
   /** The finding, as `findingKey` spells it. */
   readonly finding: string;
+  /** It drops a tenant filter: with `rowSecurity: on` the database answers no row of the
+   *  other tenant, and the sweep must find nothing of this kind. */
+  readonly stoppedByTheDatabase?: true;
   readonly edits: PlantedLeak["edits"];
 }
 
@@ -48,6 +51,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     model: "row-rules",
     app: "d",
     finding: "tenancy read Draft GET /api/drafts",
+    stoppedByTheDatabase: true,
     edits: [
       {
         file: "work/read-scopes.ts",
@@ -87,6 +91,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     model: "row-rules",
     app: "d",
     finding: "tenancy write Draft DELETE /api/drafts/{id}",
+    stoppedByTheDatabase: true,
     edits: [
       {
         file: "work/draft.repository.ts",
@@ -111,6 +116,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     model: "foreign-id-check",
     app: "d",
     finding: "reference write Order.customer POST /api/orders",
+    stoppedByTheDatabase: true,
     edits: [
       {
         file: "orders/order.repository.ts",
@@ -284,6 +290,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     model: "uploaded-files",
     app: "d",
     finding: "tenancy read Doc GET /api/files/{key}",
+    stoppedByTheDatabase: true,
     edits: [
       {
         file: "host/files.store.ts",
@@ -337,6 +344,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     name: "parked deliveries without their tenant filter",
     model: "erase-closed-tenant",
     app: "d",
+    // A delivery of no tenant, which the policies show to every caller.
     finding: "tenancy read DeadLetter GET /api/dead_letters/people",
     edits: [
       {

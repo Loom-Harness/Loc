@@ -19,6 +19,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+const { PLATFORM_ROLE_SQL } = await import(new URL("../../out/util/platform-role-sql.js", import.meta.url).href);
+
 /** The deployable's emitted migrations folder; throws when there is none
  *  (a node deployable with a database always emits one — a missing folder is
  *  a generator defect, never a reason to fall back to a synthesised schema). */
@@ -60,7 +62,12 @@ export const MIGRATOR_IMPORT = 'import { readMigrationFiles as __readEmittedMigr
  *  multi-statement chunk — a harness-only failure the shipped app never has.) */
 export function applyMigrationsStmt(deplDir, pgliteVar = "pglite", database) {
   const folders = JSON.stringify(chainFoldersOf(deplDir, database));
-  return `for (const __f of ${folders}) for (const __m of __readEmittedMigrations({ migrationsFolder: __f })) for (const __q of __m.sql) if (__q.trim()) await ${pgliteVar}.exec(__q);`;
+  // The role platform work takes under `rowSecurity: on`, which the shipped runner makes.
+  // No policy holds here: the app's login is a superuser.
+  const platformRole = existsSync(join(deplDir, "platform/row-seat.ts"))
+    ? ` await ${pgliteVar}.exec(${JSON.stringify(PLATFORM_ROLE_SQL)});`
+    : "";
+  return `for (const __f of ${folders}) for (const __m of __readEmittedMigrations({ migrationsFolder: __f })) for (const __q of __m.sql) if (__q.trim()) await ${pgliteVar}.exec(__q);${platformRole}`;
 }
 
 /** Import line for `schemaAgreementStmt` (string-templated harness entry). */

@@ -1085,6 +1085,8 @@ the platform role for that read alone, and so does the history of a row the call
 answered, which may be another tenant's. All of it ends with the transaction, so nothing stays on
 a pooled connection. A statement the policies refuse answers 500 and is logged as
 `row_security_refused`. The cost is a round trip whenever the caller of a transaction changes.
+Store calls that a hand-written handler makes at once may share one transaction then, and a
+statement that fails ends it for the others, also where the handler catches the error.
 
 **In `ddd test` and the playground** the app's database runs inside its process, where its
 login is a superuser and no policy holds it. The row filters are at work there, the policies

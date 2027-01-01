@@ -19,6 +19,9 @@ export interface PlantedLeak {
    *  see: a skipped invariant shows no value and breaks no gate, and
    *  `writeOff`'s field is open to every caller through the plain update. */
   readonly sweep?: string;
+  /** It drops a tenant filter, or writes a row for another tenant: with `rowSecurity: on`
+   *  the database stops it. */
+  readonly stoppedByTheDatabase?: true;
   /** Edits to the generated node project, relative to its root. */
   readonly edits: readonly {
     readonly file: string;
@@ -33,6 +36,7 @@ export interface PlantedLeak {
 export const PLANTED_LEAKS: readonly PlantedLeak[] = [
   {
     name: "dropped tenant filter",
+    stoppedByTheDatabase: true,
     breaks: "Invoice's read scope loses its tenant floor",
     rule: "tenancy: Invoice tenantOwned under `tenant: user.tenantId`",
     sweep: "tenancy read Invoice GET /api/invoices",
@@ -46,6 +50,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
   },
   {
     name: "tenant taken from the body",
+    stoppedByTheDatabase: true,
     breaks: "an Invoice create stores the tenant its body names",
     rule: "tenancy: Invoice tenantOwned under `tenant: user.tenantId`: the tenant is stamped from the principal, never the body",
     edits: [
@@ -179,6 +184,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
   },
   {
     name: "reference to another tenant's row",
+    stoppedByTheDatabase: true,
     breaks: "a Payment may name an Invoice of another tenant",
     rule: "reference: Payment.invoice admits only the caller's Invoice rows (tenantOwned)",
     sweep: "reference write Payment.invoice POST /api/payments",
