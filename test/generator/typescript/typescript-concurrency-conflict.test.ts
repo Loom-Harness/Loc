@@ -59,7 +59,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
 
     // Fresh row: plain insert seeding version: 1.
     expect(repo).toContain(
-      "await tx.insert(schema.customers).values({ id: customer.id as string, email: customer.email, name: customer.name, rowVersion: 1 });",
+      "await tx.insert(schema.customers).values({ ...customerToRow(customer), rowVersion: 1 });",
     );
 
     // Existing row: UPDATE conditioned on id AND version, bumping to expected + 1.

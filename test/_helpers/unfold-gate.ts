@@ -28,13 +28,9 @@ import { NAME_BOUND_CAPABILITIES } from "../../src/util/name-bound-capabilities.
 import { dddSourceOf, trackedDddFiles } from "./ddd-corpus.js";
 import { generateSystemFiles } from "./generate.js";
 
-/** The macros `unfold` does not offer.  An api's covering routes are derived from
- *  the `routes(of: …)` it says, so its routes cannot be written out one for one. */
+/** The macros `unfold` does not offer. */
 const NOT_OFFERED: Readonly<Record<string, string>> = {
-  routes: "api",
-  pagedRoute: "api",
-  getRoute: "api",
-  disclosuresRoute: "api",
+  routes: "says which subdomain its api covers",
   tenantMembership: "applied by `tenancy using`",
   partnership: "applied by `tenancy using`",
 };
@@ -232,9 +228,11 @@ function shapesOf(source: string): Set<string> {
   const text = source.replace(/\/\/.*$/gm, "").replace(/"(?:[^"\\]|\\.)*"/g, '""');
   const out = new Set<string>();
   const beside = Object.keys(SURROUNDINGS).filter((k) => SURROUNDINGS[k]!.test(text));
-  for (const [, host, header] of text.matchAll(
-    /\b(context|aggregate|ui) \w+([^{;]*?\b(?:is|has)\b[^{]*)\{/g,
+  for (const [, braced, inBraces, api, line] of text.matchAll(
+    /\b(context|aggregate|ui) \w+([^{;]*?\b(?:is|has)\b[^{]*)\{|\b(api) \w+( has [^\n{]*)/g,
   )) {
+    const host = braced ?? api;
+    const header = inBraces ?? line;
     const macros = [
       ...header!.slice(header!.search(/\b(?:is|has)\b/) + 2).matchAll(/(\w+)(\([^)]*\))?/g),
     ]
@@ -321,8 +319,6 @@ export function unfoldGate(k: number, n: number): void {
       const covered = new Set(cover.flatMap((m) => [...m.shapes].map(macroOf)));
       const offered = [...shippedMacros().map((m) => m.name), ...CAPABILITIES, ...IN_PAGES];
       expect(offered.filter((name) => !NOT_OFFERED[name] && !covered.has(name))).toEqual([]);
-      for (const m of shippedMacros())
-        if (NOT_OFFERED[m.name] === "api") expect(m.target, m.name).toBe("api");
     });
 
     it.each(models.map((m) => [m.file, m] as const))(

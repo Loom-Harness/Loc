@@ -21,12 +21,12 @@
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
 import { build } from "esbuild";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyMigrationsStmt, databasesOfDeployable, MIGRATOR_IMPORT } from "./emitted-schema.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -172,7 +172,7 @@ export async function runCrossDatabaseSendChecks() {
     const src = join(workDir, "cross-database-send.ddd");
     const fixture = readFileSync(join(REPO, "test/fixtures/corpus/cross-database-send.ddd"), "utf8");
     writeFileSync(src, fixture.replaceAll("__PLATFORM__", "node"));
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    await generateWithHelpers(src, genDir);
     const dir = join(genDir, "shop");
     for (const [file, text] of await renderedStore(src)) writeFileSync(join(dir, file), text);
     const entry = join(workDir, "entry.mts");

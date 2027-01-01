@@ -18,6 +18,20 @@ function walk(dir: string): string[] {
   });
 }
 
+/** An app holds the declarations of a kit file it reads, each as the kit has it.  Its imports
+ *  follow from what it holds, and are laid out on their own. */
+function expectOfKit(shipped: string | undefined, kit: string): void {
+  const lines = new Set(kit.split("\n"));
+  const own = (l: string) => !lines.has(l) && !/^export (?:type )?\{.*\} from /.test(l);
+  expect(shipped ?? "").toMatch(/^export /m);
+  expect(
+    shipped!
+      .replace(/^import (?:type )?\{[^}]*\} from .*$/gm, "")
+      .split("\n")
+      .filter((l) => l !== "" && own(l)),
+  ).toEqual([]);
+}
+
 describe("runtime kit census", () => {
   const root = join(__dirname, "../../kit/node");
   const files = walk(root)
@@ -118,62 +132,76 @@ describe("runtime kit census", () => {
   resource st { for: C, kind: state, use: db }
   deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`);
-    expect(files.get("d/platform/wire.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/wire.ts"),
       readFileSync(join(root, "platform/wire.ts"), "utf8"),
     );
-    expect(files.get("d/platform/probes.wire.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/probes.wire.ts"),
       readFileSync(join(root, "platform/probes.wire.ts"), "utf8"),
     );
     expect(files.get("d/kernel/problem-params.ts")).toBe(
       readFileSync(join(root, "kernel/problem-params.ts"), "utf8"),
     );
-    expect(files.get("d/platform/store.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/store.ts"),
       readFileSync(join(root, "platform/store.ts"), "utf8"),
     );
-    expect(files.get("d/platform/route-isolation.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/route-isolation.ts"),
       readFileSync(join(root, "platform/route-isolation.ts"), "utf8"),
     );
-    expect(files.get("d/platform/request-transaction.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/request-transaction.ts"),
       readFileSync(join(root, "platform/request-transaction.ts"), "utf8").replaceAll(
         "~/platform/",
         "./",
       ),
     );
     // The finalizer writes the project-root imports relative to the file.
-    expect(files.get("d/platform/refused-commit.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/refused-commit.ts"),
       readFileSync(join(root, "platform/refused-commit.ts"), "utf8").replaceAll(
         "~/platform/",
         "./",
       ),
     );
-    expect(files.get("d/platform/sqlstate.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/sqlstate.ts"),
       readFileSync(join(root, "platform/sqlstate.ts"), "utf8"),
     );
-    expect(files.get("d/platform/changes.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/changes.ts"),
       readFileSync(join(root, "platform/changes.ts"), "utf8"),
     );
-    expect(files.get("d/platform/kept-rows.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/kept-rows.ts"),
       readFileSync(join(root, "platform/kept-rows.ts"), "utf8"),
     );
-    expect(files.get("d/platform/batch.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/batch.ts"),
       readFileSync(join(root, "platform/batch.ts"), "utf8"),
     );
-    expect(files.get("d/platform/route.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/route.ts"),
       readFileSync(join(root, "platform/route.ts"), "utf8"),
     );
-    expect(files.get("d/platform/known-input.ts")).toBe(
+    expectOfKit(
+      files.get("d/platform/known-input.ts"),
       readFileSync(join(root, "platform/known-input.ts"), "utf8"),
     );
     expect(files.has("d/platform/reply.ts")).toBe(false);
     for (const f of ["row", "gate", "work"])
-      expect(files.get(`d/platform/${f}.ts`)).toBe(
+      expectOfKit(
+        files.get(`d/platform/${f}.ts`),
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
   });
 
   it("the guarded fetch ships verbatim, and only with an adapter to call it", async () => {
     const ported = await generateCorpusCase("ports", "node");
-    expect(ported.get("d/platform/fetch-outside.ts")).toBe(
+    expectOfKit(
+      ported.get("d/platform/fetch-outside.ts"),
       readFileSync(join(root, "platform/fetch-outside.ts"), "utf8").replaceAll("~/platform/", "./"),
     );
     const other = await generateCorpusCase("route-reply", "node");
@@ -183,7 +211,7 @@ describe("runtime kit census", () => {
   it("the `reply { }` writer ships verbatim with a route that has one", async () => {
     const files = await generateCorpusCase("route-reply", "node");
     const kit = readFileSync(join(root, "platform/reply.ts"), "utf8");
-    expect(files.get("d/platform/reply.ts")).toBe(kit);
+    expectOfKit(files.get("d/platform/reply.ts"), kit);
     // The kit cannot import the compiler's constant.
     expect(kit).toContain(JSON.stringify(REDIRECT_NOT_ALLOWED_CODE));
   });
@@ -198,7 +226,8 @@ describe("runtime kit census", () => {
   deployable d { platform: node${persistence}  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`);
     const mikro = await shipped(" { persistence: mikroorm }");
-    expect(mikro.get("d/platform/caller-filters.ts")).toBe(
+    expectOfKit(
+      mikro.get("d/platform/caller-filters.ts"),
       readFileSync(join(root, "platform/caller-filters.ts"), "utf8"),
     );
     expect((await shipped("")).has("d/platform/caller-filters.ts")).toBe(false);
@@ -211,7 +240,8 @@ describe("runtime kit census", () => {
       [ruled, "refused-params", "masked-payload"],
       [parked, "masked-payload", "refused-params"],
     ] as const) {
-      expect(files.get(`d/platform/${name}.ts`)).toBe(
+      expectOfKit(
+        files.get(`d/platform/${name}.ts`),
         readFileSync(join(root, `platform/${name}.ts`), "utf8"),
       );
       expect(files.has(`d/platform/${absent}.ts`)).toBe(false);
@@ -221,7 +251,8 @@ describe("runtime kit census", () => {
   it("the guard for late store calls ships verbatim, and only the server entry starts it", async () => {
     const source = readFileSync(join(__dirname, "../fixtures/corpus/tenant-with.ddd"), "utf8");
     const out = await generateSystemFiles(source.replaceAll("__PLATFORM__", "node"));
-    expect(out.get("d/platform/late-store-calls.ts")).toBe(
+    expectOfKit(
+      out.get("d/platform/late-store-calls.ts"),
       readFileSync(join(root, "platform/late-store-calls.ts"), "utf8").replaceAll(
         "~/platform/",
         "./",
@@ -251,7 +282,8 @@ describe("runtime kit census", () => {
   resource st { for: C, kind: state, use: db }
   deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`);
-    expect((await model("secret")).get("d/platform/write-only.ts")).toBe(
+    expectOfKit(
+      (await model("secret")).get("d/platform/write-only.ts"),
       readFileSync(join(root, "platform/write-only.ts"), "utf8"),
     );
     expect((await model("")).has("d/platform/write-only.ts")).toBe(false);
@@ -266,7 +298,8 @@ describe("runtime kit census", () => {
   resource st { for: C, kind: state, use: db }
   deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`);
-    expect((await model("json")).get("d/platform/json-value.ts")).toBe(
+    expectOfKit(
+      (await model("json")).get("d/platform/json-value.ts"),
       readFileSync(join(root, "platform/json-value.ts"), "utf8"),
     );
     expect((await model("string")).has("d/platform/json-value.ts")).toBe(false);
@@ -292,14 +325,16 @@ language Domain { term T { plural: Ts } }`;
       ),
     );
     // The finalizer writes the project-root import relative to the file.
-    expect(oidc.get(file)).toBe(
+    expectOfKit(
+      oidc.get(file),
       readFileSync(join(root, "platform/auth/cookie-origin.ts"), "utf8").replace(
         "~/platform/obs/als",
         "../obs/als",
       ),
     );
     const provider = "d/platform/auth/provider.ts";
-    expect(oidc.get(provider)).toBe(
+    expectOfKit(
+      oidc.get(provider),
       readFileSync(join(root, "platform/auth/provider.ts"), "utf8").replace(
         "~/platform/obs/als",
         "../obs/als",
@@ -311,7 +346,8 @@ language Domain { term T { plural: Ts } }`;
       app.indexOf('app.use("*", authMiddleware)'),
     );
     const cookie = "d/platform/auth/session-cookie.ts";
-    expect(oidc.get(cookie)).toBe(
+    expectOfKit(
+      oidc.get(cookie),
       readFileSync(join(root, "platform/auth/session-cookie.ts"), "utf8"),
     );
     const open = await generateSystemFiles(model(""));

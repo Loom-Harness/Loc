@@ -105,6 +105,20 @@ describe("a declaration that reaches past its importers", () => {
     });
   }
 
+  for (const [what, files] of Object.entries(ambient)) {
+    it(`sets the key of its project apart: ${what}`, () => {
+      const key = (own: Readonly<Record<string, string>>): string =>
+        checker().ambientKey(project("p", { ...shared, ...own }));
+      const other = Object.fromEntries(
+        Object.entries(files).map(([f, text]) => [f, text.replace("user:", "user2:")]),
+      );
+      expect(key(files)).not.toBe(key({}));
+      expect(key(files)).not.toBe(key(other));
+      // A module of its own changes nothing.
+      expect(key({ ...files, "src/b.ts": "export const b = 1;\n" })).toBe(key(files));
+    });
+  }
+
   it("is refused when a later batch brings it", () => {
     const c = checker();
     c.check([project("bare", shared)]);

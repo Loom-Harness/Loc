@@ -99,7 +99,7 @@ system Acme {
       event Tracked { order: Orders.Order id }
       workflow Track persistedAs: eventLog {
         orderId: Orders.Order id
-        seen: int
+        seen: int = 0
         create(p: Orders.OrderPlaced) by p.order {
           emit Tracked { order: p.order }
         }

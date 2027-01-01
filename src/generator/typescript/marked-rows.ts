@@ -61,8 +61,7 @@ export const markLoaded = (
   ctx: BoundedContextIR,
   expr: string,
   work = "this.#work",
-): string =>
-  `${T.asLoaded}(${work}, ${expr}${tenantArgs(agg, ctx)}) as unknown as ${storedRowType(agg, ctx)}`;
+): string => `${T.asLoaded}<${storedRowType(agg, ctx)}>(${work}, ${expr}${tenantArgs(agg, ctx)})`;
 
 /** The answer of `getById`, which has asked the write rules about the row it `found`. */
 export const markAdmitted = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string =>
@@ -82,7 +81,7 @@ export function saveOpening(
   asksNew = true,
 ): string {
   const passed = params.match(/^, (\w+)/)?.[1];
-  const update = `this.#write(row as unknown as ${domainClassType(agg)}${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""})`;
+  const update = `this.#write(${T.instanceOf}(row)${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""})`;
   return [
     `  async save(row: ${rowType(agg, ctx, "changed")}${params}): Promise<void> {`,
     ...(refusesAlways(agg, "update")
@@ -95,8 +94,7 @@ export function saveOpening(
     "",
     `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<${storedRowType(agg, ctx)}> {`,
     `    ${T.assertPassed}(this.#work, row, "new", ${JSON.stringify(agg.name)});`,
-    `    await ${T.stored}(row, this.#write(row as unknown as ${domainClassType(agg)}${asksNew ? ", true" : ""}));`,
-    `    return row as unknown as ${storedRowType(agg, ctx)};`,
+    `    return await ${T.stored}<${storedRowType(agg, ctx)}>(row, this.#write(${T.instanceOf}(row)${asksNew ? ", true" : ""}));`,
     `  }`,
     "",
     ...(writesTogether(ctx, agg.name)
@@ -147,7 +145,7 @@ export function insertAllMember(
   if (agg.name !== AUDIT_ENTRY_AGGREGATE) return [];
   const tenanted = tenantField(agg) !== undefined;
   const fresh = rowType(agg, ctx, "fresh");
-  const entry = (r: string): string => `(${r} as unknown as ${domainClassType(agg)})`;
+  const entry = (r: string): string => `${T.instanceOf}(${r})`;
   return [
     "",
     `  /** @internal Entries the app itself writes, in one INSERT.  An entry is written once, so`,

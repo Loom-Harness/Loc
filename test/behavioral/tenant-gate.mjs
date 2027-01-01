@@ -11,15 +11,14 @@
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { bearer } from "../support/bearer.mjs";
 import { build } from "esbuild";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 const ACME = "00000000-0000-4000-8000-0000000000a1";
 const GLOBEX = "00000000-0000-4000-8000-0000000000b2";
@@ -222,7 +221,7 @@ export async function runPerTenantSource(name, sources, run) {
     try {
       const ddd = join(genDir, "model.ddd");
       writeFileSync(ddd, model.replace(SOURCES.header, clause));
-      execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", ddd, "-o", genDir], { stdio: "pipe" });
+      await generateWithHelpers(ddd, genDir);
       const entry = join(workDir, "app.mts");
       writeFileSync(entry, appSource(join(genDir, "d")));
       const bundle = join(workDir, `app-${Date.now()}.mjs`);

@@ -156,7 +156,7 @@ function readsOfServices(sys: SystemIR): ServiceReads {
   return reads;
 }
 
-const ABSENT: ClaimReading = { mayLack: () => true, present };
+const ABSENT: ClaimReading = { mayLack: () => true, present, shownBy: () => true };
 const PRINCIPAL = { kind: "entity", name: "__User__", declKind: "principal" } as const;
 const absentClaim = (member: string): ClaimRead => ({
   kind: "member",

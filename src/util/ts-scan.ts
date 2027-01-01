@@ -12,15 +12,44 @@ const REGEX_PRECEDERS = new Set(["(", ",", "=", ":", "[", "!", "&", "|", "?", "{
  *  literal reduced to its delimiters (`""`, `''`, ``` `` ```, `//`), line
  *  structure kept. */
 export function blankTsLiterals(src: string): string {
-  return withoutComments(src, false);
+  return withoutComments(src, "blank");
+}
+
+/** `src` as `blankTsLiterals` answers it, with the code inside each `${…}` of a template
+ *  left in its place. */
+export function dropTsTexts(src: string): string {
+  return withoutComments(src, "code");
+}
+
+/** The code inside the `${…}` of a template's `text`. */
+function substitutions(text: string): string {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === "$" && text[i + 1] === "{") {
+      const from = i + 2;
+      let depth = 1;
+      for (i = from; i < text.length && depth > 0; i++) {
+        if (text[i] === "`") i = Math.max(i, templateEnd(text, i));
+        else if (text[i] === "{") depth++;
+        else if (text[i] === "}") depth--;
+      }
+      i--;
+      out += ` ${dropTsTexts(text.slice(from, i))} `;
+    }
+  }
+  return out;
 }
 
 /** `src` with every comment removed and its literals as they stand. */
 export function dropTsComments(src: string): string {
-  return withoutComments(src, true);
+  return withoutComments(src, "keep");
 }
 
-function withoutComments(src: string, literals: boolean): string {
+/** A literal stays as it is, is emptied, or is emptied down to the code in it. */
+type Literals = "keep" | "blank" | "code";
+
+function withoutComments(src: string, literals: Literals): string {
   let out = "";
   let i = 0;
   const n = src.length;
@@ -45,7 +74,7 @@ function withoutComments(src: string, literals: boolean): string {
         out += c;
         i++;
       } else {
-        out += literals ? src.slice(i, close + 1) : c + c;
+        out += literals === "keep" ? src.slice(i, close + 1) : c + c;
         i = close + 1;
       }
       prev = c;
@@ -57,7 +86,8 @@ function withoutComments(src: string, literals: boolean): string {
         out += c;
         i++;
       } else {
-        if (literals) out += src.slice(i, close + 1);
+        if (literals === "keep") out += src.slice(i, close + 1);
+        else if (literals === "code") out += `\`${substitutions(src.slice(i + 1, close))}\``;
         else {
           for (let k = i; k <= close; k++) if (src[k] === "\n") out += "\n";
           out += "``";
@@ -72,7 +102,7 @@ function withoutComments(src: string, literals: boolean): string {
     if (c === "/" && opens) {
       const close = regexEnd(src, i);
       if (close >= 0) {
-        out += literals ? src.slice(i, close + 1) : "//";
+        out += literals === "keep" ? src.slice(i, close + 1) : "//";
         i = close + 1;
         prev = "/";
         continue;

@@ -33,7 +33,11 @@ export function conjunctsOf(e: ExprIR): ExprIR[] {
 }
 
 /** Where nobody said which claims a caller can lack, each one counts as one. */
-const ANY_CLAIM: ClaimReading = { mayLack: () => true, present };
+const ANY_CLAIM: ClaimReading = {
+  mayLack: () => true,
+  present,
+  shownBy: () => true,
+};
 
 const AS_WRITTEN = "as written ";
 const EITHER = "either ";

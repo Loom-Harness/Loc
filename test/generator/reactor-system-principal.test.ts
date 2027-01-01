@@ -92,7 +92,8 @@ describe("reactor binds the system principal (ruling D1)", () => {
 
   it("node: a NON-optional id claim is missing, cast — no unbound `Ids`", async () => {
     // middleware.ts imports no `Ids`, so an `Ids.CustomerId(...)` there is TS2304.
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      `
 system S {
   user { id: string  permissions: string[]  customerId: Customer id }
   auth { provider: keycloak  enforcement: opt }
@@ -105,7 +106,9 @@ system S {
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: node, contexts: [Shop], resources: [st], port: 3000, auth: required, serves: none
 }
-}`);
+}`,
+      { wholeHelpers: true },
+    );
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     const sp = mw.slice(mw.indexOf("export function systemPrincipalFor"));
     expect(sp).toContain('    customerId: null as unknown as UserClaims["customerId"],');

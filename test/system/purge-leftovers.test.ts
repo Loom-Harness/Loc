@@ -94,7 +94,7 @@ it("a purge leaves no row that names the tenant but history, shared data and the
     text.replace("\n}\n\nlanguage Domain {", `${E2E}\n}\n\nlanguage Domain {`),
   );
   if ("error" in loaded) throw new Error(JSON.stringify(loaded.error));
-  const emission = await emissionFromLoom(loaded.loom);
+  const emission = await emissionFromLoom(loaded.loom, { wholeHelpers: true });
   const files = new Map(emission.files);
   const suite = [...files.keys()].find((f) => f.endsWith(".e2e.test.ts"))!;
   const emitted = files.get(suite)!;

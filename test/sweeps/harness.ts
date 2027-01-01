@@ -199,12 +199,14 @@ export function typeErrors(
   const add = (id: string, error: string): void => {
     out.set(id, [...(out.get(id) ?? []), error]);
   };
+  const checker = checkerFor(kind, projects);
+  // An app keeps only the helpers it reads, so its copy of a file that holds an ambient
+  // declaration may differ from another app's.
   const worlds = new Map<string, Project[]>();
   for (const p of projects) {
-    const world = worldOf(p);
+    const world = `${worldOf(p)}\n${checker.ambientKey(p)}`;
     worlds.set(world, [...(worlds.get(world) ?? []), p]);
   }
-  const checker = checkerFor(kind, projects);
   /** The compiler itself throws on some programs (`Debug Failure`).  That is one
    *  project's failure, so the program is split until it is found. */
   const check = (some: readonly Project[]): void => {

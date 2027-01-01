@@ -52,12 +52,12 @@ describe("scalar-collection columns round-trip on drizzle", () => {
 
     // READ: each element through the same `new Decimal(...)` / `Number(...)` the
     // scalar arm applies.
-    expect(repo).toContain("prices: (cartRow.prices ?? []).map((value) => new Decimal(value))");
-    expect(repo).toContain("rates: (cartRow.rates ?? []).map((value) => Number(value))");
+    expect(repo).toContain("prices: (row.prices ?? []).map((value) => new Decimal(value))");
+    expect(repo).toContain("rates: (row.rates ?? []).map((value) => Number(value))");
     // …and the element types that need nothing keep the bare column.
-    expect(repo).toContain("counts: cartRow.counts");
-    expect(repo).toContain("labels: cartRow.labels");
-    expect(repo).not.toContain("counts: (cartRow.counts");
+    expect(repo).toContain("counts: row.counts");
+    expect(repo).toContain("labels: row.labels");
+    expect(repo).not.toContain("counts: (row.counts");
 
     // WRITE: the symmetric stringification — a `numeric` column takes strings,
     // exactly as the scalar money field beside it does.
