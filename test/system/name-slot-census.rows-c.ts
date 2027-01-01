@@ -451,6 +451,10 @@ system S {
       "ownTabel",
     ),
   },
+  "Resource.rowSecurity": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ resource: "rowSecurity: maybe" }), "maybe"),
+  },
   "Resource.isolationLevel": {
     resolves: "loom.value-unknown",
     fixture: slotFx(menuSys({ resource: "isolationLevel: serialisable" }), "serialisable"),
