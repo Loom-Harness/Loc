@@ -67,7 +67,9 @@ function withoutComments(src: string, literals: boolean): string {
       prev = c;
       continue;
     }
-    if (c === "/" && (prev === "" || REGEX_PRECEDERS.has(prev))) {
+    // After `=>` too; a lone `>` ends a tag or compares.
+    const opens = prev === "" || REGEX_PRECEDERS.has(prev) || (prev === ">" && /=>\s*$/.test(out));
+    if (c === "/" && opens) {
       const close = regexEnd(src, i);
       if (close >= 0) {
         out += literals ? src.slice(i, close + 1) : "//";

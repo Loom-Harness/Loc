@@ -13,10 +13,11 @@ import type {
   EntityPart,
   Expression,
   PostfixChain,
+  Projection,
   Workflow,
 } from "./generated/ast.js";
 
-export type PageMacroName = "columns" | "fields" | "cards" | "actions" | "menu";
+export type PageMacroName = "columns" | "fields" | "cards" | "actions" | "stats" | "menu";
 
 /** The elements each page macro may stand in: it writes entries of that element. */
 export const PAGE_MACROS: Readonly<Record<PageMacroName, readonly string[]>> = {
@@ -24,6 +25,7 @@ export const PAGE_MACROS: Readonly<Record<PageMacroName, readonly string[]>> = {
   fields: ["Stack"],
   cards: ["Stack"],
   actions: ["Stack"],
+  stats: ["Group"],
   menu: ["Nav"],
 };
 
@@ -38,7 +40,7 @@ export interface PageMacroSite {
   readonly element: BuilderCall;
   /** What `of:` names, and the expression that names it; `menu` reads the ui around it. */
   readonly of?: {
-    readonly declaration: Aggregate | EntityPart | Workflow;
+    readonly declaration: Aggregate | EntityPart | Workflow | Projection;
     readonly at: Expression;
   };
   /** What `except:` leaves out (for `menu` the dotted path of a page), each with the

@@ -15,6 +15,8 @@
 //     row is the lambda's.  The aggregate's own `derived` values that read the row
 //     that way (`base`, `level`) are redacted on every read of it.  A column under
 //     `exposed(…)` (`shown`) is answered to everyone;
+//   - a mask over a claim the caller may lack (`PerkRow`, `DeskPerk`) reads the absent
+//     claim as a mask on the aggregate does: only `== null` finds it;
 //   - a `where` (`WellPaid`) or a `group by` (`PayBand`) that reads one decides
 //     which rows come back, so that caller is refused (403).
 //
@@ -23,7 +25,7 @@
 // (`WellPaidNames`) is refused with it.
 system ProjectionSourceMask {
   roles { hr staff }
-  user { id: string  role: string }
+  user { id: string  role: string  desk: string? }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain People {
@@ -33,6 +35,8 @@ system ProjectionSourceMask {
         name: string
         team: string
         pay: int mask unless currentUser.role == hr
+        protected bonus: int = 5 mask unless currentUser.desk != "north"
+        protected grade: int = 3 mask unless not (currentUser.desk == "north")
         contains slips: Slip[]
         entity Slip { label: string  cost: int mask unless currentUser.role == hr }
         create(name: string, team: string, pay: int) {
@@ -43,6 +47,7 @@ system ProjectionSourceMask {
         }
         operation claim(label: string, cost: int) { slips += Slip { label: label, cost: cost } }
         derived twice: int = pay * 2
+        derived doubled: int = bonus * 2
         derived base: int = (this).pay
         derived level: string = Grades.level(this)
         function fee(): int = pay + 1
@@ -100,6 +105,23 @@ system ProjectionSourceMask {
                twice = e.twice,
                fee = e.fee(),
                costs = e.slips.sum(s => s.cost)
+      }
+      projection PerkRow {
+        name: string
+        bonus: int
+        grade: int
+        doubled: int
+        from Emp as e
+        select name = e.name, bonus = e.bonus, grade = e.grade, doubled = e.doubled
+      }
+      projection DeskPerk {
+        name: string
+        bonus: int?
+        grade: int?
+        doubled: int?
+        from Desk as d
+        join Emp as e on d.boss
+        select name = d.name, bonus = e.bonus, grade = e.grade, doubled = e.doubled
       }
       projection PayTotals {
         people: int
@@ -195,6 +217,11 @@ system ProjectionSourceMask {
         let r = PayRow.all()
         return r
       }
+      query PerkPage { }
+      queryHandler PerkPage(q: PerkPage): PerkRow paged {
+        let r = PerkRow.all()
+        return r
+      }
       response PayrollSum { people: int  amount: int? }
       query Payroll { }
       queryHandler Payroll(q: Payroll): PayrollSum {
@@ -227,6 +254,7 @@ system ProjectionSourceMask {
 
   api PeopleApi has routes(of: People) {
     route GET "/reports/pay_page" send Staff.PayPage
+    route GET "/reports/perk_page" send Staff.PerkPage
     route GET "/reports/payroll" send Staff.Payroll
     route GET "/reports/well_paid" send Staff.WellPaidNames
   }
@@ -345,6 +373,35 @@ system ProjectionSourceMask {
     expect(PeopleApi.listWellPaid(min: 50)).toThrow(403)
     expect(PeopleApi.wellPaidNames(min: 50)).toThrow(403)
   }
+
+  test e2e "a projection's row masks read an absent claim like every other mask" against d {
+    as { id: "sue", role: "staff", desk: "south" }
+    let cy = PeopleApi.createEmp(name: "Cy", team: "south", pay: 10)
+    PeopleApi.createDesk(name: "Cy's desk", boss: cy.id)
+    expect(PeopleApi.getEmpById(id: cy.id).bonus).toBe(5)
+    let seen = PeopleApi.listPerkRow().items.where(r => r.name == "Cy").first()
+    expect(seen.bonus).toBe(5)
+    expect(seen.grade).toBe(3)
+    expect(seen.doubled).toBe(10)
+    let seenDesk = PeopleApi.listDeskPerk().items.where(r => r.name == "Cy's desk").first()
+    expect(seenDesk.bonus).toBe(5)
+    expect(seenDesk.grade).toBe(3)
+    expect(seenDesk.doubled).toBe(10)
+    expect(PeopleApi.perkPage().items.where(r => r.name == "Cy").first().bonus).toBe(5)
+
+    as { id: "una", role: "staff" }
+    expect(PeopleApi.getEmpById(id: cy.id).bonus).toBe(null)
+    expect(PeopleApi.getEmpById(id: cy.id).grade).toBe(null)
+    let row = PeopleApi.listPerkRow().items.where(r => r.name == "Cy").first()
+    expect(row.bonus).toBe(null)
+    expect(row.grade).toBe(null)
+    expect(row.doubled).toBe(null)
+    let joined = PeopleApi.listDeskPerk().items.where(r => r.name == "Cy's desk").first()
+    expect(joined.bonus).toBe(null)
+    expect(joined.grade).toBe(null)
+    expect(joined.doubled).toBe(null)
+    expect(PeopleApi.perkPage().items.where(r => r.name == "Cy").first().bonus).toBe(null)
+  }
 }
 
 language Domain {
@@ -353,6 +410,8 @@ language Domain {
   term StartRow { plural: StartRows }
   term PayRow { plural: PayRows }
   term PayTotals { plural: PayTotalses }
+  term PerkRow { plural: PerkRows }
+  term DeskPerk { plural: DeskPerks }
   term TeamPay { plural: TeamPays }
   term PayBand { plural: PayBands }
   term WellPaid { plural: WellPaids }

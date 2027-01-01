@@ -18,6 +18,7 @@ import { gridCols, namedArgValue, positionalArgs, slugify, stringNamed } from ".
 import type { WalkContext } from "../walker-core.js";
 import {
   enterScope,
+  isWalkableLayoutBody,
   positionalChildren,
   propagateChildFlags,
   styleAttr,
@@ -137,6 +138,14 @@ function rendersList(child: ExprIR): boolean {
   if (child.name === "For") return true;
   const data = child.name === "QueryView" ? namedArgValue(child, "data") : undefined;
   return data?.kind === "lambda" && data.body !== undefined && rendersList(data.body);
+}
+
+/** Whether the first child of a `Card` / `Tab` is its caption: a value, not an
+ *  element, and not a conditional whose branches are elements. */
+function isCaption(first: ExprIR | undefined, ctx: WalkContext): first is ExprIR {
+  return (
+    first !== undefined && first.kind !== "call" && !isWalkableLayoutBody(first, ctx.userComponents)
+  );
 }
 
 /** The primitives a visitor operates. */
@@ -330,7 +339,7 @@ export function emitTabs(call: ExprIR & { kind: "call" }, ctx: WalkContext, dept
     // positional 0 is a CALL now renders it as body; the unrecognised
     // `title:` remains an author error the IR gate should name
     // (`loom.page-primitive-unknown-arg`, see IMPL-NOTES.md).
-    const labelIsTextLike = labelArg !== undefined && labelArg.kind !== "call";
+    const labelIsTextLike = isCaption(labelArg, ctx);
     const bodyArgs = labelIsTextLike ? tabPositionals.slice(1) : tabPositionals;
     const isLiteralLabel = labelArg?.kind === "literal" && labelArg.lit === "string";
     const labelStr = isLiteralLabel ? labelArg.value : `Tab ${i + 1}`;
@@ -431,7 +440,7 @@ export function emitCard(call: ExprIR & { kind: "call" }, ctx: WalkContext, dept
   // `Card { "T", Text { … }, Slot { } }` without a word.
   const positionals = positionalArgs(call);
   const titleArg = positionals[0];
-  const titleIsTextLike = titleArg !== undefined && titleArg.kind !== "call";
+  const titleIsTextLike = isCaption(titleArg, ctx);
   const contentExprs: ExprIR[] = titleIsTextLike ? positionals.slice(1) : positionals;
   const indent = "  ".repeat(depth + 1);
   const closeIndent = "  ".repeat(depth);

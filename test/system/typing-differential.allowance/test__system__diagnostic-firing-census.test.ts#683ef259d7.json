@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#683ef259d7 :: nobody-knows": {"n": 1, "why": "`snapshot(name)`, the refused operand of `loom.snapshot-operand`: a non-row has no snapshot type, and lowering has no type for it either"},
+  "test/system/diagnostic-firing-census.test.ts#683ef259d7 :: unknown{unresolved-name}": {"n": 1, "why": "`snapshot(name)`, the refused operand of `loom.snapshot-operand`: a non-row has no snapshot type"}
+}

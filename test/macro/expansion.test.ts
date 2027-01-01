@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Aggregate, Model } from "../../src/language/generated/ast.js";
 import { isAggregate, isOperation, isProperty } from "../../src/language/generated/ast.js";
+import { shippedMacros } from "../../src/macros/stdlib/index.js";
 import { parseString } from "../_helpers/parse.js";
 
 // `auditable` references Id<User> and currentUser, so test sources
@@ -179,5 +180,34 @@ describe("override-by-name", () => {
       .filter(isProperty)
       .filter((p) => p.name === "createdAt").length;
     expect(createdAtCount).toBe(1);
+  });
+});
+
+describe("a macro on a host of another kind", () => {
+  const HOSTS = {
+    aggregate: (m: string) =>
+      `subdomain S { context C { aggregate Order has ${m} { title: string } } }`,
+    context: (m: string) => `subdomain S { context C has ${m} { } }`,
+    ui: (m: string) => `ui Web has ${m} { }`,
+    api: (m: string) => `api A has ${m}`,
+  };
+
+  // A `late` macro is left to the expander's second sweep, which visits no
+  // aggregate: the first sweep has to be the one that refuses it.
+  it("is refused on every host, wherever the macro belongs", async () => {
+    const targets = new Map<string, Set<string>>();
+    for (const m of shippedMacros())
+      targets.set(m.name, (targets.get(m.name) ?? new Set<string>()).add(m.target));
+    expect(shippedMacros().some((m) => m.late)).toBe(true);
+    const silent: string[] = [];
+    for (const [name, kinds] of targets) {
+      for (const [host, source] of Object.entries(HOSTS)) {
+        if (kinds.has(host)) continue;
+        const { diagnostics } = await parseString(wrap(source(name)));
+        if (!diagnostics.some((d) => d.code === "loom.macro-target-mismatch"))
+          silent.push(`${name} on ${host}`);
+      }
+    }
+    expect(silent).toEqual([]);
   });
 });

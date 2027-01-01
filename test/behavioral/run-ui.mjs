@@ -951,7 +951,7 @@ async function runCase(c) {
     // A `signedIn` case has no login page: the browser sends a signed token
     // with every request, which picks the session principal.
     if (c.signedIn) issuer = await startMockIssuer();
-    const { startServer } = await buildServerModule(deplDir, workDir);
+    const { startServer } = await buildServerModule(deplDir, workDir, { delivers: c.delivers === true });
     server = await startServer({ distDir, port });
     process.stdout.write(`    stack on :${server.port}\n`);
 

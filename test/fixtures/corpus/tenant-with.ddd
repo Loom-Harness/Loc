@@ -63,7 +63,7 @@ system TenantWith {
         let r = AuditEntry.all()
         return r
       }
-      aggregate Invoice is optimisticallyConcurrent has handlers {
+      aggregate Invoice is optimisticallyConcurrent {
         number: string
         amountDue: int
         create(number: string, amountDue: int) {

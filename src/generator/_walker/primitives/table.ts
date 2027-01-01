@@ -48,7 +48,7 @@ import {
   testidAttr,
   walk,
 } from "../walker-core.js";
-import { emitQueryView } from "./controls.js";
+import { emitQueryView, rowHasNoId } from "./controls.js";
 
 const SORT_HEADER = "../lib/sort-header";
 
@@ -75,28 +75,26 @@ function refArgName(call: ExprIR & { kind: "call" }, name: string): string | und
   return v && v.kind === "ref" ? v.name : undefined;
 }
 
-/** A list of values: only an entity's row carries an `id`. */
-function hasNoId(type: TypeIR | undefined): boolean {
+/** A list whose rows carry no `id`. */
+function listsNoId(type: TypeIR | undefined, ctx: WalkContext): boolean {
   const list = type?.kind === "optional" ? type.inner : type;
-  return (
-    list?.kind === "array" && ["primitive", "valueobject", "enum", "id"].includes(list.element.kind)
-  );
+  return list?.kind === "array" && rowHasNoId(list.element, ctx);
 }
 
 /** Do these rows key on their position?  Those with no `id` do. */
 function keysOnIndex(rowsArg: ExprIR | undefined, ctx: WalkContext): boolean {
-  const ofProjection = (e: ExprIR): boolean =>
-    e.kind === "ref" &&
-    ctx.target.framework === "react" &&
-    ctx.projectionRows?.has(e.name) === true;
-  if (rowsArg?.kind === "ref") return ofProjection(rowsArg);
+  const bound = (e: ExprIR): boolean =>
+    e.kind === "ref" && ctx.target.framework === "react" && ctx.rowsWithoutId?.has(e.name) === true;
+  if (rowsArg?.kind === "ref") return bound(rowsArg);
   if (rowsArg?.kind !== "member") return false;
   // `rows.items` of a paged list is its page of rows, even where the aggregate
   // has an `items` of its own.
-  if (rowsArg.receiverType.kind === "genericInstance") return ofProjection(rowsArg.receiver);
+  const { receiverType } = rowsArg;
+  if (receiverType.kind === "genericInstance" && receiverType.ctor !== "provenanced")
+    return bound(rowsArg.receiver);
   if (readsPlainArray(rowsArg, ctx)) return true;
   const live = ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
-  return live ? hasNoId(rowsArg.memberType) : containmentRowKey(rowsArg, ctx) !== undefined;
+  return live ? listsNoId(rowsArg.memberType, ctx) : containmentRowKey(rowsArg, ctx) !== undefined;
 }
 
 export function emitTable(

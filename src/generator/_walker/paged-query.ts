@@ -19,6 +19,7 @@
 
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
+import { answersOneRecord } from "../../ir/util/collection-op-site.js";
 import { type ApiHookDetectorContext, tryDetectApiHook } from "./api-hook-detector.js";
 import type { WalkerModel } from "./walker-model.js";
 
@@ -72,10 +73,10 @@ export function queryShape(ofArg: ExprIR, ctx: PagedQueryContext): QueryShape {
   // An explicit route answers its handler's return type: a record is one, a list is many.
   if (detected?.kind === "route" && ofArg.kind === "call" && ofArg.callKind === "page-api-op") {
     const ret = ofArg.pageApiOp.responseType;
-    if (ret?.kind === "genericInstance" && ret.ctor === "paged")
-      return { paged: true, single: false };
-    const inner = ret?.kind === "optional" ? ret.inner : ret;
-    return { paged: false, single: inner !== undefined && inner.kind !== "array" };
+    return {
+      paged: ret?.kind === "genericInstance" && ret.ctor === "paged",
+      single: answersOneRecord(ofArg.pageApiOp),
+    };
   }
   if (detected?.kind !== "aggregate") return { paged: false, single: false };
   // `byId` is a STANDARD op with no declared find to inspect, and it is the

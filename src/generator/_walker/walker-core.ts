@@ -831,9 +831,9 @@ export interface Sink {
    *  separate map keeps LIST bindings from being mistaken for record ones by
    *  the `OperationForm`/`Action` resolution that reads `paramTypes`.) */
   listRowAggregates?: ReadonlyMap<string, string>;
-  /** `data:` params bound to the rows of a list-shaped projection: plain
-   *  records of the `select`, with no `id` of their own. */
-  projectionRows?: ReadonlySet<string>;
+  /** `data:` params bound to rows that carry no `id` (`rowHasNoId`): a projection's,
+   *  a workflow's instances, a record that declares none. */
+  rowsWithoutId?: ReadonlySet<string>;
   /** Set by `emitTabs` to the first `Tabs`' default value — drives the shell's
    *  controlled tab-state declaration (Vue). Optional; only the tabs path writes it. */
   tabsDefault?: string;

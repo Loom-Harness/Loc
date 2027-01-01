@@ -289,11 +289,11 @@ Card {
 
 - Every field a Detail page shows belongs to exactly one of `fields` and `cards`. An entity part has no `cards`: its columns and lines show all of it.
 - A field the api never sends (`secret`, `internal`) is not shown, and one that becomes so later leaves the page by itself. `except:` never needs it, and naming it there is an error: hiding a field asks you to delete it from the `except:` that names it.
-- `of:` names an aggregate, or else an entity part; `columns` takes a workflow that keeps instances too (`columns(of: Checkout, except: [order])`). Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
+- `of:` names an aggregate, or else an entity part; `columns` takes a workflow that keeps instances too (`columns(of: Checkout, except: [order])`). An instance has no `id`, so its table names the row's key: `key: row => row.order`. Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
 - `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—".
 - `columns` leaves nothing out by itself. What `has pages(…)` does not show in a list it names there: what the label column shows already, the bookkeeping of `timestamped` / `attributed`, and every column past the sixth. A field you delete is an error in the `except:` that names it.
 
-They expand after every `has` macro, since `pages` writes them, and so do [`actions`](#actions--inside-a-page-body) and [`menu`](#menu--inside-a-frames-nav). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
+They expand after every `has` macro, since `pages` writes them, and so do [`actions`](#actions--inside-a-page-body), [`stats`](#stats--inside-a-group) and [`menu`](#menu--inside-a-frames-nav). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
 
 ## `actions` — inside a page body
 
@@ -328,6 +328,28 @@ DestroyForm { CoreApi.destroyTask(id: id), testid: "tasks-destroy" }
 - A command of your own that one of the apis routes to the record (`route POST "/tasks/{id}/rename" send Ordering.Rename`) is offered too.
 - A soft delete is an `Action` that leaves for the list, and it takes the place of the hard delete.
 - After a delete the page leaves for the list of the aggregate. A ui without that page is refused (`loom.page-macro-no-list`), unless `except:` names the delete.
+
+## `stats` — inside a `Group`
+
+`stats` stands in a `Group` and writes a `Stat` per figure of a projection's row. `home` writes it for the totals of `has dashboard`.
+
+```ddd
+QueryView { of: CoreApi.getTaskTotals(), data: t => Group { stats(of: TaskTotals, from: t) } }
+```
+```ddd
+// stats(…), unfolded
+Stat { plural(Task), t.rowCount },
+Stat { "Total cost", Money { t.costSum } }
+```
+```tsx
+<Stat label={"Total cost"} value={<MoneyValue value={ getTaskTotals.data.costSum } />} />
+```
+
+- `of:` names a projection (`Sales.OrderTotals` where two contexts have the name), and `from:` reads its row.
+- A figure is a single value of the row and shows as it does in `columns`: a date, a badge, Yes or No, a link. A value that may be absent or is masked shows "—" then.
+- A figure that the projection selects as a `sum` or a `count`, or that is named `…Sum`, is headed "Total cost", any other by its own name, and `rowCount` by the plural of the aggregate it counts.
+- Lists and value objects other than `Money` have none, and neither has a field the api never sends.
+- `except:` leaves figures out by name; naming one it does not show is an error.
 
 ## `menu` — inside a frame's `Nav`
 
@@ -594,7 +616,7 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | Code | Fires when |
 |---|---|
 | `loom.unknown-macro` | the name is neither a registered macro nor a capability (the message lists the available macros); a second form covers a macro that `invokeMacro`s an unknown child |
-| `loom.macro-target-mismatch` | `has scaffold` on an aggregate — the macro's `target` ≠ the host kind |
+| `loom.macro-target-mismatch` | `has handlers` on an aggregate — the macro's `target` ≠ the host kind |
 | `loom.macro-arg-unknown` | an arg name the macro doesn't declare (the message lists the declared params) |
 | `loom.macro-arg-duplicate` | the same arg name twice in one call |
 | `loom.macro-arg-missing` | a required param omitted (no `default`, not a `refList`, not an `optional` ref) |

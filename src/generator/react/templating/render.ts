@@ -18,7 +18,7 @@
 //                          walker's `CreateForm(of: <Agg>)` emission.
 // ---------------------------------------------------------------------------
 
-import type { BoundedContextIR, PageIR, ThemeIR } from "../../../ir/types/loom-ir.js";
+import type { BoundedContextIR, ThemeIR } from "../../../ir/types/loom-ir.js";
 import { sessionTexts } from "../../_frontend/auth-ui.js";
 import { finalizeFrontendModule } from "../../_frontend/ts-frontend-symbols.js";
 import { spellMarkers } from "../../_imports/symbol.js";
@@ -58,13 +58,12 @@ interface SessionBinding {
 
 /** Render `src/App.tsx` — routing + provider chain + sidebar. */
 export function renderAppShell(
-  aggs: readonly import("./preparers/app-shell.js").AppShellAggregate[],
+  aggs: readonly { readonly name: string }[],
   workflows: readonly { readonly name: string }[],
   systemName: string,
-  sidebarOverride: import("./view-models.js").NavSectionVM[] | undefined,
+  sidebar: import("./view-models.js").NavSectionVM[],
   extraRoutes: import("./preparers/app-shell.js").ExtraPageRoute[] | undefined,
   pack: LoadedPack,
-  hasScaffoldHome: boolean = true,
   outOfShellRoutes: import("./preparers/app-shell.js").ExtraPageRoute[] | undefined = undefined,
   /** One entry per area `frame:` (walked markup + route bucket), and the
    *  deduped pack imports that markup needs. */
@@ -83,18 +82,10 @@ export function renderAppShell(
       }>
     | undefined = undefined,
   layoutImports: ReadonlyArray<{ specifier: string; from: string }> | undefined = undefined,
-  /** Observable workflows (workflow-instance-visibility.md) — get read-only
-   *  instance list/detail routes. */
-  observableWorkflows: readonly { readonly name: string }[] = [],
   /** True when the ui declares `on <channel>.<Event>` live-event handlers
    *  and the realtime wire exists — App imports and mounts the renderless
    *  `<RealtimeHandlers />` component (channels.md Part I). */
   hasRealtimeHandlers = false,
-  /** Whether a scaffold-synthesised `WorkflowsIndex` page
-   *  exists — gates the `/workflows` index import+route so an
-   *  explicit (non-scaffold) workflow page doesn't dangle against a
-   *  missing index module.  Mirrors `hasScaffoldHome`. */
-  hasWorkflowsIndex: boolean = true,
   /** Whether this deployable is `auth: ui` (verified session claims
    *  available client-side).  Gates the menu-link `requires` hiding in the
    *  App-shell template — the `useSession`/`currentUser` binding + per-link
@@ -104,13 +95,8 @@ export function renderAppShell(
   /** Whether this UI is i18n-enabled — threads to the shell chrome tokens +
    *  the `{ t }` import (M-T1.11, pack-chrome). */
   i18nEnabled = false,
-  /** Conventional-slot → emitted module specifier for this ui's pages
-   *  (`buildPageModuleIndex`).  Lets the shell import where each scaffold page
-   *  ACTUALLY landed instead of reconstructing the path by convention. */
+  /** Conventional slot → module specifier of the page the shell mounts there. */
   pageModules: ReadonlyMap<string, string> = new Map(),
-  /** The ui's pages, so a DEFAULT sidebar entry inherits the `requires` gate of
-   *  the page it links to (M-T3.15-C3). */
-  uiPages: readonly PageIR[] = [],
   /** Two or more locales ship — the shell header mounts the `LocaleSwitcher`
    *  and the root re-renders on a locale switch. */
   localeSwitchable = false,
@@ -157,21 +143,16 @@ export function renderAppShell(
     aggs,
     workflows,
     systemName,
-    sidebarOverride,
+    sidebar,
     extraRoutes,
-    hasScaffoldHome,
     outOfShellRoutes,
     namedLayouts,
     layoutImports,
-    observableWorkflows,
-    hasWorkflowsIndex,
     authUi,
     i18nEnabled,
     pageModules,
-    uiPages,
     localeSwitchable,
     subframes?.routes ?? [],
-    shellVisitors,
   );
   // Each layout binds `currentUser` when its markup reads it.  The generated
   // shell under a public page always does: it offers Sign in or Sign out.

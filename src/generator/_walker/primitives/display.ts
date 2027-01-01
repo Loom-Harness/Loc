@@ -23,6 +23,12 @@ import {
 import type { WalkContext } from "../walker-core.js";
 import { positionalChildren, styleAttr, testidAttr, walk } from "../walker-core.js";
 
+/** An element, or a choice between elements (`t.best != null ? Text { t.best } : …`). */
+const isMarkup = (e: ExprIR): boolean =>
+  e.kind === "ternary"
+    ? isMarkup(e.then) && isMarkup(e.otherwise)
+    : e.kind === "call" && isWalkerPrimitive(e.name);
+
 export function emitStat(call: ExprIR & { kind: "call" }, ctx: WalkContext, depth: number): string {
   // Stat(label, value) — small headline-stat card.  No dedicated
   // component on either pack; both compose two stacked text
@@ -39,10 +45,7 @@ export function emitStat(call: ExprIR & { kind: "call" }, ctx: WalkContext, dept
   // coerces the nested call to nothing and renders the slot EMPTY, silently
   // dropping the only way to put a currency figure on a KPI card.
   const valueArg = positionalArgs(call)[1];
-  const nestedValue =
-    valueArg?.kind === "call" && isWalkerPrimitive(valueArg.name)
-      ? walk(valueArg, ctx, depth + 1)
-      : undefined;
+  const nestedValue = valueArg && isMarkup(valueArg) ? walk(valueArg, ctx, depth + 1) : undefined;
   return renderPrimitive(ctx, "primitive-stat", {
     // `statLabel`/`statValue` are user-visible text slots — a plain literal is
     // translated through `t()` when the body opted into i18n, keyed to the

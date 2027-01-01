@@ -90,6 +90,28 @@ export async function publicPagesProbe(browser, origin) {
     await shown(page, "kiosk stand").waitFor();
     await shown(page, "kiosk open").waitFor();
   });
+  const pinged = await fetch(`${origin}/api/notices/${id}/ping`, { method: "POST" });
+  if (pinged.status >= 300) why.push(`a visitor's ping of a public row answers ${pinged.status}`);
+  for (let i = 0; i < 200; i++) {
+    if ((await fetch(`${origin}/api/projections/tolls/${id}`)).status !== 404) break;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  const toll = async () => {
+    await page.goto(`${origin}/toll/${id}`);
+    const fee = await page.getByTestId("toll-fee").textContent();
+    if (!/2\.50/.test(fee ?? "")) throw new Error(`the fee reads ${fee}`);
+    const hits = await page.getByTestId("toll-hits").textContent();
+    if (!/Hits/.test(hits ?? "") || /\d/.test(hits)) throw new Error(`the hits read ${hits}`);
+  };
+  await check("signed out: a folded projection shows its row without the masked field", toll);
+  await check("signed out: fields named as collection ops show, and a workflow's instances list", async () => {
+    await page.goto(`${origin}/figures`);
+    for (const text of ["sum 4 of 1", "watched"]) await shown(page, text).waitFor();
+    for (const id of ["sizes-avg", "sizes-min", "sizes-max"]) {
+      const figure = await page.getByTestId(id).textContent();
+      if (!/4/.test(figure ?? "")) throw new Error(`${id} reads ${figure}`);
+    }
+  });
   for (const [path, body] of [
     ["/kiosk/till", "kiosk till"],
     ["/tasks", "Tasks"],
@@ -160,6 +182,7 @@ export async function publicPagesProbe(browser, origin) {
     await shown(page, "votes hidden").waitFor();
     await shown(page, "BRING A CHAIR").waitFor();
   });
+  await check("signed in: so does a folded projection for a user its mask refuses", toll);
   await check("signed in: the area's frame knows the user", async () => {
     await page.goto(`${origin}/kiosk`);
     await shown(page, "kiosk staff").waitFor();

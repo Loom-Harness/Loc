@@ -64,6 +64,8 @@ export function buildWorkflowPageObject(
   selectStyle: SelectStyle = "combobox",
   /** The live frontend (`fillBlock`). */
   live = false,
+  /** The route the ui's own form page declares. */
+  route?: string,
 ): string {
   const slug = snake(wf.name);
   const className = `${upperFirst(wf.name)}WorkflowPage`;
@@ -75,7 +77,7 @@ export function buildWorkflowPageObject(
   ];
   lines.push("");
   lines.push(`export class ${className} {`);
-  lines.push(`  static readonly url = "/workflows/${slug}";`);
+  lines.push(`  static readonly url = ${JSON.stringify(route ?? `/workflows/${slug}`)};`);
   // Explicit field declaration + constructor assignment, not a
   // parameter property — see emit/value-objects.ts's renderValueObject.
   lines.push(`  readonly page: Page;`);
@@ -116,7 +118,7 @@ export function buildWorkflowPageObject(
     lines.push(click);
     lines.push(`    await answered;`);
   } else {
-    const landed = path.replaceAll("/", "\\/").replace(":id", "[^\\/]+");
+    const landed = path.replaceAll("/", "\\/").replace(/:\w+/, "[^\\/]+");
     lines.push(click);
     lines.push(`    await this.page.waitForURL(/${landed}$/);`);
   }
@@ -136,7 +138,7 @@ function landingPath(landing: WorkflowLanding): string | undefined {
     case "instance":
       return landing.route;
     case "record":
-      return `/${landing.segment}/:id`;
+      return landing.route;
     case "index":
       return "/workflows";
     case "stay":

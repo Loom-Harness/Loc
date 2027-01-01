@@ -216,7 +216,7 @@ export function preserveArtifacts(genDir, workDir) {
 }
 
 /** The bundled boot: createApp on PGlite, served (static dist + /api) over one HTTP origin. */
-function serverEntrySource({ deplDir }) {
+function serverEntrySource({ deplDir, delivers }) {
   const J = JSON.stringify;
   // A backend that signs callers in, booted through `createApp` alone, has no
   // verifier and answers every request 401: register its own, against the
@@ -229,10 +229,12 @@ function serverEntrySource({ deplDir }) {
   // The tenant switch gate reads the registry and writes the access record
   // through what `bootApp` binds (`registerOrgRegistry`), as in run.mjs: a
   // deployable that has one boots like its entrypoint, which also runs the
-  // first-boot seeds.
+  // first-boot seeds.  So does a case whose pages show what an event's listener
+  // wrote (`delivers`): the relay that hands the event over starts there.
   const bootPath = join(deplDir, "host", "boot.ts");
   const boots =
-    existsSync(bootPath) && /\bregisterOrgRegistry\(/.test(readFileSync(bootPath, "utf8"));
+    existsSync(bootPath) &&
+    (delivers || /\bregisterOrgRegistry\(/.test(readFileSync(bootPath, "utf8")));
   return `
 ${auth}${MIGRATOR_IMPORT}
 ${boots ? `import { bootApp } from ${J(bootPath)};` : `import { createApp } from ${J(join(deplDir, "host/app.ts"))};`}
@@ -255,7 +257,8 @@ export async function startServer({ distDir, port = 0 }) {
   const pglite = new PGlite();
   const db = drizzle(pglite, { schema });
   ${applyMigrationsStmt(deplDir)}
-  const app = ${boots ? "(await bootApp(db)).app" : "createApp(db)"};
+  const booted = ${boots ? "await bootApp(db)" : "{ app: createApp(db), stop: async () => {} }"};
+  const { app } = booted;
   const server = createServer(async (req, res) => {
     try {
       const p = new URL(req.url, "http://localhost").pathname;
@@ -292,17 +295,18 @@ export async function startServer({ distDir, port = 0 }) {
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   return {
     port: server.address().port,
-    close: () => new Promise((r) => { server.closeAllConnections(); server.close(() => { try { pglite.close?.(); } catch {} r(); }); }),
+    close: () => new Promise((r) => { server.closeAllConnections(); server.close(async () => { try { await booted.stop(); await pglite.close?.(); } catch {} r(); }); }),
   };
 }
 `;
 }
 
-/** Bundle + import the boot module; returns { startServer }. */
-export async function buildServerModule(deplDir, workDir) {
+/** Bundle + import the boot module; returns { startServer }.  `delivers` starts what
+ *  hands events to their listeners. */
+export async function buildServerModule(deplDir, workDir, { delivers = false } = {}) {
   const entry = join(workDir, "server-entry.mts");
   const bundle = join(workDir, "server-bundle.mjs");
-  writeFileSync(entry, serverEntrySource({ deplDir }));
+  writeFileSync(entry, serverEntrySource({ deplDir, delivers }));
   const { build } = await import("esbuild");
   await build({
     entryPoints: [entry],

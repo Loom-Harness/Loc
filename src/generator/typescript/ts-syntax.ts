@@ -2,13 +2,30 @@
 // carries no parentheses, quotes or joins a person would leave out.
 
 import type { ExprIR } from "../../ir/types/loom-ir.js";
-import { blankTsLiterals } from "../../util/ts-scan.js";
+import { CLOSE, OPEN } from "../_imports/symbol.js";
 
 const GROUP = /\([^()[\]]*\)|\[[^()[\]]*\]/g;
 
-/** `text` with every literal emptied and every bracketed group reduced to one mark. */
+/** A name another module declares, until its import is written (`_imports/symbol.ts`). */
+const REFERENCE = new RegExp(`${OPEN}[^${CLOSE}]*${CLOSE}`, "g");
+const LITERAL = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
+
+/** `text` at its own length, each reference and each string a name of underscores;
+ *  undefined for one with a slash or a backtick beside those.  It may open a regex, a
+ *  template or a comment, whose brackets and quotes group nothing: whoever asks then keeps
+ *  every parenthesis, because one lost here changes the condition. */
+function masked(text: string): string | undefined {
+  const name = (part: string): string => "_".repeat(part.length);
+  const mask = text.replace(REFERENCE, name).replace(LITERAL, name);
+  return /[`/]/.test(mask) ? undefined : mask;
+}
+
+/** The outline of a text that cannot be read: it binds looser than any operator. */
+const UNREAD = "_ ?? _";
+
+/** `text` with every literal a name and every bracketed group reduced to one mark. */
 function outline(text: string): string {
-  let out = blankTsLiterals(text);
+  let out = masked(text) ?? UNREAD;
   for (let before = ""; before !== out; ) {
     before = out;
     out = out.replace(GROUP, "@");
@@ -19,7 +36,7 @@ function outline(text: string): string {
 /** Whether `text` is a name, a literal or a group, with any calls and members after it:
  *  nothing an operator beside it could split. */
 const isPrimary = (text: string): boolean =>
-  /^(?:[\w$#]+|@|\/\/)(?:@|\??\.[\w$#]+)*$/.test(outline(text));
+  /^(?:[\w$#]+|@)(?:@|\??\.[\w$#]+)*$/.test(outline(text));
 
 /** `text` without the parentheses around the whole of it. */
 export const tsBare = (text: string): string =>

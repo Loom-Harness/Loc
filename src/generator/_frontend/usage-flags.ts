@@ -24,6 +24,8 @@ function clientTypes(contract: FrontendContract, contextNames: readonly string[]
     ...fields(w.events.filter((r) => r.context !== undefined && served.has(r.context))),
     ...fields(w.valueObjects.filter((v) => [...served].some((c) => declaredIn(v, c)))),
     ...fields(w.projections.filter((p) => served.has(p.context))),
+    // Its rows reach a client through a route.
+    ...fields((w.foldedProjections ?? []).filter((p) => served.has(p.context))),
     ...w.workflows
       .filter((x) => served.has(x.context))
       .flatMap((x) => [...(x.params ?? []), ...(x.instance ?? [])].map((f) => f.type)),

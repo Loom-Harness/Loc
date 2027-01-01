@@ -57,6 +57,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.page-primitive-arg-invalid":
     "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   "loom.page-ref-unreachable": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
+  "loom.page-record-optional": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   "loom.page-expr-unrenderable": "16-ui-walker-primitives.md#the-dispatch-model",
   "loom.page-element-parentheses": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   "loom.page-route-invalid": "15-ui-pages-structure.md#page--route-title-body",

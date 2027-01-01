@@ -45,6 +45,8 @@ export const messages = {
     `\`${p.macro}(…)\` has \`${p.name}:\` twice.`,
   "loom.page-macro-argument#no-of": (p: { macro: unknown }) =>
     `\`${p.macro}(…)\` needs \`of:\`, the aggregate or entity part whose fields it shows: \`of: Order\`.`,
+  "loom.page-macro-argument#stats-no-of":
+    "`stats(…)` needs `of:`, the projection whose figures it shows: `stats(of: OrderTotals, from: totals)`.",
   "loom.page-macro-argument#no-from": (p: { macro: unknown }) =>
     `\`${p.macro}(…)\` needs \`from:\`, the record it reads: \`${p.macro}(of: Order, from: data)\`.`,
   "loom.page-macro-argument#from-unknown": (p: {
@@ -67,6 +69,8 @@ export const messages = {
     `\`${p.macro}(of: ${p.name})\`: there is no aggregate or entity part '${p.name}'.`,
   "loom.page-macro-of-unknown#columns": (p: { name: string }) =>
     `\`columns(of: ${p.name})\`: there is no aggregate, workflow or entity part '${p.name}'.`,
+  "loom.page-macro-of-unknown#stats": (p: { name: string }) =>
+    `\`stats(of: ${p.name})\`: there is no projection '${p.name}'.`,
   "loom.page-macro-of-unknown#no-instances": (p: { name: string }) =>
     `\`columns(of: ${p.name})\` shows the instances of a workflow, and '${p.name}' keeps none: it needs exactly one state field that is an id, such as \`order: Order id\`.`,
   "loom.page-macro-of-unknown#no-name": (p: { macro: unknown }) =>
@@ -484,6 +488,15 @@ export const messages = {
     `Page '${p.name}' reads \`id\`, and its route "${p.route}" has no \`:id\`.  Give the route one ` +
     `(\`page ${p.name}(id: <Aggregate> id) { route: "/…/:id" … }\`), or name a record the page has ` +
     `read (\`row.id\`).`,
+  "loom.page-record-optional": (p: {
+    primitive: unknown;
+    name: unknown;
+    operation: unknown;
+    type: unknown;
+  }) =>
+    `\`${p.primitive} { ${p.name}.${p.operation} }\` needs a record, and '${p.name}: ${p.type}?' may ` +
+    `hold none. Put it in a component that takes the record (\`component C(${p.name}: ${p.type})\`) and ` +
+    `ask for null where that one is used: \`x != null ? … : …\`, with \`C { ${p.name}: x }\` for the record.`,
   "loom.op-form-needs-route-id": (p: {
     name: unknown;
     route: unknown;

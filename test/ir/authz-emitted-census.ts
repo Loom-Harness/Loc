@@ -2088,12 +2088,34 @@ export interface MaskFact {
   readonly aggregate: string;
   /** The masked fields, by declared (camelCase) name. */
   readonly fields: readonly string[];
-  /** The string constants every masked field's predicate renders. */
-  readonly markers: readonly string[];
+  /** The string constants each masked field's own predicate renders, by field. */
+  readonly markers: ReadonlyMap<string, readonly string[]>;
   /** Each contained part carrying masked wire fields of its own.  Every
    *  backend but java inlines the part's redaction into the root serializer;
    *  java gives the part record its own `fromMasked`. */
-  readonly parts: readonly { readonly name: string; readonly fields: readonly string[] }[];
+  readonly parts: readonly {
+    readonly name: string;
+    readonly fields: readonly string[];
+    readonly markers: ReadonlyMap<string, readonly string[]>;
+  }[];
+}
+
+/** The string constants a mask predicate renders. */
+function markersOf(pred: ExprIR): string[] {
+  const markers = new Set<string>();
+  walkExprDeep(pred, (n) => {
+    if (n.kind === "literal" && n.lit === "string") markers.add(n.value.replace(/^"|"$/g, ""));
+  });
+  return [...markers];
+}
+
+/** How many masked fields' predicates render each string: a redacting serializer
+ *  carries it that often. */
+function markerCounts(rules: readonly ReadonlyMap<string, readonly string[]>[]) {
+  const out = new Map<string, number>();
+  for (const marker of rules.flatMap((r) => [...r.values()].flat()))
+    out.set(marker, (out.get(marker) ?? 0) + 1);
+  return out;
 }
 
 export function maskFacts(model: LoomModel): MaskFact[] {
@@ -2114,22 +2136,15 @@ export function maskFacts(model: LoomModel): MaskFact[] {
             }))
             .filter((p) => p.wire.length > 0);
           if (masked.length === 0 && parts.length === 0) continue;
-          const markers = new Set<string>();
-          const preds = [
-            ...masked.map(([, pred]) => pred),
-            ...parts.flatMap((p) => p.wire.map((w) => wireMask(w)!)),
-          ];
-          for (const pred of preds) {
-            walkExprDeep(pred, (n) => {
-              if (n.kind === "literal" && n.lit === "string")
-                markers.add(n.value.replace(/^"|"$/g, ""));
-            });
-          }
           out.push({
             aggregate: agg.name,
             fields: masked.map(([name]) => name),
-            markers: [...markers],
-            parts: parts.map((p) => ({ name: p.name, fields: p.wire.map((w) => w.name) })),
+            markers: new Map(masked.map(([name, pred]) => [name, markersOf(pred)])),
+            parts: parts.map((p) => ({
+              name: p.name,
+              fields: p.wire.map((w) => w.name),
+              markers: new Map(p.wire.map((w) => [w.name, markersOf(wireMask(w)!)])),
+            })),
           });
         }
       }
@@ -2289,13 +2304,29 @@ export function maskSweep(
         if (!isNodeVariant(variant) || reachedAt(files, file, lineOf(text, at))) masked++;
         // Every masked field the window must redact: the root's, plus each
         // contained part's where the backend inlines the part's redaction.
-        const expected =
-          fact.fields.length +
-          (m.partRecord ? 0 : fact.parts.reduce((n, p) => n + p.fields.length, 0));
-        for (const marker of fact.markers) {
+        const rules = [fact.markers, ...(m.partRecord ? [] : fact.parts.map((p) => p.markers))];
+        for (const [marker, expected] of markerCounts(rules)) {
           if (count(window, `"${marker}"`) < expected) {
             findings.push(
               `M1 ${variant} ${fact.aggregate}: masked serializer at ${short}:${lineOf(text, at)} carries "${marker}" ${count(window, `"${marker}"`)}× for ${expected} masked field(s)`,
+            );
+          }
+        }
+        // Node writes a masked field as `name: <its rule> ? … : null`, so each is
+        // read under its own rule: the counts alone let two rules change places.
+        // An audited read takes the fields from `<agg>Shown`, in the same file.
+        const shownAt = text.indexOf(`export function ${lowerFirst(fact.aggregate)}Shown(`);
+        const written =
+          shownAt >= 0 && window.includes(`${lowerFirst(fact.aggregate)}Shown(`)
+            ? text.slice(shownAt, scopeAt(scopes, shownAt + 1).end)
+            : window;
+        for (const [field, markers] of isNodeVariant(variant) ? rules.flatMap((r) => [...r]) : []) {
+          const values = [
+            ...written.matchAll(new RegExp(`\\b${esc(field)}: (.*?) : null\\b`, "gs")),
+          ].map((v) => v[1]!);
+          if (!values.some((v) => markers.every((mk) => v.includes(`"${mk}"`)))) {
+            findings.push(
+              `M1 ${variant} ${fact.aggregate}.${field}: masked serializer at ${short}:${lineOf(text, at)} does not write it under its own rule`,
             );
           }
         }
@@ -2316,10 +2347,10 @@ export function maskSweep(
           const at = hit.index ?? 0;
           const window = text.slice(at, scopeAt(scopes, at + 1).end);
           masked++;
-          for (const marker of fact.markers) {
-            if (count(window, `"${marker}"`) < p.fields.length) {
+          for (const [marker, expected] of markerCounts([p.markers])) {
+            if (count(window, `"${marker}"`) < expected) {
               findings.push(
-                `M1 ${variant} ${fact.aggregate}.${p.name}: masked part mapper at ${short}:${lineOf(text, at)} carries "${marker}" ${count(window, `"${marker}"`)}× for ${p.fields.length} masked field(s)`,
+                `M1 ${variant} ${fact.aggregate}.${p.name}: masked part mapper at ${short}:${lineOf(text, at)} carries "${marker}" ${count(window, `"${marker}"`)}× for ${expected} masked field(s)`,
               );
             }
           }
@@ -2374,7 +2405,7 @@ export function maskSweep(
           let from = at;
           for (let k = 0; k < 6 && from > 0; k++) from = text.lastIndexOf("\n", from - 1);
           const guard = text.slice(Math.max(0, from), at + hit[0].length);
-          if (!fact.markers.every((mk) => guard.includes(`"${mk}"`))) {
+          if (!fact.markers.get(field)!.every((mk) => guard.includes(`"${mk}"`))) {
             findings.push(
               `M3 ${variant} ${fact.aggregate}.${field}: audit-history entry at ${short}:${lineOf(text, at)} is not under the mask predicate`,
             );

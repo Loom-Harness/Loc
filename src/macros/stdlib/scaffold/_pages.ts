@@ -14,15 +14,11 @@ import {
   isCreate,
   isIdType,
   isPage,
-  isProjection,
   isProperty,
   isRouteProp,
-  type Projection,
   type TypeRef,
 } from "../../../language/generated/ast.js";
 import { boundDecl, isBoundDecl, tenancyDecls } from "../../../language/tenancy-scope.js";
-import { exactDecimalType } from "../../../util/exact-decimal.js";
-import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -66,7 +62,7 @@ import {
   scaffoldWorkflowForm,
   scaffoldWorkflowsIndex,
 } from "./_body-builders.js";
-import { dashboardFieldsFor, summableFields } from "./_dashboard-shared.js";
+import { dashboardFieldsFor } from "./_dashboard-shared.js";
 import {
   hasScaffoldHandler,
   instanceGetHandlerName,
@@ -395,22 +391,19 @@ export function homePage(
    *  tiles above the summary cards. */
   listed: ReadonlyMap<Aggregate, string>,
   ui: Ui,
+  facts?: MacroFacts,
 ): Page {
   const aggregates = [...listed.keys()];
   const kpis = [...listed].flatMap(([agg, api]) => {
     const found = dashboardFieldsFor(agg);
     const route = found && projectionRouteFor(agg, found.projection, api);
     if (!route) return [];
-    // A `<field>Sum` tile is money iff the SOURCE field is — the projection row
-    // carries no type the walker can read, so the aggregate decides.  A
-    // hand-written projection's own money fields are too, under any name.
-    const moneyFields = [
-      ...summableFields(agg)
-        .filter((f) => f.primitive === "money")
-        .map((f) => `${f.name}Sum`),
-      ...declaredMoneyFields(agg, found.projection),
-    ];
-    return [{ aggregate: agg.name, route, ...found, moneyFields }];
+    const { projection, fields } = found;
+    const ctx = agg.$container as BoundedContext;
+    // The projection is named after the aggregate, so where its name is shared, so is this.
+    const shared = facts?.sharedName?.(agg.name) || facts?.sharedName?.(projection);
+    const of = shared ? `${ctx.name}.${projection}` : projection;
+    return [{ aggregate: agg.name, route, of, fields }];
   });
   return page({
     name: "Home",
@@ -431,19 +424,6 @@ export function homePage(
         .map((agg) => ({ aggregate: agg.name, label: humanize(plural(agg.name)) })),
     }),
     menu: { hidden: boolLit(true) },
-  });
-}
-
-/** The `money` and built-in `Money` fields the projection `name` declares, when
- *  the author wrote it. */
-function declaredMoneyFields(agg: Aggregate, name: string): string[] {
-  const ctx = agg.$container as BoundedContext;
-  const declared = ctx.members.find((m): m is Projection => isProjection(m) && m.name === name);
-  return (declared?.members ?? []).filter(isProperty).flatMap((p) => {
-    const base = p.type.base;
-    const amount =
-      !p.type.array && base.$type === "PrimitiveType" && exactDecimalType(base).name === "money";
-    return amount || isMoneyTypeRef(p.type) ? [p.name] : [];
   });
 }
 

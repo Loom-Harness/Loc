@@ -115,6 +115,7 @@ export function checkBody(e: ExprIR | undefined, ctx: BodyCheckCtx, diags: LoomD
       }
       // F1 — `Action(<inst>.<op>)` with a parameterized operation.
       if (e.callKind === "free" && e.name === "Action") checkActionParams(e, ctx, diags);
+      if (e.callKind === "free" && RUNS_ON_A_RECORD.has(e.name)) checkRecordPresent(e, ctx, diags);
       // Named-action payload conformance — a bare `onSubmit:`/`onRowClick:`
       // action reference must match (arity) what the primitive supplies.
       checkActionPayload(e, ctx, diags);
@@ -383,9 +384,36 @@ function checkLambdaAction(value: ExprIR, ctx: BodyCheckCtx, diags: LoomDiagnost
   });
 }
 
+/** The primitives that take `<record>.<operation>`. */
+const RUNS_ON_A_RECORD: ReadonlySet<string> = new Set(["Action", "OperationForm"]);
+
+/** `Action { t.close }` on a `t: Task?`: the write's hook is declared with the
+ *  component, outside any `t != null ? … : …` around the button, so it has no record to
+ *  bind.  The component that takes the record itself has one. */
+function checkRecordPresent(
+  call: Extract<ExprIR, { kind: "call" }>,
+  ctx: BodyCheckCtx,
+  diags: LoomDiagnostic[],
+): void {
+  const arg0 = call.args[0];
+  if (arg0?.kind !== "member" || arg0.receiver.kind !== "ref") return;
+  const { name, type } = arg0.receiver;
+  if (type?.kind !== "optional" || type.inner.kind !== "entity") return;
+  diags.push({
+    severity: "error",
+    code: "loom.page-record-optional",
+    message: diagMessage("loom.page-record-optional", {
+      primitive: call.name,
+      name,
+      operation: arg0.member,
+      type: type.inner.name,
+    }),
+    source: ctx.where,
+  });
+}
+
 /** F1 — flag an `Action(<inst>.<op>)` whose resolved public operation
  *  takes parameters (the walker drops them, emitting `mutateAsync({})`). */
-
 function checkActionParams(
   call: Extract<ExprIR, { kind: "call" }>,
   ctx: BodyCheckCtx,

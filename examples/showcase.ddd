@@ -573,6 +573,7 @@ system DevPlatform {
                 },
                 Toolbar {
                     Heading { "Projects", level: 2 },
+                    Text { `{projects.data.total} projects`, testid: "projects-total" },
                     Button { "New project", to: ProjectNew(), testid: "projects-create" }
                 },
                 QueryView {

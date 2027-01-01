@@ -11,10 +11,19 @@ const routes = (...paths: string[]) => new Map(paths.map((p, i) => [`P${i}`, p])
 
 describe("workflowLanding", () => {
   it.each([
-    ["the record's page", routes("/items/:id", "/workflows"), { kind: "record", segment: "items" }],
+    [
+      "the record's page",
+      routes("/items/:id", "/workflows"),
+      { kind: "record", route: "/items/:id" },
+    ],
+    [
+      "the record's page at a route of its own",
+      new Map([["/items/:id", "/i/:item/open"]]),
+      { kind: "record", route: "/i/:item/open" },
+    ],
     ["the workflow index without one", routes("/items/new", "/workflows"), { kind: "index" }],
     ["nowhere without either", routes("/note"), { kind: "stay" }],
-    ["the record's page on a frozen frontend", undefined, { kind: "record", segment: "items" }],
+    ["the record's page on a frozen frontend", undefined, { kind: "record", route: "/items/:id" }],
   ])("is %s", (_name, pageRoutes, landing) => {
     expect(workflowLanding(run, pageRoutes)).toEqual(landing);
   });

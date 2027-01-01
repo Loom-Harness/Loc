@@ -3,7 +3,7 @@
 // detection (via emitExpr), navigation, lambda handlers, and aggregate
 // lookups, so they pull the core walk/expr/stmt helpers.
 
-import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { type ExprIR, isPayloadDeclKind, type TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { lowerFirst } from "../../../util/naming.js";
@@ -55,6 +55,7 @@ import {
   walk,
 } from "../walker-core.js";
 import type { WalkerAggregate, WalkerOperation } from "../walker-model.js";
+import { recordRoute } from "./generated-routes.js";
 export function emitIdLink(
   call: ExprIR & { kind: "call" },
   ctx: WalkContext,
@@ -86,7 +87,12 @@ export function emitIdLink(
   // verification.
   const agg = ctx.aggregatesByName.get(aggName);
   const slug = agg ? routeSegmentFor(agg.name) : routeSegmentFor(aggName);
-  ctx.usesRouterLink = true;
+  // The Detail page may stand at a route of its own; one that asks for more than the
+  // record cannot be linked by its id, so the id is shown without a link.
+  const route = recordRoute(ctx, slug);
+  const linked = route !== undefined || !ctx.pageRoutes?.has(`/${slug}/:id`);
+  const [before, after] = (route ?? `/${slug}/:id`).split(/:\w+/) as [string, string];
+  if (linked) ctx.usesRouterLink = true;
   // The link LABEL is the referenced record's `display` when it has one, read
   // by a per-cell child the target wraps around the pack's truncated-id label
   // (which stays as the loading / error / no-display fallback).  Not for a
@@ -99,7 +105,9 @@ export function emitIdLink(
       : undefined;
   return renderPrimitive(ctx, "primitive-id-link", {
     idExpr,
-    pathPrefix: underRouteBase(`/${slug}/`, ctx),
+    unlinked: !linked,
+    pathPrefix: underRouteBase(before, ctx),
+    pathSuffix: after,
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
     refOpen: wrap?.open ?? "",
@@ -941,9 +949,9 @@ export function renderQueryView(
           : ctx.listRowAggregates,
         pagedEnvelopeBindings: childPagedEnvelopeBindings,
         wholeListBindings: childWholeListBindings,
-        projectionRows: readsProjectionRows(ofArg, listDetected, ctx)
-          ? new Set([...(ctx.projectionRows ?? []), data.param])
-          : shadow(ctx.projectionRows, data.param),
+        rowsWithoutId: readsRowsWithoutId(ofArg, listDetected, ctx)
+          ? new Set([...(ctx.rowsWithoutId ?? []), data.param])
+          : shadow(ctx.rowsWithoutId, data.param),
         // A non-`single` `data:` param IS a collection, however the target
         // spells the access — but it carries no array `TypeIR` (lowering leaves
         // UI-primitive lambda params at the `string` placeholder), so a
@@ -1008,7 +1016,7 @@ export function renderQueryView(
 }
 
 /** The read answers rows of a projection, by its own name or over a route. */
-function readsProjectionRows(
+function readsRowsWithoutId(
   ofArg: ExprIR,
   detected: DataAccess | null | undefined,
   ctx: WalkContext,
@@ -1019,7 +1027,22 @@ function readsProjectionRows(
   let row = ofArg.pageApiOp.responseType;
   if (row?.kind === "genericInstance") row = row.arg;
   else if (row?.kind === "array") row = row.element;
-  return row?.kind === "entity" && row.declKind === "projection";
+  return rowHasNoId(row, ctx);
+}
+
+/** A row of `type` carries no `id`: a plain value, a projection's row, a workflow's
+ *  instance (keyed by its correlation field), a record that declares none. */
+export function rowHasNoId(type: TypeIR | undefined, ctx: WalkContext): boolean {
+  if (type === undefined) return false;
+  if (type.kind !== "entity") return ["primitive", "valueobject", "enum", "id"].includes(type.kind);
+  if (type.declKind === "projection" || type.declKind === "workflow") return true;
+  if (!isPayloadDeclKind(type.declKind)) return false;
+  const record = ctx.model.answeredRecord?.(type);
+  return (
+    record !== undefined &&
+    record.aggregate === undefined &&
+    !record.fields.some((f) => f.name === "id")
+  );
 }
 
 export function emitUserComponent(

@@ -31,7 +31,14 @@
 import { type AstNode, AstUtils, CstUtils, type LangiumDocument } from "langium";
 import type { TextEdit } from "vscode-languageserver";
 import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
-import { _withOrigin, cloneTypeRef } from "../../macros/api/factories.js";
+import {
+  _withOrigin,
+  assignStmt,
+  cloneTypeRef,
+  nameRef,
+  param,
+  requestFieldsBeyond,
+} from "../../macros/api/factories.js";
 import { area } from "../../macros/api/ui-factories.js";
 import { asBefore, macroFacts, resolveMacroArgs, unfoldTargets } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
@@ -39,19 +46,21 @@ import { lookupMacro } from "../../macros/registry.js";
 import { NAME_BOUND_CAPABILITIES } from "../../util/name-bound-capabilities.js";
 import { inLanguageOf } from "../../util/naming.js";
 import { observesReads } from "../../util/observe-ambient.js";
-import { PRINCIPAL_REF_MARK } from "../../util/principal.js";
+import { macroCreateNarrows, PRINCIPAL_REF_MARK } from "../../util/principal.js";
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
   type Area,
   type BoundedContext,
   type Capability,
+  type Create,
   type DeclHeader,
   type HeaderItem,
   isAggregate,
   isAppliedCapability,
   isBoundedContext,
   isCapability,
+  isCreate,
   isObserveDecl,
   isRepository,
   isTypeAtom,
@@ -171,6 +180,9 @@ function unfoldMacroIn(
   } catch {
     return undefined;
   }
+  if (isAggregate(host) && !macroCreateNarrows(call.name))
+    for (const node of produced.flat())
+      if (isCreate(node) && !node.name) _withOrigin(origin, () => nameWholeRequest(host, node));
   // A sibling lands in the host aggregate's context, unless the context
   // already declares that name in source (a second unfold, or a hand-written
   // override, which the expander keeps over the splice).
@@ -274,6 +286,16 @@ function unfoldMacroIn(
   }
 
   return { title: `Unfold macro '${call.name}'`, edits };
+}
+
+/** Name in a macro's canonical create the fields its request carries and it does not
+ *  (`requestFieldsBeyond`): written out, the parameter list is the request. */
+function nameWholeRequest(host: Aggregate, create: Create): void {
+  for (const f of requestFieldsBeyond(host, create)) {
+    if (!f.type) continue;
+    create.params.push(param(f.name, cloneTypeRef(f.type)));
+    create.body.push(assignStmt(f.name, nameRef(f.name)));
+  }
 }
 
 /** Unfold a typed-capability application (`is tenantOwned` /

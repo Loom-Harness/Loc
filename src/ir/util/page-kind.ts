@@ -1,4 +1,4 @@
-import { upperFirst } from "../../util/naming.js";
+import { snake, upperFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import type { PageIR } from "../types/loom-ir.js";
 /** The classification of a page by what the scaffold synthesised it as — an
@@ -160,6 +160,32 @@ export function pageSlotKey(kind: PageKind): string | undefined {
       return "workflows-index";
     case "home":
       return "home";
+    default:
+      return undefined;
+  }
+}
+
+/** The route `has pages(…)` / `home` write for a page of this kind, or `undefined`
+ *  for a `custom` page.  An author's page of the kind's name states its own route,
+ *  which may be another one. */
+export function conventionalRoute(kind: PageKind): string | undefined {
+  switch (kind.kind) {
+    case "aggregate-list":
+      return `/${routeSegmentFor(kind.aggregateName)}`;
+    case "aggregate-new":
+      return `/${routeSegmentFor(kind.aggregateName)}/new`;
+    case "aggregate-detail":
+      return `/${routeSegmentFor(kind.aggregateName)}/:id`;
+    case "workflow-form":
+      return `/workflows/${snake(kind.workflowName)}`;
+    case "workflow-instances-list":
+      return `/workflows/${snake(kind.workflowName)}/instances`;
+    case "workflow-instance-detail":
+      return `/workflows/${snake(kind.workflowName)}/instances/:id`;
+    case "workflows-index":
+      return "/workflows";
+    case "home":
+      return "/";
     default:
       return undefined;
   }
