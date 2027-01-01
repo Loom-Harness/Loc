@@ -1543,9 +1543,29 @@ These can still deadlock:
 - one transaction over several sent commands;
 - rows of an aggregate with a `unique` key, which keep the body's order because one row may take the value another gives up.
 
+Two requests that change the parts or lists of one row do not take each other's change back. Every aggregate is held to this, with `optimisticallyConcurrent` or without:
+
+```ddd
+aggregate Campaign has crud {
+  title: string
+  tags: string[]
+  contains targets: Target[]
+  entity Target { label: string }
+  operation addTarget(label: string) { targets += Target { label: label } }
+  operation rename(title: string) { title := title }
+}
+```
+
+```ts
+// node — ads/campaign.repository.ts: `xmin` is the version the row was loaded with
+stored = await updateRoot(work, "Ads.Campaign", campaign, rows, async (xmin, plain) => …);
+```
+
+Of several `addTarget` sent at once for one campaign, each that answers success is stored. One that loses the race answers 409 with the code `problem.concurrent-write`, and can be sent again as it is. The same holds for changing or removing a part, and for a list of value objects, of scalars or of `X id`. An operation that changes plain fields only, such as `rename`, is not refused: the last write wins among those fields, and the parts stay as the other request left them. Declare `is optimisticallyConcurrent` where a plain field needs the check too.
+
 When Postgres refuses a transaction, because of a deadlock or because it could not be serialized, the request answers 409 with the code `problem.concurrent-write`. Nothing of that transaction is stored and node does not repeat it: the client may send the request again as it is. If the body may already have sent a mail, changed a stored file, queued a job, called another service, run `extern` code or sent a command that committed in another database, the `detail` names that instead of saying that the request can be sent again. An api call to another deployable that answers this 409 is not tried again: it fails the calling body.
 
-<!-- gate: `test/behavioral/save-order.mjs`, `test/behavioral/api-call-steps.mjs`, `test/ir/plan/save-order.test.ts` -->
+<!-- gate: `test/behavioral/save-order.mjs`, `test/behavioral/parallel-appends.mjs`, `test/behavioral/api-call-steps.mjs`, `test/ir/plan/save-order.test.ts` -->
 
 ## Resource consumption
 

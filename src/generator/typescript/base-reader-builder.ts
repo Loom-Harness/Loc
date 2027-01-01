@@ -77,7 +77,7 @@ import {
 import { synthProjectionFinds } from "./projection-finds.js";
 import { recordedAnswer, recordsRow, servedArg, servedParam } from "./read-record.js";
 import { domainClassType, renderModuleExpr } from "./render-module-expr.js";
-import { hydrateRootExpr } from "./repository-find-hydrate.js";
+import { hydrateReadOnlyRoot } from "./repository-find-hydrate.js";
 import { drizzleOrderBy, drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNot, tsPlain } from "./ts-syntax.js";
@@ -203,7 +203,7 @@ export function buildBaseReaderFile(
     const c = byConcrete.get(v.aggregate)!;
     const arm = JSON.stringify(v.discriminator);
     return hydratesFromRow(c)
-      ? [`        case ${arm}: return [${hydrateRootExpr(c, "root", ctx)}];`]
+      ? [`        case ${arm}: return [${hydrateReadOnlyRoot(c, "root", ctx)}];`]
       : [
           `        case ${arm}: {`,
           `          const hit = ${N.stem(c.name)}ById.get(root.id);`,
@@ -432,7 +432,7 @@ export function buildMikroBaseReaderFile(
       ? [
           `        case ${arm}: {`,
           `          const r = row as ${refType(tsNamed(barrel("entities"), rowClassOf(c.name)))};`,
-          `          return [${hydrateRootExpr(c, "r", ctx)}];`,
+          `          return [${hydrateReadOnlyRoot(c, "r", ctx)}];`,
           `        }`,
         ]
       : [

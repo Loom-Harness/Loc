@@ -33,6 +33,15 @@ import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import {
+  asRead,
+  keepSavedLine,
+  listsFrom,
+  listsInRowFunction,
+  rootLocals,
+  rootUpdate,
+  savesAsRead,
+} from "./child-rows.js";
+import {
   aggregateIsAudited,
   stampDocumentUpdateData,
   stampInsertCall,
@@ -77,7 +86,10 @@ import {
 import {
   allOf,
   drizzleDeleteLines,
+  drizzleRootColumns,
+  drizzleRootUpdate,
   drizzleStoredRow,
+  drizzleVersion,
   rowLost,
   tenantOfDelete,
 } from "./stored-row.js";
@@ -171,7 +183,7 @@ export function buildDocumentRepositoryFile(
     agg,
     ctx,
     ({ all, rows }, bypass) => [
-      `    const ${rows} = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${drizzleTenant(
+      `    const ${rows} = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${drizzleTenant(
         agg,
         documentTenant(agg, ctx, bypass),
       )
@@ -182,7 +194,27 @@ export function buildDocumentRepositoryFile(
     WORK_USER,
   );
 
+  const rootOn = (version: string, conjuncts: readonly string[]) => {
+    const table = `${T.schema}.${tableName}`;
+    const { before, data } = documentRootData(
+      agg,
+      updateData,
+      `tx.select({ data: ${table}.data }).from(${table}).where(${allOf(stored)}).for("update").then((rows) => rows[0])`,
+    );
+    const set = `{ ${data}, ${ROW_VERSION_FIELD}: ${version} }`;
+    return rootUpdate(agg, ctx, "        ", {
+      ...drizzleRootUpdate(agg, tableName, set, conjuncts, { lists: "none" }),
+      before,
+    });
+  };
+  const versionedRoot = rootOn("expected + 1", [
+    ...stored,
+    `${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)`,
+  ]);
+  const plainRoot = rootOn(`(existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1`, stored);
+
   const classStr = lines(
+    ...documentListsFunction(agg),
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
@@ -191,7 +223,7 @@ export function buildDocumentRepositoryFile(
     QUERY_SLOT,
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
     ...(principalBind && capRec ? [principalBind] : []),
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${inTenantToo(`${T.eq}(${T.schema}.${tableName}.id, id)`)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName}).where(${inTenantToo(`${T.eq}(${T.schema}.${tableName}.id, id)`)}));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
@@ -211,14 +243,14 @@ export function buildDocumentRepositoryFile(
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${inTenantToo(`${T.inArray}(${T.schema}.${tableName}.id, ids)`)}).orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName}).where(${inTenantToo(`${T.inArray}(${T.schema}.${tableName}.id, ids)`)}).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${byTenant}.orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${byTenant}.orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
@@ -236,6 +268,7 @@ export function buildDocumentRepositoryFile(
         ]
       : []),
     ...saveTransaction(agg, [
+      ...rootLocals(agg, "      "),
       `      if (isNew) {`,
       // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
       // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
@@ -258,16 +291,17 @@ export function buildDocumentRepositoryFile(
       `      } else {`,
       ...(versioned
         ? [
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(${T.and}(${stored.join(", ")}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
-            `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+            ...versionedRoot.lines,
+            `        if (${versionedRoot.updated} === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
             savedVersionOnUpdate("        "),
           ]
         : [
             `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: ${T.schema}.${tableName}.${ROW_VERSION_FIELD} }).from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id));`,
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${allOf(stored)}).returning({ id: ${T.schema}.${tableName}.id });`,
-            rowLost("        ", "updated.length === 0", agg, ctx),
+            ...plainRoot.lines,
+            rowLost("        ", `${plainRoot.updated} === 0`, agg, ctx),
           ]),
       `      }`,
+      ...keepSavedLine(agg, ctx, "      ", drizzleVersion(`${T.schema}.${tableName}`)),
     ]),
     versioned && applySavedVersion("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -343,7 +377,7 @@ export function documentFromRow(agg: EnrichedAggregateIR, row: string): string {
     ? `{ ...(${row}.data as Omit<${type}, ${JSON.stringify(tenant)}>), ${tenant}: ${row}.${tenant} } as ${type}`
     : `${row}.data as ${type}`;
   const version = rowVersionGuarded(agg) ? `, ${row}.${ROW_VERSION_FIELD}` : "";
-  return `${N.stem(agg.name)}FromDoc(this.#work, ${data}${version})`;
+  return `${N.stem(agg.name)}FromDoc(this.#work, ${data}${version}${savesAsRead(agg) ? `, ${row}.xmin` : ""})`;
 }
 
 const storedDocument = (agg: AggregateIR): string => `${N.stem(agg.name)}StoredDoc`;
@@ -359,6 +393,32 @@ export function documentInsert(agg: AggregateIR, data: string): string {
 export function documentUpdate(agg: AggregateIR, data: string): string {
   if (tenantField(agg)) return `data: ${storedDocument(agg)}(${data}).data`;
   return data === "data" ? "data" : `data: ${data}`;
+}
+
+/** `rowsBelow` of a document store module. */
+export const documentListsFunction = (agg: EnrichedAggregateIR): string[] =>
+  listsInRowFunction(agg, (member) => `__doc__0.${member}`, [
+    `const __doc__0 = ${N.stem(agg.name)}ToDoc(aggregate);`,
+  ]);
+
+/** What an UPDATE of the document writes, and the lines before it.  One that writes the plain
+ *  fields alone takes the parts and lists of the stored document: `row` reads it, and locks
+ *  it until the update. */
+export function documentRootData(
+  agg: EnrichedAggregateIR,
+  updateData: string,
+  row: string,
+): { readonly before: readonly string[]; readonly data: string } {
+  if (!savesAsRead(agg)) return { before: [], data: updateData };
+  const own = updateData === "data" ? "data" : updateData.slice("data: ".length);
+  const type = docType(agg.name);
+  return {
+    before: [
+      `const __held__0 = plain ? ((await ${row})?.data as ${type} | undefined) : undefined;`,
+      `const __saved__0 = __held__0 === undefined ? ${own} : { ...${own}, ${listsFrom(agg, "__held__0")} };`,
+    ],
+    data: "data: __saved__0",
+  };
 }
 
 /** `<agg>StoredDoc`: the tenant and the document as the row stores them. */
@@ -701,7 +761,7 @@ function documentFindMethod(
     // did not, so the same fixture answered one order on java and another
     // everywhere else — caught by the wire golden, not by any assertion.  `id`
     // is the primary key, so this is an index scan, not a sort.
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${byTenant}.orderBy(${T.schema}.${tableName}.id));`,
+    `    const rows = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${byTenant}.orderBy(${T.schema}.${tableName}.id));`,
     `    const all = rows.map((r) => ${documentFromRow(agg, "r")});`,
   ];
   // `find … paged` — the route is built for the paged contract, so the
@@ -811,8 +871,8 @@ export function entityFromDocFn(
   }
   const instance = `${domainClass(agg, entity)}._rehydrate({ ${entries.join(", ")} })`;
   return lines(
-    `function ${fnName}(${isRoot ? `work: ${STORE_WORK}, ` : ""}d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${isRoot ? storedRowType(agg, ctx) : domainClassType(agg, entity)} {`,
-    `  return ${isRoot ? markLoaded(agg, ctx, instance, "work") : instance};`,
+    `function ${fnName}(${isRoot ? `work: ${STORE_WORK}, ` : ""}d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}${isRoot && savesAsRead(agg) ? ", xmin: string | undefined" : ""}): ${isRoot ? storedRowType(agg, ctx) : domainClassType(agg, entity)} {`,
+    `  return ${isRoot ? markLoaded(agg, ctx, asRead(agg, ctx, instance, { work: "work", xmin: "xmin" }), "work") : instance};`,
     `}`,
   );
 }

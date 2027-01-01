@@ -24,6 +24,7 @@ import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { keepSavedLine, listsInRowFunction, rootLocals, rootUpdate } from "../child-rows.js";
 import { removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
@@ -50,7 +51,14 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
-import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
+import {
+  mikroDeleteLines,
+  mikroRootUpdate,
+  mikroStoredRow,
+  mikroVersion,
+  rowLost,
+  tenantOfDelete,
+} from "../stored-row.js";
 import { T, TT } from "../ts-symbols.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import { rowClassOf } from "./mikroorm-entities.js";
@@ -177,6 +185,11 @@ export function renderMikroEmbeddedRepository(
     else rootEntries.push(`${c.name}: ${toDoc}(aggregate.${N.prop(c.name)}!)`);
   }
   const rootRow = `{ ${rootEntries.join(", ")} }`;
+  /** What the row stores for one part or list of the root. */
+  const listEntry = (member: string): string =>
+    rootEntries.find((e) => e.startsWith(`${member}: `))!.slice(member.length + 2);
+  const rootOn = (where: string, set: string) =>
+    rootUpdate(agg, ctx, "      ", mikroRootUpdate(agg, row, where, set, "all"));
 
   const audited = aggregateIsAudited(agg);
   // Versioned optimistic-concurrency save (M-T3.4, default-on via `crud`) —
@@ -191,6 +204,14 @@ export function renderMikroEmbeddedRepository(
   const rootRowUpdate = `{ ${rootEntriesNoVersion.join(", ")}, ${ROW_VERSION_FIELD}: expected + 1 }`;
   const insertValues = audited ? stampInsertCall(agg, rootRowInsert, workStamp()) : rootRowInsert;
   const updateSet = audited ? stampUpdateCall(agg, rootRowUpdate, workStamp()) : rootRowUpdate;
+  const versionedRoot = rootOn(
+    `${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected`,
+    updateSet,
+  );
+  const plainRoot = rootOn(
+    mikroStoredRow(agg, ctx, "aggregate"),
+    audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow",
+  );
   const versionedSaveLines = [
     `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
     // The save's statements are scoped by id (and version) alone: they bypass
@@ -200,8 +221,8 @@ export function renderMikroEmbeddedRepository(
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
-    `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+    ...versionedRoot.lines,
+    `      if (${versionedRoot.updated} === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
     savedVersionOnUpdate("      "),
     `    }`,
   ];
@@ -218,6 +239,7 @@ export function renderMikroEmbeddedRepository(
           tableRow: row,
           insertValues: audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow",
           updateSet: audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow",
+          lists: "all",
         }),
       ]
     : [];
@@ -361,6 +383,7 @@ export function renderMikroEmbeddedRepository(
     : "";
 
   const body = lines(
+    ...listsInRowFunction(agg, listEntry),
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
@@ -411,9 +434,9 @@ export function renderMikroEmbeddedRepository(
     ...attach,
     versioned && savedVersionDecl("    "),
     pendingEventsLine(agg),
-    ...saveTransactionLines(
-      agg,
-      guarded
+    ...saveTransactionLines(agg, [
+      ...rootLocals(agg, "    "),
+      ...(guarded
         ? guardedSaveLines
         : versioned
           ? versionedSaveLines
@@ -422,11 +445,12 @@ export function renderMikroEmbeddedRepository(
               `    if (isNew) {`,
               `      await em.insert(${row}, ${audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow"});`,
               `    } else {`,
-              `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")} }, ${audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow"}, { filters: false });`,
-              rowLost("      ", "affected === 0", agg, ctx),
+              ...plainRoot.lines,
+              rowLost("      ", `${plainRoot.updated} === 0`, agg, ctx),
               `    }`,
-            ],
-    ),
+            ]),
+      ...keepSavedLine(agg, ctx, "    ", mikroVersion(row)),
+    ]),
     versioned && applySavedVersion("    "),
     `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     `  }`,

@@ -42,12 +42,17 @@ commits it before the answer goes out.
   says each time who sees the row.  Its parts and lists come from memory while the root has
   the version they were read with, or this transaction has saved it since, and until this
   transaction changes one of them.
-- **A save compares with the rows its load kept** (`platform/kept-rows.ts`), as long as the
-  root still has the version (`xmin`) it was loaded with; otherwise it reads the stored rows
-  again, and the last write wins.  A reference list is always read again: deleting its target
-  shortens it and leaves the root as it is.  A statement run by hand on a part's table alone
-  is not seen: a later load in the transaction may answer the row as it was, and the save
-  leaves it as it is.
+- **A save compares a row's parts and lists with what the row held when it was loaded**
+  (`platform/kept-rows.ts`), and writes the difference.  It asks for the version (`xmin`) the
+  root was loaded with.  Where somebody saved the row since, a save that changes a part or a
+  list is refused with 409 `problem.concurrent-write`: written beside a change it has not
+  seen, it would take that back.  A save that changes neither stores its plain fields, where
+  the last write wins, and leaves the parts and lists alone.  A list is a list of value
+  objects, of scalars or of `X id`, and the rule is the same for every saving shape.
+- **Two copies of a row in one transaction are held to the same**, which only hand-written
+  code can have: of two that each change a part, the second save is refused.
+- **A statement run by hand on a part's table alone is not seen**: a later load in the
+  transaction may answer the row as it was, and the save leaves it as it is.
 
 **Rationale.** A page and its total read in two transactions can disagree, and a request that
 fails halfway through several bodies must keep nothing.  A savepoint per repository call

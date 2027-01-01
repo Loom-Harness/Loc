@@ -29,7 +29,7 @@ import { storedEventField } from "../../util/builtin-aggregates.js";
 import { nestedKey } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
-import { keepLoadedLine, keepsRowsBelow } from "./child-rows.js";
+import { asRead, keepLoadedLine, keepsRowsBelow } from "./child-rows.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { markLoaded } from "./marked-rows.js";
 import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
@@ -44,7 +44,20 @@ import { T } from "./ts-symbols.js";
 const storedEntry = (name: string): string =>
   storedLocal(name) === name ? name : `${name}: ${storedLocal(name)}`;
 
+/** What `hydrateRootExpr` needs to know: the repository's own work and the row's version. */
+const readFrom = (row: string) => ({ work: "this.#work", xmin: `${row}.xmin` });
+
+/** The aggregate a load made of `rowVar`, marked as loaded.  The row comes with its `xmin`
+ *  where the aggregate has a part or a list (`savesAsRead`). */
 export const hydrateRootExpr = (
+  agg: EnrichedAggregateIR,
+  rowVar: string,
+  ctx: BoundedContextIR,
+): string =>
+  markLoaded(agg, ctx, asRead(agg, ctx, rehydratedRoot(agg, rowVar, ctx), readFrom(rowVar)));
+
+/** The same for a read whose rows nobody saves: it answers them as the abstract base. */
+export const hydrateReadOnlyRoot = (
   agg: EnrichedAggregateIR,
   rowVar: string,
   ctx: BoundedContextIR,
@@ -62,7 +75,7 @@ export function loadedRootLines(
   if (!keepsRowsBelow(agg)) return [`${indent}const loaded = ${hydrateRootExpr(agg, row, ctx)};`];
   const read = "__read__0";
   return [
-    `${indent}const ${read} = ${rehydratedRoot(agg, row, ctx)};`,
+    `${indent}const ${read} = ${asRead(agg, ctx, rehydratedRoot(agg, row, ctx), { work, xmin: `${row}.xmin` })};`,
     keepLoadedLine(agg, ctx, { indent, work, xmin: `${row}.xmin`, read }),
     `${indent}const loaded = ${markLoaded(agg, ctx, read)};`,
   ];
@@ -426,7 +439,8 @@ export function hydrateRootForFindAllExpr(
       fields.push(`${c.name}: ${storedLocal(c.name)}ByParent.get(${rowVar}.id) ?? null`);
     }
   }
-  return markLoaded(agg, ctx, `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`);
+  const instance = `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`;
+  return markLoaded(agg, ctx, asRead(agg, ctx, instance, readFrom(rowVar)));
 }
 
 export { storedLocal };

@@ -9,7 +9,7 @@
 
 import { tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
-import type { RootUpdate } from "./child-rows.js";
+import { type ListColumns, plainSet, type RootUpdate, savesAsRead } from "./child-rows.js";
 import { T } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -75,7 +75,21 @@ export function drizzleInTenant(
 }
 
 /** The version Postgres gives the row of a Drizzle `table`, as text. */
-export const drizzleXmin = (table: string): string => `${T.sql}<string>\`\${${table}}.xmin::text\``;
+const drizzleXmin = (table: string): string => `${T.sql}<string>\`\${${table}}.xmin::text\``;
+
+/** The columns a Drizzle read of roots selects: all, and the version where a save asks for it
+ *  (`savesAsRead`). */
+export const drizzleRootColumns = (agg: EnrichedAggregateIR, table: string): string =>
+  savesAsRead(agg) ? `{ ...${T.getTableColumns}(${table}), xmin: ${drizzleXmin(table)} }` : "";
+
+/** The version the stored row of `aggregate` has now, as an awaited expression over the
+ *  Drizzle `tx` of its save. */
+export const drizzleVersion = (table: string): string =>
+  `(await tx.select({ xmin: ${drizzleXmin(table)} }).from(${table}).where(${T.eq}(${table}.id, aggregate.id)))[0]?.xmin`;
+
+/** The same over the MikroORM `em`. */
+export const mikroVersion = (row: string): string =>
+  `(await em.findOne(${row}, { id: aggregate.id as string }, { filters: false, refresh: true }))?.xmin`;
 
 /** Drizzle's `where` argument for `conjuncts`. */
 export const allOf = (conjuncts: readonly string[]): string =>
@@ -103,29 +117,40 @@ export function mikroInTenant(
 
 /** The UPDATE of a root on Drizzle. */
 export function drizzleRootUpdate(
+  agg: EnrichedAggregateIR,
   tableName: string,
   set: string,
   conjuncts: readonly string[],
-  db = "tx",
+  {
+    db = "tx",
+    lists = "scalars",
+  }: { readonly db?: string; readonly lists?: ListColumns | undefined } = {},
 ): RootUpdate {
   const t = `${T.schema}.${tableName}`;
   return {
     local: "updated",
-    statement: (xmin) => {
+    statement: (read) => {
+      const xmin = read?.xmin;
       const same =
         xmin && `${xmin} === undefined ? undefined : ${T.eq}(${drizzleXmin(t)}, ${xmin})`;
       const where = allOf(same ? [...conjuncts, same] : conjuncts);
-      return `await ${db}.update(${t}).set(${set}).where(${where}).returning({ id: ${t}.id })`;
+      return `await ${db}.update(${t}).set(${plainSet(agg, set, read?.plain, lists)}).where(${where}).returning({ id: ${t}.id })`;
     },
     count: (rows) => `${rows}.length`,
   };
 }
 
 /** The UPDATE of a root on MikroORM, by the properties of its `where`. */
-export const mikroRootUpdate = (row: string, where: string, set: string): RootUpdate => ({
+export const mikroRootUpdate = (
+  agg: EnrichedAggregateIR,
+  row: string,
+  where: string,
+  set: string,
+  lists: ListColumns = "scalars",
+): RootUpdate => ({
   local: "affected",
-  statement: (xmin) =>
-    `await em.nativeUpdate(${row}, { ${where}${xmin ? `, ...(${xmin} === undefined ? {} : { xmin })` : ""} }, ${set}, { filters: false })`,
+  statement: (read) =>
+    `await em.nativeUpdate(${row}, { ${where}${read ? `, ...(${read.xmin} === undefined ? {} : { xmin: ${read.xmin} })` : ""} }, ${plainSet(agg, set, read?.plain, lists)}, { filters: false })`,
   count: (affected) => affected,
 });
 

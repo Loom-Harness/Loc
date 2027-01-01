@@ -19,6 +19,7 @@ import { lines } from "../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
+import { keepSavedLine, listsInRowFunction, rootLocals, rootUpdate } from "./child-rows.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { markAdmitted, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, queryMember, workMember } from "./open-repository.js";
@@ -73,7 +74,10 @@ import {
 import {
   allOf,
   drizzleDeleteLines,
+  drizzleRootColumns,
+  drizzleRootUpdate,
   drizzleStoredRow,
+  drizzleVersion,
   rowLost,
   tenantOfDelete,
 } from "./stored-row.js";
@@ -195,6 +199,9 @@ export function buildEmbeddedRepositoryFile(
     }
   }
   const rootRow = `{ ${rootEntries.join(", ")} }`;
+  /** What the row stores for one part or list of the root. */
+  const listEntry = (member: string): string =>
+    rootEntries.find((e) => e.startsWith(`${member}: `))!.slice(member.length + 2);
   // Versioned save + delete under the same gates the relational builder /
   // routes-builder use, so an embedded aggregate with a reachable `destroy` /
   // `versioned` capability (e.g. via `crud`) compiles.  `rootEntries` omits
@@ -209,6 +216,14 @@ export function buildEmbeddedRepositoryFile(
   const inserted = (row: string): string => (audited ? stampInsertCall(agg, row, STAMP) : row);
   const updated = (row: string): string => (audited ? stampUpdateCall(agg, row, STAMP) : row);
   const emitsDelete = !!canonicalDestroy(agg);
+  const rootOn = (set: string, conjuncts: readonly string[]) =>
+    rootUpdate(
+      agg,
+      ctx,
+      "        ",
+      drizzleRootUpdate(agg, tableName, set, conjuncts, { lists: "all" }),
+    );
+  const plainRoot = rootOn(updated("rootRow"), stored);
   // A versioned aggregate carries `version` as a projected column entry
   // (`version: aggregate.version`); the guarded path stamps version itself, so
   // drop that entry before re-appending the CAS value — else the object
@@ -216,6 +231,11 @@ export function buildEmbeddedRepositoryFile(
   const rootEntriesNoVersion = rootEntries.filter((e) => !e.startsWith(`${ROW_VERSION_FIELD}:`));
   const rootRowInsert = `{ ${rootEntriesNoVersion.join(", ")}, ${ROW_VERSION_FIELD}: 1 }`;
   const rootRowUpdate = `{ ${rootEntriesNoVersion.join(", ")}, ${ROW_VERSION_FIELD}: expected + 1 }`;
+
+  const versionedRoot = rootOn(updated(rootRowUpdate), [
+    ...stored,
+    `${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)`,
+  ]);
 
   // Declared finds PLUS the query-time projections sourced from this
   // aggregate.  A query-time projection route calls `repo.<projName>()` by name
@@ -259,6 +279,7 @@ export function buildEmbeddedRepositoryFile(
   const criterionFns = [...criterionFnByName.values()];
 
   const classStr = lines(
+    ...listsInRowFunction(agg, listEntry),
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
@@ -266,7 +287,7 @@ export function buildEmbeddedRepositoryFile(
     "",
     QUERY_SLOT,
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${combinePredicate(`${T.eq}(${T.schema}.${tableName}.id, id)`, filterPred)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName}).where(${combinePredicate(`${T.eq}(${T.schema}.${tableName}.id, id)`, filterPred)}));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
@@ -286,7 +307,7 @@ export function buildEmbeddedRepositoryFile(
     "",
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${combinePredicate(`${T.inArray}(${T.schema}.${tableName}.id, ids)`, filterPred)}).orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName}).where(${combinePredicate(`${T.inArray}(${T.schema}.${tableName}.id, ids)`, filterPred)}).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((row) => {`,
     ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
@@ -296,7 +317,7 @@ export function buildEmbeddedRepositoryFile(
     // The unbounded list read an explicit list handler calls: every row, under
     // the same read filter as the by-id reads.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((row) => {`,
     ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
@@ -318,6 +339,7 @@ export function buildEmbeddedRepositoryFile(
         ]
       : []),
     ...saveTransaction(agg, [
+      ...rootLocals(agg, "      "),
       ...(guarded
         ? [
             ...savePreconditionGuardedWrite(agg, ctx, {
@@ -326,6 +348,7 @@ export function buildEmbeddedRepositoryFile(
               insertValues: inserted("rootRow"),
               updateSet: updated("rootRow"),
               db: "tx",
+              lists: "all",
             }),
           ]
         : versioned
@@ -334,8 +357,8 @@ export function buildEmbeddedRepositoryFile(
               `        await tx.insert(${T.schema}.${tableName}).values(${inserted(rootRowInsert)});`,
               savedVersionOnInsert("        "),
               `      } else {`,
-              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated(rootRowUpdate)}).where(${T.and}(${stored.join(", ")}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
-              `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+              ...versionedRoot.lines,
+              `        if (${versionedRoot.updated} === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
               savedVersionOnUpdate("        "),
               `      }`,
             ]
@@ -343,10 +366,11 @@ export function buildEmbeddedRepositoryFile(
               `      if (isNew) {`,
               `        await tx.insert(${T.schema}.${tableName}).values(${inserted("rootRow")});`,
               `      } else {`,
-              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated("rootRow")}).where(${allOf(stored)}).returning({ id: ${T.schema}.${tableName}.id });`,
-              rowLost("        ", "updated.length === 0", agg, ctx),
+              ...plainRoot.lines,
+              rowLost("        ", `${plainRoot.updated} === 0`, agg, ctx),
               `      }`,
             ]),
+      ...keepSavedLine(agg, ctx, "      ", drizzleVersion(`${T.schema}.${tableName}`)),
     ]),
     versioned && !guarded && applySavedVersion("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -488,7 +512,7 @@ function embeddedFindMethod(
       `    const ${L.countRows} = await this.#query((__conn) => __conn.select({ value: ${T.count}() }).from(${T.schema}.${tableName})${whereClause});`,
       `    const ${L.total} = Number(${L.countRows}[0]?.value ?? 0);`,
       `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
-      `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}).limit(pageSize).offset(${L.offset}));`,
+      `    const rows = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${whereClause}.orderBy(${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}).limit(pageSize).offset(${L.offset}));`,
       `    const ${L.items} = rows.map(${mapRow});`,
       `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${L.total}`)}`,
       `    return ${pagedEnvelopeLiteral(L)};`,
@@ -497,7 +521,7 @@ function embeddedFindMethod(
   }
   return lines(
     `  async ${find.name}(${params}): Promise<${ret}> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort)}));`,
     `    ${tail}`,
     `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${rowsExpr}`)}`,
     `    return result;`,

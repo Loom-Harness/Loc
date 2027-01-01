@@ -39,9 +39,11 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     // Versioned root: fromDoc takes the authoritative `version` COLUMN, not the
     // stale blob copy — so `aggregate.version` is correct after a load and the
     // CAS save doesn't 409 on the next update.
-    expect(repo).toContain("return cartFromDoc(this.#work, row.data as CartDoc, row.rowVersion);");
     expect(repo).toContain(
-      "function cartFromDoc(work: Work<StoreCaller>, d: CartDoc, rowVersion: number): LoadedCart {",
+      "return cartFromDoc(this.#work, row.data as CartDoc, row.rowVersion, row.xmin);",
+    );
+    expect(repo).toContain(
+      "function cartFromDoc(work: Work<StoreCaller>, d: CartDoc, rowVersion: number, xmin: string | undefined): LoadedCart {",
     );
     expect(repo).toContain("rowVersion: rowVersion");
     expect(repo).toContain("Cart._rehydrate({");
@@ -62,7 +64,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
   it("reads evaluate in-memory over rehydrated documents", () => {
     const repo = nodeFile(files, "db/repositories/cart-repository.ts")!;
     expect(repo).toContain(
-      "const all = rows.map((row) => cartFromDoc(this.#work, row.data as CartDoc, row.rowVersion));",
+      "const all = rows.map((row) => cartFromDoc(this.#work, row.data as CartDoc, row.rowVersion, row.xmin));",
     );
     // No Drizzle column predicate against the document table.
     expect(repo).not.toContain("schema.carts.customerId");
@@ -107,7 +109,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     expect(repo).toContain("async save(row: ChangedWishlist, expectedVersion?: number)");
     expect(repo).toContain("items: wishlist.items.map((e) => wishItemToDoc(e))");
     expect(repo).toContain(
-      ".where(and(eq(schema.wishlists.id, wishlist.id), eq(schema.wishlists.rowVersion, expected)))",
+      ".where(and(eq(schema.wishlists.id, wishlist.id), eq(schema.wishlists.rowVersion, expected), xmin === undefined",
     );
     expect(repo).toContain('throw new ConcurrencyError("Wishlist", wishlist.id as string)');
     expect(repo).not.toContain("FromDoc(this.#work, row.data");

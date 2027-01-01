@@ -557,7 +557,7 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   by one save. A query still asks the database, so a
   filter does not see a change that is not saved yet. A row somebody else changed
   between two reads is a new copy; saving the first is then a version conflict, where
-  the aggregate is `optimisticallyConcurrent`.
+  the aggregate is `optimisticallyConcurrent` or the save changes a part or a list.
 
   ```ddd
   commandHandler Twice(cmd: Twice) {

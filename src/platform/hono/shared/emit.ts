@@ -1,6 +1,6 @@
 import { requiredAuth } from "../../../generator/_auth/required-auth.js";
 import { rabbitConsumerQueues } from "../../../generator/_channels/auth.js";
-import { keepsRowsBelow } from "../../../generator/typescript/child-rows.js";
+import { savesAsRead } from "../../../generator/typescript/child-rows.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -2614,7 +2614,7 @@ export function generateTypeScriptForContexts(
         construct,
       );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
-      if (shape === "relational" && keepsRowsBelow(agg)) {
+      if (savesAsRead(agg)) {
         out.set(NODE_FILES.keptRows, kitFile("node", NODE_FILES.keptRows));
       }
       const attach = fileUpload ? attachCheckLines(agg, ctx) : [];

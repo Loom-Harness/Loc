@@ -126,7 +126,7 @@ import {
   ROWS_BELOW_TYPE,
 } from "./child-rows.js";
 import { domainClassType, renderModuleType } from "./render-module-expr.js";
-import { drizzleXmin } from "./stored-row.js";
+import { drizzleRootColumns } from "./stored-row.js";
 
 // ---------------------------------------------------------------------------
 // Reified criteria (Hono).  A `retrieval`/`find` whose `where` is exactly a
@@ -393,7 +393,7 @@ export function findManyByIdsMethod(
     lines(
       `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRowType(agg, ctx)}[]> {`,
       `    if (ids.length === 0) return [];`,
-      `    const rootRows = ${rootRowsOf(`${CONN}.select().from(${T.schema}.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, CONN, actorTenant)};`,
+      `    const rootRows = ${rootRowsOf(`${CONN}.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, CONN, actorTenant)};`,
       `    if (rootRows.length === 0) return [];`,
       needsIdsLocal && `    const rootIds = rootRows.map((r) => r.id);`,
       ...bulkLoadContainmentLines(agg, ctx),
@@ -586,11 +586,8 @@ function txCallbackBody(
     ];
   });
   const table = `${T.schema}.${tableName}`;
-  const columns = keepsRowsBelow(agg)
-    ? `{ ...${T.getTableColumns}(${table}), xmin: ${drizzleXmin(table)} }`
-    : "";
   return [
-    `      const rootRows = ${rootRowsOf(`tx.select(${columns}).from(${T.schema}.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
+    `      const rootRows = ${rootRowsOf(`tx.select(${drizzleRootColumns(agg, table)}).from(${T.schema}.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
     `      if (rootRows.length === 0) {`,
     `        ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: false`)}`,
     `        return null;`,
@@ -713,7 +710,7 @@ export function findQueryMethod(
         `    const ${L.countRows} = await ${CONN}.select({ value: ${T.count}() }).from(${T.schema}.${tableName})${whereClause};`,
         `    const ${L.total} = Number(${L.countRows}[0]?.value ?? 0);`,
         `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
-        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${declaredOrder ? `...${L.orderBy}` : `${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}`}).limit(pageSize).offset(${L.offset})`, CONN, actorTenant)};`,
+        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${whereClause}.orderBy(${declaredOrder ? `...${L.orderBy}` : `${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}`}).limit(pageSize).offset(${L.offset})`, CONN, actorTenant)};`,
         `    if (${L.rootRows}.length === 0) {`,
         `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
         `      return ${pagedEnvelopeLiteral({ ...L, items: "[]" })};`,
@@ -751,7 +748,7 @@ export function findQueryMethod(
     return onWork(
       lines(
         `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
-        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, CONN, actorTenant)};`,
+        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, CONN, actorTenant)};`,
         `    if (${L.rootRows}.length === 0) {`,
         `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
         `      return [];`,
@@ -793,7 +790,7 @@ export function findQueryMethod(
       optional
         ? `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)} | null> {`
         : `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)}> {`,
-      `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, CONN, actorTenant)};`,
+      `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, CONN, actorTenant)};`,
       optional
         ? [
             `    if (${L.rootRows}.length === 0) {`,
@@ -923,7 +920,7 @@ export function runMethod(
       `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
       bindsPrincipal && `    const ${L.currentUser} = ${T.userOf}(${OWN_CALLER});`,
       // `page` is optional — apply limit / offset only when supplied.
-      `    let ${L.query} = ${CONN}.select().from(${T.schema}.${tableName})${whereClause}${orderByClause}.$dynamic();`,
+      `    let ${L.query} = ${CONN}.select(${drizzleRootColumns(agg, `${T.schema}.${tableName}`)}).from(${T.schema}.${tableName})${whereClause}${orderByClause}.$dynamic();`,
       claimsReadRows(agg) &&
         `    if (${OWN_MAY_WRITE}) ${L.query} = ${L.query}.for("update", { skipLocked: true });`,
       `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,

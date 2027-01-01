@@ -73,7 +73,7 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { RUNTIME_ROW_TENANT, TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import { keepsRowsBelow } from "../child-rows.js";
+import { savesAsRead } from "../child-rows.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { authModule, NODE_MODULES } from "../layout.js";
@@ -415,8 +415,8 @@ export function valueCollectionRowClassOf(vc: { tableConst: string }): string {
   return `${upperFirst(vc.tableConst)}Row`;
 }
 
-/** The version Postgres gives a root's row (`rootUpdate` in `child-rows.ts`), where a save
- *  asks for it. */
+/** The version Postgres gives a root's row, which every read of one that has a part or a list
+ *  takes with it: its save asks for it (`kit/node/platform/kept-rows.ts`). */
 const XMIN: MikroColumn = {
   prop: "xmin",
   mikroType: "string",
@@ -424,7 +424,6 @@ const XMIN: MikroColumn = {
   nullable: false,
   primary: false,
   formula: "${cols}.xmin::text",
-  lazy: true,
 };
 
 /** The Row columns of an aggregate's root, `X id[]` lists left out.  `listOf` is
@@ -1275,13 +1274,14 @@ export function renderMikroEntities(
     const document = shape === "document";
     const tph = isTphBase(agg, aggs);
     const discriminated = isDiscriminatedTphBase(agg, aggs);
-    const cols = tph
+    const own = tph
       ? tphRootColumns(agg, ctx, discriminated)
       : document
         ? documentColumnsOf(agg)
         : embedded
           ? embeddedColumnsOf(agg, ctx)
-          : [...columnsOf(agg, ctx), ...(keepsRowsBelow(agg) ? [XMIN] : [])];
+          : columnsOf(agg, ctx);
+    const cols = savesAsRead(agg) ? [...own, XMIN] : own;
     const cls = heldRowClassOf(agg, opts.holderOf?.(agg) ?? ctx);
     const schemaName = `${cls}Schema`;
     schemaNames.push(schemaName);
@@ -1314,7 +1314,7 @@ export function renderMikroEntities(
     const concreteCols = concretes.map((c) => ({
       agg: c,
       cls: rowClassOf(c.name),
-      cols: [...tphConcreteColumns(c, agg, taken, ctx), ...(keepsRowsBelow(c) ? [XMIN] : [])],
+      cols: [...tphConcreteColumns(c, agg, taken, ctx), ...(savesAsRead(c) ? [XMIN] : [])],
     }));
     // A TPH root's `discriminatorMap` names the concrete CLASSES, so every class
     // of the hierarchy is declared before the first schema is built.

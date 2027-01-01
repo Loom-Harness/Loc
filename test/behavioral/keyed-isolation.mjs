@@ -86,12 +86,14 @@ async function freshDatabase(url, name) {
  *  database (and an empty one for each variable in `extra`) and run `body`
  *  with a client for it, signed in with `claims`.  `write` puts the hand-written files
  *  beside the generated ones, `pool` caps its connections, `vars` joins the environment,
- *  `ownRole` runs the app as a role that owns nothing, which an app with an audit trail asks for. */
-export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, write, pool, vars, ownRole }, body) {
+ *  `ownRole` runs the app as a role that owns nothing, which an app with an audit trail asks for.
+ *  With `second` another process of the same app runs on the same database, which `elsewhere`
+ *  posts to. */
+export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, write, pool, vars, ownRole, second = false }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
-  let server;
+  const servers = [];
   let log = "";
   try {
     const src = join(genDir, "system.ddd");
@@ -118,17 +120,23 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
     if (pool) env.DATABASE_POOL_MAX = String(pool);
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
-    const port = await probePort();
-    env.PORT = String(port);
-    server = spawn("npm", ["run", "dev"], { cwd: deployable, stdio: "pipe", detached: true, env });
-    const ended = new Promise((done) => server.once("exit", done));
-    server.stdout.on("data", (d) => { log += d; });
-    server.stderr.on("data", (d) => { log += d; });
-    await waitForPort(port, 90_000);
+    const start = async () => {
+      const port = await probePort();
+      env.PORT = String(port);
+      const server = spawn("npm", ["run", "dev"], { cwd: deployable, stdio: "pipe", detached: true, env: { ...env } });
+      servers.push(server);
+      const ended = new Promise((done) => server.once("exit", done));
+      server.stdout.on("data", (d) => { log += d; });
+      server.stderr.on("data", (d) => { log += d; });
+      await waitForPort(port, 90_000);
+      return { port, ended };
+    };
+    // One after the other: each migrates the database before it listens.
+    const other = second ? await start() : undefined;
+    const { port, ended } = await start();
 
-    const api = `http://127.0.0.1:${port}/api`;
-    const send = async (method, path, body, key) => {
-      const res = await fetch(api + path, {
+    const sendTo = async (at, method, path, body, key) => {
+      const res = await fetch(`http://127.0.0.1:${at}/api${path}`, {
         method,
         headers: {
           "content-type": "application/json",
@@ -140,12 +148,14 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
       });
       return { status: res.status, body: await res.text() };
     };
+    const send = (...request) => sendTo(port, ...request);
     const post = (path, body, key) => send("POST", path, body, key);
-    await body({ url, env, post, send, check, ended, log: (last = 1500) => log.slice(-last) });
+    const elsewhere = other && ((path, body) => sendTo(other.port, "POST", path, body));
+    await body({ url, env, post, send, elsewhere, check, ended, log: (last = 1500) => log.slice(-last) });
   } catch (err) {
     check("harness", false, `${err instanceof Error ? err.stack : String(err)}\n${log.slice(-1500)}`);
   } finally {
-    if (server) await stopServer(server);
+    for (const server of servers) await stopServer(server);
     rmSync(genDir, { recursive: true, force: true });
   }
   return results;

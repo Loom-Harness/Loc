@@ -84,6 +84,15 @@ interface Owner {
 
 const records = new WeakMap<object, RowRecord>();
 
+/** What a store read with a row, to compare with when it saves it (`kept-rows.ts`). */
+const reads = new WeakMap<object, object>();
+
+/** Notes what was read with `row`.  Only `kept-rows.ts` may import it. */
+export const noteRead = (row: object, read: object): void => void reads.set(row, read);
+
+/** What `noteRead` noted of `row`. */
+export const readOf = (row: object): object | undefined => reads.get(row);
+
 /** A store was handed a row no gated function made ready for it.  The code that wrote
  *  around them is wrong, not the request, so this is answered as a 500. */
 class UngatedRow extends Error {
@@ -226,6 +235,9 @@ export function asLoaded<Row extends object>(
     if (!settled || older || same(held, row)) {
       record.owner?.takenIn.add(tenantOf(work));
       if (record.owner !== undefined && settled) record.owner.stored = record.owner.tenant();
+      // The copy is the row as it was read now, so it is saved against that.
+      const read = reads.get(row);
+      if (settled && !older && read !== undefined) reads.set(held, read);
       return held;
     }
   }
@@ -447,15 +459,15 @@ export function storedTenant<T>(row: object, stamped: T): T {
   return (records.get(row)?.owner?.stored as T | undefined) ?? stamped;
 }
 
-/** A write matched no row: since `aggregate` was loaded, another request deleted it or
- *  moved it to another tenant.  It carries the SQLSTATE of the refusal the database itself
+/** A write did not find `aggregate` as it was loaded: since then it was changed, deleted or
+ *  moved to another tenant.  It carries the SQLSTATE of the refusal the database itself
  *  gives a transaction whose row was changed under it, so it is answered as one
  *  (`refused-commit.ts`). */
 export class LostRow extends Error {
   readonly code = "40001";
 
   constructor(aggregate: string, id: string) {
-    super(`${aggregate} ${id} was deleted or moved to another tenant by another request`);
+    super(`${aggregate} ${id} was changed, deleted or moved to another tenant since it was loaded`);
     this.name = "LostRow";
   }
 }

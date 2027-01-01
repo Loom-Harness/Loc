@@ -48,6 +48,7 @@ import { reportLateStoreCalls } from "./late-store-calls.mjs";
 import { reportRequestTransaction } from "./request-transaction.mjs";
 import { reportSaveOrder } from "./save-order.mjs";
 import { reportKeptRows } from "./kept-rows.mjs";
+import { reportParallelAppends } from "./parallel-appends.mjs";
 import { reportPartBatches } from "./part-batches.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { runRelayLaneChecks } from "./relay-lanes.mjs";
@@ -682,6 +683,9 @@ const requestsBad =
 // The statements a save of many parts sends, on both adapters.
 const partsBad = !EXTERNAL_BASE && (only.length === 0 || only.includes("part-batches")) ? await reportPartBatches(DATABASE_URL) : 0;
 const keptBad = !EXTERNAL_BASE && (only.length === 0 || only.includes("kept-rows")) ? await reportKeptRows(DATABASE_URL) : 0;
+// Requests that change the parts of one row at once, on both adapters and two processes.
+const appendsBad =
+  !EXTERNAL_BASE && (only.length === 0 || only.includes("parallel-appends")) ? await reportParallelAppends(DATABASE_URL) : 0;
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
 // they need, with two roles in it.
 let jobsFailed = 0;
@@ -723,7 +727,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || oneConnectionBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0 || keptBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || oneConnectionBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0 || keptBad > 0 || appendsBad > 0
     ? 1
     : 0,
 );

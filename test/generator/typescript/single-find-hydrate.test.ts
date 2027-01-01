@@ -47,7 +47,7 @@ describe("typescript generator — single-result read hydrates in place", () => 
     // off the same rows (mirroring the array branch).
     expect(warehouses).toContain("const warehouseIds = warehouseRows.map((row) => row.id);");
     expect(warehouses).toMatch(
-      /const result = asLoaded\(this\.#work, Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/,
+      /const result = asLoaded\(this\.#work, asRead\(this\.#work, "Inventory\.Warehouse", Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/,
     );
     expect(warehouses).toContain('find: "findByCode", rows: 1');
 

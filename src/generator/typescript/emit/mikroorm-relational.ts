@@ -47,7 +47,7 @@ import {
   type ChildTableWrites,
   childTableWrites,
   keepsRowsBelow,
-  keptDeclaration,
+  rootLocals,
   rootUpdate,
   rowsBelowFunction,
 } from "../child-rows.js";
@@ -101,6 +101,7 @@ import {
   mikroDeleteLines,
   mikroRootUpdate,
   mikroStoredRow,
+  mikroVersion,
   rowLost,
   tenantOfDelete,
 } from "../stored-row.js";
@@ -499,11 +500,6 @@ function mikroChildWrites(
   return {
     partRow: (place, varExpr, ownerId) =>
       partProjection(agg, place.part, varExpr, ctx, partKeyEntries(agg, place, varExpr, ownerId)),
-    stored: (table, owners) => {
-      const owner = owners ? `{ $in: ${owners} }` : "aggregate.id as string";
-      const order = table.kind === "values" ? `, { orderBy: { ordinal: "asc" } }` : "";
-      return `await em.find(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${heldBy(table, owner)} }${order})`;
-    },
     remove: (table, ids) => {
       const where =
         table.kind === "refs"
@@ -515,6 +511,7 @@ function mikroChildWrites(
     },
     write: (table, rows) =>
       `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows}${table.kind === "part" && rowTenantField(agg) ? `, { onConflictFields: ["${RUNTIME_ROW_TENANT}", "id"] }` : ""});`,
+    version: mikroVersion(rowRef(heldRowClassOf(agg, ctx))),
   };
 }
 
@@ -748,6 +745,7 @@ export function renderMikroRepository(
     ctx,
     "      ",
     mikroRootUpdate(
+      agg,
       row,
       `${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected`,
       updateSet,
@@ -803,6 +801,7 @@ export function renderMikroRepository(
     ctx,
     "      ",
     mikroRootUpdate(
+      agg,
       row,
       mikroStoredRow(agg, ctx, "aggregate"),
       audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate,
@@ -1057,7 +1056,7 @@ export function renderMikroRepository(
       // Reference admission first, so a refused reference writes nothing.
       ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
-      ...keptDeclaration(agg, "    "),
+      ...rootLocals(agg, "    "),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : unversionedSaveLines),
       ...childTableWrites(agg, ctx, mikroChildWrites(agg, ctx), "    "),
     ]),
@@ -1078,7 +1077,7 @@ export function renderMikroRepository(
     }),
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     ...queryLines([
-      `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string }${keepsRowsBelow(agg) ? `, { populate: ["xmin"] }` : ""})`)};`,
+      `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string })`)};`,
       `    if (row === null) {`,
       `      ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
       `      return null;`,

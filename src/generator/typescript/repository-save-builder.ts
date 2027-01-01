@@ -34,7 +34,7 @@ import {
   type ChildTable,
   type ChildTableWrites,
   childTableWrites,
-  keptDeclaration,
+  rootLocals,
   rootUpdate,
   rowsBelowFunction,
 } from "./child-rows.js";
@@ -46,7 +46,7 @@ import { inviteGuardLines } from "./invite-guard.js";
 import { saveOpening } from "./marked-rows.js";
 import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
-import { drizzlePartHeld, partKeyEntries } from "./part-rows.js";
+import { partKeyEntries } from "./part-rows.js";
 import { tsProvSibling } from "./prov-names.js";
 import { pulledEvents } from "./raisable.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
@@ -69,7 +69,7 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
-import { drizzleRootUpdate, drizzleStoredRow, rowLost } from "./stored-row.js";
+import { drizzleRootUpdate, drizzleStoredRow, drizzleVersion, rowLost } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -93,20 +93,6 @@ function drizzleChildWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): Ch
   return {
     partRow: (place, varExpr, ownerId) =>
       entityProjection(agg, place.part, varExpr, ctx, partKeyEntries(agg, place, varExpr, ownerId)),
-    stored: (table, owners) => {
-      const where =
-        table.kind === "part"
-          ? drizzlePartHeld(
-              table.place,
-              tableOf(table),
-              owners ? { ids: owners } : { id: "aggregate.id" },
-            )
-          : owners
-            ? [`${T.inArray}(${ownerColumn(table)}, ${owners})`]
-            : [`${T.eq}(${ownerColumn(table)}, aggregate.id)`];
-      const order = table.kind === "values" ? `.orderBy(${tableOf(table)}.ordinal)` : "";
-      return `await tx.select().from(${tableOf(table)}).where(${childWhere(agg, tableOf(table), where)})${order}`;
-    },
     remove: (table, ids) => {
       const where =
         table.kind === "refs"
@@ -126,6 +112,7 @@ function drizzleChildWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): Ch
         ? `${insert}.onConflictDoUpdate({ target: ${conflictKey(agg, tableOf(table))}, set: ${T.proposed}(${tableOf(table)}, ${rows}[0]!) });`
         : `${insert}.onConflictDoNothing({ target: [${ownerColumn(table)}, ${tableOf(table)}.${table.by}] });`;
     },
+    version: drizzleVersion(`${T.schema}.${repoTableName(agg, ctx)}`),
   };
 }
 
@@ -196,7 +183,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
   if (hasSavePreconditions(agg)) {
     return [
-      ...keptDeclaration(agg, "      "),
+      ...rootLocals(agg, "      "),
       `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
       ...savePreconditionGuardedWrite(agg, ctx, {
         tableName,
@@ -224,14 +211,14 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       agg,
       ctx,
       "        ",
-      drizzleRootUpdate(tableName, updateSet, [
+      drizzleRootUpdate(agg, tableName, updateSet, [
         ...stored,
         `${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)`,
         ...(kindPred ? [kindPred] : []),
       ]),
     );
     return [
-      ...keptDeclaration(agg, "      "),
+      ...rootLocals(agg, "      "),
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      if (isNew) {`,
       `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
@@ -251,10 +238,10 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     agg,
     ctx,
     "        ",
-    drizzleRootUpdate(tableName, updateSet, kindPred ? [...stored, kindPred] : stored),
+    drizzleRootUpdate(agg, tableName, updateSet, kindPred ? [...stored, kindPred] : stored),
   );
   return [
-    ...keptDeclaration(agg, "      "),
+    ...rootLocals(agg, "      "),
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
     `      if (isNew) {`,
     `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,

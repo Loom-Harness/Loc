@@ -293,6 +293,10 @@ class Work<out Caller> extends Handed<Caller> {
     return work.#unit.level !== undefined && Work.#reading(work.#unit) === undefined;
   }
 
+  static endsWithBody(work: Work<unknown>): boolean {
+    return work.#unit.level !== undefined && work.#unit.within === undefined;
+  }
+
   /** The records of the request `u` stands in, when that one only reads. */
   static #reading(u: Unit | undefined): (() => Promise<void>)[] | undefined {
     for (; u; u = u.within && now(u.within)) if (u.records !== undefined) return u.records;
@@ -801,6 +805,10 @@ export const hasOpened = (work: Handed<unknown>): boolean => Work.hasOpened(own(
  *  UPDATE`) only there: outside a transaction the lock ends with the statement, and the
  *  database refuses it in a request that only reads, which is to see every row anyway. */
 export const mayWrite = (work: Handed<unknown>): boolean => Work.mayWrite(own(work));
+
+/** Whether the transaction of `work` was opened for the body that holds it, and so ends with
+ *  that body.  What is kept (`keep`) is then gone. */
+export const endsWithBody = (work: Handed<unknown>): boolean => Work.endsWithBody(own(work));
 
 /** Runs `body` once the transaction `work` stands in has settled (`Work.afterwards`). */
 export const afterwards = (work: Handed<unknown>, body: () => Promise<void>): Promise<void> => own(work).afterwards(body);

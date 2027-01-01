@@ -19,6 +19,7 @@ import { directParentName } from "../../../ir/util/containment-parent.js";
 import { lines } from "../../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { keepSavedLine, rootLocals, rootUpdate } from "../child-rows.js";
 import { removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderModuleType } from "../render-module-expr.js";
@@ -27,6 +28,8 @@ import {
   documentCapabilityBody,
   documentFromRow,
   documentInsert,
+  documentListsFunction,
+  documentRootData,
   documentRunMethods,
   documentTenant,
   documentUpdate,
@@ -50,7 +53,14 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
-import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
+import {
+  mikroDeleteLines,
+  mikroRootUpdate,
+  mikroStoredRow,
+  mikroVersion,
+  rowLost,
+  tenantOfDelete,
+} from "../stored-row.js";
 import { T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
@@ -261,6 +271,20 @@ export function renderMikroDocumentRepository(
     stampsOnUpdate(agg) ? stampDocumentUpdateData(agg, "data", workStamp()) : "data",
   );
   const stored = mikroStoredRow(agg, ctx, "aggregate");
+  const rootOn = (version: string, where: string) => {
+    const { before, data } = documentRootData(
+      agg,
+      updateData,
+      `em.findOne(${row}, { ${stored} }, { lockMode: ${T.LockMode}.PESSIMISTIC_WRITE, refresh: true })`,
+    );
+    const set = `{ ${data}, ${ROW_VERSION_FIELD}: ${version} }`;
+    return rootUpdate(agg, ctx, "      ", {
+      ...mikroRootUpdate(agg, row, where, set, "none"),
+      before,
+    });
+  };
+  const versionedRoot = rootOn("expected + 1", `${stored}, ${ROW_VERSION_FIELD}: expected`);
+  const plainRoot = rootOn(`(existing?.${ROW_VERSION_FIELD} ?? 0) + 1`, stored);
   const saveLines = versioned
     ? [
         `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
@@ -268,8 +292,8 @@ export function renderMikroDocumentRepository(
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         savedVersionOnInsert("      "),
         `    } else {`,
-        `      const affected = await em.nativeUpdate(${row}, { ${stored}, ${ROW_VERSION_FIELD}: expected }, { ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 });`,
-        `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+        ...versionedRoot.lines,
+        `      if (${versionedRoot.updated} === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
         savedVersionOnUpdate("      "),
         `    }`,
       ]
@@ -278,12 +302,13 @@ export function renderMikroDocumentRepository(
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         `    } else {`,
         `      const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
-        `      const affected = await em.nativeUpdate(${row}, { ${stored} }, { ${updateData}, ${ROW_VERSION_FIELD}: (existing?.${ROW_VERSION_FIELD} ?? 0) + 1 });`,
-        rowLost("      ", "affected === 0", agg, ctx),
+        ...plainRoot.lines,
+        rowLost("      ", `${plainRoot.updated} === 0`, agg, ctx),
         `    }`,
       ];
 
   const body = lines(
+    ...documentListsFunction(agg),
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
@@ -328,8 +353,10 @@ export function renderMikroDocumentRepository(
     versioned && savedVersionDecl("    "),
     pendingEventsLine(agg),
     ...saveTransactionLines(agg, [
+      ...rootLocals(agg, "    "),
       `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
       ...saveLines,
+      ...keepSavedLine(agg, ctx, "    ", mikroVersion(row)),
     ]),
     versioned && applySavedVersion("    "),
     `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,

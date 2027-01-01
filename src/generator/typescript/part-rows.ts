@@ -105,7 +105,7 @@ export const rowOwner = ({ key: { key } }: PartPlace, row: string): string =>
   `${row}.${key.prop}${key.nullable ? "!" : ""}`;
 
 /** Drizzle: what holds of the rows of this place whose owner is `id`, or is one of `ids`. */
-export function drizzlePartHeld(
+function drizzlePartHeld(
   { key: { key, clause } }: PartPlace,
   table: string,
   owner: { id: string } | { ids: string },

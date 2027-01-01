@@ -241,10 +241,21 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
       "removed",
       "loadedTenant",
       "storedTenant",
-      "LostRow",
     ],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) loads or stores a row",
+  },
+  {
+    from: kit("gate"),
+    names: ["LostRow"],
+    only: ["store", "keptRows"],
+    why: "only what writes a row knows that it was changed meanwhile",
+  },
+  {
+    from: kit("gate"),
+    names: ["noteRead", "readOf"],
+    only: ["keptRows"],
+    why: "only `platform/kept-rows.ts` says what a save is compared with",
   },
   {
     // A body that made its own caller could pass for a reaction, whose creates run no
@@ -344,13 +355,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // The rows a write is compared with say nothing of who may see them.
     from: kit("work"),
-    names: ["keep", "kept"],
+    names: ["keep", "kept", "endsWithBody"],
     only: ["keptRows"],
     why: "only `platform/kept-rows.ts` keeps rows for the write of a store",
   },
   {
     from: kit("keptRows"),
-    names: ["keptBelow", "keepLoaded", "keepSaved", "updateKept"],
+    names: ["keptBelow", "asRead", "keepLoaded", "keepSaved", "updateRoot", "setOf"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
   },
