@@ -76,7 +76,7 @@ const manifestOf = (files: Map<string, string>): Manifest =>
 describe("row-security.json", () => {
   it("lists the tables that hold rows of a tenant, in the contexts that have it on", async () => {
     const { secured, open } = manifestOf(await generateSystemFiles(model(ON)));
-    const own = `"tenant_id" = nullif(current_setting('loom.tenant', true), '')::uuid`;
+    const own = `"tenant_id" = nullif(current_setting('app.tenant', true), '')::uuid`;
     expect(secured.map((t) => [`${t.schema}.${t.table}`, t.using, t.check])).toEqual([
       ["api.__outbox", `"tenant_id" is null or ${own}`, "true"],
       ["invoicing.chases", `"tenant_id" is null or ${own}`, `"tenant_id" is null or ${own}`],
@@ -157,7 +157,7 @@ describe("on a database", () => {
       join(root, "row-security.json"),
       JSON.stringify({ secured: [], open: [], ...manifest }),
     );
-  const own = `"tenant_id" = nullif(current_setting('loom.tenant', true), '')::uuid`;
+  const own = `"tenant_id" = nullif(current_setting('app.tenant', true), '')::uuid`;
   const rows = { schema: "app", table: "rows" };
   const migrated = async (login = "app_login"): Promise<string[]> => {
     await preparePlatformRole(query, login);
@@ -198,14 +198,14 @@ describe("on a database", () => {
     await as("app_login", async () => {
       expect(await notes()).toEqual([]);
       await query("begin");
-      await query(`select set_config('loom.tenant', '${A}', true)`);
+      await query(`select set_config('app.tenant', '${A}', true)`);
       expect(await notes()).toEqual(["a"]);
       await expect(query(`insert into app.rows values ('${B}', 'x')`)).rejects.toThrow(
         /row-level security/,
       );
       await query("rollback");
       // The setting of an ended transaction is the empty text, no uuid and no tenant.
-      expect(await query("select current_setting('loom.tenant', true) as t")).toEqual([{ t: "" }]);
+      expect(await query("select current_setting('app.tenant', true) as t")).toEqual([{ t: "" }]);
       expect(await notes()).toEqual([]);
     });
   });
@@ -266,7 +266,7 @@ describe("on a database", () => {
     await migrated();
     await as("app_login", async () => {
       await query("begin");
-      await query(`select set_config('loom.tenant', '${A}', true)`);
+      await query(`select set_config('app.tenant', '${A}', true)`);
       expect(await notes()).toEqual(["a", "b", "d"]);
       const touched = async (statement: string): Promise<unknown[]> =>
         (await query(`${statement} returning note`)).map((r) => (r as { note: string }).note);
@@ -297,7 +297,7 @@ describe("on a database", () => {
     const seen = () =>
       as("app_login", async () => {
         await query("begin");
-        await query(`select set_config('loom.tenant', '${A}', true)`);
+        await query(`select set_config('app.tenant', '${A}', true)`);
         return notes();
       });
 

@@ -73,8 +73,8 @@ async function openings(source: string, app = "api") {
   };
 }
 
-const TENANT = "nullif(current_setting('loom.tenant', true), '')::uuid";
-const claim = (name: string): string => `nullif(current_setting('loom.claim.${name}', true), '')`;
+const TENANT = "nullif(current_setting('app.tenant', true), '')::uuid";
+const claim = (name: string): string => `nullif(current_setting('app.claim.${name}', true), '')`;
 const TIED = `"row_1"."doc_id" = "docs"."id" and "row_1"."tenant_id" = "docs"."tenant_id"`;
 const tie = "s.doc == d.id and s.tenant == d.tenant";
 const shared = (where: string): string => `allow on Doc as d where ${where}`;

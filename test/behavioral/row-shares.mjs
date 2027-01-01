@@ -138,7 +138,7 @@ const run = (databaseUrl, persistence) =>
     const bare = async (tenantId, statement) => {
       try {
         // The statements of one text run in one transaction.
-        const [, { rows }] = await results(env.DATABASE_URL, `select set_config('loom.tenant', '${tenantId}', true); ${statement}`);
+        const [, { rows }] = await results(env.DATABASE_URL, `select set_config('app.tenant', '${tenantId}', true); ${statement}`);
         return rows;
       } catch (error) {
         return error.code ?? String(error);

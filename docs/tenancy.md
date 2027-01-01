@@ -1031,10 +1031,10 @@ another tenant:
 | a membership | its user | reading |
 
 ```sql
-CREATE POLICY "loom_shared" ON "work"."docs" FOR SELECT TO "api_runtime"
+CREATE POLICY "row_security_shared" ON "work"."docs" FOR SELECT TO "api_runtime"
   USING (exists (select from "work"."doc_shares" "row_1" where "row_1"."doc_id" = "docs"."id"
     and "row_1"."tenant_id" = "docs"."tenant_id"
-    and "row_1"."grantee_id" = nullif(current_setting('loom.tenant', true), '')::uuid));
+    and "row_1"."grantee_id" = nullif(current_setting('app.tenant', true), '')::uuid));
 ```
 
 Such a policy can be wider than its rule, and is never narrower: it asks for the tie to the
@@ -1044,7 +1044,7 @@ a statement that moves a row of a write share into the caller's own tenant. No g
 statement changes the tenant of a stored row.
 
 **What the migrator does.** After each migrate the owner of the tables brings them in line
-with `migrations/row-security.json`: it makes its own `loom_*` policies and removes the ones
+with `migrations/row-security.json`: it makes its own `row_security_*` policies and removes the ones
 that are no longer wanted. It leaves a policy of another name alone, and the app logs
 `row_policy_foreign` for it. `/ready` answers 503 while a table lacks its policies. Where a
 migration drops a column a policy reads, or changes its type, the policy goes in the

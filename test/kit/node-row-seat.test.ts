@@ -90,7 +90,7 @@ const sql = (work: Work<unknown>, statement: string): Promise<unknown[]> =>
 const left = async (): Promise<unknown> =>
   (
     await pg.query(
-      "select current_user as role, current_setting('loom.tenant', true) as tenant, current_setting('loom.claim.id', true) as id",
+      "select current_user as role, current_setting('app.tenant', true) as tenant, current_setting('app.claim.id', true) as id",
     )
   ).rows[0];
 const boom = new Error("boom");
@@ -102,7 +102,7 @@ beforeAll(async () => {
     PGlite: new () => PGlite;
   };
   pg = new PGlite();
-  const own = "tenant_id = nullif(current_setting('loom.tenant', true), '')::uuid";
+  const own = "tenant_id = nullif(current_setting('app.tenant', true), '')::uuid";
   for (const statement of [
     "create role app login",
     "create role app_platform nologin",
@@ -110,14 +110,14 @@ beforeAll(async () => {
     "create schema app",
     "create table app.rows (tenant_id uuid, note text unique)",
     "alter table app.rows enable row level security",
-    `create policy loom_tenant on app.rows to app using (${own}) with check (${own})`,
-    "create policy loom_platform on app.rows to app_platform using (true) with check (true)",
+    `create policy row_security_tenant on app.rows to app using (${own}) with check (${own})`,
+    "create policy row_security_platform on app.rows to app_platform using (true) with check (true)",
     // A row its holder sees from any tenant, as a membership is.
     "create table app.held (tenant_id uuid, holder text)",
     "alter table app.held enable row level security",
-    `create policy loom_tenant on app.held to app using (${own}) with check (${own})`,
-    "create policy loom_shared on app.held for select to app using (holder = nullif(current_setting('loom.claim.id', true), ''))",
-    "create policy loom_platform on app.held to app_platform using (true) with check (true)",
+    `create policy row_security_tenant on app.held to app using (${own}) with check (${own})`,
+    "create policy row_security_shared on app.held for select to app using (holder = nullif(current_setting('app.claim.id', true), ''))",
+    "create policy row_security_platform on app.held to app_platform using (true) with check (true)",
     `insert into app.held values ('${A}', 'ann'), ('${B}', 'ann'), ('${B}', 'bo'), ('${B}', '')`,
     "grant select on app.held to app, app_platform",
     "grant usage on schema app to app, app_platform",
