@@ -21,7 +21,8 @@ import type { TsOutputMap } from "./ts-output.js";
 // project that has one every module the docs offer to such a file stays.
 // ---------------------------------------------------------------------------
 
-/** The modules a hand-written file may import (docs/extern.md, docs/resources.md). */
+/** The modules a hand-written file may import (docs/extern.md, docs/resources.md).
+ *  `requestLog` is the one more, and every app reads that itself. */
 const FOR_HAND_WRITTEN =
   /^(?:kernel\/errors|platform\/(?:work|fetch-outside|auth\/(?:callers|user-types|verifier)|resources\/[^/]+)|(?!host\/|platform\/|kernel\/)[^/]+\/(?:ids|events|value-objects|services|repository-ports|record-types|[^/]+\.(?:gates|base)|[^/.]+-handler-contract))\.ts$/;
 
@@ -95,10 +96,11 @@ const HELPERS = /^platform\//;
 const METRICS = obsFile("metrics");
 
 /** Leaves out every module nothing reaches, and of the generator's own helpers every
- *  declaration nothing reads.  Says which modules. */
-export function dropUnreached(out: TsOutputMap): string[] {
+ *  declaration nothing reads, unless `wholeHelpers`.  Says which modules. */
+export function dropUnreached(out: TsOutputMap, wholeHelpers = false): string[] {
   const before = [...out.keys()];
   for (const path of unreachedModules(out)) out.delete(path);
+  if (wholeHelpers) return before.filter((path) => !out.has(path));
   const roots = rootsOf(out);
   dropUnreachedCode(out, (path) => {
     if (!path.endsWith(".ts")) return undefined;

@@ -15,16 +15,15 @@
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
 import { build } from "esbuild";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 import { importRepositories } from "./repositories.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
 const A1 = "a0000000-0000-4000-8000-000000000001";
@@ -178,7 +177,7 @@ export async function runHistoryStoreChecks() {
   mkdirSync(workDir, { recursive: true });
   try {
     const src = join(HERE, "history-store.ddd");
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    await generateWithHelpers(src, genDir);
     const dir = join(genDir, "d");
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);

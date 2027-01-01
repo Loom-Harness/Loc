@@ -168,6 +168,13 @@ export function sign(value: string): string {
     expect(without.get("platform/work.ts")).toBe("export const mine = 1;\n");
     expect(withHand.get("platform/work.ts")).toBe(work);
   });
+
+  it("all stay for a test that calls them, in the modules something reaches", () => {
+    const out = project();
+    expect(dropUnreached(out, true)).toEqual([]);
+    expect(out.get("platform/kit.ts")).toContain("export function check(");
+    expect(out.has("platform/text.ts")).toBe(true);
+  });
 });
 
 describe("a generated project", () => {
@@ -186,5 +193,7 @@ describe("a generated project", () => {
         kept,
       ).toBe(true);
     expect([...files.keys()].filter((p) => p.endsWith("/host/repository-ports.ts"))).toEqual([]);
+    const als = [...files].find(([p]) => p.endsWith("/platform/obs/als.ts"))?.[1];
+    expect(als, "docs/extern.md allows it").toContain("export function requestLog(");
   });
 });

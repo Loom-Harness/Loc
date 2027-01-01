@@ -11,12 +11,12 @@ import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
 /** How each adapter opens the database at `target`, as source of the bundled entry. */
@@ -196,7 +196,7 @@ async function runChecks(url, usingMikro) {
     const src = join(genDir, "system.ddd");
     const model = readFileSync(join(HERE, "delivery-relay.ddd"), "utf8");
     writeFileSync(src, usingMikro ? model.replace("platform: node ", "platform: node { persistence: mikroorm } ") : model);
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    await generateWithHelpers(src, genDir);
     const deplDir = join(genDir, "d");
     // The harness installs drizzle; MikroORM is the generated project's.
     if (usingMikro) execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deplDir, stdio: "pipe" });

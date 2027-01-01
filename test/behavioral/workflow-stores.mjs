@@ -34,6 +34,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { generateWithHelpers } from "./whole-helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -392,7 +393,7 @@ async function runChecks(usingMikro) {
     const src = join(genDir, "system.ddd");
     const model = readFileSync(join(HERE, "workflow-stores.ddd"), "utf8");
     writeFileSync(src, usingMikro ? model.replace("platform: node", "platform: node { persistence: mikroorm }") : model);
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    await generateWithHelpers(src, genDir);
     const dir = join(genDir, "d");
     for (const [file, text] of await renderedStores(src, usingMikro)) writeFileSync(join(dir, file), text);
     // The harness installs drizzle and PGlite; MikroORM is the generated project's.
@@ -426,7 +427,7 @@ async function runOverlap(databaseUrl) {
   try {
     const src = join(genDir, "system.ddd");
     writeFileSync(src, readFileSync(join(HERE, "workflow-stores.ddd"), "utf8"));
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    await generateWithHelpers(src, genDir);
     const dir = join(genDir, "d");
     for (const [file, text] of await renderedStores(src, false)) writeFileSync(join(dir, file), text);
     const entry = join(workDir, "entry.mts");

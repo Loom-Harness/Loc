@@ -19,7 +19,7 @@ it("a repository keeps to its caller, its transaction and its row", async () => 
   const source = modelFor("drizzle", text).replace("\n}\n\nlanguage Domain {", E2E);
   const loaded = await loadMigratableSource(source);
   if ("error" in loaded) throw new Error(JSON.stringify(loaded.error));
-  const emission = await emissionFromLoom(loaded.loom);
+  const emission = await emissionFromLoom(loaded.loom, { wholeHelpers: true });
   const files = new Map(emission.files);
   const { api } = planTestRun(loaded.loom, emission, {});
   const suite = api!.suites[0]!;
