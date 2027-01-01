@@ -622,17 +622,18 @@ describe("a lambda over a page action", () => {
   });
 });
 
-describe("loom.unknown-member on a function of a record", () => {
+describe("loom.unknown-member on a function of a record, or a `derived` of a value object", () => {
   const source = (body: string, rootBody = 'Text { "x" }'): string => `system S {
     subdomain D { context C has handlers {
-      valueObject Size { w: string function wide(): string = w }
+      valueObject Size { w: string derived twice: string = w + w function wide(): string = w }
       aggregate Task is optimisticallyConcurrent has crud {
-        title: string  size: Size  contains lines: Line[]
+        title: string  size: Size  sizes: Size[]  contains lines: Line[]
         entity Line { s: string function loud(): string = s }
         function shout(): string = title
         function plus(t: string): string = title + t
         derived shouted: string = shout()
         derived wideSize: string = size.wide()
+        derived sizeTwice: string = size.twice
       }
     } }
     api A has routes(of: D)
@@ -648,7 +649,7 @@ describe("loom.unknown-member on a function of a record", () => {
   };
 
   it.each([
-    ["a record", "body: Text { t.shout() }", "field on 'Task'"],
+    ["a function of a record", "body: Text { t.shout() }", "field on 'Task'"],
     [
       "a record, in an action",
       'state { s: string = "" } action go() { s := t.shout() } body: Text { s }',
@@ -657,7 +658,13 @@ describe("loom.unknown-member on a function of a record", () => {
     ["a record, with an argument", 'body: Text { t.plus("x") }', "`queryHandler`"],
     ["a value object", "body: Text { t.size.wide() }", "the aggregate that holds the 'Size'"],
     ["a part", "body: For { each: t.lines, l => Text { l.loud() } }", "field on 'Line'"],
-  ])("refuses a function of %s", async (_what, body, said) => {
+    [
+      "a value object's `derived`",
+      "body: Text { t.size.twice }",
+      "the aggregate that holds the 'Size'",
+    ],
+    ["one in a list", "body: For { each: t.sizes, z => Text { z.twice } }", "`z.twice`"],
+  ])("refuses %s", async (_what, body, said) => {
     expect(await refusals(body)).toEqual([expect.stringContaining(said)]);
   });
 
@@ -666,6 +673,10 @@ describe("loom.unknown-member on a function of a record", () => {
   });
 
   it("admits the `derived` fields the message names", async () => {
-    expect(await refusals("body: Stack { Text { t.shouted }, Text { t.wideSize } }")).toEqual([]);
+    expect(
+      await refusals(
+        "body: Stack { Text { t.shouted }, Text { t.wideSize }, Text { t.sizeTwice }, Text { t.size.w } }",
+      ),
+    ).toEqual([]);
   });
 });

@@ -68,7 +68,7 @@ async function run(mod, source) {
       const uploaded = await follow("ann", up.body.url);
       check(`the address of an upload in ${label} opens it`, uploaded.status === 200 && uploaded.text === `bytes of ${label}`, uploaded);
 
-      const note = await call("ann", org, "POST", "/api/notes", { text: "n", attachment: up.body });
+      const note = await call("ann", org, "POST", "/api/notes", { text: `note-${label}`, attachment: up.body });
       const read = await call("ann", org, "GET", `/api/notes/${note.body?.id}`);
       if (!read.body?.attachment) throw new Error(`note in ${label}: ${JSON.stringify([note, read])}`);
       const opened = await follow("ann", read.body.attachment.url);
@@ -84,9 +84,13 @@ async function run(mod, source) {
       const pinned = await call("ann", other, "POST", "/api/pin_there", { org, file: up.body });
       const every = await call("ann", other, "GET", "/api/every_note");
       const mine = filesIn(every.body).filter((f) => f.key === up.body.key);
+      const copied = await call("ann", other, "GET", `/api/file_of/note-${label}`);
+      const selected = await call("ann", other, "GET", "/api/projections/all_notes");
       for (const [what, files] of [
         ["a handler stored in another tenant", filesIn(pinned.body)],
         ["of a row read across tenants", mine],
+        ["copied out of a row of another tenant", filesIn(copied.body)],
+        ["a projection selects across tenants", filesIn(selected.body).filter((f) => f.key === up.body.key)],
       ]) {
         const followed = await Promise.all(files.map((f) => follow("ann", f.url)));
         check(
@@ -142,6 +146,14 @@ async function run(mod, source) {
           read?.status === 200 && read.text === `bytes of ${label}`,
           { flyer, handout, shared, read },
         );
+        const lifted = await call("gil", ACME, "GET", `/api/flyer_file/${flyer.body?.id}`);
+        const [copy] = filesIn(lifted.body);
+        const opened = copy && (await follow("gil", copy.url));
+        check(
+          "the file copied out of a shared row opens in the reader's tenant too",
+          opened?.status === 200 && opened.text === `bytes of ${label}`,
+          { lifted, opened },
+        );
       }
       // A recorded change names the tenant to everybody, also of a row that is shared.
       const printed = await call("ann", org, "POST", "/api/flyers", { file: up.body });
@@ -161,9 +173,16 @@ async function run(mod, source) {
         return made.body.id;
       };
       const dossier = await created("/api/dossiers", {
-        title: "d", cover: file, scan: { page: 1, file, at: "2026-01-01T00:00:00Z" },
+        title: `dossier-${label}`, cover: file, scan: { page: 1, file, at: "2026-01-01T00:00:00Z" },
       });
       await call("ann", org, "POST", `/api/dossiers/${dossier}/add_page`, { file });
+      const inside = await call("ann", other, "GET", `/api/inside_of/dossier-${label}`);
+      const lifted = await Promise.all(filesIn(inside.body).map((f) => follow("ann", f.url)));
+      check(
+        `the files copied out of a value object and a part in ${label} open from another tenant`,
+        lifted.length === 2 && lifted.every((f) => f.status === 200 && f.text === `bytes of ${label}`),
+        { inside, lifted },
+      );
       const shown = await call("ann", org, "POST", `/api/dossiers/${dossier}/show`, { file });
       if (shown.status >= 300) throw new Error(`show in ${label}: ${JSON.stringify(shown)}`);
       const letter = await created("/api/letters", { to: "x", file });

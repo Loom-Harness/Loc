@@ -1299,7 +1299,7 @@ function shownEntries(
     );
   }
 
-  for (const c of agg.members.filter((m): m is Containment => m.$type === "Containment")) {
+  for (const c of containmentsOf(agg.members)) {
     const part = c.partType.ref;
     if (!part) continue;
     const held = { name: c.name, collection: !!c.collection, optional: !!c.optional || absent };
@@ -1574,7 +1574,7 @@ function partColumns(part: EntityPart, around: readonly EntityPart[] = []): Part
       });
     }
   }
-  for (const c of part.members.filter((m): m is Containment => m.$type === "Containment"))
+  for (const c of containmentsOf(part.members))
     nested({ name: c.name, collection: !!c.collection, optional: !!c.optional }, c.partType.ref);
   return out;
 }
@@ -1824,12 +1824,23 @@ function propertiesOf(members: readonly { $type: string }[]): Property[] {
   return members.filter((m): m is Property => m.$type === "Property");
 }
 
+/** Whether the type of a member is written.  Of `note: }` the parser makes a field with
+ *  none and reports it; a page has nothing to show it as. */
+const isTyped = (m: { readonly type?: TypeRef }): boolean => m.type !== undefined;
+
+/** The parts among `members`, without the ones whose type is still to be written. */
+function containmentsOf(members: readonly { $type: string }[]): Containment[] {
+  return members.filter(
+    (m): m is Containment => m.$type === "Containment" && !!(m as Containment).partType,
+  );
+}
+
 /** The getters of `agg`, inherited ones first, as its response carries them. */
 function derivedPropsOf(agg: Aggregate): DerivedProp[] {
   return [
     ...inheritedDerived(agg),
     ...agg.members.filter((m): m is DerivedProp => m.$type === "DerivedProp"),
-  ];
+  ].filter(isTyped);
 }
 
 /** The most columns a scaffolded LIST shows beside its label column.  The list
@@ -1955,7 +1966,7 @@ function labelReads(agg: Aggregate, label: ListLabel): string[] {
  *  emit an uncompilable frontend.  Applied at the crud aggregate
  *  list/detail sites. */
 function apiVisible(props: readonly Property[]): Property[] {
-  return props.filter((p) => !isNeverRead(p.access));
+  return props.filter((p) => isTyped(p) && !isNeverRead(p.access));
 }
 
 /** The aggregate-root properties a scaffold LIST column / DETAIL row renders:

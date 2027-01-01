@@ -386,12 +386,168 @@
     {
       "seq": 30,
       "method": "POST",
+      "path": "/api/shelves",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/shelves",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/shelves/of/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "holders": [
+              "<uuid>",
+              "<uuid>"
+            ],
+            "id": "<volatile:key>",
+            "label": "Top",
+            "rowVersion": 1
+          },
+          {
+            "holders": [
+              "<uuid>"
+            ],
+            "id": "<volatile:key>",
+            "label": "Low",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/shelves/of/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "holders": [
+              "<uuid>",
+              "<uuid>"
+            ],
+            "id": "<volatile:key>",
+            "label": "Top",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/shelves/of/{id}",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/shelves/without/Low/{id}",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/shelves/without/Top/{id}",
+      "status": 200,
+      "body": 0
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/shelves/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/shelves/of/{id}",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/shelves/{id}",
+      "status": 200,
+      "body": {
+        "holders": [
+          "<uuid>"
+        ],
+        "id": "<volatile:key>",
+        "label": "Low",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 40,
+      "method": "DELETE",
+      "path": "/api/shelves/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/shelves",
+      "status": 200,
+      "body": [
+        {
+          "holders": [
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "label": "Low",
+          "rowVersion": 1
+        }
+      ]
+    },
+    {
+      "seq": 42,
+      "method": "POST",
       "path": "/api/profiles/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 31,
+      "seq": 43,
       "method": "GET",
       "path": "/api/profiles/{id}",
       "status": 200,
@@ -403,7 +559,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 44,
       "method": "GET",
       "path": "/api/articles/{id}",
       "status": 200,
@@ -417,7 +573,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 45,
       "method": "GET",
       "path": "/api/articles",
       "status": 200,
@@ -447,14 +603,14 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 46,
       "method": "DELETE",
       "path": "/api/articles/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 35,
+      "seq": 47,
       "method": "GET",
       "path": "/api/articles",
       "status": 200,
@@ -476,7 +632,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 48,
       "method": "POST",
       "path": "/api/profiles",
       "status": 201,
@@ -485,14 +641,14 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 49,
       "method": "DELETE",
       "path": "/api/profiles/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 38,
+      "seq": 50,
       "method": "GET",
       "path": "/api/profiles",
       "status": 200,
@@ -524,7 +680,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 51,
       "method": "PATCH",
       "path": "/api/profiles",
       "status": 405,
@@ -538,7 +694,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 52,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -552,7 +708,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 53,
       "method": "POST",
       "path": "/api/profiles",
       "status": 400,

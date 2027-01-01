@@ -469,9 +469,10 @@ Which tenant that is:
   address, which opens for the members of that tenant only.
 - For a file on a row that a policy lets other tenants read, the reader's: they open it
   from where it is shared to.
+- For a file answered without its row, copied into another record or selected by a
+  projection, the same as on the row it was read from.
 - For a value the handler has just saved, the one it was saved in.
-- For any other value, the request's. That includes a file copied from a row into another
-  record, or selected by a projection.
+- For any other value, the request's.
 
 An address that is kept, in an event or a recorded change, always names the tenant, under
 `user.<claim>` and on a shared row as well, because others read it.

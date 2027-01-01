@@ -135,6 +135,19 @@ export const messages = {
     `listeners and handlers call it, and no page offers it. Test it through the call that runs it.`,
   "loom.e2e-call-arity#row": (p: { slug: unknown; verb: unknown }) =>
     `e2e: 'ui.${p.slug}.${p.verb}(…)' acts on one row and names none. Pass its id first: 'ui.${p.slug}.${p.verb}(id, …)'.`,
+  "loom.e2e-ui-read-unbound": (p: {
+    /** The aggregate in `ui.<slug>`. */
+    slug: string;
+    call: string;
+    member: string;
+    /** The call answers a row's page, and not only the end of a write. */
+    opens: boolean;
+  }) =>
+    p.opens
+      ? `e2e: '${p.member}' is read straight off '${p.call}(…)', which the test has to wait for. ` +
+        `Bind the row first: \`let row = ${p.call}(…)\`, then read \`row.${p.member}\`.`
+      : `e2e: '${p.member}' is read straight off '${p.call}(…)', which answers no row. Write the call on ` +
+        `its own line, then bind the row: \`let row = ui.${p.slug}.getById(…)\`, and read \`row.${p.member}\`.`,
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/e2e-call-checks.ts
   // ----------------------------------------------------------------------
