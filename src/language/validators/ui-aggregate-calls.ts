@@ -17,7 +17,7 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { apiCoveredSubdomain } from "../api-subdomain.js";
-import { projectNodes } from "../composed-roots.js";
+import { projectDeclarations } from "../composed-roots.js";
 import {
   type Aggregate,
   isAggregate,
@@ -229,7 +229,7 @@ function formSubmits(agg: Aggregate, op: string): boolean {
 
 function namesOf(model: Model): Names {
   const names: Names = { aggregates: new Map(), workflows: new Map(), services: new Set() };
-  for (const n of projectNodes(model)) {
+  for (const n of projectDeclarations(model)) {
     if (isAggregate(n)) names.aggregates.set(n.name, [...(names.aggregates.get(n.name) ?? []), n]);
     else if (isWorkflow(n)) names.workflows.set(n.name, n);
     else if (isDomainService(n)) names.services.add(n.name);

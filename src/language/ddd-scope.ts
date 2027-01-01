@@ -19,7 +19,7 @@ import {
 } from "langium";
 import { apiContexts } from "./api-subdomain.js";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
-import { composedFor, projectNodes, projectSystemMembers } from "./composed-roots.js";
+import { composedFor, projectDeclarations, projectSystemMembers } from "./composed-roots.js";
 import {
   type Aggregate,
   type EntityPart,
@@ -222,7 +222,10 @@ export class DddScopeProvider extends DefaultScopeProvider {
       // (`page Detail(id: MemberErasure id)`), which the export, computed
       // before macros run, does not list.
       const all = AstUtils.getContainerOfType(context.container, isUi)
-        ? this.createScopeForNodes(projectNodes(context.container).filter(isAggregate), exported)
+        ? this.createScopeForNodes(
+            projectDeclarations(context.container).filter(isAggregate),
+            exported,
+          )
         : exported;
       return this.createScope(
         Array.from(all.getAllElements()).filter(
@@ -249,7 +252,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
     // project, by name.
     if (context.container.$type === "UiReadModelUpdate" && context.property === "source") {
       return this.createScopeForNodes(
-        projectNodes(context.container).filter((n) => isProjection(n) || isWorkflow(n)),
+        projectDeclarations(context.container).filter((n) => isProjection(n) || isWorkflow(n)),
       );
     }
     // `tenancy using <Registry>` — the claim resolves against the project's
@@ -266,7 +269,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
       return this.createScopeForNodes(own, super.getScope(context));
     }
     if (context.container.$type === "TenantSource" && context.property === "claim") {
-      const userBlock = projectNodes(context.container).filter(isUserBlock).head();
+      const userBlock = projectDeclarations(context.container).find(isUserBlock);
       if (!userBlock) return EMPTY_SCOPE;
       return this.createScopeForNodes(userBlock.fields);
     }
@@ -276,7 +279,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
     // infrastructure that may bind a channel of any context — including one
     // declared in another file.
     if (context.container.$type === "ChannelSource" && context.property === "channel") {
-      return this.createScopeForNodes(projectNodes(context.container).filter(isChannel));
+      return this.createScopeForNodes(projectDeclarations(context.container).filter(isChannel));
     }
     // An event subscription — `on(e: OrderPlaced)` in a workflow or a
     // projection fold, and `timerSource sweep { for: SweepTick }` — resolves to
@@ -293,7 +296,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
         context.container.$type === "ProjectionOn") &&
       context.property === "event"
     ) {
-      return this.createScopeForNodes(projectNodes(context.container).filter(isEventDecl));
+      return this.createScopeForNodes(projectDeclarations(context.container).filter(isEventDecl));
     }
     return super.getScope(context);
   }
@@ -329,10 +332,9 @@ export class DddScopeProvider extends DefaultScopeProvider {
     // `allowTransport`.
     const projectEventDescs = (): AstNodeDescription[] => {
       if (!inWorkflowCreateParam(context.container)) return [];
-      return projectNodes(context.container)
+      return projectDeclarations(context.container)
         .filter(isEventDecl)
-        .map((e) => this.descriptions.createDescription(e, e.name))
-        .toArray();
+        .map((e) => this.descriptions.createDescription(e, e.name));
     };
     // A context's record carries what its aggregates' creates and operations
     // take and what their derived fields answer, parts included

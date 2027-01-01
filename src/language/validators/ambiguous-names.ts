@@ -5,7 +5,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { projectNodes } from "../composed-roots.js";
+import { projectDeclarations } from "../composed-roots.js";
 import {
   isAggregate,
   isBoundedContext,
@@ -71,12 +71,12 @@ export function checkClaimTypeNames(model: Model, accept: ValidationAcceptor): v
     if (!(id || isNamedType(node)) || !AstUtils.getContainerOfType(node, isUserBlock)) continue;
     const name = node.target?.$refText;
     if (!name || name.includes(".")) continue;
-    const declared = projectNodes(node).filter(
+    const declared = projectDeclarations(node).filter(
       (n) =>
         (id ? isAggregate(n) : isEnumDecl(n) || isValueObject(n)) &&
         (n as { name?: string }).name === name,
     );
-    refuseAmbiguous(name, declared.toArray(), { node, property: "target" }, accept);
+    refuseAmbiguous(name, declared, { node, property: "target" }, accept);
   }
 }
 
@@ -88,8 +88,8 @@ export function checkUiIdNames(model: Model, accept: ValidationAcceptor): void {
     if (!isIdType(node) || !inFrontendDecl(node)) continue;
     const name = node.target?.$refText;
     if (!name || name.includes(".")) continue;
-    const declared = projectNodes(node).filter((n) => isAggregate(n) && n.name === name);
-    refuseAmbiguous(name, declared.toArray(), { node, property: "target" }, accept);
+    const declared = projectDeclarations(node).filter((n) => isAggregate(n) && n.name === name);
+    refuseAmbiguous(name, declared, { node, property: "target" }, accept);
   }
 }
 
@@ -101,8 +101,8 @@ export function checkExistsNames(model: Model, accept: ValidationAcceptor): void
     if (!isExistsExpr(node)) continue;
     const name = node.aggregate?.$refText;
     if (!name || name.includes(".") || localDeclarations(node, name).length > 0) continue;
-    const declared = projectNodes(node).filter((n) => isAggregate(n) && n.name === name);
-    refuseAmbiguous(name, declared.toArray(), { node, property: "aggregate" }, accept);
+    const declared = projectDeclarations(node).filter((n) => isAggregate(n) && n.name === name);
+    refuseAmbiguous(name, declared, { node, property: "aggregate" }, accept);
   }
 }
 
@@ -114,9 +114,9 @@ export function checkMigrationOwnerNames(model: Model, accept: ValidationAccepto
     if (!isColumnStep(node)) continue;
     const name = node.owner?.$refText;
     if (!name || name.includes(".") || systemEnums(node, name).length > 0) continue;
-    const declared = projectNodes(node).filter(
+    const declared = projectDeclarations(node).filter(
       (n) => (isAggregate(n) || isEnumDecl(n)) && n.name === name,
     );
-    refuseAmbiguous(name, declared.toArray(), { node, property: "owner" }, accept);
+    refuseAmbiguous(name, declared, { node, property: "owner" }, accept);
   }
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { blankTsLiterals, dropTsTexts } from "../../src/util/ts-scan.js";
 
 describe("blankTsLiterals", () => {
@@ -31,6 +31,16 @@ describe("blankTsLiterals", () => {
   it("a regex is the body of an arrow, and no `>` alone opens one", () => {
     expect(blankTsLiterals('(t) => /"(/.test(t) && a')).toBe("(t) => //.test(t) && a");
     expect(blankTsLiterals("<b>/</b>")).toBe("<b>/</b>");
+  });
+});
+
+describe("the cost of a scan", () => {
+  it("reads what it has written only where a `/` may open a regex", () => {
+    const tested = vi.spyOn(RegExp.prototype, "test");
+    blankTsLiterals("a > b;\n".repeat(50));
+    const arrows = tested.mock.contexts.filter((re) => (re as RegExp).source.startsWith("=>"));
+    tested.mockRestore();
+    expect(arrows).toHaveLength(0);
   });
 });
 

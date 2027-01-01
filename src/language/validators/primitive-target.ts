@@ -10,7 +10,7 @@ import type { ValidationAcceptor } from "langium";
 import { AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
-import { projectNodes } from "../composed-roots.js";
+import { projectDeclarations } from "../composed-roots.js";
 import {
   type Expression,
   isAggregate,
@@ -56,7 +56,7 @@ export function checkPrimitiveTargets(model: Model, accept: ValidationAcceptor):
     const name = entry && namedBy(entry.value);
     if (!name || !AstUtils.getContainerOfType(node, (n) => isUi(n) || isComponent(n))) continue;
     if (!known) {
-      const nodes = projectNodes(model).toArray();
+      const nodes = projectDeclarations(model);
       known = {
         aggregate: nodes.filter(isAggregate).map((a) => a.name),
         workflow: nodes.filter(isWorkflow).map((w) => w.name),

@@ -23,7 +23,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { isCollectionOp } from "../../util/collection-ops.js";
 import { isIntrinsicName } from "../../util/intrinsics.js";
 import { REPOSITORY_CONTRACT } from "../../util/repository-contract.js";
-import { projectNodes } from "../composed-roots.js";
+import { projectDeclarations } from "../composed-roots.js";
 import { isFactoryMember, observerAppendCallOf } from "../factory-call.js";
 import {
   type EnumValue,
@@ -260,7 +260,7 @@ export function checkCallStatements(model: Model, accept: ValidationAcceptor): v
       if (!index!.has(name)) index!.set(name, n);
     };
     const values: EnumValue[] = [];
-    for (const n of projectNodes(model)) {
+    for (const n of projectDeclarations(model)) {
       if (isEnumDecl(n)) values.push(...n.values);
       if ((isDeclaration(n) || isFunctionDecl(n)) && "name" in n) add(n.name as string, n);
     }
