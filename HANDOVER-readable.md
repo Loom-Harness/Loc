@@ -4,15 +4,16 @@ Goal: node + React (`shadcn`), before v1. No change of behaviour or of the publi
 
 ## State
 - #7753 is done and on `main` with train 7 (#9304).
-- **#9315**, branch `claude/condition-negation`: how a condition's text is read for its parentheses. Goes in first.
-- **Points 6 to 11: PR #9310**, branch `claude/readable-a`, on #9315.
-- **Point 2: PR #9311**, branch `claude/readable-b`, on #9310. **Not finished.** Its body, under "Open", says what is left: scripts in `test/behavioral` that import helpers the app no longer ships. Decided: a script that imports helpers directly gets an app generated with every helper, through a test-only option of the generator call, not a CLI flag. Whatever boots an app as a user would keeps the pruned output. Then run `test/system`, the frozen-output locks and the boots, and each script that imports from `platform/`.
-- Start point 3 when #9311 is done, on top of it: both change `platform/`.
+- **#9315** and **points 6 to 11 (#9310)** are in train 10, `claude/train-7877-10`.
+- **Point 2: PR #9311**, branch `claude/readable-b`, on train 10. Its body says what was checked.
+  - A generated app's `platform/` holds only what something in it reads. A test that calls a helper itself generates with `wholeHelpers: true`, an option of `generateSystemsFromLoom` and no CLI flag. Scripts under `test/behavioral` do it through `generateWithHelpers` (`whole-helpers.mjs`).
+  - A script that only starts the app keeps the CLI. `test/system/app-helper-census.test.ts` fails on a script of either kind that does it the other way.
+- Point 3 starts on top of #9311: both change `platform/`.
 - Accepted changes of an answer in #9310, all in the workflow routes: log lines and fault counts, 501 for an `extern` operation nobody wrote yet, and the message code of a failed save precondition in an app with several contexts.
 - Bugs filed: #9297, #9302 (node apps that do not type-check, with or without this work).
 
 ## What is left, for a fresh session
-First #9311 (above), then points 3, 5 and 1, in this order. 1 comes last because it touches every file.
+Points 3, 5 and 1, in this order. 1 comes last because it touches every file.
 
 **PR C** (not started; the design below is read from the code, not tried)
 - 3. Repositories repeat `_rehydrate({…})` 3 to 7 times and the column list twice (insert, update).
@@ -32,16 +33,23 @@ First #9311 (above), then points 3, 5 and 1, in this order. 1 comes last because
 - `kernel/errors.ts` holds unused classes in some apps (`assertKept`, `InvariantError`). Point 2 covers `platform/` only.
 - Aggregate files are camel case (`deadLetter.wire.ts`); only workflow files changed. A hatch file has the aggregate's name, so a rename would move files a user owns.
 
+**What #9311 means for these points**
+- Point 3: a new helper in `platform/` is left out by itself where nothing reads it. One written into a repository module is not: the pruning takes `platform/` only, so use `tsDeclSlot` there, as the design says.
+- Point 3: `test/behavioral/repositories.mjs` calls `pass`, `asLoaded`, `deliveryOf` and `withWork` by name. Change it with them.
+- Point 5: `pass` and `asLoaded` are on the list of what a hand-written file may not import (`src/generator/typescript/hand-written.ts`), and so is anything that marks a row. Put a new typed pair on that list, or a hand-written file could mark a row itself.
+- Point 1: `tidyTsModule` runs when a module is written, so the pruning reads text that is already laid out, and lays out again what it shortens. It reads line by line: every top-level statement starts at the left margin, its other lines do not open with a word there, and an import is `{ … } from "…"`. Keep that, or run the new layout once, after `dropUnreached`.
+
 ## How to measure
-- Before and after: write every node and React app of the corpus to a folder from a throw-away vitest file (`generationCases` + `generateSystemFiles`), once per branch, and `diff -r`. Hash the other targets in the same run. About 4 minutes for everything, 1 to 2 for node and React alone.
+- Before and after: a plain node script over the compiled `out/` of two worktrees (`parseProject`, `generateSystemsFromLoom`, `withHatchStubs`), node and React apps to a folder, a hash for every other file, then `diff -r`. About 4 minutes per tree for the node form of every model, four processes of 2.5 GB. The same from vitest runs out of memory at four at once. The frozen targets are `frozen-output-lock-<k>.test.ts`.
 - Type-check: one process that keeps the parsed `node_modules` files checks 800 node apps in about 8 minutes on 4 cores, 92 React apps in 1. Install the union of their dependencies once.
-- Behaviour: `cd test/behavioral && npm ci`, start docker, then `LOOM_BH_SHARD=i/6 node run.mjs`, three at a time. Three shards take about 19 minutes on 4 cores; run nothing else beside them.
+- Behaviour: `cd test/behavioral && npm ci`, start docker, then `LOOM_BH_SHARD=i/6 node run.mjs` (i from 0 to 5), three at a time. Three shards take about 19 minutes on 4 cores; run nothing else beside them.
 - The app's own build is a separate check: `vite build` sees what `tsc` does not (it found the lost highlighter in #9288).
 
 ## Traps
 - `tsPlain`, `tsNot` and `settleGates` (`ts-syntax.ts`) rewrite the text of a condition. No corpus fixture noticed when `tsPlain` dropped a pair that grouped something, and all boots passed. After any change there: evaluate random conditions before and after (`ts-syntax.test.ts`, "a condition of any shape"), and have it reviewed on its own. A text with a slash or a backtick keeps all its parentheses. This holds for point 1 too: a layout step may break lines, not take parentheses away.
 - Dropping `paren` nodes on `ExprIR` before rendering would be safer than reading text. Nobody has tried it.
-- A test that needs a helper the app does not ship takes it from the kit: `withWholeKit` (`test/_helpers/whole-kit.ts`). Points 3 and 5 change `store.ts`, `gate.ts` and their readers, so expect this again.
+- A test that needs a helper the app does not ship generates with `wholeHelpers: true`. `withWholeKit` (`test/_helpers/whole-kit.ts`) does it for one that compares with the kit.
+- The scripts that call helpers run inside `run.mjs` and, on Postgres, `run-mikroorm.mjs`, which is nightly: run its legs by name (`DATABASE_URL=… node run-mikroorm.mjs repository-work`). Points 3 and 5 change `store.ts`, `gate.ts` and their readers, so expect this again.
 - Two routers with "the same" error ladder can still differ in their arms. Compare them arm by arm over the whole corpus before one replaces the other.
 - `column-names-census` lists every `snake(…)` that names no column; a new file name needs a line there.
 - `blankTsLiterals` also blanks `${…}` in a template. Use `dropTsTexts` for the names a node module reads; it leaves that code. Not for JSX, where an apostrophe in a text opens a string.
