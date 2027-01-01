@@ -605,6 +605,7 @@ export function pageCells(): Cell[] {
   const uses = Object.entries({
     field: "h.name",
     derived: "h.loud",
+    lifecycleName: "h.create",
     operation: "h.close",
     operationCall: "h.close()",
     function: "h.shout()",
@@ -621,7 +622,7 @@ export function pageCells(): Cell[] {
       cell(
         `record.${place}.${use}`,
         `component Bar(h: H) { ${body} } ${at("body: QueryView { of: A.getHById(id: id), data: r => Bar { h: r } }")}`,
-        "p: P contains ls: L[] entity L { s: string function fn(): string = s } derived loud: string = name function shout(): string = name operation close() { name := name }",
+        "p: P contains ls: L[] entity L { s: string function fn(): string = s } create: string destroy: string derived loud: string = name function shout(): string = name operation close() { name := name }",
         { body: "valueObject P { a: string function twice(): string = a }" },
       ),
     ),
@@ -711,6 +712,12 @@ const LAMBDA_PLACES: Readonly<Record<string, (call: string) => string>> = {
   answer: (c) => `return r.map(x => ${c}).count`,
   copy: (c) =>
     `for x in r { let v = Count.pair(1) with { k: ${c} } precondition v.k > 0 } return 1`,
+  containsNumber: (c) => `for x in r { precondition [1, 2].contains(${c}) } return 1`,
+  containsMoney: (c) =>
+    `for x in r { precondition [money("1.5")].contains(money("1.5") * ${c}) } return 1`,
+  containsValue: (c) =>
+    `for x in r { precondition [V { s: "a", k: 1 }].contains(V { s: "a", k: ${c} }) } return 1`,
+  containsEnum: (c) => `for x in r { precondition [Red].contains(${c} > 1 ? Red : Blue) } return 1`,
   loop: (c) => `for x in r { let y = ${c} precondition y > 0 } return 1`,
 };
 
@@ -720,7 +727,7 @@ export function lambdaCells(): Cell[] {
   const at = (id: string, two: string, handler: string): Cell => ({
     id: `lambda/${id}`,
     source: system({
-      body: `valueObject V { s: string k: int } aggregate H is optimisticallyConcurrent { name: string n: int } criterion Named(v: string) of H = name == v domainService Count { operation named(v: string): int { let r = H.all(Named(v)) return r.count } operation next(n: int): int { return n + 1 } operation pair(n: int): V { return V { s: "a", k: n } } ${two} } port Far { read ask(n: int): int } command Go { name: string f: File } commandHandler GoH(cmd: Go): int { let r = H.all(Named(cmd.name)) ${handler} }`,
+      body: `enum Hue { Red, Blue } valueObject V { s: string k: int } aggregate H is optimisticallyConcurrent { name: string n: int } criterion Named(v: string) of H = name == v domainService Count { operation named(v: string): int { let r = H.all(Named(v)) return r.count } operation next(n: int): int { return n + 1 } operation pair(n: int): V { return V { s: "a", k: n } } ${two} } port Far { read ask(n: int): int } command Go { name: string f: File } commandHandler GoH(cmd: Go): int { let r = H.all(Named(cmd.name)) ${handler} }`,
       routes: 'route POST "/go" send C.Go',
       adapters: ["FarAway for C.Far"],
     }),
@@ -740,7 +747,12 @@ export function lambdaCells(): Cell[] {
       "let z = Count.two(cmd.name) return z",
     ),
   );
-  return [...handlers, ...services];
+  const contains = at(
+    "inService.contains",
+    "operation two(v: string): bool { return [1, 2].contains(named(v)) }",
+    "precondition Count.two(cmd.name) return 1",
+  );
+  return [...handlers, ...services, contains];
 }
 
 /** A value object that fills in what a construction leaves out. */

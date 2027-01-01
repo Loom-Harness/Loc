@@ -103,6 +103,9 @@ export type LocalKind =
   | "served";
 
 export interface Env {
+  /** The fields whose defaults are being written in, so one that builds its own record
+   *  again ends here (`loom.valueobject-recursive`). */
+  filling?: ReadonlySet<object>;
   /** The enclosing bounded context.  Undefined for `test e2e` blocks
    * that live at the system level, outside any context. */
   ctx?: BoundedContext;

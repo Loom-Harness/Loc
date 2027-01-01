@@ -65,6 +65,7 @@ import {
   checkCriteria,
   checkDataSource,
   checkDecimalSizes,
+  checkDefaultCycles,
   checkDeployable,
   checkDropdownShape,
   checkDuplicateNames,
@@ -355,6 +356,7 @@ export class DddValidator {
     guard("factory-create-field-types", model, () => checkFactoryCreateFieldTypes(model, accept));
     // Every value flowing into a declared slot: record entries, `send` fields,
     // call arguments.
+    guard("default-cycles", model, () => checkDefaultCycles(model, accept));
     guard("value-object-cycles", model, () => checkValueObjectCycles(model, accept));
     guard("primitive-targets", model, () => checkPrimitiveTargets(model, accept));
     guard("immutable-fields", model, () => checkImmutableFields(model, accept));

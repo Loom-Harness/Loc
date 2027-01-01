@@ -875,6 +875,9 @@ function recordOperation(e: ExprIR, aggByName: ReadonlyMap<string, AggregateIR>)
   // The aggregate's own name is no record of it (`checkMissingEffectMarker`).
   if (!agg || (e.receiver.kind === "ref" && aggByName.has(e.receiver.name))) return undefined;
   const named = (o: { name: string }): boolean => o.name === e.member;
+  // `h.create` reads a field of that name, which the answer carries.
+  if (e.kind === "member" && [...agg.fields, ...agg.contains, ...agg.derived].some(named))
+    return undefined;
   const operation = agg.operations.find(named);
   const create = agg.creates.some(named);
   if (!operation && !create && !agg.destroys.some(named)) return undefined;

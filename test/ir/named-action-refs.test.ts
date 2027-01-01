@@ -282,6 +282,19 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
     ).toEqual([]);
   });
 
+  it("reads a field that has the name of a lifecycle entry", async () => {
+    const { model } = await parseString(
+      withApi("action go() { }")
+        .replace("aggregate Order {", "aggregate Order has crud { create: string  destroy: string")
+        .replace(
+          /\bpage P\b/,
+          "component Row(o: Order) { body: Stack { Text { o.create }, Text { o.destroy } } }\n    page P",
+        ),
+    );
+    const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+    expect(codes).not.toContain("loom.missing-effect-marker");
+  });
+
   it("does NOT flag a repository finder call (`Order.all()` — a read)", async () => {
     const diags = await actionDiags(withApi(`action go() { Order.all() }`));
     expect(diags).not.toContain("loom.missing-effect-marker");

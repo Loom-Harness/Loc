@@ -80,7 +80,7 @@ describe("loom.waiting-call-in-lambda", () => {
         ${operation}
       }
       port Far { read ask(n: int): int  read asks(ns: int[]): int[] }
-      command Go { name: string }
+      command Go { name: string  ns: int[] }
       commandHandler Go(c: Go): int { let r = H.all(Named(c.name))  ${handler} }
     } } }`);
     expect(errors).toEqual([]);
@@ -100,6 +100,11 @@ describe("loom.waiting-call-in-lambda", () => {
       "a service that reads",
       "let z = r.map(x => Count.named(x.name))  return 1",
       "takes the whole list",
+    ],
+    [
+      "a port call given a plain value of a list",
+      "let z = c.ns.map(n => Far.ask(n: n))  return 1",
+      "Give the port an operation that takes the whole list",
     ],
     ["one in the answer", "return r.map(x => Count.named(x.name)).count", "takes the whole list"],
     [
@@ -122,6 +127,15 @@ describe("loom.waiting-call-in-lambda", () => {
   ])("refuses %s in a service, once", async (_what, call, said) => {
     const two = `operation two(v: string): int { let r = H.all(Named(v)) let z = r.map(x => ${call}) return z.count }`;
     expect(await waiting("return 1", two)).toEqual([expect.stringContaining(said)]);
+  });
+
+  it("offers a loop only where the list holds rows", async () => {
+    for (const list of ["c.ns", "r"]) {
+      const [said] = await waiting(
+        `let z = ${list}.map(x => Far.ask(n: ${list === "r" ? "x.n" : "x"}))  return 1`,
+      );
+      expect(said!.includes("`for x in")).toBe(list === "r");
+    }
   });
 
   it("admits a service that computes, and each spelling the messages name", async () => {

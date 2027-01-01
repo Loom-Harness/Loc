@@ -28,6 +28,38 @@ describe("a value object built with no fields", () => {
     });
   });
 
+  it.each([
+    [
+      "of its own type",
+      'valueObject S { w: string = "a"  kids: S[] = [S { }] }',
+      "S.kids → S.kids",
+    ],
+    [
+      "of its own type, with another field given",
+      'valueObject S { w: string = "a"  kids: S[] = [S { w: "b" }] }',
+      "S.kids → S.kids",
+    ],
+    [
+      "through another",
+      "valueObject S { os: O[] = [O { }] }  valueObject O { s: S[] = [S { }] }",
+      "S.os → O.s → S.os",
+    ],
+  ])("is refused where a default builds one %s without end", async (_, members, path) => {
+    const { model, errors } = await parseString(
+      `system S { subdomain D { context C { ${members}  aggregate T { k: int  operation go() { let v = S { } } } } } }`,
+    );
+    expect(errors).toContainEqual(expect.stringContaining(path));
+    // The editor lowers a model that has errors.
+    expect(() => lowerModel(model)).not.toThrow();
+  });
+
+  it("is admitted where the default writes the field", async () => {
+    const { errors } = await parseString(
+      'system S { subdomain D { context C { valueObject S { w: string = "a"  kids: S[] = [S { kids: [] }] } } } }',
+    );
+    expect(errors).toEqual([]);
+  });
+
   it("shows an applier the clock its inner default reads", async () => {
     const loom = await loomOf(`valueObject Stamp { at: datetime = now() }
       valueObject Outer { n: int  s: Stamp = Stamp { } }

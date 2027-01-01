@@ -698,15 +698,30 @@ function renderMethodCall(
 // page body — including the money / value-object equality special-cases the
 // arms carry.  `Decimal` is spelled through this backend's import symbol.
 const JS_COLLECTIONS = withLongSums(jsCollectionRenderers(T.Decimal));
+/** Whether `e` renders as text that `===` beside it would take apart. */
+const bindsLooser = (e: ExprIR | undefined): boolean =>
+  e?.kind === "ternary" ||
+  e?.kind === "match" ||
+  (e?.kind === "binary" && ["==", "!=", "&&", "||"].includes(e.op));
+
 export const TS_COLLECTION_RENDERERS: typeof JS_COLLECTIONS = {
   ...JS_COLLECTIONS,
   // TypeScript types a literal list as the union of the members written, and
   // `includes` accepts only that union: asking a `StepKind` whether it is one
   // of `[Start, End]` would not compile.  A comparison does.
   contains: (recv, args, e) => {
-    const call = JS_COLLECTIONS.contains!(recv, args, e);
-    return e?.receiver.kind === "list" && call === `${recv}.includes(${args[0]})`
-      ? `${recv}.some((__x) => __x === ${args[0]})`
+    const among = (list: string, item: string): string => {
+      const call = JS_COLLECTIONS.contains!(list, [item], e);
+      return e?.receiver.kind === "list" && call === `${list}.includes(${item})`
+        ? `${list}.some((__x) => __x === ${bindsLooser(e.args[0]) && item !== "__item" ? `(${item})` : item})`
+        : call;
+    };
+    const item = args[0] ?? "undefined";
+    const call = among(recv, item);
+    // A comparison per member is a function of its own, which waits for nothing: what waits
+    // is evaluated ahead of it.
+    return /\bawait\b/.test(item) && !call.endsWith(`.includes(${item})`)
+      ? `((__list, __item) => ${among("__list", "__item")})(${recv}, ${item})`
       : call;
   },
 };

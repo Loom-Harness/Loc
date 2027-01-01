@@ -36,7 +36,7 @@ export const messages = {
     /** Unset for the copy of a computed value, `f(…) with { … }`. */
     param: string | undefined;
     /** The element of a list the call is given something of. */
-    element: string | undefined;
+    element: { name: string; row: boolean } | undefined;
   }) =>
     `'${p.place}' calls '${p.call}' in ${p.param ? `the lambda \`${p.param} => …\`` : "the copy `… with { … }` of a computed value"}, ` +
     `but the call waits for an answer and a value computed there does not wait. ` +
@@ -46,8 +46,12 @@ export const messages = {
         ? "Read the rows for the whole list once, with a `let` ahead of it, and pick from them."
         : p.via === "service"
           ? "Give the service an operation that takes the whole list, and bind its answer with a `let` ahead of it."
-          : `Call it for one row at a time in a loop over a read (\`for ${p.element} in … { … }\`)` +
-            (p.via === "port"
-              ? ", or give the port an operation that takes the whole list and bind its answer with a `let`."
-              : ".")),
+          : p.element.row
+            ? `Call it for one row at a time in a loop over a read (\`for ${p.element.name} in … { … }\`)` +
+              (p.via === "port"
+                ? ", or give the port an operation that takes the whole list and bind its answer with a `let`."
+                : ".")
+            : p.via === "port"
+              ? "Give the port an operation that takes the whole list, and bind its answer with a `let` ahead of it."
+              : "A handler repeats a call only over the rows of a read: take one value instead of the list, and bind the call with a `let`."),
 } satisfies Record<string, MessageEntry>;

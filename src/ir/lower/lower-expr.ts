@@ -2476,9 +2476,10 @@ function declaredDefault(
   slot: TypeIR | undefined,
   env: Env,
 ): ExprIR | undefined {
-  if (!field.default) return undefined;
+  if (!field.default || env.filling?.has(field)) return undefined;
   const declared: Env = {
     ...env,
+    filling: new Set([...(env.filling ?? []), field]),
     locals: new Map(),
     aggregate: undefined,
     part: undefined,

@@ -53,13 +53,18 @@ function lambdasOf(b: Body): Lambda[] {
   return out;
 }
 
-/** The element `call` is given something of: the parameter of a lambda around it. */
-function elementOf(call: ExprIR): string | undefined {
-  let name: string | undefined;
+/** The element `call` is given something of, the parameter of a lambda around it, and whether
+ *  it is a row, which a `for` over a read takes one at a time. */
+function elementOf(call: ExprIR): { name: string; row: boolean } | undefined {
+  let found: { name: string; row: boolean } | undefined;
   walkExprDeep(call, (e) => {
-    if (e.kind === "ref" && e.refKind === "lambda") name ??= e.name;
+    if (e.kind === "ref" && e.refKind === "lambda")
+      found ??= {
+        name: e.name,
+        row: e.type?.kind === "entity" && e.type.declKind === "aggregate",
+      };
   });
-  return name;
+  return found;
 }
 
 export function validateLambdaBodies(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
