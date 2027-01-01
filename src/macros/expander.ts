@@ -37,7 +37,6 @@ import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl
 import {
   type Aggregate,
   type Api,
-  type ApiStatus,
   type BoundedContext,
   type Capability,
   type Create as CreateDecl,
@@ -1687,13 +1686,6 @@ function sameCanonicalMember(existing: unknown, m: unknown): boolean {
  *  the author's own source declares is left out, and what a macro adds to an
  *  `area` the author opened goes into that area. */
 export function unfoldTargets(host: object, incoming: readonly unknown[]): Map<object, unknown[]> {
-  const { statuses } = host as { statuses?: { error: string; $cstNode?: unknown }[] };
-  if (statuses) {
-    // An api: its routes carry no name, and a status is of the record it names.
-    const written = new Set(statuses.filter((s) => s.$cstNode).map((s) => s.error));
-    const kept = incoming.filter((m) => !written.has((m as ApiStatus).error));
-    return new Map(kept.length > 0 ? [[host, kept]] : []);
-  }
   const out = new Map<object, unknown[]>();
   const authored = ((host as { members?: AstNode[] }).members ?? []).filter(
     (x) => x.$cstNode !== undefined && !originOf(x),

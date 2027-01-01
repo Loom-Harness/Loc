@@ -127,6 +127,7 @@ function unfoldMacroIn(
   // collision, capability is the fallback).
   if (!macro) return unfoldCapability(document, call, host, hostKind);
   if (macro.target !== hostKind) return undefined;
+  if (macro.noUnfold) return { title: `Unfold macro '${call.name}'`, refused: macro.noUnfold };
   if (call.registry)
     return {
       title: `Unfold macro '${call.name}'`,

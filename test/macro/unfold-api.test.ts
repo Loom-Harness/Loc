@@ -28,37 +28,23 @@ async function unfolded(api: string, macro: string): Promise<string> {
   return text.slice(text.indexOf("api SalesApi"), text.lastIndexOf("\n}"));
 }
 
-const ROUTES = `    route GET "/order/{id}" send Orders.GetOrderById
-    route POST "/order" send Orders.CreateOrder
-    httpStatus CreateOrder -> 201
-    route POST "/order/{id}/update" send Orders.UpdateOrder
-    route DELETE "/order/{id}" send Orders.DestroyOrder
-    route GET "/order" send Orders.ListOrder
-  }`;
-
 describe("unfolding the macros of an api", () => {
-  it("writes the routes into a body of its own, and keeps what the api covers", async () => {
-    expect(await unfolded("api SalesApi has routes(of: Sales)", "routes")).toBe(
-      `api SalesApi has routes(of: Sales) {\n${ROUTES}`,
-    );
-  });
-
-  it("offers `routes` nothing where every route is written", async () => {
-    const api = await unfolded("api SalesApi has routes(of: Sales)", "routes");
-    expect(await unfoldMacro(asRoot(model(api)), "routes", "SalesApi")).toMatchObject({
+  it("refuses `routes`, which says what the api covers", async () => {
+    const source = asRoot(model("api SalesApi has routes(of: Sales)"));
+    expect(await unfoldMacro(source, "routes", "SalesApi")).toMatchObject({
       error: "cannot-unfold",
+      message: expect.stringContaining("which subdomain the api covers"),
     });
   });
 
-  it("leaves out the route and the status the author wrote", async () => {
-    const api = `api SalesApi has routes(of: Sales) {
+  it("writes the route into the body the api has", async () => {
+    const api = `api SalesApi has routes(of: Sales), getRoute(of: ByCode) {
     route DELETE "/order/{id}" send Orders.DestroyOrder
-    httpStatus CreateOrder -> 201
   }`;
-    const out = await unfolded(api, "routes");
-    expect(out.match(/DestroyOrder/g)).toHaveLength(1);
-    expect(out.match(/httpStatus/g)).toHaveLength(1);
-    expect(out).toContain("Orders.UpdateOrder");
+    expect(await unfolded(api, "getRoute")).toBe(`api SalesApi has routes(of: Sales) {
+    route DELETE "/order/{id}" send Orders.DestroyOrder
+    route GET "/order/by_code" send Orders.GetOrderByCode
+  }`);
   });
 
   it("puts a single route in the place of the macro that writes it", async () => {

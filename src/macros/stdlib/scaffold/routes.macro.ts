@@ -106,8 +106,8 @@ export default defineMacro({
   name: "routes",
   target: "api",
   late: true,
-  // `routes(of: S)` also says that the api covers `S`, which no written route says.
-  marker: true,
+  noUnfold:
+    "'routes(of: …)' also says which subdomain the api covers, and no list of routes says that.",
   apiVersion: 1,
   description:
     "Emits a route per operation, create, and get-by-id read of every " +

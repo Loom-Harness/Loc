@@ -12,7 +12,6 @@ import type {
   ActionDecl,
   Aggregate,
   Api,
-  ApiStatus,
   AuthBlock,
   AuthConfigValue,
   BoundedContext,
@@ -210,8 +209,6 @@ export function printStructural(node: AstNode): string {
       return printUi(node as Ui);
     case "Api":
       return printApi(node as Api);
-    case "ApiStatus":
-      return printApiStatus(node as ApiStatus);
     case "Route":
       return printRoute(node as Route);
     case "Storage":
@@ -502,13 +499,9 @@ function printConnectionSource(node: import("../generated/ast.js").ConnectionSou
 function printApi(node: Api): string {
   const head = `api ${node.name}${printHeader(node.header)}`;
   const items: string[] = [];
-  for (const s of node.statuses ?? []) items.push(printApiStatus(s));
+  for (const s of node.statuses ?? []) items.push(`httpStatus ${s.error} -> ${s.code}`);
   for (const r of node.routes ?? []) items.push(printRoute(r));
   return items.length === 0 ? head : block(head, () => items);
-}
-
-function printApiStatus(node: ApiStatus): string {
-  return `httpStatus ${node.error} -> ${node.code}`;
 }
 
 /** An explicit transport binding: `route POST "/orders" send Ordering.PlaceOrder`. */

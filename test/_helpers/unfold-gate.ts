@@ -30,6 +30,7 @@ import { generateSystemFiles } from "./generate.js";
 
 /** The macros `unfold` does not offer. */
 const NOT_OFFERED: Readonly<Record<string, string>> = {
+  routes: "says which subdomain its api covers",
   tenantMembership: "applied by `tenancy using`",
   partnership: "applied by `tenancy using`",
 };
