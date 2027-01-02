@@ -182,7 +182,7 @@ describe("scaffolded aggregate pages — full body trees", () => {
     expect(queryView!.args[idx]!.kind).toBe("lambda");
   });
 
-  it("Detail page body is a Stack with Breadcrumbs + Heading + QueryView", async () => {
+  it("Detail page body is a Stack with Breadcrumbs and a QueryView that holds the heading", async () => {
     const loom = await buildLoomModel(SCAFFOLD_AGGREGATE_DDD);
     const detail = findPage(uiPages(loom, "App"), "Detail");
     expect(topCallee(detail.body)).toBe("Stack");
@@ -190,8 +190,10 @@ describe("scaffolded aggregate pages — full body trees", () => {
     const stack = detail.body as Extract<ExprIR, { kind: "call" }>;
     const calleeNames = stack.args.map(topCallee);
     expect(calleeNames).toContain("Breadcrumbs");
-    expect(calleeNames).toContain("Heading");
     expect(calleeNames).toContain("QueryView");
+    // The record's `display`, known once the record is there.
+    expect(calleeNames).not.toContain("Heading");
+    expect(JSON.stringify(detail.body)).toContain('"name":"Heading"');
   });
 
   it("New page body is a Stack with a CreateForm", async () => {

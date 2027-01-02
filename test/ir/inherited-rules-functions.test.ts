@@ -88,9 +88,11 @@ describe("the scaffolded pages of a concrete", () => {
 
   it("detail shows every inherited field and getter", async () => {
     const detail = await page("detail");
-    for (const f of ["code", "name", "license", "display", "tag"]) {
+    for (const f of ["code", "name", "license", "tag"]) {
       expect(detail).toContain(`drivers-detail-${f}"`);
     }
+    // The inherited `display` heads the page.
+    expect(detail).toMatch(/<h1 [^>]*>\{driver\.data\.display\}<\/h1>/);
   });
 });
 
