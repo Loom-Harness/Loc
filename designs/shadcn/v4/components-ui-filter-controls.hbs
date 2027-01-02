@@ -48,6 +48,10 @@ export function DraftInput<T, N>({
     onChange(next as T | N);
   };
   const latest = React.useRef(settle);
+  const handOnSoon = (text: string): void => {
+    clearTimeout(pause.current);
+    pause.current = setTimeout(() => latest.current(text), TYPING_PAUSE_MS);
+  };
 
   React.useLayoutEffect(() => {
     latest.current = settle;
@@ -84,9 +88,11 @@ export function DraftInput<T, N>({
         const text = e.currentTarget.value;
         setDraft(text);
         clearTimeout(pause.current);
-        if (!e.currentTarget.validity.badInput && whole(text))
-          pause.current = setTimeout(() => latest.current(text), TYPING_PAUSE_MS);
+        // Text an input method is still composing is not what was meant.
+        const composing = e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing;
+        if (!composing && !e.currentTarget.validity.badInput && whole(text)) handOnSoon(text);
       }}
+      onCompositionEnd={(e) => handOnSoon(e.currentTarget.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.currentTarget.validity.badInput)
           settle(e.currentTarget.value);
@@ -232,8 +238,14 @@ const dayText = (d: Date): string =>
     ? ""
     : `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+/** `text` where it is a day with a year of four digits: a date input takes six, and the
+ *  server none of those. */
+const plainDay = (text: string): string | undefined =>
+  /^[1-9]\d{3}-\d\d-\d\d$/.test(text) ? text : undefined;
+
 /** The instant the day `text` starts at in the user's time zone, or the one `later` days on. */
 function dayStart(text: string, later = 0): string | undefined {
+  if (plainDay(text) === undefined) return undefined;
   const [year, month, day] = text.split("-").map(Number);
   const at = new Date(0);
   at.setFullYear(year ?? Number.NaN, (month ?? 0) - 1, (day ?? 0) + later);
@@ -242,7 +254,7 @@ function dayStart(text: string, later = 0): string | undefined {
 }
 
 const asDay = {
-  read: (text: string): string | undefined => text,
+  read: plainDay,
   spell: (day: string): string => day,
 };
 const fromInstant = {
