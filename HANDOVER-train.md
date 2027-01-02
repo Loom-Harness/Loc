@@ -2,25 +2,23 @@
 
 For the session that conducts the trains. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 2 Jan, 14:00Z
+## State, 2 Jan, 15:20Z
 
 | Train | State |
 |---|---|
-| 17 (#9420) | on `main` since 05:29Z (`241a896f`) |
-| 18 (#9552) | open, `50af5069`; its own conductor lands it |
-| 19 | branch `claude/train-7877-19`, no PR yet. Built on train 18 at `50af5069` |
+| 18 (#9552) | on `main` (`e3d3eab5`), at `50af5069` |
+| 19 | branch `claude/train-7877-19` (`a1aa88ac`), no PR yet, `main` is contained |
 
-**Train 19.** All twelve members are merged: #9531 #9534 #9535 #9536 #9538 #9539 #9540 #9541 (`93232ca8`, confirmed) #9542 #9543 #9544 #9545. The PR text is `handover-scripts/train-19-pr.md` (replace `GATES`). #9556 joins only if the coordinator says so.
+**Train 19.** Fifteen members merged: #9531 #9534 #9535 #9536 #9538 #9539 #9540 #9541 #9542 #9543 #9544 #9545 #9551 #9555 #9556. The list is final. The PR text is `handover-scripts/train-19-pr.md` (add the last three, replace `GATES`).
 
-Green on it (`8e8b6f80`):
-- both typechecks, lint, the grammar regenerated
-- the 66 changed test files and the frozen locks (two red, fixed: `pack-render-reachability`, `showcase-completeness`)
-- the eleven queue-only suites and `auth-oidc-compose-e2e`
-- 25 behavioural cases with changed goldens or fixtures, `masked-readers`, `file-access`, `history-store`, `ops-jobs`
-- 39 browser cases of `test/behavioral/*-ui.mjs` (`handover-scripts/ui.sh`)
-- the model scan: nothing refused that train 18 accepts
+Green on the final tree:
+- both typechecks, lint, the grammar regenerated, the model scan (1,158 models, none newly refused)
+- the eleven queue-only suites; `auth-oidc-compose-e2e` ran on the first twelve members only
+- `run-ui.mjs` 67 of 67, and the eight browser cases of their own
+- the attack sweep over all models with its planted defects: no finding that is not listed
+- the behavioural cases with changed goldens
 
-Still to run: the censuses (running), the rest of the fast suite, `rule-flow`, MikroORM, `web/e2e`, `run-ui.mjs`.
+Running: the censuses, then the rest of the fast suite (`lane.sh c1A c2A c3A c4A c5A`, and `B`). Still to run: `rule-flow`, MikroORM, `web/e2e`, OIDC again.
 
 Left out of train 19 on purpose: the workflow steps of #9544 and the `.claude/skills` paths of #9536. The coordinator adds them.
 
