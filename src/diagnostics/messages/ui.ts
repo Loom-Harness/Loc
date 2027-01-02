@@ -306,8 +306,13 @@ export const messages = {
     `render (deployable '${p.dName}'): a page, component or store has no aggregate ` +
     `instance in scope. Bind the record through a page param, \`state\`, or a QueryView ` +
     `\`data:\` lambda, and read its fields off that name.`,
-  "loom.ui-gate-expr-unsupported": (p: { where: unknown; detail: unknown; fw: unknown }) =>
-    `${p.where} ${p.detail}. The app on '${p.fw}' evaluates a page gate itself, and it can evaluate \`currentUser\` and its claim chain, enum members, string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
+  "loom.ui-gate-expr-unsupported": (p: {
+    where: unknown;
+    detail: unknown;
+    fw: unknown;
+    literals: unknown;
+  }) =>
+    `${p.where} ${p.detail}. The app on '${p.fw}' evaluates a page gate itself, and it can evaluate \`currentUser\` and its claim chain, enum members, ${p.literals} literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
 
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a

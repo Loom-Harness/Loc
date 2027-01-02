@@ -98,9 +98,8 @@ const REFUSED: ReadonlyArray<{ what: string; gate: string }> = [
   // A method that is not collection membership — the INNER throw inside an arm
   // the switch does list, which a kind-set check alone would miss.
   { what: "a non-membership method call", gate: `currentUser.role.trim() == "admin"` },
-  // A `null` literal: `_frontend/gate-expr.ts` renders it, the Feliz and
-  // Flutter siblings throw on it, so the INTERSECTION is what the gate must
-  // enforce — otherwise the same `.ddd` is fine on react and crashes on feliz.
+  // A `null` literal: the Feliz and Flutter renderers have no form for it, so a
+  // frozen frontend refuses it.
   { what: "a null literal", gate: `currentUser.role != null` },
 ];
 
@@ -131,6 +130,14 @@ describe("page `requires` gate — refused at phase ⑦, not crashed at phase �
     expect(text).toContain("convert");
     expect(text).toContain("comparisons, boolean operators");
     expect(text).not.toMatch(/crash|src\//i);
+  });
+
+  it("accepts `currentUser.id != null`, any signed-in user, on react alone", async () => {
+    const refused: string[] = [];
+    for (const fw of ["react", "vue", "svelte", "angular", "feliz", "flutter"]) {
+      if ((await errorCodes(sys("currentUser.id != null", fw))).includes(CODE)) refused.push(fw);
+    }
+    expect(refused).toEqual(["vue", "svelte", "angular", "feliz", "flutter"]);
   });
 
   // ---- controls ----------------------------------------------------------
