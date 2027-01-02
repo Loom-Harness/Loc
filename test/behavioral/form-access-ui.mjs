@@ -129,6 +129,36 @@ const CHECKS = {
     assert.deepEqual((await read(id)).photos.map((f) => f.name), ["four.txt"]);
   },
 
+  "a refused upload holds the submit and keeps its message beside a later file": async ({ as }) => {
+    const office = await as(OFFICE);
+    await office.goto("/jobs/new");
+    await office.getByTestId("jobs-new-input-title").fill("Refused");
+    await office.getByTestId("jobs-new-input-email").fill("d@x.test");
+    await office.getByTestId("jobs-new-input-hours").fill("2");
+    const answers = { first: Promise.withResolvers(), second: Promise.withResolvers() };
+    let uploads = 0;
+    await office.route("**/api/files", async (route) => {
+      if (uploads++ === 0) {
+        await answers.first.promise;
+        const body = JSON.stringify({ title: "Too big", status: 413, detail: "too big" });
+        return route.fulfill({ status: 413, contentType: "application/problem+json", body });
+      }
+      await answers.second.promise;
+      return route.continue();
+    });
+    const photos = office.getByTestId("jobs-new-input-photos");
+    await photos.setInputFiles(NOTE("refused.txt"));
+    await photos.setInputFiles(NOTE("stored.txt"));
+    await office.getByTestId("jobs-new-submit").click();
+    answers.first.resolve();
+    await office.getByText("too big").waitFor();
+    answers.second.resolve();
+    await office.getByText("stored.txt", { exact: true }).waitFor();
+    await office.locator("progress").waitFor({ state: "detached" });
+    assert.equal(await office.getByText("too big").count(), 1);
+    assert.equal(new URL(office.url()).pathname, "/jobs/new");
+  },
+
   "a page's own enum shows its label, and the start of a day is one": async ({ as }) => {
     const office = await as(OFFICE);
     await office.goto("/day");

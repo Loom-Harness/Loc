@@ -116,6 +116,7 @@ export function FileListInput({ upload, value, removeLabel, onChange, onRefused,
   const running = React.useRef<Promise<boolean> | null>(null);
   const files = React.useRef(value);
   files.current = value;
+  const refusal = React.useRef<unknown>(undefined);
   const [uploading, setUploading] = React.useState("");
   useHeldSubmit(box, running, visit);
 
@@ -130,7 +131,10 @@ export function FileListInput({ upload, value, removeLabel, onChange, onRefused,
     const stored = answers.flatMap((a) => (a.status === "fulfilled" ? [a.value] : []));
     if (stored.length > 0) change([...files.current, ...stored]);
     const refused = answers.find((a) => a.status === "rejected");
-    if (refused) onRefused(refused.reason);
+    if (refused) refusal.current = refused.reason;
+    // A stored file clears the message of the field; while the submit is held, the
+    // reason an earlier upload stops it is said again.
+    if (refused || (!earlier && stored.length > 0)) onRefused(refusal.current);
     return earlier && !refused;
   };
 
