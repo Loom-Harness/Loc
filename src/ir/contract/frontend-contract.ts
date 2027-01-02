@@ -381,8 +381,7 @@ function markSortColumns(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
       const rows = op.responseType && pagedReturn(op.responseType)?.arg;
       const name = rows && "name" in rows ? rows.name : op.aggregate;
       const home = homes.get(`${op.apiName} ${op.method.toUpperCase()} ${op.path}`);
-      const columns = (home ? [home] : contexts)
-        .flatMap((c) => c.aggregates)
+      const columns = (home?.aggregates ?? [])
         .filter((a) => a.name === name)
         .flatMap(sortableFields);
       if (columns.length > 0) op.sortColumns = [...new Set(columns)];
