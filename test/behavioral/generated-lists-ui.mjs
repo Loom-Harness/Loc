@@ -125,6 +125,8 @@ export async function generatedListsProbe(browser, origin) {
     await settles("the same row", rows("tasks"), ["paint the side door"]);
     expect("the same text", await at("tasks-filter-q").inputValue(), "paint");
     expect("the same status", await at("tasks-filter-status").innerText(), "Done");
+    const heard = page.getByRole("button", { name: "Status", description: "Done", exact: true });
+    expect("the status a screen reader says", await heard.count(), 1);
   });
 
   await part("a masked field", ANN, async ({ page, rows }) => {
