@@ -396,7 +396,10 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
     if (!written(agg)) continue;
     claim(agg, listHandlerName(agg, ctx), `the list read of ${agg.name}`);
   }
-  for (const { agg } of [...listReadTargets(ctx), ...unpagedListTargets(ctx)]) {
+  for (const { agg } of [
+    ...listReadTargets(ctx, undefined),
+    ...unpagedListTargets(ctx, undefined),
+  ]) {
     if (!written(agg) || !filtersList(ctx, agg.name)) continue;
     const target = `the filtered list read of ${agg.name}`;
     const list = listHandlerName(agg, ctx);

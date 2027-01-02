@@ -101,6 +101,7 @@ const INDEX: Facts<IndexShape> = {
   unique: true,
   predicate: true,
   using: true,
+  words: true,
   nullsNotDistinct: true,
 };
 const index = (i: IndexShape) => project(INDEX, i);
