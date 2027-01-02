@@ -37,8 +37,11 @@ export function baseOf(agg: AggregateIR, pool: AggPool): AggregateIR | undefined
  *  nearest first and root last.  A `seen` guard keeps a malformed cycle
  *  finite (the language-side `extends`-cycle validator rejects these
  *  upstream; this just prevents an infinite loop if one slips through). */
-function chainOf(agg: AggregateIR, pool: AggPool): AggregateIR[] {
-  const out: AggregateIR[] = [];
+export function ancestorsOf<A extends Pick<AggregateIR, "name" | "extendsAggregate">>(
+  agg: A,
+  pool: readonly A[],
+): A[] {
+  const out: A[] = [];
   let cur = agg;
   const seen = new Set<string>();
   while (cur.extendsAggregate && !seen.has(cur.name)) {
@@ -56,13 +59,13 @@ function chainOf(agg: AggregateIR, pool: AggPool): AggregateIR[] {
  *  extends Animal`) every intermediate base is abstract and owns no table —
  *  the single shared TPH table lives at the root. */
 export function rootBaseOf(agg: AggregateIR, pool: AggPool): AggregateIR {
-  const chain = chainOf(agg, pool);
+  const chain = ancestorsOf(agg, pool);
   return chain.length > 0 ? chain[chain.length - 1] : agg;
 }
 
 /** True when `agg` descends (transitively) from the base named `baseName`. */
 function descendsFrom(agg: AggregateIR, baseName: string, pool: AggPool): boolean {
-  return chainOf(agg, pool).some((a) => a.name === baseName);
+  return ancestorsOf(agg, pool).some((a) => a.name === baseName);
 }
 
 /** The concrete aggregates a row of `agg` can be: itself, or for an abstract
@@ -75,8 +78,10 @@ export function concretesOf(agg: AggregateIR, pool: AggPool): AggregateIR[] {
 }
 
 /** The concrete aggregates below `baseName`, at any depth, whatever table each is in. */
-export function concretesBelow(baseName: string, pool: AggPool): AggregateIR[] {
-  return pool.filter((a) => !a.isAbstract && descendsFrom(a, baseName, pool));
+export function concretesBelow<
+  A extends Pick<AggregateIR, "name" | "extendsAggregate" | "isAbstract">,
+>(baseName: string, pool: readonly A[]): A[] {
+  return pool.filter((a) => !a.isAbstract && ancestorsOf(a, pool).some((b) => b.name === baseName));
 }
 
 /** Effective inheritance layout for a participant: its own override wins,
@@ -216,7 +221,7 @@ export function tphConcretesOf(base: AggregateIR, pool: AggPool): AggregateIR[] 
  *  .NET is `error CS8120` under `/warnaserror`, so the generated project does
  *  not build at all.  Sorting by this descending is the fix. */
 export function inheritanceDepth(agg: AggregateIR, pool: AggPool): number {
-  return chainOf(agg, pool).length;
+  return ancestorsOf(agg, pool).length;
 }
 
 /** Where a query-time projection over the aggregate `source` reads its rows:

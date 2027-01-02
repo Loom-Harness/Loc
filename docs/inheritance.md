@@ -442,6 +442,28 @@ criterion TrucksByPlate(plate: string) of Truck = this.plate == plate
   !this.retired` works when `retired` lives on the abstract base — the predicate
   is typed and lowered against the merged field set on every backend.
 
+### A `policy` line on a base
+
+`policy { read Vehicle requires … }` and `policy { write Vehicle requires … }`
+hold for the base and for every concrete below it, through a base in the middle
+too. A concrete's own line is added to the base's with "and"; it never replaces it.
+
+```ddd
+policy {
+  read Vehicle requires currentUser.role == agent or currentUser.role == clerk
+  read Truck requires currentUser.role == agent      // a clerk reads a Car and no Truck
+}
+```
+
+```ts
+// node: truck's GET /trucks/{id} asks both lines
+if (!((currentUser.role === "agent" || currentUser.role === "clerk") && currentUser.role === "agent")) throw new ForbiddenError("Forbidden: find byId");
+```
+<!-- gate: `test/fixtures/corpus/policy-on-base.ddd` -->
+
+The gate of each aggregate is asked of `readGateLine` / `writeGateLine`
+(`src/ir/util/policy-lines.ts`).
+
 ### How .NET EF hosts TPH filters (D-EF-TPH-ROOT-READS)
 
 EF Core registers a query filter on the **root** entity type of a hierarchy

@@ -84,6 +84,7 @@ import {
 } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
+import { readGateLine } from "../../util/policy-lines.js";
 import { systemRefuses } from "../../util/row-scope.js";
 import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import { reactorBodies } from "../../util/system-principal.js";
@@ -201,7 +202,7 @@ function readGateSource(
   ctx: BoundedContextIR | undefined,
   aggregate: string | undefined,
 ): string | undefined {
-  const line = ctx?.policyReadGates.find((g) => g.aggregate === aggregate)?.source;
+  const line = ctx && readGateLine(ctx, aggregate)?.source;
   return line?.replace(/^.*?\brequires\s+/s, "");
 }
 
@@ -232,7 +233,7 @@ function asWritten(
   ctx: BoundedContextIR,
 ): SentGate {
   const source = readGateSource(ctx, readOf);
-  const readRule = ctx.policyReadGates.find((g) => g.aggregate === readOf);
+  const readRule = readGateLine(ctx, readOf);
   return source && readRule ? { ...gate, source, readRule } : gate;
 }
 

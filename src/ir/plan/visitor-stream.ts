@@ -13,6 +13,7 @@
 import { noticeType } from "../../util/read-model-notice.js";
 import type { BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
 import { realtimeEventTypes } from "../util/channels.js";
+import { readGateLine } from "../util/policy-lines.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
 import { admitsAnonymous } from "./anonymous-gates.js";
@@ -45,7 +46,7 @@ export function visitorStreamTypes(
         return (
           (stance === "crossTenant" || stance === "unscoped") &&
           !readIsRowRuled(ctx, agg) &&
-          open((ctx.policyReadGates ?? []).find((g) => g.aggregate === agg.name)?.gate)
+          open(readGateLine(ctx, agg.name)?.gate)
         );
       })
       .map((agg) => agg.name),
