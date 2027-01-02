@@ -723,6 +723,90 @@ system EShop {
   }
 
   deployable web { platform: web  targets: api  ui: Store { ShopApi: api }  auth: ui  design: shadcn  port: 3000 }
+
+  test e2e "one search endpoint takes any mix of filters" against api as { id: "admin", role: "storeAdmin" } {
+    let b = ShopApi.createCatalogBrand(brand: "Daybird 1")
+    let t = ShopApi.createCatalogType(label: "Footwear 1")
+    let boots = ShopApi.createCatalogItem(name: "Boots 1", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    let t2 = ShopApi.createCatalogType(label: "Climbing 1")
+    ShopApi.createCatalogItem(name: "Rope 1", price: "20.00", brand: b.id, type: t2.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    expect(ShopApi.searchItems(type: t2.id).total).toBe(1)
+    expect(ShopApi.searchItems(text: "oots 1").total).toBe(1)
+    expect(ShopApi.searchItems(brand: b.id).total).toBe(2)
+    expect(ShopApi.searchItems(brand: b.id, type: t2.id).total).toBe(1)
+    expect(ShopApi.searchItems(text: "oots 1", type: t2.id).total).toBe(0)
+  }
+  test e2e "stock is capped at the maximum" against api as { id: "admin", role: "storeAdmin" } {
+    let b = ShopApi.createCatalogBrand(brand: "Daybird 2")
+    let t = ShopApi.createCatalogType(label: "Footwear 2")
+    let boots = ShopApi.createCatalogItem(name: "Boots 2", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    ShopApi.addStock(id: boots.id, quantity: 100)
+    expect(ShopApi.getCatalogItemById(id: boots.id).availableStock).toBe(10)
+  }
+  test e2e "an order goes from the basket to shipped" against api as { id: "admin", role: "storeAdmin" } {
+    let b = ShopApi.createCatalogBrand(brand: "Daybird 3")
+    let t = ShopApi.createCatalogType(label: "Footwear 3")
+    let boots = ShopApi.createCatalogItem(name: "Boots 3", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    as { id: "ann-3", name: "Ann", role: "customer", permissions: [] }
+    ShopApi.addToMyBasket(product: boots.id, quantity: 1)
+    ShopApi.addToMyBasket(product: boots.id, quantity: 2)
+    expect(ShopApi.myBasket().total).toBe("30.0000")
+    let o = ShopApi.placeOrder(address: { street: "1 Main St", city: "Redmond", state: "WA", country: "US", zipCode: "98052" }, cardHolder: "Ann", cardType: Visa, cardToken: "tok")
+    expect(ShopApi.myBasket().lines.length).toBe(0)
+    settle
+    expect(ShopApi.getOrderById(id: o).status).toBe(Submitted)
+    advance 2m
+    settle
+    let paid = ShopApi.getOrderById(id: o)
+    expect(paid.status).toBe(Paid)
+    expect(paid.buyer).not.toBeNull()
+    expect(ShopApi.getCatalogItemById(id: boots.id).availableStock).toBe(2)
+    expect(ShopApi.cancelOrder(id: o)).toThrow(409)
+    expect(ShopApi.shipOrder(id: o)).toThrow(403)
+    expect(ShopApi.myOrders().total).toBe(1)
+    as { id: "bob", name: "Bob", role: "customer", permissions: [] }
+    expect(ShopApi.getOrderById(id: o)).toThrow(404)
+    expect(ShopApi.cancelOrder(id: o)).toThrow(404)
+    expect(ShopApi.myOrders().total).toBe(0)
+    as { id: "admin", role: "storeAdmin" }
+    ShopApi.shipOrder(id: o)
+    expect(ShopApi.getOrderById(id: o).status).toBe(Shipped)
+  }
+  test e2e "an order without enough stock is cancelled and names the product" against api as { id: "admin", role: "storeAdmin" } {
+    let b = ShopApi.createCatalogBrand(brand: "Daybird 4")
+    let t = ShopApi.createCatalogType(label: "Footwear 4")
+    let boots = ShopApi.createCatalogItem(name: "Boots 4", price: "10.00", brand: b.id, type: t.id, availableStock: 1, restockThreshold: 1, maxStockThreshold: 10)
+    as { id: "ann-4", name: "Ann", role: "customer", permissions: [] }
+    ShopApi.addToMyBasket(product: boots.id, quantity: 2)
+    let o = ShopApi.placeOrder(address: { street: "1 Main St", city: "Redmond", state: "WA", country: "US", zipCode: "98052" }, cardHolder: "Ann", cardType: Visa, cardToken: "tok")
+    advance 2m
+    settle
+    let r = ShopApi.getOrderById(id: o)
+    expect(r.status).toBe(Cancelled)
+    expect(r.description).toContain("Boots")
+    expect(ShopApi.getCatalogItemById(id: boots.id).availableStock).toBe(1)
+  }
+  test e2e "a declined card cancels the order and returns the stock" against api as { id: "admin", role: "storeAdmin" } {
+    let b = ShopApi.createCatalogBrand(brand: "Daybird 5")
+    let t = ShopApi.createCatalogType(label: "Footwear 5")
+    let boots = ShopApi.createCatalogItem(name: "Boots 5", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    as { id: "ann-5", name: "Ann", role: "customer", permissions: [] }
+    ShopApi.addToMyBasket(product: boots.id, quantity: 2)
+    let o = ShopApi.placeOrder(address: { street: "1 Main St", city: "Redmond", state: "WA", country: "US", zipCode: "98052" }, cardHolder: "Ann", cardType: Visa, cardToken: "declined")
+    advance 2m
+    settle
+    expect(ShopApi.getOrderById(id: o).status).toBe(Cancelled)
+    expect(ShopApi.getCatalogItemById(id: boots.id).availableStock).toBe(5)
+  }
+  test e2e "an empty basket cannot be checked out, and a customer cannot edit the catalog" against api as { id: "admin", role: "storeAdmin" } {
+    let b = ShopApi.createCatalogBrand(brand: "Daybird 6")
+    let t = ShopApi.createCatalogType(label: "Footwear 6")
+    let boots = ShopApi.createCatalogItem(name: "Boots 6", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    as { id: "ann-6", name: "Ann", role: "customer", permissions: [] }
+    expect(ShopApi.placeOrder(address: { street: "1 Main St", city: "Redmond", state: "WA", country: "US", zipCode: "98052" }, cardHolder: "Ann", cardType: Visa, cardToken: "tok")).toThrow(422)
+    expect(ShopApi.changePrice(id: boots.id, newPrice: "1.00")).toThrow(403)
+    expect(ShopApi.subscribe(type: OrderShipped, url: "http://127.0.0.1/x", grantUrl: "http://127.0.0.1/x", token: "t")).toThrow(422)
+  }
 }
 
 language ShopWords {

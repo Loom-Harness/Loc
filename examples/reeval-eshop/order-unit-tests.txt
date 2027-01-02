@@ -1,0 +1,15 @@
+Unit tests of `aggregate Order`. They pass in `ddd test`, and are kept out of eshop.ddd because
+the generated test file does not typecheck (an id literal inside a value object).
+
+        test "a repeated product joins its line and keeps the larger discount" as { id: "ann", role: "customer" } {
+          let o = Order.create(customer: "ann", customerName: "Ann", address: Address { street: "1 Main St", city: "Redmond", state: "WA", country: "US", zipCode: "98052" }, cardToken: "t", items: [
+            NewLine { product: "00000000-0000-4000-8000-00000000000a", name: "Boots", unitPrice: money("10.00"), discount: money("1.00"), units: 2 },
+            NewLine { product: "00000000-0000-4000-8000-00000000000a", name: "Boots", unitPrice: money("10.00"), discount: money("3.00"), units: 3 }])
+          expect(o.lines.count).toBe(1)
+          expect(o.lines.first.units).toBe(5)
+          expect(o.lines.first.discount).toBe(money("3.00"))
+          expect(o.total).toBe(money("50.00"))
+        }
+        test "an order has at least one line" as { id: "ann", role: "customer" } {
+          expect(Order.create(customer: "ann", customerName: "Ann", address: Address { street: "1 Main St", city: "Redmond", state: "WA", country: "US", zipCode: "98052" }, cardToken: "t", items: [])).toThrow()
+        }
