@@ -12,6 +12,7 @@ import { lowerProject } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { loadProject } from "../../src/language/project-loader.js";
+import { diagText } from "../_helpers/diagnostics.js";
 
 const SHARED = `valueObject Repaired { ok: bool }
 error Rejected { why: string }
@@ -46,7 +47,7 @@ async function load(files: Record<string, string>): Promise<{ errors: string[]; 
     const services = createDddServices(NodeFileSystem);
     const { all } = await loadProject(URI.file(path.join(dir, "main.ddd")), services.shared);
     const errors = all.flatMap((d) =>
-      (d.diagnostics ?? []).filter((x) => x.severity === 1).map((x) => x.message),
+      (d.diagnostics ?? []).filter((x) => x.severity === 1).map(diagText),
     );
     const loom = enrichLoomModel(lowerProject(all.map((d) => d.parseResult.value as Model)));
     const shop = loom.systems[0]?.subdomains[0]?.contexts[0];

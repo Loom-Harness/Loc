@@ -18,7 +18,7 @@ import { takesCommand } from "../../../language/served-operation.js";
 //
 // `destroy` is deliberately NOT emitted here — see the note on `handlerTargets`.
 
-import { type AstNode, AstUtils } from "langium";
+import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectDeclarations, projectSystemMembers } from "../../../language/composed-roots.js";
