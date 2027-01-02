@@ -12,6 +12,7 @@ import {
   projectionTableName,
   tableNameFor,
 } from "../ir/enrich/storage-names.js";
+import { backfillColumns, valueObjectMember } from "../ir/plan/backfill-columns.js";
 import { crossContextForeignKeys } from "../ir/plan/cross-context-fk.js";
 import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
 import {
@@ -2686,7 +2687,7 @@ export class MigrationBackfillRequiredError extends MigrationDestructiveError {
       const field = fieldOf?.(s.schema, s.table, column);
       if (field)
         return [
-          `  migration "backfill-${snake(field.split(".").at(-1)!)}" { ${field} := <value> }`,
+          `  migration "backfill-${snake(field.split(" ")[0]!.split(".").at(-1)!)}" { ${field} }`,
         ];
       // No backfill can name the column: the author writes the statement.
       return s.op === "alterColumnNullable"
@@ -2698,7 +2699,7 @@ export class MigrationBackfillRequiredError extends MigrationDestructiveError {
     this.message = diagMessage("loom.migration-destructive#backfill-required", {
       module,
       columns: offending.map((s) => `  - ${describeDestructive(s)}`).join("\n"),
-      blocks: blocks.join("\n"),
+      blocks: [...new Set(blocks)].join("\n"),
     });
   }
 }
@@ -3992,14 +3993,18 @@ export interface ResolvedBackfill {
  *  aggregates, or keep one block per module) so the statement runs against
  *  the right database. */
 export class MigrationSqlScopeError extends Error {
+  readonly code = "loom.migration-sql-scope";
   constructor(
     readonly migration: string,
     readonly modules: readonly string[],
   ) {
     super(
       modules.length > 1
-        ? `migration block "${migration}" spans modules ${modules.join(", ")} — its sql steps cannot be pinned to one database. Split the block so each module's steps (and sql) live in their own block.`
-        : `migration block "${migration}" has sql steps but no module affinity in a multi-module system — add a step naming one of the module's aggregates, or split per module.`,
+        ? diagMessage("loom.migration-sql-scope#several", {
+            migration,
+            contexts: modules.join(", "),
+          })
+        : diagMessage("loom.migration-sql-scope", { migration }),
     );
     this.name = "MigrationSqlScopeError";
   }
@@ -4612,8 +4617,13 @@ function buildMigrationsIn(
           for (const agg of ctx.aggregates) {
             if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
             if (schemaOf(agg, ctx) !== schema) continue;
-            const field = agg.fields.find((f) => columnOf(f) === column);
-            if (field) return `${stepOwner(sysContexts, ctx.name, agg.name)}.${field.name}`;
+            const field = agg.fields.find((f) =>
+              storedColumns(f, ctx, "tables").some((c) => c.column === column),
+            );
+            if (!field) continue;
+            const value =
+              field.type.kind === "valueobject" ? `${field.type.name} { … }` : "<value>";
+            return `${stepOwner(sysContexts, ctx.name, agg.name)}.${field.name} := ${value}`;
           }
         }
         return undefined;
@@ -5863,13 +5873,18 @@ function resolveBackfills(
     t.kind === "enum" ||
     t.kind === "id" ||
     (t.kind === "optional" && isScalar(t.inner));
-  for (const bi of intents) {
+  for (const { intent: bi, column, nullable, value } of intents.flatMap((intent) => {
+    const ctx = ctxByName.get(intent.context);
+    const field = ctx?.aggregates
+      .find((a) => a.name === intent.aggregate)
+      ?.fields.find((f) => f.name === intent.field);
+    if (!ctx || !field || !(isScalar(field.type) || field.type.kind === "valueobject")) return [];
+    return (backfillColumns(field, intent.value, ctx) ?? []).map((c) => ({ intent, ...c }));
+  })) {
     const ctx = ctxByName.get(bi.context);
     if (!ctx) continue; // aggregate's context is in another module
     const agg = ctx.aggregates.find((a) => a.name === bi.aggregate);
     if (!agg) continue;
-    const field = agg.fields.find((f) => f.name === bi.field);
-    if (!field || !isScalar(field.type)) continue; // validator reported
     // A value is a constant when rendering it never resolves a column.  The
     // renderer's vocabulary holds no volatile function (`now()` is STABLE —
     // one value per statement, the same one a column default takes), so
@@ -5884,10 +5899,13 @@ function resolveBackfills(
     };
     let valueSql: string;
     try {
-      valueSql = renderSqlScalarExpr(bi.value, { columnFor });
+      valueSql = renderSqlScalarExpr(value, { columnFor });
     } catch {
       continue; // outside the SQL subset — validator reported
     }
+    // An added part of a value object that is left out is null already.
+    if (valueSql === "NULL" && nullable && agg.fields.every((f) => columnOf(f) !== column))
+      continue;
     const constant = !readsColumn && valueSql !== "NULL";
     // A TPC base owns no table: its fields live on every concrete's own
     // table, under the same column names, so the step fans out to each of
@@ -5900,7 +5918,7 @@ function resolveBackfills(
       out.push({
         table: aggregateTableName(target, ctx.aggregates),
         schema: schemaOf(target, ctx),
-        column: columnOf(field),
+        column,
         valueSql,
         ...(constant ? { constant: true } : {}),
       });
@@ -6899,7 +6917,10 @@ function valueCollectionTableShape(
   const columns: ColumnShape[] = [
     { name: vc.parentFk, type: idType, nullable: false },
     { name: "ordinal", type: { kind: "int" }, nullable: false },
-    ...elementColumns(vc.voName, types).map(columnShape),
+    ...elementColumns(vc.voName, types).map((c) => ({
+      ...columnShape(c),
+      ...partDefault(c, { kind: "valueobject", name: vc.voName }, types),
+    })),
   ];
   // The ELEMENT value object is never absent — a row IS an element — so the
   // root node gets no check (`nodeOptional: false`); an OPTIONAL value object
@@ -6978,6 +6999,7 @@ function columnsForField(
         ...columnShape(c),
         ...(c.path.length > 0 ? { voGroup: columnOf(f) } : {}),
         ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
+        ...partDefault(c, f.type, types),
         ...(enumOf !== undefined ? { enumOf } : {}),
       },
       ...reference(c),
@@ -6987,6 +7009,20 @@ function columnsForField(
 
 function columnShape(c: StoredColumn): ColumnShape {
   return { name: c.column, type: c.columnType, nullable: c.nullable };
+}
+
+/** What the declared default of a required part of `valueObject` says of the rows
+ *  stored before the part was added.  Every construction writes the part, so it is
+ *  no default of the database. */
+function partDefault(
+  c: StoredColumn,
+  valueObject: TypeIR,
+  types: TypeScope,
+): Pick<ColumnShape, "addColumnDefault"> {
+  if (c.path.length === 0 || c.nullable) return {};
+  const part = valueObjectMember(valueObject, c.path, types);
+  const addColumnDefault = part && addColumnDefaultFor(part);
+  return addColumnDefault === undefined ? {} : { addColumnDefault };
 }
 
 /** The table a stored column refers to, and the context that declares it.  An

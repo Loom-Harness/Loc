@@ -126,9 +126,9 @@ migration "backfill-priority" { Task.priority := 0 }
 ```
 
 For a column made required, the backfill fills only the rows that hold NULL. A
-backfill names an aggregate's own field; for a column of an entity part or a
-value object's member, write the statement yourself, and naming the column
-clears the refusal:
+backfill names an aggregate's own field, a value object included; for a column of
+an entity part, write the statement yourself, and naming the column clears the
+refusal:
 
 ```ddd
 migration "backfill-memo" { sql before "UPDATE sales.line SET memo = '' WHERE memo IS NULL" }
@@ -754,7 +754,8 @@ through `execute/1` — so its expression is limited to what
 
 Everything else is refused with `loom.migration-expr-invalid`, which names
 the offending kind. That covers calls and intrinsics, member access
-(value-object leaves included), constructors, list and object literals,
+(value-object leaves included), a constructor anywhere but in the backfill of a
+value object, list and object literals,
 `match`, conversions, `id`, `this`, and a bare duration. The workaround is a raw
 `sql` step. Widening is not on a roadmap: a new shape is added only when a real
 model needs it, and it comes with a migration-evolution e2e for that shape.
@@ -767,8 +768,29 @@ aborts with **`loom.migration-backfill-discarded`** rather than writing a
 migration in which the author's declared value never runs. (That is a compiler
 invariant, not a model error: it is what the rename heuristic used to produce
 when it swallowed the `addColumn` the backfill was waiting for.)
-Backfills target single scalar columns only — value-object leaves are excluded (Dapper stores a VO as one
-json column, so a leaf UPDATE would not be portable).
+
+**A value object is backfilled part by part.** It is stored in a column per part,
+so its step is a construction, and each column takes the part stored there. A part
+left out takes its declared default, and an optional one stays NULL:
+
+```ddd
+valueObject Address { street: string  city: string = "Vilnius"  note: string? }
+aggregate Warehouse { code: string  address: Address }   // address added this generation
+migration "addresses" { Warehouse.address := Address { street: code } }
+```
+```sql
+ALTER TABLE "stock"."warehouses" ADD COLUMN "address_street" TEXT NULL;
+ALTER TABLE "stock"."warehouses" ADD COLUMN "address_city" TEXT NOT NULL DEFAULT 'Vilnius';
+ALTER TABLE "stock"."warehouses" ALTER COLUMN "address_city" DROP DEFAULT;
+ALTER TABLE "stock"."warehouses" ADD COLUMN "address_note" TEXT NULL;
+UPDATE "stock"."warehouses" SET "address_street" = "code" WHERE "address_street" IS NULL;
+```
+
+The same step covers a required part added to a value object that is stored
+already: the other columns are in the baseline, so only the new one is filled. A
+required part with a constant default needs no step, also in a list of value
+objects. An optional value object needs none either: it is absent in every row. A
+frozen backend's context refuses the step (`loom.backfill-target-invalid`).
 
 **Raw SQL — `sql "…"`** — the escape hatch for one-shot DML the backfill
 subset can't express. Emitted **exactly once**: the snapshot records each
