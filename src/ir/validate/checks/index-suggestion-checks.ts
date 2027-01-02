@@ -161,8 +161,9 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
           collectFilterColumns(f, filterColumns);
         for (const crit of ctx.criteria) {
           if (!candidateIs(crit.targetType, agg.name)) continue;
-          collectFilterColumns(crit.body, filterColumns);
-          collectSearches(crit.body, searches);
+          const { body } = crit;
+          collectFilterColumns(body, filterColumns);
+          collectSearches(body, searches);
         }
         for (const ret of ctx.retrievals) {
           if (!candidateIs(ret.targetType, agg.name)) continue;

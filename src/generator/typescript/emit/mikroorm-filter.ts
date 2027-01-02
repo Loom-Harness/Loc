@@ -609,9 +609,8 @@ function predicateEntry(
   }
   // `matches(q, this.title, …)` — every word asked starts a word of a field.
   const search = wordSearch(inner);
-  if (search) {
-    const columns = search.fields.map((f) => thisColumnSql(unparen(f), root));
-    if (columns.includes(null)) throw new Error("mikroorm: unsupported word search in find");
+  const columns = search?.fields.map((f) => thisColumnSql(unparen(f), root)) ?? [];
+  if (search && !columns.includes(null)) {
     const args = [filterValue(search.asked, acc), ...columns.map((c) => JSON.stringify(c))];
     return `[${T.raw}(...${T.wordCondition}(${args.join(", ")}))]: []`;
   }

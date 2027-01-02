@@ -836,6 +836,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "expr:matches@query": {
+    label: "a word search in a query condition (`matches(q, this.title)`)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form === "expr" && hasWordSearch(b.expr))
+          uses.push({ what: b.source, source: b.source });
+      });
+      return uses;
+    },
+  },
   "expr:moneyDisplay@ui": {
     label: "`Money(m)` over a built-in `Money`",
     ui: (ui) => {
@@ -869,27 +880,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
-  },
-  "expr:matches@query": {
-    label: "a word search in a query condition (`matches(q, this.title)`)",
-    backend: (ctx) => [
-      ...queryConditions(ctx, hasWordSearch),
-      // Also one only a capability `filter` names.
-      ...ctx.criteria
-        .filter((c) => hasWordSearch(c.body))
-        .map((c) => ({
-          what: `criterion '${c.name}'`,
-          source: `${ctx.name}/${c.name}`,
-          origin: c.origin,
-        })),
-      ...ctx.projections
-        .filter((p) => p.query?.filter && hasWordSearch(p.query.filter))
-        .map((p) => ({
-          what: `projection '${p.name}'`,
-          source: `${ctx.name}/projection/${p.name}`,
-          origin: p.origin,
-        })),
-    ],
   },
   "expr:paramTerm@query": {
     label: "a query condition that reads only parameters (`type == null`)",
