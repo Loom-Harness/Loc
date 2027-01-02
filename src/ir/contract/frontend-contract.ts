@@ -88,6 +88,7 @@ import {
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
+import { resolvedRouteOperations } from "../util/route-operations.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
 import { sortableFields } from "../util/sortable-fields.js";
 import { urlState } from "../util/url-state.js";
@@ -359,7 +360,16 @@ function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
 /** Put the columns a paged read sorts by on the contract's copy of a call whose
  *  `sortKey:` is a state the page's address holds: an address may name any. */
 function markSortColumns(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
-  const aggregates = sys.subdomains.flatMap((sd) => sd.contexts).flatMap((c) => c.aggregates);
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  /** The context that answers each route, by its method and path: another may hold an aggregate of the
+   *  same name. */
+  const homes = new Map(
+    sys.apis.flatMap((api) =>
+      resolvedRouteOperations(api.routes, contexts).map(
+        (r) => [`${r.operation.method} ${r.operation.path}`, r.context] as const,
+      ),
+    ),
+  );
   for (const page of uis.flatMap((ui) => ui.pages)) {
     const held = new Set(urlState(page.state).map((f) => f.name));
     if (held.size === 0) continue;
@@ -370,7 +380,11 @@ function markSortColumns(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
       const op = e.pageApiOp;
       const rows = op.responseType && pagedReturn(op.responseType)?.arg;
       const name = rows && "name" in rows ? rows.name : op.aggregate;
-      const columns = aggregates.filter((a) => a.name === name).flatMap(sortableFields);
+      const home = homes.get(`${op.method.toUpperCase()} ${op.path}`);
+      const columns = (home ? [home] : contexts)
+        .flatMap((c) => c.aggregates)
+        .filter((a) => a.name === name)
+        .flatMap(sortableFields);
       if (columns.length > 0) op.sortColumns = [...new Set(columns)];
     });
   }
