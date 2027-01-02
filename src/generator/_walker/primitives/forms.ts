@@ -717,9 +717,9 @@ function maskedInputs(
   t: OpFormTarget,
   given: ReadonlyMap<string, ExprIR>,
 ): ReadonlyMap<string, string> {
-  const out = new Map<string, string>();
+  const shownWhen = new Map<string, string>();
   const { record } = t;
-  if (!record || !isReferencePair(ctx)) return out;
+  if (!record || !isReferencePair(ctx)) return shownWhen;
   for (const { name, readable } of t.op.maskedParams ?? []) {
     const param = t.op.params.find((p) => p.name === name);
     if (!param || given.has(name) || !record.fields.some((f) => f.name === name)) continue;
@@ -729,9 +729,9 @@ function maskedInputs(
         ? tryRenderGate(ctx.visitors ? gateForVisitors(readable) : readable, "currentUser")
         : null;
     const answered = `record.${name} != null`;
-    out.set(name, gate ? `(${answered} || (${gate}))` : answered);
+    shownWhen.set(name, gate ? `(${answered} || (${gate}))` : answered);
   }
-  return out;
+  return shownWhen;
 }
 
 /** What the form of `t` asks for, its masked inputs at their declared place. */

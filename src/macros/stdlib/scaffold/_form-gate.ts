@@ -8,7 +8,7 @@
 
 import type { Expression, Statement } from "../../../language/generated/ast.js";
 import { PRINCIPAL_IS_SYSTEM } from "../../../util/principal.js";
-import { binaryExpr, cloneExpr } from "../../api/index.js";
+import { binaryExpr, paren } from "../../api/index.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
 /** A create, a start or a handler: `requires` in its header, or first in the
@@ -42,12 +42,7 @@ export function formGate(member: GatedMember | undefined, owner: unknown): FormG
   const names = new Set((member?.params ?? []).map((p) => p.name));
   if (asked.length === 0 || !asked.every((g) => sessionDecides(g, names)))
     return { systemOnly: false };
-  const [first, ...rest] =
-    asked.length === 1
-      ? asked
-      : asked.map((inner) =>
-          cloneExpr({ $type: "ParenExpr", exposed: false, inner } as unknown as Expression),
-        );
+  const [first, ...rest] = asked.length === 1 ? asked : asked.map(paren);
   return {
     systemOnly: false,
     requires: rest.reduce((all, g) => binaryExpr(all, "and", g), first!),
