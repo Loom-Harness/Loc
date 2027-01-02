@@ -838,6 +838,22 @@ page Board {
 }
 ```
 
+An argument that is a record is built as in a handler, by its name: a `valueObject`, a `payload`, or a variant
+of the union the parameter takes. There the name is the record, also when a page primitive shares it: an
+argument is a value, and `Card` or `Stat` as an element stands in a body.
+
+```ddd
+payload Card { token: string }
+payload Cash { note: string? }
+payload Pay = Card or Cash
+// workflow checkout { create(pay: Pay) … }
+action pay() { match await ShopApi.startCheckout(pay: Card { token: "t-1" }) { Ok => toast("Paid") } }
+```
+
+```tsx
+await sendStartCheckout.press({}).send({ pay: { type: "Card", token: "t-1" } });
+```
+
 A read can be named once as a handle and read through its parts. The handle is the read it names, so
 `order.data`, `order.isLoading` and `order.error` are the read's own:
 

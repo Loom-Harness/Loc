@@ -122,6 +122,12 @@ jobs:
         working-directory: test/behavioral
         run: node form-access-ui.mjs
 
+      # A visitor's basket carried into the sign-in, a start form over a union,
+      # and a variant a page's action builds.
+      - name: Run visitor-checkout UI acceptance (browser)
+        working-directory: test/behavioral
+        run: node visitor-checkout-ui.mjs
+
       # The Dropdown menu button by keyboard: Enter/ArrowDown open it with focus
       # in the menu, Escape closes and returns focus, an outside click closes.
       - name: Run Dropdown UI acceptance (browser)

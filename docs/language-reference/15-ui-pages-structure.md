@@ -429,7 +429,7 @@ class CartNotifier extends Notifier<CartState> {
 ```
 ::: end
 
-On React with `auth: ui`, a `persist: local` or `persist: session` store belongs to the signed-in user: the storage key ends in that user, so the next one to sign in on the browser starts from the declared defaults. The kept copy stays in the browser's storage, where whoever sits at it can read it with the browser's own tools, so keep nothing confidential there.
+On React with `auth: ui`, a `persist: local` or `persist: session` store belongs to the signed-in user: the storage key ends in that user, so the next one to sign in on the browser starts from the declared defaults. On a ui with public pages a visitor has a copy too, and signing in hands it over: a basket filled before the sign-in is the user's basket after it, in place of the one they had kept. A visitor's copy still at its defaults is dropped, and the user's own stands. The kept copy stays in the browser's storage, where whoever sits at it can read it with the browser's own tools, so keep nothing confidential there.
 
 A page consuming it subscribes per field, and a bare `onClick: Cart.clear` resolves to the store action:
 

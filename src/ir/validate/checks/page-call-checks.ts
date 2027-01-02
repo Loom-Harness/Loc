@@ -26,6 +26,7 @@ import {
 import { routeContext, routeHandlerName } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
+import { unionVariantsOf } from "../../util/reachable-types.js";
 import { pageRouteOperationsOf } from "../../util/route-operations.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -111,6 +112,27 @@ function wrongKindArgument(
   const got = argKind(written);
   if (!expected || !written || !want || !got || want === got) return undefined;
   return { expected: typeText(expected), got: typeText(written) };
+}
+
+/** A record built where the parameter takes another: a variant its union does not
+ *  name, or a record of another type. */
+function wrongRecordArgument(
+  arg: ExprIR,
+  expected: TypeIR | undefined,
+  sys: DeclaredSystemIR,
+): { expected: string; got: string } | undefined {
+  const got =
+    arg.kind === "object"
+      ? arg.record
+      : arg.kind === "call" && arg.callKind === "value-object-ctor"
+        ? arg.name
+        : undefined;
+  const want = expected && bare(expected);
+  if (got === undefined || (want?.kind !== "entity" && want?.kind !== "union")) return undefined;
+  const records = sys.subdomains.flatMap((sd) => sd.contexts).flatMap((c) => c.payloads);
+  const variants = unionVariantsOf(want, { records });
+  const takes = variants ? variants.map(typeText) : [typeText(want)];
+  return takes.includes(got) ? undefined : { expected: takes.join(" or "), got };
 }
 
 /** What each number type takes from another, sent as it is. */
@@ -470,6 +492,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           const arg = c.resolved!.args[i]!;
           const wrong =
             wrongKindArgument(arg, declared) ??
+            wrongRecordArgument(arg, declared, sys) ??
             (op.bare ? unsendableArgument(arg, declared, sys) : undefined);
           if (wrong)
             once({

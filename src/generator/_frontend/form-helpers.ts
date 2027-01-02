@@ -3,6 +3,8 @@ import {
   type AnyTypeScope,
   enumPool,
   findValueObjectInScope,
+  heldTypes,
+  unionVariantsOf,
 } from "../../ir/util/reachable-types.js";
 import { lowerFirst, plural } from "../../util/naming.js";
 import { type DefaultSeedCtx, renderDefaultSeed } from "./default-seed.js";
@@ -178,6 +180,17 @@ export function idTargetsInFields<A extends PickerTarget>(
   for (const f of fields) visit(f.type);
   return out;
 }
+
+/** `fields` and what the variants of each union among them hold: the inputs a form
+ *  may come to show. */
+export const withVariantFields = (
+  fields: readonly { type: TypeIR }[],
+  ctx: AnyTypeScope,
+): { type: TypeIR }[] =>
+  fields.flatMap((f) => [
+    f,
+    ...(unionVariantsOf(f.type, ctx) ? heldTypes(f.type, ctx).map((type) => ({ type })) : []),
+  ]);
 
 /** Local-variable name for the `use<X>List()` query inside a form
  * component.  e.g. Product → `__products`. */
@@ -373,6 +386,8 @@ export function initialValueTs(
 ): string {
   const inner = unwrapOpt(t);
   const absent = optional || t !== inner;
+  // A union starts with no variant chosen.
+  if (live && unionVariantsOf(inner, ctx)) return absent ? "null" : UNCHOSEN;
   // An optional value object starts absent: its form group is opt-in
   // (`form-optional-group.ts`), and a zero object would fail its invariants.
   if (absent && (inner.kind === "valueobject" || groupFieldsOf(inner, ctx, payloadFields))) {

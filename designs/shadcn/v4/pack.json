@@ -45,6 +45,7 @@
     "field-input-id-select": "field-input-id-select.hbs",
     "field-input-id-text": "field-input-id-text.hbs",
     "field-input-enum-select": "field-input-enum-select.hbs",
+    "field-input-variant": "field-input-variant.hbs",
     "field-input-valueobject": "field-input-valueobject.hbs",
     "field-input-array": "field-input-array.hbs",
     "primitive-heading": "primitive-heading.hbs",
@@ -412,6 +413,16 @@
       }
     ],
     "field-input-enum-select": [
+      {
+        "from": "@/components/ui/select",
+        "named": ["Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
+      }
+    ],
+    "field-input-variant": [
       {
         "from": "@/components/ui/select",
         "named": ["Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue"]

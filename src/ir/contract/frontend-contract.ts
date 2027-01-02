@@ -49,7 +49,6 @@ import type {
   ExprIR,
   MessageIR,
   PageApiForm,
-  PageApiOpIR,
   PageApiSent,
   PayloadIR,
   RouteBindingIR,
@@ -66,7 +65,13 @@ import {
   type ApiOperationParamIR,
   operationCallName,
 } from "../util/api-surface.js";
-import { awaitedCallsOf, awaitingHosts, awaitingStoreActions } from "../util/awaited-calls.js";
+import { asVariant } from "../util/as-variant.js";
+import {
+  awaitedCallsOf,
+  awaitingHosts,
+  awaitingStoreActions,
+  type PageApiCallExpr,
+} from "../util/awaited-calls.js";
 import { allUiBodies } from "../util/bodies.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
@@ -371,7 +376,12 @@ function sentOf(write: E2eOperation, form?: PageApiForm): PageApiSent {
   };
 }
 
-const markSent = (sys: EnrichedSystemIR, op: PageApiOpIR, sent: PageApiSent): void => {
+const markSent = (sys: EnrichedSystemIR, call: PageApiCallExpr, sent: PageApiSent): void => {
+  const op = call.pageApiOp;
+  call.args = call.args.map((arg, i) => {
+    const name = call.argNames?.[i];
+    return asVariant(arg, sent.params.find((p) => p.name === name)?.type);
+  });
   op.sent = as<PageApiSent>(pageApiSentRule, sent, `${sys.name}.${op.apiName}.${op.operationId}`);
 };
 
@@ -381,9 +391,9 @@ function markAwaitedWrites(
   sys: EnrichedSystemIR,
   hosts: readonly Pick<ComponentIR, "actions">[],
 ): void {
-  for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
-    const write = awaitedWriteOf(sys, op);
-    if (write) markSent(sys, op, sentOf(write));
+  for (const call of awaitedCallsOf(hosts)) {
+    const write = awaitedWriteOf(sys, call.pageApiOp);
+    if (write) markSent(sys, call, sentOf(write));
   }
 }
 
@@ -399,7 +409,7 @@ function markFormWrites(sys: EnrichedSystemIR, hosts: readonly { readonly body?:
       if (!form) return;
       markSent(
         sys,
-        call.pageApiOp,
+        call,
         sentOf(form.write, {
           ...(form.record ? { record: form.record } : {}),
           subjects: form.subjects,

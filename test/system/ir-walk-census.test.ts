@@ -766,6 +766,11 @@ const TYPE_PREDICATE = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/ir/util/as-variant.ts#asVariant": {
+    standing:
+      "Tags a record built in place where a union is taken, through the wrappers a value may stand in " +
+      "(parentheses, a ternary, a list): every other kind is a value typed already, kept as written.",
+  },
   "src/ir/util/system-principal.ts#gateForPerson": {
     standing:
       "A fold of the boolean connectives of a gate over a known `isSystem`, not a traversal: " +

@@ -61,6 +61,14 @@ export function renderFormField(
         : childrenHtml;
     return pack.render(vm.template, { ...vm, ...chrome, ...tokens, innerHtml });
   }
+  if (vm.variants) {
+    // The inputs of the variant that is chosen.
+    const variants = vm.variants.map((v) => ({
+      ...v,
+      innerHtml: v.children.map((child) => renderFormField(child, pack, chrome)).join("\n"),
+    }));
+    return pack.render(vm.template, { ...vm, ...chrome, ...tokens, variants });
+  }
   if (vm.arrayInput && chrome.arrayInput) {
     const a = vm.arrayInput;
     const enumLabel = tokens.enumLabelFn;
