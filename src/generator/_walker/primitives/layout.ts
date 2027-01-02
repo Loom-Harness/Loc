@@ -152,6 +152,8 @@ function isCaption(first: ExprIR | undefined, ctx: WalkContext): first is ExprIR
 const CONTROLS: ReadonlySet<string> = new Set([
   "Action",
   "Button",
+  "DateField",
+  "DateRangeField",
   "DestroyForm",
   "Dropdown",
   "Field",

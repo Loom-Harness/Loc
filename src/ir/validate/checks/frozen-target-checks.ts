@@ -52,6 +52,13 @@ import {
   effectivePermissions,
   isPrincipalPermissionsRead,
 } from "../../plan/effective-permissions.js";
+import {
+  boundState,
+  controlArg,
+  heldValue,
+  offersOwnOptions,
+  picksSeveral,
+} from "../../plan/filter-controls.js";
 import { startDefault } from "../../plan/first-value.js";
 import { foldParts } from "../../plan/fold-parts.js";
 import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
@@ -354,6 +361,16 @@ function thenOf(ui: UiIR, primitive: string): ConstructUse[] {
   return uses;
 }
 
+/** The calls of `ui` that `uses` accepts. */
+function callsIn(ui: UiIR, uses: (c: ExprIR & { kind: "call" }) => boolean): ConstructUse[] {
+  const found: ConstructUse[] = [];
+  forEachUiExpr(ui, ({ expr, source }) => {
+    if (expr.kind === "call" && uses(expr))
+      found.push({ what: source, source, origin: expr.origin });
+  });
+  return found;
+}
+
 function holds(node: unknown, test: (n: IrNode) => boolean): boolean {
   if (Array.isArray(node)) return node.some((n) => holds(n, test));
   if (typeof node !== "object" || node === null) return false;
@@ -476,6 +493,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   "arg:operationFormThen@ui": {
     label: "`OperationForm`'s `then:`",
     ui: (ui) => thenOf(ui, "OperationForm"),
+  },
+  "arg:selectFieldMultiple@ui": {
+    label: "`SelectField`'s `multiple:`",
+    ui: (ui) => callsIn(ui, (c) => c.name === "SelectField" && picksSeveral(c)),
+  },
+  "arg:selectFieldOwnOptions@ui": {
+    label: "a `SelectField` without `options:`",
+    ui: (ui) =>
+      callsIn(ui, (c) => {
+        const type = c.name === "SelectField" ? boundState(c, "bind")?.type : undefined;
+        return (
+          type !== undefined &&
+          controlArg(c, "options") === undefined &&
+          offersOwnOptions(heldValue(type).one)
+        );
+      }),
   },
   "arm:forbidden@QueryView": {
     label: "a `forbidden:` arm on `QueryView`",
@@ -1405,6 +1438,18 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ];
       });
     },
+  },
+  "primitive:DateField@body": {
+    label: "`DateField`",
+    ui: (ui) => callsIn(ui, (c) => c.name === "DateField"),
+  },
+  "primitive:DateRangeField@body": {
+    label: "`DateRangeField`",
+    ui: (ui) => callsIn(ui, (c) => c.name === "DateRangeField"),
+  },
+  "primitive:FilterBar@body": {
+    label: "`FilterBar`",
+    ui: (ui) => callsIn(ui, (c) => c.name === "FilterBar"),
   },
   "primitive:InstanceView@body": {
     label: "`InstanceView`",

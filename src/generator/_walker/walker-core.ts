@@ -661,6 +661,9 @@ export interface WalkEnv {
   /** What an action reads as it is at that moment (`state-now.ts`).  Unset on a
    *  target whose state is read in place, and on a frozen pack. */
   stateNow?: StateNow;
+  /** The `FilterBar` the walk is inside of, and the state that holds its list's
+   *  page number. */
+  filterBar?: { readonly page: string | undefined } | undefined;
   /** Set while the statements of an action render. */
   inAction?: boolean;
   /** Set in a store's own module, which binds no store action: a call goes

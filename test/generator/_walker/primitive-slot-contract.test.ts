@@ -39,6 +39,7 @@ const CHILDREN_CONTAINERS: Readonly<Record<string, string>> = {
   Container: "centred max-width wrapper around all its children",
   Tabs: "every positional is a `Tab`",
   Tab: "positional 0 is the caption only when text-like; the rest is the panel body",
+  FilterBar: "every positional is a control of the list",
   Toolbar: "every positional is a toolbar control",
   Dropdown: "every positional is a menu item",
   Nav: "every positional is a menu section or link",

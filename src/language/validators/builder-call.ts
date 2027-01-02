@@ -76,6 +76,7 @@ const BINDABLE_INPUTS: ReadonlySet<string> = new Set([
   "MultilineField",
   "Toggle",
   "SelectField",
+  "DateField",
   "FileUpload",
 ]);
 

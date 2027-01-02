@@ -21,6 +21,11 @@ const SORTED = [
   /** `OperationForm { …, then: … }`: what the page does after the write, once
    *  the dialog has closed. */
   "arg:operationFormThen@ui",
+  /** `SelectField { …, multiple: true }`: several values of a list state. */
+  "arg:selectFieldMultiple@ui",
+  /** A `SelectField` without `options:` over an enum, a bool or a reference: it
+   *  offers that type's values (`offersOwnOptions`, `src/ir/plan/filter-controls.ts`). */
+  "arg:selectFieldOwnOptions@ui",
   /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
    *  `error:`, when the server refuses the read (403). */
   "arm:forbidden@QueryView",
@@ -254,6 +259,14 @@ const SORTED = [
    *  share): its body changes a row through the repositories it is handed
    *  (`handlerHatch(…).ctx`, `src/ir/plan/handler-hatch.ts`). */
   "policy:writeRule@externHandler",
+  /** `DateField { …, bind: day }`: a day input outside a form. */
+  "primitive:DateField@body",
+  /** `DateRangeField { …, from: …, before: … }`: two days, as the two ends of a
+   *  filter. */
+  "primitive:DateRangeField@body",
+  /** `FilterBar { page: …, … }`: the controls of a list
+   *  (`src/ir/plan/filter-controls.ts`). */
+  "primitive:FilterBar@body",
   /** `InstanceView { of: … }`: the state fields of the workflow instance a
    *  routed read answers (`src/ir/plan/instance-view.ts`). */
   "primitive:InstanceView@body",
@@ -497,6 +510,10 @@ export const POST_FREEZE_PRIMITIVES: readonly string[] = [
   "primitive-nav",
   "primitive-nav-section",
   "primitive-nav-link",
+  "primitive-choice-field",
+  "primitive-date-range-field",
+  "primitive-draft-field",
+  "primitive-filter-bar",
 ];
 
 /** The primitives of a frame and its menus (`markup:frame@ui`). */
@@ -511,6 +528,9 @@ export const FRAME_PRIMITIVES: readonly string[] = [
 /** Every page primitive a frozen target refuses by construct, by call name. */
 export const POST_FREEZE_CALLS: readonly string[] = [
   ...FRAME_PRIMITIVES,
+  "DateField",
+  "DateRangeField",
+  "FilterBar",
   "InstanceView",
   "OrgSwitch",
 ];

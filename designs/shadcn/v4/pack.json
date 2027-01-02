@@ -111,7 +111,12 @@
     "components-ui-textarea": "components-ui-textarea.hbs",
     "realtime-toast": "realtime-toast.hbs",
     "field-input-file": "field-input-file.hbs",
-    "primitive-file-upload": "primitive-file-upload.hbs"
+    "primitive-file-upload": "primitive-file-upload.hbs",
+    "components-ui-filter-controls": "components-ui-filter-controls.hbs",
+    "primitive-choice-field": "primitive-choice-field.hbs",
+    "primitive-date-range-field": "primitive-date-range-field.hbs",
+    "primitive-draft-field": "primitive-draft-field.hbs",
+    "primitive-filter-bar": "primitive-filter-bar.hbs"
   },
   "sentenceChrome": ["addItem", "operationDone", "created", "opUnavailable"],
   "crashPanel": true,
@@ -168,6 +173,38 @@
       {
         "from": "@/components/ui/label",
         "named": ["Label"]
+      }
+    ],
+    "primitive-draft-field": [
+      {
+        "from": "@/components/ui/filter-controls",
+        "named": ["DraftInput"]
+      },
+      {
+        "from": "@/components/ui/label",
+        "named": ["Label"]
+      }
+    ],
+    "primitive-choice-field": [
+      {
+        "from": "@/components/ui/filter-controls",
+        "named": ["Choice", "ChoiceList"]
+      },
+      {
+        "from": "@/components/ui/label",
+        "named": ["Label"]
+      }
+    ],
+    "primitive-date-range-field": [
+      {
+        "from": "@/components/ui/filter-controls",
+        "named": ["DateRange"]
+      }
+    ],
+    "primitive-filter-bar": [
+      {
+        "from": "@/components/ui/filter-controls",
+        "named": ["differs", "FilterBar"]
       }
     ],
     "primitive-number-field": [
