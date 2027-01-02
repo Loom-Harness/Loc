@@ -7469,6 +7469,9 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // in-memory `validate()` of one source never runs; the name-slot census
   // loads a fixture through it and asserts the code on the `import` statement.
   "loom.import-not-found": "test/system/name-slot-census.rows-a.ts",
+  // The same walk over the imports; the pointed-at file loads two files that
+  // import each other.
+  "loom.import-cycle": "test/language/parsing/multifile-project.test.ts",
   // The frozen-target refusal fires only for a construct added after the
   // freeze; none has been added yet, so the pointed-at file drives it with a
   // stand-in construct on every frozen platform, framework and design pack.

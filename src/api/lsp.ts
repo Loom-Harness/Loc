@@ -12,6 +12,7 @@
 // the playground's Monaco editor and the VS Code extension use the same code.
 // ---------------------------------------------------------------------------
 
+import type { LangiumDocument } from "langium";
 import {
   type CodeAction,
   CodeActionKind,
@@ -25,7 +26,9 @@ import type {
   ModelPatch,
   ValidateReport,
 } from "../diagnostics/contract.js";
+import type { LoomDiagnostic } from "../ir/validate/validate.js";
 import { resolvePatchEdits } from "../language/model-patch.js";
+import { irDiagnosticIn } from "./report.js";
 
 const SEVERITY: Record<JsonSeverity, DiagnosticSeverity> = {
   error: DiagnosticSeverity.Error,
@@ -53,6 +56,25 @@ export function toLspDiagnostic(d: JsonDiagnostic): Diagnostic | undefined {
  *  editor to underline them. */
 export function toLspDiagnostics(report: ValidateReport): Diagnostic[] {
   return report.diagnostics.map(toLspDiagnostic).filter((d): d is Diagnostic => d !== undefined);
+}
+
+/** Every IR diagnostic of a project with the document it stands in.  One that names no
+ *  place stands at the top of the entry file, and its message leads with the node it is
+ *  about, as `ddd parse` prints it: an editor must not look clean on a refused model. */
+export function irDiagnosticsToLsp(
+  documents: readonly LangiumDocument[],
+  entry: LangiumDocument,
+  ir: readonly LoomDiagnostic[],
+): { doc: LangiumDocument; diagnostic: Diagnostic }[] {
+  const top = { line: 0, character: 0 };
+  return ir.flatMap((d) => {
+    const { doc, json } = irDiagnosticIn(documents, d);
+    const located = toLspDiagnostic(json);
+    if (doc && located) return [{ doc, diagnostic: located }];
+    const message = json.node ? `${json.node}: ${json.message}` : json.message;
+    const diagnostic = toLspDiagnostic({ ...json, message, range: { start: top, end: top } });
+    return diagnostic ? [{ doc: entry, diagnostic }] : [];
+  });
 }
 
 /**

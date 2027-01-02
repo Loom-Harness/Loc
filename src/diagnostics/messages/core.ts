@@ -505,6 +505,8 @@ export const messages = {
   // SET, so the reply is the nearest legal spelling plus a sample of the set.
   "loom.import-not-found": (p: { path: unknown; resolved: unknown }) =>
     `import "${p.path}" names no file: nothing exists at ${p.resolved}.`,
+  "loom.import-cycle": (p: { chain: unknown }) =>
+    `This import closes a circle: ${p.chain}.  Move what both files need into a file of its own, and import that one.`,
   "loom.import-unread": (p: { paths: unknown }) =>
     `This call reads one source and no other file, so ${p.paths} is not followed and what it declares is unknown here.  Check the project from its entry file on disk: \`ddd parse <entry.ddd> --json\`.`,
   "loom.import-misplaced": () =>

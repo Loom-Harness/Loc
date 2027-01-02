@@ -84,7 +84,9 @@ test("a Problems row with a fix-hint provider offers Fix, and applying it clears
   // The fix landed in the source and the LSP re-validated it clean.
   await expect.poll(() => readEditorSource(page)).toContain("customer: Customer id");
   await expect(page.getByTestId("pipeline-count-validate")).toHaveText("0 errors", { timeout: 30_000 });
-  await expect(page.getByTestId("problems-empty")).toBeVisible();
+  await expect(
+    page.locator('[data-testid="problem-row"][data-severity="error"]'),
+  ).toHaveCount(0);
 });
 
 // The lightbulb is the language-server worker's: the client registers its

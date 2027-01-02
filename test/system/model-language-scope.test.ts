@@ -170,6 +170,8 @@ const UNSCOPED: Record<string, string> = {
   "src/api/migrate.ts migrationStatusModels": "delegates to `migrationStatus`",
   "src/api/migrate.ts recordMigrationModels": "delegates to `recordPendingMigrations`",
   "src/api/sign-in.ts signInPlan": "spells claims and principals, no plural",
+  "src/ir/validate/validate.ts validateLoomModel": "runs `validateLoomModelSteps`",
+  "src/ir/validate/validate.ts validateLoomModelSteps": "scopes each step (`scopedSteps`)",
   "src/system/chain-order.ts migrationsForDeployable": "picks recorded generations by chain name",
   "src/system/chain-order.ts refuseUnorderedChains":
     "reads recorded steps, whose names are settled",
@@ -205,7 +207,7 @@ describe("census: exported entry points", () => {
     for (const file of files) {
       const text = readFileSync(path.join(root, file), "utf8");
       for (const m of text.matchAll(
-        /^export (?:async )?function (\w+)\(([\s\S]*?)\)(?:: [^\n]+)? \{\n([^\n]*)/gm,
+        /^export (?:async )?function\*? (\w+)\(([\s\S]*?)\)(?:: [^\n]+)? \{\n([^\n]*)/gm,
       )) {
         const params = m[2]!.split(/\): /)[0]!;
         if (!/:\s*Enriched(?:LoomModel|(?:Declared)?SystemIR)\b/.test(params)) continue;
