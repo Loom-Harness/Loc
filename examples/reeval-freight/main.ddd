@@ -44,6 +44,9 @@ system Freight {
         create(name: string) requires currentUser.permissions.contains(tenantsFound) { }
       }
       policy { read Forwarder requires currentUser.id != "" }
+      seed raw {
+        Forwarder { id: "00000000-0000-4000-8000-0000000000b1", name: "Rhine Cargo" }
+      }
     }
   }
 
@@ -58,6 +61,13 @@ system Freight {
         currency: Currency
         unique (name)
         derived display: string = name
+      }
+
+      // Demo customers, with ids the demo sign-ins and the tests can name.
+      seed raw {
+        Customer { id: "00000000-0000-4000-8000-00000000ada1", tenant: "00000000-0000-4000-8000-00000000de40", name: "Ada Imports", email: "ada@x.test", currency: GBP }
+        Customer { id: "00000000-0000-4000-8000-00000000b0b1", tenant: "00000000-0000-4000-8000-00000000de40", name: "Bob Trading", email: "bob@x.test", currency: USD }
+        Customer { id: "00000000-0000-4000-8000-00000000cec1", tenant: "00000000-0000-4000-8000-0000000000b1", name: "Cecil Foods", email: "cecil@x.test", currency: EUR }
       }
 
       enum QuoteStatus { Draft, Sent, Accepted, Declined }
@@ -113,6 +123,17 @@ system Freight {
         }
 
         operation decline() requires currentUser.customerId == customer when status == Sent { status := Declined }
+
+        test "the price is the cost of the legs plus the margin" as { role: "sales" } {
+          let q = Quote.create(customer: "00000000-0000-4000-8000-00000000ada1", currency: GBP, reference: "Q-U1")
+          expect(q.send()).toThrow(precondition)
+          q.addLeg("Gdansk", "Hamburg", "Maersk", 100)
+          q.addLeg("Hamburg", "Hull", "Maersk", 300)
+          q.setMargin(25)
+          q.send()
+          expect(q.price).toBe(500)
+          expect(q.status).toBe(Sent)
+        }
       }
 
       // The currency is the customer's, not the caller's to choose.
@@ -750,6 +771,53 @@ system Freight {
     ui: Portal { SalesApi: operations, OperationsApi: operations, FinanceApi: operations }
     auth: ui
     port: 3001
+  }
+
+  // ── What the running system must do. `t1` and `t2` are two forwarding companies. ─────────────
+  test e2e "a customer sees the price and never the cost or the margin" against operations as { id: "sam", tenantId: "00000000-0000-4000-8000-00000000de40", role: "sales" } {
+    let q = SalesApi.openQuote(customer: "00000000-0000-4000-8000-00000000ada1", reference: "Q-1")
+    SalesApi.addLeg(id: q.id, origin: "Gdansk", destination: "Hamburg", carrier: "Maersk", cost: money("100"))
+    SalesApi.addLeg(id: q.id, origin: "Hamburg", destination: "Hull", carrier: "Maersk", cost: money("300"))
+    SalesApi.setMargin(id: q.id, percent: 25)
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-00000000de40", role: "client", customerId: "00000000-0000-4000-8000-00000000ada1" }
+    expect(SalesApi.getQuoteById(id: q.id)).toThrow(404)
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-00000000de40", role: "sales" }
+    SalesApi.sendQuote(id: q.id)
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-00000000de40", role: "client", customerId: "00000000-0000-4000-8000-00000000ada1" }
+    let seen = SalesApi.getQuoteById(id: q.id)
+    expect(seen.price).toBe("500.0000")
+    expect(seen.currency).toBe(GBP)
+    expect(seen.marginPercent).toBeNull()
+    expect(seen.cost).toBeNull()
+    expect(seen.nextPrice).toBeNull()
+    expect(seen.legs.first.cost).toBeNull()
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-00000000de40", role: "client", customerId: "00000000-0000-4000-8000-00000000b0b1" }
+    expect(SalesApi.getQuoteById(id: q.id)).toThrow(404)
+    expect(SalesApi.acceptQuote(id: q.id)).toThrow(404)
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b1", role: "sales" }
+    expect(SalesApi.getQuoteById(id: q.id)).toThrow(404)
+  }
+
+  test e2e "holds are released together and a held shipment is not delivered" against operations as { id: "sam", tenantId: "00000000-0000-4000-8000-00000000de40", role: "sales" } {
+    let q = SalesApi.openQuote(customer: "00000000-0000-4000-8000-00000000ada1", reference: "Q-2")
+    SalesApi.addLeg(id: q.id, origin: "Gdansk", destination: "Hull", carrier: "Maersk", cost: money("100"))
+    SalesApi.sendQuote(id: q.id)
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-00000000de40", role: "client", customerId: "00000000-0000-4000-8000-00000000ada1" }
+    SalesApi.acceptQuote(id: q.id)
+    settle
+    as { id: "dee", tenantId: "00000000-0000-4000-8000-00000000de40", role: "desk" }
+    let all = OperationsApi.listShipments(page: 1, pageSize: 10)
+    expect(all.total).toBe(1)
+    let s = all.items.first
+    OperationsApi.placeHold(id: s.id, reason: "papers")
+    OperationsApi.placeHold(id: s.id, reason: "inspection")
+    expect(OperationsApi.getShipmentById(id: s.id).openHolds).toBe(2)
+    expect(OperationsApi.deliverShipment(id: s.id)).toThrow(409)
+    OperationsApi.releaseHolds(id: s.id)
+    let freed = OperationsApi.getShipmentById(id: s.id)
+    expect(freed.openHolds).toBe(0)
+    expect(freed.holds.length).toBe(2)
+    expect(OperationsApi.releaseHolds(id: s.id)).toThrow(409)
   }
 }
 
