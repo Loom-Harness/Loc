@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "the compiler's own dataSource names say resource (#8903); emitted text unchanged",
-  "reviewUntil": "2027-01-31",
-  "hash": "3ad57e9768b1a6bd451d03c45e53a607f6030baeced76096934925ef12e4841e"
+  "kind": "flow-through",
+  "why": "Object-store settings are named <RESOURCE>_ENDPOINT, _BUCKET and _REGION on every backend before version 1 (#9498's name check). Only the variable names change.",
+  "reviewUntil": "2027-02-01",
+  "hash": "e60284a89b32e6db849e3faa3c7786768153f4646f5965574fb521aabbef7d00"
 }

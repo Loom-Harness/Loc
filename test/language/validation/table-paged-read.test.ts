@@ -130,14 +130,15 @@ describe("loom.table-paged-read", () => {
     expect(await flagged(handlerPage("listTaskByTop(pageSize: 50)"))).toEqual([]);
   });
 
-  it("leaves a table alone over a list that is not paged", async () => {
+  it("leaves a table alone over a list a frozen backend answers whole", async () => {
     const model = `event Added { task: Task id, title: string }
       aggregate Task persistedAs: eventLog {
         title: string
         create add(title: string) { emit Added { task: id, title: title } }
         apply(e: Added) { title := e.title }
       }`;
-    expect(await flagged(sys(page(BARE.replace("listTasks()", "Task.all")), model))).toEqual([]);
+    const source = sys(page(BARE.replace("listTasks()", "Task.all")), model);
+    expect(await flagged(source.replace("platform: node", "platform: python"))).toEqual([]);
   });
 });
 

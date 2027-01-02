@@ -1,7 +1,6 @@
 // `handlers` writes a `List<Aggs>` paged query handler for every
-// served single-table relational aggregate — the list read a hand-written
-// handler spells `let r = <Repo>.all()  return r` — and none for an aggregate
-// whose list read is not paged in SQL.  `routes` routes it at
+// served aggregate, whatever it is stored as — the list read a hand-written
+// handler spells `let r = <Repo>.all()  return r`.  `routes` routes it at
 // `GET /<aggs>`, the path the derived list read served.
 
 import { AstUtils } from "langium";
@@ -33,7 +32,7 @@ const SRC = `
 `;
 
 describe("handlers — the List<Aggs> paged handler", () => {
-  it("is written paged for a relational aggregate and unpaged for an event-log one", async () => {
+  it("is written paged for a relational aggregate and an event-log one", async () => {
     const { model } = await parseString(withPlurals(SRC), { validate: false });
     const lists = [...AstUtils.streamAllContents(model)]
       .filter(isQueryHandler)
@@ -41,12 +40,11 @@ describe("handlers — the List<Aggs> paged handler", () => {
     expect(lists.map((q) => q.name)).toEqual(["ListOrders", "ListLedgers"]);
     expect(printStructural(lists[0]!)).toContain("Order paged");
     expect(printStructural(lists[0]!)).toContain("let result = Order.all()");
-    expect(printStructural(lists[1]!)).toContain("LedgerResponse[]");
-    expect(printStructural(lists[1]!)).not.toContain("paged");
+    expect(printStructural(lists[1]!)).toContain("Ledger paged");
     expect(printStructural(lists[1]!)).toContain("let result = Ledger.all()");
   });
 
-  it("is routed by routes at GET /<aggs>, paged or not", async () => {
+  it("is routed by routes at GET /<aggs>", async () => {
     const { model } = await parseString(withPlurals(SRC), { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
     const list = api.routes.filter((r) => r.sends.record === "ListOrders");
@@ -56,7 +54,7 @@ describe("handlers — the List<Aggs> paged handler", () => {
   });
 });
 
-describe("handlers — the unpaged list of a non-relational aggregate", () => {
+describe("handlers — the list of an event-log aggregate", () => {
   it("validates and generates on the node backend", async () => {
     const src = SRC.replace(
       "resource st { for: Ordering, kind: state, use: pg }",
@@ -67,6 +65,6 @@ describe("handlers — the unpaged list of a non-relational aggregate", () => {
     const files = await generateSystemFiles(withPlurals(src));
     const file = (end: string) => [...files].find(([k]) => k.endsWith(end))![1];
     expect(file("sales-api/routes.ts")).toContain('operationId: "listLedgers"');
-    expect(file("ordering/dispatch.ts")).toContain("ledgers.findAll()");
+    expect(file("ordering/dispatch.ts")).toMatch(/ledgers\.all\([^)]*page/);
   });
 });
