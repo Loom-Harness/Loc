@@ -33,7 +33,7 @@ import {
   historyFields,
   historyShow,
 } from "../history-rows.js";
-import { localizedModelText } from "../i18n-emit.js";
+import { localizedModelText, localizedPageChromeValue } from "../i18n-emit.js";
 import { enumBadgeValueExpr } from "../model-text-sites.js";
 import { nameFrom } from "../name-from.js";
 import { isReferencePair } from "../reference-pair.js";
@@ -107,6 +107,7 @@ function liveTimeline(of: ExprIR, entries: string, testid: string, ctx: WalkCont
       if (vo) return findValueObjectInScope(home, vo)?.fields ?? [];
       return agg.parts.find((p) => p.name === part)?.fields ?? [];
     };
+    const word = (name: string): string => localizedPageChromeValue(ctx, name);
     const field = (of: HistoryField): string => {
       const { name, type } = of;
       const held = members(of)
@@ -116,7 +117,9 @@ function liveTimeline(of: ExprIR, entries: string, testid: string, ctx: WalkCont
       const how = !show
         ? []
         : "as" in show
-          ? [`as: ${JSON.stringify(show.as)}`]
+          ? show.as === "flag"
+            ? [`text: (value) => (value === "true" ? ${word("yes")} : ${word("no")})`]
+            : [`as: ${JSON.stringify(show.as)}`]
           : "ref" in show
             ? [`refers: ${JSON.stringify(show.ref)}`]
             : [`text: (value) => ${enumBadgeValueExpr(ctx, show.enum, "value")}`];

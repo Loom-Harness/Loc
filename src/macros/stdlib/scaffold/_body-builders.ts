@@ -1285,10 +1285,8 @@ function shownEntries(
     }
     const kind = kindForType(f.type, true)!; // non-array, VO handled above ⇒ always a cell
     const read = fieldRead(f, record);
-    // A text, a number or an enum that may be absent says so; the other cells do.
-    const dashed = kind.tag === "text" || kind.tag === "numeric" || kind.tag === "enum";
     const optional = !!f.type.optional || f.maskUnless !== undefined;
-    const cell = present(read, optional && dashed, typedCell(read, kind));
+    const cell = present(read, optional && needsDash(kind), typedCell(read, kind));
     const valueCell = withLineage(f, cell, record, slug);
     row(
       name,
@@ -1309,11 +1307,13 @@ function shownEntries(
     const kind = columnKindForType(d.type);
     if (!kind) continue;
     const name = String(d.name);
+    const read = () => memberAccess(record(), name);
+    const optional = !!d.type.optional || readsMasked(agg, name);
     row(
       name,
       callExpr("KeyValueRow", [
         { value: labelOf(agg.name, name) },
-        { value: typedCell(() => memberAccess(record(), name), kind) },
+        { value: present(read, optional && needsDash(kind), typedCell(read, kind)) },
         { name: "testid", value: stringLit(`${slug}-detail-${name}`) },
       ]),
     );
@@ -1431,6 +1431,11 @@ function present(read: () => Expression, optional: boolean, shown: Expression): 
       )
     : shown;
 }
+
+/** Whether a cell of `kind` shows nothing for an absent value: a text, a number or
+ *  an enum.  The other cells show "—" themselves. */
+const needsDash = (kind: ColumnKind): boolean =>
+  kind.tag === "text" || kind.tag === "numeric" || kind.tag === "enum";
 
 /** The items of a string list in one line. */
 function joinedText(read: () => Expression, optional: boolean): Expression {
@@ -1887,6 +1892,8 @@ export interface ListLabel {
   sortField?: string;
   /** Whether the server's `?sort=` whitelist accepts `sortField`. */
   sortFieldServerSortable?: boolean;
+  /** A mask may hide it, so its link needs a text of its own. */
+  maskable?: boolean;
 }
 
 /** What a scaffolded list renders: the label column (when the aggregate has a
@@ -1948,7 +1955,11 @@ function listLabelFor(agg: Aggregate): ListLabel | undefined {
     (d) => d.name === "display" && isPlainRequiredString(d.type),
   );
   if (!display) return undefined;
-  const label: ListLabel = { name: "display", derived: true };
+  const label: ListLabel = {
+    name: "display",
+    derived: true,
+    ...(readsMasked(agg, "display") ? { maskable: true } : {}),
+  };
   const reads = [...new Set(labelReads(agg, label))];
   const only =
     reads.length === 1 ? declaredProperties(agg).find((p) => p.name === reads[0]) : undefined;
@@ -1962,19 +1973,25 @@ function listLabelFor(agg: Aggregate): ListLabel | undefined {
 function alwaysAnsweredLabel(agg: Aggregate): string | undefined {
   const label = listLabelFor(agg);
   if (!label) return undefined;
+  return readsMasked(agg, label.name) ? undefined : label.name;
+}
+
+/** Whether the member `name` of `agg` is masked or computed from a masked field, so
+ *  that it is absent for a reader the mask refuses. */
+function readsMasked(agg: Aggregate, name: string): boolean {
   const masked = new Set(
     declaredProperties(agg).flatMap((p) => (p.maskUnless === undefined ? [] : [String(p.name)])),
   );
-  if (masked.size === 0) return label.name;
-  // What the label computes with, through other derived values and functions.
+  if (masked.size === 0) return false;
+  // What it is computed with, through other derived values and functions.
   const computed = new Map<string, AstNode>(
     [...derivedPropsOf(agg), ...agg.members.filter(isFunctionDecl)].map((m) => [String(m.name), m]),
   );
-  const open = [label.name];
+  const open = [name];
   const read = new Set(open);
-  for (let name = open.pop(); name !== undefined; name = open.pop()) {
-    if (masked.has(name)) return undefined;
-    const body = computed.get(name);
+  for (let member = open.pop(); member !== undefined; member = open.pop()) {
+    if (masked.has(member)) return true;
+    const body = computed.get(member);
     if (!body) continue;
     for (const node of AstUtils.streamAst(body)) {
       const ref = isNameRef(node) ? node.name : isMemberSuffix(node) ? node.member : undefined;
@@ -1983,7 +2000,7 @@ function alwaysAnsweredLabel(agg: Aggregate): string | undefined {
       open.push(ref);
     }
   }
-  return label.name;
+  return false;
 }
 
 /** The property names a derived label's expression reads by bare name
@@ -2281,6 +2298,13 @@ export function scaffoldList(
     if (!label.sortField) return undefined;
     return !serverPaged || label.sortFieldServerSortable ? label.sortField : undefined;
   };
+  /** What the link says; a hidden label still opens its record. */
+  const labelText = (name: string): Expression => {
+    const read = () => memberAccess(nameRefExpr("row"), name);
+    return label?.maskable
+      ? ternaryExpr(binaryExpr(read(), "!=", nullLit()), read(), stringLit("—"))
+      : read();
+  };
   const linkColumn = (serverPaged: boolean): { name?: string; value: Expression } =>
     label
       ? {
@@ -2295,7 +2319,7 @@ export function scaffoldList(
               value: lambda(
                 "row",
                 callExpr("Anchor", [
-                  { value: memberAccess(nameRefExpr("row"), label.name) },
+                  { value: labelText(label.name) },
                   links.to([plural(aggName), "Detail"], [memberAccess(nameRefExpr("row"), "id")]),
                 ]),
               ),

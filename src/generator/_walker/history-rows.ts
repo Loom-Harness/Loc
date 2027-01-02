@@ -57,13 +57,14 @@ export function heldValueObject(type: TypeIR | undefined): string | undefined {
   return type?.kind === "valueobject" ? type.name : undefined;
 }
 
-/** How the value of `type` shows: an amount, a day or a time, the record a
- *  reference names, or its own text. */
+/** How the value of `type` shows: an amount, a day or a time, a flag's word, the
+ *  record a reference names, or as written.  A text is never read as anything
+ *  else: `1.5000` may be a version. */
 export function historyShow(
   type: TypeIR | undefined,
   carriesDisplay: (aggregate: string) => boolean,
 ):
-  | { readonly as: "money" | "date" }
+  | { readonly as: "money" | "date" | "text" | "flag" }
   | { readonly ref: string }
   | { readonly enum: string }
   | undefined {
@@ -73,13 +74,16 @@ export function historyShow(
     case "action":
     case "valueobject":
     case "entity":
-    case "array":
     case "genericInstance":
     case "union":
     case "none":
       return undefined;
     case "optional":
       return historyShow(type.inner, carriesDisplay);
+    case "array": {
+      const item = historyShow(type.element, carriesDisplay);
+      return item && "as" in item && item.as === "text" ? item : undefined;
+    }
     case "enum":
       return { enum: type.name };
     case "id":
@@ -88,6 +92,8 @@ export function historyShow(
         : undefined;
     case "primitive":
       if (type.name === "money") return { as: "money" };
+      if (type.name === "string") return { as: "text" };
+      if (type.name === "bool") return { as: "flag" };
       return type.name === "date" || type.name === "datetime" ? { as: "date" } : undefined;
     default: {
       const unhandled: never = type;

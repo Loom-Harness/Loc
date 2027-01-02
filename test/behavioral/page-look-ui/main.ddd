@@ -29,6 +29,8 @@ system PageLook {
         owner: Owner id?
         price: money
         weightKg: decimal
+        frameNo: string
+        insured: bool
         builtOn: date
         arrivedAt: datetime?
         address: Address

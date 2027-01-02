@@ -117,6 +117,9 @@ const CHECKS = {
     const text = await entries.nth(0).innerText();
     assert.ok(text.includes("Maria") && text.includes("Main 1, Utrecht"), text);
     assert.ok(text.includes("In Stock") && !text.includes("Display"), text);
+    // A text that looks like an amount stands as written; a flag reads as a word.
+    assert.match(text, /Frame No\s+1\.5000\s/);
+    assert.match(text, /Insured\s+Yes\s/);
     assert.deepEqual((await lines(1)).slice(1), ["Price", "1249.50 → 1199.00"]);
     assert.ok((await lines(1))[0].startsWith("Reprice For Spring · "));
     // A provenanced field shows its value, without its lineage.
@@ -169,6 +172,8 @@ async function seed(base) {
     owner: owner.id,
     price: "1249.5",
     weightKg: 18.75,
+    frameNo: "1.5000",
+    insured: true,
     score: 0,
     builtOn: "2026-03-14",
     address: { street: "Main 1", city: "Utrecht" },

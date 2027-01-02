@@ -531,6 +531,32 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     ).toBe("");
   });
 
+  it("says so where a mask may hide the label: the row's link and the detail's line", async () => {
+    const { model, errors } = await parseString(
+      withPlurals(`
+      system S {
+        user { id: string  vip: bool }
+        context C {
+          aggregate Patient is optimisticallyConcurrent {
+            name: string mask unless currentUser.vip
+            code: string
+            derived display: string = name
+            derived tag: string = code
+          }
+        }
+      }
+    `),
+    );
+    expect(errors).toEqual([]);
+    const patient = findNode(model, "Aggregate", "Patient");
+    const shape = listShapeForAggregate(patient);
+    const list = flat(printExpr(scaffoldList("Patient", links, { api, ...shape })));
+    expect(list).toContain('Anchor { row.display != null ? row.display : "—", ');
+    const shown = flat(shownOf(patient));
+    expect(shown).toContain('data.display != null ? Text { data.display } : Text { "—" }');
+    expect(shown).toContain("label(Patient.tag), Text { data.tag }");
+  });
+
   it("pairs a provenanced field's value with a ProvenanceInfo disclosure", async () => {
     const { model, errors } = await parseString(
       withPlurals(`

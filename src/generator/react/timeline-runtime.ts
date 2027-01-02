@@ -21,11 +21,11 @@ interface Entry {
 /** A member a change may name: its label, and how its value shows. */
 export interface HistoryField {
   label: string;
-  /** An amount, or a day or a point in time. */
-  as?: "money" | "date";
+  /** An amount, a day or a point in time, or a text that stands as written. */
+  as?: "money" | "date" | "text";
   /** The path of the records it refers to. */
   refers?: string;
-  /** The label of an enum's value. */
+  /** The label of an enum's or a flag's value. */
   text?: (value: string) => string;
   /** The members of a record it holds, in the order the model declares them: a
    *  stored record has lost it. */
@@ -41,14 +41,22 @@ const UUID = /^[\\da-f]{8}(-[\\da-f]{4}){3}-[\\da-f]{12}$/i;
 const isNothing = (value: unknown): boolean =>
   isEmpty(value) || (Array.isArray(value) && value.length === 0);
 
-/** A value of no known kind.  A record shows as its values without its id, a list
- *  as one line an item. */
-function Plain({ value, members = [] }: { value: unknown; members?: readonly string[] }): ReactNode {
+/** A value of no known kind, or a text (\`asWritten\`).  A record shows as its values
+ *  without its id, a list as one line an item. */
+function Plain({
+  value,
+  members = [],
+  asWritten = false,
+}: {
+  value: unknown;
+  members?: readonly string[];
+  asWritten?: boolean;
+}): ReactNode {
   if (isNothing(value)) return <EmptyValue />;
   if (Array.isArray(value)) {
     return value.map((item, i) => (
       <span key={i} className={value.length > 1 ? "block" : undefined}>
-        <Plain value={item} members={members} />
+        <Plain value={item} members={members} asWritten={asWritten} />
       </span>
     ));
   }
@@ -65,6 +73,7 @@ function Plain({ value, members = [] }: { value: unknown; members?: readonly str
     ));
   }
   const text = String(value);
+  if (asWritten) return text;
   if (typeof value === "string" && /^-?\\d+\\.\\d{4}$/.test(text)) return <MoneyValue value={text} />;
   if (/^\\d{4}-\\d{2}-\\d{2}(T[\\d:.]+(Z|[+-][\\d:]+))?$/.test(text)) return <DateTimeValue iso={text} />;
   return UUID.test(text) ? <IdValue id={text} /> : text;
@@ -85,7 +94,7 @@ function Value({ value, field }: { value: unknown; field: HistoryField | undefin
       </RefLabel>
     );
   }
-  return <Plain value={own} members={field?.members} />;
+  return <Plain value={own} members={field?.members} asWritten={field?.as === "text"} />;
 }
 
 /** Who did it: by name where the entry has one, the reader by their own name, and
