@@ -462,6 +462,31 @@ context Tasks has
 handlers(of: Task, search: searchFields(of: Task), filters: [status, due])
 ```
 
+The list page `pages` writes follows the record of the list, whoever wrote it: each of its optional fields gets a control of a [`FilterBar`](16-ui-walker-primitives.md#filterbar--the-filters-of-a-list), and the page's [address holds](15-ui-pages-structure.md#state-in-the-address) what they say, beside the order and the page number that every generated list keeps there.
+
+```ddd
+page List {
+  route: "/tasks"
+  state persist: url {
+    q: string?  status: Tasks.Status[]?  dueFrom: datetime?  dueBefore: datetime?
+    sortKey: string = ""  sortDir: string = ""  pageNum: int = 1
+  }
+  body: Stack {
+    FilterBar { page: pageNum,
+      Field { "Search", bind: q },
+      SelectField { label(Task.status), bind: status, multiple: true },
+      DateRangeField { label(Task.due), from: dueFrom, before: dueBefore } },
+    QueryView { of: CoreApi.listTasks(q: q, status: status, dueFrom: dueFrom, dueBefore: dueBefore, page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+  }
+}
+```
+
+```tsx
+const listTasks = useListTasks(q, status, dueFrom, dueBefore, pageNum, 10, sortKey, sortDir);
+```
+
+A field without a control stays out of the page's call: a value object, a list of texts, a `datetime` that is no end of a `…From` / `…Before` pair, and a field that says something about a masked, classified or unserved field of the aggregate. A field named like a parameter the app reads from the address itself (`lang`) filters, and its state stays with the page.
+
 Unfolding that call writes ordinary source:
 
 ```ddd

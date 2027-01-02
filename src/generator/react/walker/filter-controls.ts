@@ -29,6 +29,7 @@ import {
   type WalkContext,
 } from "../../_walker/walker-core.js";
 import { R, routeParamRef, urlStateRef } from "../react-symbols.js";
+import { decimalReader, moneyReader } from "../url-state.js";
 import { reactStateSetter } from "./state-setter.js";
 
 type Call = ExprIR & { kind: "call" };
@@ -86,13 +87,13 @@ function typing(t: TypeIR): { read: string; spell?: string; input: string; zero:
       return { read: routeParamRef("longParam"), input: digits, zero: "0n" };
     case "decimal":
       return {
-        read: routeParamRef("decimalParam"),
+        read: decimalReader(t),
         input: ' type="number" step="any"',
         zero: "0",
       };
     case "money":
       return {
-        read: `(text) => (${routeParamRef("amountParam")}(text) === undefined ? undefined : new ${R.Decimal}(text))`,
+        read: moneyReader(t),
         spell: "(value) => value.toFixed()",
         input: ' inputMode="decimal"',
         zero: `new ${R.Decimal}(0)`,

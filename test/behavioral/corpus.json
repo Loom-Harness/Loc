@@ -260,6 +260,15 @@
       "textProbe": "filter-bar"
     },
     {
+      "name": "generated-lists-ui",
+      "ddd": "test/behavioral/generated-lists-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "generated-lists",
+      "signedIn": true
+    },
+    {
       "name": "list-filter-ui",
       "ddd": "test/behavioral/list-filter-ui.ddd",
       "api": false,

@@ -184,6 +184,8 @@ export function ChoiceList<T extends string, N>({
   onChange: (value: T[] | N) => void;
 }) {
   const testid = trigger["data-testid"];
+  // The label names the button, so what is ticked is not part of its name.
+  const shown = React.useId();
   const ticked = value ?? [];
   const change = (option: T, on: boolean): void => {
     const next = on ? [...ticked, option] : ticked.filter((v) => v !== option);
@@ -199,8 +201,9 @@ export function ChoiceList<T extends string, N>({
           type="button"
           className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm font-normal ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           {...trigger}
+          aria-describedby={[shown, trigger["aria-describedby"]].filter(Boolean).join(" ")}
         >
-          <span className="line-clamp-1 text-left">{labels.join(", ") || none}</span>
+          <span id={shown} className="line-clamp-1 text-left">{labels.join(", ") || none}</span>
           <ChevronDown aria-hidden className="h-4 w-4 shrink-0 opacity-50" />
         </button>
       </DropdownMenuPrimitive.Trigger>

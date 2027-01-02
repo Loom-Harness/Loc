@@ -117,6 +117,14 @@ export const filtersList = (ctx: BoundedContext, name: string): boolean =>
       c.args.some((a) => a.name === "search" || a.name === "filters"),
   );
 
+/** The `handlers` call that writes the handlers of `name`: its own, else the one for all. */
+export function handlersCallOf(ctx: BoundedContext, name: string): MacroCall | undefined {
+  const calls = headerCalls(ctx.header).filter((c) => c.name === "handlers");
+  return (
+    calls.find((c) => handledName(c) === name) ?? calls.find((c) => handledName(c) === undefined)
+  );
+}
+
 /** Whether a `handlers(of: <name>)` of `ctx` has written what it writes. */
 export function hasWrittenHandlers(ctx: BoundedContext, name: string): boolean {
   return ctx.members.some((m) => {

@@ -12,13 +12,17 @@ import { contextMembers } from "../../../language/builtin-libraries.js";
 import { declarationsIn } from "../../../language/composed-roots.js";
 import {
   type Aggregate,
+  type EnumDecl,
   isAggregate,
   isBoundedContext,
   isEntityPart,
   isEnumDecl,
+  isMacroArgCall,
+  isMacroArgRefList,
   isPayloadDecl,
   isProperty,
   isValueObject,
+  type MacroCall,
   type Model,
   type NamedType,
   type Property,
@@ -28,6 +32,7 @@ import { writtenFrom } from "../../../language/macro-origin.js";
 import { rangeParams, SEARCH_PARAM } from "../../../util/list-filters.js";
 import { PAGING_CONTROLS, PAGING_WIRE } from "../../../util/paging-controls.js";
 import { MATCHES_FN } from "../../../util/word-search.js";
+import { readArgRefs } from "../../api/_read.js";
 import type { FieldsCall } from "../../api/define.js";
 import {
   ancestorsOf,
@@ -47,7 +52,7 @@ import {
   query,
   thisRef,
 } from "../../api/index.js";
-import { scopeOf } from "./_operation-names.js";
+import { handlersCallOf, scopeOf } from "./_operation-names.js";
 
 /** What `search:` / `filters:` says: some fields by name, the macro that lists those that
  *  qualify, or nothing. */
@@ -65,7 +70,7 @@ type FilterKind = "several" | "one" | "range";
 
 /** The fields of `agg` a list could name: its own and the ones it inherits, a nearer
  *  declaration of a name standing for the farther. */
-function fieldsOf(agg: Aggregate): Map<string, Property> {
+export function fieldsOf(agg: Aggregate): Map<string, Property> {
   const out = new Map<string, Property>();
   for (const a of [...ancestorsOf(agg).reverse(), agg])
     for (const m of a.members ?? []) if (isProperty(m)) out.set(String(m.name), m);
@@ -83,11 +88,11 @@ const isSingle = (t: TypeRef): boolean =>
 const isTypeDecl = (n: AstNode): n is AstNode & { name: string } =>
   isEnumDecl(n) || isValueObject(n) || isAggregate(n) || isEntityPart(n) || isPayloadDecl(n);
 
-/** Whether the type named at `at` is an enum; undefined where the project declares no such
+/** The enum named at `at`, false where the name is of another type; undefined where the project declares no such
  *  type, or an enum and something else that the name could each mean.  It reads names,
  *  since references are not linked while macros run: a `Context.Name` in that context, a
  *  bare one in its own context first, then outside every context, then in the others. */
-function isEnumType(at: NamedType): boolean | undefined {
+export function enumNamed(at: NamedType): EnumDecl | false | undefined {
   const [name, qualifier] = at.target.$refText.split(".").reverse();
   const own = AstUtils.getContainerOfType(at, isBoundedContext);
   const root = AstUtils.findRootNode(at) as Model;
@@ -103,12 +108,9 @@ function isEnumType(at: NamedType): boolean | undefined {
         found,
       ];
   const meant = tiers.find((t) => t.length > 0) ?? [];
-  const enums = meant.filter(isEnumDecl).length;
-  return enums === 0 && meant.length > 0
-    ? false
-    : enums === meant.length && enums > 0
-      ? true
-      : undefined;
+  const enums = meant.filter(isEnumDecl);
+  if (enums.length < meant.length) return enums.length === 0 ? false : undefined;
+  return enums[0];
 }
 
 /** How `f` is filtered, undefined for a type that is not; `"untold"` where its name does
@@ -121,14 +123,14 @@ function filterKind(f: Property): FilterKind | "untold" | undefined {
   if (primitive !== undefined)
     return SINGLE.has(primitive) ? "one" : RANGE.has(primitive) ? "range" : undefined;
   if (base.$type !== "NamedType") return undefined;
-  const isEnum = isEnumType(base);
-  return isEnum === undefined ? "untold" : isEnum ? "several" : undefined;
+  const named = enumNamed(base);
+  return named === undefined ? "untold" : named ? "several" : undefined;
 }
 
 const isSearchable = (f: Property): boolean => isSingle(f.type) && primitiveOf(f.type) === "string";
 
 /** Why no condition of a list may read `f`, as the key of its message. */
-function withheld(f: Property): "hidden" | "classified" | "unserved" | "token" | undefined {
+export function withheld(f: Property): "hidden" | "classified" | "unserved" | "token" | undefined {
   if (f.access === "internal" || f.access === "secret") return "unserved";
   if (f.access === "token") return "token";
   if (f.maskUnless) return "hidden";
@@ -141,7 +143,7 @@ const neverVaries = (f: Property, fields: ReadonlyMap<string, Property>): boolea
   f.name === "deletedAt" && fields.has("isDeleted");
 
 /** The record fields a filtered field becomes. */
-function paramsOf(f: Property, kind: FilterKind): { name: string; type: TypeRef; of?: Property }[] {
+function paramsOf(f: Property, kind: FilterKind): ListParam[] {
   const name = String(f.name);
   const typed = (array: boolean): TypeRef => {
     const type = cloneTypeHead(f.type);
@@ -261,6 +263,46 @@ export function listFilters(
   return { search: searched, filter: filtered };
 }
 
+/** A field of the record a list is asked with. */
+export interface ListParam {
+  readonly name: string;
+  readonly type: TypeRef;
+  /** The aggregate's field it filters, where it has its type. */
+  readonly of?: Property;
+}
+
+/** The record's fields a list with `filters` is asked with. */
+function listParams(filters: ListFilters): ListParam[] {
+  return [
+    ...(filters.search.length > 0
+      ? [{ name: SEARCH_PARAM, type: primType("string", { optional: true }) }]
+      : []),
+    ...filters.filter.flatMap(({ field: f, kind }) => paramsOf(f, kind)),
+  ];
+}
+
+/** The value of `search:` / `filters:` as it is written: macros read the arguments of
+ *  their own call, and a page asks for another's. */
+function writtenFields(call: MacroCall, arg: "search" | "filters"): FieldsArg {
+  const value = call.args.find((a) => a.name === arg)?.value;
+  if (value && isMacroArgRefList(value)) return [...readArgRefs(value)];
+  if (!value || !isMacroArgCall(value)) return undefined;
+  const except = value.args.find((a) => a.name === "except")?.value;
+  return {
+    macro: value.name,
+    except: except && isMacroArgRefList(except) ? [...readArgRefs(except)] : [],
+  };
+}
+
+/** The fields the list of `agg` is asked with where `has handlers` writes its record,
+ *  which it does after the pages are written. */
+export function scaffoldedListParams(agg: Aggregate, ctx: BoundedContext): ListParam[] {
+  const call = handlersCallOf(ctx, agg.name);
+  return call
+    ? listParams(listFilters(agg, writtenFields(call, "search"), writtenFields(call, "filters")))
+    : [];
+}
+
 export const hasFilters = (f: ListFilters): boolean => f.search.length + f.filter.length > 0;
 
 /** `ListTasksFilter` — the criterion of the list `ListTasks`. */
@@ -279,12 +321,7 @@ export function listFilterDecls(
   criterion: ReturnType<typeof criterionDecl>;
   applied: Expression;
 } {
-  const params = (): { name: string; type: TypeRef; of?: Property }[] => [
-    ...(filters.search.length > 0
-      ? [{ name: SEARCH_PARAM, type: primType("string", { optional: true }) }]
-      : []),
-    ...filters.filter.flatMap(({ field: f, kind }) => paramsOf(f, kind)),
-  ];
+  const params = (): ListParam[] => listParams(filters);
   const conditions = [
     ...(filters.search.length > 0
       ? [
