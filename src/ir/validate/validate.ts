@@ -298,6 +298,7 @@ export {
 export { firstNonQueryableNode } from "./checks/shared.js";
 
 import { inLanguageOf } from "../../util/naming.js";
+import { runSteps, type Steps, scopedSteps } from "../../util/steps.js";
 import { contextView } from "../util/tenancy-view.js";
 import { validateCreatePosition } from "./checks/create-position-checks.js";
 import { validateInstanceViews } from "./checks/instance-view-checks.js";
@@ -348,9 +349,19 @@ export function validateLoomModel(
   loom: EnrichedLoomModel,
   options: ValidateLoomModelOptions = {},
 ): LoomDiagnostic[] {
-  return inLanguageOf(loom, () => validateLoomModelIn(withUniqueSystems(loom), options)).map(
-    asDeclared,
+  return runSteps(validateLoomModelSteps(loom, options));
+}
+
+/** `validateLoomModel`, a few checks per step (`src/util/steps.ts`). */
+export function* validateLoomModelSteps(
+  loom: EnrichedLoomModel,
+  options: ValidateLoomModelOptions = {},
+): Steps<LoomDiagnostic[]> {
+  const found = yield* scopedSteps(
+    (step) => inLanguageOf(loom, step),
+    validateLoomModelIn(loom, options),
   );
+  return inLanguageOf(loom, () => found.map(asDeclared));
 }
 
 /** A check finds an enum, a value object or an event by its name, so two contexts'
@@ -370,10 +381,11 @@ const asDeclared = (d: LoomDiagnostic): LoomDiagnostic => ({
   source: pathAsDeclared(d.source),
 });
 
-function validateLoomModelIn(
-  loom: EnrichedLoomModel,
-  options: ValidateLoomModelOptions = {},
-): LoomDiagnostic[] {
+function* validateLoomModelIn(
+  declared: EnrichedLoomModel,
+  options: ValidateLoomModelOptions,
+): Steps<LoomDiagnostic[]> {
+  const loom = withUniqueSystems(declared);
   const diags: LoomDiagnostic[] = [];
   // Workspace-scope uniqueness checks — only meaningful once a
   // project may span multiple `.ddd` files (Stage A multi-file).
@@ -414,9 +426,11 @@ function validateLoomModelIn(
   validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
   validateE2ECalls(loom, diags);
+  yield;
   validateE2EUiCalls(loom, diags);
   for (const sys of loom.systems) {
     validateSystem(sys, diags);
+    yield;
     perTenancy(sys, diags, validateTenantCompares);
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
@@ -451,6 +465,7 @@ function validateLoomModelIn(
     validateHostedTypeNames(sys, diags);
     validateSharedNames(sys, diags);
     validateContractNames(sys, diags);
+    yield;
     validateModelTextOwners(withDeclaredNames(sys), diags);
     validateReservedFieldNames(sys, diags);
     perTenancy(sys, diags, validateStampSupport);
@@ -478,6 +493,7 @@ function validateLoomModelIn(
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).
     perTenancy(sys, diags, validateTargetCapabilities);
+    yield;
     perTenancy(sys, diags, validateFrozenTargets);
     warnExperimentalTargets(sys, diags);
     perTenancy(sys, diags, validateBrokerEventMasks);
@@ -492,6 +508,7 @@ function validateLoomModelIn(
     validatePublicPages(sys, diags);
     validateUiBodyStatementKinds(sys, diags);
     validateUiBodyRules(sys, diags);
+    yield;
     validateUiBodyVocabulary(sys, diags);
     validateUiThisUnbound(sys, diags);
     validateLambdaParamTypes(sys, diags);
@@ -515,6 +532,7 @@ function validateLoomModelIn(
     validateProjectionForeignSources(sys, diags);
     validateProjectionReadGates(sys, diags);
     validateDefaultDeny(sys, diags);
+    yield;
     validateAuth(sys, diags);
     validatePermissions(sys, diags);
     // Tenancy (tenancy.md): registry existence, the explicit-
@@ -539,6 +557,7 @@ function validateLoomModelIn(
     // the normal IR-warning channel (api → LSP / playground / `parse --json`).
     // Warning-only, so it can't flip `ok` or block generation (both error-gated).
     perTenancy(sys, diags, validateIndexSuggestions);
+    yield;
     // Update-gate bypass lint (audit D3, helpdesk H-01) — a counted WARNING
     // `loom.update-gate-suggestion` for a field that a gated operation
     // (`requires`, `when`, or a `precondition` reading the field) assigns AND
@@ -601,6 +620,7 @@ function validateLoomModelIn(
   validateEventKeys(loom, diags);
   // An enum value nothing writes to an aggregate field callers cannot write.
   validateEnumValuesNeverSet(loom, diags);
+  yield;
   const contexts = [...allContexts(loom)];
   for (const c of contexts) {
     validateQueryableWheres(c, diags);
@@ -624,6 +644,7 @@ function validateLoomModelIn(
     validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
     validatePersistedTableCollisions(c, diags);
+    yield;
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);
     validatePartListOrder(c, diags);
@@ -653,6 +674,7 @@ function validateLoomModelIn(
     validateWorkflowStarts(c, diags);
     validatePartConstructionOwner(c, diags);
     validateProjections(c, diags, systemOfContext.get(c));
+    yield;
     validateAggregateConstructible(c, diags);
     validateWorkflowUnusedParams(c, diags);
     validateUnusedLets(c, diags);
@@ -699,6 +721,7 @@ function validateLoomModelIn(
     validateServicePrincipalGates(withReadsBeforeWrites(c, live), host, reach, diags);
     validateDefaultsWithoutUser(c, host, reach, diags);
     validateSeedGates(c, diags);
+    yield;
     validateObserverGates(c, diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
@@ -730,9 +753,12 @@ function validateLoomModelIn(
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
+    yield;
     validateMaskSinks(c, systemOfContext.get(c), diags);
+    yield;
     validateSensitiveValues(c, systemOfContext.get(c), diags);
     validateMaskedRefusals(c, systemOfContext.get(c), diags);
+    yield;
     validateMaskedRowPredicates(c, systemOfContext.get(c), diags);
     validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
@@ -740,6 +766,7 @@ function validateLoomModelIn(
     validateStateMasks(c, diags);
     validateHiddenRowFields(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);
+    yield;
     validateSensitiveFlow(c, diags);
   }
   validatePermissionRefs(
@@ -748,6 +775,7 @@ function validateLoomModelIn(
     diags,
   );
   validateExprIntegrity(loom, diags);
+  yield;
   validateMemberResolution(loom, diags);
   validateMemberThroughId(loom, diags);
   // `Agg.create(…)` CALL SITES against the factory the emitters actually
@@ -755,6 +783,7 @@ function validateLoomModelIn(
   // set.  Whole-model: the call sites live in tests, workflow bodies, handlers
   // and page actions alike, and `forEachModelExpr` reaches all of them.
   validateCreateCallSites(loom, diags);
+  yield;
   // Migration-block data steps (M-T2.3): expression renderability / target /
   // type fit.
   validateMigrationDataSteps(loom, diags);
@@ -769,6 +798,7 @@ function validateLoomModelIn(
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).
   validateHostedTableCollisions(loom, diags);
+  yield;
   validateColumnNameCollisions(loom, diags);
   // `sensitive(...)` redacts the DEBUG surface (the synthesized `inspect`) and
   // nothing else — the response DTO serves the value in cleartext.  Say so at
@@ -787,6 +817,7 @@ function validateLoomModelIn(
   // `route … send Context.Record` must reach one handler.  Whole-model (routes are
   // system-level, their targets cross-context).
   validateRoutes(loom, diags);
+  yield;
   validateApiHttpStatuses(loom, diags);
   validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
@@ -797,10 +828,13 @@ function validateLoomModelIn(
   // result) must be discriminated by a variant `match` before it is read
   // (M-T5.1 A4) — a straight read is an unguarded dereference on all five.
   validateUnionReads(loom, diags);
+  yield;
   validateUnionReturnMatch(loom, diags);
   validateCanWriteScope(loom, diags);
   validateExistsQuantifiers(loom, diags);
+  yield;
   validateUiBodies(loom, diags);
+  yield;
   // Page `requires` gates (audit D2) — the client-evaluable subset, refused
   // here so the six frontend gate renderers' throws stay internal invariants.
   validatePageGates(loom, diags);
@@ -815,7 +849,9 @@ function validateLoomModelIn(
   // silently dropped by an emitter.
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
+  yield;
   validateRequiredContainments(loom, diags);
+  yield;
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);

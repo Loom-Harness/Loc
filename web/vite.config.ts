@@ -101,7 +101,7 @@ const assetUrlsForPrebundling = {
 // The web app imports the Loom toolchain straight from `../src` — the
 // language services, IR lowering, and generators are pure TS with no
 // Node-only APIs (the only Node seams are in `src/cli/` and
-// `src/language/main.ts`, neither of which we import).  Vite's bundler
+// `src/lsp/main.ts`, neither of which we import).  Vite's bundler
 // handles the `.js`-extension import specifiers used throughout `src/`.
 //
 // One exception: the React generator's pack loader has a Node-bound

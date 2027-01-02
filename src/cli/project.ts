@@ -3,7 +3,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { URI } from "langium";
+import { type LangiumDocument, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { fsDesignPackInspector } from "../generator/_packs/loader-fs.js";
 import { enrichLoomModel } from "../ir/enrich/enrichments.js";
@@ -63,15 +63,9 @@ export async function loadDocuments(
   return loadProject(uri, services.shared);
 }
 
-/**
- * Multi-file entry — load the project rooted at `entryFile`, walk
- * its `import` graph, and return a single enriched `LoomModel` built
- * by lowering each document independently and merging the results.
- * Used by every command that reads a model.
- */
-export async function parseProject(entryFile: string): Promise<ProjectParseResult> {
-  const { all } = await loadDocuments(entryFile);
-
+/** What phases ①–④ reported on the documents of a project, as printed lines and as
+ *  counts, and the text each holds. */
+export function documentReports(all: readonly LangiumDocument[]): Omit<ProjectParseResult, "loom"> {
   const sourceTexts = new Map<string, string>();
   for (const doc of all) sourceTexts.set(doc.uri.path, doc.textDocument.getText());
 
@@ -89,6 +83,19 @@ export async function parseProject(entryFile: string): Promise<ProjectParseResul
       diagnostics.push(`${docPath}:${line}:${col} ${severity}: ${d.message}`);
     }
   }
+  return { sourceTexts, diagnostics, errorCount, warningCount };
+}
+
+/**
+ * Multi-file entry — load the project rooted at `entryFile`, walk
+ * its `import` graph, and return a single enriched `LoomModel` built
+ * by lowering each document independently and merging the results.
+ * Used by every command that reads a model.
+ */
+export async function parseProject(entryFile: string): Promise<ProjectParseResult> {
+  const { all } = await loadDocuments(entryFile);
+
+  const { sourceTexts, diagnostics, errorCount, warningCount } = documentReports(all);
 
   // Lower each document independently; references between documents
   // were resolved by the linker during DocumentBuilder.build so each

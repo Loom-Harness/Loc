@@ -23,6 +23,7 @@ import {
   type LoomDiagnostic,
   offsetToPosition,
 } from "../ir/validate/validate.js";
+import { diagnosticCode } from "../language/diagnostic-code.js";
 import { fixHintFor } from "../language/fix-hints.js";
 import type { Model } from "../language/generated/ast.js";
 import { addressOf, buildOutline } from "../language/print/index.js";
@@ -60,20 +61,6 @@ function phaseOf(d: Diagnostic): JsonPhase {
   }
 }
 
-function codeOf(d: Diagnostic): string {
-  if (typeof d.code === "string" && d.code.startsWith("loom.")) return d.code;
-  switch (dataCode(d)) {
-    case "lexing-error":
-      return "loom.lex-error";
-    case "parsing-error":
-      return "loom.parse-error";
-    case "linking-error":
-      return "loom.linking-error";
-    default:
-      return typeof d.code === "string" ? d.code : "loom.unknown";
-  }
-}
-
 /** Resolve a CST-backed diagnostic to its AST node + address + source slice
  *  (best-effort; all fields may be absent). */
 function locate(
@@ -100,7 +87,7 @@ export function langiumDiagnosticToJson(d: Diagnostic, doc: LangiumDocument): Js
   const { ast, node, sourceText } = locate(d, doc);
   const fixHint = ast ? fixHintFor(d, doc, ast) : undefined;
   return {
-    code: codeOf(d),
+    code: diagnosticCode(d),
     severity: severityOf(d),
     phase: phaseOf(d),
     message: typeof d.message === "string" ? d.message : d.message.value,
@@ -206,12 +193,24 @@ export function projectDiagnosticsToJson(
       diagnostics.map((d) => named(langiumDiagnosticToJson(d, doc), doc)),
     ),
     ...irDiagnostics.map((d) => {
-      const path = irDiagnosticSourceRef(d)?.path;
-      const at = many ? documents.find(({ doc }) => doc.uri.path === path) : documents[0];
-      const json = irDiagnosticToJson(d, at?.doc);
-      return at ? named(json, at.doc) : json;
+      const { doc, json } = irDiagnosticIn(
+        documents.map((at) => at.doc),
+        d,
+      );
+      return doc ? named(json, doc) : json;
     }),
   ];
+}
+
+/** An IR diagnostic in wire shape, and the document of the project its origin points
+ *  into. */
+export function irDiagnosticIn(
+  documents: readonly LangiumDocument[],
+  d: LoomDiagnostic,
+): { doc?: LangiumDocument; json: JsonDiagnostic } {
+  const path = irDiagnosticSourceRef(d)?.path;
+  const doc = documents.length > 1 ? documents.find((at) => at.uri.path === path) : documents[0];
+  return { doc, json: irDiagnosticToJson(d, doc) };
 }
 
 export function buildValidateReport(args: {

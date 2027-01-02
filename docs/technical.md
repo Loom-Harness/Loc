@@ -136,7 +136,9 @@ shared IR vocabulary are exempt), and
 - `src/language/generated/` — output of `langium generate`: parser,
   AST types, reflection metadata, scope-provider hooks.
 - `src/language/ddd-module.ts` — Langium DI wiring.
-- `src/language/main.ts` — LSP server entry.
+- `src/lsp/` — the language server: the services above (`main.ts` in Node,
+  `main-browser.ts` in a web worker) and, beside them, the whole-model
+  checks of phase ⑦ (`whole-model.ts`), which `src/language/` cannot import.
 
 **Inputs**
 - Raw `.ddd` text via Langium's `LangiumDocuments` service.

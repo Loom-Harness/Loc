@@ -1,9 +1,9 @@
 // `handlers` over a query-time projection whose parameters the query
 // string carries as one scalar (ruling 947): every kind the derived projection
 // route checks (`queryParamCheck`) — decimal, money, date, datetime, guid, an
-// enum, an optional `T?` — takes a `<Handler>Query` record, so the read is
-// routed.  An array or value-object parameter has no query-string spelling and
-// keeps no scaffolded read.  The behavioural witness is corpus
+// enum, a list of one of those, an optional `T?` — takes a `<Handler>Query`
+// record, so the read is routed.  A value-object parameter has no query-string
+// spelling and keeps no scaffolded read.  The behavioural witness is corpus
 // `projection-params`.
 
 import { readFileSync } from "node:fs";
@@ -32,14 +32,12 @@ const WITH_EXTRA = SHORTHAND.replace(
   `      enum Tier { gold, silver }
       projection ByTier(tier: Tier, note: string?, lo: money, at: datetime, who: guid) {
         from MatchResult as m
-        where m.score >= lo and m.qualifies
+        where m.qualifies
         select n = count
-        n: int
       }
       projection Listed(ids: string[]) {
         from MatchResult as m
         select n = count
-        n: int
       }
       projection Qualifying(`,
 );
@@ -80,9 +78,10 @@ describe("handlers over a parameterised query-time projection", () => {
     expect(codes).toEqual([]);
   });
 
-  it("scaffolds no read for an array parameter", async () => {
-    const { handlers } = await declared(WITH_EXTRA);
-    expect(handlers).not.toContain("GetListed");
-    expect(handlers).not.toContain("ListListed");
+  it("reads one with a list parameter", async () => {
+    const { handlers, records, codes } = await declared(WITH_EXTRA);
+    expect(codes).toEqual([]);
+    expect(handlers).toContain("GetListed");
+    expect(records.find((r) => r.name === "GetListed")?.text).toMatch(/ids: string\[\]/);
   });
 });

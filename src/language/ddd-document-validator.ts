@@ -53,6 +53,7 @@ import type { Diagnostic } from "vscode-languageserver-types";
 import { diagMessage } from "../diagnostics/messages.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 import { channelTenantClause } from "./channel-tenant-clause.js";
+import { diagnosticCode } from "./diagnostic-code.js";
 import { matchedEnum } from "./enum-match.js";
 import { isVariantArm, isVariantStmtArm } from "./generated/ast.js";
 import { mismatchedLanguageVersion, type ScannedVersion } from "./language-version.js";
@@ -95,7 +96,7 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
    *  passed.  An explicit `false` from a caller is honoured — the LSP or a
    *  test may deliberately want the noisy behaviour — but nobody has to
    *  remember to ask for the quiet one. */
-  override validateDocument(
+  override async validateDocument(
     document: LangiumDocument,
     options: ValidationOptions = {},
     cancelToken?: Cancellation.CancellationToken,
@@ -104,8 +105,8 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
     // grammar it was not written for, so nothing else said about it is
     // trustworthy: the mismatch is its only diagnostic.
     const mismatch = mismatchedLanguageVersion(document.textDocument.getText());
-    if (mismatch) return Promise.resolve([versionMismatchDiagnostic(document, mismatch)]);
-    return super.validateDocument(
+    if (mismatch) return [versionMismatchDiagnostic(document, mismatch)];
+    const found = await super.validateDocument(
       document,
       {
         stopAfterLexingErrors: true,
@@ -114,6 +115,8 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       },
       cancelToken,
     );
+    for (const d of found) d.code ??= diagnosticCode(d);
+    return found;
   }
 
   /** A diagnostic raised on a macro-synthesised node lands on the `with X(...)`

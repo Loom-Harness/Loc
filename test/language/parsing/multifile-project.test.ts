@@ -192,9 +192,13 @@ describe("multi-file project loader", () => {
     });
 
     const services = createDddServices(NodeFileSystem);
-    await expect(loadProject(URI.file(path.join(tmp, "a.ddd")), services.shared)).rejects.toThrow(
-      /circular .ddd import/,
+    const { all } = await loadProject(URI.file(path.join(tmp, "a.ddd")), services.shared);
+    const found = all.flatMap((doc) =>
+      (doc.diagnostics ?? [])
+        .filter((d) => d.code === "loom.import-cycle")
+        .map((d) => [path.basename(doc.uri.fsPath), d.range.start.line, d.message] as const),
     );
+    expect(found).toEqual([["b.ddd", 1, expect.stringMatching(/a\.ddd → .*b\.ddd → .*a\.ddd/)]]);
   });
 
   it("reports a missing import as a diagnostic on the import statement", async () => {
