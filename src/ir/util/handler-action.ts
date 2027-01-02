@@ -247,7 +247,7 @@ function answersOrNothing(
 
 /** The load reaches a soft-deleted row and passes no other filter by: it is still the one
  *  row of the write, in the caller's tenant and scope. */
-export const pastSoftDeleteAlone = (b: Bypassing): boolean =>
+const pastSoftDeleteAlone = (b: Bypassing): boolean =>
   b.bypassAll !== true && b.bypassCaps?.length === 1 && b.bypassCaps[0] === SOFT_DELETABLE;
 
 function isRefTo(e: ExprIR, name: string): boolean {

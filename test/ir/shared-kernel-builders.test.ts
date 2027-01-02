@@ -71,10 +71,10 @@ describe("a root-level record of an imported file", () => {
 
   // `Repaired(ok: true)` would come out as a class called without `new`.
   it("is refused when it is called like a function, as in one file", async () => {
-    const called = MAIN.replace("return Repaired { ok: true }", "return Repaired(ok: true)");
-    const one = await load({ "main.ddd": called + SHARED });
+    const called = ONE_FILE.replace("return Repaired { ok: true }", "return Repaired(ok: true)");
+    const one = await load({ "main.ddd": called });
     const two = await load({
-      "main.ddd": `import "./shared.ddd"\n${called}`,
+      "main.ddd": `import "./shared.ddd"\n${called.slice(SHARED.length)}`,
       "shared.ddd": SHARED,
     });
     expect(one.errors).toHaveLength(1);
