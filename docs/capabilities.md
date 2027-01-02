@@ -694,7 +694,7 @@ at the aggregate, with `loom.target-unsupported` where the table names no other 
 | `persistedAs: eventLog` with `timestamped` / `attributed` | refused by `loom.capability-event-sourced`. |
 | `persistedAs: eventLog` with `tenantOwned` | supported, except on node's `persistence: mikroorm`: the stream carries its tenant as stored-event metadata ([`tenancy.md`](tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)). |
 | `shape: document` with `softDeletable` | supported, except on elixir (`#feature-composition-broken`): the declared create there demands `isDeleted`. |
-| `persistedAs: eventLog` / `shape: document` with a `provenanced` field; `shape: document` with `timestamped` / `attributed`; `timestamped` / `attributed` or a `provenanced` field anywhere in a hierarchy; `softDeletable` on an abstract base | refused on every backend (`#feature-composition-unwitnessed`): no behavioural fixture runs the pair yet. |
+| `persistedAs: eventLog` / `shape: document` with a `provenanced` field; `shape: document` with `timestamped` / `attributed`; `timestamped` / `attributed` or a `provenanced` field anywhere in a hierarchy; `softDeletable` on an abstract base | refused on every backend (`#feature-composition-unwitnessed`): no behavioural fixture runs the pair yet. Use one without the other. |
 
 Every other pair of these axes is supported on all five backends.
 

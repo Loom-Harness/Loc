@@ -250,10 +250,11 @@ decides.  The set lives in `src/diagnostics/advisory.ts`:
 | `loom.called-operation-gate-refuses` | a listener or a service-principal block runs an operation that may call one whose `requires` never admits it |
 | `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation, or sending the command that runs one, whose gate the read's predicate does not carry |
 
-Every command that validates — `parse`, `generate system`, `verify`,
-`snapshot` — prints these through one printer, under `Suggestions (N):` with
-their `file:line:col` locator, and leaves them out of the
-`N error(s), N warning(s).` footer.  They never change an exit code.  In
+`parse` lists these under `Suggestions (N):` with their `file:line:col`
+locator, and so does the editor.  Every other command that validates
+(`generate system`, `test`, `migrate`, `verify`, `snapshot`, …) prints their
+number on one line, ``3 suggestions; `ddd parse` lists them.``  All leave them
+out of the `N error(s), N warning(s).` footer.  They never change an exit code.  In
 `--json` output an advisory diagnostic keeps `severity: "warning"` (so LSP
 clients and the playground still surface it) but carries `advisory: true` and
 is counted in `summary.suggestions`, never `summary.warnings` — the same

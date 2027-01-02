@@ -92,9 +92,9 @@ export type BinOp =
 export type AuthzFilterKind = { kind: "deny" };
 
 export type ExprIR =
-  // `origin`: where an unknown-permission sentinel was written (reported per use).
+  // `origin`: where an unknown-permission sentinel was written; `hostName`: `typeName(this)`.
   (
-    | { kind: "literal"; lit: LiteralKind; value: string; origin?: OriginRef }
+    | { kind: "literal"; lit: LiteralKind; value: string; hostName?: true; origin?: OriginRef }
     | { kind: "this" }
     | { kind: "id" }
     | ({ kind: "ref"; name: string; type?: TypeIR } & RefTarget & Written)
