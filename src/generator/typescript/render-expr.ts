@@ -999,9 +999,9 @@ function maybeAbsent(e: ExprIR): boolean {
 
 const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
 
-/** The constants `e` compares each value with, by the value; `!=` among them is marked. */
-function comparedConstants(e: ExprIR): Map<string, { constants: Set<string>; not: boolean }> {
-  const out = new Map<string, { constants: Set<string>; not: boolean }>();
+/** The constants `e` compares each value with, by the value: under `==` and under `!=`. */
+function comparedConstants(e: ExprIR): Map<string, { is: Set<string>; not: Set<string> }> {
+  const out = new Map<string, { is: Set<string>; not: Set<string> }>();
   const isConstant = (x: ExprIR): boolean =>
     x.kind === "literal" || (x.kind === "ref" && x.refKind === "enum-value");
   walkExprDeep(e, (x) => {
@@ -1009,9 +1009,8 @@ function comparedConstants(e: ExprIR): Map<string, { constants: Set<string>; not
     const [value, constant] = isConstant(x.left) ? [x.right, x.left] : [x.left, x.right];
     if (!isConstant(constant) || isConstant(value)) return;
     const key = JSON.stringify(unparen(value), withoutOrigin);
-    const at = out.get(key) ?? { constants: new Set(), not: false };
-    at.constants.add(JSON.stringify(constant, withoutOrigin));
-    at.not ||= x.op === "!=";
+    const at = out.get(key) ?? { is: new Set(), not: new Set() };
+    at[x.op === "==" ? "is" : "not"].add(JSON.stringify(constant, withoutOrigin));
     out.set(key, at);
   });
   return out;
@@ -1028,9 +1027,12 @@ function narrowsAgainst(left: ExprIR, right: ExprIR): boolean {
   });
   if (asksForNull) return false;
   const before = comparedConstants(left);
-  return [...comparedConstants(right)].some(([value, { constants }]) => {
+  return [...comparedConstants(right)].some(([value, { is, not }]) => {
     const held = before.get(value);
-    return held !== undefined && (held.not || [...constants].some((c) => !held.constants.has(c)));
+    if (!held) return false;
+    const possible = (c: string): boolean =>
+      !held.not.has(c) && (held.is.size === 0 || held.is.has(c));
+    return [...is, ...not].some((c) => !possible(c));
   });
 }
 
