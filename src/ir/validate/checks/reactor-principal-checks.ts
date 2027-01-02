@@ -77,13 +77,13 @@ import {
   type DeclaredSystemIR,
   type ExprIR,
   exprUsesCurrentUser,
-  type OperationIR,
   type PolicyReadGateIR,
   type SystemIR,
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
-import { canonicalCreate } from "../../util/canonical-lifecycle.js";
+import { factoryCreate } from "../../util/canonical-lifecycle.js";
 import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
+import { readGateLine } from "../../util/policy-lines.js";
 import { systemRefuses } from "../../util/row-scope.js";
 import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import { reactorBodies } from "../../util/system-principal.js";
@@ -100,7 +100,7 @@ function gateExcludesSystem(e: ExprIR): boolean {
 /** The gate of `agg`'s `create` that never admits the system principal, if any.  An
  *  event-sourced aggregate's `create` is its first. */
 function createRefusingSystem(agg: AggregateIR): RequiresStmtIR | undefined {
-  const create = createOf(agg);
+  const create = factoryCreate(agg);
   if (!create) return undefined;
   return [
     ...ladderGates(createLadder(create), "requires"),
@@ -108,14 +108,12 @@ function createRefusingSystem(agg: AggregateIR): RequiresStmtIR | undefined {
   ].find((g) => gateExcludesSystem(g.expr));
 }
 
-const createOf = (agg: AggregateIR | undefined): OperationIR | undefined =>
-  canonicalCreate(agg) ?? (agg?.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
-
 /** The gates judged at the calls inside the operation or `create` that `s` runs. */
 export function gatesInside(s: WorkflowStmtIR, ctx: BoundedContextIR): GateAtCall[] {
   if (s.kind !== "op-call" && s.kind !== "factory-let") return [];
   const agg = ctx.aggregates.find((a) => a.name === s.aggName);
-  const body = s.kind === "op-call" ? agg?.operations.find((o) => o.name === s.op) : createOf(agg);
+  const body =
+    s.kind === "op-call" ? agg?.operations.find((o) => o.name === s.op) : factoryCreate(agg);
   return agg && body ? gatesAtCalls(agg, body) : [];
 }
 
@@ -201,7 +199,7 @@ function readGateSource(
   ctx: BoundedContextIR | undefined,
   aggregate: string | undefined,
 ): string | undefined {
-  const line = ctx?.policyReadGates.find((g) => g.aggregate === aggregate)?.source;
+  const line = ctx && readGateLine(ctx, aggregate)?.source;
   return line?.replace(/^.*?\brequires\s+/s, "");
 }
 
@@ -232,7 +230,7 @@ function asWritten(
   ctx: BoundedContextIR,
 ): SentGate {
   const source = readGateSource(ctx, readOf);
-  const readRule = ctx.policyReadGates.find((g) => g.aggregate === readOf);
+  const readRule = readGateLine(ctx, readOf);
   return source && readRule ? { ...gate, source, readRule } : gate;
 }
 
@@ -365,7 +363,7 @@ export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]
       const at = { source: `${ctx.name}/seed ${seed.dataset}`, origin: ctx.origin };
       const refused = createRefusingSystem(agg);
       if (!refused) {
-        const create = createOf(agg);
+        const create = factoryCreate(agg);
         const as = {
           entry: `seed ${seed.dataset}`,
           principal: "the system principal",

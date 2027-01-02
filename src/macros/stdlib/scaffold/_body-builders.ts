@@ -51,9 +51,8 @@ import {
   isWorkflow,
 } from "../../../language/generated/ast.js";
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
-import { isServedOperation } from "../../../language/served-operation.js";
+import { isServedOperation, restCreateOpName } from "../../../language/served-operation.js";
 import { serverSortable } from "../../../language/server-sortable.js";
-import { SOFT_DELETE_FLAG } from "../../../language/soft-delete-flag.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { exactDecimalType } from "../../../util/exact-decimal.js";
@@ -94,6 +93,7 @@ import {
   variantMatch,
 } from "../../api/index.js";
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
+import { flagsDeleted, revives } from "../softDelete/_soft-deletable.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
 import { formGate } from "./_form-gate.js";
 import {
@@ -108,7 +108,9 @@ import {
   routeSlotOf,
 } from "./_handlers-shared.js";
 import { crumb, pageLink, type SiteLinks } from "./_links.js";
+import type { ListControls } from "./_list-controls.js";
 import { operationBaseName } from "./_operation-names.js";
+import { policyReadGate } from "./_policy-inline.js";
 import { destroyRecordName, ownCommands, type RoutedCommand } from "./_routed-commands.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
@@ -137,7 +139,7 @@ function labelOf(type: string, member?: string): Expression {
 /** `scaffoldNewForm` — scaffolds the create page body:
  *  `Stack(Breadcrumbs, Heading "Create <agg>", Card(CreateForm(of:)))`. */
 export function scaffoldNewForm(
-  aggName: string,
+  agg: Aggregate,
   links: SiteLinks,
   opts: {
     /** The api the page writes through: the form names its create operation
@@ -152,6 +154,7 @@ export function scaffoldNewForm(
     registry?: boolean;
   },
 ): Expression {
+  const aggName = agg.name;
   const slug = routeSegmentFor(aggName);
   const humanAgg = humanize(aggName);
   return callExpr("Stack", [
@@ -189,7 +192,10 @@ export function scaffoldNewForm(
             {
               value: opts.command
                 ? memberAccess(nameRefExpr(opts.command.api.name), commandCall(opts.command))
-                : memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))),
+                : memberAccess(
+                    nameRefExpr(opts.api),
+                    camelId(opCreate(aggName, restCreateOpName(agg))),
+                  ),
             },
             { name: "testid", value: stringLit(`${slug}-new`) },
             ...(opts.registry
@@ -218,16 +224,7 @@ export function scaffoldNewForm(
  *  `restore` writes the same field with `false` and is therefore NOT one of
  *  these — which is why the literal is part of the test. */
 function removesRecordFromReads(op: Operation): boolean {
-  if (op.params.length > 0) return false;
-  return op.body.some(
-    (s) =>
-      s.$type === "AssignOrCallStmt" &&
-      s.op === ":=" &&
-      s.target.head === SOFT_DELETE_FLAG &&
-      s.target.tail.length === 0 &&
-      s.value?.$type === "BoolLit" &&
-      s.value.value === "true",
-  );
+  return op.params.length === 0 && flagsDeleted(op, true);
 }
 
 /** The unnamed `destroy` (written, or added by `has crud`) a page may offer. */
@@ -307,6 +304,8 @@ export function offeredActions(agg: Aggregate, host: ActionsHost): OfferedAction
   const operations = agg.members
     .filter(isOperation)
     .filter((op) => isServedOperation(op) && !replaced.has(op))
+    // No page shows a deleted row, so none offers to bring one back.
+    .filter((op) => !revives(agg, op))
     // No page offers what only the system principal may do.
     .filter((op) => !formGate(op, agg).systemOnly)
     .flatMap((op): OfferedAction[] => {
@@ -2139,13 +2138,7 @@ function columnKindForType(type: TypeRef): ColumnKind | null {
  *  without lowering.
  */
 export function listReadGateForAggregate(agg: Aggregate): Expression | undefined {
-  for (const m of agg.$container.members) {
-    if (m.$type !== "PolicyDecl") continue;
-    for (const r of m.rules) {
-      if (r.effect === "read" && r.target === agg.name && r.gate) return r.gate;
-    }
-  }
-  return undefined;
+  return policyReadGate(agg.$container as BoundedContext, agg);
 }
 
 /** What `columns(of: …)` writes: one `Column` per field of `of` that has a cell.  It
@@ -2249,6 +2242,8 @@ export function scaffoldList(
      *  of the raw-id column (`listShapeForAggregate`).  Absent ⇒ the id
      *  column is the row's link. */
     label?: ListLabel;
+    /** The search box and the filters above the table. */
+    controls?: ListControls;
   },
 ): Expression {
   // Whether the aggregate's implicit `all` is the paged `Paged<T>` findAll
@@ -2387,7 +2382,13 @@ export function scaffoldList(
         name: "error",
         value: callExpr("Alert", [{ value: stringLit(`Couldn't load ${humanLower}`) }]),
       },
-      { name: "empty", value: callExpr("Empty", [{ value: stringLit(`No ${humanLower} yet.`) }]) },
+      {
+        name: "empty",
+        value: callExpr("Empty", [
+          // A filter may be why there is none.
+          { value: stringLit(opts.controls ? `No ${humanLower} found.` : `No ${humanLower} yet.`) },
+        ]),
+      },
       {
         name: "data",
         value: lambda("rows", callExpr("Paper", [{ value: makeTable(serverPaged) }])),
@@ -2400,14 +2401,20 @@ export function scaffoldList(
   // A non-paged list answers a bare `T[]`, sliced and sorted in the browser.
   const listRead = memberAccess(nameRefExpr(opts.api), listCallName(aggName), {
     call: true,
-    namedArgs: serverPagedAll
-      ? [
-          { name: "page", value: nameRefExpr("pageNum") },
-          { name: "pageSize", value: intLit(10) },
-          { name: "sortKey", value: nameRefExpr("sortKey") },
-          { name: "sortDir", value: nameRefExpr("sortDir") },
-        ]
-      : [],
+    namedArgs: [
+      ...(opts.controls?.states ?? []).map((f) => ({
+        name: f.name,
+        value: nameRefExpr(f.name),
+      })),
+      ...(serverPagedAll
+        ? [
+            { name: "page", value: nameRefExpr("pageNum") },
+            { name: "pageSize", value: intLit(10) },
+            { name: "sortKey", value: nameRefExpr("sortKey") },
+            { name: "sortDir", value: nameRefExpr("sortDir") },
+          ]
+        : []),
+    ],
   });
 
   return callExpr("Stack", [
@@ -2433,6 +2440,7 @@ export function scaffoldList(
           : []),
       ]),
     },
+    ...(opts.controls ? [{ value: opts.controls.bar("pageNum", slug) }] : []),
     { value: makeQueryView(listRead, serverPagedAll) },
     { name: "testid", value: stringLit(`${slug}-list`) },
   ]);

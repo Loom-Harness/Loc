@@ -92,9 +92,9 @@ export type BinOp =
 export type AuthzFilterKind = { kind: "deny" };
 
 export type ExprIR =
-  // `origin`: where an unknown-permission sentinel was written; `hostName`: `typeName(this)`.
+  // `origin`: where an unknown-permission sentinel was written; `typeNameOf`: `typeName(row)`.
   (
-    | { kind: "literal"; lit: LiteralKind; value: string; hostName?: true; origin?: OriginRef }
+    | { kind: "literal"; lit: LiteralKind; value: string; typeNameOf?: true; origin?: OriginRef }
     | { kind: "this" }
     | { kind: "id" }
     | ({ kind: "ref"; name: string; type?: TypeIR } & RefTarget & Written)
@@ -143,11 +143,11 @@ export type ExprIR =
         moneyZero?: true;
         /** Set on the construction `x with { … }` lowers to, for the same refusal. */
         withCopy?: true;
-        /** Set on `snapshot(row)` / `changes(a, b)` (`src/util/snapshot-names.ts`):
-         *  the aggregate whose snapshot record the call builds or compares.  The
-         *  record's members and the call's rendering come from the plan
-         *  (`src/ir/plan/snapshot.ts`); the call itself keeps `callKind: "free"`. */
+        /** Set on `snapshot(row)` / `changes(a, b)`: the aggregate whose snapshot record the
+         *  call builds or compares (`src/ir/plan/snapshot.ts`).  Its `callKind` is "free". */
         stdlibSnapshot?: { fn: "snapshot" | "changes"; aggregate: string };
+        /** Set on `matches(q, title, note)` (`src/ir/util/word-search.ts`). */
+        stdlibMatches?: true;
       } & CallShape &
         CallTarget)
     | {

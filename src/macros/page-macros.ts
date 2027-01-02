@@ -128,8 +128,34 @@ export function expandPageMacros(
   if (calls.length === 0) return;
   const names = declarationNames(project);
   for (let call = calls.shift(); call; call = calls.shift()) {
-    for (const entry of expandCall(call, names, record))
+    for (const entry of expandOrReport(call, names, record))
       for (const node of AstUtils.streamAst(entry)) if (isPageMacroCall(node)) calls.push(node);
+  }
+}
+
+/** `expandCall`, whose failure is an error on the call: the build of every other file
+ *  goes on. */
+function expandOrReport(
+  call: PostfixChain,
+  names: DeclarationNames,
+  record: PageMacroRecorder,
+): readonly BuilderEntry[] {
+  try {
+    return expandCall(call, names, record);
+  } catch (err) {
+    record({
+      severity: "error",
+      code: "loom.macro-threw",
+      message: diagMessage("loom.macro-threw#direct", {
+        name: (call.head as { name: PageMacroName }).name,
+        message: err instanceof Error ? err.message : String(err),
+      }),
+      node: call,
+    });
+    const entry = call.$container;
+    if (isBuilderEntry(entry) && isBuilderCall(entry.$container))
+      replaceEntry(entry.$container, entry, []);
+    return [];
   }
 }
 

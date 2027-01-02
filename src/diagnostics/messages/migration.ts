@@ -123,7 +123,12 @@ export const messages = {
     aggregate: unknown;
     field: unknown;
   }) =>
-    `backfill '${p.aggregate}.${p.field}': the field is not a single scalar column (value-object, collection and entity fields cannot be backfilled — Phoenix stores a value object as one map column, so a leaf UPDATE would not be portable).`,
+    `backfill '${p.aggregate}.${p.field}': the field is not a single scalar column (collection and entity fields cannot be backfilled, and a value object only where no experimental backend hosts the context).`,
+  "loom.backfill-target-invalid#optional-value-object": (p: {
+    aggregate: unknown;
+    field: unknown;
+  }) =>
+    `backfill '${p.aggregate}.${p.field}': an optional value object is absent in every existing row and needs no backfill. Remove this step, or make the field required.`,
   "loom.backfill-target-invalid#backfill-collection-needs-none": (p: {
     aggregate: unknown;
     field: unknown;
@@ -172,6 +177,17 @@ export const messages = {
     `contexts '${p.first}' and '${p.second}' hold a foreign key into each other ('${p.field}' and '${p.back}'), so neither context's tables can be created before the other's. Mark one of the two references \`unchecked\` (no key, no save-time probe), or move the aggregates into one context.`,
   "loom.migration-expr-invalid": (p: { aggregate: unknown; field: unknown; reason: unknown }) =>
     `backfill '${p.aggregate}.${p.field}': ${p.reason}.`,
+  "loom.migration-expr-invalid#value-object-parts": (p: {
+    aggregate: unknown;
+    field: unknown;
+    valueObject: unknown;
+  }) =>
+    `backfill '${p.aggregate}.${p.field}': a value object is stored part by part, so write out what each part takes: \`${p.valueObject} { <part>: <value>, … }\`.`,
+  "loom.migration-expr-invalid#optional-part-not-constant": (p: {
+    aggregate: unknown;
+    field: unknown;
+  }) =>
+    `backfill '${p.aggregate}.${p.field}': a part of an optional value object takes a constant or \`null\`, since its parts are present together and a value read from the row is filled in one by one.`,
   "loom.backfill-type-mismatch": (p: {
     aggregate: unknown;
     field: unknown;
@@ -357,6 +373,10 @@ export const messages = {
     `projection '${p.name}' already holds rows, so the new field(s) '${p.fields}' are filled with their start value: that is not what the rows would hold had they folded them from the beginning. To compute them from stored rows, select them in a \`migration\` block step \`${p.name} := from … select …\` before recording the migration.`,
   "loom.migration-projection-column-start#shared": (p: { name: unknown; fields: unknown }) =>
     `the field(s) '${p.fields}' of projection '${p.name}' are filled by shared events, and start with their start value: the shared events raised before this deployment are not in them. No migration step fills them; raise the events again if the rows need them.`,
+  "loom.migration-sql-scope": (p: { migration: string }) =>
+    `migration "${p.migration}" holds \`sql\` steps alone, so nothing says which context's tables they belong to. Add a step that names one of the context's aggregates, such as the backfill of a field of its.`,
+  "loom.migration-sql-scope#several": (p: { migration: string; contexts: string }) =>
+    `migration "${p.migration}" names declarations of ${p.contexts}, so nothing says which context's tables its \`sql\` steps belong to. Write one block per context.`,
   "loom.migration-projection-fill": (p: { name: unknown }) =>
     `folded projection '${p.name}' is new, and its fold sees only events raised after this deployment, so it would start empty beside rows that already exist. Say what it starts with, in a migration block:\n` +
     `    migration "add-${p.name}" { ${p.name} := from <Aggregate> as x select <key> = x.id, … }\n` +

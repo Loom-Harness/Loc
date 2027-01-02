@@ -32,6 +32,7 @@ import {
   isLanguageTerm,
   isLoadPath,
   isLValue,
+  isMacroArgCall,
   isMacroArgRef,
   isMacroArgRefList,
   isMacroCall,
@@ -44,6 +45,7 @@ import {
   isPostfixChain,
   isProjection,
   isProjectionSelect,
+  isProperty,
   isRecordRef,
   isResource,
   isRetrieval,
@@ -187,6 +189,26 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       const params = lookupMacro(node.name)?.params ?? {};
       for (const arg of node.args) {
         const param = arg.name ? params[arg.name] : undefined;
+        if (param?.kind === "fields") {
+          const of = node.args.find((a) => a.name === "of")?.value;
+          const agg = of && isMacroArgRef(of) ? of.ref.split(".").pop() : undefined;
+          const value = arg.value;
+          // `searchFields(of: Task)`
+          if (isMacroArgCall(value) && isAggregate(target))
+            for (const { value: v } of value.args)
+              if (isMacroArgRef(v) && names(v.ref)) push(nameIn(at(v, "ref")));
+          // `[title]`, `except: [title]`: a field of the aggregate, or of each one.
+          const owner = AstUtils.getContainerOfType(target, isAggregate);
+          if (!isProperty(target) || (agg !== undefined && owner?.name !== agg)) continue;
+          if (AstUtils.getContainerOfType(node, isBoundedContext) !== owner?.$container) continue;
+          const lists = isMacroArgCall(value) ? value.args.map((a) => a.value) : [value];
+          for (const list of lists)
+            if (isMacroArgRefList(list))
+              list.refs.forEach((r, i) => {
+                if (r === name) push(nameIn(at(list, "refs", i)));
+              });
+          continue;
+        }
         if (!param || (param.kind !== "ref" && param.kind !== "refList")) continue;
         const kinds = [param.of].flat() as string[];
         const types = kinds.map((k) => (isCatalogueKind(k) ? `${k}Decl` : k));

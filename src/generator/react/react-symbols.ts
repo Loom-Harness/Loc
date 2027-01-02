@@ -35,6 +35,8 @@ const ENUMS = "~/src/lib/enums";
 const DECIMAL = "decimal.js";
 const PAGE_PER_PATH = "~/src/lib/page-per-path";
 const ROUTE_PARAMS = "~/src/lib/route-params";
+const URL_STATE = "~/src/platform/url-state";
+const USE_URL_STATE = "~/src/platform/use-url-state";
 const ZUSTAND_MIDDLEWARE = "zustand/middleware";
 /** The virtual module of a user component, until its file knows the module and
  *  the tag (`placeComponents`). */
@@ -90,6 +92,11 @@ export const SHELL = {
 
 /** A reader of the route-params module, or its not-found region. */
 export const routeParamRef = (name: string): string => named(ROUTE_PARAMS, name);
+
+/** A name of the kit's address rules. */
+export const urlStateRef = (name: string): string => named(URL_STATE, name);
+export const useUrlStateRef: string = named(USE_URL_STATE, "useUrlState");
+export const urlStateSlots = (): string[] => [tsImportSlot(URL_STATE), tsImportSlot(USE_URL_STATE)];
 
 /** The function `name` the ui declares `extern`, from its shim. */
 export const externFunctionRef = (name: string): string =>

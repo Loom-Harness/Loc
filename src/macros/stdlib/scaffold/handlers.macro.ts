@@ -1,12 +1,19 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { contextMembers } from "../../../language/builtin-libraries.js";
-import type { Aggregate, Projection, Workflow } from "../../../language/generated/ast.js";
+import {
+  type Aggregate,
+  isAggregate,
+  type Parameter,
+  type Projection,
+  type Workflow,
+} from "../../../language/generated/ast.js";
 import { isPatchOperation } from "../../../language/patch-stmt.js";
 import { builtinAggregate } from "../../../util/builtin-aggregates.js";
 import { CAN_RESULT } from "../../../util/builtin-type-names.js";
 import { EVENT_STREAM_VERB, eventStreamUnionName } from "../../../util/event-stream.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
-import type { BoundedContext } from "../../api/index.js";
+import { SOFT_DELETABLE } from "../../../util/soft-delete.js";
+import type { BoundedContext, Expression } from "../../api/index.js";
 import {
   builderCall,
   callChain,
@@ -33,6 +40,7 @@ import {
   returnStmt,
   rowsOf,
 } from "../../api/index.js";
+import { revives } from "../softDelete/_soft-deletable.js";
 import { contractRecords, fieldsFromParams, idField } from "./_contracts-shared.js";
 import {
   canHandlerName,
@@ -69,7 +77,20 @@ import {
   targetRecordName,
   unpagedListTargets,
 } from "./_handlers-shared.js";
-import { handlersCalls, hasWrittenHandlers, operationBaseName } from "./_operation-names.js";
+import {
+  checkListArgs,
+  fieldsCallFor,
+  hasFilters,
+  listFilterDecls,
+  listFilterName,
+  listFilters,
+} from "./_list-filters.js";
+import {
+  filtersList,
+  handlersCalls,
+  hasWrittenHandlers,
+  operationBaseName,
+} from "./_operation-names.js";
 
 /** Emit an application-layer `commandHandler` / `queryHandler` for every
  * eligible source of every aggregate in the host context
@@ -118,6 +139,9 @@ import { handlersCalls, hasWrittenHandlers, operationBaseName } from "./_operati
  * return — the wire is already that shape (transport projects the entity), so
  * the declaration only aligns with reality.
  *
+ * `search: [title], filters: [status, due]` put a search and filters on a list, and
+ * `searchFields()` / `filterFields()` stand for the fields that qualify (`_list-filters.ts`).
+ *
  * `has handlers(of: Order)` writes what belongs to one aggregate, workflow (its instance
  * reads) or projection, and `unfold` opens `has handlers` into one such call each.
  *
@@ -140,15 +164,27 @@ export default defineMacro({
       of: ["Aggregate", "BuiltinAggregate", "Workflow", "Projection"],
       optional: true,
     },
+    search: { kind: "fields", macro: "searchFields", optional: true },
+    filters: { kind: "fields", macro: "filterFields", optional: true },
   },
   levels: ({ target, args }) =>
     args.of === undefined
-      ? handledDeclarations(target as BoundedContext).map((of) => ({ of }))
+      ? handledDeclarations(target as BoundedContext).map((of) => ({
+          of,
+          // The lists stay macros, so each still follows the model.
+          ...(isAggregate(of)
+            ? {
+                search: fieldsCallFor(of, "search", args.search),
+                filters: fieldsCallFor(of, "filters", args.filters),
+              }
+            : {}),
+        }))
       : undefined,
   expand({ target, args, error, facts }) {
     const ctx = target as BoundedContext;
     const of = args.of as Handled | undefined;
     if (of && !mayWrite(ctx, of, error)) return [];
+    if (!checkListArgs(ctx, of, args.search, args.filters, error)) return [];
     const mine = (decl: Handled): boolean => of === undefined || of === decl;
     const ofMine = ({ agg }: { readonly agg: Aggregate }): boolean => mine(agg);
     // A name an authored declaration holds is never taken over silently: the
@@ -173,12 +209,32 @@ export default defineMacro({
     const handlers = handlerTargets(ctx)
       .filter(ofMine)
       .map((t) => buildHandler(t, errors));
-    const lists = listReadTargets(ctx)
-      .filter(({ agg }) => mine(agg) && !taken.has(listHandlerName(agg, ctx)))
-      .map(({ agg, repo }) =>
+    // What a list is filtered by: `query ListTasks { q: string? … }` and `criterion
+    // ListTasksFilter(q: string?, …) of Task = …`, and the call `ListTasksFilter(query.q, …)`.
+    const filterDecls: ReturnType<typeof listFilterDecls>["record" | "criterion"][] = [];
+    const filteredBy = (agg: Aggregate): { params: Parameter[]; args: Expression[] } => {
+      const list = listHandlerName(agg, ctx);
+      const filters = listFilters(agg, args.search, args.filters, error);
+      if (!hasFilters(filters)) return { params: noInput(list), args: [] };
+      const record = queryRecordName(list);
+      const decls = listFilterDecls(agg, list, record, filters, QUERY);
+      filterDecls.push(decls.record, decls.criterion);
+      return { params: [param(QUERY, namedType(record))], args: [decls.applied] };
+    };
+    const untaken = ({ agg }: { readonly agg: Aggregate }): boolean => {
+      const list = listHandlerName(agg, ctx);
+      const names = filtersList(ctx, agg.name)
+        ? [list, queryRecordName(list), listFilterName(list)]
+        : [list];
+      return mine(agg) && !names.some((name) => taken.has(name));
+    };
+    const lists = listReadTargets(ctx, facts)
+      .filter(untaken)
+      .map((t) => ({ ...t, by: filteredBy(t.agg) }))
+      .map(({ agg, repo, by }) =>
         queryHandler(
           listHandlerName(agg, ctx),
-          noInput(listHandlerName(agg, ctx)),
+          by.params,
           // As a type, `AuditEntry` is the history record; its rows here are the
           // aggregate's, which the response record names.
           namedType(builtinAggregate(agg.name) ? `${agg.name}Response` : agg.name, { paged: true }),
@@ -187,26 +243,27 @@ export default defineMacro({
               "result",
               memberAccess(rowsOf(agg.name, repo.name), repoOpVerb("select-many"), {
                 call: true,
-                args: [],
+                args: by.args,
               }),
             ),
             returnStmt(nameRef("result")),
           ],
         ),
       );
-    const unpagedLists = unpagedListTargets(ctx)
-      .filter(({ agg }) => mine(agg) && !taken.has(listHandlerName(agg, ctx)))
-      .map(({ agg, repo }) =>
+    const unpagedLists = unpagedListTargets(ctx, facts)
+      .filter(untaken)
+      .map((t) => ({ ...t, by: filteredBy(t.agg) }))
+      .map(({ agg, repo, by }) =>
         queryHandler(
           listHandlerName(agg, ctx),
-          noInput(listHandlerName(agg, ctx)),
+          by.params,
           namedType(`${agg.name}Response`, { array: true }),
           [
             letStmt(
               "result",
               memberAccess(rowsOf(agg.name, repo.name), repoOpVerb("select-many"), {
                 call: true,
-                args: [],
+                args: by.args,
               }),
             ),
             returnStmt(nameRef("result")),
@@ -417,6 +474,7 @@ export default defineMacro({
       ...instanceRecords,
       ...queryTimeRecords,
       ...emptyRecords,
+      ...filterDecls,
       ...handlers,
       ...lists,
       ...unpagedLists,
@@ -469,7 +527,7 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       // own params.
       const params = [recordParam(t)];
       // `let <agg> = <Repo>.get(cmd.id)`
-      const load = loadById(t.agg.name, t.repo.name, CMD);
+      const load = loadById(t.agg.name, t.repo.name, CMD, revives(t.agg, t.op));
       // A `patch(…)` update takes the command whole: which fields the request
       // carried travels with the record.
       const args = () =>
@@ -606,13 +664,15 @@ function recordParam(t: HandlerTarget) {
   return param(t.kind === "getById" ? QUERY : CMD, namedType(targetRecordName(t)));
 }
 
-/** `let <agg> = <Agg>.get(<record>.id)` — load the aggregate a record addresses. */
-function loadById(aggName: string, repoName: string, record: string) {
+/** `let <agg> = <Agg>.get(<record>.id)` — load the aggregate a record addresses.  A row
+ *  `deleted` stands for is behind the soft-delete filter: `… ignoring softDeletable`. */
+function loadById(aggName: string, repoName: string, record: string, deleted = false) {
   return letStmt(
     recordLocal(aggName),
     memberAccess(rowsOf(aggName, repoName), repoOpVerb("load"), {
       call: true,
       args: [memberAccess(nameRef(record), ID_PARAM)],
+      ...(deleted ? { ignoring: [SOFT_DELETABLE] } : {}),
     }),
   );
 }

@@ -3,7 +3,12 @@ import { AstUtils } from "langium";
 import { builtinsUsedIn, contextMembers } from "../../language/builtin-libraries.js";
 import { bindCallArgs } from "../../language/call-args.js";
 import { type BoundArg, boundArgs } from "../../language/callee-params.js";
-import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
+import { composedFor } from "../../language/composed-roots.js";
+import {
+  chainProperties,
+  factoryRecordFields,
+  isFactoryMember,
+} from "../../language/factory-call.js";
 import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
@@ -95,6 +100,7 @@ import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { ruleClosure } from "../../language/rule-closure.js";
 import { tenantRegistryAt } from "../../language/tenant-type.js";
+import { aggregateChainProperty } from "../../language/type-system.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
 import { changeableDecl } from "../../language/typing/ty.js";
@@ -140,6 +146,7 @@ import {
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
+import { MATCHES_FN } from "../../util/word-search.js";
 import { findVerb, type ResourceVerbDef } from "../resource-verbs.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import { variantTag } from "../stdlib/unions.js";
@@ -1017,6 +1024,21 @@ function applySuffixToRecv(
           };
         }
       }
+      if (callKind === "free" && recv.name === MATCHES_FN) {
+        const bool: TypeIR = { kind: "primitive", name: "bool" };
+        return {
+          recv: {
+            kind: "call",
+            callKind: "free",
+            name: recv.name,
+            args,
+            ...(named ? { argNames } : {}),
+            resultType: bool,
+            stdlibMatches: true,
+          },
+          recvType: bool,
+        };
+      }
       const snapshotCall =
         callKind === "free" && (recv.name === SNAPSHOT_FN || recv.name === CHANGES_FN)
           ? lowerSnapshotCall(recv.name, callArgs, args, argNames, env)
@@ -1028,12 +1050,7 @@ function applySuffixToRecv(
         const base = row.kind === "optional" ? row.inner : row;
         if (base.kind === "entity" && base.declKind === "aggregate") {
           return {
-            recv: {
-              kind: "literal",
-              lit: "string",
-              value: base.name,
-              ...(isThisRef(callArgs[0]!.value) ? { hostName: true as const } : {}),
-            },
+            recv: { kind: "literal", lit: "string", value: base.name, typeNameOf: true },
             recvType: { kind: "primitive", name: "string" },
           };
         }
@@ -1742,7 +1759,15 @@ export function isErrorVariantTag(tag: string, env: Env): boolean {
     }
     node = node.$container as { members?: readonly unknown[]; $container?: unknown } | undefined;
   }
-  return false;
+  // An `error` at the root of an imported file.
+  const root = env.ctx ? AstUtils.findRootNode(env.ctx) : undefined;
+  return (
+    root !== undefined &&
+    isModel(root) &&
+    composedFor(root)
+      .flatMap((r) => r.members)
+      .some((m) => isPayloadDecl(m) && m.name === tag && m.kind === "error")
+  );
 }
 
 /** `xs.sortBy(sort: [status, code desc])` orders by `status`, then by `code`
@@ -2864,7 +2889,9 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   ];
   const bool: TypeIR = { kind: "primitive", name: "bool" };
   const derived = new Map<string, ExprIR>();
-  for (const m of agg.members) {
+  for (const m of memberOwnerChain(agg)
+    .reverse()
+    .flatMap((o): AstNode[] => o.members)) {
     if (isDerivedProp(m)) derived.set(m.name, lowerExpr(m.expr, opEnv));
   }
   const parts = ordered.map((p) => rebindThis(p, receiver, receiverType, derived));
@@ -3201,8 +3228,8 @@ export function patchCallArgs(
     memberType: type,
   });
   const fieldType = (name: string): TypeIR => {
-    const p = agg.members.find((m) => isProperty(m) && m.name === name);
-    return p && isProperty(p) ? lowerType(p.type, env) : UNRESOLVED_PLACEHOLDER;
+    const p = aggregateChainProperty(agg, name);
+    return p ? lowerType(p.type, env) : UNRESOLVED_PLACEHOLDER;
   };
   const stored = (name: string): ExprIR =>
     member(structuredClone(receiver), t, name, fieldType(name));
@@ -3281,11 +3308,9 @@ function factoryInputRecord(
 function retargetCreateInput(aggName: string, args: ExprIR[], env: Env): ExprIR[] {
   if (!args.some(carriesEnumCandidates)) return args;
   const agg = findEntityByName(env, aggName);
-  if (!agg) return args;
+  if (!agg || !isAggregate(agg)) return args;
   const slots = new Map<string, TypeIR>();
-  for (const m of agg.members) {
-    if (isProperty(m)) slots.set(m.name, lowerType(m.type, env));
-  }
+  for (const p of chainProperties(agg)) slots.set(p.name, lowerType(p.type, env));
   return args.map((a) =>
     a.kind === "object"
       ? {

@@ -30,7 +30,7 @@
 
 import { type AstNode, AstUtils, CstUtils, type LangiumDocument } from "langium";
 import type { TextEdit } from "vscode-languageserver";
-import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
+import type { FieldsCall, MacroDefinition, OriginToken } from "../../macros/api/define.js";
 import {
   _withOrigin,
   assignStmt,
@@ -43,6 +43,7 @@ import { area } from "../../macros/api/ui-factories.js";
 import { asBefore, macroFacts, resolveMacroArgs, unfoldTargets } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
+import { writtenNames } from "../../macros/stdlib/scaffold/_list-filters.js";
 import { NAME_BOUND_CAPABILITIES } from "../../util/name-bound-capabilities.js";
 import { inLanguageOf } from "../../util/naming.js";
 import { observesReads } from "../../util/observe-ambient.js";
@@ -62,10 +63,13 @@ import {
   isBoundedContext,
   isCapability,
   isCreate,
+  isMacroCall,
   isObserveDecl,
   isRepository,
   isTypeAtom,
   isTypeRef,
+  type MacroArg,
+  type MacroArgCall,
   type MacroCall,
   type Model,
   type Page,
@@ -97,6 +101,46 @@ export interface UnfoldResult {
 export interface UnfoldRefusal {
   title: string;
   refused: string;
+}
+
+/** Unfold `searchFields(of: Task)` or `filterFields(of: Task)` in the header of a context:
+ *  the fields it stands for, as a written list. */
+export function unfoldFieldList(
+  document: LangiumDocument,
+  value: MacroArgCall,
+): UnfoldResult | UnfoldRefusal | undefined {
+  const call = AstUtils.getContainerOfType(value.$container, isMacroCall);
+  const host = call && findCallHost(call);
+  const macro = call && lookupMacro(call.name, "context");
+  if (!host || !isBoundedContext(host) || !macro || !value.$cstNode) return undefined;
+  const title = `Unfold macro '${value.name}'`;
+  const args = bindArgsForUnfold(document, macro, call);
+  const agg = args.of as Aggregate | undefined;
+  if (!agg)
+    return {
+      title,
+      refused: `'${value.name}()' stands for the fields of each aggregate of '${host.name}'. Unfold '${call.name}' first.`,
+    };
+  const arg = (value.$container as MacroArg).name;
+  const given = args[arg] as FieldsCall | undefined;
+  if ((arg !== "search" && arg !== "filters") || given?.macro !== value.name) return undefined;
+  const names = asBefore(call, () => writtenNames(agg, arg, args));
+  if (names.length > 0)
+    return { title, edits: [{ range: value.$cstNode.range, newText: `[${names.join(", ")}]` }] };
+  const range = rangeWithComma(call, value.$container as MacroArg);
+  return range && { title, edits: [{ range, newText: "" }] };
+}
+
+/** The text of the argument `arg` of `call` with the comma that joins it to its
+ *  neighbour.  A list argument without fields is not written: an absent one means none. */
+function rangeWithComma(call: MacroCall, arg: MacroArg): TextEdit["range"] | undefined {
+  const i = call.args.indexOf(arg);
+  const own = arg.$cstNode?.range;
+  const before = call.args[i - 1]?.$cstNode?.range;
+  const after = call.args[i + 1]?.$cstNode?.range;
+  if (!own) return undefined;
+  if (before) return { start: before.end, end: own.end };
+  return after ? { start: own.start, end: after.start } : own;
 }
 
 /** Unfold a single MacroCall, returning the workspace edits that
@@ -751,6 +795,14 @@ function renderArgValue(v: unknown): string {
   if (typeof v === "boolean") return v ? "true" : "false";
   if (typeof v === "number") return String(v);
   if (Array.isArray(v)) return `[${v.map(renderArgValue).join(", ")}]`;
+  if (v && typeof v === "object" && "macro" in v) {
+    const { macro, of, except } = v as FieldsCall;
+    const args = [
+      ...(of ? [`of: ${of}`] : []),
+      ...(except.length > 0 ? [`except: [${except.join(", ")}]`] : []),
+    ];
+    return `${macro}(${args.join(", ")})`;
+  }
   if (
     v &&
     typeof v === "object" &&

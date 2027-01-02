@@ -27,6 +27,9 @@ export interface PageApiOpIR {
    *  carries the tab's tenant (`src/ir/plan/link-tenant.ts`).  Set in the
    *  frontend contract. */
   tenantLink?: true;
+  /** The columns a paged read sorts by, where the page's address holds its `sortKey:`.
+   *  Set in the frontend contract. */
+  sortColumns?: readonly string[];
   /** On the subject of a `match await`: the request the route parses and
    *  what it answers (`awaitedWrite`, `src/ir/plan/awaited-result.ts`).
    *  Set in the frontend contract. */

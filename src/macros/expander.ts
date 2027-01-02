@@ -74,6 +74,7 @@ import {
   isUserBlock,
   isWorkflow,
   type MacroArg,
+  type MacroArgCall,
   type MacroCall,
   type Model,
   type PrimitiveType,
@@ -113,6 +114,7 @@ import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { DEFAULT_TENANT_CLAIM, TENANT_FIELD } from "../util/tenant-names.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type {
+  FieldsCall,
   MacroDefinition,
   MacroFacts,
   MacroTarget,
@@ -1867,7 +1869,7 @@ function bindArgs(
       out[name] = ps.default;
     } else if (ps.kind === "refList") {
       out[name] = [];
-    } else if (ps.kind === "ref" && ps.optional) {
+    } else if (ps.kind === "fields" || (ps.kind === "ref" && ps.optional)) {
       out[name] = undefined;
     } else {
       record({
@@ -1885,6 +1887,22 @@ function bindArgs(
   }
 
   return failed ? { ok: false } : { ok: true, values: out };
+}
+
+/** `searchFields(of: Task, except: [note])`; undefined for arguments it does not take. */
+function readFieldsCall(v: MacroArgCall, macro: string): FieldsCall | undefined {
+  const given = new Map(v.args.map((a) => [a.name, a.value]));
+  const of = given.get("of");
+  const except = given.get("except");
+  const known = v.args.every((a) => a.name === "of" || a.name === "except");
+  if (v.name !== macro || !known || given.size !== v.args.length) return undefined;
+  if (of && !readArgRef(of)) return undefined;
+  if (except && except.$type !== "MacroArgRefList") return undefined;
+  return {
+    macro,
+    ...(of ? { of: readArgRef(of)!.split(".").pop()! } : {}),
+    except: except ? [...readArgRefs(except)] : [],
+  };
 }
 
 function coerceArg(
@@ -1940,6 +1958,24 @@ function coerceArg(
         return { ok: true, value: resolved };
       }
       break;
+    case "fields":
+      if (v.$type === "MacroArgRefList") return { ok: true, value: [...readArgRefs(v)] };
+      if (v.$type === "MacroArgCall") {
+        const call = readFieldsCall(v, spec.macro);
+        if (call) return { ok: true, value: call };
+      }
+      record({
+        severity: "error",
+        code: "loom.macro-arg-kind-mismatch",
+        message: diagMessage("loom.macro-arg-kind-mismatch#fields", {
+          argName,
+          macroName,
+          macro: spec.macro,
+        }),
+        node: arg,
+        property: "value",
+      });
+      return { ok: false };
     case "refList":
       if (v.$type === "MacroArgRefList") {
         const refs = readArgRefs(v);
@@ -1977,7 +2013,10 @@ function coerceArg(
   record({
     severity: "error",
     code: "loom.macro-arg-kind-mismatch",
-    message: diagMessage("loom.macro-arg-kind-mismatch", { argName, macroName, kind: spec.kind }),
+    message:
+      v.$type === "MacroArgCall"
+        ? diagMessage("loom.macro-arg-kind-mismatch#call", { argName, macroName, call: v.name })
+        : diagMessage("loom.macro-arg-kind-mismatch", { argName, macroName, kind: spec.kind }),
     node: arg,
     property: "value",
   });

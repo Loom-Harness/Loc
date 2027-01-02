@@ -506,6 +506,13 @@ takes the aggregate's mask when it is read (`declaredResponseFor`), so the
 masked field stays nullable on the response. A hand-declared record of the
 same name wins over the spliced one.
 
+### Search and filters
+
+`has handlers(search: searchFields(), filters: filterFields())`, or `handlers(of: Task,
+search: [title], filters: [status, due])` for one aggregate, gives the list a `q` and one
+parameter, or two ends of a range, per field ([Search and filters on a
+list](language-reference/22-macros.md#search-and-filters-on-a-list)).
+
 ### What an operation handler answers
 
 `handlers` writes one handler per public operation (`handlers(of: Order)` those of one
@@ -1056,6 +1063,10 @@ context Sales {
   aggregate Public is optimisticallyConcurrent { name: string }
 }
 ```
+
+The handler `has handlers` writes for `restore` loads the row past the filter
+(`Order.get(cmd.id) ignoring softDeletable`), and no generated page offers it: none
+shows a deleted row.
 
 `Public` is not `softDeletable` and therefore the
 capability-scoped filter doesn't apply — reads of `Public` are

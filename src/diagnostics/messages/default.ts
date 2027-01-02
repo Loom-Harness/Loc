@@ -8,6 +8,52 @@
 
 import type { MessageEntry } from "./_shared.js";
 
+/** Why a handler without a `requires` is not let through: the first thing it does that
+ *  nothing guards (`Unprotected`, `src/ir/plan/handler-protection.ts`). */
+const OPEN_HANDLER: Readonly<Record<string, (name: string) => string>> = {
+  operation: (n) => `calls '${n}', which declares no \`requires\``,
+  create: (n) => `creates '${n}', whose \`create\` declares no \`requires\``,
+  destroy: (n) => `removes '${n}', whose \`destroy\` declares no \`requires\``,
+  handler: (n) => `sends to '${n}', which declares no \`requires\``,
+  "workflow-start": (n) => `starts workflow '${n}', whose \`create\` declares no \`requires\``,
+  "operation-in-expression": (n) =>
+    `calls '${n}' inside an expression, where its \`requires\` does not run`,
+  read: (n) =>
+    `reads '${n}', and no \`policy { read ${n} requires <expr> }\` gate runs before that read`,
+  projection: (n) => `reads projection '${n}', and no \`requires\` of it runs before that read`,
+  instances: (n) =>
+    `reads the instances of workflow '${n}', and no \`requires\` of it runs before that read`,
+  resource: (n) =>
+    `reads '${n}', and no \`policy { read ${n} requires <expr> }\` gate runs before that read`,
+  widened: (n) => `reads or writes '${n}' past its filters (\`ignoring\`)`,
+  emit: (n) => `emits '${n}', which no gate guards`,
+  "outside-call": (n) => `calls '${n}', which no gate guards`,
+  "other-principal": (n) => `runs a block as '${n}', whose gates say nothing about the caller`,
+  "other-tenant": () => "runs a block in another tenant (`with currentTenant`)",
+  "every-tenant": (n) => `goes through every tenant ('${n}')`,
+  nothing: () => "calls and reads nothing that has a gate of its own",
+  other: (n) => `does something no gate guards ('${n}')`,
+};
+/** The same for a thing whose `requires` does not decide about the caller. */
+const UNDECIDED_GATE: Readonly<Record<string, (name: string) => string>> = {
+  operation: (n) => `calls '${n}', whose \`requires\``,
+  create: (n) => `creates '${n}', whose \`create\` has a \`requires\` that`,
+  destroy: (n) => `removes '${n}', whose \`destroy\` has a \`requires\` that`,
+  handler: (n) => `sends to '${n}', whose \`requires\``,
+  "workflow-start": (n) => `starts workflow '${n}', whose \`create\` has a \`requires\` that`,
+};
+const openHandler = (
+  open: { kind: string; name: string; undecided?: true | string } | undefined,
+): string => {
+  const gate = open?.undecided && UNDECIDED_GATE[open.kind]?.(open.name);
+  const why = !gate
+    ? open && OPEN_HANDLER[open.kind]?.(open.name)
+    : open.undecided === true
+      ? `${gate} does not ask who is calling (\`currentUser\`)`
+      : `${gate} compares the caller with '${open.undecided}', which the handler does not hand on unchanged from its own record`;
+  return why ? `, and it ${why}` : "";
+};
+
 /** The code first-segments this family owns. */
 export const segments = ["default"] as const;
 
@@ -63,18 +109,13 @@ export const messages = {
     `\`policy { read ${p.name} requires <expr> }\` to its context — it gates every read of ` +
     `'${p.name}' (\`requires true\` makes it public, \`requires false\` keeps it closed), ` +
     `or set \`enforcement: opt\`.`,
-  // An event-sourced `create` under denyByDefault.  A WARNING with its own code,
-  // for RECOURSE (the reason the by-id read was a warning until M-T3.19 gave it
-  // a surface): the author cannot gate this one — a body `requires` here is refused outright by
-  // `loom.target-unsupported#lifecycle-guard-event-sourced`, so demanding one would be an
-  // unsatisfiable error.  See the long-form reason at the call site in
-  // `default-deny-checks.ts`.
-  "loom.default-deny-es-create-ungateable": (p: {
-    name: unknown;
-    opName: unknown;
-    path: unknown;
-  }) =>
-    `denyByDefault: '${p.name}.${p.opName}' serves \`POST ${p.path}\` to ANY authenticated caller, and it cannot be gated where it is declared: '${p.name}' is \`persistedAs: eventLog\`, and a \`requires\` in an event-sourced \`create\` body is refused (\`loom.target-unsupported#lifecycle-guard-event-sourced\`) because that body renders into the domain \`_init\`, which has no principal in scope. This is a WARNING rather than an error precisely because there is no \`requires\` you could add — erroring would make every event-sourced aggregate with a creation endpoint unbuildable under \`denyByDefault\`. The model has no gate for this route: keep the deployable that serves it off the public network, or drop \`persistedAs: eventLog\` (and the \`apply\` blocks) and gate the \`create\` in its header.`,
+  "loom.default-deny-ungated#denybydefault-es-create": (
+    p: Record<"name" | "opName" | "platforms", unknown>,
+  ) =>
+    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but ` +
+    `declares no 'requires' gate, and the create of an event-sourced aggregate takes none on ` +
+    `${p.platforms}. Host '${p.name}' on node, which takes it in the create's header, or set ` +
+    `'enforcement: opt'.`,
   "loom.default-deny-ungated#denybydefault-projection": (p: { name: unknown }) =>
     `denyByDefault: projection '${p.name}' is served as a read endpoint on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` after its declaration header (use \`requires true\` to allow anonymous access).`,
   // Same rule, but the projection came from a MACRO (`dashboard`),
@@ -94,8 +135,9 @@ export const messages = {
     handler: unknown;
     method: unknown;
     path: unknown;
+    open?: { readonly kind: string; readonly name: string };
   }) =>
-    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to its header. For anonymous access write \`requires true\`, and run what its caller may not do themselves as a service principal: \`user Booker { role: booker }\` in the system, \`with currentUser = Booker { … }\` in the body. A gate in the block is checked for \`Booker\`, so the operations it calls stay closed to everyone else.`,
+    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate${openHandler(p.open)}. Add a \`requires <expr>\` to its header. For anonymous access write \`requires true\`, and run what its caller may not do themselves as a service principal: \`user Booker { role: booker }\` in the system, \`with currentUser = Booker { … }\` in the body. A gate in the block is checked for \`Booker\`, so the operations it calls stay closed to everyone else.`,
   "loom.default-deny-ungated#denybydefault-handler-extern": (p: {
     kind: unknown;
     ctx: unknown;

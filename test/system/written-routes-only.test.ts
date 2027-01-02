@@ -22,18 +22,18 @@ function served(platform: DeployableIR["platform"]): boolean {
 }
 
 describe("an abstract base's read", () => {
-  const mounts = (baseReadSlots: string[]): boolean => {
+  const mounts = (baseReads: Record<string, string>): boolean => {
     const [ctx] = mountedSurfaceView(
       { platform: "node", serves: ["SalesApi"] },
-      { ...sys, apis: [{ ...api, baseReadSlots }] },
+      { ...sys, apis: [{ ...api, baseReads }] },
       [{ name: "Ordering", aggregates: [], explicitRouteSlots: [] as string[] }],
     );
     return servesDerivedRoute(ctx!, "get", "/api/party");
   };
 
   it("is served by the base reader where the api writes it, and only there", () => {
-    expect(mounts(["get /api/party"])).toBe(true);
-    expect(mounts([])).toBe(false);
+    expect(mounts({ "get /api/party": "ListParties" })).toBe(true);
+    expect(mounts({})).toBe(false);
   });
 });
 

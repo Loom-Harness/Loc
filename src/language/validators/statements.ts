@@ -8,6 +8,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
 import type {
   Aggregate,
+  Apply,
   AssignOrCallStmt,
   BuilderCall,
   CallArg,
@@ -18,9 +19,11 @@ import type {
   Expression,
   LValue,
   Model,
+  ProjectionOn,
   Statement,
 } from "../generated/ast.js";
 import {
+  isApply,
   isAssignOrCallStmt,
   isCallSuffix,
   isDerivedProp,
@@ -38,6 +41,7 @@ import {
   isPartOperation,
   isPostfixChain,
   isPreconditionStmt,
+  isProjectionOn,
   isRequiresStmt,
   isTestBlock,
   isThisRef,
@@ -95,7 +99,7 @@ import {
 /** An aggregate action whose body reuses operation-body statement
  * rules: today's `operation`, plus the lifecycle `create` / `destroy`
  * keywords.  Body type-checking is identical across the three. */
-type ActionLike = AnyOperation | Create | Destroy;
+type ActionLike = AnyOperation | Create | Destroy | Apply;
 
 /** What a body runs on: its bare names and `this` are its members. */
 type Host = Aggregate | EntityPart;
@@ -232,6 +236,29 @@ export function checkCreate(c: Create, agg: Aggregate, accept: ValidationAccepto
   }
 }
 
+/** An `apply` fold of an aggregate: its statements are checked as an operation's are. */
+export function checkApply(ap: Apply, agg: Aggregate, accept: ValidationAcceptor): void {
+  const first = ap.body[0];
+  const event = first && typingFor(first).bindingAt(first, ap.param);
+  const bindings = new Map<string, { type: Ty; origin: AstNode }>();
+  if (event) bindings.set(ap.param, { type: event.ty, origin: ap });
+  let env: Env = makeEnv(envForAggregate(agg), bindings, { aggregate: agg });
+  for (const stmt of ap.body) env = checkStatement(stmt, agg, ap, env, accept);
+}
+
+/** The assignments of a folded projection's `on`: like an `apply`, it writes fields of
+ *  its row and no local. */
+export function checkProjectionFold(
+  on: ProjectionOn,
+  fields: ReadonlySet<string>,
+  accept: ValidationAcceptor,
+): void {
+  for (const node of AstUtils.streamAllContents(on)) {
+    if (isAssignOrCallStmt(node) && node.op)
+      checkAssignThroughLocal(node, (name) => fields.has(name), envForNode(node), accept);
+  }
+}
+
 export function checkDestroy(d: Destroy, agg: Aggregate, accept: ValidationAcceptor): void {
   checkActionBody(d, agg, accept);
 }
@@ -335,11 +362,12 @@ export function checkAssignOrCall(
   accept: ValidationAcceptor,
 ): void {
   if (!stmt.op) {
-    // Bare call statement
-    checkCallStmt(stmt, agg, op, env, accept);
+    // Bare call statement.  A fold calls nothing (`loom.applier-impure`).
+    if (!isApply(op)) checkCallStmt(stmt, agg, op, env, accept);
     return;
   }
-  if (checkAssignThroughLocal(stmt, agg, env, accept)) return;
+  const declares = (name: string): boolean => declaresDataMember(agg, name);
+  if (checkAssignThroughLocal(stmt, declares, env, accept)) return;
   if ((stmt.target.tail.at(-1) ?? stmt.target.head) === "id") {
     accept("error", diagMessage("loom.assign-to-id", { path: pathString(stmt.target) }), {
       node: stmt,
@@ -381,20 +409,20 @@ export function checkAssignOrCall(
 }
 
 /** An assignment whose bare head names a local (a `let` or a parameter) and no
- *  member of the aggregate.  The local itself is immutable (`x := 2`), and a
+ *  member of what the body writes (`declares`).  The local itself is immutable (`x := 2`), and a
  *  path through it (`task.status := Done`) writes only where the local is a
  *  reference to a part (`let task = tasks.get(id)`).  Returns true when it
  *  refused. */
 function checkAssignThroughLocal(
   stmt: AssignOrCallStmt,
-  agg: Host,
+  declares: (name: string) => boolean,
   env: Env,
   accept: ValidationAcceptor,
 ): boolean {
   const lv = stmt.target;
   if (lv.thisRef) return false;
   const bound = env.resolve(lv.head);
-  if (declaresDataMember(agg, lv.head)) {
+  if (declares(lv.head)) {
     // The head of an assignment names the member; a reference under that name
     // would be read as the part and written as the member.
     if (lv.tail.length === 0 || !bound || !isPartReference(bound.origin)) return false;
@@ -419,7 +447,7 @@ function checkAssignThroughLocal(
       ? "loop variable"
       : isVariantStmtArm(bound.origin)
         ? "`match` binding"
-        : isParameter(bound.origin)
+        : isParameter(bound.origin) || isApply(bound.origin) || isProjectionOn(bound.origin)
           ? "parameter"
           : undefined;
   if (what === undefined) return false;
@@ -768,7 +796,7 @@ export function checkWorkflowBodyCallStmts(member: AstNode, accept: ValidationAc
 export function checkCallStmt(
   stmt: AssignOrCallStmt,
   agg: Host,
-  op: ActionLike,
+  op: Exclude<ActionLike, Apply>,
   env: Env,
   accept: ValidationAcceptor,
 ): void {

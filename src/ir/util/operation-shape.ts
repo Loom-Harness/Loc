@@ -36,9 +36,9 @@ import {
   routeSlot,
 } from "./api-surface.js";
 import {
-  canonicalCreate,
   canonicalDestroy,
   emitsRestCreate,
+  factoryCreate,
   restCreateName,
 } from "./canonical-lifecycle.js";
 import { isPermissionQueryOp, lifecycleGates } from "./op-gates.js";
@@ -131,7 +131,7 @@ export function createOperation(
     // context), so the derivation must publish what they answer.
     [
       ...new Set([
-        ...errorStatuses("create", lifecycleGates(canonicalCreate(agg)).length > 0, resolveStatus),
+        ...errorStatuses("create", lifecycleGates(factoryCreate(agg)).length > 0, resolveStatus),
         ...(createCanRepeatKey(agg)
           ? [uniqueConflictStatus(statuses?.structuralErrorStatuses)]
           : []),

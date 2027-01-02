@@ -1,0 +1,469 @@
+{
+  "case": "inherited-fields",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/add_bike",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/bikes/{id}",
+      "status": 200,
+      "body": {
+        "bought": "<timestamp>",
+        "dear": false,
+        "gears": 3,
+        "id": "<volatile:key>",
+        "kind1": "City",
+        "price": "2.5000",
+        "rowVersion": 1,
+        "size": null,
+        "spots": [
+          {
+            "high": 1,
+            "wide": 1
+          }
+        ],
+        "stock": "4",
+        "style": "City",
+        "title": "Cheap"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/can_tune/{id}",
+      "status": 200,
+      "body": false
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/bikes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/can_tune/{id}",
+      "status": 200,
+      "body": true
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/bikes/{id}/can_tune",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/bikes/{id}/tune",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/bikes/{id}",
+      "status": 200,
+      "body": {
+        "bought": "<timestamp>",
+        "dear": true,
+        "gears": 2,
+        "id": "<volatile:key>",
+        "kind1": "Road",
+        "price": "9.0000",
+        "rowVersion": 2,
+        "size": null,
+        "spots": [],
+        "stock": "1",
+        "style": "City",
+        "title": "Dear"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/lamps",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/projections/by_style",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bikes": 2,
+            "style": "City",
+            "worth": "11.5000"
+          },
+          {
+            "bikes": 1,
+            "style": "Road",
+            "worth": "5.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/projections/by_time",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bikes": 3,
+            "bought": "<timestamp>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/lamps/{id}",
+      "status": 200,
+      "body": {
+        "dear": false,
+        "id": "<volatile:key>",
+        "kind1": "Road",
+        "price": "1.0000",
+        "rowVersion": 1,
+        "size": null,
+        "stock": "1",
+        "title": "L",
+        "watt": 5
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/articles/{id}",
+      "status": 200,
+      "body": {
+        "dear": false,
+        "id": "<volatile:key>",
+        "kind1": "Road",
+        "price": "1.0000",
+        "rowVersion": 1,
+        "size": null,
+        "stock": "1",
+        "title": "L",
+        "type": "Lamp",
+        "watt": 5
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/bikes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bought": "<timestamp>",
+            "dear": true,
+            "gears": 7,
+            "id": "<volatile:key>",
+            "kind1": "City",
+            "price": "5.0000",
+            "rowVersion": 1,
+            "size": {
+              "high": 2,
+              "wide": 3
+            },
+            "spots": [],
+            "stock": "3",
+            "style": "Road",
+            "title": "Seeded"
+          },
+          {
+            "bought": "<timestamp>",
+            "dear": false,
+            "gears": 3,
+            "id": "<volatile:key>",
+            "kind1": "City",
+            "price": "2.5000",
+            "rowVersion": 1,
+            "size": null,
+            "spots": [
+              {
+                "high": 1,
+                "wide": 1
+              }
+            ],
+            "stock": "4",
+            "style": "City",
+            "title": "Cheap"
+          },
+          {
+            "bought": "<timestamp>",
+            "dear": true,
+            "gears": 2,
+            "id": "<volatile:key>",
+            "kind1": "Road",
+            "price": "9.0000",
+            "rowVersion": 2,
+            "size": null,
+            "spots": [],
+            "stock": "1",
+            "style": "City",
+            "title": "Dear"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/lamps",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "dear": false,
+            "id": "<volatile:key>",
+            "kind1": "Road",
+            "price": "-1.5000",
+            "rowVersion": 1,
+            "size": null,
+            "stock": "1",
+            "title": "Lamp",
+            "watt": 5
+          },
+          {
+            "dear": false,
+            "id": "<volatile:key>",
+            "kind1": "Road",
+            "price": "1.0000",
+            "rowVersion": 1,
+            "size": null,
+            "stock": "1",
+            "title": "L",
+            "watt": 5
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/articles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bought": "<timestamp>",
+            "dear": true,
+            "gears": 7,
+            "id": "<volatile:key>",
+            "kind1": "City",
+            "price": "5.0000",
+            "rowVersion": 1,
+            "size": {
+              "high": 2,
+              "wide": 3
+            },
+            "spots": [],
+            "stock": "3",
+            "style": "Road",
+            "title": "Seeded",
+            "type": "Bike"
+          },
+          {
+            "dear": false,
+            "id": "<volatile:key>",
+            "kind1": "Road",
+            "price": "-1.5000",
+            "rowVersion": 1,
+            "size": null,
+            "stock": "1",
+            "title": "Lamp",
+            "type": "Lamp",
+            "watt": 5
+          },
+          {
+            "bought": "<timestamp>",
+            "dear": false,
+            "gears": 3,
+            "id": "<volatile:key>",
+            "kind1": "City",
+            "price": "2.5000",
+            "rowVersion": 1,
+            "size": null,
+            "spots": [
+              {
+                "high": 1,
+                "wide": 1
+              }
+            ],
+            "stock": "4",
+            "style": "City",
+            "title": "Cheap",
+            "type": "Bike"
+          },
+          {
+            "bought": "<timestamp>",
+            "dear": true,
+            "gears": 2,
+            "id": "<volatile:key>",
+            "kind1": "Road",
+            "price": "9.0000",
+            "rowVersion": 2,
+            "size": null,
+            "spots": [],
+            "stock": "1",
+            "style": "City",
+            "title": "Dear",
+            "type": "Bike"
+          },
+          {
+            "dear": false,
+            "id": "<volatile:key>",
+            "kind1": "Road",
+            "price": "1.0000",
+            "rowVersion": 1,
+            "size": null,
+            "stock": "1",
+            "title": "L",
+            "type": "Lamp",
+            "watt": 5
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "PATCH",
+      "path": "/api/add_bike",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/add_bike",
+        "instance": "/api/add_bike",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/add_bike",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/add_bike",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/bikes/{id}/tune",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bike {id} not found",
+        "instance": "/api/bikes/{id}/tune",
+        "params": {
+          "type": "Shop.Bike"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/bikes/{id}/tune",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bike {id} not found",
+        "instance": "/api/bikes/{id}/tune",
+        "params": {
+          "type": "Shop.Bike"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/bikes/{id}/tune",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bike {id} not found",
+        "instance": "/api/bikes/{id}/tune",
+        "params": {
+          "type": "Shop.Bike"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

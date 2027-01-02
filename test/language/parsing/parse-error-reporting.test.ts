@@ -88,7 +88,7 @@ describe("F4 — a broken parse is not spoken over", () => {
     const loomCodes = diagnostics
       .map((d) => (typeof d.code === "string" ? d.code : ""))
       .filter((c) => c.startsWith("loom."));
-    expect(loomCodes).toEqual([]);
+    expect(loomCodes).toEqual(["loom.parse-error"]);
   });
 
   it("a clean source still gets its validator diagnostics", async () => {

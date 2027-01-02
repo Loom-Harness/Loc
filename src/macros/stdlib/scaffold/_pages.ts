@@ -8,7 +8,7 @@ import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectSystemMembers } from "../../../language/composed-roots.js";
 import {
   type Api,
-  type Create,
+  type EnumDecl,
   isAggregate,
   isArea,
   isBoundedContext,
@@ -19,6 +19,7 @@ import {
   isRouteProp,
   type TypeRef,
 } from "../../../language/generated/ast.js";
+import { restCreate } from "../../../language/served-operation.js";
 import { boundDecl, isBoundDecl, tenancyDecls } from "../../../language/tenancy-scope.js";
 import { uiReadsThroughApis } from "../../../language/ui-hosts.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
@@ -31,6 +32,7 @@ import type {
   BoundedContext,
   Expression,
   Page,
+  StateFieldSpec,
   Ui,
   Workflow,
 } from "../../api/index.js";
@@ -44,6 +46,7 @@ import {
   idRef,
   intLit,
   modelTextExpr,
+  namedType,
   nameRefExpr,
   originOf,
   page,
@@ -77,6 +80,7 @@ import {
   replacedWrites,
 } from "./_handlers-shared.js";
 import { siteLinks } from "./_links.js";
+import { fitsAddress, listControls } from "./_list-controls.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 import { ownCommands } from "./_routed-commands.js";
 
@@ -120,17 +124,16 @@ export function areaForAggregate(
  *     that fails `mix compile` (M-T6.40), with the same shape on the JSX
  *     frontends (`useAllOrders()` called with four arguments).
  *  2. No declared `all` — the read is the SYNTHESISED findAll, so mirror
- *     `ensureFindAll`'s own exclusions (src/ir/enrich/enrichments.ts): only a
- *     plain single-table relational aggregate pages; event-sourced,
- *     `shape: document` / `shape: embedded`, and inheritance-subtype
- *     (`extends`) aggregates keep the unbounded `T[]` (their read path can't be
- *     a plain SQL `LIMIT/OFFSET` page), so their scaffold list stays
- *     CLIENT-paged. */
-function aggregateHasPagedFindAll(agg: Aggregate): boolean {
+ *     `ensureFindAll`'s own exclusions (src/ir/enrich/enrichments.ts): a
+ *     relational aggregate pages; event-sourced, `shape: document` and
+ *     `shape: embedded` ones keep the unbounded `T[]`, so their scaffold list
+ *     stays CLIENT-paged.  So does a subtype's where a frozen backend serves
+ *     the context. */
+function aggregateHasPagedFindAll(agg: Aggregate, facts: MacroFacts | undefined): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
     (declaredShapeOf(agg) ?? "relational") === "relational" &&
-    !agg.superType
+    (!agg.superType || (facts?.servedLive?.((agg.$container as BoundedContext).name) ?? true))
   );
 }
 
@@ -159,6 +162,16 @@ function pageKeyType(type: TypeRef, ctx: BoundedContext, facts: MacroFacts | und
     : cloneTypeRef(type);
 }
 
+/** `type`, of the enum `decl`, on a page: with the context that holds the enum, since a
+ *  page stands in none, and carried to it, since the clone stands nowhere near. */
+function enumType(type: TypeRef, decl: EnumDecl): TypeRef {
+  const home = decl.$container;
+  const name = isBoundedContext(home) ? `${home.name}.${decl.name}` : decl.name;
+  const out = namedType(name, { array: type.array, optional: type.optional });
+  (out.base as { target: unknown }).target = { $refText: name, ref: decl };
+  return out;
+}
+
 /** Whether the author wrote the New page of `agg`: a page at its address. */
 function writesNewPage(ui: Ui, agg: Aggregate): boolean {
   const route = `/${routeSegmentFor(agg.name)}/new`;
@@ -170,10 +183,6 @@ function writesNewPage(ui: Ui, agg: Aggregate): boolean {
     );
   return at(ui.members);
 }
-
-/** The create whose route the New page posts to. */
-const servedCreate = (agg: Aggregate): Create | undefined =>
-  agg.members.filter(isCreate).find((c) => !c.name);
 
 export function pagesForAggregate(
   agg: Aggregate,
@@ -189,7 +198,7 @@ export function pagesForAggregate(
   // The New page sends whatever stands at the create's route.
   const create = commands.create
     ? formGate(commands.create.handler, commands.create.handler)
-    : formGate(servedCreate(agg), agg);
+    : formGate(restCreate(agg), agg);
   const creates =
     !create.systemOnly &&
     (commands.create !== undefined || (!commands.taken.create && ![...replaced].some(isCreate)));
@@ -223,6 +232,15 @@ export function pagesForAggregate(
   // so it ports to the client unchanged.
   const listGate = listReadGateForAggregate(agg);
   const list = listShapeForAggregate(agg);
+  const ctx = agg.$container as BoundedContext;
+  const controls = listControls(agg, ctx);
+  const filters = (controls?.states ?? []).map(
+    (f): StateFieldSpec => ({
+      name: f.name,
+      type: "string",
+      typeRef: f.enum ? enumType(f.type, f.enum) : pageKeyType(f.type, ctx, facts),
+    }),
+  );
   return [
     page({
       name: "List",
@@ -233,10 +251,11 @@ export function pagesForAggregate(
       body: scaffoldList(aggName, links, {
         api,
         of,
-        paged: aggregateHasPagedFindAll(agg),
+        paged: aggregateHasPagedFindAll(agg, facts),
         creates: creates || written,
         label: list.label,
         leftOut: list.leftOut,
+        ...(controls ? { controls } : {}),
       }),
       // The interactive-table sort/page state (M-T1.1):
       // `sortKey`/`sortDir` (string-init "", unsorted) drive column sort;
@@ -247,7 +266,15 @@ export function pagesForAggregate(
       // (M-T1.3 Defect B), so a `page` state field parses and round-trips
       // through `unfold`.  Left as `pageNum` because renaming it is emitted-
       // output churn across six frontends for no behavioural gain.
-      state: ["sortKey", "sortDir", { name: "pageNum", type: "int", init: 1 } as const],
+      // The address holds them, and the filters of the list: a link shows the same rows,
+      // and Back undoes a change.  One the app reads itself (`lang`) stays with the page.
+      urlState: [
+        ...filters.filter(fitsAddress),
+        "sortKey",
+        "sortDir",
+        { name: "pageNum", type: "int", init: 1 } as const,
+      ],
+      state: filters.filter((f) => !fitsAddress(f)),
       menu: {
         section: menuSection(agg),
         // The sidebar entry is the aggregate's plural NAME — a model fact, so
@@ -261,7 +288,7 @@ export function pagesForAggregate(
             name: "New",
             route: `/${pluralSnake}/new`,
             requires: create.requires,
-            body: scaffoldNewForm(aggName, links, {
+            body: scaffoldNewForm(agg, links, {
               api,
               command: commands.create,
               registry: isTenantRegistry(agg),
@@ -364,7 +391,7 @@ export function pagesForWorkflowInstances(
       route: `/workflows/${slug}/instances`,
       requires: gate(),
       body: scaffoldInstanceList(wf, links, api, paged, outside(wf.name, ctx, facts)),
-      ...(paged ? { state: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
+      ...(paged ? { urlState: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
       menu: {
         section: menuSection(wf),
         label: stringLit(`${humanize(wfName)} Instances`),

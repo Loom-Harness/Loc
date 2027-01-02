@@ -22,6 +22,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { loweredWorkflow } from "../types/lowered.js";
+import { readGateLine } from "../util/policy-lines.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { walkStmtsDeep, workflowEmits } from "../util/walk.js";
 import { observersOf } from "./observers.js";
@@ -83,7 +84,7 @@ export function gatedRaiser(event: string, ctx: BoundedContextIR): PolicyReadGat
     return undefined;
   for (const agg of ctx.aggregates) {
     if (!raisedBy(agg).has(event)) continue;
-    const own = ctx.policyReadGates.find((g) => g.aggregate === agg.name);
+    const own = readGateLine(ctx, agg.name);
     if (!own) return undefined;
     gate ??= own;
   }
@@ -119,7 +120,7 @@ export function eventReadGates(ctx: BoundedContextIR): Map<string, readonly Expr
     out.set(event, [...(out.get(event) ?? []), gate]);
   };
   for (const agg of ctx.aggregates) {
-    const gate = (ctx.policyReadGates ?? []).find((g) => g.aggregate === agg.name)?.gate;
+    const gate = readGateLine(ctx, agg.name)?.gate;
     if (!gate) continue;
     for (const name of raisedBy(agg)) add(name, gate);
   }

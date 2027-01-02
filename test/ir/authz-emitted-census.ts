@@ -44,6 +44,7 @@ import { queryModuleName } from "../../src/generator/elixir/find-facade-name.js"
 import { contextFiles } from "../../src/generator/typescript/layout.js";
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
+import { withWidenedLoads } from "../../src/ir/enrich/widened-loads.js";
 import { workflowStartOperation } from "../../src/ir/plan/command-bus.js";
 import { callGates, routedGates } from "../../src/ir/plan/gate-ladder.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
@@ -173,6 +174,9 @@ export interface ReadFact {
   readonly onConcretes?: boolean;
   /** Its gate is constant false in the IR, so node writes the refusal alone. */
   readonly closed?: boolean;
+  /** The read behind a widened load (`Item.get(id) ignoring softDeletable`): only the
+   *  live targets render one. */
+  readonly nodeOnly?: boolean;
 }
 
 export interface AggFacts {
@@ -250,8 +254,13 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
     const writeScope = storedWrite ? filterFact(storedWrite, undefined) : undefined;
     const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
     const shut = refusesAll(loweredFind(byIdRouteFind(repo))?.requires);
+    const widened = withWidenedLoads(ctx, true).repositories.find(
+      (r) => r.aggregateName === agg.name,
+    );
+    const ownFinds = new Set(repo?.finds.map((f) => f.name));
     const finds: ReadFact[] = [
-      ...(repo?.finds ?? []).map((f) => ({
+      ...(widened?.finds ?? []).map((f) => ({
+        ...(ownFinds.has(f.name) ? {} : { nodeOnly: true }),
         closed: loweredFind(f).requires ? refusesAll(loweredFind(f).requires) : shut,
         name: f.name,
         nodeMethod: pageMethodName(ctx, agg.name, f.name),
@@ -1515,6 +1524,12 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   const trail = /^trail(Page)?$/.test(site.scope) && site.file.endsWith("/history.store.ts");
   if (agg.name === "AuditEntry" && (trail || /^read\w+History$/.test(site.scope)))
     return { ...site, aggregate: agg.name, kind: "helper", bypass: NO_BYPASS };
+  // The load every write goes through, past the capabilities its name lists: the write
+  // rules are asked in it, and the read it goes through is a find of its own.
+  const load = /^getbyid(ignoring\w+)$/.exec(label);
+  const through = load && agg.finds.find((r) => norm(r.name) === `findbyid${load[1]}`);
+  if (through && loc.nodeMethods)
+    return { ...site, aggregate: agg.name, kind: "commandLoad", bypass: through.bypass };
   const k = loc.classify(site.scope, site.fileLabel);
   if (k) return { ...site, aggregate: agg.name, kind: k, bypass: NO_BYPASS };
   return { ...site, aggregate: agg.name, kind: "unclassified", bypass: NO_BYPASS };
@@ -1577,6 +1592,7 @@ export function uncoveredReads(
     // A read nothing calls serves no request, so it proves nothing about one.
     const mine = sites.filter((s) => s.aggregate === agg.name && !s.unreached);
     for (const r of [...agg.finds, ...agg.projections]) {
+      if (r.nodeOnly && !isNodeVariant(variant)) continue;
       if (r.onConcretes) {
         const concretes = facts.filter(
           (f) => !f.abstract && f.projections.some((x) => x.name === r.name),

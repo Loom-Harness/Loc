@@ -1,4 +1,4 @@
-// advice: in a `commandHandler` whose header carries the `requires`
+// advice: Host the aggregate on node, which judges the gate before the factory runs
 system S {
   user { id: string  role: string }
   auth { provider: keycloak  enforcement: opt }
@@ -7,11 +7,9 @@ system S {
     event Opened { acct: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
-      create(owner: string) { emit Opened { acct: id, owner: owner } }
+      create(owner: string) requires currentUser.role == admin { emit Opened { acct: id, owner: owner } }
       apply(e: Opened) { owner := e.owner }
     }
-    command OpenIt { owner: string }
-    commandHandler OpenIt(cmd: OpenIt) requires currentUser.role == admin { let a = Account.create(owner: cmd.owner) }
   } }
   api A has routes(of: D)
   storage pg { type: postgres }

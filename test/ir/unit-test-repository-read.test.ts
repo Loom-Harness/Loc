@@ -32,6 +32,43 @@ async function refusals(src: string): Promise<string[]> {
     .map((d) => d.message);
 }
 
+// The suite a test becomes opens the repositories of its own context only.
+describe("another context's aggregate in a test", () => {
+  const two = (noteMember: string, contextMember: string) => `
+system S {
+  subdomain M {
+    context P { aggregate Part has crud { sku: string } }
+    context C {
+      aggregate Note has crud { text: string  part: P.Part id? ${noteMember} }
+      ${contextMember}
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  resource sp { for: P, kind: state, use: pg }
+  deployable d { platform: node contexts: [C, P] resources: [st, sp] port: 8080 }
+}`;
+  const foreign = async (src: string) =>
+    (await validate(src)).diagnostics.filter((d) => d.code === "loom.test-foreign-aggregate");
+
+  it.each([
+    ["a create", `let p = Part.create(sku: "a")`],
+    ["a read", "let all = Part.all()"],
+    ["a refusal", `expect(Part.create(sku: "a")).toThrow()`],
+  ])("refuses %s, in a context test and in a unit test", async (_what, body) => {
+    for (const src of [two("", inTest(body)), two(inTest(body), "")]) {
+      const got = await foreign(src);
+      expect(got.map((d) => d.severity)).toEqual(["error"]);
+      expect(got[0]!.message).toContain("names 'Part', an aggregate of context 'P'");
+    }
+  });
+
+  it("admits the context's own aggregates, and a foreign id", async () => {
+    const own = inTest(`let n = Note.create(text: "hi", part: ${ID})  expect(n.text).toBe("hi")`);
+    expect(await foreign(two("", own))).toEqual([]);
+  });
+});
+
 describe("a repository read in a unit test", () => {
   it.each([
     ["Item.all", "let x = Item.all()"],

@@ -6,6 +6,7 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.import-not-found": "01-lexical-structure.md#import--multi-file-source",
+  "loom.import-cycle": "01-lexical-structure.md#import--multi-file-source",
   "loom.import-unread": "01-lexical-structure.md#import--multi-file-source",
   "loom.import-misplaced": "01-lexical-structure.md#import--multi-file-source",
   "loom.duplicate-context-type": "01-lexical-structure.md#import--multi-file-source",
@@ -28,8 +29,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.duplicate-resource": "14-apis-storage-resources-channels.md#resource",
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
-  "loom.scaffold-handlers-of": "22-macros.md#handler-and-route-macros",
-  "loom.scaffold-name-taken": "22-macros.md#handler-and-route-macros",
   "loom.macro-positional-arg": "11-capabilities-filters-stamps.md#declaration-header",
   "loom.macro-synthesised": "22-macros.md#errors-inside-synthesised-code",
   "loom.macro-word-mismatch": "11-capabilities-filters-stamps.md#declaration-header",

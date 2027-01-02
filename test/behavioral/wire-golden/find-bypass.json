@@ -90,12 +90,19 @@
     {
       "seq": 7,
       "method": "POST",
-      "path": "/api/orders/{id}/soft_delete",
+      "path": "/api/orders/{id}/restore",
       "status": 204,
       "body": ""
     },
     {
       "seq": 8,
+      "method": "POST",
+      "path": "/api/orders/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
       "method": "GET",
       "path": "/api/orders/scoped?c=O-2",
       "status": 404,
@@ -112,7 +119,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/api/orders/any_tenant?c=O-2",
       "status": 404,
@@ -129,7 +136,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "GET",
       "path": "/api/orders/unfiltered?c=O-2",
       "status": 200,
@@ -137,12 +144,12 @@
         "code": "O-2",
         "deletedAt": "<timestamp>",
         "id": "<volatile:key>",
-        "rowVersion": 3,
+        "rowVersion": 4,
         "total": "6.0000"
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 404,
@@ -159,7 +166,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -172,23 +179,6 @@
       }
     },
     {
-      "seq": 13,
-      "method": "POST",
-      "path": "/api/orders/{id}/restore",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/restore",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 14,
       "method": "GET",
       "path": "/api/orders/including_deleted?c=O-2",
@@ -197,7 +187,7 @@
         "code": "O-2",
         "deletedAt": "<timestamp>",
         "id": "<volatile:key>",
-        "rowVersion": 3,
+        "rowVersion": 4,
         "total": "6.0000"
       }
     },
@@ -211,7 +201,7 @@
           "code": "O-2",
           "deletedAt": "<timestamp>",
           "id": "<volatile:key>",
-          "rowVersion": 3,
+          "rowVersion": 4,
           "total": "6.0000"
         }
       ]
@@ -374,12 +364,19 @@
     {
       "seq": 30,
       "method": "POST",
-      "path": "/api/notes/{id}/soft_delete",
+      "path": "/api/notes/{id}/restore",
       "status": 204,
       "body": ""
     },
     {
       "seq": 31,
+      "method": "POST",
+      "path": "/api/notes/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -396,7 +393,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 33,
       "method": "GET",
       "path": "/api/notes/any_tenant?b=N-2",
       "status": 404,
@@ -413,7 +410,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 34,
       "method": "GET",
       "path": "/api/notes/unfiltered?b=N-2",
       "status": 200,
@@ -421,32 +418,15 @@
         "body": "N-2",
         "deletedAt": "<timestamp>",
         "id": "<volatile:key>",
-        "rowVersion": 3
+        "rowVersion": 4
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
       "body": []
-    },
-    {
-      "seq": 35,
-      "method": "POST",
-      "path": "/api/notes/{id}/restore",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}/restore",
-        "params": {
-          "type": "Orders.Note"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
     },
     {
       "seq": 36,
@@ -547,12 +527,12 @@
     {
       "seq": 43,
       "method": "POST",
-      "path": "/api/orders/{id}/soft_delete",
+      "path": "/api/orders/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/soft_delete",
+        "instance": "/api/orders/{id}/restore",
         "params": {
           "type": "Orders.Order"
         },
@@ -564,12 +544,12 @@
     {
       "seq": 44,
       "method": "POST",
-      "path": "/api/orders/{id}/soft_delete",
+      "path": "/api/orders/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/soft_delete",
+        "instance": "/api/orders/{id}/restore",
         "params": {
           "type": "Orders.Order"
         },
@@ -581,12 +561,12 @@
     {
       "seq": 45,
       "method": "POST",
-      "path": "/api/orders/{id}/soft_delete",
+      "path": "/api/orders/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/soft_delete",
+        "instance": "/api/orders/{id}/restore",
         "params": {
           "type": "Orders.Order"
         },

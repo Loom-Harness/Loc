@@ -91,6 +91,8 @@ export const USER_VISIBLE_SLOTS: Record<string, readonly UserVisibleSlot[]> = {
   PasswordField: [{ role: "inputLabel", kind: "positional", index: 0 }],
   MultilineField: [{ role: "inputLabel", kind: "positional", index: 0 }],
   SelectField: [{ role: "inputLabel", kind: "positional", index: 0 }],
+  DateField: [{ role: "inputLabel", kind: "positional", index: 0 }],
+  DateRangeField: [{ role: "inputLabel", kind: "positional", index: 0 }],
   Toggle: [{ role: "inputLabel", kind: "positional", index: 0 }],
   FileUpload: [{ role: "inputLabel", kind: "positional", index: 0 }],
   // `Tab("Overview", body)` — the tab's visible caption.  The `value`/slug the

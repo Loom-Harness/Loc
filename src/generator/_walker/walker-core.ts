@@ -71,6 +71,7 @@ import { walkExprDeep, walkStmtChildren, walkStmtsDeep } from "../../ir/util/wal
 import { errorTypeUri } from "../../util/error-defaults.js";
 import { provableStringType } from "../../util/expr-body-type.js";
 import { snake } from "../../util/naming.js";
+import { RFC7807_MEMBERS } from "../../util/problem-members.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
 import { WALKER_LAYOUT_PRIMITIVES } from "../../util/walker-primitive-names.js";
 import { apiReadMemberType } from "../_frontend/optional-member.js";
@@ -660,6 +661,9 @@ export interface WalkEnv {
   /** What an action reads as it is at that moment (`state-now.ts`).  Unset on a
    *  target whose state is read in place, and on a frozen pack. */
   stateNow?: StateNow;
+  /** The `FilterBar` the walk is inside of, and the state that holds its list's
+   *  page number. */
+  filterBar?: { readonly page: string | undefined } | undefined;
   /** Set while the statements of an action render. */
   inAction?: boolean;
   /** Set in a store's own module, which binds no store action: a call goes
@@ -2985,9 +2989,16 @@ function emitVariantMatch(
   // URI the backend stamps, so a multi-error reify can map the caught URI back to
   // the matching variant tag.  `errorTypeUri` is the shared derivation every
   // backend's ProblemDetails translator uses, so the client map stays in sync.
+  const errorHome = sent?.context ?? home?.name;
   const errorVariants = arms
     .filter((a) => a.isError)
-    .map((a) => ({ tag: a.tag, uri: errorTypeUri(a.tag) }));
+    .map((a) => ({
+      tag: a.tag,
+      uri: errorTypeUri(a.tag),
+      ...(errorHome && ctx.model.errorFields(errorHome, a.tag).some((f) => RFC7807_MEMBERS.has(f))
+        ? { hidesField: true as const }
+        : {}),
+    }));
   const elseBody = stmt.elseBody?.map((s) => emitStmt(s, ctx));
   const okArm = arms.find((_, i) => stmt.arms[i]!.ok);
   const answer = live ? sent?.answer : undefined;

@@ -90,6 +90,46 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
   }
 }
 
+/** `loom.test-foreign-aggregate`: a generated test imports the aggregates and opens the
+ *  repositories of its own context, so another context's aggregate resolves to nothing. */
+export function validateTestForeignAggregates(
+  ctx: BoundedContextIR,
+  diags: LoomDiagnostic[],
+  allCtxs: readonly BoundedContextIR[],
+): void {
+  const own = new Set(ctx.aggregates.map((a) => a.name));
+  const homes = new Map<string, string>();
+  for (const other of allCtxs) {
+    for (const { name } of other.aggregates) {
+      if (!own.has(name) && !homes.has(name)) homes.set(name, other.name);
+    }
+  }
+  if (homes.size === 0) return;
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "test" || b.form !== "test") return;
+    const named = new Set<string>();
+    for (const stmt of b.stmts) {
+      walkTestStmtExprsDeep(stmt, (e) => {
+        if (e.kind === "ref" && e.refKind === "unknown" && homes.has(e.name)) named.add(e.name);
+      });
+    }
+    for (const name of named) {
+      diags.push({
+        severity: "error",
+        code: "loom.test-foreign-aggregate",
+        message: diagMessage("loom.test-foreign-aggregate", {
+          name,
+          testName: b.decl.name,
+          here: ctx.name,
+          home: homes.get(name),
+        }),
+        source: b.source,
+        origin: b.decl.origin,
+      });
+    }
+  });
+}
+
 /** A unit test runs one declaration in memory: nothing in it holds rows, so a
  *  repository verb on an aggregate has nothing to call.  Only the factory
  *  (`Agg.create`, or a named create) is a member of the aggregate itself.  A

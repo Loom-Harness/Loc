@@ -39,6 +39,7 @@ import {
 } from "../../language/repo-query-arg.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import {
+  bypassLoadMethodName,
   bypassReadMethodName,
   isRepoWriteName,
   keyLookupMethodName,
@@ -233,6 +234,18 @@ export function matchFindCall(
     criterionArgs: queryArgs(critRef),
     ...(bypassRead ? { bypassRead } : {}),
   };
+}
+
+/** Recognise `<Repo>.get(id) ignoring …`: the by-id load widened past its capability
+ *  filters.  A plain `get(id)` declines: it is the shared load. */
+export function matchBypassLoad(
+  expr: Expression | undefined,
+  reposByName: Map<string, Repository>,
+): (RepoMatch & { bypassRead: BypassReadIR; method: string }) | undefined {
+  const call = matchRepoCall(expr, reposByName);
+  if (call?.verb !== "get" || !isPostfixChain(expr)) return undefined;
+  const bypassRead = bypassReadOf(expr, { kind: "id" });
+  return bypassRead ? { ...call, bypassRead, method: bypassLoadMethodName(bypassRead) } : undefined;
 }
 
 /** Recognise `<Repo>.find(id) ignoring …` — the by-id read widened past its

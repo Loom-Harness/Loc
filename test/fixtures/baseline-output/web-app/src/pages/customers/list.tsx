@@ -1,5 +1,4 @@
 // Auto-generated.  Do not edit by hand.
-import { useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { useNavigate } from "../../lib/page-per-path";
 import { t } from "../../i18n";
@@ -9,12 +8,23 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCustomerList } from "../../api/customer";
+import { enumParam } from "../../lib/route-params";
+import { countUpTo, urlValue } from "../../platform/url-state";
+import { useUrlState } from "../../platform/use-url-state";
+
+/** The states the address of this page holds. */
+const pageAddress = {
+  sortKey: urlValue<string>((text) => enumParam(text, ["id", "username", "email", "age", ""] as const), ""),
+  sortDir: urlValue<string>((text) => enumParam(text, ["asc", "desc", ""] as const), ""),
+  pageNum: urlValue<number>(countUpTo(1000000), 1),
+};
 
 export default function CustomerList() {
   const navigate = useNavigate();
-  const [sortKey, setSortKey] = useState<string>("");
-  const [sortDir, setSortDir] = useState<string>("");
-  const [pageNum, setPageNum] = useState<number>(1);
+  const address = useUrlState(pageAddress);
+  const [sortKey, setSortKey] = address.sortKey;
+  const [sortDir, setSortDir] = address.sortDir;
+  const [pageNum, setPageNum] = address.pageNum;
   const customers = useCustomerList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="customers-list">
@@ -38,7 +48,10 @@ export default function CustomerList() {
         { customers.isError && (
           <Alert variant="destructive"><AlertDescription>{t("WebApp.page.List.alert.4hka48", "Couldn't load customers")}</AlertDescription></Alert>
         ) }
-        { customers.data && customers.data.items.length === 0 && (
+        { customers.data && customers.data.items.length === 0 && customers.data.totalPages > 0 && (
+          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3" data-testid="past-last-page"><p className="text-sm text-muted-foreground">{t("chrome.pastLastPage", "This page is past the end of the list.")}</p><Button type="button" variant="outline" size="sm" onClick={() => setPageNum(customers.data?.totalPages ?? 1)}>{t("chrome.showLastPage", "Show the last page")}</Button></div>
+        ) }
+        { customers.data && customers.data.items.length === 0 && customers.data.totalPages === 0 && (
           <div className="flex min-h-[200px] items-center justify-center"><p className="text-sm text-muted-foreground">{t("WebApp.page.List.empty.u6pr2h", "No customers yet.")}</p></div>
         ) }
         { customers.data && customers.data.items.length > 0 && (

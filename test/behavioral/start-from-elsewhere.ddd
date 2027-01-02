@@ -1,0 +1,76 @@
+// One workflow, started from its own address and from an explicit route, in a
+// context that keeps no audit trail, while the rows it changes belong to one that
+// does.  Both addresses leave the same trail and answer the same refusal.
+//
+//   - a change of `Stock.Bike` is recorded under the command the caller sent,
+//     and its provenance is kept;
+//   - a declared error's `code` names the context of the workflow, `Desk`, not the
+//     first of the contexts served together;
+//   - a field of it named like a member of the problem body (`title`, `params`) is
+//     carried in `params`.
+system StartFromElsewhere {
+  subdomain Shop {
+    context Stock has handlers {
+      aggregate Bike is optimisticallyConcurrent, changeAudited has crud {
+        title: string
+        gears: int
+        load: int provenanced = 0
+        operation shift(n: int) { gears := n  load := n * 2 }
+      }
+      published command Shift { bike: Bike id  n: int }
+      commandHandler Shift(cmd: Shift) { let b = Bike.get(cmd.bike)  b.shift(cmd.n) }
+      policy { read AuditEntry requires true }
+    }
+    context Desk has handlers {
+      error Refused { title: string  params: string  reason: string }
+      workflow Tune {
+        create(bike: Stock.Bike id, n: int): int or Refused {
+          if n > 9 { fail Refused { title: "ten gears", params: "n", reason: "too many" } }
+          send Stock.Shift { bike: bike, n: n }
+          return n
+        }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    httpStatus Refused -> 409
+    route POST "/tune_now" send Desk.StartTune
+  }
+  storage pg { type: postgres }
+  resource stockState { for: Stock, kind: state, use: pg }
+  resource deskState { for: Desk, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Stock, Desk]
+    resources: [stockState, deskState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "both addresses of a workflow record the change" against d {
+    let bike = ShopApi.createBike(title: "b", gears: 1)
+    ShopApi.tune(bike: bike.id, n: 3)
+    ShopApi.startTune(bike: bike.id, n: 4)
+    let trail = ShopApi.getBikeHistory(id: bike.id)
+    expect(trail.total).toBe(3)
+    expect(trail.items.where(e => e.action == "Tune").length).toBe(2)
+    let after = ShopApi.getBikeById(id: bike.id)
+    expect(after.load.value).toBe(8)
+    expect(after.load.lineage.inputs.first().value).toBe(4)
+    // The row's own routes record under their own commands.
+    ShopApi.shiftBike(id: bike.id, n: 5)
+    ShopApi.updateBike(id: bike.id, title: "c", gears: 5)
+    ShopApi.destroyBike(id: bike.id)
+    expect(ShopApi.listBikes().total).toBe(0)
+  }
+
+  test e2e "both addresses answer the refusal of the workflow's context" against d {
+    let bike = ShopApi.createBike(title: "b", gears: 1)
+    expect(ShopApi.tune(bike: bike.id, n: 10)).toThrow(409)
+    expect(ShopApi.startTune(bike: bike.id, n: 10)).toThrow(409)
+  }
+}
+
+language Domain {
+  term Bike { plural: Bikes }
+}

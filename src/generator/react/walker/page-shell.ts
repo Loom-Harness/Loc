@@ -16,6 +16,7 @@ import type {
   UiApiParamIR,
 } from "../../../ir/types/loom-ir.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
+import { urlState } from "../../../ir/util/url-state.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import {
   humanize,
@@ -110,12 +111,14 @@ import {
   recordSlots,
   routeParamsSlot,
   routerSlot,
+  urlStateSlots,
   viewSlots,
   visitSlot,
 } from "../react-symbols.js";
 import { routeParamPlan } from "../route-params.js";
 import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { withoutUnread } from "../unread.js";
+import { urlStateCell, urlStateHandle, urlStateTable } from "../url-state.js";
 import { srcPrefixFrom, takeReactSpecifiers } from "./import-lines.js";
 import { aliasImports, componentTags, type ModelNames, unshadowModule } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
@@ -612,12 +615,24 @@ export function renderCustomLayoutPage(
     imports,
     ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
   };
+  const enumValues = (name: string): readonly string[] | undefined =>
+    model.homes.flatMap((h) => enumPool(h)).find((e) => e.name === name)?.values;
+  const addressed = cells && effectiveUsesState ? urlState(state) : [];
+  const addressTable =
+    cells && addressed.length > 0
+      ? `\n${urlStateTable(addressed, body, cells, enumValues, (f) =>
+          f.init ? renderInitExpr(f.init, pack, session, scope) : zeroValueForType(f.type),
+        )}\n`
+      : "";
   const stateLines = effectiveUsesState
-    ? state
-        .map(
-          (f) =>
-            `  ${renderUseState(f, pack, session, cells, scope, stateNow?.cells.has(f.name))}\n`,
-        )
+    ? (addressTable ? `  ${urlStateHandle()}\n` : "") +
+      state
+        .map((f) => {
+          const asked = stateNow?.cells.has(f.name) === true;
+          return addressed.includes(f)
+            ? `  ${urlStateCell(f.name, asked)}\n`
+            : `  ${renderUseState(f, pack, session, cells, scope, asked)}\n`;
+        })
         .join("")
     : "";
   const typeEntries = params.map((p) => `${p.name}: ${typeRefAsTsString(p)}`);
@@ -627,11 +642,7 @@ export function renderCustomLayoutPage(
   if (effectiveUsesRouteId) usedSet.add("id");
   const used = [...usedSet].sort();
   // A frozen pack reads every parameter as it arrives.
-  const route = routeParamPlan(
-    cells ? params : [],
-    usedSet,
-    (name) => model.homes.flatMap((h) => enumPool(h)).find((e) => e.name === name)?.values,
-  );
+  const route = routeParamPlan(cells ? params : [], usedSet, enumValues);
   const paramsLine =
     used.length > 0
       ? `  const { ${used.map((n) => route.entries.get(n) ?? n).join(", ")} } = ${R.useParams}${paramsType}();\n${route.decls}`
@@ -668,7 +679,7 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
   );
 }
 `;
-  const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}${component}`;
+  const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}${addressTable}${component}`;
   return finishView(belowImports, {
     live: !isBuiltinFrozenPack(pack.manifest.name),
     path: emitPath,
@@ -688,7 +699,7 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
       ...store.slots,
       ...effectSlots(),
     ],
-    lastSlots: [routeParamsSlot()],
+    lastSlots: [routeParamsSlot(), ...(addressTable ? urlStateSlots() : [])],
     name: pageName,
     externComponents,
     model: modelNames(params, state, derived, actions, body, pack),

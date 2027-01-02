@@ -15,13 +15,13 @@ import {
 let client: LanguageClient | undefined;
 
 export function activate(context: ExtensionContext): void {
-  // The LSP server lives at <ext>/server/language/main.js — copied at
-  // build time from ../../out/language/main.js (the parent project's
+  // The LSP server lives at <ext>/server/lsp/main.js — copied at
+  // build time from ../../out/lsp/main.js (the parent project's
   // tsc output).  Resolving via context.asAbsolutePath keeps the path
   // stable across dev (loaded from source) and packaged (loaded from
   // the .vsix's installed location) modes.
   const serverModule = context.asAbsolutePath(
-    path.join("server", "language", "main.js"),
+    path.join("server", "lsp", "main.js"),
   );
 
   const serverOptions: ServerOptions = {

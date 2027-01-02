@@ -45,6 +45,54 @@ describe("an assignment writes a member, never a local", () => {
     expect(await codes(src)).toEqual(["loom.assign-through-local"]);
   });
 
+  // An `apply` and a projection's `on` fold an event into the row: same rules, no operation.
+  const stream = (body: string): string => `
+system R { subdomain S { context C {
+  event Opened { van: Van id  plate: string }
+  aggregate Van persistedAs: eventLog {
+    plate: string
+    total: int
+    derived twice: int = total * 2
+    contains stock: Line[]
+    entity Line { sku: string  qty: int }
+    create open(plate: string) { emit Opened { van: id, plate: plate } }
+    apply(e: Opened) { plate := e.plate  total := 0  ${body} }
+  }
+} } }`;
+  const fold = (body: string): string => `
+system R { subdomain S { context C {
+  event Opened { van: Van id  plate: string }
+  aggregate Van has crud { plate: string  operation go() { emit Opened { van: id, plate: plate } } }
+  projection VanBoard key: van {
+    van: Van id
+    plate: string
+    on(e: Opened) by e.van { ${body} }
+  }
+} } }`;
+
+  it.each([
+    ["for s in stock.where(s => s.sku == e.plate) { s.qty += 1 }", "loom.assign-through-local"],
+    ["let l = stock.where(s => s.sku == e.plate).first  l.qty := 2", "loom.assign-through-local"],
+    [`e.plate := "x"`, "loom.assign-through-local"],
+    ["let y = 1  y := 2", "loom.assign-to-local"],
+    ["id := e.van", "loom.assign-to-id"],
+    ["twice := 4", "loom.assign-to-derived"],
+    [`plate += "x"`, "loom.collection-mutation-non-collection"],
+  ])("holds an `apply` to them: %s", async (body, code) => {
+    expect(await codes(stream(body))).toEqual([code]);
+  });
+
+  it("lets an `apply` change each part in turn", async () => {
+    const body = "for s in stock { if s.sku == e.plate { s.qty += 1 } }";
+    expect(await codes(stream(body))).toEqual([]);
+  });
+
+  it("holds a projection's `on` to them", async () => {
+    expect(await codes(fold("plate := e.plate"))).toEqual([]);
+    expect(await codes(fold(`e.plate := "x"`))).toEqual(["loom.assign-through-local"]);
+    expect(await codes(fold("let y = 1  y := 2"))).toEqual(["loom.assign-to-local"]);
+  });
+
   it("accepts a head that names a member, even when a local shadows it", async () => {
     expect(await codes(model("operation r(title: string) { title := title }"))).toEqual([]);
     expect(await codes(model('operation s() { let title = "x"\n this.title := title }'))).toEqual(

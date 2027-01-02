@@ -416,7 +416,9 @@ params / state / other deriveds — it is read-only, so it needs no action.
 A page's state belongs to its path: going from `/orders/1` to `/orders/2` opens
 the page anew, with its state at its initial values, its forms empty and its
 dialogs closed, so nothing typed for one record is saved on another. A changed
-query string (a `persist: url` store) keeps the state. State that must outlive a
+query string (a `persist: url` store) keeps the state; a page's own
+`state persist: url { … }` follows it
+([State in the address](language-reference/15-ui-pages-structure.md#state-in-the-address)). State that must outlive a
 change of path lives in a `store`. This holds for React with the `shadcn` pack.
 
 ### `store` — shared state across pages, and its lifetime
@@ -1067,6 +1069,7 @@ the table below is the map.
 | `Stack`, `Group`, `Grid`, `Tabs` (+ `Tab`), `Card`, `Toolbar`, `Container`, `Paper`, `Breadcrumbs`, `Divider`, `Section`, `Sticky` | Layout primitives. `Section` is a semantic anchor target; `Sticky` a sticky-position wrapper; `Tab` is the sub-element of `Tabs` — `Tab { <label>, …children }`, a children container like `Card`: every positional after the label renders in the panel. |
 | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `Badge`, `Stat`, `Empty`, `Anchor`, `Image`, `Avatar`, `Loader`, `Skeleton`, `Alert`, `KeyValueRow`, `Icon`, `Slot` | Display primitives. `Bold`/`Italic`/`InlineCode` are inline-emphasis spans, and a `Text` may interleave strings, `` `{hole}` `` templates and those spans as ONE sentence — `Text { "Read the ", Bold { "terms" }, " first" }` is the single catalog message `Read the <b>terms</b> first`, so a translator can reorder the parts (the tags are `<b>`, `<i>`, `<code>`; any other child is `loom.page-primitive-extra-children`); `Slot { }` renders the children a caller passed (component bodies only — `loom.slot-outside-component`); `Icon` is a builtin-name or `svg:` literal, decorative-by-default (`aria-hidden`) unless `label:` gives it meaning — which makes it a named `role="img"` and makes that name a user-visible slot, translated through the message catalog. |
 | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField { label, bind, options }`, `FileUpload` | Bindable inputs, each `bind:`-bound to a `state` field. `MultilineField` is the textarea twin of `Field`; `SelectField` is a controlled single-select over a string-array `options:` expression; `FileUpload` binds a `File` state field (`loom.file-upload-not-file-field`). All accept an optional `error:` expression rendered in the pack's inline error slot (§8.2). |
+| `FilterBar { page, … }`, `DateField`, `DateRangeField { label, from, to\|before }` | The filters of a list and the day inputs ([chapter 16](language-reference/16-ui-walker-primitives.md#filterbar--the-filters-of-a-list)); React with `shadcn` only. |
 | `Chart { of:, kind:, x:, y: }` | Line / bar series over a **grouped** query-time `projection` — `kind:` is `"line"` or `"bar"` (`loom.chart-kind-invalid`), `of:` must be a grouped projection (`loom.chart-of-not-grouped`), and the accessors must be simple row fields (`loom.chart-accessor-not-field`). Ships on every frontend, LiveView included (inline SVG there — no JS charting library). |
 | `Timeline { of: <entries> }` | A change-audited aggregate's history (the `AuditEntry` records served at `GET /<agg>/{id}/history`) as an ordered action / time / actor / field-change list. |
 | `Action { operation, then? }`, `Button { label, on? }` | Action primitives. |

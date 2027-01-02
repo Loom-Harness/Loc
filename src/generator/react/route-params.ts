@@ -102,9 +102,10 @@ export function routeParamsModule(i18nEnabled: boolean): string {
 import { Link as RouterLink } from "${ROUTER_PACKAGE}";
 ${tSlot()}
 
+/** A 32-bit integer, as the server takes one. */
 export function intParam(raw: string | undefined): number | undefined {
   const value = Number(raw);
-  return /^-?\\d+$/.test(raw ?? "") && Number.isSafeInteger(value) ? value : undefined;
+  return /^-?\\d+$/.test(raw ?? "") && (value | 0) === value ? value : undefined;
 }
 
 /** A 64-bit integer: a \`bigint\`, which keeps every digit. */
@@ -118,8 +119,21 @@ export function amountParam(raw: string | undefined): string | undefined {
   return /^-?\\d+(\\.\\d+)?$/.test(raw ?? "") ? raw : undefined;
 }
 
+/** An amount with the digits its type holds: \`precision\` in all, \`scale\` of them
+ *  after the point.  The server refuses one with more. */
+export function sizedParam(
+  raw: string | undefined,
+  precision: number,
+  scale: number,
+): string | undefined {
+  const [, whole = "", part = ""] = /^-?0*(\\d*)(?:\\.(\\d*?)0*)?$/.exec(amountParam(raw) ?? "") ?? [];
+  return whole.length <= precision - scale && part.length <= scale ? amountParam(raw) : undefined;
+}
+
 export function decimalParam(raw: string | undefined): number | undefined {
-  return amountParam(raw) === undefined ? undefined : Number(raw);
+  // A link spells a very small or large number with an exponent, as \`String\` does.
+  const value = /^-?\\d+(\\.\\d+)?(e[+-]?\\d+)?$/.test(raw ?? "") ? Number(raw) : Number.NaN;
+  return Number.isFinite(value) ? value : undefined;
 }
 
 export function boolParam(raw: string | undefined): boolean | undefined {
@@ -127,9 +141,10 @@ export function boolParam(raw: string | undefined): boolean | undefined {
 }
 
 export function instantParam(raw: string | undefined): string | undefined {
-  return raw !== undefined && /^\\d{4}-\\d{2}-\\d{2}/.test(raw) && !Number.isNaN(Date.parse(raw))
-    ? raw
-    : undefined;
+  if (!/^\\d{4}-\\d{2}-\\d{2}/.test(raw ?? "") || Number.isNaN(Date.parse(raw ?? ""))) return undefined;
+  // \`Date\` reads the 30th of February as a day in March; the server refuses it.
+  const day = (raw ?? "").slice(0, 10);
+  return new Date(\`\${day}T00:00:00Z\`).getUTCDate() === Number(day.slice(8)) ? raw : undefined;
 }
 
 export function dateParam(raw: string | undefined): string | undefined {

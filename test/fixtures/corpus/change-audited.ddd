@@ -197,7 +197,6 @@ system ChangeAuditedSys {
     let n = ShopApi.createNote(text: "kept")
     ShopApi.softDeleteNote(id: n.id)
     expect(ShopApi.getNoteById(id: n.id)).toThrow(404)
-    expect(ShopApi.restoreNote(id: n.id)).toThrow(404)
     expect(ShopApi.listNotes().total).toBe(0)
     ShopApi.bringBack(note: n.id)
     let back = ShopApi.trail().items.where(e => e.targetId == n.id and e.action == "BringBack")
@@ -214,6 +213,9 @@ system ChangeAuditedSys {
     expect(purged.first().after).toBeNull()
 
     let other = ShopApi.createNote(text: "short")
+    ShopApi.softDeleteNote(id: other.id)
+    ShopApi.restoreNote(id: other.id)
+    expect(ShopApi.getNoteHistory(id: other.id).total).toBe(3)
     ShopApi.destroyNote(id: other.id)
     expect(ShopApi.getNoteById(id: other.id)).toThrow(404)
   }

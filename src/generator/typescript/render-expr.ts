@@ -848,6 +848,7 @@ function renderCall(
       ? `${receiverText(args[0]!)}.toSnapshot(${ctx.snapshotFor ?? ""})`
       : renderChangesCall(args[0]!, args[1]!);
   }
+  if (e.stdlibMatches) return `${T.matchesWords}(${argList})`;
   switch (e.callKind) {
     case "value-object-ctor":
       return `new ${typeName(ctx, e.name)}(${argList})`;

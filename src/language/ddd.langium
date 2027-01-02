@@ -554,9 +554,10 @@ LayoutEntry:
 // entity it is on.  `Entity.col` is a single-column index; `Entity.(a, b)` a
 // composite.  The entity may be an aggregate OR one of its contained parts
 // (an inner entity's own table).  Always non-unique (uniqueness is the domain
-// `unique (...)` invariant).
+// `unique (...)` invariant).  `Entity.search(a, b)` indexes the words of its
+// text fields, for `matches(q, a, b)`.
 IndexSpec:
-    entity=ID '.' ('(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
+    entity=ID '.' (method=LooseName? '(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
 
 ResourceKind returns string:
     Word;
@@ -975,8 +976,11 @@ ComponentDecl:
 // (Loom's `Property` rule does not allow defaults; carrying the
 // init inline avoids touching aggregate/entity/VO/event field
 // parses).
+//
+// `persist: url` keeps the fields of a PAGE in its address (query string);
+// the value is a validated identifier, as on a `store`.
 StateBlock:
-    'state' '{'
+    'state' ('persist' ':' persist=LooseName)? '{'
         (fields+=StateField ','?)*
     '}';
 
@@ -1330,12 +1334,20 @@ MacroArgName returns string:
 //     resolve" message.
 // IDE go-to-definition on macro args is served by a custom
 // DefinitionProvider rather than by routing through Langium's linker.
+// A macro as a value (`search: searchFields(of: Task)`) writes a list of
+// fields; only the arguments that take such a list admit one.
 MacroArgValue:
     {infer MacroArgString} string=STRING
     | {infer MacroArgBool} bool=('true' | 'false')
     | {infer MacroArgInt} int=INT
+    | {infer MacroArgCall} name=ID '(' (args+=MacroArg (',' args+=MacroArg)* ','?)? ')'
     | {infer MacroArgRef} ref=(ContextQualifiedName | 'AuditEntry')
-    | {infer MacroArgRefList} '[' (refs+=ContextQualifiedName (',' refs+=ContextQualifiedName)* ','?)? ']';
+    | {infer MacroArgRefList} '[' (refs+=MacroListName (',' refs+=MacroListName)* ','?)? ']';
+
+// An entry of a list argument: a declaration, or a field (`search: [title]`), which may
+// be named like a keyword.
+MacroListName returns string:
+    Name ('.' ID)?;
 
 type AggregateMember =
     Containment | DerivedProp | Invariant | Unique | FunctionDecl | Operation | Create | Destroy | EntityPart | TestBlock | Property

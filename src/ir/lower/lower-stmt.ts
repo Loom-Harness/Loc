@@ -2,6 +2,7 @@ import { AstUtils } from "langium";
 import { boundArgs } from "../../language/callee-params.js";
 import { matchStmtHasElse } from "../../language/enum-match.js";
 import {
+  chainProperties,
   type FactoryCall,
   factoryRecordFields,
   observerAppendCallOf,
@@ -30,7 +31,6 @@ import {
   isNameRef,
   isParenExpr,
   isPreconditionStmt,
-  isProperty,
   isRequiresStmt,
   isReturnStmt,
   isWithStmt,
@@ -908,7 +908,7 @@ function armVariantsOf(tags: Tagged<ReturnVariantIR>[]): ReturnVariantIR[] {
  *  record is refused at phase ④ (`loom.create-args`) and lowers to none. */
 function lowerAppend(fc: FactoryCall, env: Env): StmtIR {
   const fieldType = new Map<string, TypeIR>();
-  for (const m of fc.agg.members) if (isProperty(m)) fieldType.set(m.name, lowerType(m.type, env));
+  for (const p of chainProperties(fc.agg)) fieldType.set(p.name, lowerType(p.type, env));
   const fields = factoryRecordFields(fc.agg, fc.call.args) ?? [];
   return {
     kind: "append",

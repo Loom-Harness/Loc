@@ -30,6 +30,8 @@ import type {
 import { isMaterializedProjection } from "../../types/loom-ir.js";
 import { loweredProjectionQuery, loweredWorkflow } from "../../types/lowered.js";
 import { homeOf } from "../../util/home-of.js";
+import { concretesBelow } from "../../util/inheritance.js";
+import { readGateLines } from "../../util/policy-lines.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -56,9 +58,9 @@ export function skippedReadGate(
     // An abstract base answers every subtype's rows.
     const names = [
       s.aggregate.name,
-      ...ctx.aggregates.filter((a) => a.extendsAggregate === s.aggregate.name).map((a) => a.name),
+      ...concretesBelow(s.aggregate.name, ctx.aggregates).map((a) => a.name),
     ];
-    const rule = ctx.policyReadGates.find((g) => names.includes(g.aggregate) && !admitsAll(g.gate));
+    const rule = readGateLines(ctx).find((g) => names.includes(g.aggregate) && !admitsAll(g.gate));
     if (rule) return { kind: "aggregate", name: rule.aggregate, gate: gateText(rule.source) };
   }
   const { source, sourceKind } = p.query;

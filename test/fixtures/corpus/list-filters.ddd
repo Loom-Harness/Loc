@@ -1,0 +1,182 @@
+// Search and filters on the scaffolded lists: `has handlers(search: searchFields(), filters: filterFields())`
+// gives every list a `q` over its text fields and one parameter, or two ends of a
+// range, per enum, bool, reference, date and number.
+//
+// What a list is filtered by is joined with the rows its caller may see, in the rows, in
+// their number and in the pages: here the tenant, the soft delete and a filter of the
+// aggregate's own.  The masked and the `secret` field are in neither list, so no
+// parameter reads them.
+system ListFilters {
+  roles { clerk, boss }
+  user { id: string  tenantId: Org id  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Core {
+    tenancy using Org
+    context Desk has handlers(search: searchFields(), filters: filterFields()) {
+      aggregate Org is optimisticallyConcurrent { name: string }
+      seed raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Bolt" }
+      }
+      enum Status { Open, Doing, Done }
+      aggregate Person is tenantOwned, has crud { name: string }
+      aggregate Task is tenantOwned, softDeletable, has crud, softDelete {
+        title: string
+        note: string?
+        status: Status
+        urgent: bool = false
+        points: int = 0
+        cost: money
+        due: datetime?
+        day: date?
+        assignee: Person id?
+        draft: bool = false
+        pay: int? mask unless currentUser.role == boss
+        secret pin: string = ""
+        tags: string[]
+        // A draft is its writer's until it is no draft.
+        filter not this.draft or currentUser.role == boss
+      }
+      // Kept as one JSON document: the list is not paged, and is filtered in the app.
+      aggregate Sheet is tenantOwned, has crud {
+        title: string
+        status: Status
+        due: datetime?
+        points: int
+      }
+    }
+  }
+
+  api DeskApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource deskState {
+    for: Desk, kind: state, use: primary,
+    shape: { Sheet: document },
+    index: [Task.search(title, note), Task.status, Task.due]
+  }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    resources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a list is searched and filtered within the rows its caller sees" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "boss" }
+    let ann = DeskApi.createPerson(name: "Ann")
+    let bea = DeskApi.createPerson(name: "Bea")
+    let door = DeskApi.createTask(title: "Fix the door", note: "Front side", status: Open, urgent: true, points: 1, cost: "10.50", due: "2027-01-31T10:00:00Z", day: "2027-01-31", assignee: ann.id, draft: false, pay: 70, pin: "x1", tags: ["home"])
+    DeskApi.createTask(title: "Paint the side door", note: null, status: Doing, urgent: false, points: 2, cost: "20.00", due: "2027-02-01T00:00:00Z", day: "2027-02-01", assignee: bea.id, draft: false, pay: 80, pin: "x2", tags: [])
+    let roof = DeskApi.createTask(title: "Roof", note: "doorway leaks", status: Done, urgent: false, points: 3, cost: "30.00", due: null, day: null, assignee: null, draft: false, pay: 90, pin: "x3", tags: [])
+    DeskApi.createTask(title: "Secret door", note: null, status: Open, urgent: false, points: 9, cost: "99.00", due: null, day: null, assignee: null, draft: true, pay: 1, pin: "x4", tags: [])
+    let gone = DeskApi.createTask(title: "Old door", note: null, status: Open, urgent: false, points: 9, cost: "99.00", due: null, day: null, assignee: null, draft: false, pay: 1, pin: "x5", tags: [])
+    DeskApi.softDeleteTask(id: gone.id)
+    expect(DeskApi.listOrgs(q: "acme").total).toBe(1)
+    as { id: "zed", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    DeskApi.createTask(title: "Bolt door", note: null, status: Open, urgent: true, points: 1, cost: "10.50", due: "2027-01-31T10:00:00Z", day: "2027-01-31", assignee: null, draft: false, pay: null, pin: "x6", tags: [])
+
+    // Another tenant, a deleted row and a draft are in no answer and in no number.
+    expect(DeskApi.listTasks(q: "door").total).toBe(1)
+    expect(DeskApi.listTasks(q: "door").items.map(t => t.title).join(",")).toBe("Bolt door")
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(DeskApi.listTasks(q: "door").total).toBe(3)
+    expect(DeskApi.listTasks(q: "secret").total).toBe(0)
+    expect(DeskApi.listTasks(q: "old").total).toBe(0)
+    expect(DeskApi.listTasks(q: "bolt").total).toBe(0)
+    expect(DeskApi.listTasks(pointsFrom: 9).total).toBe(0)
+    expect(DeskApi.listTasks(draft: true).total).toBe(0)
+    expect(DeskApi.listPeople(q: "b").items.map(p => p.name).join(",")).toBe("Bea")
+
+    // Nothing asked: every row.
+    expect(DeskApi.listTasks().total).toBe(3)
+    expect(DeskApi.listTasks(q: "").total).toBe(3)
+
+    // One value of an enum, several, and none of the rows'.
+    expect(DeskApi.listTasks(status: [Open]).total).toBe(1)
+    expect(DeskApi.listTasks(status: [Open, Done]).total).toBe(2)
+    // A yes, a no, a reference.
+    expect(DeskApi.listTasks(urgent: true).total).toBe(1)
+    expect(DeskApi.listTasks(urgent: false).total).toBe(2)
+    expect(DeskApi.listTasks(assignee: bea.id).items.map(t => t.title).join(",")).toBe("Paint the side door")
+    // A time: from it on, and before it.  A row without one is in no range.
+    expect(DeskApi.listTasks(dueFrom: "2027-02-01T00:00:00Z").total).toBe(1)
+    expect(DeskApi.listTasks(dueBefore: "2027-02-01T00:00:00Z").items.map(t => t.title).join(",")).toBe("Fix the door")
+    expect(DeskApi.listTasks(dueFrom: "2027-01-01T00:00:00Z", dueBefore: "2027-03-01T00:00:00Z").total).toBe(2)
+    // A day, a number and an amount: both ends are in.
+    expect(DeskApi.listTasks(dayFrom: "2027-01-31", dayTo: "2027-01-31").total).toBe(1)
+    expect(DeskApi.listTasks(pointsFrom: 2, pointsTo: 3).total).toBe(2)
+    expect(DeskApi.listTasks(costFrom: "10.50", costTo: "20").total).toBe(2)
+    expect(DeskApi.listTasks(costFrom: "30.01").total).toBe(0)
+    // All of them together, on the second page too.
+    expect(DeskApi.listTasks(q: "door", status: [Open, Doing], pointsFrom: 1, pointsTo: 5, dueFrom: "2027-01-01T00:00:00Z").total).toBe(2)
+    let second = DeskApi.listTasks(q: "door", page: 2, pageSize: 2, sortKey: "title", sortDir: "asc")
+    expect(second.total).toBe(3)
+    expect(second.items.map(t => t.title).join(",")).toBe("Roof")
+
+    // A value of another type is refused, not passed over.
+    expect(DeskApi.listTasks(dueFrom: "soon")).toThrow(422)
+    expect(DeskApi.listTasks(costTo: "much")).toThrow(422)
+    expect(DeskApi.listTasks(assignee: "ann")).toThrow(422)
+
+    // The masked field is empty for this caller, whatever was asked.
+    expect(DeskApi.listTasks(q: "fix").items.first().pay).toBe(null)
+
+    // One more row of the caller who may see drafts.
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "boss" }
+    expect(DeskApi.listTasks(q: "door").total).toBe(4)
+    expect(DeskApi.listTasks(draft: true).items.map(t => t.title).join(",")).toBe("Secret door")
+
+    // What another tenant's list leaves out, its caller cannot read or write either.
+    as { id: "zed", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(DeskApi.getTaskById(id: door.id)).toThrow(404)
+    expect(DeskApi.getPersonById(id: ann.id)).toThrow(404)
+
+    // A changed row is found by what it holds now.
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "boss" }
+    DeskApi.updatePerson(id: bea.id, name: "Beatrix")
+    expect(DeskApi.getPersonById(id: bea.id).name).toBe("Beatrix")
+    expect(DeskApi.listPeople(q: "beat").total).toBe(1)
+    // `restore` reads the row past the soft delete: the list finds it again.
+    DeskApi.restoreTask(id: gone.id)
+    expect(DeskApi.listTasks(q: "old").total).toBe(1)
+    DeskApi.updateTask(id: roof.id, title: "Roof", note: "fixed", status: Open, urgent: false, points: 3, cost: "30.00", due: null, day: null, assignee: null, draft: false, pay: 90, pin: "x3", tags: [])
+    expect(DeskApi.getTaskById(id: roof.id).status).toBe(Open)
+    expect(DeskApi.listTasks(status: [Done]).total).toBe(0)
+    DeskApi.destroyTask(id: door.id)
+    expect(DeskApi.listTasks(q: "front").total).toBe(0)
+    DeskApi.destroyPerson(id: ann.id)
+    expect(DeskApi.listPeople(q: "ann").total).toBe(0)
+  }
+
+  test e2e "a list kept as documents is searched and filtered alike" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let plan = DeskApi.createSheet(title: "Floor plan", status: Open, due: "2027-01-31T10:00:00Z", points: 1)
+    DeskApi.createSheet(title: "Price list", status: Done, due: null, points: 2)
+    as { id: "zed", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    DeskApi.createSheet(title: "Floor sweep", status: Open, due: null, points: 1)
+    expect(DeskApi.listSheets(q: "floor").map(s => s.title).join(",")).toBe("Floor sweep")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(DeskApi.listSheets().length).toBe(2)
+    expect(DeskApi.listSheets(q: "FLOOR").map(s => s.title).join(",")).toBe("Floor plan")
+    expect(DeskApi.listSheets(status: [Done]).map(s => s.title).join(",")).toBe("Price list")
+    expect(DeskApi.listSheets(dueBefore: "2027-02-01T00:00:00Z").length).toBe(1)
+    expect(DeskApi.listSheets(dueFrom: "2027-02-01T00:00:00Z").length).toBe(0)
+    expect(DeskApi.listSheets(pointsTo: 1, status: [Open, Done]).length).toBe(1)
+    DeskApi.updateSheet(id: plan.id, title: "Ground plan", status: Done, due: null, points: 1)
+    expect(DeskApi.getSheetById(id: plan.id).title).toBe("Ground plan")
+    expect(DeskApi.listSheets(q: "floor").length).toBe(0)
+    DeskApi.destroySheet(id: plan.id)
+    expect(DeskApi.listSheets().length).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Person { plural: People }
+  term Task { plural: Tasks }
+  term Sheet { plural: Sheets }
+}

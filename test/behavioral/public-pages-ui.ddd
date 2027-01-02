@@ -86,7 +86,8 @@ system PublicPagesUi {
         else => Text { `greeting for {currentUser.id}` }
       }
     }
-    page Desk { route: "/desk" title: "Desk" body: Text { `desk of {currentUser.id}` } }
+    page Desk { route: "/desk" title: "Desk" state persist: url { shelf: string = "top" }
+      body: Stack { Text { `desk of {currentUser.id}` }, Text { `shelf {shelf}` } } }
     page Tally(id: Notice id) { route: "/tally/:id" title: "Tally" body: QueryView {
       of: BoardApi.getNoticeById(id: id),
       data: n => Stack {

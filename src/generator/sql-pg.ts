@@ -9,6 +9,7 @@ import type {
   TableShape,
 } from "../ir/types/migrations-ir.js";
 import { snake } from "../util/naming.js";
+import { wordVectorSql } from "../util/word-search.js";
 
 // ---------------------------------------------------------------------------
 // Postgres SQL renderer shared by the TS/Hono and .NET/EF migration emitters.
@@ -427,8 +428,10 @@ function renderAddIndex(idx: IndexShape, schema?: string, concurrently = false):
   // Partial index (`WHERE …`) — set on a `unique` index derived for a
   // softDeletable aggregate so re-create after soft-delete is allowed.
   const where = idx.predicate ? ` WHERE ${idx.predicate}` : "";
-  const gin = idx.using === "gin";
-  const cols = idx.columns.map((c) => ident(c) + (gin ? " jsonb_path_ops" : "")).join(", ");
+  const gin = idx.using === "gin" || idx.words;
+  const cols = idx.words
+    ? wordVectorSql(idx.columns.map(ident))
+    : idx.columns.map((c) => ident(c) + (gin ? " jsonb_path_ops" : "")).join(", ");
   return (
     `CREATE ${unique}INDEX ${conc}${ident(idx.name)} ON ${qualified(schema, idx.table)} ` +
     `${gin ? "USING gin " : ""}(${cols})${idx.nullsNotDistinct ? " NULLS NOT DISTINCT" : ""}${where};`

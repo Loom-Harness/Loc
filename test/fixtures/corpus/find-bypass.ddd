@@ -187,6 +187,8 @@ system FindBypass {
     expect(OrdersApi.getOrderById(id: o.id).code).toBe("O-2")
     expect(OrdersApi.listLiveOrderCodes().items.length).toBe(1)
 
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    OrdersApi.restoreOrder(id: o.id)
     OrdersApi.softDeleteOrder(id: o.id)
     expect(OrdersApi.getOrderByScoped(c: "O-2")).toThrow(404)
     // `ignoring tenantOwned` keeps the not-deleted conjunct…
@@ -196,7 +198,6 @@ system FindBypass {
     // …and the clause-less root reads keep it whatever another read bypasses.
     expect(OrdersApi.getOrderById(id: o.id)).toThrow(404)
     expect(OrdersApi.listOrders().items.length).toBe(0)
-    expect(OrdersApi.restoreOrder(id: o.id)).toThrow(404)
     // `ignoring softDeletable` alone brings the soft-deleted row back, on the
     // single-row read, the list read and the projection; the projection with
     // no `ignoring` does not see it.
@@ -223,13 +224,14 @@ system FindBypass {
     OrdersApi.updateNote(id: n.id, body: "N-2")
     expect(OrdersApi.getNoteByAnyTenant(b: "N-2").body).toBe("N-2")
     expect(OrdersApi.getNoteByUnfiltered(b: "N-2").body).toBe("N-2")
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    OrdersApi.restoreNote(id: n.id)
     OrdersApi.softDeleteNote(id: n.id)
     expect(OrdersApi.getNoteById(id: n.id)).toThrow(404)
     // `ignoring tenantOwned` keeps the not-deleted conjunct, `ignoring *` drops it.
     expect(OrdersApi.getNoteByAnyTenant(b: "N-2")).toThrow(404)
     expect(OrdersApi.getNoteByUnfiltered(b: "N-2").body).toBe("N-2")
     expect(OrdersApi.listNotes().length).toBe(0)
-    expect(OrdersApi.restoreNote(id: n.id)).toThrow(404)
 
     expect(OrdersApi.listOrganizations().total).toBe(0)
     expect(OrdersApi.getOrganizationById(id: "00000000-0000-4000-8000-000000000001")).toThrow(404)

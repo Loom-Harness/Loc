@@ -28,6 +28,7 @@
 // Save-time preconditions travel the same way (a concrete's UPDATE / DELETE is
 // its base's), deduped by capability origin like the filters; so do observers.
 
+import { snapshotTypeName } from "../../util/snapshot-names.js";
 import type {
   AggregateIR,
   ContextStampIR,
@@ -79,17 +80,21 @@ function mergeSavePreconditions(
   ];
 }
 
-/** `e`, a body of abstract `base`, as `host` runs it: `typeName(this)` and a
- *  `snapshot` or `changes` of the row are of `host`. */
-const asHost =
-  (base: string, host: string) =>
-  (e: ExprIR): ExprIR => {
-    if (e.kind === "literal") return e.hostName ? { ...e, value: host } : e;
-    const out = mapExprChildren(e, asHost(base, host));
-    return out.kind === "call" && out.stdlibSnapshot?.aggregate === base
-      ? { ...out, stdlibSnapshot: { ...out.stdlibSnapshot, aggregate: host } }
-      : out;
-  };
+/** `e` read on a row of `to`: `typeName(…)` and `snapshot(…)` of a `from` row are the
+ *  concrete's own. */
+function naming(e: ExprIR, from: string, to: string): ExprIR {
+  if (e.kind === "literal") return e.typeNameOf && e.value === from ? { ...e, value: to } : e;
+  const own = mapExprChildren(e, (c) => naming(c, from, to));
+  return own.kind === "call" && own.stdlibSnapshot?.aggregate === from
+    ? {
+        ...own,
+        stdlibSnapshot: { ...own.stdlibSnapshot, aggregate: to },
+        ...(own.resultType?.kind === "entity" && own.resultType.name === snapshotTypeName(from)
+          ? { resultType: { ...own.resultType, name: snapshotTypeName(to) } }
+          : {}),
+      }
+    : own;
+}
 
 /** The observers of `host`: the inherited ones, made about its own rows, then its
  *  own. */
@@ -100,7 +105,7 @@ function mergeObservers<O extends { capabilityOrigin?: string; guard?: ExprIR; b
   host: string,
 ): O[] {
   const caps = new Set(inherited.map((o) => o.capabilityOrigin).filter((o) => o != null));
-  const rebound = asHost(base, host);
+  const rebound = (e: ExprIR): ExprIR => naming(e, base, host);
   return [
     ...inherited.map((o) => ({
       ...o,

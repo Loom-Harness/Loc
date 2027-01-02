@@ -473,9 +473,9 @@ function printResource(node: import("../generated/ast.js").Resource): string {
     // `Entity.col` for a single column, `Entity.(a, b)` for a composite —
     // mirrors the `IndexSpec` grammar (explicit entity qualification).
     const specs = node.indexes.map((s) =>
-      s.columns.length === 1
+      s.method === undefined && s.columns.length === 1
         ? `${s.entity}.${s.columns[0]!}`
-        : `${s.entity}.(${s.columns.join(", ")})`,
+        : `${s.entity}.${s.method ?? ""}(${s.columns.join(", ")})`,
     );
     items.push(`index: [${specs.join(", ")}]`);
   }
@@ -721,7 +721,7 @@ function printStoreDecl(d: import("../generated/ast.js").StoreDecl): string {
 }
 
 function printStateBlock(node: StateBlock): string {
-  return block("state", () =>
+  return block(node.persist ? `state persist: ${node.persist}` : "state", () =>
     node.fields.map((f) => {
       const init = f.init ? ` = ${printExpr(f.init)}` : "";
       return `${f.name}: ${printTypeRef(f.type)}${init}`;
@@ -914,6 +914,8 @@ function printMacroArgValue(v: import("../generated/ast.js").MacroArgValue): str
       return readArgRef(v) ?? "";
     case "MacroArgRefList":
       return `[${readArgRefs(v).join(", ")}]`;
+    case "MacroArgCall":
+      return `${v.name}(${v.args.map(printMacroArg).join(", ")})`;
   }
 }
 

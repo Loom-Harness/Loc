@@ -18,10 +18,10 @@ import { takesCommand } from "../../../language/served-operation.js";
 //
 // `destroy` is deliberately NOT emitted here — see the note on `handlerTargets`.
 
-import { type AstNode, AstUtils } from "langium";
+import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../../../language/binding-layout.js";
-import { projectSystemMembers } from "../../../language/composed-roots.js";
+import { projectDeclarations, projectSystemMembers } from "../../../language/composed-roots.js";
 import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
@@ -68,8 +68,11 @@ import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { startRecordName } from "../../../util/start-record.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
+import type { MacroFacts } from "../../api/define.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
+import { listFilterName } from "./_list-filters.js";
 import {
+  filtersList,
   handlersCalls,
   operationBaseName,
   recordSubject,
@@ -389,9 +392,19 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
       parts.add(part);
     }
   }
-  for (const { agg } of listReadTargets(ctx)) {
+  for (const { agg } of listReadTargets(ctx, undefined)) {
     if (!written(agg)) continue;
     claim(agg, listHandlerName(agg, ctx), `the list read of ${agg.name}`);
+  }
+  for (const { agg } of [
+    ...listReadTargets(ctx, undefined),
+    ...unpagedListTargets(ctx, undefined),
+  ]) {
+    if (!written(agg) || !filtersList(ctx, agg.name)) continue;
+    const target = `the filtered list read of ${agg.name}`;
+    const list = listHandlerName(agg, ctx);
+    for (const name of [list, queryRecordName(list), listFilterName(list)])
+      claim(agg, name, target);
   }
   const queries = permissionQueryTargets(ctx);
   for (const { agg, op } of queries) {
@@ -461,8 +474,7 @@ function selectedTargets(ctx: BoundedContext, agg: Aggregate, repo: Repository):
 }
 
 /** True when `agg` `extends` an abstract base in an `ownTable` hierarchy: the
- *  AST twin of `isTpcConcrete` (`ir/util/inheritance.ts`), whose list read
- *  enrichment leaves unpaged. */
+ *  AST twin of `isTpcConcrete` (`ir/util/inheritance.ts`). */
 function isOwnTableSubtype(agg: Aggregate): boolean {
   if (!agg.superType || agg.isAbstract) return false;
   let root = agg;
@@ -477,26 +489,30 @@ function isOwnTableSubtype(agg: Aggregate): boolean {
 /** The served aggregates whose every row a `List<Aggs>` query handler pages
  *  through (`let result = <Repo>.all()  return result`): the relational ones, `sharedTable`
  *  subtypes included, whose list read orders and slices in SQL — the ones
- *  enrichment pages `all` for.  An event-log, a non-relational saving shape, an
- *  `ownTable` subtype or an abstract base is left out. */
+ *  enrichment pages `all` for.  An event-log, a non-relational saving shape or an
+ *  abstract base is left out, and an `ownTable` subtype where a frozen backend
+ *  serves the context. */
 export function listReadTargets(
   ctx: BoundedContext,
+  facts: MacroFacts | undefined,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
   return partitionAggregates(ctx).served.filter(
     ({ agg }) =>
       agg.persistedAs !== "eventLog" &&
       (declaredShapeOf(agg) ?? "relational") === "relational" &&
-      !isOwnTableSubtype(agg),
+      (!isOwnTableSubtype(agg) || (facts?.servedLive?.(ctx.name) ?? true)),
   );
 }
 
 /** The served concrete aggregates whose list read is not paged in SQL — an
- *  event-log, document-shape or `ownTable` subtype one: its `List<Aggs>`
+ *  event-log or document-shape one, or an `ownTable` subtype a frozen backend
+ *  serves: its `List<Aggs>`
  *  handler answers every row unpaged (`let result = <Repo>.all()  return result`, returning `<Agg>[]`). */
 export function unpagedListTargets(
   ctx: BoundedContext,
+  facts: MacroFacts | undefined,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
-  const paged = new Set(listReadTargets(ctx).map(({ agg }) => agg));
+  const paged = new Set(listReadTargets(ctx, facts).map(({ agg }) => agg));
   return partitionAggregates(ctx).served.filter(({ agg }) => !paged.has(agg));
 }
 
@@ -733,12 +749,12 @@ export function targetPath(t: HandlerTarget): string {
   }
 }
 
-/** The names of the `error` records the model declares — the variants that
+/** The names of the `error` records the project declares — the variants that
  * make an operation's union result an expected failure.  Read by name: a macro
  * expands before linking, so the result's references are still unresolved. */
 export function errorNames(ctx: BoundedContext): Set<string> {
   const out = new Set<string>();
-  for (const n of AstUtils.streamAllContents(AstUtils.findRootNode(ctx))) {
+  for (const n of projectDeclarations(ctx)) {
     if (isPayloadDecl(n) && n.kind === "error") out.add(n.name);
   }
   return out;

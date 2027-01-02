@@ -4,9 +4,15 @@ import { carriesFieldMask } from "../enrich/mask-members.js";
 import { baseReadFor, type PolymorphicRead } from "../enrich/read-scope.js";
 import type { AggregateIR, BoundedContextIR, FindIR, RouteIR } from "../types/loom-ir.js";
 import { type LoweredFindIR, loweredFind } from "../types/lowered.js";
-import { type ApiOperationIR, apiStatusContext, servedOperations } from "../util/api-surface.js";
+import {
+  type ApiOperationIR,
+  apiStatusContext,
+  routeSlot,
+  servedOperations,
+} from "../util/api-surface.js";
 import { deriveContextOperations } from "../util/derived-operations.js";
 import { isMiddleTphBase } from "../util/inheritance.js";
+import { camelId, opHandler } from "../util/openapi-ids.js";
 import { derivePolymorphicReadOperations } from "../util/operation-shape.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
 import { servesDerivedRoute } from "./derived-surface.js";
@@ -99,9 +105,18 @@ export function polymorphicReadOperations(
   // A concrete's list-read gate rides both reads (`readLadder`), so both
   // declare its 403.
   const guarded = polymorphicReadGates(base, ctx).length > 0;
-  return read
-    ? derivePolymorphicReadOperations(base, read.layout, apiStatusContext(ctx), guarded)
-    : [];
+  if (!read) return [];
+  const ops = derivePolymorphicReadOperations(base, read.layout, apiStatusContext(ctx), guarded);
+  // On a live deployable a base read is a written route, so the name it has on the
+  // wire is its handler's, like every route's.
+  const handlers =
+    typeof ctx.derivedSurface === "object" ? ctx.derivedSurface.baseReads : undefined;
+  return ops.map((op) => {
+    const handler = handlers?.[routeSlot(op.method, op.path)];
+    if (handler === undefined) return op;
+    const idTokens = opHandler(handler);
+    return { ...op, idTokens, id: camelId(idTokens) };
+  });
 }
 
 /** The names a call uses for the reads of the bases in the middle of a shared table, which

@@ -73,7 +73,7 @@ import {
   type PageApiCallExpr,
 } from "../util/awaited-calls.js";
 import { allUiBodies } from "../util/bodies.js";
-import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
   type ContractResponseField,
@@ -93,7 +93,10 @@ import {
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
+import { resolvedRouteOperations } from "../util/route-operations.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
+import { sortableFields } from "../util/sortable-fields.js";
+import { urlState } from "../util/url-state.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
@@ -359,6 +362,38 @@ function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
   }
 }
 
+/** Put the columns a paged read sorts by on the contract's copy of a call whose
+ *  `sortKey:` is a state the page's address holds: an address may name any. */
+function markSortColumns(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  /** The context that answers each route, by its api, method and path: another may hold an
+   *  aggregate of the same name, and another api may route the same path. */
+  const homes = new Map(
+    sys.apis.flatMap((api) =>
+      resolvedRouteOperations(api.routes, contexts).map(
+        (r) => [`${api.name} ${r.operation.method} ${r.operation.path}`, r.context] as const,
+      ),
+    ),
+  );
+  for (const page of uis.flatMap((ui) => ui.pages)) {
+    const held = new Set(urlState(page.state).map((f) => f.name));
+    if (held.size === 0) continue;
+    walkExprDeep(page.body, (e) => {
+      if (e.kind !== "call" || e.callKind !== "page-api-op") return;
+      const key = e.args[(e.argNames ?? []).indexOf("sortKey")];
+      if (key?.kind !== "ref" || !held.has(key.name)) return;
+      const op = e.pageApiOp;
+      const rows = op.responseType && pagedReturn(op.responseType)?.arg;
+      const name = rows && "name" in rows ? rows.name : op.aggregate;
+      const home = homes.get(`${op.apiName} ${op.method.toUpperCase()} ${op.path}`);
+      const columns = (home?.aggregates ?? [])
+        .filter((a) => a.name === name)
+        .flatMap(sortableFields);
+      if (columns.length > 0) op.sortColumns = [...new Set(columns)];
+    });
+  }
+}
+
 /** A routed write's request and answer, as a client sends and reads them. */
 function sentOf(write: E2eOperation, form?: PageApiForm): PageApiSent {
   const { type, body } = write.answer;
@@ -591,7 +626,7 @@ const apiRule = record<ApiIR>("ApiIR", {
   sourceModule: keep,
   errorStatuses: (v) => ({ ...(v as Record<string, number>) }),
   routeStatuses: drop,
-  baseReadSlots: drop,
+  baseReads: drop,
   routes: list(
     record<RouteIR>("RouteIR", {
       origin: drop,
@@ -903,6 +938,7 @@ function buildFrontendContractIn(
 
   const uis = sys.uis.map((u) => as<UiIR>(uiRule, u, `${at}.ui ${u.name}`));
   markTenantLinks(sys, uis);
+  markSortColumns(sys, uis);
   const rootComponents = model.components.map((c) =>
     as<ComponentIR>(componentRule, c, `${at}.component ${c.name}`),
   );
@@ -1202,7 +1238,7 @@ function operationFacts(
     const member = !agg
       ? null
       : op.kind === "create"
-        ? canonicalCreate(agg)
+        ? factoryCreate(agg)
         : op.kind === "destroy"
           ? canonicalDestroy(agg)
           : null;

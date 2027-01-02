@@ -1,4 +1,5 @@
 derivedSurface
+derivedSurface.baseReads
 derivedSurface.writtenRoutes
 errorStatusOverrides
 explicitRouteSlots

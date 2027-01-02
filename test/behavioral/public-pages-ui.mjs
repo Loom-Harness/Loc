@@ -147,8 +147,11 @@ export async function publicPagesProbe(browser, origin) {
     await page.getByRole("link", { name: "Desk", exact: true }).click();
     await closedAt("/desk", "desk of");
   });
-  await check("signing in comes back to that page", async () => {
+  await check("signing in comes back to that page, with the state its address holds", async () => {
+    await page.goto(`${origin}/desk?shelf=low`);
+    await closedAt("/desk", "desk of");
     await login();
+    await shown(page, "shelf low").waitFor();
     await page.getByText(/^desk of ./).waitFor();
     const at = new URL(page.url()).pathname;
     if (at !== "/desk") throw new Error(`the address is ${at}`);
@@ -161,8 +164,8 @@ export async function publicPagesProbe(browser, origin) {
     await page.getByText(/^greeting for (?!nobody)./).waitFor();
     await signOut.waitFor();
   });
-  await check("signed in: a kept store starts without what the visitor left, and outlives a reload", async () => {
-    await jot();
+  await check("signed in: a kept store holds what the visitor put in, and outlives a reload", async () => {
+    await shown(page, "memo jotted").waitFor();
     await page.reload();
     await page.getByText(/^hello (?!visitor)./).waitFor();
     await shown(page, "memo jotted").waitFor();

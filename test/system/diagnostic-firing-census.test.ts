@@ -1676,35 +1676,6 @@ system S {
   deployable api { platform: node contexts: [Vault] resources: [st] serves: Api port: 3000 auth: required }
 }`,
 
-  // F-004: `denyByDefault` + `persistedAs: eventLog`.  An event-sourced create
-  // cannot carry an ENFORCEABLE gate — its body renders into the domain `_init`,
-  // which has no principal in scope, so `loom.target-unsupported#lifecycle-guard-event-sourced`
-  // refuses one outright.  Demanding a `requires` here was therefore an
-  // unsatisfiable error, and the two settings were mutually exclusive for any
-  // event-sourced aggregate with a creation endpoint: gate present → 1 error,
-  // gate absent → 1 error.  Now the honest warning, on the RECOURSE precedent
-  // the by-id arm above is built on.
-  "loom.default-deny-es-create-ungateable": `
-system S {
-  roles { admin }
-  user { id: guid  role: string }
-  auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain D { context Ledger has handlers {
-    event Opened is tenantOwned { account: Account id, owner: string }
-    aggregate Account persistedAs: eventLog {
-      owner: string
-      create(owner: string) { emit Opened { account: id, owner: owner } }
-      apply(e: Opened) { owner := e.owner }
-    }
-    policy { read Account requires currentUser.role == admin }
-  } }
-  api Api has routes(of: D)
-  storage pg { type: postgres }
-  resource st { for: Ledger, kind: state, use: pg }
-  resource el { for: Ledger, kind: eventLog, use: pg }
-  deployable api { platform: node contexts: [Ledger] resources: [st, el] serves: Api port: 3000 auth: required }
-}`,
-
   // Eval item 22 / ruling D5: the list read served by the injected `find all`.
   "loom.default-deny-list-ungated": `
 system S {
@@ -7469,6 +7440,9 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // in-memory `validate()` of one source never runs; the name-slot census
   // loads a fixture through it and asserts the code on the `import` statement.
   "loom.import-not-found": "test/system/name-slot-census.rows-a.ts",
+  // The same walk over the imports; the pointed-at file loads two files that
+  // import each other.
+  "loom.import-cycle": "test/language/parsing/multifile-project.test.ts",
   // The frozen-target refusal fires only for a construct added after the
   // freeze; none has been added yet, so the pointed-at file drives it with a
   // stand-in construct on every frozen platform, framework and design pack.
@@ -7545,6 +7519,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   "loom.migration-enum-narrowed": "test/system/migration-enum-value-set.test.ts",
   "loom.migration-projection-column-start": "test/system/migration-projection-fill.test.ts",
   "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
+  "loom.migration-sql-scope": "test/system/migration-value-object-backfill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   "loom.migration-stored-json": "test/system/stored-json.test.ts",
   "loom.migration-row-security-on": "test/system/row-security-switch.test.ts",

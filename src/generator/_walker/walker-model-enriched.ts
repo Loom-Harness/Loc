@@ -22,7 +22,7 @@ import type {
   OperationIR,
   PayloadIR,
 } from "../../ir/types/loom-ir.js";
-import { canonicalCreate, canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../../ir/util/canonical-lifecycle.js";
 import { contractResponsesFor } from "../../ir/util/declared-response.js";
 import { modelTextContextOf } from "../../ir/util/model-text-owner.js";
 import {
@@ -128,7 +128,7 @@ function lifecycleGatesOf(
   WalkerAggregate,
   "createGates" | "destroyGates" | "personCreateGates" | "personDestroyGates"
 > {
-  const create = canonicalCreate(agg);
+  const create = factoryCreate(agg);
   const destroy = canonicalDestroy(agg);
   const createGates = create ? clientActionGates(create) : undefined;
   const destroyGates = destroy ? clientActionGates(destroy) : undefined;
@@ -230,6 +230,11 @@ function buildModel(opts: {
       // A root-level `error` belongs to whichever context returns it.
       !aggregates.has(name) &&
       contexts.some((c) => c.payloads.some((p) => p.name === name && p.kind === "error")),
+    errorFields: (context, name) =>
+      contexts
+        .find((c) => c.name === context)
+        ?.payloads.find((p) => p.name === name && p.kind === "error")
+        ?.fields.map((f) => f.name) ?? [],
     errors: contexts.flatMap((c) =>
       c.payloads
         .filter((p) => p.kind === "error" && !p.builtin && !p.synthesized)

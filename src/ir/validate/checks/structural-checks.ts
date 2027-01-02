@@ -36,7 +36,11 @@ import type {
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
-import { canonicalCreate, canonicalDestroy } from "../../util/canonical-lifecycle.js";
+import {
+  canonicalCreate,
+  canonicalDestroy,
+  factoryCreate,
+} from "../../util/canonical-lifecycle.js";
 import { errorTags } from "../../util/entry-result.js";
 import {
   ancestorUniqueKeySet,
@@ -1475,7 +1479,7 @@ export function validateLifecycleBodyDropped(
     const esGateUnsupportedOn = esCreateGateUnsupportedOn(backendPlatforms);
 
     for (const [label, action] of [
-      ["create", canonicalCreate(agg)],
+      ["create", factoryCreate(agg)],
       ["destroy", canonicalDestroy(agg)],
     ] as const) {
       // ── the guard's READABLE SURFACE ────────────────────────────────────
@@ -1511,10 +1515,15 @@ export function validateLifecycleBodyDropped(
         const illegal = lifecycleGuardIllegalReads(
           s.expr,
           label,
-          new Set([
-            ...buildCreateInput(agg).map((f) => f.field.name),
-            ...inputOnlyCreateParams(agg).map((p) => p.name),
-          ]),
+          new Set(
+            // An event-sourced create is called with its own parameters, no field of the row.
+            esCreateRendered
+              ? (action?.params ?? []).map((p) => p.name)
+              : [
+                  ...buildCreateInput(agg).map((f) => f.field.name),
+                  ...inputOnlyCreateParams(agg).map((p) => p.name),
+                ],
+          ),
         );
         if (illegal.length === 0) continue;
         // Two literal `diagMessage` keys, and two pushes rather than one

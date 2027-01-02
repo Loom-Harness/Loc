@@ -34,7 +34,7 @@ import {
   stmtUsesCurrentUser,
   type WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { canonicalCreate, canonicalDestroy } from "./canonical-lifecycle.js";
+import { canonicalCreate, canonicalDestroy, factoryCreate } from "./canonical-lifecycle.js";
 import { isMergePatchUpdate } from "./merge-patch.js";
 import { gateForPerson, isPrincipalIsSystem, isPrincipalRoleRead } from "./system-principal.js";
 import {
@@ -195,7 +195,7 @@ export interface GatedAggregate {
 export function callerGates(agg: GatedAggregate): RequiresStmtIR[] {
   return [
     ...agg.operations.flatMap(operationGates),
-    ...lifecycleGates(canonicalCreate(agg)),
+    ...lifecycleGates(factoryCreate(agg)),
     ...lifecycleGates(canonicalDestroy(agg)),
   ];
 }

@@ -30,6 +30,7 @@ system TenantClosed {
           deletedAt := now()
           emit OrgClosing { org: this.id }
         }
+        operation reopen() { isDeleted := false  deletedAt := null }
         operation ping() {
           emit OrgClosing { org: this.id }
         }
@@ -98,7 +99,11 @@ system TenantClosed {
     expect(CoreApi.createInvoice(number: "A-2")).toThrow(403)
     expect(CoreApi.listOrgs()).toThrow(403)
     expect(CoreApi.listNotices()).toThrow(403)
+    // The closed tenant's own caller cannot open it again, nor can another tenant's: the
+    // write rules give each of them their own tenant's row.
+    expect(CoreApi.reopenOrg(id: "00000000-0000-4000-8000-0000000000e1")).toThrow(403)
     as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
+    expect(CoreApi.reopenOrg(id: "00000000-0000-4000-8000-0000000000e1")).toThrow(404)
     let g = CoreApi.createInvoice(number: "G-1")
     expect(CoreApi.getInvoiceById(id: g.id).number).toBe("G-1")
   }

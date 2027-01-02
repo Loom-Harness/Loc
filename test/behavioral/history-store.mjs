@@ -100,6 +100,7 @@ export async function run() {
       last.tenant_id === A1 && last.actor.homeTenant === B1 && last.actor.id === "sam" && last.correlation_id === "req-sam", last);
     const stored = await lineages();
     check("lineage: one drained write is stored once", stored.length === 1 && stored[0].field === "total" && stored[0].actor_id === "sam", stored);
+    check("lineage: it names the row it was written for", stored[0].target_type === "Account" && stored[0].target_id === one.id, stored);
     check("lineage: it holds the ids of the request", stored[0].correlation_id === "req-sam" && stored[0].scope_id === "s-sam", stored);
     check("lineage: another tenant's caller leaves the row's tenant as the owner", stored[0].tenant_id === A1, stored);
 

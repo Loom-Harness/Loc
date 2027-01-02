@@ -164,15 +164,21 @@
       "method": "GET",
       "path": "/api/dispatchers",
       "status": 200,
-      "body": [
-        {
-          "archived": false,
-          "desk": 3,
-          "id": "<volatile:key>",
-          "name": "Bob",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "archived": false,
+            "desk": 3,
+            "id": "<volatile:key>",
+            "name": "Bob",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 13,
@@ -203,7 +209,13 @@
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 16,

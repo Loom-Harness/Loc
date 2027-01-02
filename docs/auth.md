@@ -63,24 +63,13 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   See [Migration: the synthesised reads fail closed](#migration-the-synthesised-reads-fail-closed)
   for what changes for an existing model.
   <!-- tracked: #6018 — a ladder arm reading a MISSING id through the gated by-id read and expecting 403 (read-gates.ddd denies existing rows only) -->
-- **an event-sourced `create` is the one remaining exception — on the four backends that
-  cannot gate it.**  A `persistedAs: eventLog` aggregate's create body renders
-  into the domain `_init`, which has no principal in scope, so a `requires` there
-  is refused (`loom.target-unsupported#lifecycle-guard-event-sourced`, below) on `node` / `dotnet` /
-  `python` / `java`.  **`elixir` is not affected** — Phoenix hoists the gate to
-  its context function and binds a principal, so there the gate is accepted and
-  the missing-gate case stays a hard error.  Demanding one
-  under `denyByDefault` was therefore an instruction with no satisfying answer —
-  gate present, one error; gate absent, one error — which made
-  `enforcement: denyByDefault` and `persistedAs: eventLog` **mutually exclusive**
-  for any event-sourced aggregate with a creation endpoint.  It now raises
-  `loom.default-deny-es-create-ungateable` (a **warning**: there is nothing the
-  author can write to satisfy it), and
-  the model builds.  To close the hole today, issue the create from a gated
-  `operation` / `workflow` and keep the canonical `create` off the client, or
-  host the aggregate on a deployable whose whole api is restricted.  Gating the
-  event-sourced create route *in place* means hoisting the gate out of `_init`
-  to each backend's own chokepoint.
+- **an event-sourced `create`** — `create open(…) requires <expr> { … }` on a
+  `persistedAs: eventLog` aggregate is gated like any other create on `node` and
+  `elixir`.  `dotnet`, `python` and `java` run the create body in the domain
+  factory, which knows no caller, and refuse the gate
+  (`loom.target-unsupported#lifecycle-guard-event-sourced`, below).  Under
+  `denyByDefault` an ungated one is an error on every backend: there, host the
+  aggregate on `node` or set `enforcement: opt`.
 - **`projection`s — both kinds** — the same optional `requires` gate, declared
   on the projection HEADER (`projection X key: k requires <expr> { … }`,
   after `key:`, like every other gate in the language), evaluated against
@@ -168,6 +157,74 @@ backend legs — which is the point, since the list-read drop was a
 java/python/elixir defect that a node-only probe could not have seen.  See
 `test/behavioral/README.md` § "Principals — and the authorization ladder".
 <!-- gate: `test/fixtures/corpus/read-gates.ddd`, `test/ir/authz-gate-census.test.ts` -->
+
+### A handler without its own `requires`
+
+Under `denyByDefault` a routed `commandHandler` / `queryHandler` needs no
+`requires` of its own when **everything it calls and reads is protected** where it
+is declared:
+
+```ddd
+policy { read Note requires currentUser.role == agent }
+
+query CountNotes { text: string }
+queryHandler CountNotes(q: CountNotes): int {   // no `requires`: the read is gated
+  let found = Note.all(Texted(q.text))
+  return found.count
+}
+```
+
+```ts
+// node: the read's gate opens the handler, so the route refuses whom the policy refuses
+export async function dispatchCountNotes(work: Work<StoreCaller>, q: CountNotes) {
+  const currentUser = work.caller.user;
+  const notes: HandedNoteRepository = new NoteRepository(work);
+  if (currentUser.isSystem || currentUser.role !== "agent") throw new ForbiddenError("Forbidden: read Note requires currentUser.role == \"agent\"");
+  const found = await notes.findTexted(q.text);
+  return found.length;
+}
+```
+
+| In the body | Protected when |
+|---|---|
+| an operation, a create, a `remove` | that operation, `create` or `destroy` declares a `requires`, or a `policy { write X requires … }` line covers it |
+| a read of an aggregate: by id, by key, a criterion, a retrieval, its history or its events | a `policy { read X requires … }` line names it; so for each aggregate a criterion looks at with `exists`, and for each one a domain service reads |
+| a projection, a workflow's instances | its header declares a `requires` (read in a `queryHandler`) |
+| a read of a resource (`files.get`, `files.list`) | a `policy { read files requires … }` line names it |
+| a `send` | the handler it reaches declares a `requires`, or is itself protected by this rule |
+
+The `requires` of a called thing counts only where it **asks who is calling**
+(`currentUser`).  One that reads only the call's own values or the row's state does not:
+the handler picks both.  The error then says so, and the handler needs its own `requires`:
+
+```ddd
+aggregate Door {
+  code: string
+  operation unlock(code: string) requires code == this.code { … }
+}
+commandHandler Open(cmd: Open) {       // refused: `unlock` does not ask who is calling
+  let d = Door.get(cmd.door)
+  d.unlock(d.code)
+}
+```
+
+A gate that compares the caller with a value of the call (`requires by == currentUser.id`)
+counts where the handler hands on a field of its own record unchanged (`cmd.by`), and not
+where it fills the value in.
+
+If one thing is not, `loom.default-deny-ungated` stays and names it.  It also stays
+where no gate stands before what the body does: an `emit`, a change of a resource, a
+call of a port or another system's api, an `extern` handler, a read or create with
+`ignoring`, a block `with currentUser = <service principal>` or `with currentTenant`,
+a loop over every tenant, and a body that calls and reads nothing gated at all.  Write
+a `requires` on the handler there.
+
+An open gate counts, `requires true` on what is called as well: `policy { read Note requires true }` is the author's explicit word
+that anyone may read `Note`, so a handler that only reads `Note` is open too, without
+sign-in.  It does not count on an `internal` operation, `create` or `destroy`, or on a
+handler no api routes: nobody outside reaches those, so `requires true` there says nothing
+about who may call the handler.  A workflow's `create` always declares its own `requires`.
+<!-- gate: `test/ir/default-deny-handler-protection.test.ts`, `test/fixtures/corpus/handler-without-gate.ddd` -->
 
 ### Migration: the synthesised reads fail closed
 
@@ -1080,30 +1137,31 @@ The frozen backends run no lifecycle gate in a sent handler, so a workflow that
 sends a command whose handler creates or removes a row behind a `requires` is
 refused there (`loom.target-frozen-unsupported`, `gate:lifecycle@sentHandler`).
 
-**An event-sourced lifecycle guard: supported on `elixir`, refused on the other
-four.**  Placement decides it, so this is a per-backend fact rather than a
-property of event sourcing.  Phoenix hoists a lifecycle gate to the **context
-function** — `create_<agg>(attrs, current_user \\ nil)`, with the controller
-passing the real principal — so an `eventLog` aggregate's `create ... { requires
-... }` binds and enforces there like any other gate.  The other four render the
-ES create body into the domain `_init`, which has no principal in scope:
-`currentUser` is a free identifier, so the guard does not deny, it does not
-compile.  `loom.target-unsupported#lifecycle-guard-event-sourced` refuses it **naming the hosting
-backends that cannot enforce it**, and points at the caller (the named
-`operation` / `workflow` that issues the create) instead.
+**An event-sourced lifecycle guard: supported on `node` and `elixir`, refused on
+`dotnet`, `python` and `java`.**  The gate is the caller's.  Node judges it in the
+aggregate's gated create (`new<Agg>` in `<agg>.gates.ts`), Phoenix in the context
+function, so it holds on every way to the row: the route, a handler's own create, a
+`send`, a workflow.
 
-Two details worth knowing:
+```ddd
+aggregate Entry persistedAs: eventLog {
+  title: string
+  create open(title: string) requires currentUser.role == admin { emit Opened { entry: id, title: title } }
+  apply(e: Opened) { title := e.title }
+}
+```
 
-- The refusal covers **every** create on an event-sourced aggregate, not just
-  the canonical one.  The create the backends render is `creates[0]` *by index*,
-  so a named `create open(...)` on an event stream is the emitted one — and while
-  the refusal read `canonicalCreate` alone, its guard reached `_init` untouched:
-  `ddd parse` said `0 error(s)` and the generated project then failed to compile
-  on a free `currentUser`.
-- Under `denyByDefault` the absence of a gate is an **error on `elixir`** (the
-  gate is both required and accepted there) and a **warning** on a host that
-  cannot enforce one (`loom.default-deny-es-create-ungateable` — see the
-  exception list above).  The rule is recourse, not persistence shape.
+```ts
+// node — sales/entry.gates.ts
+export async function newEntry(work: HandedWork<Actor<User>>, input: CreateInput<typeof Entry>): Promise<NewEntry> {
+  if (!(work.caller.user.role === "admin")) throw new ForbiddenError("Forbidden: currentUser.role == \"admin\"");
+  return pass<NewEntry>(work, Entry.create(input), "new");
+}
+```
+
+The other three run the create body in the domain factory, which knows no caller.
+`loom.target-unsupported#lifecycle-guard-event-sourced` refuses the gate there and names
+the hosting backend, whether the create is named or not.
 
 Beside its gate, a state-based `create` runs its whole body on the new row
 ([`06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md)).

@@ -39,6 +39,7 @@ import {
   stampsOnUpdate,
 } from "./emit/audit-stamp.js";
 import { storedValueObject } from "./emit/value-objects.js";
+import { getByIdForms } from "./get-by-id.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import {
   markAdmitted,
@@ -514,27 +515,27 @@ export function blobGetByIdLines(
   // writable: answer not-found without loading (and without emitting the
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
-    return [
-      `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
+    return getByIdForms(agg, ctx, ({ get }) => [
+      `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
-    ];
+    ]);
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
     pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = ${WORK_USER};`]
       : [];
-  return [
-    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
+  return getByIdForms(agg, ctx, ({ get, find }) => [
+    `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...bind,
-    `    const found = await this.findById(id);`,
+    `    const found = await this.${find}(id);`,
     `    if (!found) ${notFound}`,
     ...(pred ? [`    if (!(${pred})) ${notFound}`] : []),
     markAdmitted(agg, ctx),
     `  }`,
-  ];
+  ]);
 }
 
 /** The extra parameters a PAGED find carries, in the order every route /

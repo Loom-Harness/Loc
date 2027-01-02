@@ -20,9 +20,11 @@
 // row scope, as the aggregate's own route for it is: the read policy does not
 // decide it (`applyHandlerReadGates` leaves it out).
 
+import { SOFT_DELETABLE } from "../../util/soft-delete.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  Bypassing,
   CommandHandlerIR,
   ExprIR,
   FindIR,
@@ -222,7 +224,12 @@ function answersEveryArm(
 function isByIdLoad(
   s: WorkflowStmtIR,
 ): s is Extract<WorkflowStmtIR, { kind: "repo-let" }> & { op: "load" } {
-  return s.kind === "repo-let" && s.op === "load" && s.args.length === 1;
+  return (
+    s.kind === "repo-let" &&
+    s.op === "load" &&
+    s.args.length === 1 &&
+    (s.bypassRead === undefined || pastSoftDeleteAlone(s.bypassRead))
+  );
 }
 
 /** The body answers nothing, the bound local, or (with `member`) that local's
@@ -237,6 +244,11 @@ function answersOrNothing(
   if (member === undefined) return isRefTo(r, local);
   return r.kind === "member" && r.member === member && isRefTo(r.receiver, local);
 }
+
+/** The load reaches a soft-deleted row and passes no other filter by: it is still the one
+ *  row of the write, in the caller's tenant and scope. */
+export const pastSoftDeleteAlone = (b: Bypassing | undefined): boolean =>
+  b?.bypassAll !== true && b?.bypassCaps?.length === 1 && b.bypassCaps[0] === SOFT_DELETABLE;
 
 function isRefTo(e: ExprIR, name: string): boolean {
   return e.kind === "ref" && e.name === name && e.refKind === "let";

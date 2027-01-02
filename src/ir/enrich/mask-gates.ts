@@ -62,6 +62,7 @@ import { quantifiedKey } from "../util/home-of.js";
 import { inAppExists } from "../util/in-app-exists.js";
 import { fieldMask } from "../util/mask-of.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
+import { readGateLines } from "../util/policy-lines.js";
 import type { ClaimReading } from "../util/row-scope.js";
 import { stampEventsFor } from "../util/stamped-fields.js";
 import {
@@ -707,12 +708,12 @@ export type ReadGates = ReadonlyMap<string, PolicyReadGateIR>;
 /** The read gates of `contexts`; those of `own` win over one of the same name.
  *  First rule wins, as on the aggregate's own reads. */
 export function readGatesOf(
-  contexts: readonly Pick<EnrichedBoundedContextIR, "name" | "policyReadGates">[],
-  own: Pick<EnrichedBoundedContextIR, "name" | "policyReadGates">,
+  contexts: readonly Pick<BoundedContextIR, "name" | "aggregates" | "policyReadGates">[],
+  own: Pick<BoundedContextIR, "name" | "aggregates" | "policyReadGates">,
 ): ReadGates {
   const out = new Map<string, PolicyReadGateIR>();
   for (const c of [own, ...contexts])
-    for (const g of c.policyReadGates ?? [])
+    for (const g of readGateLines(c))
       for (const key of [g.aggregate, `${c.name}.${g.aggregate}`])
         if (!out.has(key)) out.set(key, g);
   return out;

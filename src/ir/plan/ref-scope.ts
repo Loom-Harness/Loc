@@ -59,6 +59,7 @@ import type {
   AggregateIR,
   BoundedContextIR,
   ContainmentIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   FromContext,
@@ -73,6 +74,7 @@ import { eachContextBody } from "../util/bodies.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { isTphConcrete, rootBaseOf, tphConcretesOf } from "../util/inheritance.js";
 import { type AnyTypeScope, findValueObjectInScope } from "../util/reachable-types.js";
+import { tenanciesServedBy } from "../util/tenancy-view.js";
 import { tenantField } from "../util/tenant-field.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../util/value-collections.js";
@@ -777,7 +779,7 @@ export function unprobedInStream<R extends Pick<ScopedReference, "target" | "tar
   agg: AggregateIR,
   ctx: ReferenceScope & Pick<BoundedContextIR, "events">,
   contexts: readonly BoundedContextIR[],
-  deployment: Parameters<typeof foreignReferences>[3],
+  deployment: { sys: DeclaredSystemIR; dep: DeployableIR },
 ): R[] {
   const events = streamHolders(agg, ctx);
   const probed = new Set(
@@ -787,7 +789,18 @@ export function unprobedInStream<R extends Pick<ScopedReference, "target" | "tar
   );
   for (const { id, context } of events.flatMap((e) => namedIds(e.fields, ctx)))
     if (id.unchecked) probed.delete(`${context ?? ctx.name}.${id.targetName}`);
-  return refs.filter((r) => !probed.has(`${r.targetContext ?? ctx.name}.${r.target}`));
+  // A shared row belongs to no tenant: a stream stores a reference to one as given, in
+  // another context as in its own.  Without tenancy no row is a tenant's, and what stays
+  // unasked is whether the row exists.
+  const untenanted = tenanciesServedBy(deployment.sys, deployment.dep).length === 0;
+  const shared = (r: R): boolean => {
+    if (agg.persistedAs !== "eventLog" || untenanted) return false;
+    const found = aggregateAt({ name: r.target, context: r.targetContext }, ctx, contexts);
+    return found !== undefined && !isScoped(found.agg, found.home);
+  };
+  return refs.filter(
+    (r) => !probed.has(`${r.targetContext ?? ctx.name}.${r.target}`) && !shared(r),
+  );
 }
 
 /** Whether a supplied value is certainly there: a value that can be absent

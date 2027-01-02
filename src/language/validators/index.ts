@@ -102,6 +102,7 @@ export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";
 export { checkStampFields } from "./stamp-fields.js";
 export { checkStampedFields } from "./stamped-fields.js";
+export { checkStatePersist } from "./state-persist.js";
 export {
   checkAssignOrCall,
   checkCallStmt,
@@ -175,4 +176,5 @@ export { checkUseHandles } from "./use-handle.js";
 export { checkValueMenus } from "./value-menus.js";
 export { checkDefaultCycles, checkValueObjectCycles } from "./value-object-cycle.js";
 export { checkValueSites } from "./value-sites.js";
+export { checkWordSearch } from "./word-search.js";
 export { checkWorkflowExplicitSave } from "./workflow-explicit-save.js";

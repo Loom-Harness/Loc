@@ -129,14 +129,14 @@ your backend's service (and `db`):
 
 ```bash
 cd /tmp/loom-verify
-docker compose up -d db <backend>_api          # e.g. hono_api / java_api
+docker compose up -d db <backend>-api          # e.g. hono-api / java-api
 # poll /ready (NOT /health) until it answers 200:
 until curl -fsS http://localhost:<port>/ready >/dev/null 2>&1; do sleep 2; done
 ```
 
 If `/ready` never goes green, the db didn't boot or migrations failed — go
 straight to `references/runtime-landmines.md` and `docker compose logs db
-<backend>_api`. That is the signal this skill exists to surface.
+<backend>-api`. That is the signal this skill exists to surface.
 
 Then do the **real read + write round-trip** — the assertion shape the
 `k8s-e2e` smoke uses (`scripts/k8s-e2e-smoke.sh`), because `/ready` only proves a

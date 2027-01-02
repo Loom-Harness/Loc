@@ -1,0 +1,1304 @@
+{
+  "case": "audit-on-base",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/vans/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "V-1",
+                "before": null,
+                "field": "plate"
+              },
+              {
+                "after": 3,
+                "before": null,
+                "field": "seats"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 4,
+                "before": 3,
+                "field": "seats"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/vans",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "plate": "V-1",
+            "seats": 4
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "plate": "V-1",
+            "seats": 4,
+            "type": "Van"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "plate": "V-1",
+        "seats": 4,
+        "type": "Van"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "plate": "V-1",
+        "seats": 4
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/vans/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "DELETE",
+      "path": "/api/vans/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/vans",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/presses",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/presses/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/presses/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "P-1",
+                "before": null,
+                "field": "label"
+              },
+              {
+                "after": 5,
+                "before": null,
+                "field": "power"
+              },
+              {
+                "after": 40,
+                "before": null,
+                "field": "force"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 50,
+                "before": 40,
+                "field": "force"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/audit_entries/fleet?dir=desc&pageSize=2&sort=at",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "after": {
+              "force": 50,
+              "label": "P-1",
+              "power": 5
+            },
+            "at": "<timestamp>",
+            "before": {
+              "force": 40,
+              "label": "P-1",
+              "power": 5
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Press"
+          },
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "after": {
+              "force": 40,
+              "label": "P-1",
+              "power": 5
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Press"
+          }
+        ],
+        "page": 1,
+        "pageSize": 2,
+        "total": 5,
+        "totalPages": 3
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/presses",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "force": 50,
+            "id": "<volatile:key>",
+            "label": "P-1",
+            "power": 5
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/machines",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "force": 50,
+            "id": "<volatile:key>",
+            "label": "P-1",
+            "power": 5,
+            "type": "Press"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/assets",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "force": 50,
+            "id": "<volatile:key>",
+            "label": "P-1",
+            "power": 5,
+            "type": "Press"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/machines/{id}",
+      "status": 200,
+      "body": {
+        "force": 50,
+        "id": "<volatile:key>",
+        "label": "P-1",
+        "power": 5,
+        "type": "Press"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/assets/{id}",
+      "status": 200,
+      "body": {
+        "force": 50,
+        "id": "<volatile:key>",
+        "label": "P-1",
+        "power": 5,
+        "type": "Press"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/presses/{id}",
+      "status": 200,
+      "body": {
+        "force": 50,
+        "id": "<volatile:key>",
+        "label": "P-1",
+        "power": 5
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/audit_entries/fleet?pageSize=1",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "after": {
+              "plate": "V-1",
+              "seats": 3
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Van"
+          }
+        ],
+        "page": 1,
+        "pageSize": 1,
+        "total": 5,
+        "totalPages": 5
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/presses/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/presses/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/audit_entries/fleet?pageSize=1",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "after": {
+              "plate": "V-1",
+              "seats": 3
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Van"
+          }
+        ],
+        "page": 1,
+        "pageSize": 1,
+        "total": 5,
+        "totalPages": 5
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/presses/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/presses/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "DELETE",
+      "path": "/api/presses/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/presses",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/drivers/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Driver {id} not found",
+        "instance": "/api/drivers/{id}/update",
+        "params": {
+          "type": "Fleet.Driver"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "DELETE",
+      "path": "/api/drivers/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Driver {id} not found",
+        "instance": "/api/drivers/{id}",
+        "params": {
+          "type": "Fleet.Driver"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/drivers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "licence": "L-1",
+        "name": "Ada"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/drivers",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "licence": "L-1",
+            "name": "Ada"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/crews",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "licence": "L-1",
+            "name": "Ada",
+            "type": "Driver"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/crews/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "licence": "L-1",
+        "name": "Ada",
+        "type": "Driver"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "PATCH",
+      "path": "/api/vans",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/vans",
+        "instance": "/api/vans",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/vans",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Van {id} not found",
+        "instance": "/api/vans/{id}/update",
+        "params": {
+          "type": "Fleet.Van"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/vans/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vans/{id}/history",
+        "instance": "/api/vans/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/vans/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/vans/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "LADDER-V",
+                "before": null,
+                "field": "plate"
+              },
+              {
+                "after": 1,
+                "before": null,
+                "field": "seats"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/presses",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/presses/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/presses/{id}/history",
+        "instance": "/api/presses/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/presses/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/presses/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/presses/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "LADDER-P",
+                "before": null,
+                "field": "label"
+              },
+              {
+                "after": 1,
+                "before": null,
+                "field": "power"
+              },
+              {
+                "after": 1,
+                "before": null,
+                "field": "force"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/presses",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/presses",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/presses",
+        "instance": "/api/presses",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/presses",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/presses",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/presses",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1
+          },
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/presses",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/presses/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/presses/{id}",
+        "instance": "/api/presses/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/presses/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/presses/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/presses/{id}",
+      "status": 200,
+      "body": {
+        "force": 1,
+        "id": "<volatile:key>",
+        "label": "LADDER-P",
+        "power": 1
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/presses",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/assets",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/assets",
+        "instance": "/api/assets",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/assets",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/assets",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/assets",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          },
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          },
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          },
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/presses",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/assets/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/assets/{id}",
+        "instance": "/api/assets/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/assets/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/assets/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/assets/{id}",
+      "status": 200,
+      "body": {
+        "force": 1,
+        "id": "<volatile:key>",
+        "label": "LADDER-P",
+        "power": 1,
+        "type": "Press"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/presses",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 64,
+      "method": "GET",
+      "path": "/api/machines",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/machines",
+        "instance": "/api/machines",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/machines",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/machines",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 66,
+      "method": "GET",
+      "path": "/api/machines",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          },
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          },
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          },
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          },
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          },
+          {
+            "force": 1,
+            "id": "<volatile:key>",
+            "label": "LADDER-P",
+            "power": 1,
+            "type": "Press"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 67,
+      "method": "POST",
+      "path": "/api/presses",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "GET",
+      "path": "/api/machines/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/machines/{id}",
+        "instance": "/api/machines/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 69,
+      "method": "GET",
+      "path": "/api/machines/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/machines/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "GET",
+      "path": "/api/machines/{id}",
+      "status": 200,
+      "body": {
+        "force": 1,
+        "id": "<volatile:key>",
+        "label": "LADDER-P",
+        "power": 1,
+        "type": "Press"
+      }
+    }
+  ]
+}

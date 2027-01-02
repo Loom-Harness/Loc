@@ -1,0 +1,4 @@
+{
+  "test/e2e/fixtures/ts-build/inherited-fields.ddd :: ir-differs": {"n": 3, "why": "the three bare `null` literals of `size`: the pass types them never?, the IR's untyped null literal carries the string placeholder"},
+  "test/e2e/fixtures/ts-build/inherited-fields.ddd :: unknown{no-rule}": {"n": 3, "why": "the two seed rows and the record literal of `size` in one: the pass has no rule for a seed row", "issue": "#6425"}
+}
