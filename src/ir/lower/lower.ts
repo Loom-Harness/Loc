@@ -4,6 +4,7 @@ import { type DeclaredLayout, layoutOfAggregate } from "../../language/binding-l
 import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
 import { setComposedRoles } from "../../language/catalogue.js";
 import { headerCalls } from "../../language/decl-header.js";
+import { chainProperties } from "../../language/factory-call.js";
 import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
@@ -1753,8 +1754,9 @@ function lowerSeed(s: Seed, env: Env, context: string): SeedIR {
     // Per-field declared type, so a bare object literal in a value-object-
     // typed create field (`contact: { email: … }`) coerces to a VO ctor
     // instead of an unassignable plain object.
-    const fieldTypes = new Map<string, TypeRef | undefined>();
-    if (agg) for (const m of agg.members) if (isProperty(m)) fieldTypes.set(m.name, m.type);
+    const fieldTypes = new Map(
+      agg ? chainProperties(agg).map((p) => [p.name, p.type] as const) : [],
+    );
     // `SeedRow: aggregate=[Aggregate:ID] value=ObjectLit` — so the AST type
     // says `value` is always present, and on a CLEAN parse it is.  Error
     // recovery is the exception: `seed Party { name: "x" }` reads `Party` as

@@ -111,6 +111,7 @@ import { projectionQueryParams } from "../../../ir/plan/index.js";
 import { queryProjectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { readCall } from "../../../ir/plan/read-signature.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
+import { sharedColumnMayBeEmpty } from "../../../ir/plan/tenant-tables.js";
 import { absenceProbe } from "../../../ir/plan/value-object-columns.js";
 import type {
   AggregateIR,
@@ -901,6 +902,18 @@ function emitQueryProjectionRoute(
     out.push(`);`);
     return { route: out, reader, wire };
   };
+  // A required field of a subtype in a shared table is NULL on its siblings' rows,
+  // which the read's `kind` scope leaves out.
+  const siblingsLeaveEmpty = (k: GroupKeySelect): boolean => {
+    const agg = projectionSourceAggregate(p, ctx);
+    const key = groupKeyOrThrow(k.expr);
+    return agg !== undefined && sharedColumnMayBeEmpty(agg, ctx.aggregates, key.column);
+  };
+  /** A key as the row `r` holds it, under `column`. */
+  const keyRead = (k: GroupKeySelect, column: string): string =>
+    siblingsLeaveEmpty(k) && !keyIsNullable(k) && !groupKeyOrThrow(k.expr).transform
+      ? `(r.${column} ?? ${refusal(k.field)})`
+      : `r.${column}`;
   // GROUPED AGGREGATION (`group by` — M-T4.2): one row per distinct
   // grouping-key combination, aggregates computed per group.  Same SQL
   // push-down rationale as the whole-table singleton below, but the response
@@ -941,7 +954,7 @@ function emitQueryProjectionRoute(
     setup.push(
       `    qb.orderBy([${groupSql.map((g) => `{ [${TS.raw}(${JSON.stringify(g)})]: "asc" }`).join(", ")}]);`,
     );
-    const rowType = groupedRowType(grouped, snake, true);
+    const rowType = groupedRowType(grouped, snake, true, siblingsLeaveEmpty);
     // `mapResults: false`.  MikroORM's default result mapping renames DB columns
     // back to ENTITY PROPERTY names, which silently rewrites any select alias
     // that happens to be a real column: a `customer_id` grouping key came back
@@ -960,7 +973,7 @@ function emitQueryProjectionRoute(
           ...grouped.keys.map(
             (k): RowField => [
               k.field,
-              coerceGroupKey(k, `r.${snake(k.field)}`, groupKeyOrThrow(k.expr), true),
+              coerceGroupKey(k, keyRead(k, snake(k.field)), groupKeyOrThrow(k.expr), true),
             ],
           ),
           ...grouped.aggregates.map(
@@ -1022,10 +1035,19 @@ function emitQueryProjectionRoute(
     } else body.push(`    const rows = await ${query};`);
     eachRow(
       rowWire(
-        [{ name: "r", type: groupedRowType(grouped, (n) => n, false), value: "r" }],
+        [
+          {
+            name: "r",
+            type: groupedRowType(grouped, (n) => n, false, siblingsLeaveEmpty),
+            value: "r",
+          },
+        ],
         [
           ...grouped.keys.map(
-            (k): RowField => [k.field, coerceGroupKey(k, `r.${k.field}`, groupKeyOrThrow(k.expr))],
+            (k): RowField => [
+              k.field,
+              coerceGroupKey(k, keyRead(k, k.field), groupKeyOrThrow(k.expr)),
+            ],
           ),
           ...grouped.aggregates.map(
             (sel): RowField => [sel.field, coerceAggregate(sel, `r.${sel.field}`, false)],
@@ -1470,11 +1492,13 @@ function groupedRowType(
   g: { keys: readonly GroupKeySelect[]; aggregates: readonly AggregateSelect[] },
   key: (field: string) => string,
   usingMikro: boolean,
+  /** Whether a key's column is NULL on the rows of sibling subtypes. */
+  siblingsLeaveEmpty: (k: GroupKeySelect) => boolean,
 ): string {
   const keys = g.keys.map((k) => {
     const type = groupKeyOrThrow(k.expr).transform
       ? "unknown"
-      : `${groupKeyStoredType(present(k.type))}${keyIsNullable(k) ? " | null" : ""}`;
+      : `${groupKeyStoredType(present(k.type))}${keyIsNullable(k) || siblingsLeaveEmpty(k) ? " | null" : ""}`;
     return `${key(k.field)}: ${type}`;
   });
   return `{ ${[...keys, aggregateRowType(g.aggregates, key, usingMikro).slice(2, -2)].join("; ")} }`;

@@ -1,0 +1,98 @@
+// A subtype in a shared table, whose base declares a field: every place that types
+// a value by the aggregate's fields reads the base's too, and a column only the
+// subtype fills is present on its rows.
+//
+//   - a seed row, a handler's `create`, an operation's `when` over the base's
+//     `derived`: a bare `5.00` in an inherited `money` field is money, a bare `3`
+//     in a `long` one a long, a bare enum value the field's own enum;
+//   - a projection grouped by the subtype's own field, whose column is NULL on the
+//     rows of the other subtype.
+system InheritedFields {
+  subdomain Shop {
+    context Shop has handlers {
+      enum Kind { Road, City }
+      enum Other { City, Farm }
+      abstract aggregate Article {
+        title: string
+        price: money
+        stock: long
+        kind1: Kind
+        derived dear: bool = price > 3.00
+      }
+      aggregate Bike extends Article is optimisticallyConcurrent {
+        style: Kind
+        gears: int
+        create(title: string, price: money, stock: long, kind1: Kind, style: Kind, gears: int) { }
+        operation tune() when dear { gears := gears + 1 }
+      }
+      aggregate Lamp extends Article is optimisticallyConcurrent {
+        watt: int
+        create(title: string, price: money, stock: long, kind1: Kind, watt: int) { }
+      }
+      seed default {
+        Bike { title: "Seeded", price: 5.00, stock: 3, kind1: City, style: Road, gears: 7 }
+        Lamp { title: "Lamp", price: -1.50, stock: 1, kind1: Road, watt: 5 }
+      }
+      command AddBike { title: string }
+      commandHandler AddBike(cmd: AddBike): Bike id {
+        let b = Bike.create(title: cmd.title, price: 2.50, stock: 4, kind1: City, style: City, gears: 3)
+        return b.id
+      }
+      query CanTune { bike: Bike id }
+      queryHandler CanTune(query: CanTune): bool {
+        let b = Bike.get(query.bike)
+        return can b.tune()
+      }
+      projection ByStyle {
+        style: Kind
+        bikes: int
+        worth: money
+        from Bike as b
+        group by b.style
+        select style = b.style, bikes = count(), worth = sum(b.price)
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/add_bike" send Shop.AddBike
+    route GET "/can_tune/{bike}" send Shop.CanTune
+  }
+  storage pg { type: postgres }
+  resource shopState { for: Shop, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Shop]
+    resources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a base's fields are typed and a subtype's are present" against d {
+    let added = ShopApi.addBike(title: "Cheap")
+    let cheap = ShopApi.getBikeById(id: added.id)
+    expect(cheap.price).toBe("2.5000")
+    expect(cheap.stock).toBe("4")
+    expect(cheap.kind1).toBe(City)
+    expect(ShopApi.canTune(bike: added.id)).toBe(false)
+    let dear = ShopApi.createBike(title: "Dear", price: money("9.00"), stock: 1, kind1: Road, style: City, gears: 1)
+    expect(ShopApi.canTune(bike: dear.id)).toBe(true)
+    expect(ShopApi.canTuneBike(id: dear.id).allowed).toBe(true)
+    ShopApi.tuneBike(id: dear.id)
+    expect(ShopApi.getBikeById(id: dear.id).gears).toBe(2)
+    let lamp = ShopApi.createLamp(title: "L", price: money("1.00"), stock: 1, kind1: Road, watt: 5)
+    let rows = ShopApi.listByStyle()
+    expect(rows.total).toBe(2)
+    expect(ShopApi.getLampById(id: lamp.id).watt).toBe(5)
+    expect(ShopApi.getArticleById(id: lamp.id).title).toBe("L")
+    expect(ShopApi.listBikes().total).toBe(3)
+    expect(ShopApi.listLamps().total).toBe(2)
+    expect(ShopApi.listArticles().total).toBe(5)
+  }
+}
+
+language Domain {
+  term Article { plural: Articles }
+  term Bike { plural: Bikes }
+  term Lamp { plural: Lamps }
+  term ByStyle { plural: ByStyles }
+}
