@@ -337,6 +337,17 @@ export function listedNames(agg: Aggregate, arg: "search" | "filters", call: Fie
   return [...search, ...filter.map((f) => f.field)].map((f) => String(f.name));
 }
 
+/** The names of `listedNames` beside the other list of the same call: a filter whose
+ *  parameter the search takes is left out. */
+export function writtenNames(
+  agg: Aggregate,
+  arg: "search" | "filters",
+  args: { readonly search?: FieldsArg; readonly filters?: FieldsArg },
+): string[] {
+  const { search, filter } = listFilters(agg, args.search, args.filters);
+  return (arg === "search" ? search : filter.map((f) => f.field)).map((f) => String(f.name));
+}
+
 /** The macro `given` for `agg` alone, as `unfold` writes it. */
 export function fieldsCallFor(
   agg: Aggregate,

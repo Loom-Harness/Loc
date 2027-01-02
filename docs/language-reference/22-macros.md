@@ -477,7 +477,7 @@ Parameters that are left out filter nothing, and those that are given all hold. 
 
 The filters are joined with the rows the caller may see (tenancy, row rules, soft delete) in the rows, in the total count and on every page. A condition on a field tells the caller about its value. So a field that some readers of the list are not shown is refused in a written list, and is never in a macro's: one with a `mask unless`, a `sensitive` one, an `internal` or a `secret` one (`loom.scaffold-list-field`). The macros also pass over a `token` and the time of a soft delete.
 
-`except:` leaves fields out of a macro's list; a name it would not hold is an error. In `handlers(of: Task, …)` the macro says `of: Task` too, and in a `handlers` for the whole context it says no `of:`. A written list needs `of:`, and is for an aggregate that is not abstract (`loom.scaffold-list-of`): the list of an abstract base answers every row. These two arguments are the only ones that take a macro.
+`except:` leaves fields out of a macro's list; a name it would not hold is an error. Unfolding a macro that stands for no field takes the argument away. In `handlers(of: Task, …)` the macro says `of: Task` too, and in a `handlers` for the whole context it says no `of:`. A written list needs `of:`, and is for an aggregate that is not abstract (`loom.scaffold-list-of`): the list of an abstract base answers every row. These two arguments are the only ones that take a macro.
 
 A macro's list follows the model: a new field adds a parameter, and a field that goes takes its parameter away, which `ddd diff` reports as breaking.
 

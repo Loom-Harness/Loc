@@ -98,8 +98,10 @@ describe("`searchFields()` and `filterFields()`", () => {
     const listed = await unfold(searched, "filterFields(of: Task)");
     expect(listed).toContain(QUALIFY);
     expect(await app(listed)).toEqual(same);
-    // The time of a deletion is empty in every row shown.
-    expect(await unfold(each, "filterFields(of: Gone)")).toContain("filters: [])");
+    // The time of a deletion is empty in every row shown.  A list of no fields is not written.
+    const gone = await unfold(each, "filterFields(of: Gone)");
+    expect(gone).toContain("handlers(of: Gone, search: searchFields(of: Gone))");
+    expect(await app(gone)).toEqual(same);
 
     // The record, the criterion and the handler.
     const written = await unfold(listed, QUALIFY);
@@ -126,6 +128,24 @@ describe("`searchFields()` and `filterFields()`", () => {
     expect(await unfold(each, "searchFields(of: Task, except: [label])")).toContain(
       "handlers(of: Task, search: [title])",
     );
+  });
+
+  it("write no filter whose parameter the search takes", async () => {
+    const source = shop(
+      `handlers(of: Task, search: searchFields(of: Task), filters: filterFields(of: Task)), ${REST}`,
+    ).replace("done: bool", "q: bool");
+    const listed = await unfold(source, "filterFields(of: Task)");
+    expect(listed).toContain("filters: [rank, status, due,");
+    expect((await parseString(listed)).errors).toEqual([]);
+  });
+
+  it("write no argument for a list without fields, wherever it stands", async () => {
+    const source = shop(
+      `handlers(filters: filterFields(of: Person), of: Person), ${REST.replace("handlers(of: Person), ", "")}, handlers(of: Task)`,
+    );
+    const listed = await unfold(source, "filterFields(of: Person)");
+    expect(listed).toContain("has handlers(of: Person), ");
+    expect((await parseString(listed)).errors).toEqual([]);
   });
 
   it("have no list to write before `handlers` names one aggregate", async () => {
