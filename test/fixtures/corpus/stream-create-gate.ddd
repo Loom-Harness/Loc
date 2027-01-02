@@ -24,7 +24,7 @@ system StreamCreateGate {
       }
       event Asked { ask: Ask id  title: string }
       criterion Every of Ask = true
-      policy { read Ask requires currentUser.id != ""  read DeadLetter requires currentUser.role == admin }
+      policy { read Ask requires currentUser.id != ""  read DeadLetter requires currentUser.id != "" }
 
       command Make { title: string }
       commandHandler Make(cmd: Make): Entry id requires currentUser.id != "" {
