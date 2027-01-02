@@ -174,6 +174,7 @@ import {
   valueCollectionsFor,
 } from "../ir/util/value-collections.js";
 import { factsFor } from "../platform/metadata.js";
+import { servedByLiveTargets } from "../platform/reads-through-apis.js";
 import {
   AUDIT_RECORD_COLUMNS,
   AUDIT_RECORD_INDEXES,
@@ -327,6 +328,8 @@ export function schemaFromModule(
    *  (`fileIndexes`), answered over the system by `buildMigrations`;
    *  schema-only callers have none. */
   fileIndexesOf: (ctx: EnrichedBoundedContextIR) => readonly FileIndex[] = () => [],
+  /** Whether a context's lineage names its row; schema-only callers have a live one. */
+  provenanceTarget: (ctx: EnrichedBoundedContextIR) => ProvenanceTarget = () => "required",
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -555,7 +558,7 @@ export function schemaFromModule(
       pushHistory(t);
     }
     if (keepsHistory(ctx, "provenance")) {
-      const t = provenanceTableShape(module.name);
+      const t = provenanceTableShape(module.name, provenanceTarget(ctx));
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       pushHistory(t);
     }
@@ -1010,6 +1013,10 @@ function auditTableShape(ownerModule: string): TableShape {
   };
 }
 
+/** Whether a lineage names its row: the frozen backends' writers do not, so a table
+ *  they share with a live one admits none, and one they have alone has no column. */
+type ProvenanceTarget = "required" | "nullable" | "absent";
+
 /** The provenance history table (provenance.md) — one per context that
  *  declares a `provenanced` field, in the context's schema.  Append-only: one row per provenanced write
  *  site, carrying the rule-snapshot id, the resolved inputs and the computed
@@ -1025,7 +1032,7 @@ function auditTableShape(ownerModule: string): TableShape {
  *  `(target_type, field)` index and silently omitted the `correlation_id` one
  *  its five siblings emit — the index that makes "show me every lineage row
  *  from one request" not a sequential scan. */
-function provenanceTableShape(ownerModule: string): TableShape {
+function provenanceTableShape(ownerModule: string, target: ProvenanceTarget): TableShape {
   return {
     name: "provenance_records",
     ownerModule,
@@ -1038,6 +1045,16 @@ function provenanceTableShape(ownerModule: string): TableShape {
       // only columns any backend's flush can leave null.
       { name: "snapshot_id", type: { kind: "text" }, nullable: false },
       { name: "target_type", type: { kind: "text" }, nullable: false },
+      // The id of the written row, as `audit_records.target_id` spells it.
+      ...(target === "absent"
+        ? []
+        : [
+            {
+              name: "target_id",
+              type: { kind: "text" } as ColumnType,
+              nullable: target === "nullable",
+            },
+          ]),
       { name: "field", type: { kind: "text" }, nullable: false },
       { name: "inputs", type: { kind: "json" }, nullable: false },
       { name: "computed_value", type: { kind: "json" }, nullable: true },
@@ -1056,7 +1073,8 @@ function provenanceTableShape(ownerModule: string): TableShape {
       {
         name: "provenance_records_target_idx",
         table: "provenance_records",
-        columns: ["target_type", "field"],
+        columns:
+          target === "absent" ? ["target_type", "field"] : ["target_type", "target_id", "field"],
         unique: false,
       },
       {
@@ -4236,6 +4254,11 @@ function buildMigrationsIn(
           u.kind === "deployable" && keepsRateLimitHost(u.host),
           u.kind === "deployable" && keepsUploadHost(u.host),
           fileIndexesOf,
+          (ctx) => {
+            if (onlyFrozenHosted(sys, ctx.name)) return "absent";
+            const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
+            return servedByLiveTargets(hosts.map((d) => d.platform)) ? "required" : "nullable";
+          },
         ),
       ),
     );

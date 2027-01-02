@@ -272,7 +272,9 @@ are the carrier's [request-context](architecture/request-context.md)
 slices; the same tuple is stamped on `audit_records`, so a forensic
 query can join the two.  `tenant_id` is the tenant that owns the
 written row, whoever wrote it, and null for a row no tenant owns; the frozen
-backends leave it null.  On .NET each Mediator dispatch (command,
+backends leave it null.  `target_type` and `target_id` name the written row (an
+index over them and `field` serves the history of one field of one row), and the
+frozen backends store no `target_id`.  On .NET each Mediator dispatch (command,
 workflow, or reactor notification) opens a child frame, so `parent_id`
 chains to the originating request; on Hono a workflow opens the child
 frame explicitly, while a direct operation route runs in the root frame
