@@ -82,4 +82,7 @@ export const messages = {
     `project would hold one result type that only one of the two contexts can reference. Answer a different ` +
     `\`error\` record in one of them (one declared inside that context), or host the contexts on separate ` +
     `deployables.`,
+  /** A context no backend deployable hosts. */
+  "loom.hosted-nowhere": (p: { context: unknown; backends: unknown }) =>
+    `No deployable hosts context '${p.context}', so nothing of it is generated: no tables, no routes, no code. Add it to the 'contexts:' of a backend deployable (${p.backends}), or remove the context.`,
 } satisfies Record<string, MessageEntry>;

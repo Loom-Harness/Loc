@@ -6,6 +6,7 @@ import { builtinAggregate } from "../../../util/builtin-aggregates.js";
 import { CAN_RESULT } from "../../../util/builtin-type-names.js";
 import { EVENT_STREAM_VERB, eventStreamUnionName } from "../../../util/event-stream.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
+import { SOFT_DELETABLE } from "../../../util/soft-delete.js";
 import type { BoundedContext } from "../../api/index.js";
 import {
   builderCall,
@@ -33,6 +34,7 @@ import {
   returnStmt,
   rowsOf,
 } from "../../api/index.js";
+import { revives } from "../softDelete/_soft-deletable.js";
 import { contractRecords, fieldsFromParams, idField } from "./_contracts-shared.js";
 import {
   canHandlerName,
@@ -469,7 +471,7 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       // own params.
       const params = [recordParam(t)];
       // `let <agg> = <Repo>.get(cmd.id)`
-      const load = loadById(t.agg.name, t.repo.name, CMD);
+      const load = loadById(t.agg.name, t.repo.name, CMD, revives(t.agg, t.op));
       // A `patch(…)` update takes the command whole: which fields the request
       // carried travels with the record.
       const args = () =>
@@ -606,13 +608,15 @@ function recordParam(t: HandlerTarget) {
   return param(t.kind === "getById" ? QUERY : CMD, namedType(targetRecordName(t)));
 }
 
-/** `let <agg> = <Agg>.get(<record>.id)` — load the aggregate a record addresses. */
-function loadById(aggName: string, repoName: string, record: string) {
+/** `let <agg> = <Agg>.get(<record>.id)` — load the aggregate a record addresses.  A row
+ *  `deleted` stands for is behind the soft-delete filter: `… ignoring softDeletable`. */
+function loadById(aggName: string, repoName: string, record: string, deleted = false) {
   return letStmt(
     recordLocal(aggName),
     memberAccess(rowsOf(aggName, repoName), repoOpVerb("load"), {
       call: true,
       args: [memberAccess(nameRef(record), ID_PARAM)],
+      ...(deleted ? { ignoring: [SOFT_DELETABLE] } : {}),
     }),
   );
 }

@@ -1650,9 +1650,12 @@ subdomain Core {
   counts it. This includes a tenant event raised by the closing operation itself. To
   react to a closing, raise a shared event (one that is not `tenantOwned`): it
   carries no tenant and is delivered.
-- **Reopening.** The registry's own read scope hides a closed row, so no generated
-  route reaches it, `restore` included. An operator reopens the tenant in the
-  database, by clearing `is_deleted`; it admits its callers again at once.
+- **Reopening.** `restore` opens the tenant again, for a caller who may write its
+  registry row: one the registry's write rung admits
+  (`allow write crossTenant on Org when …`). A caller of the closed tenant is
+  refused with 403 like on every route, and one of another tenant gets 404. Without
+  such a rung an operator clears `is_deleted` in the database. The tenant admits its
+  callers again at once.
 - **A hard delete does not close a tenant.** `has crud` emits a `DELETE` that removes
   the registry row, and a tenant with no row is not closed. Declare the registry
   `has crud(updateOnly: true)`.

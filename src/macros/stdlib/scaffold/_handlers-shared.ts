@@ -21,7 +21,7 @@ import { takesCommand } from "../../../language/served-operation.js";
 import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../../../language/binding-layout.js";
-import { projectSystemMembers } from "../../../language/composed-roots.js";
+import { projectDeclarations, projectSystemMembers } from "../../../language/composed-roots.js";
 import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
@@ -733,12 +733,12 @@ export function targetPath(t: HandlerTarget): string {
   }
 }
 
-/** The names of the `error` records the model declares — the variants that
+/** The names of the `error` records the project declares — the variants that
  * make an operation's union result an expected failure.  Read by name: a macro
  * expands before linking, so the result's references are still unresolved. */
 export function errorNames(ctx: BoundedContext): Set<string> {
   const out = new Set<string>();
-  for (const n of AstUtils.streamAllContents(AstUtils.findRootNode(ctx))) {
+  for (const n of projectDeclarations(ctx)) {
     if (isPayloadDecl(n) && n.kind === "error") out.add(n.name);
   }
   return out;

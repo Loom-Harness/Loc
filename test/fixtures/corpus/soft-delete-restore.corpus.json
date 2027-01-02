@@ -1,0 +1,13 @@
+{
+  "title": "`restore` brings a soft-deleted row back: its handler loads the row past the soft-delete filter alone, so the tenant, the write rules and the version still decide",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

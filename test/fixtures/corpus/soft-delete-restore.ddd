@@ -1,0 +1,115 @@
+// `restore` brings a soft-deleted row back.
+//
+// The row is behind `softDeletable`'s read filter, so the handler `has handlers` writes
+// for `restore` loads it past that one filter (`Item.get(cmd.id) ignoring softDeletable`).
+// Every other rule still decides:
+//
+//   * the version: the restored row's ETag moves on, as after any write;
+//   * the tenant: a row of another tenant answers 404;
+//   * the write rules: a clerk restores the rows they created, a row of a colleague
+//     answers 404.
+//
+// `Recall` is the same load in a handler of the author's own.  A query handler may read a
+// deleted row through it too, and answers 404 for one that never was.
+system SoftDeleteRestore {
+  roles { clerk admin }
+  user { id: string  tenantId: Org id  role: string }
+  auth {
+    provider: keycloak
+    enforcement: opt
+  }
+
+  subdomain Main {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires false { name := name }
+      }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Item is attributed, optimisticallyConcurrent has softDelete {
+        label: string
+        create(label: string) { label := label }
+      }
+      policy {
+        allow write own on Item when currentUser.role == clerk
+        allow write local on Item when currentUser.role == admin
+      }
+
+      command Recall { id: Item id }
+      commandHandler Recall(cmd: Recall) {
+        let i = Item.get(cmd.id) ignoring softDeletable
+        i.restore()
+      }
+
+      query LabelOf { id: Item id }
+      queryHandler LabelOf(q: LabelOf): string {
+        let i = Item.get(q.id) ignoring softDeletable
+        return i.label
+      }
+    }
+  }
+
+  test e2e "restore brings a deleted row back" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let i = DeskApi.createItem(label: "one")
+    DeskApi.softDeleteItem(id: i.id)
+    expect(DeskApi.getItemById(id: i.id)).toThrow(404)
+    expect(DeskApi.labelOf(id: i.id)).toBe("one")
+    DeskApi.restoreItem(id: i.id)
+    let back = DeskApi.getItemById(id: i.id)
+    expect(back.label).toBe("one")
+    expect(DeskApi.listItems().total).toBe(1)
+
+    DeskApi.softDeleteItem(id: i.id)
+    DeskApi.recall(id: i.id)
+    expect(DeskApi.getItemById(id: i.id).label).toBe("one")
+    expect(DeskApi.restoreItem(id: "00000000-0000-4000-8000-0000000000ff")).toThrow(404)
+    expect(DeskApi.labelOf(id: "00000000-0000-4000-8000-0000000000ff")).toThrow(404)
+  }
+
+  test e2e "restore passes only the soft delete by" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let i = DeskApi.createItem(label: "two")
+    DeskApi.softDeleteItem(id: i.id)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(DeskApi.restoreItem(id: i.id)).toThrow(404)
+    expect(DeskApi.recall(id: i.id)).toThrow(404)
+    // Bob may read the row, so the query handler answers it.
+    expect(DeskApi.labelOf(id: i.id)).toBe("two")
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
+    expect(DeskApi.restoreItem(id: i.id)).toThrow(404)
+    expect(DeskApi.labelOf(id: i.id)).toThrow(404)
+    as { id: "amy", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
+    DeskApi.restoreItem(id: i.id)
+    expect(DeskApi.getItemById(id: i.id).label).toBe("two")
+  }
+
+  api DeskApi has routes(of: Main) {
+    route POST "/desk/items/{id}/recall" send Desk.Recall
+    route GET "/desk/items/{id}/label" send Desk.LabelOf
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource deskState { for: Desk, kind: state, use: primary }
+
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Desk]
+    resources: [directoryState, deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Item { plural: Items }
+}

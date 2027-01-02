@@ -180,11 +180,10 @@ system AuditHistorySystem {
     expect(memo.text).toBe("note")
     let memos = OrderingApi.listMemos()
     expect(memos.total).toBe(1)
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    OrderingApi.restoreMemo(id: m.id)
     OrderingApi.softDeleteMemo(id: m.id)
     expect(OrderingApi.getMemoById(id: m.id)).toThrow(404)
-    // `restore` resolves the row through the same filtered read (RS-27), so it
-    // is refused alike.
-    expect(OrderingApi.restoreMemo(id: m.id)).toThrow(404)
 
     let inv = OrderingApi.createInvoice(total: 40)
     OrderingApi.payInvoice(id: inv.id)

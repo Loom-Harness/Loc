@@ -518,6 +518,7 @@ describe("--json verbs keep stdout parseable", () => {
     ["verify"],
     ["trace"],
     ["breakpoints"],
+    ["unfold"],
     ["snapshot"],
     ["new"],
     ["i18n"],
