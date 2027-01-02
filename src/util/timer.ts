@@ -158,6 +158,11 @@ export function timerPollMs(everyMs: number): number {
  *  transaction is held across the dispatch, so a host with one database
  *  connection (the playground's PGlite) can run the tick's own writes after it.
  *
+ *  `last_period` holds the millisecond the period starts at, which still grows
+ *  when the model gives the timer another interval: a period's number is smaller
+ *  the longer the period, and a timer moved from minutes to hours would wait for
+ *  years.  The frozen targets store the number.
+ *
  *  A claimed period is spent before the tick dispatches: a replica that dies
  *  between the claim and the dispatch loses that period's fire, and the next
  *  period fires normally.  Periods during which no replica polled are skipped,
@@ -180,7 +185,9 @@ export function timerClaimSql(
   nowMs = "extract(epoch from clock_timestamp()) * 1000",
 ): string {
   const nameLit = `'${name.replace(/'/g, "''")}'`;
-  const period = `floor(${nowMs} / ${everyMs})::bigint`;
+  const number = `floor(${nowMs} / ${everyMs})::bigint`;
+  // The frozen targets keep their system tables in `public` (`FROZEN_SYSTEM_TABLES`).
+  const period = tables.schema === undefined ? number : `${number} * ${everyMs}`;
   return (
     `INSERT INTO ${tables.ref("timer")} AS t (timer, last_period, fired_at) ` +
     `VALUES (${nameLit}, ${period}, clock_timestamp()) ` +

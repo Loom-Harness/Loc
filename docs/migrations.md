@@ -2231,9 +2231,12 @@ That makes `when` load-bearing in a way a filename is not. Three requirements:
 
 An entry **replaced** after a database applied it (`migrate remove`, `migrate
 rebase`) sits at a position that database has already passed, so it would be
-skipped. The journal and the ledger therefore also hold each entry's identity, a
-hash of its recorded steps (`entry`), and the runner refuses to start when the two
-disagree at an applied position. A ledger row written before the column existed is
+skipped. The journal and the ledger therefore also hold each entry's identity
+(`entry`), and the runner refuses to start when the two disagree at an applied
+position. The identity is a hash of what the entry's steps do to the database
+(`src/ir/util/migration-identity.ts`): not of the SQL they render to, nor of the
+other facts a step records, so a later compiler answers the same identity for the
+same change. A ledger row written before the column existed is
 not judged.
 
 `when` is therefore the entry's **position in its chain's order**:

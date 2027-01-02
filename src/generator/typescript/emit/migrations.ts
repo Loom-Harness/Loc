@@ -5,10 +5,10 @@ import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
 import { columnNamed } from "../../../ir/util/column-name.js";
+import { entryIdentity } from "../../../ir/util/migration-identity.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
 import { refusesAlways } from "../../../ir/util/save-preconditions.js";
 import { builtinDescriptor } from "../../../util/builtin-aggregates.js";
-import { contentHash } from "../../../util/content-hash.js";
 import { snake } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
@@ -86,18 +86,6 @@ export interface MigrationUnit {
   sql: string;
   /** The recorded entry the file renders ({@link entryIdentity}). */
   entry: string;
-}
-
-/** What an entry changes, as one hash: its recorded steps, not the SQL they
- *  render to, so an upgraded renderer leaves it alone.  The runner keeps it per
- *  applied file, and stops when the chain holds another entry at that place. */
-function entryIdentity(steps: readonly MigrationStep[]): string {
-  // A step read back from the chain's file may list its keys in another order.
-  const ordered = (_key: string, value: unknown): unknown =>
-    value !== null && typeof value === "object" && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : value;
-  return contentHash(JSON.stringify(steps, ordered));
 }
 
 /** The migration files `generations` render to, in their order — one chain's

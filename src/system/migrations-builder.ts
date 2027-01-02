@@ -956,8 +956,8 @@ function inboxTableShape(ownerModule: string, t: SystemTables): TableShape {
   };
 }
 
-/** The `every:` timer claim table — one row per timer, holding the last period
- *  (`floor(epoch_ms / everyMs)` on the database clock) it fired in.  Every
+/** The `every:` timer claim table — one row per timer, holding the last period it
+ *  fired in.  Every
  *  backend's tick claims a period with `timerClaimSql` (`util/timer.ts`); the
  *  row needs no index beyond its primary key. */
 function timerClaimTableShape(ownerModule: string, t: SystemTables): TableShape {
