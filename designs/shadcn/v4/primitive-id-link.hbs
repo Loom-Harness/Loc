@@ -1,1 +1,1 @@
-{{#if unlinked}}<span{{{testidAttr}}}>{{{refOpen}}}<IdValue id={ {{{idExpr}}} } />{{{refClose}}}</span>{{else}}<RouterLink to={`{{{pathPrefix}}}${ {{{idExpr}}} }{{{pathSuffix}}}`}{{{testidAttr}}}>{{{refOpen}}}<IdValue id={ {{{idExpr}}} } />{{{refClose}}}</RouterLink>{{/if}}
+{{#if unlinked}}<span{{{testidAttr}}}>{{{refOpen}}}<IdValue id={ {{{idExpr}}} } />{{{refClose}}}</span>{{else}}<RouterLink to={`{{{pathPrefix}}}${ {{{idExpr}}} }{{{pathSuffix}}}`} className="app-link"{{{testidAttr}}}>{{{refOpen}}}<IdValue id={ {{{idExpr}}} } />{{{refClose}}}</RouterLink>{{/if}}

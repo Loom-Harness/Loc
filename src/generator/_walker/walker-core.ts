@@ -681,6 +681,8 @@ export interface WalkEnv {
   paramTypes?: ReadonlyMap<string, string>;
   /** The records the page holds from an api read, by the name bound to each. */
   heldRecords?: ReadonlyMap<string, HeldRecord>;
+  /** The aggregate whose history a `data:` binding holds, by the binding's name. */
+  historyRows?: ReadonlyMap<string, string>;
   /** Page name → route path, so an `Action`'s `then: navigate(<Page>,
    *  …)` effect targets the page's real declared route. */
   pageRoutes?: ReadonlyMap<string, string>;

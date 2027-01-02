@@ -386,7 +386,7 @@ describe("react generator", () => {
     expect(app).toMatch(/<AppErrorBoundary>/);
     // 404 catch-all route after every aggregate route.
     expect(app).toMatch(/function NotFound\(\) \{/);
-    expect(app).toMatch(/<Route path="\*" element=\{ <NotFound \/> \} \/>/);
+    expect(app).toMatch(/<Route path="\*" element=\{ <OneVisit><NotFound \/><\/OneVisit> \} \/>/);
   });
 
   describe("explicit page routing", () => {

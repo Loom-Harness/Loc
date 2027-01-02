@@ -174,6 +174,8 @@ export interface FormFieldSpec {
 /** One variant of a union: its `type` tag on the wire, and its fields. */
 export interface FormVariant {
   tag: string;
+  /** The record it is; absent for a scalar or an id. */
+  record?: "valueobject" | "payload";
   children: FormFieldSpec[];
 }
 
@@ -275,9 +277,15 @@ export function payloadTypeName(t: TypeIR): string | undefined {
   return t.kind === "entity" && t.declKind === "payload" ? t.name : undefined;
 }
 
+/** What kind of record `t` names; `undefined` for a scalar, an id or a union. */
+export function recordKindOf(t: TypeIR): "valueobject" | "payload" | undefined {
+  if (t.kind === "valueobject") return "valueobject";
+  return payloadTypeName(t) === undefined ? undefined : "payload";
+}
+
 /** Whether `t` names a record a form can group: a value object or a payload. */
 export function isGroupRecordType(t: TypeIR): boolean {
-  return t.kind === "valueobject" || payloadTypeName(t) !== undefined;
+  return recordKindOf(t) !== undefined;
 }
 
 /** `t` with every payload record it names (through optional and array
@@ -424,6 +432,7 @@ export function formFieldSpec(
   if (variants) {
     spec.variants = variants.map((v) => ({
       tag: variantTag(v),
+      ...(recordKindOf(v) ? { record: recordKindOf(v) } : {}),
       children: (env.variantFields?.(v) ?? []).map((vf) =>
         formFieldSpec(vf, env, `${path}.${vf.name}`),
       ),

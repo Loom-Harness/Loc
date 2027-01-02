@@ -332,6 +332,7 @@ export function emitDestroyForm(
     label: localizedPageChromeText(ctx, sentenceChromeName("deleteEntity", agg.name)),
     onClick,
     hasOnClick: true,
+    destructive: isReferencePair(ctx),
     ...pendingControl(`${localVar}.isPending`, undefined, ctx),
     testidAttr: ` data-testid="${testidNamespace}"`,
     styleAttr: "",

@@ -23,12 +23,25 @@
 //     client never learns it existed.  Nothing to render, by construction.
 
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
+import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
+import { modelTextEntry } from "../../../util/model-text-key.js";
 import { giveUp } from "../give-up.js";
+import {
+  type HistoryField,
+  heldValueObject,
+  historyActions,
+  historyFields,
+  historyShow,
+} from "../history-rows.js";
+import { localizedModelText } from "../i18n-emit.js";
+import { enumBadgeValueExpr } from "../model-text-sites.js";
 import { nameFrom } from "../name-from.js";
+import { isReferencePair } from "../reference-pair.js";
 import { I18N_MODULE } from "../render-primitive.js";
 import { namedArgValue, positionalArgs } from "../shared/args.js";
 import type { WalkContext } from "../walker-core.js";
 import { emitExpr, testidAttr } from "../walker-core.js";
+import { carriesDisplay } from "./controls.js";
 
 export function emitTimeline(
   call: ExprIR & { kind: "call" },
@@ -48,6 +61,7 @@ export function emitTimeline(
 
   // Under i18n the timestamp formats in the ACTIVE locale (the one `t()` and
   // every pack formatter read), not the browser default.
+  if (isReferencePair(ctx)) return liveTimeline(entriesArg, entries, testid, ctx);
   const locale = (): string =>
     ctx.i18nPrefix ? `${nameFrom(ctx, I18N_MODULE, "getLocale")}()` : "";
   switch (ctx.target.framework) {
@@ -66,6 +80,61 @@ export function emitTimeline(
         `Timeline: not yet supported on ${ctx.target.framework}`,
       );
   }
+}
+
+/** The live frontend's section: `src/lib/timeline.tsx`, told the labels and the value
+ *  kinds of the aggregate whose history the enclosing `QueryView` reads.  Without
+ *  one (a page that got its entries another way) the names stand as words. */
+function liveTimeline(of: ExprIR, entries: string, testid: string, ctx: WalkContext): string {
+  const bound = of.kind === "member" ? of.receiver : of;
+  const aggName = bound.kind === "ref" ? ctx.historyRows?.get(bound.name) : undefined;
+  const agg = aggName === undefined ? undefined : ctx.aggregatesByName.get(aggName);
+  const home = agg && ctx.model.homeOfAggregate(agg.name);
+  const tag = nameFrom(ctx, "../lib/timeline", "Timeline");
+  const props = [`entries={${entries}}`];
+  if (agg && home) {
+    const owner = ctx.model.modelTextType(agg.name, home);
+    const label = (facet: "op" | "field", member: string): string => {
+      const { key, defaultText } = modelTextEntry({ ...owner, facet, member });
+      return localizedModelText(ctx, key, defaultText);
+    };
+    const shown = (name: string): boolean => {
+      const other = ctx.aggregatesByName.get(name);
+      return other !== undefined && carriesDisplay(other);
+    };
+    const members = ({ type, part }: HistoryField): readonly { readonly name: string }[] => {
+      const vo = heldValueObject(type);
+      if (vo) return findValueObjectInScope(home, vo)?.fields ?? [];
+      return agg.parts.find((p) => p.name === part)?.fields ?? [];
+    };
+    const field = (of: HistoryField): string => {
+      const { name, type } = of;
+      const held = members(of)
+        .map((m) => m.name)
+        .filter((m) => m !== "id");
+      const show = historyShow(type, shown);
+      const how = !show
+        ? []
+        : "as" in show
+          ? [`as: ${JSON.stringify(show.as)}`]
+          : "ref" in show
+            ? [`refers: ${JSON.stringify(show.ref)}`]
+            : [`text: (value) => ${enumBadgeValueExpr(ctx, show.enum, "value")}`];
+      const order = held.length > 1 ? [`members: ${JSON.stringify(held)}`] : [];
+      return `${name}: { ${[`label: ${label("field", name)}`, ...how, ...order].join(", ")} }`;
+    };
+    props.push(
+      `actions={{ ${historyActions(agg)
+        .map((op) => `${op}: ${label("op", op)}`)
+        .join(", ")} }}`,
+      `fields={{ ${historyFields(agg).map(field).join(", ")} }}`,
+    );
+  }
+  if (ctx.authUi) {
+    ctx.usesCurrentUser = true;
+    props.push("me={currentUser}");
+  }
+  return `<${tag} ${props.join(" ")}${testid} />`;
 }
 
 /** `(expr ?? [])` — the in-flight guard.  It matters: the history query has

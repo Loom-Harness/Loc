@@ -116,6 +116,7 @@ import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
 import { spellLocals } from "../_symbols/ts-locals.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
+import { chromeKey, chromeMessage } from "../_walker/i18n-chrome.js";
 import { collectUiMessages, messageKey, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { withScreenTexts } from "../_walker/screen-texts.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
@@ -159,14 +160,21 @@ import { publicPagesAuthGateTsx } from "./public-pages.js";
 import { oneHopRef, R, tSlot } from "./react-symbols.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
-import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
+import {
+  liveRefLabel,
+  REACT_REF_LABEL,
+  REACT_REF_LABEL_PATH,
+  REF_LABEL_MARKER,
+} from "./ref-label-runtime.js";
 import { assertImportsResolve } from "./resolved-imports.js";
 import { routeParamsModule } from "./route-params.js";
+import { appName, SIGN_IN_PATH, signInTsx } from "./sign-in.js";
 import { REACT_SORT_HEADER, REACT_SORT_HEADER_PATH, SORT_HEADER_MARKER } from "./sort-header.js";
 import { StateTypes } from "./state-type.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
 import { renderAppShell, renderMain, renderShellFile, renderTheme } from "./templating/render.js";
+import { REACT_TIMELINE, REACT_TIMELINE_PATH, TIMELINE_MARKER } from "./timeline-runtime.js";
 import {
   REACT_LIB_TOAST_PATH,
   reactLibToast,
@@ -386,6 +394,7 @@ function reactProject(
     pickerLabels: livePack ? ("all" as const) : undefined,
     sessionView: authUi,
     signInNotice: authUi,
+    signInPage: authUi && livePack,
     crashPanel: pack.manifest.crashPanel === true,
     readFailures: livePack,
     liveProblems: true,
@@ -579,6 +588,7 @@ function reactProject(
     `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\nexport const DEFAULT_MAX_UPLOAD_BYTES: number | undefined = ${host.maxUploadBytes};\n`,
   );
   if (authUi) {
+    if (livePack) out.set(SIGN_IN_PATH, signInTsx(appName(ui, host.system), i18nEnabled));
     out.set("src/auth/session.ts", authSessionTs(longClaimNames(contract.ui.user?.fields ?? [])));
     out.set(
       "src/auth/AuthGate.tsx",
@@ -989,8 +999,14 @@ function reactProject(
   // The `IdLink` reference-label child — emitted only when a rendered page or
   // component actually wraps a link in it, so its file and its import cannot
   // dangle apart.
+  if ([...out.values()].some((c) => c.includes(TIMELINE_MARKER))) {
+    out.set(REACT_TIMELINE_PATH, REACT_TIMELINE);
+  }
   if ([...out.values()].some((c) => c.includes(REF_LABEL_MARKER))) {
-    out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
+    const hidden = i18nEnabled
+      ? `t(${JSON.stringify(chromeKey("refHidden"))}, ${JSON.stringify(chromeMessage("refHidden"))})`
+      : chromeMessage("refHidden");
+    out.set(REACT_REF_LABEL_PATH, livePack ? liveRefLabel(hidden, i18nEnabled) : REACT_REF_LABEL);
   }
   if ([...out.values()].some((c) => c.includes(SORT_HEADER_MARKER))) {
     out.set(REACT_SORT_HEADER_PATH, REACT_SORT_HEADER);

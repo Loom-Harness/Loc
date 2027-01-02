@@ -1,0 +1,150 @@
+// How generated pages read, driven in a browser by `page-look-ui.mjs`: the tab
+// title and the one `h1`, values in the reader's language, the History section,
+// what a signed-out page says, a form filled in when the session ended, where a
+// new page starts, and the focus after a step of a form.  Ships a `de` locale.
+
+version 0
+
+system PageLook {
+  roles { office, mechanic }
+  user { id: string  role: string  name: string }
+  auth { provider: keycloak }
+
+  subdomain Shop {
+    sensitivity { pii, pci }
+
+    context Workshop has handlers, dashboard {
+      enum BikeState { inStock, soldToday }
+      enum Slot { morning, lateEvening }
+
+      valueObject Address { street: string  city: string }
+
+      aggregate Owner is optimisticallyConcurrent has crud(requires: Staff) {
+        name: string
+        derived display: string = name
+      }
+
+      aggregate Bike is changeAudited, optimisticallyConcurrent has crud(requires: Staff) {
+        title: string
+        owner: Owner id?
+        price: money
+        weightKg: decimal
+        builtOn: date
+        arrivedAt: datetime?
+        address: Address
+        notes: string?
+        secret: string? sensitive(pii) mask unless currentUser.role == office
+        score: int provenanced
+        protected state: BikeState = inStock
+        contains services: Service[]
+        entity Service { doneOn: date  cost: money  text: string }
+        derived display: string = title
+        operation repriceForSpring(price: money) requires Staff() { price := price }
+        operation sellToWalkInCustomer() requires Staff() when state == inStock { state := soldToday }
+        operation rescore(points: int) requires Staff() { score := points }
+        operation addService(doneOn: date, cost: money, text: string) requires Staff() {
+          services += Service { doneOn: doneOn, cost: cost, text: text }
+        }
+      }
+
+      payload Card { token: string  slot: Slot }
+      payload Cash { note: string? }
+      payload Pay = Card or Cash
+      payload Contact { fullName: string  phone: string? }
+
+      workflow checkout {
+        create(bike: Bike id, contact: Contact, pay: Pay) requires Staff() { let b = Bike.get(bike) }
+      }
+
+      projection BikesByState requires Staff() {
+        state: BikeState  bikes: int
+        from Bike as b
+        group by b.state
+        select state = b.state, bikes = count()
+      }
+      projection BikesByDay requires Staff() {
+        day: date  bikes: int
+        from Bike as b
+        group by b.builtOn
+        select day = b.builtOn, bikes = count()
+      }
+
+      policy Staff(): bool = currentUser.role == office or currentUser.role == mechanic
+      policy {
+        read Owner requires Staff()
+        read Bike requires currentUser.id != null
+        read AuditEntry requires Staff()
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource shopState { for: Workshop, kind: state, use: primary }
+
+  ui Web has pages(of: [ShopApi]), home {
+    page Steps {
+      route: "/steps"
+      title: "Hand in a bike"
+      state { step: int = 1  name: string = ""  phone: string = "" }
+      action next() { step += 1 }
+      action back() { step -= 1 }
+      body: Container { Stack {
+        Heading { "Hand in a bike", level: 1 },
+        match {
+          step == 1 => Card { Stack {
+            Field { "Your name", bind: name, testid: "steps-name" },
+            Button { "Continue", onClick: next, testid: "steps-next" }
+          } }
+          step == 2 => Card { Stack {
+            Field { "Phone", bind: phone, testid: "steps-phone" },
+            Toolbar { Button { "Back", onClick: back, testid: "steps-back" }, Button { "Continue", onClick: next, testid: "steps-send" }, label: "Steps" }
+          } }
+          else => Card { Stack { Text { `Thank you, {name}` }, Button { "Back", onClick: back } } }
+        }
+      } }
+    }
+    page Figures {
+      route: "/figures"
+      title: "Figures"
+      body: Stack {
+        Heading { "Figures", level: 1 },
+        Text { "All about the stock." },
+        Anchor { "Hand in a bike", to: Steps(), testid: "figures-link" },
+        QueryView {
+          of: ShopApi.listBikesByState(),
+          data: rows => Grid { For { rows, r => Stat { r.state, r.bikes } }, cols: 2 }
+        },
+        Chart { kind: "bar", of: ShopApi.listBikesByState(), x: r => r.state, y: r => r.bikes, testid: "chart-state" },
+        Chart { kind: "line", of: ShopApi.listBikesByDay(), x: r => r.day, y: r => r.bikes, testid: "chart-day" },
+        Grid {
+          Paper { Text { "photo" } },
+          Card { Stack { KeyValueRow { "Frame size", Text { "48 cm with the long seat post" } } } },
+          cols: 2
+        }
+      }
+    }
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Workshop]
+    resources: [shopState]
+    serves: ShopApi
+    port: 3000
+    auth: required
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Web { ShopApi: api }
+    port: 3001
+    auth: ui
+  }
+}
+
+language Shop {
+  term Owner { plural: Owners }
+  term Bike { plural: Bikes }
+}

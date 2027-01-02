@@ -83,6 +83,21 @@
     color: hsl(var(--foreground));
   }
 }
+/* A link in text, a card or a table is underlined, since its colour is the
+   text's own.  One in the banner or a breadcrumb stands among links. */
+.app-link {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-decoration-color: hsl(var(--primary) / 0.35);
+  text-underline-offset: 4px;
+}
+.app-breadcrumbs .app-link,
+header .app-link {
+  text-decoration-color: transparent;
+}
+.app-link:hover {
+  text-decoration-color: currentColor;
+}
 /* Breadcrumb separators — the crumbs are plain links/text, so the "/" between
    them is CSS. */
 .app-breadcrumbs > *:not(:last-child)::after {

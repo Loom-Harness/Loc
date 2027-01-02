@@ -1,0 +1,10 @@
+{
+  "Bike.field.price": "Preis",
+  "Bike.op.repriceForSpring": "Frühjahrspreis setzen",
+  "BikeState.value.inStock": "Auf Lager",
+  "Card.field.slot": "Abholung",
+  "Card.field.token": "Kartennummer",
+  "Card.name.one": "Karte",
+  "Cash.name.one": "Bar",
+  "Contact.field.fullName": "Voller Name"
+}

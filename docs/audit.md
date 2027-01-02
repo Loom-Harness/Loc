@@ -311,6 +311,18 @@ per-pack template across the 13 design packs. Ships on React, Vue, Svelte,
 Angular and Phoenix/HEEx. Feliz and Flutter fall through to a visible comment
 until they implement the `renderTimeline` `WalkerTarget` seam.
 
+On React with `shadcn` an entry reads `Reprice · Jan 2, 2027, 11:33 AM · Ada`, then a
+line per changed field. Inside a `QueryView` over `Get<Agg>History` the operation and
+the fields carry the aggregate's labels, in the reader's language, and a value shows as
+it does on the record's page; anywhere else the names stand as words. Somebody the
+entry has no name for is shown by their id, and the reader by their own name:
+
+```tsx
+<Timeline entries={(getOrderHistory.data.items ?? [])}
+  actions={{ create: t("Sales.Order.op.create", "Create"), reprice: t("Sales.Order.op.reprice", "Reprice") }}
+  fields={{ price: { label: t("Sales.Order.field.price", "Price"), as: "money" } }} me={currentUser} />
+```
+
 Two things it deliberately does not do:
 
 - **No redacted placeholders.** A masked field's change is dropped

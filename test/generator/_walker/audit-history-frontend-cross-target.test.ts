@@ -155,7 +155,7 @@ describe("scaffolded Detail page — the History section", () => {
     // the route param, so it neither needs nor should wait for the entity read.
     const out = allFiles(await generateSystemFiles(auditSystem("react", true)));
     expect(out).toContain("const getOrderHistory = useGetOrderHistory(id, ");
-    expect(out).toMatch(/\(getOrderHistory\.data\.items \?\? \[\]\)\.map\(\(item\)/);
+    expect(out).toContain("<Timeline entries={(getOrderHistory.data.items ?? [])}");
   });
 });
 
@@ -195,6 +195,10 @@ describe("non-audited aggregate — nothing new reaches its frontend", () => {
     expect(await frontendDiffPaths("react")).toEqual([
       "web/src/api/order.ts",
       "web/src/api/routes.ts",
+      // A change of a reference shows the record it names.
+      "web/src/lib/format.tsx",
+      "web/src/lib/ref-label.tsx",
+      "web/src/lib/timeline.tsx",
       "web/src/locales/en.json",
       // The live-read wiring of the paged history route.
       "web/src/main.tsx",

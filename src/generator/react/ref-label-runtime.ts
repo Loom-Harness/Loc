@@ -11,7 +11,8 @@
 //
 // The children are the pack's truncated-id label — rendered while loading, on
 // error (a 404, a 403 under a read policy), and when the record has no
-// non-empty `display`.  Emitted only when some page renders the child.
+// non-empty `display`.  On the live frontend a record the reader may not see (403)
+// says so, since its id tells them nothing.  Emitted only when some page renders the child.
 
 export const REACT_REF_LABEL_PATH = "src/lib/ref-label.tsx";
 
@@ -35,3 +36,23 @@ export function RefLabel({ path, id, children }: { path: string; id: string; chi
   return <>{typeof label === "string" && label !== "" ? label : children}</>;
 }
 `;
+
+/** The live frontend's child.  `t` is the translation call's own text, or the
+ *  English where the app ships no catalog. */
+export function liveRefLabel(hidden: string, i18n: boolean): string {
+  return REACT_REF_LABEL.replace(
+    'import { api, pathSegment } from "../api/client";',
+    `import { ApiError, api, pathSegment } from "../api/client";${
+      i18n ? '\nimport { t } from "../i18n";' : ""
+    }`,
+  )
+    .replace(
+      "  const label = ref.data?.display;\n",
+      `  if (ref.error instanceof ApiError && ref.error.status === 403) {
+    return <span className="text-muted-foreground">${i18n ? `{${hidden}}` : hidden}</span>;
+  }
+  const label = ref.data?.display;
+`,
+    )
+    .replace("there is one. */", "there is one, or says that the reader may not see it. */");
+}

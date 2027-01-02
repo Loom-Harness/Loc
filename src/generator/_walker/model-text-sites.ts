@@ -21,10 +21,17 @@
 // ---------------------------------------------------------------------------
 
 import { instanceFieldKind } from "../../ir/plan/instance-view.js";
-import type { ExprIR, TypeIR, UiIR } from "../../ir/types/loom-ir.js";
+import { variantTag } from "../../ir/stdlib/unions.js";
+import type { BoundedContextIR, ExprIR, TypeIR, UiIR } from "../../ir/types/loom-ir.js";
 import { formOperandOf } from "../../ir/util/api-forms.js";
 import { routedProjectionName } from "../../ir/util/projection-read.js";
-import { enumPool, findValueObjectInScope, type ScopeEnum } from "../../ir/util/reachable-types.js";
+import {
+  enumPool,
+  findValueObjectInScope,
+  type ScopeEnum,
+  unionVariantsOf,
+  variantFields,
+} from "../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import {
   type ModelTextEntry,
@@ -37,7 +44,8 @@ import {
 import { humanize } from "../../util/naming.js";
 import type { FormFieldVM } from "../_frontend/view-models.js";
 import { ENUMS_IMPORT, type NamedEnum, namedEnums } from "./enum-names.js";
-import { showsPicker } from "./form-fields-vm.js";
+import { recordKindOf, recordLabelOwner, showsPicker } from "./form-fields-vm.js";
+import { historyActions, historyAggregate, historyFields } from "./history-rows.js";
 import { CHROME_MESSAGES, chromeKey } from "./i18n-chrome.js";
 import { localizedModelText, localizedModelTextNode } from "./i18n-emit.js";
 import type { MessageEntry } from "./i18n-extract.js";
@@ -458,6 +466,44 @@ function fieldEntries(
       const next = new Set(seen).add(vo.name);
       for (const vf of vo.fields) fieldEntries(vo.name, vf, home, model, out, pickers, next);
     }
+  } else if (pickers) {
+    recordEntries(t, home, model, out, pickers, seen);
+  }
+}
+
+/** The labels of a payload's inputs, and of a union's variants and theirs, which the
+ *  reference frontend alone has (`variantVM`, `groupLabelOwner`). */
+function recordEntries(
+  t: TypeIR,
+  home: WalkerHome,
+  model: WalkerModel,
+  out: MessageEntry[],
+  pickers: PickerLabels,
+  seen: ReadonlySet<string>,
+): void {
+  /** The inputs of the record `of`, under its own name. */
+  const held = (fields: readonly { name: string; type: TypeIR }[], of: TypeIR) => {
+    const name = variantTag(of);
+    const owner = recordLabelOwner(recordKindOf(of), name, home)!;
+    if (seen.has(name)) return;
+    const next = new Set(seen).add(name);
+    for (const f of fields) fieldEntries(owner, f, home, model, out, pickers, next);
+  };
+  // A bounded context holds its records as `payloads`, a contract's home as `records`.
+  const scope =
+    "payloads" in home ? { ...home, records: (home as BoundedContextIR).payloads } : home;
+  const variants = unionVariantsOf(t, scope);
+  if (!variants) {
+    if (recordKindOf(t)) held(variantFields(t, scope), t);
+    return;
+  }
+  for (const v of variants) {
+    const kind = recordKindOf(v);
+    if (!kind) continue;
+    const owner = labelOwnerRef(recordLabelOwner(kind, variantTag(v), home)!, home, model);
+    const e = modelTextEntry({ ...owner, facet: "name.one" });
+    out.push({ key: e.key, message: e.defaultText });
+    held(variantFields(v, scope), v);
   }
 }
 
@@ -605,7 +651,26 @@ export function implicitModelTextEntries(
           const shown = kind.kind === "money" ? { name: f.name, type: STRING } : f;
           fieldEntries(read.workflow, shown, read.home, model, out, undefined);
         }
-      } else if (e.name === "EnumBadge") {
+      } else if (e.name === "QueryView" && opts.pickerLabels) {
+        const hit = aggregates.get(historyAggregate(namedArgValue(e, "of"), aggregates) ?? "");
+        if (!hit) return;
+        rendersBadge = true;
+        for (const op of historyActions(hit.agg)) out.push(opEntry(hit.agg, op, hit.home, model));
+        for (const f of historyFields(hit.agg))
+          fieldEntries(
+            hit.agg.name,
+            { name: f.name, type: STRING },
+            hit.home,
+            model,
+            out,
+            undefined,
+          );
+      } else if (e.name === "IdLink" && opts.pickerLabels) {
+        out.push({
+          key: chromeKey("refHidden"),
+          message: CHROME_MESSAGES[chromeKey("refHidden")]!,
+        });
+      } else if (e.name === "EnumBadge" || (e.name === "Stat" && opts.pickerLabels)) {
         rendersBadge = true;
       } else if (e.name === "Chart" && opts.pickerLabels) {
         rendersBadge = true;

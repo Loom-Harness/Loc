@@ -503,7 +503,9 @@ export function renderCustomLayoutPage(
     const refs = new Set<string>();
     collectExprRefs(title, refs);
     const deps = [...refs].filter((n) => paramNames.has(n) || stateNames.has(n)).sort();
-    titleEffect = `  ${R.useEffect}(() => { document.title = ${titleExpr}; }, [${deps.join(", ")}]);\n`;
+    titleEffect = isBuiltinFrozenPack(pack.manifest.name)
+      ? `  ${R.useEffect}(() => { document.title = ${titleExpr}; }, [${deps.join(", ")}]);\n`
+      : `  ${R.usePageTitle}(${titleExpr});\n`;
   }
   const effectiveUsesState =
     usesState || usesStateForTitle || usesStateForDerived || usesStateForActions;
@@ -647,6 +649,7 @@ export function renderCustomLayoutPage(
     session.usesCurrentUser,
     i18nPrefix !== undefined,
     visitors,
+    !isBuiltinFrozenPack(pack.manifest.name),
   );
   const store = renderStoreWiring(storeUses, storeReserved);
   // Module-scope declarations a primitive hoisted out of the body (DataGrid's
@@ -767,6 +770,8 @@ function renderPageGate(
   usesCurrentUser: boolean,
   i18n = false,
   visitors = false,
+  /** A live pack, whose stylesheet has these classes. */
+  live = false,
 ): { binding: string; guard: string } {
   if (!requires && !usesCurrentUser) return { binding: "", guard: "" };
   // Dynamic JWT claims → the session user is loosely typed; the cast keeps
@@ -780,9 +785,17 @@ function renderPageGate(
     ? [
         `  if (!(${renderGateExpr(requires, "currentUser")})) {`,
         `    return (`,
-        `      <div style={{ padding: 24 }}>`,
-        `        <h2>${text.title}</h2>`,
-        `        <p>${text.body}</p>`,
+        ...(live
+          ? [
+              `      <div className="flex flex-col gap-2">`,
+              `        <h1 className="text-3xl font-bold tracking-tight">${text.title}</h1>`,
+              `        <p className="text-sm leading-relaxed">${text.body}</p>`,
+            ]
+          : [
+              `      <div style={{ padding: 24 }}>`,
+              `        <h2>${text.title}</h2>`,
+              `        <p>${text.body}</p>`,
+            ]),
         `      </div>`,
         `    );`,
         `  }`,

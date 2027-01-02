@@ -145,6 +145,8 @@ export const CHROME_MESSAGES: Record<string, string> = {
   // labels of the two fields it plots.
   [chromeKey("barChart")]: "Bar chart",
   [chromeKey("lineChart")]: "Line chart",
+  // In place of a reference to a record the reader may not see.
+  [chromeKey("refHidden")]: "No access",
   [chromeKey("instanceMissing")]: "No record matches that id.",
 };
 
@@ -451,6 +453,8 @@ export interface FormSentenceScope {
   /** The session view says that a sign-in failed ({@link SIGN_IN_NOTICE_CHROME});
    *  React only. */
   readonly signInNotice?: boolean;
+  /** A live app's sign-in page says why it asks ({@link SIGN_IN_PAGE_CHROME}). */
+  readonly signInPage?: boolean;
   /** The rendering frontend draws the crash panel (a page that crashed, its
    *  correlation id and a reload action), so {@link CRASH_PANEL_CHROME} belongs
    *  in the catalog. */
@@ -905,12 +909,21 @@ const SIGN_IN_NOTICE_CHROME: Record<string, string> = {
   [chromeKey("signInFailed")]: "Signing in did not work. Please try again.",
 };
 
+/** What a live app's sign-in page says above its button. */
+const SIGN_IN_PAGE_CHROME: Record<string, string> = {
+  [chromeKey("signInPrompt")]: "Sign in to continue.",
+};
+
 /** The source-language text of a session-gate or session-view chrome string, as
  *  the emitted `t(key, default)` carries it (the translator's source override
  *  applies). */
 export function authGateMessage(name: string): string {
   const key = chromeKey(name);
-  const message = AUTH_GATE_CHROME[key] ?? SESSION_VIEW_CHROME[key] ?? SIGN_IN_NOTICE_CHROME[key];
+  const message =
+    AUTH_GATE_CHROME[key] ??
+    SESSION_VIEW_CHROME[key] ??
+    SIGN_IN_NOTICE_CHROME[key] ??
+    SIGN_IN_PAGE_CHROME[key];
   if (message === undefined) throw new Error(`i18n-chrome: unknown auth-gate string "${name}"`);
   return sourceText(key, message);
 }
@@ -1014,6 +1027,7 @@ export function chromeMergedWhenEnabled(
   if (scope?.authGate) Object.assign(out, AUTH_GATE_CHROME);
   if (scope?.sessionView) Object.assign(out, SESSION_VIEW_CHROME);
   if (scope?.signInNotice) Object.assign(out, SIGN_IN_NOTICE_CHROME);
+  if (scope?.signInPage) Object.assign(out, SIGN_IN_PAGE_CHROME);
   if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
   if (scope?.readFailures) Object.assign(out, READ_FAILURE_CHROME);
   if (scope?.liveProblems) Object.assign(out, LIVE_WIRE_ERROR_MESSAGES);

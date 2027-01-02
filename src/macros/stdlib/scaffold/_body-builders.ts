@@ -41,6 +41,8 @@ import {
   isDestroy,
   isEntityPart,
   isEnumDecl,
+  isFunctionDecl,
+  isMemberSuffix,
   isNameRef,
   isOperation,
   isPayloadDecl,
@@ -164,7 +166,7 @@ export function scaffoldNewForm(
     {
       value: callExpr("Heading", [
         { value: stringLit(`Create ${humanAgg.toLowerCase()}`) },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(1) },
       ]),
     },
     ...(opts.registry
@@ -511,7 +513,7 @@ export function scaffoldWorkflowForm(
       ]),
     },
     {
-      value: callExpr("Heading", [{ value: labelOf(wfName) }, { name: "level", value: intLit(2) }]),
+      value: callExpr("Heading", [{ value: labelOf(wfName) }, { name: "level", value: intLit(1) }]),
     },
     {
       value: callExpr("Card", [
@@ -548,6 +550,8 @@ export function scaffoldHome(
   nav: {
     aggregates?: readonly { aggregate: string; label: string }[];
     hasWorkflows?: boolean;
+    /** The heading's level: 2 where a frozen frontend renders the page. */
+    headingLevel?: number;
   } = {},
 ): Expression {
   const cards: Array<{ value: Expression }> = [];
@@ -582,7 +586,7 @@ export function scaffoldHome(
     {
       value: callExpr("Heading", [
         { value: stringLit("Welcome") },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(nav.headingLevel ?? 1) },
       ]),
     },
     {
@@ -774,7 +778,7 @@ export function scaffoldWorkflowsIndex(
     {
       value: callExpr("Heading", [
         { value: stringLit("Workflows") },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(1) },
       ]),
     },
     {
@@ -880,7 +884,7 @@ export function scaffoldInstanceList(
     {
       value: callExpr("Heading", [
         { value: stringLit(`${humanWf} instances`) },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(1) },
       ]),
     },
     {
@@ -946,7 +950,7 @@ export function scaffoldInstanceDetails(wf: Workflow, links: SiteLinks, api: str
     {
       value: callExpr("Heading", [
         { value: stringLit(`${humanWf} instance`) },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(1) },
       ]),
     },
     { value: view },
@@ -1044,30 +1048,35 @@ function scaffoldHistorySection(
       { value: stringLit(label) },
       { name: "onClick", value: nameRefExpr(action) },
       { name: "disabled", value: disabled },
+      { name: "emphasis", value: stringLit("secondary") },
       { name: "testid", value: stringLit(`${slug}-detail-history-${id}`) },
     ]);
   const shown = paged
     ? callExpr("Stack", [
         { value: timeline },
         {
-          value: callExpr("Group", [
-            {
-              value: step(
-                "Previous",
-                HISTORY_PAGE.back,
-                binaryExpr(page(), "<=", intLit(1)),
-                "previous",
-              ),
-            },
-            {
-              value: step(
-                "Next",
-                HISTORY_PAGE.next,
-                binaryExpr(page(), ">=", memberAccess(nameRefExpr("entries"), "totalPages")),
-                "next",
-              ),
-            },
-          ]),
+          value: ternaryExpr(
+            binaryExpr(memberAccess(nameRefExpr("entries"), "totalPages"), ">", intLit(1)),
+            callExpr("Group", [
+              {
+                value: step(
+                  "Previous",
+                  HISTORY_PAGE.back,
+                  binaryExpr(page(), "<=", intLit(1)),
+                  "previous",
+                ),
+              },
+              {
+                value: step(
+                  "Next",
+                  HISTORY_PAGE.next,
+                  binaryExpr(page(), ">=", memberAccess(nameRefExpr("entries"), "totalPages")),
+                  "next",
+                ),
+              },
+            ]),
+            nullLit(),
+          ),
         },
       ])
     : timeline;
@@ -1137,10 +1146,17 @@ export function scaffoldDetailsParts(
   const lowerAgg = humanAgg.toLowerCase();
   const cellVar = "data";
 
+  // The heading, and with it the browser tab, is the record's own name where the
+  // model gives it one that every reader of the page is answered.  The card below
+  // then leaves it out.
+  const named = alwaysAnsweredLabel(agg);
   const ofRecord = (macro: "fields" | "cards"): Expression =>
     callExpr(macro, [
       { name: "of", value: nameRefExpr(opts.of ?? agg.name) },
       { name: "from", value: nameRefExpr(cellVar) },
+      ...(named && macro === "fields"
+        ? [{ name: "except", value: listLit([nameRefExpr(named)]) }]
+        : []),
     ]);
   const card = callExpr("Card", [
     {
@@ -1159,9 +1175,12 @@ export function scaffoldDetailsParts(
         { name: "from", value: nameRefExpr(cellVar) },
       ]),
     );
+  const heading = (text: Expression): Expression =>
+    callExpr("Heading", [{ value: text }, { name: "level", value: intLit(1) }]);
+  const ownHeading = named ? [heading(memberAccess(nameRefExpr(cellVar), named))] : [];
   const dataBody = callExpr(
     "Stack",
-    [card, ...dataExtras].map((value) => ({ value })),
+    [...ownHeading, card, ...dataExtras].map((value) => ({ value })),
   );
 
   return [
@@ -1172,12 +1191,7 @@ export function scaffoldDetailsParts(
         { value: callExpr("Text", [{ value: stringLit("Detail") }]) },
       ]),
     },
-    {
-      value: callExpr("Heading", [
-        { value: stringLit(`${humanAgg} detail`) },
-        { name: "level", value: intLit(2) },
-      ]),
-    },
+    ...(named ? [] : [{ value: heading(stringLit(`${humanAgg} detail`)) }]),
     {
       value: callExpr("QueryView", [
         {
@@ -1271,7 +1285,11 @@ function shownEntries(
       continue;
     }
     const kind = kindForType(f.type, true)!; // non-array, VO handled above ⇒ always a cell
-    const cell = typedCell(fieldRead(f, record), kind);
+    const read = fieldRead(f, record);
+    // A text, a number or an enum that may be absent says so; the other cells do.
+    const dashed = kind.tag === "text" || kind.tag === "numeric" || kind.tag === "enum";
+    const optional = !!f.type.optional || f.maskUnless !== undefined;
+    const cell = present(read, optional && dashed, typedCell(read, kind));
     const valueCell = withLineage(f, cell, record, slug);
     row(
       name,
@@ -1940,6 +1958,35 @@ function listLabelFor(agg: Aggregate): ListLabel | undefined {
     : label;
 }
 
+/** The label of `agg` when no reader is refused it: a label computed from a masked
+ *  field is absent for whom the mask refuses. */
+function alwaysAnsweredLabel(agg: Aggregate): string | undefined {
+  const label = listLabelFor(agg);
+  if (!label) return undefined;
+  const masked = new Set(
+    declaredProperties(agg).flatMap((p) => (p.maskUnless === undefined ? [] : [String(p.name)])),
+  );
+  if (masked.size === 0) return label.name;
+  // What the label computes with, through other derived values and functions.
+  const computed = new Map<string, AstNode>(
+    [...derivedPropsOf(agg), ...agg.members.filter(isFunctionDecl)].map((m) => [String(m.name), m]),
+  );
+  const open = [label.name];
+  const read = new Set(open);
+  for (let name = open.pop(); name !== undefined; name = open.pop()) {
+    if (masked.has(name)) return undefined;
+    const body = computed.get(name);
+    if (!body) continue;
+    for (const node of AstUtils.streamAst(body)) {
+      const ref = isNameRef(node) ? node.name : isMemberSuffix(node) ? node.member : undefined;
+      if (ref === undefined || read.has(ref)) continue;
+      read.add(ref);
+      open.push(ref);
+    }
+  }
+  return label.name;
+}
+
 /** The property names a derived label's expression reads by bare name
  *  (`number + " " + subject` → `number`, `subject`).  A stored label reads
  *  only itself. */
@@ -2046,6 +2093,7 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
   }
   if (base.$type === "PrimitiveType") {
     switch (exactDecimalType(base).name) {
+      case "date":
       case "datetime":
         return { tag: "datetime" };
       case "bool":
@@ -2369,7 +2417,7 @@ export function scaffoldList(
         {
           value: callExpr("Heading", [
             { value: otherNameOf(aggName) },
-            { name: "level", value: intLit(2) },
+            { name: "level", value: intLit(1) },
           ]),
         },
         ...((opts.creates ?? true)

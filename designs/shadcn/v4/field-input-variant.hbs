@@ -28,7 +28,7 @@
                       <SelectItem value="__none" data-testid="{{testId}}-type-option-none">—</SelectItem>
                       {{/if}}
                       {{#each variants}}
-                      <SelectItem value="{{this.tag}}" data-testid="{{../testId}}-type-option-{{this.tag}}">{{this.label}}</SelectItem>
+                      <SelectItem value="{{this.tag}}" data-testid="{{../testId}}-type-option-{{this.tag}}">{{#if this.labelExpr}}{ {{{this.labelExpr}}} }{{else}}{{this.label}}{{/if}}</SelectItem>
                       {{/each}}
                     </SelectContent>
                   </Select>

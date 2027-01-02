@@ -121,6 +121,7 @@
     "boolFalse": "No",
     "boolTrue": "Yes",
     "breadcrumbsLandmark": "Breadcrumb",
+    "chartEmpty": "No data yet",
     "closeDialog": "Close",
     "noParameters": "This operation has no parameters.",
     "removeItem": "Remove"
@@ -700,7 +701,7 @@
       },
       {
         "from": "../lib/page-per-path",
-        "named": ["pagePerPath"]
+        "named": ["OneVisit", "pagePerPath"]
       }
     ],
     "main": [

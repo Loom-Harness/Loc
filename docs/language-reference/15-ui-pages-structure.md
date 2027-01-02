@@ -71,7 +71,7 @@ page Home {
 }
 ```
 
-The page file lands at the framework's idiomatic route location, default-exported as the route component; `title:` lowers to a document-title effect.
+The page file lands at the framework's idiomatic route location, default-exported as the route component; `title:` lowers to a document-title effect. On React with `shadcn` a page without one names its tab by its main heading, which on a scaffolded record page is the record's `display`.
 
 ::: tabs frontend
 == react

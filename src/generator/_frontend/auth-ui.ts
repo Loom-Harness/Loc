@@ -169,7 +169,11 @@ export function authGateTsx(
     `// Auto-generated.
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useState } from "react";
 ${clientSlot()}
-import { type SessionUser, fetchSession, signIn, signOut } from "./session";
+${
+  live
+    ? `import { type SessionUser, fetchSession, signOut } from "./session";\nimport { SignIn } from "./SignIn";`
+    : `import { type SessionUser, fetchSession, signIn, signOut } from "./session";`
+}
 ${gateSlots()}
 
 interface Session {
@@ -265,7 +269,10 @@ ${
 `
     : ""
 }  if (state.kind === "anon") {
-    return (
+${
+  live
+    ? "    return <SignIn failed={signInFailed} />;\n"
+    : `    return (
       <div style={centered}>
         <div style={{ textAlign: "center" }}>
           <h1 style={{ marginBottom: 16 }}>${text.signIn}</h1>
@@ -276,7 +283,8 @@ ${
         </div>
       </div>
     );
-  }
+`
+}  }
   return (
     <SessionContext.Provider value={{ user: state.user, signOut }}>
       {children}
@@ -290,12 +298,16 @@ const centered: CSSProperties = {
   justifyContent: "center",
   minHeight: "100vh",
 };
-const primaryButton: CSSProperties = {
+${
+  live
+    ? ""
+    : `const primaryButton: CSSProperties = {
   padding: "8px 20px",
   fontSize: 16,
   cursor: "pointer",
 };
-`,
+`
+}`,
     "src/auth/AuthGate.tsx",
   );
 }

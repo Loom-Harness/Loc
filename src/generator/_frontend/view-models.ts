@@ -275,6 +275,8 @@ export interface FormFieldVM {
   variants?: readonly {
     tag: string;
     label: string;
+    /** The catalog key of its name; absent for a scalar. */
+    labelKey?: string;
     zeroTs: string;
     children: FormFieldVM[];
   }[];

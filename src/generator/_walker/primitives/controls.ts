@@ -17,6 +17,7 @@ import {
 } from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
+import { historyAggregate } from "../history-rows.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
 import { lookupBuiltinIcon } from "../icons.js";
 import { actionButtonLabel } from "../model-text-sites.js";
@@ -948,6 +949,10 @@ export function renderQueryView(
         lambdaParams: extendLambdaParams(ctx, data.param, dataAccess),
         paramTypes: childParamTypes,
         ...(held ? { heldRecords: new Map([...(ctx.heldRecords ?? []), [data.param, held]]) } : {}),
+        historyRows: rebind(
+          ctx.historyRows,
+          isReferencePair(ctx) ? historyAggregate(ofArg, ctx.aggregatesByName) : undefined,
+        ),
         pagedListBindings: childPagedListBindings,
         listRowAggregates: listAgg
           ? new Map([...(ctx.listRowAggregates ?? []), [data.param, listAgg]])

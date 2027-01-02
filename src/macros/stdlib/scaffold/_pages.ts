@@ -20,6 +20,7 @@ import {
   type TypeRef,
 } from "../../../language/generated/ast.js";
 import { boundDecl, isBoundDecl, tenancyDecls } from "../../../language/tenancy-scope.js";
+import { uiReadsThroughApis } from "../../../language/ui-hosts.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -440,6 +441,7 @@ export function homePage(
       aggregates: aggregates
         .filter((agg) => !listReadGateForAggregate(agg))
         .map((agg) => ({ aggregate: agg.name, label: humanize(plural(agg.name)) })),
+      headingLevel: uiReadsThroughApis(ui) ? 1 : 2,
     }),
     menu: { hidden: boolLit(true) },
   });

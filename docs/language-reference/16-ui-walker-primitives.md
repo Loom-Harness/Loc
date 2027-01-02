@@ -24,7 +24,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Group | Primitive | Positional slots | Named args | Notes |
 |---|---|---|---|---|
 | Layout | `Stack`, `Group`, `Empty`, `Tabs`, `Breadcrumbs`, `KeyValueRow` | container (`Empty`: 1 — message; `KeyValueRow`: 2 — label, value) | — | `Tabs` owns `Tab { <label>, …children }` |
-| Layout | `Grid` | container | `cols` | on React with `shadcn`: without `cols` one column on a phone, two on a tablet, three on a desktop; the items of a `For` are cells of the grid |
+| Layout | `Grid` | container | `cols` | on React with `shadcn`: without `cols` one column on a phone, two on a tablet, three on a desktop; the items of a `For` are cells of the grid. A `cols: n` holds on a phone too; `cols: [n]` goes down to one column there, and `cols: [3, 2, 1]` names desktop, tablet and phone |
 | Layout | `Container` | container | `size` | |
 | Layout | `Card` | container | `variant`, `shadow` | |
 | Layout | `Paper` | container | `padding` | |
@@ -543,7 +543,7 @@ DateDisplay { "2026-01-02T03:04:05Z" }
 EnumBadge { "Public" }
 ```
 
-`Money` renders the wire's **own digits**, verbatim and locale-neutral — no `Number()` hop, no grouping, no invented currency symbol, no 2-dp truncation (a `NUMERIC(19,4)` value shows its 4th decimal). `decimals: n` re-scales the digit string (half-even, never through a float); `currency: "EUR"` prefixes exactly the code you passed. One implementation, `moneyText` in `src/generator/_frontend/money-format.ts`, is spliced into every JS pack's `lib/format` helper.
+`Money` renders the wire's **own digits**, verbatim and locale-neutral — no `Number()` hop, no grouping, no invented currency symbol, no 2-dp truncation (a `NUMERIC(19,4)` value shows its 4th decimal). React on `shadcn` leaves out the zeros after the second decimal (`12.5000` shows as `12.50`). `decimals: n` re-scales the digit string (half-even, never through a float); `currency: "EUR"` prefixes exactly the code you passed. One implementation, `moneyText` in `src/generator/_frontend/money-format.ts`, is spliced into every JS pack's `lib/format` helper.
 
 ::: tabs frontend
 == react

@@ -51,7 +51,6 @@ export function publicPagesAuthGateTsx(
   },
 ): string {
   const text = sessionTexts(opts.i18n, (call) => `{${call}}`, R.t);
-  const failed = opts.i18n ? `{${sessionT("signInFailed", R.t)}}` : authGateMessage("signInFailed");
   const table = pages
     .map((p) => `  { path: ${JSON.stringify(p.route)}, open: ${p.open} },`)
     .join("\n");
@@ -62,7 +61,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { matchRoutes, useLocation } from "${opts.routerPackage}";
 ${clientSlot()}
 ${tsImportSlot("~/src/lib/read-failure", { order: ["ReadFailure"] })}
-import { type SessionUser, fetchSession, signIn, signOut } from "./session";
+import { type SessionUser, fetchSession, signOut } from "./session";
+import { SignIn } from "./SignIn";
 ${gateSlots()}
 
 interface Session {
@@ -181,17 +181,7 @@ ${FOLLOW_OTHER_TABS}
     );
   }
   if (state.kind === "anon" && !isOpen(pathname)) {
-    return (
-      <div style={centered}>
-        <div style={{ textAlign: "center" }}>
-          <h1 style={{ marginBottom: 16 }}>${text.signIn}</h1>
-          {signInFailed ? <p role="alert" style={{ marginBottom: 16 }}>${failed}</p> : null}
-          <button type="button" style={primaryButton} onClick={signIn}>
-            ${text.signIn}
-          </button>
-        </div>
-      </div>
-    );
+    return <SignIn failed={signInFailed} />;
   }
   return (
     <SessionContext.Provider value={state.kind === "authed" ? { user: state.user, signOut } : null}>
@@ -205,11 +195,6 @@ const centered: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   minHeight: "100vh",
-};
-const primaryButton: CSSProperties = {
-  padding: "8px 20px",
-  fontSize: 16,
-  cursor: "pointer",
 };
 `,
     "src/auth/AuthGate.tsx",

@@ -11,6 +11,8 @@ import {
   localizedRaw,
   localizedText,
 } from "../i18n-emit.js";
+import { enumBadgeValueExpr } from "../model-text-sites.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderPrimitive } from "../render-primitive.js";
 import {
   namedArgValue,
@@ -21,7 +23,8 @@ import {
   unwrapTextLiteral,
 } from "../shared/args.js";
 import type { WalkContext } from "../walker-core.js";
-import { positionalChildren, styleAttr, testidAttr, walk } from "../walker-core.js";
+import { emitExpr, positionalChildren, styleAttr, testidAttr, walk } from "../walker-core.js";
+import { enumTypeOf } from "./text.js";
 
 /** An element, or a choice between elements (`t.best != null ? Text { t.best } : …`). */
 const isMarkup = (e: ExprIR): boolean =>
@@ -46,12 +49,18 @@ export function emitStat(call: ExprIR & { kind: "call" }, ctx: WalkContext, dept
   // dropping the only way to put a currency figure on a KPI card.
   const valueArg = positionalArgs(call)[1];
   const nestedValue = valueArg && isMarkup(valueArg) ? walk(valueArg, ctx, depth + 1) : undefined;
+  // An enum value shows the label its badge shows.
+  const enumText = (slot: number): string | undefined => {
+    const arg = isReferencePair(ctx) ? positionalArgs(call)[slot] : undefined;
+    const of = enumTypeOf(arg, ctx);
+    return arg && of ? `{${enumBadgeValueExpr(ctx, of, emitExpr(arg, ctx))}}` : undefined;
+  };
   return renderPrimitive(ctx, "primitive-stat", {
     // `statLabel`/`statValue` are user-visible text slots — a plain literal is
     // translated through `t()` when the body opted into i18n, keyed to the
     // catalog; a dynamic slot / non-i18n target stays byte-identical.
-    label: localizedText(call, ctx, "statLabel", '""', 0),
-    value: nestedValue ?? localizedText(call, ctx, "statValue", '""', 1),
+    label: enumText(0) ?? localizedText(call, ctx, "statLabel", '""', 0),
+    value: nestedValue ?? enumText(1) ?? localizedText(call, ctx, "statValue", '""', 1),
     indent,
     closeIndent,
     testidAttr: testidAttr(call, ctx),
