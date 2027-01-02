@@ -17,8 +17,9 @@ import type {
 // the same value for the same migration.
 //
 // `test/ir/migration-identity.test.ts` pins the values.  A value carries the version
-// of the formula that made it, and the runner judges only values of one version: a
-// formula that has to change raises it, and every migrated database still starts.
+// of the formula that made it.  A formula that has to change joins `FORMULAS` as a new
+// version and the former stays: the runner compares a stored value with the identity
+// its own formula gives, so every migrated database still starts.
 
 /** Per key of a shape: part of the identity (as it is, or as the function says it),
  *  or `false` for a key that changes nothing in the database.
@@ -194,16 +195,33 @@ const STEPS: { [Op in MigrationStep["op"]]: Facts<Step<Op>> } = {
   sqlExec: { op: true, sql: true },
 };
 
-const FORMULA = "2";
+interface Formula {
+  /** What its values start with. */
+  readonly prefix: string;
+  readonly of: (steps: readonly MigrationStep[]) => unknown;
+}
 
-/** What the entry `steps` belong to does to the database: `<formula>:<hash>`. */
-export function entryIdentity(steps: readonly MigrationStep[]): string {
-  const hash = contentHash(
-    JSON.stringify(
-      steps
-        .filter((s) => s.op !== "sqlComment")
-        .map((s) => project(STEPS[s.op] as Facts<MigrationStep>, s)),
-    ),
+/** Every key of a step counts, in one order. */
+const wholeSteps = (steps: readonly MigrationStep[]): unknown =>
+  JSON.parse(JSON.stringify(steps), (_key, value: unknown) =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
   );
-  return `${FORMULA}:${hash}`;
+
+const whatTheyDo = (steps: readonly MigrationStep[]): unknown =>
+  steps
+    .filter((s) => s.op !== "sqlComment")
+    .map((s) => project(STEPS[s.op] as Facts<MigrationStep>, s));
+
+/** Every formula a ledger may hold values of, the one in use last. */
+const FORMULAS: readonly Formula[] = [
+  { prefix: "", of: wholeSteps },
+  { prefix: "2:", of: whatTheyDo },
+];
+
+/** The identity of the entry `steps` belong to under each formula, the one a ledger
+ *  takes last. */
+export function entryIdentities(steps: readonly MigrationStep[]): string[] {
+  return FORMULAS.map(({ prefix, of }) => prefix + contentHash(JSON.stringify(of(steps))));
 }
