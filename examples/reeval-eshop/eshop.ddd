@@ -32,6 +32,7 @@ system EShop {
 
       aggregate CatalogItem is optimisticallyConcurrent {
         name: string
+        sku: string
         description: string?
         price: money
         brand: CatalogBrand id
@@ -49,7 +50,7 @@ system EShop {
         invariant stockFits: availableStock <= maxStockThreshold
         invariant thresholds: restockThreshold >= 0 and restockThreshold <= maxStockThreshold
 
-        create(name: string, description: string?, price: money, brand: CatalogBrand id, type: CatalogType id,
+        create(name: string, sku: string, description: string?, price: money, brand: CatalogBrand id, type: CatalogType id,
                picture: File?, availableStock: int, restockThreshold: int, maxStockThreshold: int) requires CatalogAdmin() { }
 
         operation edit(name: string, description: string?, brand: CatalogBrand id, type: CatalogType id,
@@ -255,8 +256,8 @@ system EShop {
         address: Address
         protected buyer: Buyer id?
         protected status: OrderStatus = Submitted
-        protected description: string?
-        cardToken: string
+        protected statusNote: string?
+        internal cardToken: string
         contains lines: OrderLine[]
         entity OrderLine {
           product: Catalog.CatalogItem id
@@ -276,8 +277,9 @@ system EShop {
         derived display: string = `Order of {customerName}`
         invariant hasLines: lines.count > 0
 
-        internal create(customer: string, customerName: string, address: Address, cardToken: string, items: NewLine[])
+        internal create(customer: string, customerName: string, address: Address, card: string, items: NewLine[])
             requires customer == currentUser.id {
+          cardToken := card
           addLines(items)
           emit OrderStarted { order: id, customer: customer }
         }
@@ -303,34 +305,34 @@ system EShop {
         }
         internal operation confirmStock() requires currentUser.isSystem when status == AwaitingValidation {
           status := StockConfirmed
-          description := "All the items were confirmed with available stock."
+          statusNote := "All the items were confirmed with available stock."
           emit OrderStockConfirmed { order: id, cardToken: cardToken, amount: total }
         }
         internal operation rejectStock(missing: Catalog.CatalogItem id[]) requires currentUser.isSystem when status == AwaitingValidation {
           status := Cancelled
-          description := `The product items don't have stock: ({lines.where(l => missing.contains(l.product)).map(l => l.productName).join(", ")}).`
+          statusNote := `The product items don't have stock: ({lines.where(l => missing.contains(l.product)).map(l => l.productName).join(", ")}).`
           emit OrderCancelled { order: id, lines: stockLines(), stockTaken: false }
         }
         internal operation markPaid() requires currentUser.isSystem when status == StockConfirmed {
           status := Paid
-          description := "The payment was performed."
+          statusNote := "The payment was performed."
           emit OrderPaid { order: id }
         }
         internal operation paymentFailed() requires currentUser.isSystem when status == StockConfirmed {
           status := Cancelled
-          description := "The payment was declined."
+          statusNote := "The payment was declined."
           emit OrderCancelled { order: id, lines: stockLines(), stockTaken: true }
         }
         operation ship() requires Ships() when status == Paid {
           status := Shipped
-          description := "The order was shipped."
+          statusNote := "The order was shipped."
           emit OrderShipped { order: id, customerName: customerName }
         }
         operation cancel() requires customer == currentUser.id or Ships()
             when status == Submitted or status == StockConfirmed {
           emit OrderCancelled { order: id, lines: stockLines(), stockTaken: status == StockConfirmed }
           status := Cancelled
-          description := "The order was cancelled."
+          statusNote := "The order was cancelled."
         }
       }
 
@@ -353,7 +355,7 @@ system EShop {
           let basket = send Baskets.MyBasket { }
           precondition basketNotEmpty: basket.lines.count > 0
           let order = send CreateOrder {
-            customer: currentUser.id, customerName: currentUser.name, address: cmd.address, cardToken: cmd.cardToken,
+            customer: currentUser.id, customerName: currentUser.name, address: cmd.address, card: cmd.cardToken,
             items: basket.lines.map(l => NewLine { product: l.product, name: l.name, unitPrice: l.unitPrice, discount: 0, units: l.quantity })
           }
           if let b = Buyer.findBy(identity: currentUser.id) {
@@ -640,7 +642,7 @@ system EShop {
       body: QueryView { of: ShopApi.getOrderById(id: id), single: true, loading: Loader {}, empty: Empty { "No such order." },
         data: o => Stack {
           Heading { "Order", level: 1 },
-          Stack { fields(of: Order, from: o, except: [cardToken, customer]) },
+          Stack { fields(of: Order, from: o, except: [customer]) },
           Table { rows: o.lines, columns(of: OrderLine) },
           actions(of: Order, via: [ShopApi], id: id, from: o)
         } }
@@ -716,7 +718,7 @@ system EShop {
             loading: Loader {}, empty: Empty { "No orders." },
             data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
               Column { "Order", o => Anchor { "Open", to: OrderPage(o.id) } },
-              columns(of: Order, except: [customer, buyer, description, cardToken]) } }
+              columns(of: Order, except: [customer, buyer, statusNote]) } }
         }
       }
     }
@@ -727,9 +729,9 @@ system EShop {
   test e2e "one search endpoint takes any mix of filters" against api as { id: "admin", role: "storeAdmin" } {
     let b = ShopApi.createCatalogBrand(brand: "Daybird 1")
     let t = ShopApi.createCatalogType(label: "Footwear 1")
-    let boots = ShopApi.createCatalogItem(name: "Boots 1", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    let boots = ShopApi.createCatalogItem(sku: "S", name: "Boots 1", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
     let t2 = ShopApi.createCatalogType(label: "Climbing 1")
-    ShopApi.createCatalogItem(name: "Rope 1", price: "20.00", brand: b.id, type: t2.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    ShopApi.createCatalogItem(sku: "S", name: "Rope 1", price: "20.00", brand: b.id, type: t2.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
     expect(ShopApi.searchItems(type: t2.id).total).toBe(1)
     expect(ShopApi.searchItems(text: "oots 1").total).toBe(1)
     expect(ShopApi.searchItems(brand: b.id).total).toBe(2)
@@ -739,14 +741,14 @@ system EShop {
   test e2e "stock is capped at the maximum" against api as { id: "admin", role: "storeAdmin" } {
     let b = ShopApi.createCatalogBrand(brand: "Daybird 2")
     let t = ShopApi.createCatalogType(label: "Footwear 2")
-    let boots = ShopApi.createCatalogItem(name: "Boots 2", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    let boots = ShopApi.createCatalogItem(sku: "S", name: "Boots 2", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
     ShopApi.addStock(id: boots.id, quantity: 100)
     expect(ShopApi.getCatalogItemById(id: boots.id).availableStock).toBe(10)
   }
   test e2e "an order goes from the basket to shipped" against api as { id: "admin", role: "storeAdmin" } {
     let b = ShopApi.createCatalogBrand(brand: "Daybird 3")
     let t = ShopApi.createCatalogType(label: "Footwear 3")
-    let boots = ShopApi.createCatalogItem(name: "Boots 3", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    let boots = ShopApi.createCatalogItem(sku: "S", name: "Boots 3", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
     as { id: "ann-3", name: "Ann", role: "customer", permissions: [] }
     ShopApi.addToMyBasket(product: boots.id, quantity: 1)
     ShopApi.addToMyBasket(product: boots.id, quantity: 2)
@@ -775,7 +777,7 @@ system EShop {
   test e2e "an order without enough stock is cancelled and names the product" against api as { id: "admin", role: "storeAdmin" } {
     let b = ShopApi.createCatalogBrand(brand: "Daybird 4")
     let t = ShopApi.createCatalogType(label: "Footwear 4")
-    let boots = ShopApi.createCatalogItem(name: "Boots 4", price: "10.00", brand: b.id, type: t.id, availableStock: 1, restockThreshold: 1, maxStockThreshold: 10)
+    let boots = ShopApi.createCatalogItem(sku: "S", name: "Boots 4", price: "10.00", brand: b.id, type: t.id, availableStock: 1, restockThreshold: 1, maxStockThreshold: 10)
     as { id: "ann-4", name: "Ann", role: "customer", permissions: [] }
     ShopApi.addToMyBasket(product: boots.id, quantity: 2)
     let o = ShopApi.placeOrder(address: { street: "1 Main St", city: "Redmond", state: "WA", country: "US", zipCode: "98052" }, cardHolder: "Ann", cardType: Visa, cardToken: "tok")
@@ -783,13 +785,13 @@ system EShop {
     settle
     let r = ShopApi.getOrderById(id: o)
     expect(r.status).toBe(Cancelled)
-    expect(r.description).toContain("Boots")
+    expect(r.statusNote).toContain("Boots")
     expect(ShopApi.getCatalogItemById(id: boots.id).availableStock).toBe(1)
   }
   test e2e "a declined card cancels the order and returns the stock" against api as { id: "admin", role: "storeAdmin" } {
     let b = ShopApi.createCatalogBrand(brand: "Daybird 5")
     let t = ShopApi.createCatalogType(label: "Footwear 5")
-    let boots = ShopApi.createCatalogItem(name: "Boots 5", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    let boots = ShopApi.createCatalogItem(sku: "S", name: "Boots 5", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
     as { id: "ann-5", name: "Ann", role: "customer", permissions: [] }
     ShopApi.addToMyBasket(product: boots.id, quantity: 2)
     let o = ShopApi.placeOrder(address: { street: "1 Main St", city: "Redmond", state: "WA", country: "US", zipCode: "98052" }, cardHolder: "Ann", cardType: Visa, cardToken: "declined")
@@ -801,12 +803,17 @@ system EShop {
   test e2e "an empty basket cannot be checked out, and a customer cannot edit the catalog" against api as { id: "admin", role: "storeAdmin" } {
     let b = ShopApi.createCatalogBrand(brand: "Daybird 6")
     let t = ShopApi.createCatalogType(label: "Footwear 6")
-    let boots = ShopApi.createCatalogItem(name: "Boots 6", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
+    let boots = ShopApi.createCatalogItem(sku: "S", name: "Boots 6", price: "10.00", brand: b.id, type: t.id, availableStock: 5, restockThreshold: 1, maxStockThreshold: 10)
     as { id: "ann-6", name: "Ann", role: "customer", permissions: [] }
     expect(ShopApi.placeOrder(address: { street: "1 Main St", city: "Redmond", state: "WA", country: "US", zipCode: "98052" }, cardHolder: "Ann", cardType: Visa, cardToken: "tok")).toThrow(422)
     expect(ShopApi.changePrice(id: boots.id, newPrice: "1.00")).toThrow(403)
     expect(ShopApi.subscribe(type: OrderShipped, url: "http://127.0.0.1/x", grantUrl: "http://127.0.0.1/x", token: "t")).toThrow(422)
   }
+}
+
+migration "status-note-and-sku" {
+  Order.description -> statusNote
+  CatalogItem.sku := name
 }
 
 language ShopWords {

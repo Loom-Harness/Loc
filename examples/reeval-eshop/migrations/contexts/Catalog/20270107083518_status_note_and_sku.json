@@ -1,0 +1,283 @@
+{
+  "format": 2,
+  "version": "20270107083518",
+  "parent": "20270103083518_initial",
+  "chain": "context",
+  "module": "Catalog",
+  "name": "StatusNoteAndSku",
+  "storageName": "pg",
+  "host": "api",
+  "steps": [
+    {
+      "op": "addColumn",
+      "table": "catalog_items",
+      "schema": "catalog",
+      "column": {
+        "name": "sku",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": true
+      }
+    },
+    {
+      "op": "backfillColumn",
+      "table": "catalog_items",
+      "schema": "catalog",
+      "column": "sku",
+      "valueSql": "\"name\"",
+      "onlyNull": true,
+      "outsideTransaction": true,
+      "setNotNull": true
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "catalog_brands",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "brand",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "catalog_brands_brand_uq",
+            "table": "catalog_brands",
+            "columns": [
+              "brand"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "CatalogBrand"
+      },
+      {
+        "name": "catalog_items",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "sku",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "description",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "brand_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "type_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "picture",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "available_stock",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "restock_threshold",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "max_stock_threshold",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "on_reorder",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "default": "FALSE"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "brand_id",
+            "refTable": "catalog_brands",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "type_id",
+            "refTable": "catalog_types",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "catalog_items_name_uq",
+            "table": "catalog_items",
+            "columns": [
+              "name"
+            ],
+            "unique": true
+          },
+          {
+            "name": "catalog_items_brand_id_idx",
+            "table": "catalog_items",
+            "columns": [
+              "brand_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "catalog_items_type_id_idx",
+            "table": "catalog_items",
+            "columns": [
+              "type_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "catalog_items_picture_file_idx",
+            "table": "catalog_items",
+            "columns": [
+              "picture"
+            ],
+            "unique": false,
+            "using": "gin"
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "CatalogItem"
+      },
+      {
+        "name": "catalog_types",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "label",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "catalog_types_label_uq",
+            "table": "catalog_types",
+            "columns": [
+              "label"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "CatalogType"
+      }
+    ]
+  }
+}
