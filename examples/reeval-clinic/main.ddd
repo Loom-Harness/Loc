@@ -1,0 +1,417 @@
+// Clinic scheduling: one tenant per clinic.
+enum WeekDay { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday }
+
+// Gregorian day of week; `date` has no weekday of its own.
+function weekdayNumber(y: int, m: int, d: int): int =
+  (d + y + y.divTrunc(4) - y.divTrunc(100) + y.divTrunc(400) + (31 * m).divTrunc(12)) % 7
+function weekdayOf(day: date): WeekDay = match {
+  dayNumber(day) == 0 => WeekDay.Sunday
+  dayNumber(day) == 1 => WeekDay.Monday
+  dayNumber(day) == 2 => WeekDay.Tuesday
+  dayNumber(day) == 3 => WeekDay.Wednesday
+  dayNumber(day) == 4 => WeekDay.Thursday
+  dayNumber(day) == 5 => WeekDay.Friday
+  else => WeekDay.Saturday
+}
+function dayNumber(day: date): int = day.month() > 2
+  ? weekdayNumber(day.year(), day.month() - 2, day.day())
+  : weekdayNumber(day.year() - 1, day.month() + 10, day.day())
+function clock(minutes: int): string =
+  string(minutes.divTrunc(60)).padStart(2, "0") + ":" + string(minutes % 60).padStart(2, "0")
+
+system Praxis {
+  roles {
+    reception
+    clinician
+    clinicAdmin
+    patientUser
+    scheduler
+  }
+  user { id: string  name: string?  email: string  role: string  tenantId: Clinic id  permissions: string[] }
+  user Scheduler { role: scheduler }
+  auth {
+    enforcement: denyByDefault
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      audience: env("OIDC_AUDIENCE")
+    }
+  }
+
+  subdomain Care {
+    sensitivity { phi }
+    tenancy using Clinic
+    permissions { clinicsFound, deliveriesManage }
+
+    context Directory has handlers {
+      aggregate Clinic is optimisticallyConcurrent {
+        name: string
+        city: string
+        create(name: string, city: string) requires currentUser.permissions.contains(permissions.clinicsFound) { }
+        operation rename(name: string) requires currentUser.permissions.contains(permissions.clinicsFound) { this.name := name }
+      }
+      policy { read Clinic requires currentUser.id != "" }
+    }
+
+    // The hourly tick has no clinic; it enters each one.
+    context Clock has handlers {
+      policy {
+        read DeadLetter requires currentUser.permissions.contains(permissions.deliveriesManage)
+        write DeadLetter requires currentUser.permissions.contains(permissions.deliveriesManage)
+      }
+      event HourStruck { at: datetime }
+      published event ReminderRound is tenantOwned { at: datetime }
+      channel Rounds { carries: ReminderRound  delivery: queue  retention: work }
+      workflow reminderRounds {
+        on(t: HourStruck) {
+          for c in Clinic.all() { with currentTenant = c.id { emit ReminderRound { at: t.at } } }
+        }
+      }
+    }
+
+    context Scheduling has multitenancy, handlers {
+      enum AppointmentStatus { Booked, CheckedIn, Completed, Cancelled, NoShow }
+
+      policy Admin(): bool = currentUser.role == clinicAdmin
+      policy FrontDesk(): bool = currentUser.role == reception or currentUser.role == clinicAdmin
+      policy Staff(): bool = currentUser.role == reception or currentUser.role == clinicAdmin or currentUser.role == clinician
+      policy Booking(): bool = currentUser.role == scheduler
+
+      // A time of day in the clinic's own clock.
+      valueObject ClockTime {
+        hour: int
+        minute: int
+        invariant realHour: hour >= 0 and hour <= 23
+        invariant realMinute: minute >= 0 and minute <= 59
+        derived minutes: int = hour * 60 + minute
+      }
+
+      aggregate Practitioner is optimisticallyConcurrent {
+        name: string
+        specialty: string
+        account: string
+        protected active: bool = true
+        contains hours: WorkingHours[]
+        entity WorkingHours { weekday: WeekDay, opens: int, closes: int }
+        derived display: string = name
+        unique (account)
+        invariant hoursRunForward: hours.all(h => h.opens < h.closes)
+
+        create(name: string, specialty: string, account: string) requires Admin() { }
+        operation addHours(weekday: WeekDay, opens: ClockTime, closes: ClockTime) requires Admin() {
+          precondition forward: opens.minutes < closes.minutes
+          precondition free: hours.all(h => h.weekday != weekday or h.closes <= opens.minutes or h.opens >= closes.minutes)
+          hours += WorkingHours { weekday: weekday, opens: opens.minutes, closes: closes.minutes }
+        }
+        operation clearHours(weekday: WeekDay) requires Admin() {
+          hours := hours.where(h => h.weekday != weekday)
+        }
+        operation retire() requires Admin() when active { active := false }
+
+        function worksAt(day: date, start: int, minutes: int): bool =
+          hours.any(h => h.weekday == weekdayOf(day) and h.opens <= start and h.closes >= start + minutes)
+      }
+
+      aggregate Patient is optimisticallyConcurrent, changeAudited {
+        name: string
+        birthDate: date
+        email: string sensitive(phi) mask unless currentUser.role != clinician
+        phone: string? sensitive(phi) mask unless currentUser.role != clinician
+        account: string?
+        derived display: string = name
+        unique (account)
+        create(name: string, birthDate: date, email: string, phone: string?, account: string?) requires FrontDesk() { }
+        operation correct(name: string, email: string, phone: string?) requires FrontDesk() {
+          this.name := name
+          this.email := email
+          this.phone := phone
+        }
+        operation linkAccount(account: string) requires FrontDesk() { this.account := account }
+      }
+
+      // The registration aggregate: everything booked for one practitioner on one day.
+      aggregate DaySheet is optimisticallyConcurrent {
+        practitioner: Practitioner id
+        day: date
+        contains slots: Slot[]
+        entity Slot { appointment: Appointment id, start: int, minutes: int }
+        unique (practitioner, day)
+        invariant noOverlap: slots.all(a => slots.all(b =>
+          a.appointment == b.appointment or a.start + a.minutes <= b.start or b.start + b.minutes <= a.start))
+
+        internal create(practitioner: Practitioner id, day: date) requires Booking() { }
+        internal operation reserve(appointment: Appointment id, start: int, minutes: int) requires Booking() {
+          precondition slotFree: slots.all(s => s.start + s.minutes <= start or start + minutes <= s.start)
+          slots += Slot { appointment: appointment, start: start, minutes: minutes }
+        }
+        internal operation release(appointment: Appointment id) requires Booking() {
+          slots := slots.where(s => s.appointment != appointment)
+        }
+      }
+
+      aggregate Appointment is optimisticallyConcurrent, changeAudited, timestamped {
+        practitioner: Practitioner id
+        patient: Patient id
+        day: date
+        start: int
+        minutes: int
+        reason: string
+        protected status: AppointmentStatus = Booked
+        protected remindedAt: datetime?
+        derived time: string = clock(start) + "–" + clock(start + minutes)
+        derived display: string = day.format("yyyy-MM-dd") + " " + clock(start)
+        invariant reasonableLength: minutes >= 5 and minutes <= 240
+
+        internal create(practitioner: Practitioner id, patient: Patient id, day: date, start: int, minutes: int, reason: string)
+        internal operation move(day: date, start: int, minutes: int) when status == Booked {
+          this.day := day
+          this.start := start
+          this.minutes := minutes
+          remindedAt := null
+        }
+        internal operation markCancelled() when status == Booked { status := Cancelled }
+        operation checkIn() requires FrontDesk() when status == Booked { status := CheckedIn }
+        operation complete() requires Staff() when status == CheckedIn { status := Completed }
+        operation markNoShow() requires FrontDesk() when status == Booked {
+          precondition dayReached: day <= today()
+          status := NoShow
+        }
+        internal operation remind() requires currentUser.isSystem when status == Booked and remindedAt == null {
+          remindedAt := now()
+          emit ReminderDue { appointment: id, patient: patient, day: day, time: clock(start) }
+        }
+      }
+
+      criterion SheetOf(p: Practitioner id, d: date) of DaySheet = this.practitioner == p and this.day == d
+      criterion OnDay(p: Practitioner id, d: date) of Appointment = this.practitioner == p and this.day == d
+      criterion OfPatient(p: Patient id) of Appointment = this.patient == p
+      criterion Mine of Appointment = exists Patient as p where p.id == this.patient and p.account == currentUser.id
+      criterion Unreminded(until: date) of Appointment =
+        this.status == Booked and this.remindedAt == null and this.day <= until
+      criterion MyPatient() of Patient = this.account == currentUser.id
+      criterion MyPractitioner() of Practitioner = this.account == currentUser.id
+
+      error NotAvailable { reason: string }
+
+      // Booking: the appointment and its slot on the day sheet commit together.
+      workflow booking {
+        create(practitioner: Practitioner id, patient: Patient id, day: date, at: ClockTime, minutes: int, reason: string): Appointment id or NotAvailable
+            requires Staff() or currentUser.role == patientUser {
+          precondition notPast: day >= today()
+          let who = Patient.get(patient)
+          let doctor = Practitioner.get(practitioner)
+          if not doctor.active or not doctor.worksAt(day, at.minutes, minutes) {
+            fail NotAvailable { reason: "outside-hours" }
+          }
+          let booked = send CreateAppointment { practitioner: doctor.id, patient: who.id, day: day, start: at.minutes, minutes: minutes, reason: reason }
+          with currentUser = Scheduler {
+            if let sheet = DaySheet.find(SheetOf(practitioner, day)) {
+              send ReserveDaySheet { id: sheet.id, appointment: booked, start: at.minutes, minutes: minutes }
+            } else {
+              let fresh = send CreateDaySheet { practitioner: practitioner, day: day }
+              send ReserveDaySheet { id: fresh, appointment: booked, start: at.minutes, minutes: minutes }
+            }
+          }
+          return booked
+        }
+      }
+
+      workflow rescheduling {
+        create(appointment: Appointment id, day: date, at: ClockTime, minutes: int): Appointment id or NotAvailable
+            requires Staff() or currentUser.role == patientUser {
+          precondition notPast: day >= today()
+          let a = Appointment.get(appointment)
+          let doctor = Practitioner.get(a.practitioner)
+          if not doctor.active or not doctor.worksAt(day, at.minutes, minutes) {
+            fail NotAvailable { reason: "outside-hours" }
+          }
+          send MoveAppointment { id: appointment, day: day, start: at.minutes, minutes: minutes }
+          with currentUser = Scheduler {
+            if let old = DaySheet.find(SheetOf(doctor.id, a.day)) {
+              send ReleaseDaySheet { id: old.id, appointment: appointment }
+            }
+            if let sheet = DaySheet.find(SheetOf(doctor.id, day)) {
+              send ReserveDaySheet { id: sheet.id, appointment: appointment, start: at.minutes, minutes: minutes }
+            } else {
+              let fresh = send CreateDaySheet { practitioner: doctor.id, day: day }
+              send ReserveDaySheet { id: fresh, appointment: appointment, start: at.minutes, minutes: minutes }
+            }
+          }
+          return appointment
+        }
+      }
+
+      workflow cancelling {
+        create(appointment: Appointment id) requires Staff() or currentUser.role == patientUser {
+          let a = Appointment.get(appointment)
+          send MarkCancelled { id: appointment }
+          with currentUser = Scheduler {
+            if let sheet = DaySheet.find(SheetOf(a.practitioner, a.day)) {
+              send ReleaseDaySheet { id: sheet.id, appointment: appointment }
+            }
+          }
+        }
+      }
+
+      query DayView { practitioner: Practitioner id, day: date }
+      queryHandler DayView(q: DayView): Appointment[] requires Staff() {
+        return Appointment.all(OnDay(q.practitioner, q.day), sort: [start asc])
+      }
+      query MyAppointments { }
+      queryHandler MyAppointments(q: MyAppointments): Appointment[] requires currentUser.role == patientUser {
+        return Appointment.all(Mine, sort: [day desc, start asc])
+      }
+      query AppointmentsOf { patient: Patient id }
+      queryHandler AppointmentsOf(q: AppointmentsOf): Appointment[] requires Staff() {
+        return Appointment.all(OfPatient(q.patient), sort: [day desc, start asc])
+      }
+
+      projection ClinicLoad requires Staff() {
+        status: AppointmentStatus
+        appointments: int
+        bookedMinutes: long
+        from Appointment as a
+        group by a.status
+        select status = a.status, appointments = count(), bookedMinutes = sum(a.minutes)
+      }
+      projection DayLoad requires Staff() {
+        day: date
+        appointments: int
+        from Appointment as a
+        where a.status != Cancelled
+        group by a.day
+        select day = a.day, appointments = count()
+      }
+
+      // Reminders: tick → per clinic → per appointment → mark → mail.
+      event AppointmentNear { appointment: Appointment id }
+      event ReminderDue { appointment: Appointment id, patient: Patient id, day: date, time: string }
+      channel Reminders { carries: [AppointmentNear, ReminderDue]  delivery: queue  retention: work }
+
+      workflow reminderScan {
+        on(r: Clock.ReminderRound) {
+          for a in Appointment.all(Unreminded(r.at.toDate().addDays(1))) { emit AppointmentNear { appointment: a.id } }
+        }
+      }
+      workflow reminderMark { on(n: AppointmentNear) { send RemindAppointment { id: n.appointment } } }
+      workflow reminderMail {
+        on(d: ReminderDue) {
+          let p = Patient.get(d.patient)
+          mail.send(exposed(p.email), "Your appointment / Ihr Termin", `{p.name}: {d.day.format("yyyy-MM-dd")} {d.time}`)
+        }
+      }
+
+      policy {
+        read Practitioner requires currentUser.id != ""
+        read Patient requires currentUser.isSystem or currentUser.id != ""
+        read DaySheet requires Booking()
+        read Appointment requires currentUser.isSystem or currentUser.id != ""
+        read AuditEntry requires Admin()
+        read DeadLetter requires currentUser.permissions.contains(permissions.deliveriesManage)
+        write DeadLetter requires currentUser.permissions.contains(permissions.deliveriesManage)
+
+        allow local on Patient when currentUser.role != patientUser
+        allow local on Patient as p when currentUser.role == patientUser where p.account == currentUser.id
+        allow local on Appointment when FrontDesk()
+        allow local on Appointment as a when currentUser.role == clinician
+          where exists Practitioner as d where d.id == a.practitioner and d.account == currentUser.id
+        allow local on Appointment as a when currentUser.role == patientUser
+          where exists Patient as p where p.id == a.patient and p.account == currentUser.id
+      }
+    }
+
+    context Records has multitenancy, handlers {
+      policy Doctor(): bool = currentUser.role == clinician
+      policy ClinicStaff(): bool = currentUser.role == reception or currentUser.role == clinicAdmin or currentUser.role == clinician
+
+      // The author is the treating practitioner; the row rule below keeps every other practitioner out.
+      aggregate ClinicalNote is optimisticallyConcurrent, changeAudited, timestamped {
+        immutable patient: Scheduling.Patient id
+        immutable appointment: Scheduling.Appointment id
+        immutable author: string
+        text: string sensitive(phi) mask unless currentUser.role == clinician
+        diagnosis: string? sensitive(phi) mask unless currentUser.role == clinician
+        create(patient: Scheduling.Patient id, appointment: Scheduling.Appointment id, author: string, text: string, diagnosis: string?)
+          requires Doctor() and author == currentUser.id
+            and exists Scheduling.Appointment as a where a.id == appointment and a.patient == patient { }
+        operation amend(text: string, diagnosis: string?) requires Doctor() and author == currentUser.id {
+          this.text := text
+          this.diagnosis := diagnosis
+        }
+      }
+
+      aggregate PatientDocument is optimisticallyConcurrent, timestamped {
+        immutable patient: Scheduling.Patient id
+        title: string
+        file: File
+        create(patient: Scheduling.Patient id, title: string, file: File) requires ClinicStaff() { }
+        destroy requires ClinicStaff() { }
+      }
+
+      criterion NotesOf(p: Scheduling.Patient id) of ClinicalNote = this.patient == p
+      criterion DocumentsOf(p: Scheduling.Patient id) of PatientDocument = this.patient == p
+      query NotesOfPatient { patient: Scheduling.Patient id }
+      queryHandler NotesOfPatient(q: NotesOfPatient): ClinicalNote[] requires ClinicStaff() {
+        return ClinicalNote.all(NotesOf(q.patient))
+      }
+      query DocumentsOfPatient { patient: Scheduling.Patient id }
+      queryHandler DocumentsOfPatient(q: DocumentsOfPatient): PatientDocument[] requires currentUser.id != "" {
+        return PatientDocument.all(DocumentsOf(q.patient))
+      }
+
+      policy {
+        read ClinicalNote requires ClinicStaff()
+        read PatientDocument requires currentUser.id != ""
+        read AuditEntry requires Doctor()
+        allow local on ClinicalNote when currentUser.role == reception or currentUser.role == clinicAdmin
+        allow local on ClinicalNote as n when currentUser.role == clinician where n.author == currentUser.id
+        allow local on PatientDocument when ClinicStaff()
+        allow local on PatientDocument as d when currentUser.role == patientUser
+          where exists Scheduling.Patient as p where p.id == d.patient and p.account == currentUser.id
+      }
+    }
+  }
+
+  timerSource hourly { for: HourStruck, cron: "0 * * * *" }
+
+  storage pg { type: postgres }
+  storage blobs { type: localDisk }
+  storage post { type: smtp, config: { from: "no-reply@praxis.test" } }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource clockState { for: Clock, kind: state, use: pg }
+  resource schedulingState { for: Scheduling, kind: state, use: pg, index: [DaySheet.day, Appointment.remindedAt, Appointment.day, Appointment.patient, Appointment.status] }
+  resource recordsState { for: Records, kind: state, use: pg, index: [ClinicalNote.author, ClinicalNote.patient, PatientDocument.patient] }
+  resource documents { for: Records, kind: objectStore, use: blobs }
+  resource mail { for: Scheduling, kind: mailer, use: post }
+
+  api CareApi has routes(of: Care) {
+    httpStatus NotAvailable -> 409
+    route GET "/appointments/day" send Scheduling.DayView
+    route GET "/appointments/mine" send Scheduling.MyAppointments
+    route GET "/appointments/of_patient" send Scheduling.AppointmentsOf
+    route GET "/clinical_notes/of_patient" send Records.NotesOfPatient
+    route GET "/patient_documents/of_patient" send Records.DocumentsOfPatient
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Directory, Clock, Scheduling, Records]
+    resources: [directoryState, clockState, schedulingState, recordsState, documents, mail]
+    serves: CareApi
+    auth: required
+    tenant: user.tenantId
+    port: 4000
+  }
+}
+
+language PraxisWords {
+  term Clinic { plural: Clinics }
+  term Practitioner { plural: Practitioners }
+  term Patient { plural: Patients }
+  term DaySheet { plural: DaySheets }
+  term Slot { plural: Slots }
+  term WorkingHours { plural: WorkingHours }
+  term Appointment { plural: Appointments }
+  term ClinicalNote { plural: ClinicalNotes }
+  term PatientDocument { plural: PatientDocuments }
+}
