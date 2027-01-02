@@ -1,0 +1,768 @@
+// A multi-tenant freight-forwarding platform (re-evaluation #9452).
+// Each tenant is a forwarding company; staff and customers use the same system.
+
+valueObject LegPlan {
+  seq: int
+  origin: string
+  destination: string
+  carrier: string
+}
+
+system Freight {
+  user {
+    id: string
+    email: string
+    tenantId: Forwarder id
+    role: string
+    customerId: Customer id?
+    permissions: string[]
+  }
+
+  roles {
+    sales
+    desk
+    accounts
+    client
+  }
+
+  auth {
+    enforcement: denyByDefault
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      audience: env("OIDC_AUDIENCE")
+    }
+  }
+
+  subdomain Platform {
+    tenancy using Forwarder
+    permissions { tenantsFound }
+
+    context Tenants has handlers {
+      aggregate Forwarder is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires currentUser.permissions.contains(tenantsFound) { }
+      }
+      policy { read Forwarder requires currentUser.id != "" }
+    }
+  }
+
+  subdomain Sales {
+    context Quoting has multitenancy, handlers {
+      policy IsSales(): bool = currentUser.role == sales
+      policy IsStaff(): bool = currentUser.role == sales or currentUser.role == desk or currentUser.role == accounts
+
+      aggregate Customer is optimisticallyConcurrent has crud(requires: IsSales) {
+        name: string
+        email: string
+        currency: Currency
+        unique (name)
+        derived display: string = name
+      }
+
+      enum QuoteStatus { Draft, Sent, Accepted, Declined }
+
+      aggregate Quote is optimisticallyConcurrent {
+        immutable customer: Customer id
+        immutable currency: Currency
+        immutable reference: string
+        status: QuoteStatus = Draft
+        marginPercent: decimal = 0 mask unless IsStaff()
+        // What the customer sees and accepts; fixed when the quote is sent.
+        price: money = 0
+        contains legs: QuoteLeg[]
+
+        entity QuoteLeg {
+          seq: int
+          origin: string
+          destination: string
+          carrier: string
+          cost: money mask unless IsStaff()
+        }
+
+        unique (reference)
+        derived display: string = reference
+        derived cost: money = legs.sum(l => l.cost)
+        derived nextPrice: money = legs.sum(l => l.cost) * (1 + marginPercent / 100)
+
+        create(customer: Customer id, currency: Currency, reference: string) requires IsSales() { }
+
+        operation addLeg(origin: string, destination: string, carrier: string, cost: money)
+            requires IsSales() when status == Draft {
+          precondition positiveCost: cost > 0
+          legs += QuoteLeg { seq: legs.count + 1, origin: origin, destination: destination, carrier: carrier, cost: cost }
+        }
+
+        operation setMargin(percent: decimal) requires IsSales() when status == Draft {
+          precondition sane: percent >= 0 and percent <= 100
+          marginPercent := percent
+        }
+
+        operation send() requires IsSales() when status == Draft {
+          precondition hasLegs: legs.count > 0
+          price := exposed(nextPrice)
+          status := Sent
+        }
+
+        operation accept() requires currentUser.customerId == customer when status == Sent {
+          status := Accepted
+          emit QuoteAccepted {
+            quote: id, reference: reference, customer: customer, currency: currency, price: price,
+            legs: legs.map(l => LegPlan { seq: l.seq, origin: l.origin, destination: l.destination, carrier: l.carrier })
+          }
+        }
+
+        operation decline() requires currentUser.customerId == customer when status == Sent { status := Declined }
+      }
+
+      // The currency is the customer's, not the caller's to choose.
+      command OpenQuote { customer: Customer id, reference: string }
+      commandHandler OpenQuote(cmd: OpenQuote): Quote id requires IsSales() {
+        let c = Customer.get(cmd.customer)
+        let q = Quote.create(customer: cmd.customer, currency: c.currency, reference: cmd.reference)
+        return q.id
+      }
+
+      published event QuoteAccepted {
+        quote: Quote id
+        reference: string
+        customer: Customer id
+        currency: Currency
+        price: money
+        legs: LegPlan[]
+      }
+
+      policy {
+        read Customer requires currentUser.isSystem or currentUser.id != ""
+        read Quote requires currentUser.isSystem or currentUser.id != ""
+        allow local on Customer when IsStaff()
+        allow local on Customer as c when currentUser.role == client where c.id == currentUser.customerId
+        allow local on Quote when IsStaff()
+        allow local on Quote as q when currentUser.role == client where q.customer == currentUser.customerId and q.status != Draft
+      }
+    }
+  }
+
+  subdomain Operations {
+    context Shipping has multitenancy, handlers {
+      policy IsDesk(): bool = currentUser.role == desk
+      policy IsStaff(): bool = currentUser.role == sales or currentUser.role == desk or currentUser.role == accounts
+
+      enum ShipmentStatus { Planned, Booking, Booked, BookingFailed, Delivered }
+      enum LegStatus { Open, Booked, Undone }
+
+      aggregate Shipment is optimisticallyConcurrent {
+        immutable quote: Quoting.Quote id
+        immutable customer: Quoting.Customer id
+        immutable reference: string
+        immutable currency: Currency
+        immutable price: money
+        status: ShipmentStatus = Planned
+        attempt: int = 0
+        failure: string?
+        contains legs: Leg[]
+        contains holds: CustomsHold[]
+
+        entity Leg {
+          seq: int
+          origin: string
+          destination: string
+          carrier: string
+          status: LegStatus = Open
+          bookingRef: string?
+        }
+        entity CustomsHold { reason: string, placedAt: datetime, releasedAt: datetime? }
+
+        unique (quote)
+        derived display: string = reference
+        derived openHolds: int = holds.where(h => h.releasedAt == null).count
+        derived onHold: bool = holds.any(h => h.releasedAt == null)
+
+        create(quote: Quoting.Quote id, customer: Quoting.Customer id, reference: string, currency: Currency, price: money)
+          requires currentUser.isSystem { }
+
+        operation planLegs(plan: LegPlan[]) requires currentUser.isSystem when status == Planned {
+          legs := plan.map(p => Leg { seq: p.seq, origin: p.origin, destination: p.destination, carrier: p.carrier })
+        }
+
+        // Starts booking, or starts it again after a refusal. Each attempt has its own number,
+        // so what is left of an older attempt changes nothing.
+        operation book() requires IsDesk() when status == Planned or status == BookingFailed {
+          status := Booking
+          attempt := attempt + 1
+          failure := null
+          legs := legs.map(l => Leg { seq: l.seq, origin: l.origin, destination: l.destination, carrier: l.carrier })
+          emit LegDue { shipment: id, attempt: attempt, seq: 1 }
+        }
+
+        operation legBooked(seq: int, ref: string) requires currentUser.isSystem when status == Booking {
+          legs := legs.map(l => l.seq == seq
+            ? Leg { seq: l.seq, origin: l.origin, destination: l.destination, carrier: l.carrier, status: Booked, bookingRef: ref }
+            : l)
+          if seq == legs.count {
+            status := Booked
+          } else {
+            emit LegDue { shipment: id, attempt: attempt, seq: seq + 1 }
+          }
+        }
+
+        operation legRefused(seq: int, reason: string) requires currentUser.isSystem when status == Booking {
+          failure := `Leg {seq}: {reason}`
+          emit UndoDue { shipment: id, attempt: attempt, seq: seq - 1 }
+        }
+
+        operation legUndone(seq: int) requires currentUser.isSystem when status == Booking {
+          legs := legs.map(l => l.seq == seq
+            ? Leg { seq: l.seq, origin: l.origin, destination: l.destination, carrier: l.carrier, status: Undone }
+            : l)
+          emit UndoDue { shipment: id, attempt: attempt, seq: seq - 1 }
+        }
+
+        operation undoFinished() requires currentUser.isSystem when status == Booking { status := BookingFailed }
+
+        operation placeHold(reason: string) requires IsDesk() when status != Delivered {
+          holds += CustomsHold { reason: reason, placedAt: now() }
+        }
+
+        operation releaseHolds() requires IsDesk() when onHold {
+          holds := holds.map(h => h.releasedAt == null
+            ? CustomsHold { reason: h.reason, placedAt: h.placedAt, releasedAt: now() }
+            : h)
+        }
+
+        operation deliver() requires IsDesk() when status == Booked and not onHold {
+          status := Delivered
+          emit ShipmentDelivered {
+            shipment: id, reference: reference, customer: customer, currency: currency, price: price, deliveredOn: today()
+          }
+        }
+      }
+
+      event LegDue { shipment: Shipment id, attempt: int, seq: int }
+      event UndoDue { shipment: Shipment id, attempt: int, seq: int }
+      published event ShipmentDelivered {
+        shipment: Shipment id
+        reference: string
+        customer: Quoting.Customer id
+        currency: Currency
+        price: money
+        deliveredOn: date
+      }
+      channel Deliveries { carries: ShipmentDelivered  delivery: queue  retention: work }
+
+      payload Confirmation { ref: string }
+      error Refused { reason: string }
+      // Two hand-written handlers stand in for a `port`, which cannot be generated here: see #9452.
+      // `key` is the same each time a delivery is tried again, so the carrier books once.
+      command BookWithCarrier { key: string, carrier: string, origin: string, destination: string }
+      commandHandler BookWithCarrier(cmd: BookWithCarrier): Confirmation or Refused extern requires currentUser.isSystem;
+      command CancelWithCarrier { ref: string }
+      commandHandler CancelWithCarrier(cmd: CancelWithCarrier) extern requires currentUser.isSystem;
+
+      command OpenShipment {
+        quote: Quoting.Quote id
+        customer: Quoting.Customer id
+        reference: string
+        currency: Currency
+        price: money
+        legs: LegPlan[]
+      }
+      commandHandler OpenShipment(cmd: OpenShipment) requires currentUser.isSystem {
+        let s = Shipment.create(quote: cmd.quote, customer: cmd.customer, reference: cmd.reference, currency: cmd.currency, price: cmd.price)
+        s.planLegs(cmd.legs)
+      }
+
+      workflow OpenOnAcceptance {
+        on(e: Quoting.QuoteAccepted) {
+          send OpenShipment { quote: e.quote, customer: e.customer, reference: e.reference, currency: e.currency, price: e.price, legs: e.legs }
+        }
+      }
+
+      // One leg per transaction. A carrier that is down makes the delivery fail; it is tried again
+      // with the same idempotency key, and parks as a dead letter that the desk can retry.
+      workflow BookLegs {
+        on(e: LegDue) {
+          let s = Shipment.get(e.shipment)
+          if s.status == Booking and s.attempt == e.attempt {
+            let leg = s.legs.where(l => l.seq == e.seq).first
+            let r = send BookWithCarrier { key: `{s.id}/{e.attempt}/{e.seq}`, carrier: leg.carrier, origin: leg.origin, destination: leg.destination }
+            match r {
+              Confirmation c => { send LegBooked { id: s.id, seq: e.seq, ref: c.ref } }
+              Refused f => { send LegRefused { id: s.id, seq: e.seq, reason: f.reason } }
+            }
+          }
+        }
+        on(e: UndoDue) {
+          let s = Shipment.get(e.shipment)
+          if s.status == Booking and s.attempt == e.attempt {
+            if e.seq == 0 {
+              send UndoFinished { id: s.id }
+            } else {
+              let leg = s.legs.where(l => l.seq == e.seq).first
+              send CancelWithCarrier { ref: leg.bookingRef ?? "" }
+              send LegUndone { id: s.id, seq: e.seq }
+            }
+          }
+        }
+      }
+
+      projection ShipmentBoard requires currentUser.id != "" {
+        customer: Quoting.Customer id
+        status: ShipmentStatus
+        shipments: int
+        value: money
+        from Shipment as s
+        group by s.customer, s.status
+        select customer = s.customer, status = s.status, shipments = count(), value = sum(s.price)
+      }
+
+      policy {
+        read Shipment requires currentUser.isSystem or currentUser.id != ""
+        allow local on Shipment when IsStaff()
+        allow local on Shipment as s when currentUser.role == client where s.customer == currentUser.customerId
+        read DeadLetter requires IsDesk()
+        write DeadLetter requires IsDesk()
+      }
+    }
+  }
+
+  // `operations` is the only backend that may serve tenant data: it hosts the tenant registry, and
+  // a context lives in one deployable. So `finance` is a listener behind the broker that owns the
+  // ledger, and the `Accounts` context, hosted by `operations`, serves invoices and claims.
+  // `has routes(of: …)` takes a whole subdomain, so the two contexts are two subdomains.
+  subdomain Ledger {
+    context Billing has multitenancy, handlers {
+      enum InvoiceStatus { Open, Paid }
+
+      aggregate Invoice is optimisticallyConcurrent {
+        immutable shipment: Shipping.Shipment id unchecked
+        immutable customer: Quoting.Customer id unchecked
+        immutable reference: string
+        immutable currency: Currency
+        immutable amount: money
+        immutable issuedOn: date
+        status: InvoiceStatus = Open
+        unique (shipment)
+        derived dueOn: date = issuedOn.addDays(30)
+        create(shipment: Shipping.Shipment id, customer: Quoting.Customer id, reference: string, currency: Currency, amount: money, issuedOn: date)
+            requires currentUser.isSystem {
+          emit InvoiceIssued {
+            shipment: shipment, customer: customer, reference: reference,
+            currency: currency, amount: amount, issuedOn: issuedOn, dueOn: dueOn
+          }
+        }
+        operation markPaid() requires currentUser.isSystem when status == Open {
+          status := Paid
+          emit InvoicePaid { shipment: shipment }
+        }
+      }
+
+      published event InvoiceIssued {
+        shipment: Shipping.Shipment id
+        customer: Quoting.Customer id
+        reference: string
+        currency: Currency
+        amount: money
+        issuedOn: date
+        dueOn: date
+      }
+      published event InvoicePaid { shipment: Shipping.Shipment id }
+      channel Ledger { carries: [InvoiceIssued, InvoicePaid]  delivery: queue  retention: work }
+
+      workflow KeepLedger {
+        on(e: Shipping.ShipmentDelivered) {
+          send CreateInvoice {
+            shipment: e.shipment, customer: e.customer, reference: e.reference,
+            currency: e.currency, amount: e.price, issuedOn: e.deliveredOn
+          }
+        }
+        on(e: Accounts.PaymentRecorded) {
+          let i = Invoice.getBy(shipment: e.shipment)
+          send MarkPaid { id: i.id }
+        }
+      }
+
+      policy { read Invoice requires currentUser.isSystem }
+    }
+
+  }
+
+  subdomain Finance {
+    context Accounts has multitenancy, handlers {
+      policy IsAccounts(): bool = currentUser.role == accounts
+
+      enum BillStatus { Open, PaymentRecorded, Paid }
+
+      // The customer's copy of an invoice, kept by the ledger's events.
+      aggregate Bill is optimisticallyConcurrent {
+        immutable shipment: Shipping.Shipment id
+        immutable customer: Quoting.Customer id
+        immutable reference: string
+        immutable currency: Currency
+        immutable amount: money
+        immutable issuedOn: date
+        immutable dueOn: date
+        status: BillStatus = Open
+        unique (shipment)
+        derived display: string = reference
+        create(shipment: Shipping.Shipment id, customer: Quoting.Customer id, reference: string, currency: Currency, amount: money, issuedOn: date, dueOn: date)
+          requires currentUser.isSystem { }
+        operation recordPayment() requires IsAccounts() when status == Open {
+          status := PaymentRecorded
+          emit PaymentRecorded { shipment: shipment }
+        }
+        operation settled() requires currentUser.isSystem when status != Paid { status := Paid }
+      }
+
+      published event PaymentRecorded { shipment: Shipping.Shipment id }
+      channel Payments { carries: PaymentRecorded  delivery: queue  retention: work }
+
+      enum ClaimStatus { Filed, Upheld, Rejected }
+
+      aggregate Claim is optimisticallyConcurrent {
+        immutable bill: Bill id
+        immutable customer: Quoting.Customer id
+        immutable description: string
+        status: ClaimStatus = Filed
+        contains evidence: Evidence[]
+        entity Evidence { note: string, file: File }
+
+        create(bill: Bill id, customer: Quoting.Customer id, description: string)
+            requires currentUser.role == client and customer == currentUser.customerId {
+          precondition described: description != ""
+        }
+        operation addEvidence(note: string, file: File) requires currentUser.customerId == customer when status == Filed {
+          evidence += Evidence { note: note, file: file }
+        }
+        operation uphold() requires IsAccounts() when status == Filed { status := Upheld }
+        operation reject() requires IsAccounts() when status == Filed { status := Rejected }
+      }
+
+      command FileClaim { bill: Bill id, description: string }
+      commandHandler FileClaim(cmd: FileClaim): Claim id requires currentUser.role == client {
+        let b = Bill.get(cmd.bill)
+        let c = Claim.create(bill: cmd.bill, customer: b.customer, description: cmd.description)
+        return c.id
+      }
+
+      workflow KeepBills {
+        on(e: Billing.InvoiceIssued) {
+          send CreateBill {
+            shipment: e.shipment, customer: e.customer, reference: e.reference,
+            currency: e.currency, amount: e.amount, issuedOn: e.issuedOn, dueOn: e.dueOn
+          }
+        }
+        on(e: Billing.InvoicePaid) {
+          let b = Bill.getBy(shipment: e.shipment)
+          send SettledBill { id: b.id }
+        }
+      }
+
+      policy {
+        read Bill requires currentUser.isSystem or currentUser.id != ""
+        read Claim requires currentUser.id != ""
+        read DeadLetter requires IsAccounts()
+        write DeadLetter requires IsAccounts()
+        allow local on Bill when IsAccounts()
+        allow local on Bill as b when currentUser.role == client where b.customer == currentUser.customerId
+        allow local on Claim when IsAccounts()
+        allow local on Claim as c when currentUser.role == client where c.customer == currentUser.customerId
+      }
+    }
+  }
+
+  storage opsDb { type: postgres }
+  storage finDb { type: postgres }
+  storage bus { type: rabbitmq }
+  storage claimFiles { type: localDisk }
+
+  resource tenantsState { for: Tenants, kind: state, use: opsDb }
+  resource quotingState { for: Quoting, kind: state, use: opsDb, index: [Quote.(customer, status)] }
+  resource shippingState { for: Shipping, kind: state, use: opsDb, index: [Shipment.(customer, status)] }
+  resource billingState { for: Billing, kind: state, use: finDb }
+  resource accountsState { for: Accounts, kind: state, use: opsDb }
+  resource evidenceFiles { for: Accounts, kind: objectStore, use: claimFiles }
+  channelSource deliveriesBus { for: Deliveries, use: bus }
+  channelSource ledgerBus { for: Ledger, use: bus }
+  channelSource paymentsBus { for: Payments, use: bus }
+
+  api PlatformApi has routes(of: Platform)
+  api SalesApi has routes(of: Sales) {
+    route POST "/quotes" send Quoting.OpenQuote
+  }
+  api OperationsApi has routes(of: Operations)
+  api FinanceApi has routes(of: Finance) {
+    route POST "/claims" send Accounts.FileClaim
+  }
+
+  // ── Operations desk: staff. The scaffolded pages, plus the board. ────────────────────────────
+  ui Desk has pages(of: [SalesApi, OperationsApi, FinanceApi]), home {
+    framework: react
+    page Board {
+      route: "/board"
+      title: "Shipment board"
+      requires currentUser.role != client
+      state { pageNum: int = 1 }
+      body: Stack {
+        Heading { "Shipment board", level: 1 },
+        QueryView {
+          of: OperationsApi.listShipmentBoard(page: pageNum, pageSize: 20), paged: true,
+          loading: Skeleton { count: 4 },
+          error: Alert { "The board could not be loaded." },
+          empty: Empty { "No shipments yet." },
+          data: rows => Table {
+            rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages,
+            Column { "Customer", r => IdLink { r.customer, of: Customer } },
+            Column { "Status", r => EnumBadge { r.status } },
+            Column { "Shipments", r => Text { `{r.shipments}` } },
+            Column { "Value", r => Money { r.value } }
+          }
+        }
+      }
+    }
+  }
+
+  // ── Customer portal: every page is written here; the server decides which rows are theirs. ───
+  ui Portal {
+    framework: react
+    component Leave() {
+      action leave() { signOut() }
+      body: Button { "Sign out", onClick: leave, variant: "secondary" }
+    }
+    component PortalMenu() {
+      body: Nav { NavLink { Home() }, NavLink { Quotes() }, NavLink { Shipments() }, NavLink { Invoices() }, NavLink { Claims() } }
+    }
+    frame: Frame {
+      banner: { start: Anchor { "Customer portal", to: Home() }, end: Leave {} },
+      nav: PortalMenu {},
+      notFound: Empty { "There is no such page." }
+    }
+
+    page Home {
+      route: "/"
+      title: "Your shipments"
+      body: Stack {
+        Heading { "Your shipments", level: 1 },
+        QueryView {
+          of: OperationsApi.listShipmentBoard(),
+          loading: Skeleton { count: 2 },
+          error: Alert { "Your shipments could not be loaded." },
+          empty: Empty { "You have no shipments yet. Accept a quote to start one." },
+          data: rows => Grid { For { each: rows, r => Card { EnumBadge { r.status }, Stat { "Shipments", `{r.shipments}` } } } }
+        }
+      }
+    }
+
+    page Quotes {
+      route: "/quotes"
+      title: "Quotes"
+      state { pageNum: int = 1 }
+      body: Stack {
+        Heading { "Quotes", level: 1 },
+        QueryView {
+          of: SalesApi.listQuotes(page: pageNum, pageSize: 20), paged: true,
+          loading: Skeleton { count: 4 },
+          error: Alert { "Your quotes could not be loaded." },
+          empty: Empty { "No quotes yet." },
+          data: q => Table {
+            rows: q.items, page: pageNum, serverPaged: true, totalPages: q.totalPages,
+            Column { "Quote", r => Anchor { r.reference, to: QuotePage(r.id) } },
+            Column { "Price", r => Text { `{r.price} {r.currency}` } },
+            Column { "Status", r => EnumBadge { r.status } }
+          }
+        }
+      }
+    }
+
+    page QuotePage(id: Quote id) {
+      route: "/quotes/:id"
+      title: "Quote"
+      body: QueryView {
+        of: SalesApi.getQuoteById(id: id), single: true,
+        loading: Skeleton { count: 4 },
+        error: Alert { "This quote could not be found." },
+        data: q => Stack {
+          Heading { q.reference, level: 1 },
+          EnumBadge { q.status },
+          Stat { "Price", `{q.price} {q.currency}` },
+          Table { rows: q.legs,
+            Column { "Leg", l => Text { `{l.seq}` } },
+            Column { "From", l => Text { l.origin } },
+            Column { "To", l => Text { l.destination } },
+            Column { "Carrier", l => Text { l.carrier } }
+          },
+          Group {
+            Action { q.accept, then: navigate(Shipments()) },
+            Action { q.decline }
+          }
+        }
+      }
+    }
+
+    page Shipments {
+      route: "/shipments"
+      title: "Shipments"
+      state { pageNum: int = 1 }
+      body: Stack {
+        Heading { "Shipments", level: 1 },
+        QueryView {
+          of: OperationsApi.listShipments(page: pageNum, pageSize: 20), paged: true,
+          loading: Skeleton { count: 4 },
+          error: Alert { "Your shipments could not be loaded." },
+          empty: Empty { "No shipments yet." },
+          data: s => Table {
+            rows: s.items, page: pageNum, serverPaged: true, totalPages: s.totalPages,
+            Column { "Shipment", r => Anchor { r.reference, to: ShipmentPage(r.id) } },
+            Column { "Status", r => EnumBadge { r.status } },
+            Column { "Customs", r => Text { r.onHold ? "On hold" : "Clear" } }
+          }
+        }
+      }
+    }
+
+    page ShipmentPage(id: Shipment id) {
+      route: "/shipments/:id"
+      title: "Shipment"
+      body: QueryView {
+        of: OperationsApi.getShipmentById(id: id), single: true,
+        loading: Skeleton { count: 4 },
+        error: Alert { "This shipment could not be found." },
+        data: s => Stack {
+          Heading { s.reference, level: 1 },
+          EnumBadge { s.status },
+          Table { rows: s.legs,
+            Column { "Leg", l => Text { `{l.seq}` } },
+            Column { "From", l => Text { l.origin } },
+            Column { "To", l => Text { l.destination } },
+            Column { "Status", l => EnumBadge { l.status } }
+          },
+          Heading { "Customs", level: 2 },
+          For { each: s.holds, empty: Text { "No customs holds." }, h => Text { h.releasedAt == null ? `On hold: {h.reason}` : `Released: {h.reason}` } }
+        }
+      }
+    }
+
+    page Invoices {
+      route: "/invoices"
+      title: "Invoices"
+      state { pageNum: int = 1 }
+      body: Stack {
+        Heading { "Invoices", level: 1 },
+        QueryView {
+          of: FinanceApi.listBills(page: pageNum, pageSize: 20), paged: true,
+          loading: Skeleton { count: 4 },
+          error: Alert { "Your invoices could not be loaded." },
+          empty: Empty { "No invoices yet." },
+          data: b => Table {
+            rows: b.items, page: pageNum, serverPaged: true, totalPages: b.totalPages,
+            Column { "Invoice", r => Text { r.reference } },
+            Column { "Amount", r => Text { `{r.amount} {r.currency}` } },
+            Column { "Due", r => DateDisplay { r.dueOn } },
+            Column { "Status", r => EnumBadge { r.status } },
+            Column { "Problem?", r => Anchor { "File a claim", to: NewClaim(r.id) } }
+          }
+        }
+      }
+    }
+
+    page NewClaim(id: Bill id) {
+      route: "/invoices/:id/claim"
+      title: "File a claim"
+      body: Stack {
+        Heading { "File a claim", level: 1 },
+        Card { OperationForm { FinanceApi.fileClaim(bill: id), then: navigate(Claims()) } }
+      }
+    }
+
+    page Claims {
+      route: "/claims"
+      title: "Claims"
+      state { pageNum: int = 1 }
+      body: Stack {
+        Heading { "Claims", level: 1 },
+        QueryView {
+          of: FinanceApi.listClaims(page: pageNum, pageSize: 20), paged: true,
+          loading: Skeleton { count: 4 },
+          error: Alert { "Your claims could not be loaded." },
+          empty: Empty { "No claims. File one from an invoice." },
+          data: c => Table {
+            rows: c.items, page: pageNum, serverPaged: true, totalPages: c.totalPages,
+            Column { "Claim", r => Anchor { r.description, to: ClaimPage(r.id) } },
+            Column { "Status", r => EnumBadge { r.status } }
+          }
+        }
+      }
+    }
+
+    page ClaimPage(id: Claim id) {
+      route: "/claims/:id"
+      title: "Claim"
+      body: QueryView {
+        of: FinanceApi.getClaimById(id: id), single: true,
+        loading: Skeleton { count: 4 },
+        error: Alert { "This claim could not be found." },
+        data: c => Stack {
+          Heading { c.description, level: 1 },
+          EnumBadge { c.status },
+          Heading { "Evidence", level: 2 },
+          For { each: c.evidence, empty: Text { "No files yet." }, e => Group { Text { e.note }, FileLink { e.file } } },
+          Modal {
+            OperationForm { FinanceApi.addEvidence(id: id) },
+            title: "Add evidence",
+            trigger: Button { "Add evidence", emphasis: "primary" }
+          }
+        }
+      }
+    }
+  }
+
+  deployable operations {
+    platform: node
+    contexts: [Tenants, Quoting, Shipping, Accounts]
+    resources: [tenantsState, quotingState, shippingState, accountsState, evidenceFiles]
+    channels: [deliveriesBus, ledgerBus, paymentsBus]
+    serves: [PlatformApi, SalesApi, OperationsApi, FinanceApi]
+    auth: required
+    tenant: user.tenantId
+    port: 4000
+  }
+  deployable finance {
+    platform: node
+    contexts: [Billing]
+    resources: [billingState]
+    channels: [deliveriesBus, ledgerBus, paymentsBus]
+    serves: none
+    auth: required
+    port: 4001
+  }
+  deployable deskWeb {
+    platform: web
+    design: shadcn
+    targets: operations
+    ui: Desk { SalesApi: operations, OperationsApi: operations, FinanceApi: operations }
+    auth: ui
+    port: 3000
+  }
+  deployable portalWeb {
+    platform: web
+    design: shadcn
+    targets: operations
+    ui: Portal { SalesApi: operations, OperationsApi: operations, FinanceApi: operations }
+    auth: ui
+    port: 3001
+  }
+}
+
+language FreightWords {
+  term Forwarder { plural: Forwarders }
+  term Customer { plural: Customers }
+  term Quote { plural: Quotes }
+  term QuoteLeg { plural: QuoteLegs }
+  term Shipment { plural: Shipments }
+  term Leg { plural: Legs }
+  term CustomsHold { plural: CustomsHolds }
+  term Invoice { plural: Invoices }
+  term Bill { plural: Bills }
+  term Claim { plural: Claims }
+  term Evidence { plural: Evidence }
+}
