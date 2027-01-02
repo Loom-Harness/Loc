@@ -242,6 +242,16 @@ const KNOWN_UNREACHABLE: ReadonlyArray<{
     template: "field-input-valueobject",
     reason: "field-input-* family behind the Angular form fork — see field-input-array.",
   },
+  // --- a union's form field ---------------------------------------------------
+  // `prepareFormFieldVM` picks the template on the reference pair alone (its `live`
+  // argument, `isReferencePair`), and shadcn, the one live pack, ships it.
+  ...(["tsx", "vue", "svelte", "angular"] as const).map((format) => ({
+    format,
+    template: "field-input-variant",
+    reason:
+      "chosen only where `isReferencePair` holds, which no frozen pack and no frontend but " +
+      "React does: there a union parameter keeps the field it had.",
+  })),
   // --- the frame and its menus (`markup:frame@ui`) --------------------------
   // The shared walker emits them, but only the live tsx pack (shadcn) ships the
   // templates; every other pack is frozen, and phase ⑦ refuses the construct on

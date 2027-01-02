@@ -140,8 +140,9 @@ system ListFilters {
     DeskApi.updatePerson(id: bea.id, name: "Beatrix")
     expect(DeskApi.getPersonById(id: bea.id).name).toBe("Beatrix")
     expect(DeskApi.listPeople(q: "beat").total).toBe(1)
-    // `restore` reads the row through the same filter, so it finds none.
-    expect(DeskApi.restoreTask(id: gone.id)).toThrow(404)
+    // `restore` reads the row past the soft delete: the list finds it again.
+    DeskApi.restoreTask(id: gone.id)
+    expect(DeskApi.listTasks(q: "old").total).toBe(1)
     DeskApi.updateTask(id: roof.id, title: "Roof", note: "fixed", status: Open, urgent: false, points: 3, cost: "30.00", due: null, day: null, assignee: null, draft: false, pay: 90, pin: "x3", tags: [])
     expect(DeskApi.getTaskById(id: roof.id).status).toBe(Open)
     expect(DeskApi.listTasks(status: [Done]).total).toBe(0)

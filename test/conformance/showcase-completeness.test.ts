@@ -380,6 +380,12 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   "Nav",
   "NavSection",
   "NavLink",
+  // FilterBar / DateField / DateRangeField render on React with the shadcn pack only.
+  // Covered by `test/ir/filter-controls.test.ts` and the `filter-bar-ui` behavioral
+  // fixture.
+  "FilterBar",
+  "DateField",
+  "DateRangeField",
   // InstanceView renders on React with the shadcn pack only.  Covered by the
   // driven-primitive census and the `instance-view-ui` behavioral fixture.
   "InstanceView",
