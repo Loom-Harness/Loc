@@ -81,11 +81,10 @@ const CHECKS = {
     const email = office.getByTestId("jobs-op-update-input-email");
     assert.equal(await email.inputValue(), "a@x.test");
     await email.fill("b@x.test");
-    // Empty until now, which its mask tells from "not yours to read".
-    await office.getByTestId("jobs-op-update-input-phone").fill("040 1");
+    await office.getByTestId("jobs-op-update-input-phone").fill("040 2");
     await office.getByTestId("jobs-op-update-submit").click();
     await office.getByTestId("jobs-detail-email").getByText("b@x.test").waitFor();
-    assert.equal((await read(job)).phone, "040 1");
+    assert.equal((await read(job)).phone, "040 2");
   },
 
   "a caller who may not read it saves without changing it": async ({ as, job, read }) => {
@@ -178,7 +177,7 @@ async function main() {
     };
     const created = await call("/jobs", {
       method: "POST",
-      body: JSON.stringify({ title: "Boiler", email: "a@x.test", hours: 3, photos: [] }),
+      body: JSON.stringify({ title: "Boiler", email: "a@x.test", phone: "040 1", hours: 3, photos: [] }),
     });
     const read = (id) => call(`/jobs/${id}`);
 

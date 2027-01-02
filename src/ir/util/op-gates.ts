@@ -563,26 +563,6 @@ export function maskedPatchParams(op: OperationIR): Set<string> {
   return out;
 }
 
-/** A param of `op` only a caller its field's mask admits may send. */
-export interface MaskedParam {
-  name: string;
-  /** What the mask asks of the session, where the session alone decides it: who
-   *  reads the field when the record answers no value for it. */
-  readable?: ExprIR;
-}
-
-/** The masked merge-patch keys of `op` (`maskedPatchParams`), for the reference
- *  frontend's form: it shows such an input to a caller who reads the field, and
- *  leaves the key out for everyone else. */
-export function maskedParams(op: OperationIR, serverOnlyRole = false): MaskedParam[] {
-  return operationGates(op).flatMap((g) => {
-    const name = maskWritePresenceParam(op, g);
-    if (name === undefined) return [];
-    const readable = gateForPerson(g.expr);
-    return [{ name, ...(readByClient(readable, serverOnlyRole) ? { readable } : {}) }];
-  });
-}
-
 /** The params a generated client form for `op` asks for — every param but the
  *  masked merge-patch keys (`maskedPatchParams`), which the form leaves out. */
 export function operationFormParams(op: OperationIR): ParamIR[] {

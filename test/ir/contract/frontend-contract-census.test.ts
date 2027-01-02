@@ -68,6 +68,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "paramDefaults",
     "params",
     "path",
+    "personGates",
     "request",
     "responseType",
     "storedParams",

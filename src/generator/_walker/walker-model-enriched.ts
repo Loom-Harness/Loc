@@ -28,7 +28,7 @@ import { modelTextContextOf } from "../../ir/util/model-text-owner.js";
 import {
   clientActionGates,
   isPermissionQueryOp,
-  maskedParams,
+  maskedPatchParams,
   maskedWrites,
   operationFormParams,
   personActionGates,
@@ -74,7 +74,7 @@ function walkerOperationOf(
 ): WalkerOperation {
   const clientGates = clientActionGates(op);
   const personGates = clientGates ? undefined : personActionGates(op);
-  const hidden = maskedParams(op);
+  const hidden = [...maskedPatchParams(op)];
   const masked = agg ? maskedWrites(agg, op) : [];
   return {
     name: op.name,

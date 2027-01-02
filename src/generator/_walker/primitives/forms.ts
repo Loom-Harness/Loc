@@ -7,7 +7,6 @@
 // so it must share the same sink and live alongside the form emitters.
 
 import { formResultPlanOf } from "../../../ir/plan/form-result.js";
-import { gateForVisitors } from "../../../ir/plan/public-pages.js";
 import { wordChoices } from "../../../ir/plan/wire-invariants.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
@@ -41,7 +40,6 @@ import {
   type RefusedBlank,
   refusedBlanks,
 } from "../../_frontend/form-spec.js";
-import { tryRenderGate } from "../../_frontend/gate-expr.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { atRecord, workflowLanding } from "../../_frontend/workflow-landing.js";
@@ -709,29 +707,23 @@ interface OpFormTarget {
 }
 
 /** The masked inputs of the form `t`, each with the condition it shows under,
- *  read off the dialog's own `record`.  A value the record answers is one the
- *  caller reads; a field that may be empty answers `null` to everyone, so there
- *  the mask itself is asked, where the session decides it. */
+ *  read off the dialog's own `record`: a value the record answers is one the
+ *  caller reads.  The mask itself stays on the server, so a field that may be
+ *  empty shows once it holds a value: answered `null`, it is empty or not the
+ *  caller's to read, and the save keeps it either way. */
 function maskedInputs(
   ctx: WalkContext,
   t: OpFormTarget,
   given: ReadonlyMap<string, ExprIR>,
 ): ReadonlyMap<string, string> {
-  const shownWhen = new Map<string, string>();
   const { record } = t;
-  if (!record || !isReferencePair(ctx)) return shownWhen;
-  for (const { name, readable } of t.op.maskedParams ?? []) {
-    const param = t.op.params.find((p) => p.name === name);
-    if (!param || given.has(name) || !record.fields.some((f) => f.name === name)) continue;
-    const mayBeEmpty = formFieldSpec(param, ctx.model.formSpecEnv(t.home)).optional;
-    const gate =
-      mayBeEmpty && readable && ctx.authUi
-        ? tryRenderGate(ctx.visitors ? gateForVisitors(readable) : readable, "currentUser")
-        : null;
-    const answered = `record.${name} != null`;
-    shownWhen.set(name, gate ? `(${answered} || (${gate}))` : answered);
-  }
-  return shownWhen;
+  if (!record || !isReferencePair(ctx)) return new Map();
+  const held = new Set(record.fields.map((f) => f.name));
+  return new Map(
+    (t.op.maskedParams ?? [])
+      .filter((name) => held.has(name) && !given.has(name))
+      .map((name) => [name, `record.${name} != null`]),
+  );
 }
 
 /** What the form of `t` asks for, its masked inputs at their declared place. */
@@ -929,9 +921,6 @@ function pushOperationForm(
       const shown = shownWhen.get(name);
       return shown === undefined ? input : `{${shown} ? (\n<>\n${input}\n</>\n) : null}`;
     }),
-    ...([...shownWhen.values()].some((c) => c.includes("currentUser"))
-      ? { readsCurrentUser: ctx.visitors ? ("visitor" as const) : ("user" as const) }
-      : {}),
     fieldArrays: prepared.fieldArrays,
     onSubmitJs: null,
     // Defaults: the enclosing Modal overrides from its trigger.

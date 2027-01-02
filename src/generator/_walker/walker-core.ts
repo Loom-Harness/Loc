@@ -1090,8 +1090,6 @@ export interface OperationFormState extends FormStateBase {
   given?: readonly { readonly name: string; readonly label: string; readonly value: string }[];
   /** The threaded record carries its row version. */
   versioned?: boolean;
-  /** A masked input asks the session who reads it, which a visitor may not have. */
-  readsCurrentUser?: "user" | "visitor";
   /** The inputs that refuse a blank (`refusedBlanks`), as a list of paths. */
   refusedBlanks?: string;
   /** The function that refuses them, as the page names it. */

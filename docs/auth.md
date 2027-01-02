@@ -2029,9 +2029,9 @@ key as `null`, so it is refused: send only the keys you mean to change.
 
 The update form does that (React on `shadcn`): it shows a masked field to a
 caller who reads it, and leaves the input and the key out for everyone else, so
-their save keeps the stored value.  A field that may be empty is `null` to both;
-there the form evaluates the mask itself, and where the mask reads more than the
-session it shows the field only once it holds a value.
+their save keeps the stored value.  The mask itself is never sent to a browser, so
+the form goes by the record: a field it answers `null` for is not shown, and an
+empty optional one is filled in through an operation of its own.
 
 The write side inherits the mask as a hoisted gate (above); a gate of your own
 on another field has the same shape:

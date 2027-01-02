@@ -27,7 +27,6 @@ import type { WireInvariant } from "../../ir/plan/wire-invariants.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { BoundedContextIR, ExprIR, FieldIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { modelTextContextOf } from "../../ir/util/model-text-owner.js";
-import type { MaskedParam } from "../../ir/util/op-gates.js";
 import { isPagedAllRead } from "../../ir/util/paged-all.js";
 import {
   listShapedProjectionNames,
@@ -126,8 +125,9 @@ export interface WalkerOperation {
   /** In place of them where one reads `currentUser.isSystem`
    *  (`personActionGates`). */
   readonly personGates?: readonly ExprIR[];
-  /** The masked merge-patch keys `formParams` leaves out (`maskedParams`). */
-  readonly maskedParams?: readonly MaskedParam[];
+  /** The masked merge-patch keys `formParams` leaves out
+   *  (`maskedPatchParams`). */
+  readonly maskedParams?: readonly string[];
   /** The masked fields it always writes: a record that answers one `null` was
    *  loaded by a caller who may not run it (`maskedWrites`). */
   readonly maskedWrites?: readonly string[];
@@ -542,7 +542,7 @@ function contractAggregateOf(
           gated: gated.has(o.opName),
           ...(o.clientGates ? { clientGates: o.clientGates } : {}),
           ...(o.personGates ? { personGates: o.personGates } : {}),
-          ...(o.maskedParams ? { maskedParams: o.maskedParams } : {}),
+          ...(o.optionalParams ? { maskedParams: o.optionalParams } : {}),
           ...(o.maskedWrites ? { maskedWrites: o.maskedWrites } : {}),
           ...(o.storedParams ? { storedParams: o.storedParams } : {}),
           ...(o.keptParams ? { keptParams: o.keptParams } : {}),
