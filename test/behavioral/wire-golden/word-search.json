@@ -704,6 +704,81 @@
     },
     {
       "seq": 73,
+      "method": "GET",
+      "path": "/api/cards",
+      "status": 200,
+      "body": [
+        {
+          "author": "Ann O'Neil",
+          "code": "B",
+          "id": "<volatile:key>",
+          "note": "Paid, 50% off; see ann@example.com/list_2",
+          "title": "Invoice INV-4711"
+        },
+        {
+          "author": "Дверь",
+          "code": "C",
+          "id": "<volatile:key>",
+          "note": "ring",
+          "title": "ÖSTERREICH im Überblick"
+        }
+      ]
+    },
+    {
+      "seq": 74,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": [
+        {
+          "author": "J. R. R. Tolkien",
+          "code": "A",
+          "id": "<volatile:key>",
+          "note": null,
+          "title": "The Lord of the Rings"
+        },
+        {
+          "author": "Ann O'Neil",
+          "code": "B",
+          "id": "<volatile:key>",
+          "note": "Paid, 50% off; see ann@example.com/list_2",
+          "title": "Invoice INV-4711"
+        },
+        {
+          "author": "Дверь",
+          "code": "C",
+          "id": "<volatile:key>",
+          "note": "ring",
+          "title": "ÖSTERREICH im Überblick"
+        }
+      ]
+    },
+    {
+      "seq": 75,
+      "method": "GET",
+      "path": "/api/entries/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "author": "J. R. R. Tolkien",
+            "code": "A",
+            "entry": "<uuid>",
+            "note": null,
+            "occurredAt": "<timestamp>",
+            "title": "The Lord of the Rings",
+            "type": "Filed",
+            "version": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 76,
       "method": "PATCH",
       "path": "/api/books",
       "status": 405,
@@ -717,7 +792,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 77,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -731,7 +806,7 @@
       }
     },
     {
-      "seq": 75,
+      "seq": 78,
       "method": "POST",
       "path": "/api/books",
       "status": 400,
