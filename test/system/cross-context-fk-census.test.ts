@@ -12,6 +12,8 @@ import { expectReach } from "../_helpers/census-reach.js";
 
 const repo = path.resolve(__dirname, "../..");
 const SCHEMA_HOME = "src/system/migrations-builder.ts";
+/** Says which keys of a foreign key tell two migrations apart; builds none. */
+const IDENTITY = "src/ir/util/migration-identity.ts";
 
 function tsFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -34,7 +36,10 @@ describe("cross-context foreign-key census", () => {
     expectReach("source files", files.length, 800);
     const offenders = files.filter(
       (f) =>
-        f !== SCHEMA_HOME && /\brefSchema\s*[:,}]/.test(code(f)) && !/types\/migrations-ir/.test(f),
+        f !== SCHEMA_HOME &&
+        f !== IDENTITY &&
+        /\brefSchema\s*[:,}]/.test(code(f)) &&
+        !/types\/migrations-ir/.test(f),
     );
     // The readers (renderer, chain order, differ) read `fk.refSchema`; none builds one.
     expect(offenders.filter((f) => /\brefSchema\s*:/.test(code(f)))).toEqual([]);

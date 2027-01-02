@@ -1,7 +1,7 @@
 import { diagMessage } from "../diagnostics/messages.js";
 import { qIdent, renderDropForeignKey, renderPgType } from "../generator/sql-pg.js";
 import { renderSqlScalarExpr } from "../generator/sql-pg-expr.js";
-import { onlyFrozenHosted } from "../ir/enrich/builtin-hosting.js";
+import { onlyFrozenHosted, onlyLiveHosted } from "../ir/enrich/builtin-hosting.js";
 import { idColumn } from "../ir/enrich/codec.js";
 import { foldTenancyFor } from "../ir/enrich/fold-tenancy.js";
 import { timerOwner } from "../ir/enrich/hosting-facts.js";
@@ -175,7 +175,6 @@ import {
   valueCollectionsFor,
 } from "../ir/util/value-collections.js";
 import { factsFor } from "../platform/metadata.js";
-import { servedByLiveTargets } from "../platform/reads-through-apis.js";
 import {
   AUDIT_RECORD_COLUMNS,
   AUDIT_RECORD_INDEXES,
@@ -4261,8 +4260,7 @@ function buildMigrationsIn(
           fileIndexesOf,
           (ctx) => {
             if (onlyFrozenHosted(sys, ctx.name)) return "absent";
-            const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
-            return servedByLiveTargets(hosts.map((d) => d.platform)) ? "required" : "nullable";
+            return onlyLiveHosted(sys, ctx.name) ? "required" : "nullable";
           },
         ),
       ),

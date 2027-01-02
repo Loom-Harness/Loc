@@ -1,5 +1,5 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { servedByLiveTargets } from "../../../platform/reads-through-apis.js";
+import { onlyLiveHosted } from "../../enrich/builtin-hosting.js";
 import { type BackfillColumn, backfillColumns } from "../../plan/backfill-columns.js";
 import { contextHosts } from "../../plan/migration-chains.js";
 import { type ProjectionFillProblem, resolveProjectionFill } from "../../plan/projection-fill.js";
@@ -11,7 +11,7 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
-import { withColumnNaming } from "../../util/column-name.js";
+import { columnNamingOf, withColumnNaming } from "../../util/column-name.js";
 import { contextDatabase } from "../../util/databases.js";
 import { sqlRenderableExpr, sqlTemporalArith } from "../../util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../../util/table-step-target.js";
@@ -83,7 +83,9 @@ export function validateMigrationDataSteps(loom: EnrichedLoomModel, diags: LoomD
       });
       continue;
     }
-    const valueObject = inner.kind === "valueobject" && liveContexts(loom, intent.context);
+    const valueObject =
+      inner.kind === "valueobject" &&
+      loom.systems.every((sys) => onlyLiveHosted(sys, intent.context));
     if (!isScalarColumnType(field.type) && !valueObject) {
       // An inline value collection is one Postgres array column, and the
       // migration builder already fills it with the empty collection when it
@@ -108,7 +110,7 @@ export function validateMigrationDataSteps(loom: EnrichedLoomModel, diags: LoomD
 
     const ctx = allContexts(loom).find((c) => c.name === intent.context)!;
     // Only the parts are judged here; the builder names the columns.
-    const columns = withColumnNaming("reference-id", () =>
+    const columns = withColumnNaming(columnNamingOf(undefined), () =>
       backfillColumns(field, intent.value, ctx),
     );
     if (!columns) {
@@ -126,15 +128,6 @@ export function validateMigrationDataSteps(loom: EnrichedLoomModel, diags: LoomD
     }
     for (const c of columns) checkBackfillColumn(intent, agg, c, source, diags);
   }
-}
-
-/** Whether every backend that hosts the context named `context` is live. */
-function liveContexts(loom: EnrichedLoomModel, context: string): boolean {
-  return servedByLiveTargets(
-    loom.systems.flatMap((s) =>
-      s.deployables.filter((d) => d.contextNames.includes(context)).map((d) => d.platform),
-    ),
-  );
 }
 
 /** What one column of a backfilled field takes, judged against its type. */

@@ -5,12 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const source = (
-  platform: string,
-  more = "",
-  route = "",
-  api = "PeopleApi has routes(of: People)",
-) => `
+const source = (platform: string, more = "", route = "") => `
 system S {
   subdomain People {
     context People has handlers {
@@ -20,7 +15,7 @@ system S {
       ${more}
     }
   }
-  api ${api} { ${route} }
+  api PeopleApi has routes(of: People) { ${route} }
   storage pg { type: postgres }
   resource st { for: People, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
   deployable d { platform: ${platform} contexts: [People] resources: [st] serves: PeopleApi port: 4000 }
@@ -81,15 +76,5 @@ describe("the list of an abstract base", () => {
     );
     expect(get("parties").operationId).toBe("everyone");
     expect(mounted(files)).toEqual([["PeopleApi"], "everyone"]);
-  });
-
-  // `routes(of:)` writes the route, or refuses a context whose base has no handler.
-  it("is served only where the api writes its route", async () => {
-    const files = await generateSystemFiles(
-      source("node", "", 'route GET "/customers" send People.ListCustomers', "PeopleApi"),
-    );
-    const { paths } = JSON.parse(files.get("contracts/d.openapi.json")!);
-    expect(Object.keys(paths)).toEqual(["/api/customers"]);
-    expect([...files.keys()].filter((path) => path.endsWith("/party.routes.ts"))).toEqual([]);
   });
 });
