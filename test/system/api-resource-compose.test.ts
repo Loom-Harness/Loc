@@ -3,7 +3,7 @@
 //
 // This is the gate on the wiring gap the feature exists to close.  Before it,
 // reaching a sibling service meant a `storage restApi { config: { baseUrl:
-// "http://orders_svc:3000" } }` — a hand-typed string that carried nothing the
+// "http://orders-svc:3000" } }` — a hand-typed string that carried nothing the
 // compiler didn't already know and rotted silently when the deployable was
 // renamed.  Compose emitted no cross-service `depends_on` either, so a caller
 // that booted first failed its opening request with ECONNREFUSED.
@@ -51,7 +51,7 @@ system Acme {
 }
 `;
 
-/** The `shipping_svc:` service block of a compose file. */
+/** The `shipping-svc:` service block of a compose file. */
 function serviceBlock(compose: string, name: string): string {
   const lines = compose.split("\n");
   const start = lines.indexOf(`  ${name}:`);
@@ -65,11 +65,11 @@ describe("api-bound resource — derived compose wiring", () => {
   it("injects the called service's address, derived from its slug + container port", async () => {
     const files = await emit(TWO_SERVICES);
     const compose = files.get("docker-compose.yml") ?? "";
-    const caller = serviceBlock(compose, "shipping_svc");
+    const caller = serviceBlock(compose, "shipping-svc");
 
     // Container port, NOT the host-mapped `port: 3001` — inside the compose
     // network the callee answers on its own container port.
-    expect(caller).toContain(`${resourceEnvUrlVar("orders")}: "http://orders_svc:3000"`);
+    expect(caller).toContain(`${resourceEnvUrlVar("orders")}: "http://orders-svc:3000"`);
     // No authored baseUrl anywhere: the whole point is that nothing in the
     // `.ddd` names an address.
     expect(TWO_SERVICES).not.toContain("baseUrl");
@@ -77,16 +77,16 @@ describe("api-bound resource — derived compose wiring", () => {
 
   it("orders the caller's startup after the called service's healthcheck", async () => {
     const files = await emit(TWO_SERVICES);
-    const caller = serviceBlock(files.get("docker-compose.yml") ?? "", "shipping_svc");
-    expect(caller).toMatch(/depends_on:[\s\S]*orders_svc:\s*\n\s*condition: service_healthy/);
+    const caller = serviceBlock(files.get("docker-compose.yml") ?? "", "shipping-svc");
+    expect(caller).toMatch(/depends_on:[\s\S]*orders-svc:\s*\n\s*condition: service_healthy/);
   });
 
   it("leaves the called service with no reverse dependency", async () => {
     const files = await emit(TWO_SERVICES);
     // `expectEmitted`, not `?? ""`: the assertions below are NEGATIVE, and an
     // absent compose file would satisfy them for free (test/_helpers/emitted.ts).
-    const callee = serviceBlock(expectEmitted(files, "docker-compose.yml"), "orders_svc");
-    expect(callee).not.toContain("shipping_svc");
+    const callee = serviceBlock(expectEmitted(files, "docker-compose.yml"), "orders-svc");
+    expect(callee).not.toContain("shipping-svc");
     expect(callee).not.toContain(resourceEnvUrlVar("orders"));
   });
 
@@ -96,8 +96,8 @@ describe("api-bound resource — derived compose wiring", () => {
       TWO_SERVICES.replace(/\n\s*resource orders .*\n/, "\n").replace(", orders]", "]"),
     );
     const compose = files.get("docker-compose.yml") ?? "";
-    const caller = serviceBlock(compose, "shipping_svc");
-    expect(caller).not.toContain("orders_svc");
+    const caller = serviceBlock(compose, "shipping-svc");
+    expect(caller).not.toContain("orders-svc");
     expect(caller).not.toContain(resourceEnvUrlVar("orders"));
   });
 });

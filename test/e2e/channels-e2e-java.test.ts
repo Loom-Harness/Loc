@@ -147,9 +147,9 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, java con
       redisUrl = `redis://localhost:${REDIS_PORT}`;
     }
 
-    installGeneratedProject(join(dir, "out", "sales_api"), { flags: [], timeout: 600_000 });
-    sh("gradle --no-daemon -q bootJar", join(dir, "out", "ship_api"));
-    const jar = readdirSync(join(dir, "out", "ship_api", "build", "libs")).find(
+    installGeneratedProject(join(dir, "out", "sales-api"), { flags: [], timeout: 600_000 });
+    sh("gradle --no-daemon -q bootJar", join(dir, "out", "ship-api"));
+    const jar = readdirSync(join(dir, "out", "ship-api", "build", "libs")).find(
       (f) => f.endsWith(".jar") && !f.endsWith("-plain.jar"),
     );
     if (!jar) throw new Error("bootJar produced no runnable jar");
@@ -174,7 +174,7 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, java con
       child.stderr?.on("data", sink);
       apps.push(child);
     };
-    boot("sales_api", join(dir, "out", "sales_api", "node_modules/.bin/tsx"), ["host/index.ts"], {
+    boot("sales-api", join(dir, "out", "sales-api", "node_modules/.bin/tsx"), ["host/index.ts"], {
       DATABASE_URL: pgUrl("sales_api"),
       CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
       PORT: String(SALES_PORT),
@@ -182,7 +182,7 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, java con
     // Boot with the toolchain JDK (Java 25 → class-file v69); a stale PATH
     // `java` on the runner throws UnsupportedClassVersionError.
     const javaBin = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin", "java") : "java";
-    boot("ship_api", javaBin, ["-jar", join("build", "libs", jar)], {
+    boot("ship-api", javaBin, ["-jar", join("build", "libs", jar)], {
       SPRING_DATASOURCE_URL: pgJdbc("ship_api"),
       SPRING_DATASOURCE_USERNAME: "postgres",
       SPRING_DATASOURCE_PASSWORD: "postgres",
@@ -223,12 +223,12 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, java con
       body: JSON.stringify({ customerId: "c1", status: "Draft" }),
     });
     if (createRes.status !== 201) {
-      const tail = readFileSync(join(dir, "sales_api.log"), "utf8")
+      const tail = readFileSync(join(dir, "sales-api.log"), "utf8")
         .split("\n")
         .slice(-12)
         .join("\n");
       throw new Error(
-        `create -> ${createRes.status}: ${await createRes.text()}\n--- sales_api log tail ---\n${tail}`,
+        `create -> ${createRes.status}: ${await createRes.text()}\n--- sales-api log tail ---\n${tail}`,
       );
     }
     const { id } = (await createRes.json()) as { id: string };

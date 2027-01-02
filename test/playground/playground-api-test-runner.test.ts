@@ -141,7 +141,7 @@ describe("makeDispatchFetch", () => {
 describe("findApiTestFile", () => {
   it("picks the generated e2e suite out of the file tree", () => {
     const f = findApiTestFile([
-      { path: "web_app/src/main.tsx", content: "", size: 0 },
+      { path: "web-app/src/main.tsx", content: "", size: 0 },
       { path: "e2e/Acme.e2e.test.ts", content: "x", size: 1 },
       { path: "e2e/package.json", content: "{}", size: 2 },
     ]);

@@ -233,17 +233,17 @@ describe.skipIf(!ENABLED)("kafka log semantics — python leg (M-T4.4 slice 8a)"
       );
     }
 
-    for (const app of ["sales_api", "ship_api"] as const) {
+    for (const app of ["sales-api", "ship-api"] as const) {
       sh("uv sync --quiet", join(dir, "out", app));
     }
-    boot("sales_api", SALES_PORT, "sales_api");
+    boot("sales-api", SALES_PORT, "sales_api");
     // Replica 1 boots first and owns the migration run; replica 2 joins after.
-    boot("ship_api", REPLICA_PORTS[0], "ship_api");
+    boot("ship-api", REPLICA_PORTS[0], "ship_api");
     await waitFor(ready(SALES_PORT), 120_000, "salesApi /ready");
     await waitFor(ready(REPLICA_PORTS[0]), 120_000, "shipApi replica 1 /ready");
     // The next replica's boot purges the consumer inbox (redelivery witness).
     seedInboxForPurge("loom-channels-kfpy-pg");
-    boot("ship_api", REPLICA_PORTS[1], "ship_api");
+    boot("ship-api", REPLICA_PORTS[1], "ship_api");
     await waitFor(ready(REPLICA_PORTS[1]), 120_000, "shipApi replica 2 /ready");
   }, 900_000);
 
@@ -279,7 +279,7 @@ describe.skipIf(!ENABLED)("kafka log semantics — python leg (M-T4.4 slice 8a)"
         body: JSON.stringify({ customerId: `c${i}`, status: "Draft" }),
       });
       if (createRes.status !== 201) {
-        const tail = readFileSync(join(dir, `sales_api-${SALES_PORT}.log`), "utf8")
+        const tail = readFileSync(join(dir, `sales-api-${SALES_PORT}.log`), "utf8")
           .split("\n")
           .slice(-12)
           .join("\n");
@@ -322,14 +322,14 @@ describe.skipIf(!ENABLED)("kafka log semantics — python leg (M-T4.4 slice 8a)"
     await waitFor(
       async () =>
         REPLICA_PORTS.flatMap((p) =>
-          consumedEntries(readFileSync(join(dir, `ship_api-${p}.log`), "utf8")),
+          consumedEntries(readFileSync(join(dir, `ship-api-${p}.log`), "utf8")),
         ).length >=
         ORDERS * 2,
       20_000,
       "all events consumed across the fleet",
     );
     const perReplica = REPLICA_PORTS.map((p) =>
-      consumedEntries(readFileSync(join(dir, `ship_api-${p}.log`), "utf8")),
+      consumedEntries(readFileSync(join(dir, `ship-api-${p}.log`), "utf8")),
     );
     expect(perReplica.flat().length).toBe(ORDERS * 2);
     // …and ORDERED PER KEY: both of an order's events carry its id as the
@@ -345,7 +345,7 @@ describe.skipIf(!ENABLED)("kafka log semantics — python leg (M-T4.4 slice 8a)"
       ]);
     }
     // The producer relay announced every publish (design §5: all durable).
-    const salesLog = readFileSync(join(dir, `sales_api-${SALES_PORT}.log`), "utf8");
+    const salesLog = readFileSync(join(dir, `sales-api-${SALES_PORT}.log`), "utf8");
     expect((salesLog.match(/channel_published/g) ?? []).length).toBe(ORDERS * 2);
   }, 120_000);
 
@@ -384,7 +384,7 @@ describe.skipIf(!ENABLED)("kafka log semantics — python leg (M-T4.4 slice 8a)"
     await waitFor(
       async () =>
         REPLICA_PORTS.some((p) =>
-          readFileSync(join(dir, `ship_api-${p}.log`), "utf8").includes("channel_dead_lettered"),
+          readFileSync(join(dir, `ship-api-${p}.log`), "utf8").includes("channel_dead_lettered"),
         ),
       10_000,
       "channel_dead_lettered announced by a replica",

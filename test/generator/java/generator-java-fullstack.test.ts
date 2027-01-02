@@ -21,7 +21,7 @@ import { hasJavaFile, javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/fullstack.ddd", "utf8");
 
-const ROOT = "fs_app/src/main/java/com/loom/fsapp";
+const ROOT = "fs-app/src/main/java/com/loom/fsapp";
 
 async function files(): Promise<Map<string, string>> {
   return generateSystemFiles(SRC);
@@ -52,14 +52,14 @@ describe("java generator — embedded-SPA fullstack mount", () => {
 
   it("ships the React project under ClientApp/ targeting /api, without project-root files", async () => {
     const files_ = await files();
-    expect(files_.has("fs_app/ClientApp/package.json")).toBe(true);
-    expect(files_.has("fs_app/ClientApp/Dockerfile")).toBe(false);
-    const api = [...files_.keys()].find((k) => k.startsWith("fs_app/ClientApp/src/api/"));
+    expect(files_.has("fs-app/ClientApp/package.json")).toBe(true);
+    expect(files_.has("fs-app/ClientApp/Dockerfile")).toBe(false);
+    const api = [...files_.keys()].find((k) => k.startsWith("fs-app/ClientApp/src/api/"));
     expect(api).toBeDefined();
   });
 
   it("Dockerfile gains the node SPA stage copying dist to /app/ui", async () => {
-    const docker = (await files()).get("fs_app/Dockerfile")!;
+    const docker = (await files()).get("fs-app/Dockerfile")!;
     expect(docker).toContain("FROM node:24-alpine AS spa-build");
     expect(docker).toContain("COPY --from=spa-build /spa/dist /app/ui");
   });

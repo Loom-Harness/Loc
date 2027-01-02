@@ -25,8 +25,8 @@ describe("nearestPackageDeps", () => {
       }),
     ),
     f("api/domain/project.test.ts"),
-    f("web_app/package.json", JSON.stringify({ dependencies: { react: "19.0.0" } })),
-    f("web_app/e2e/Shop.ui.spec.ts"),
+    f("web-app/package.json", JSON.stringify({ dependencies: { react: "19.0.0" } })),
+    f("web-app/e2e/Shop.ui.spec.ts"),
   ];
 
   it("reads the dependencies of the deployable that holds the suite, not its devDependencies", () => {
@@ -34,7 +34,7 @@ describe("nearestPackageDeps", () => {
       uuidv7: "1.2.1",
       "decimal.js": "10.6.0",
     });
-    expect(nearestPackageDeps(files, "web_app/e2e/Shop.ui.spec.ts")).toEqual({ react: "19.0.0" });
+    expect(nearestPackageDeps(files, "web-app/e2e/Shop.ui.spec.ts")).toEqual({ react: "19.0.0" });
   });
 
   it("matches a leading-slash path and walks past an unreadable package.json", () => {
@@ -96,13 +96,13 @@ describe("formatSuiteLoadFailures", () => {
       formatSuiteLoadFailures([
         {
           suite: "UI",
-          path: "web_app/e2e/app.ui.spec.ts",
+          path: "web-app/e2e/app.ui.spec.ts",
           message: "test.extend is not a function",
         },
         { suite: "orders", path: "api/domain/order.test.ts", message: "boom" },
       ]),
     ).toBe(
-      "UI (web_app/e2e/app.ui.spec.ts): test.extend is not a function\n\norders (api/domain/order.test.ts): boom",
+      "UI (web-app/e2e/app.ui.spec.ts): test.extend is not a function\n\norders (api/domain/order.test.ts): boom",
     );
   });
 });

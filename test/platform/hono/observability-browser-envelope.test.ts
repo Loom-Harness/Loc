@@ -36,7 +36,7 @@ import { emitObservabilityFiles } from "../../../src/platform/hono/shared/observ
 
 function logTs(): string {
   const out = new Map<string, string>();
-  emitObservabilityFiles(out, "catalog_web");
+  emitObservabilityFiles(out, "catalog-web");
   const src = out.get("platform/obs/log.ts");
   if (src === undefined) throw new Error("platform/obs/log.ts not emitted");
   return src;

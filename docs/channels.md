@@ -79,7 +79,7 @@ credentialed URL into every wired deployable as `CHANNEL_<NAME>_URL`
 (the channelSource name, upper-snaked) — the one seam every driver consumes:
 
 ```yaml
-  ship_api:
+  ship-api:
     depends_on:
       bus: { condition: service_healthy }
     environment:

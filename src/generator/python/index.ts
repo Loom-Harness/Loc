@@ -1227,9 +1227,8 @@ function renderPyApiRouter(api: string, aggregates: readonly string[]): string {
   );
 }
 
-/** PEP 508-safe project name — same camelCase→snake folding the system
- *  orchestrator's `serviceSlug` applies to the deployable folder /
- *  database name, so the three stay aligned. */
+/** PEP 508-safe project name, spelled like the deployable's database
+ *  (`identifierSlug`). */
 export function pythonProjectName(deployableName: string): string {
   return deployableName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 }

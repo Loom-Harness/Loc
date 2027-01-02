@@ -53,7 +53,7 @@ const generated = generateSystemFilesOnBackends(SRC, "javaApi", {
   dotnet: "netApi",
 });
 
-const JAVA = "java_api/src/main/java/com/loom/javaapi/features/orders";
+const JAVA = "java-api/src/main/java/com/loom/javaapi/features/orders";
 
 describe("`when` gate — the predicate's own imports/usings are collected (A17)", () => {
   it("java entity: Objects + Pattern imported, and the regex literal is hoisted", async () => {

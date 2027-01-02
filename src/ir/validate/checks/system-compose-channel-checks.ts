@@ -7,7 +7,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
-import { snake } from "../../../util/naming.js";
+import { serviceSlug } from "../../../util/service-slug.js";
 import { browserBackplaneEvents } from "../../plan/channel-bindings.js";
 import { isPublishedDecl } from "../../plan/published-part.js";
 import type {
@@ -33,10 +33,10 @@ export function validateSystem(declared: DeclaredSystemIR, diags: LoomDiagnostic
 // ---------------------------------------------------------------------------
 // Compose uniqueness — the generated `docker-compose.yml` publishes each
 // deployable's `port` on the host and keys every service by its
-// `serviceSlug(name)` (= `naming.snake`).  Two deployables sharing a host
+// `serviceSlug(name)`.  Two deployables sharing a host
 // port (e.g. both defaulted to 3000) make
 // `docker compose up` abort with a port-in-use error; two deployables whose
-// names slug to the same key (`SalesApi2` / `salesApi2` → `sales_api2`)
+// names slug to the same key (`SalesApi2` / `salesApi2` → `sales-api2`)
 // silently merge into one output directory + one compose service.  Both are
 // deploy-time breakage the IR can catch here (finding 20 / B24).
 // ---------------------------------------------------------------------------
@@ -75,7 +75,7 @@ export function validateComposeUniqueness(sys: DeclaredSystemIR, diags: LoomDiag
   // Service-slug collisions across deployables (case-variant names merge dirs).
   const namesBySlug = new Map<string, string[]>();
   for (const d of sys.deployables) {
-    const slug = snake(d.name);
+    const slug = serviceSlug(d.name);
     const list = namesBySlug.get(slug);
     if (list) list.push(d.name);
     else namesBySlug.set(slug, [d.name]);

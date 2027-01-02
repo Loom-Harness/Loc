@@ -51,18 +51,18 @@ describe("react generator", () => {
     const keys = [...files.keys()];
 
     // Project shell.
-    expect(keys).toContain("web_app/package.json");
-    expect(keys).toContain("web_app/vite.config.ts");
-    expect(keys).toContain("web_app/index.html");
-    expect(keys).toContain("web_app/Dockerfile");
-    expect(keys).toContain("web_app/.dockerignore");
-    expect(keys).toContain("web_app/src/main.tsx");
-    expect(keys).toContain("web_app/src/App.tsx");
-    expect(keys).toContain("web_app/src/api/client.ts");
-    expect(keys).toContain("web_app/src/api/config.ts");
+    expect(keys).toContain("web-app/package.json");
+    expect(keys).toContain("web-app/vite.config.ts");
+    expect(keys).toContain("web-app/index.html");
+    expect(keys).toContain("web-app/Dockerfile");
+    expect(keys).toContain("web-app/.dockerignore");
+    expect(keys).toContain("web-app/src/main.tsx");
+    expect(keys).toContain("web-app/src/App.tsx");
+    expect(keys).toContain("web-app/src/api/client.ts");
+    expect(keys).toContain("web-app/src/api/config.ts");
 
     // Deps include the libraries the generator hooks against.
-    const pkg = JSON.parse(files.get("web_app/package.json")!);
+    const pkg = JSON.parse(files.get("web-app/package.json")!);
     expect(pkg.dependencies.react).toBeTruthy();
     expect(pkg.dependencies["@tanstack/react-query"]).toBeTruthy();
     expect(pkg.dependencies["@radix-ui/react-slot"]).toBeTruthy();
@@ -72,25 +72,25 @@ describe("react generator", () => {
     expect(pkg.dependencies["@mantine/core"]).toBeFalsy();
     // `.npmrc` pins `legacy-peer-deps` so `npm install` stays deterministic
     // against `@hookform/resolvers` 5.x's contradictory optional-peer graph.
-    expect(files.get("web_app/.npmrc")).toContain("legacy-peer-deps=true");
+    expect(files.get("web-app/.npmrc")).toContain("legacy-peer-deps=true");
   });
 
   it("inherits the target's modules, so pages cover both Catalog and Sales", async () => {
     const files = await buildFiles("examples/acme.ddd");
     const keys = [...files.keys()];
     // From Catalog.
-    expect(keys).toContain("web_app/src/api/product.ts");
-    expect(keys).toContain("web_app/src/pages/products/list.tsx");
-    expect(keys).toContain("web_app/src/pages/products/detail.tsx");
-    expect(keys).toContain("web_app/src/pages/products/new.tsx");
+    expect(keys).toContain("web-app/src/api/product.ts");
+    expect(keys).toContain("web-app/src/pages/products/list.tsx");
+    expect(keys).toContain("web-app/src/pages/products/detail.tsx");
+    expect(keys).toContain("web-app/src/pages/products/new.tsx");
     // From Sales (transitively, since `api` includes both modules).
-    expect(keys).toContain("web_app/src/api/order.ts");
-    expect(keys).toContain("web_app/src/pages/orders/list.tsx");
+    expect(keys).toContain("web-app/src/api/order.ts");
+    expect(keys).toContain("web-app/src/pages/orders/list.tsx");
   });
 
   it("emits typed React Query hooks per HTTP route", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    const orderApi = files.get("web_app/src/api/order.ts")!;
+    const orderApi = files.get("web-app/src/api/order.ts")!;
     expect(orderApi).toMatch(/export function useOrderList/);
     expect(orderApi).toMatch(/export function useOrderById/);
     expect(orderApi).toMatch(/export function useCreateOrder/);
@@ -101,7 +101,7 @@ describe("react generator", () => {
 
   it("Zod schemas mirror the wire shape — request + response", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    const orderApi = files.get("web_app/src/api/order.ts")!;
+    const orderApi = files.get("web-app/src/api/order.ts")!;
     expect(orderApi).toMatch(/CreateOrderRequest = z\.object/);
     expect(orderApi).toMatch(/OrderResponse = z\.object/);
     expect(orderApi).toMatch(/customerId: z\.string\(\)/);
@@ -111,7 +111,7 @@ describe("react generator", () => {
 
   it("react-hook-form wires to mutations and surfaces notifications", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    const newOrder = files.get("web_app/src/pages/orders/new.tsx")!;
+    const newOrder = files.get("web-app/src/pages/orders/new.tsx")!;
     expect(newOrder).toMatch(/from "react-hook-form"/);
     expect(newOrder).toMatch(/from "(\.\.\/)+lib\/zod-resolver"/);
     expect(newOrder).toMatch(/zodResolver\(CreateOrderRequest\)/);
@@ -131,24 +131,24 @@ describe("react generator", () => {
     // (`YYYY-MM-DDTHH:mm:ss`) as "Malformed value", so the page object
     // must fill 16 chars (`YYYY-MM-DDTHH:mm`), NOT 19.
     const files = await buildFiles("examples/acme.ddd");
-    const newOrder = files.get("web_app/src/pages/orders/new.tsx")!;
+    const newOrder = files.get("web-app/src/pages/orders/new.tsx")!;
     expect(newOrder).toMatch(
       /<FormLabel>\{ t\("Orders\.Order\.field\.placedAt", "Placed At"\) \}<\/FormLabel>\s*<FormControl>\s*<DateTimeInput data-testid="orders-new-input-placedAt"/,
     );
-    const dateTimeInput = files.get("web_app/src/components/ui/datetime-input.tsx")!;
+    const dateTimeInput = files.get("web-app/src/components/ui/datetime-input.tsx")!;
     expect(dateTimeInput).toMatch(/type="datetime-local"/);
     expect(dateTimeInput).not.toMatch(/step=/);
-    const orderPo = files.get("web_app/e2e/pages/order.ts")!;
+    const orderPo = files.get("web-app/e2e/pages/order.ts")!;
     // Page object fills minute precision (the input's accepted format).
     expect(orderPo).toMatch(/\.slice\(0, 16\)/);
     expect(orderPo).not.toMatch(/\.slice\(0, 19\)/);
     expect(orderPo).not.toMatch(/formatPickerValue/);
-    expect(files.get("web_app/e2e/pages/_helpers.ts")).toBeFalsy();
+    expect(files.get("web-app/e2e/pages/_helpers.ts")).toBeFalsy();
   });
 
   it("page object clicks the testid'd option for X id params", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    const orderPo = files.get("web_app/e2e/pages/order.ts")!;
+    const orderPo = files.get("web-app/e2e/pages/order.ts")!;
     expect(orderPo).toMatch(
       /getByTestId\(`orders-op-addLine-input-productId-option-\$\{input\.productId!\}`\)/,
     );
@@ -158,7 +158,7 @@ describe("react generator", () => {
 
   it("bakes the relative /api base and proxies it to the target port in dev", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    const config = files.get("web_app/src/api/config.params.ts")!;
+    const config = files.get("web-app/src/api/config.params.ts")!;
     // Same-origin relative base; docker-compose overrides via env, and
     // `vite dev` proxies it to the backend (so no CORS in local dev).
     expect(config).toMatch(/"\/api"/);
@@ -167,7 +167,7 @@ describe("react generator", () => {
     // compose can retarget the backend SERVICE.  BOTH `server` (vite dev) and
     // `preview` (the compose runtime) proxy `/api` — preview is the one that
     // was previously missing, breaking same-origin under docker compose.
-    const vite = files.get("web_app/vite.config.ts")!;
+    const vite = files.get("web-app/vite.config.ts")!;
     expect(vite).toContain('VITE_API_PROXY_TARGET ?? "http://localhost:8080"');
     expect(vite.match(/proxy: \{ "\/api":/g)?.length).toBe(2);
     expect(vite).toMatch(/server: \{.*proxy:/);
@@ -178,7 +178,7 @@ describe("react generator", () => {
     const files = await buildFiles("examples/acme.ddd");
     // Product.unitPrice is a Money value object — `new` form wraps
     // its inputs in one bordered, tinted group under the field's label.
-    const productNew = files.get("web_app/src/pages/products/new.tsx")!;
+    const productNew = files.get("web-app/src/pages/products/new.tsx")!;
     expect(productNew).toMatch(
       /<div data-testid="products-new-input-price" className="[^"]*rounded-lg border bg-muted\/30[^"]*">\s*<p className="[^"]*">\{ t\("Products\.Product\.field\.price", "Price"\) \}<\/p>/,
     );
@@ -190,7 +190,7 @@ describe("react generator", () => {
 
   it("emits Playwright page-object classes per aggregate under e2e/pages/", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    const orderPo = files.get("web_app/e2e/pages/order.ts")!;
+    const orderPo = files.get("web-app/e2e/pages/order.ts")!;
     expect(orderPo).toMatch(/from "@playwright\/test"/);
     expect(orderPo).toMatch(/export class OrderListPage/);
     expect(orderPo).toMatch(/export class OrderNewPage/);
@@ -211,10 +211,10 @@ describe("react generator", () => {
 
   it("emits playwright.config.ts and a smoke spec under e2e/", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    const config = files.get("web_app/e2e/playwright.config.ts")!;
+    const config = files.get("web-app/e2e/playwright.config.ts")!;
     expect(config).toMatch(/E2E_BASE_URL/);
     expect(config).toMatch(/http:\/\/localhost:3001/);
-    const smoke = files.get("web_app/e2e/smoke.spec.ts")!;
+    const smoke = files.get("web-app/e2e/smoke.spec.ts")!;
     // Smoke navigates by ROUTE per param-less page (no page-object imports
     // — those broke on uis with custom/partial pages, see smokeSpec).
     expect(smoke).toMatch(/OrderList loads/);
@@ -226,17 +226,17 @@ describe("react generator", () => {
     // No coupling to e2e/pages/* — the old shape imported <Agg>ListPage.
     expect(smoke).not.toMatch(/from "\.\/pages\//);
     // e2e package.json is independent so the runtime image stays slim.
-    const e2ePkg = JSON.parse(files.get("web_app/e2e/package.json")!);
+    const e2ePkg = JSON.parse(files.get("web-app/e2e/package.json")!);
     expect(e2ePkg.devDependencies["@playwright/test"]).toBeTruthy();
-    const webPkg = JSON.parse(files.get("web_app/package.json")!);
+    const webPkg = JSON.parse(files.get("web-app/package.json")!);
     expect(webPkg.devDependencies["@playwright/test"]).toBeUndefined();
   });
 
   it("emits a certs/ directory + Dockerfile that copies it (proxy-CA escape hatch)", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    expect(files.has("web_app/certs/.gitkeep")).toBe(true);
+    expect(files.has("web-app/certs/.gitkeep")).toBe(true);
     expect(files.has("api/certs/.gitkeep")).toBe(true);
-    const reactDocker = files.get("web_app/Dockerfile")!;
+    const reactDocker = files.get("web-app/Dockerfile")!;
     expect(reactDocker).toMatch(/COPY certs\//);
     const dotnetDocker = files.get("api/Dockerfile")!;
     expect(dotnetDocker).toMatch(/COPY certs\//);
@@ -251,20 +251,20 @@ describe("react generator", () => {
   it("docker-compose service has VITE_API_BASE_URL and no DB connection", async () => {
     const files = await buildFiles("examples/acme.ddd");
     const compose = files.get("docker-compose.yml")!;
-    expect(compose).toMatch(/web_app:\s*\n\s*build: \.\/web_app/);
+    expect(compose).toMatch(/web-app:\s*\n\s*build: \.\/web-app/);
     expect(compose).toMatch(/VITE_API_BASE_URL/);
     // The webApp section should not declare a DATABASE_URL or
     // ConnectionStrings__Default.
     // Same-origin: compose points the preview proxy at the backend SERVICE
     // (compose-network host, not localhost), so the bundle's relative `/api`
-    // reaches it through `vite preview`.  Only the web_app service carries it.
+    // reaches it through `vite preview`.  Only the web-app service carries it.
     expect(compose).toMatch(/VITE_API_PROXY_TARGET: "http:\/\/\w[\w-]*:\d+"/);
-    const webAppBlock = compose.match(/web_app:[\s\S]*?(?=\n\s*\w[\w_]*:|$)/)![0];
+    const webAppBlock = compose.match(/web-app:[\s\S]*?(?=\n\s*\w[\w_]*:|$)/)![0];
     expect(webAppBlock).not.toMatch(/DATABASE_URL/);
     expect(webAppBlock).not.toMatch(/ConnectionStrings__Default/);
     // No CREATE DATABASE for the frontend.
     const dbInit = files.get("db-init/00-create-databases.sql")!;
-    expect(dbInit).not.toMatch(/CREATE DATABASE web_app/);
+    expect(dbInit).not.toMatch(/CREATE DATABASE web-app/);
   });
 
   describe("app shell and sidebar", () => {
@@ -311,12 +311,12 @@ describe("react generator", () => {
 
     it("shadcn's frame carries the skip link, the <main> landmark and the nav toggle", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const app = files.get("web_app/src/App.tsx")!;
+      const app = files.get("web-app/src/App.tsx")!;
       expect(app).toContain(`skipLabel={ t("chrome.skipToContent", "Skip to content") }`);
       expect(app).toMatch(
         /<nav aria-label=\{ t\("chrome\.primaryNav", "Primary navigation"\) \} data-testid="nav-sidebar">/,
       );
-      const frame = files.get("web_app/src/components/ui/frame.tsx")!;
+      const frame = files.get("web-app/src/components/ui/frame.tsx")!;
       expect(frame).toMatch(/<a\s+href="#main-content"\s+className="sr-only focus:not-sr-only/);
       expect(frame).toContain('<main id="main-content"');
       expect(frame).toContain('data-testid="nav-burger"');
@@ -327,7 +327,7 @@ describe("react generator", () => {
 
     it("sidebar groups pages under their context's name, with active highlighting", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const app = files.get("web_app/src/App.tsx")!;
+      const app = files.get("web-app/src/App.tsx")!;
       // Headings and labels read through their catalog keys.
       // The context `Orders` is named like its aggregate's plural, so the heading shares that key.
       expect(app).toContain(`<NavSection label={<>{t("Orders.Order.name.other", "Orders")}</>}>`);
@@ -342,7 +342,7 @@ describe("react generator", () => {
         /<NavLink to="\/workflows" exact data-testid="nav-workflows">\{ t\("[\w.]+", "All workflows"\) \}/,
       );
       // The link to the current page is marked, through the router's location.
-      const frame = files.get("web_app/src/components/ui/frame.tsx")!;
+      const frame = files.get("web-app/src/components/ui/frame.tsx")!;
       expect(frame).toMatch(/const \{ pathname \} = useLocation\(\)/);
       expect(frame).toContain('aria-current={active ? "page" : undefined}');
     });
@@ -379,7 +379,7 @@ describe("react generator", () => {
 
   it("App.tsx wraps Routes in an error boundary and registers a 404 catch-all", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    const app = files.get("web_app/src/App.tsx")!;
+    const app = files.get("web-app/src/App.tsx")!;
     // Class component error boundary at the App level.
     expect(app).toMatch(/class AppErrorBoundary extends React\.Component/);
     expect(app).toMatch(/static getDerivedStateFromError/);
@@ -432,7 +432,7 @@ describe("react generator", () => {
               body: Heading { "Kiosk" }
             }`),
       );
-      const app = files.get("web_app/src/App.tsx")!;
+      const app = files.get("web-app/src/App.tsx")!;
       expect(app).toBeDefined();
       // Layout route extracted; Outlet is the slot.
       expect(app).toMatch(/function AppShellLayout\(\)/);
@@ -450,7 +450,7 @@ describe("react generator", () => {
               body: Heading { "Console" }
             }`),
       );
-      const app = files.get("web_app/src/App.tsx")!;
+      const app = files.get("web-app/src/App.tsx")!;
       expect(app).toBeDefined();
       // Inside the layout-route block (AppShellLayout's <Route>).
       const layoutBlock = app.split("<Route element={<AppShellLayout />}>")[1] ?? "";
@@ -461,13 +461,13 @@ describe("react generator", () => {
   describe("design tokens (theme block)", () => {
     it("shadcn projects the theme into globals.css and the token module", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const theme = files.get("web_app/src/theme.ts")!;
+      const theme = files.get("web-app/src/theme.ts")!;
       // 10-shade ramps anchored at index 6, where the declared color lands.
       expect(theme).toMatch(/"#3b82f6",\s*\n\s*"#0a56d3",/);
       expect(theme).toMatch(/radius: "md"/);
       expect(theme).toMatch(/fontFamily: "Inter, system-ui, sans-serif"/);
       // The components read the brand through `--primary` ("#3b82f6" in HSL).
-      const css = files.get("web_app/src/globals.css")!;
+      const css = files.get("web-app/src/globals.css")!;
       expect(css).toMatch(/--primary: 217 91% 60%;/);
     });
 
@@ -615,7 +615,7 @@ describe("react generator", () => {
   describe("workflow form pages", () => {
     it("emits an api/workflows.ts module with one Zod schema + mutation hook per workflow", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const api = files.get("web_app/src/api/workflows.ts")!;
+      const api = files.get("web-app/src/api/workflows.ts")!;
       // Per-workflow request schema + inferred type.
       expect(api).toMatch(/export const PlaceOrderRequest = z\.object\(\{/);
       expect(api).toMatch(/customerId: z\.string\(\)/);
@@ -629,7 +629,7 @@ describe("react generator", () => {
 
     it("emits a per-workflow form page with typed inputs reusing the v4 form helpers", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const page = files.get("web_app/src/pages/workflows/place-order.tsx")!;
+      const page = files.get("web-app/src/pages/workflows/place-order.tsx")!;
       // RHF + zodResolver wiring matches the aggregate-operation pattern.
       expect(page).toMatch(/import \{ useForm \} from "react-hook-form"/);
       expect(page).toMatch(/zodResolver\(PlaceOrderRequest\)/);
@@ -657,7 +657,7 @@ describe("react generator", () => {
 
     it("App.tsx registers /workflows + /workflows/<slug> routes and sidebar entry", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const app = files.get("web_app/src/App.tsx")!;
+      const app = files.get("web-app/src/App.tsx")!;
       // Index + per-workflow imports.
       expect(app).toMatch(
         /const WorkflowsIndex = pagePerPath\(React\.lazy\(\(\) => import\("\.\/pages\/workflows\/index"\)\)/,
@@ -683,7 +683,7 @@ describe("react generator", () => {
   describe("DSL e2e for ui.workflows.*", () => {
     it("emits a Playwright page object per workflow", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const po = files.get("web_app/e2e/pages/workflows/place-order.ts")!;
+      const po = files.get("web-app/e2e/pages/workflows/place-order.ts")!;
       expect(po).toMatch(/export class PlaceOrderWorkflowPage/);
       // Typed `fill` accepting Partial<PlaceOrderFormState>.
       expect(po).toMatch(/async fill\(input: Partial<PlaceOrderFormState>\): Promise<this>/);
@@ -699,7 +699,7 @@ describe("react generator", () => {
 
     it("UI spec lowers ui.workflows.<name>(...) to the generated page object's run()", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const ui = files.get("web_app/e2e/Acme.ui.spec.ts")!;
+      const ui = files.get("web-app/e2e/Acme.ui.spec.ts")!;
       // Page-object import.
       expect(ui).toMatch(
         /import \{ PlaceOrderWorkflowPage \} from "\.\/pages\/workflows\/place-order"/,
@@ -755,7 +755,7 @@ describe("react generator", () => {
   describe("invariants on the wire (React Zod refines)", () => {
     it("absorbs single-field VO invariants into idiomatic native chains on <VO>Schema", async () => {
       const files = await buildFiles("test/fixtures/unnamed-rules/acme.ddd");
-      const productApi = files.get("web_app/src/api/product.ts")!;
+      const productApi = files.get("web-app/src/api/product.ts")!;
       // acme Cost: invariant amount >= 0 + invariant currency.length == 3
       expect(productApi).toMatch(
         /amount: formNumber\("decimal"\)\.refine\(\(v: any\) => v >= 0, \{ message: "Amount must be at least 0", params: \{ code: "field\.min", values: \{"min":0\} \} \}\)/,
@@ -775,7 +775,7 @@ describe("react generator", () => {
 
     it("absorbs single-field aggregate invariants into native chains on Create<Agg>Request", async () => {
       const files = await buildFiles("test/fixtures/unnamed-rules/acme.ddd");
-      const productApi = files.get("web_app/src/api/product.ts")!;
+      const productApi = files.get("web-app/src/api/product.ts")!;
       // acme Product has `invariant sku.length > 0` — recognised as a length
       // bound, which is a CODE-POINT predicate rather than zod's code-unit
       // `.min(1)` (RS-31).
@@ -791,7 +791,7 @@ describe("react generator", () => {
 
     it("absorbs single-field op-precondition into native chain on <Op>Request", async () => {
       const files = await buildFiles("test/fixtures/unnamed-rules/acme.ddd");
-      const orderApi = files.get("web_app/src/api/order.ts")!;
+      const orderApi = files.get("web-app/src/api/order.ts")!;
       // acme Order.addLine: precondition qty > 0 (int qty).
       expect(orderApi).toMatch(
         /AddLineRequest = z\.object\(\{[\s\S]*qty: formNumber\("int"\)\.refine\(\(v: any\) => v >= 1, \{ message: "Qty must be at least 1", params: \{ code: "field\.min", values: \{"min":1\} \} \}\)/,
@@ -800,7 +800,7 @@ describe("react generator", () => {
 
     it("excludes invariants referencing aggregate state (containment / helper-fn / state) from wire schemas", async () => {
       const files = await buildFiles("test/fixtures/unnamed-rules/acme.ddd");
-      const orderApi = files.get("web_app/src/api/order.ts")!;
+      const orderApi = files.get("web-app/src/api/order.ts")!;
       // CreateOrderRequest carries customerId + status + placedAt.
       // Order.invariants reference `lines.count` (containment, not in body).
       // The classifier correctly skips it; schema has no .refine().
@@ -815,7 +815,7 @@ describe("react generator", () => {
 
     it("RHF still binds zodResolver to the refined CreateProductRequest schema", async () => {
       const files = await buildFiles("test/fixtures/unnamed-rules/acme.ddd");
-      const newProduct = files.get("web_app/src/pages/products/new.tsx")!;
+      const newProduct = files.get("web-app/src/pages/products/new.tsx")!;
       // Existing contract — refines compose into the same
       // schema name, so the form keeps working.
       expect(newProduct).toMatch(/zodResolver\(CreateProductRequest\)/);

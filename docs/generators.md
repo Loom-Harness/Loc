@@ -352,7 +352,7 @@ single-deployable CLI entry — react frontends only make sense in
 For a frontend `webApp` targeting `api` (which hosts Order + Product):
 
 ```
-web_app/
+web-app/
 ├── package.json                     # deps: react, react-router, @tanstack/react-query, zod,
 │                                    # @mantine/* (core, hooks, form, notifications, dates, modals),
 │                                    # mantine-form-zod-resolver
@@ -710,7 +710,7 @@ TanStack Query import specifier differs).  Design packs: `vuetify`
 ### File map (deltas vs the React project)
 
 ```
-web_app/
+web-app/
 ├── package.json            # vue, vue-router, @tanstack/vue-query, zod (+ vuetify/@mdi or
 │                           # reka-ui/tailwindcss/cva/clsx/tailwind-merge/lucide-vue-next)
 ├── vite.config.ts          # @vitejs/plugin-vue (+ @tailwindcss/vite and the @ alias on shadcnVue)
@@ -901,7 +901,7 @@ For a fullstack `phoenixApp` with `contexts: [Sales]` + matching
 `resources: [salesState]`, `serves: SalesApi`, `ui: SalesAdmin`:
 
 ```
-phoenix_app/
+phoenix-app/
 ├── mix.exs                                       # phoenix, phoenix_live_view, ecto, ecto_sql, postgrex
 ├── .formatter.exs
 ├── Dockerfile                                    # multi-stage hexpm/elixir → debian, mix release
@@ -1392,8 +1392,8 @@ writes everything to a flat tree:
 ```
 <outdir>/
 ├── api/                  # one folder per deployable
-├── catalog_web/
-├── web_app/
+├── catalog-web/
+├── web-app/
 ├── docker-compose.yml    # postgres + every deployable + healthchecks
 ├── docker-compose.obs.yml       # opt-in: prometheus + jaeger + the OTLP export env
 ├── monitoring/prometheus.yml    # the overlay's scrape config, one job per backend

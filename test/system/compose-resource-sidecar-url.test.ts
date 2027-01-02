@@ -1,7 +1,7 @@
 // H-27 (helpdesk eval): a sidecar-backed resource dials its STORAGE's compose
 // service.  `resource mail { kind: mailer, use: mailServer }` used to default
 // to `smtp://mail:1025` (node — the RESOURCE name) or `smtp://localhost:1025`
-// (the rest) while compose named the Mailpit service `mail_server` and set no
+// (the rest) while compose named the Mailpit service `mail-server` and set no
 // `MAIL_URL`, so every `mail.send` in the dev stack failed `ENOTFOUND`.  The
 // same drift hit the rabbitmq queue client (`amqp://…@salesJobs:5672`), and
 // python read the queue/api URL from `<RESOURCE>` instead of `<RESOURCE>_URL`.
@@ -59,15 +59,15 @@ const CASES = [
   {
     kind: "mailer",
     envVar: "MAIL_URL",
-    svc: "mail_server",
-    url: "smtp://mail_server:1025",
+    svc: "mail-server",
+    url: "smtp://mail-server:1025",
     scheme: "smtp",
   },
   {
     kind: "queue",
     envVar: "SALES_JOBS_URL",
-    svc: "job_queue",
-    url: "amqp://guest:guest@job_queue:5672",
+    svc: "job-queue",
+    url: "amqp://guest:guest@job-queue:5672",
     scheme: "amqp",
   },
 ] as const;

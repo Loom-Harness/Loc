@@ -695,7 +695,7 @@ After authoring, run the following:
 
 ```sh
 node bin/cli.js generate system <your.ddd> -o /tmp/test-out
-cd /tmp/test-out/web_app
+cd /tmp/test-out/web-app
 npm install
 npx tsc --noEmit
 ```

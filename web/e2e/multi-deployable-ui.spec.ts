@@ -41,7 +41,7 @@ test("two deployables, two databases: pickers, status rows and tagged logs", asy
 
   await test.step("Before boot: every deployable listed, none booted", async () => {
     await page.getByTestId("devtools-tab-backend").click();
-    for (const slug of ["orders_svc", "shipping_svc"]) {
+    for (const slug of ["orders-svc", "shipping-svc"]) {
       await expect(page.getByTestId(`deployable-state-${slug}`)).toHaveText("not booted");
     }
   });
@@ -49,19 +49,19 @@ test("two deployables, two databases: pickers, status rows and tagged logs", asy
   await test.step("Boot: per-deployable status with database and emulated markers", async () => {
     await page.getByTestId("btn-boot").click();
     await expect(page.getByTestId("backend-status")).toHaveText("booted", { timeout: 600_000 });
-    await expect(page.getByTestId("deployable-state-orders_svc")).toHaveText("booted");
-    await expect(page.getByTestId("deployable-state-shipping_svc")).toHaveText("booted");
-    await expect(page.getByTestId("deployable-storage-orders_svc")).toHaveText("database orders_svc");
-    await expect(page.getByTestId("deployable-storage-shipping_svc")).toHaveText("database shipping_svc");
-    await expect(page.getByTestId("deployable-emulated-orders_svc")).toBeVisible();
-    await expect(page.getByTestId("deployable-emulated-shipping_svc")).toBeVisible();
+    await expect(page.getByTestId("deployable-state-orders-svc")).toHaveText("booted");
+    await expect(page.getByTestId("deployable-state-shipping-svc")).toHaveText("booted");
+    await expect(page.getByTestId("deployable-storage-orders-svc")).toHaveText("database orders_svc");
+    await expect(page.getByTestId("deployable-storage-shipping-svc")).toHaveText("database shipping_svc");
+    await expect(page.getByTestId("deployable-emulated-orders-svc")).toBeVisible();
+    await expect(page.getByTestId("deployable-emulated-shipping-svc")).toBeVisible();
   });
 
   await test.step("HTTP console: the caption follows the picked deployable", async () => {
-    await expect(page.getByTestId("req-target")).toHaveValue("orders_svc");
-    await expect(page.getByTestId("req-target-caption")).toContainText("Sends to orders_svc · database orders_svc");
-    await pick(page, "req-target", "shipping_svc");
-    await expect(page.getByTestId("req-target-caption")).toContainText("Sends to shipping_svc · database shipping_svc");
+    await expect(page.getByTestId("req-target")).toHaveValue("orders-svc");
+    await expect(page.getByTestId("req-target-caption")).toContainText("Sends to orders-svc · database orders_svc");
+    await pick(page, "req-target", "shipping-svc");
+    await expect(page.getByTestId("req-target-caption")).toContainText("Sends to shipping-svc · database shipping_svc");
     await expect(page.getByTestId("req-target-caption")).not.toContainText("default");
     // The endpoint list is re-read from the picked deployable's own spec.
     await expect(page.getByTestId("req-endpoint")).toHaveValue("");
@@ -71,7 +71,7 @@ test("two deployables, two databases: pickers, status rows and tagged logs", asy
   });
 
   await test.step("Requests to each deployable tag the Output log with it", async () => {
-    for (const slug of ["orders_svc", "shipping_svc"]) {
+    for (const slug of ["orders-svc", "shipping-svc"]) {
       await pick(page, "req-target", slug);
       await page.getByTestId("btn-send").click();
       await expect(page.getByTestId("resp-status")).toBeVisible({ timeout: 30_000 });
@@ -80,12 +80,12 @@ test("two deployables, two databases: pickers, status rows and tagged logs", asy
     await page.getByTestId("output-stream-select").click();
     await page.getByRole("option", { name: "Runtime logs", exact: true }).click();
     const log = page.getByTestId("output-backend-log");
-    await expect(log.locator('[data-source="orders_svc"]').first()).toBeVisible();
-    await expect(log.locator('[data-source="shipping_svc"]').first()).toBeVisible();
+    await expect(log.locator('[data-source="orders-svc"]').first()).toBeVisible();
+    await expect(log.locator('[data-source="shipping-svc"]').first()).toBeVisible();
 
-    await pick(page, "output-backend-log-source", "shipping_svc");
-    await expect(log.locator('[data-source="shipping_svc"]').first()).toBeVisible();
-    await expect(log.locator('[data-source="orders_svc"]')).toHaveCount(0);
+    await pick(page, "output-backend-log-source", "shipping-svc");
+    await expect(log.locator('[data-source="shipping-svc"]').first()).toBeVisible();
+    await expect(log.locator('[data-source="orders-svc"]')).toHaveCount(0);
   });
 
   await test.step("SQL console: the database picker chooses the database", async () => {

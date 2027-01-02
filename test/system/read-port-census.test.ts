@@ -21,6 +21,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { contextFiles } from "../../src/generator/typescript/layout.js";
 import { contextDatabase, databasesOf } from "../../src/ir/util/databases.js";
+import { serviceSlug } from "../../src/util/service-slug.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
@@ -172,7 +173,7 @@ describe("read-port census", () => {
         continue;
       }
       for (const dep of split) {
-        const slug = dep.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+        const slug = serviceSlug(dep.name);
         const scan = scanTree(
           files,
           slug,

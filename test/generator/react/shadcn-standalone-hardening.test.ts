@@ -17,7 +17,7 @@ const SRC = renderStarter({
 });
 
 const file = (files: Map<string, string>, name: string): string => {
-  const hit = files.get(`web_app/${name}`);
+  const hit = files.get(`web-app/${name}`);
   expect(hit, name).toBeDefined();
   return hit!;
 };

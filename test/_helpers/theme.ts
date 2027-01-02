@@ -105,6 +105,6 @@ export function themedFixture(c: ThemeCase, theme: Partial<Record<ThemeToken, st
 
 /** The ui project's files: the frontend deployable, or the LiveView app. */
 export function uiFiles(c: ThemeCase, files: Map<string, string>): Map<string, string> {
-  const prefix = c.framework === "phoenixLiveView" ? "api/" : "web_app/";
+  const prefix = c.framework === "phoenixLiveView" ? "api/" : "web-app/";
   return new Map([...files].filter(([p]) => p.startsWith(prefix)));
 }

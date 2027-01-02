@@ -4,21 +4,21 @@ import { parseFrames } from "../../src/trace/frames.js";
 describe("parseFrames", () => {
   it("parses a V8/Node frame with a function name, carrying the column", () => {
     const [frame] = parseFrames(
-      "    at LoginSession.start (/repo/out/hono_api/src/domain/LoginSession.ts:47:12)",
+      "    at LoginSession.start (/repo/out/hono-api/src/domain/LoginSession.ts:47:12)",
     );
     expect(frame).toEqual({
       lineIndex: 0,
-      file: "/repo/out/hono_api/src/domain/LoginSession.ts",
+      file: "/repo/out/hono-api/src/domain/LoginSession.ts",
       line: 47,
       col: 12,
     });
   });
 
   it("parses a bare V8/Node frame (no function name), carrying the column", () => {
-    const [frame] = parseFrames("    at /repo/out/hono_api/src/domain/order.ts:88:3");
+    const [frame] = parseFrames("    at /repo/out/hono-api/src/domain/order.ts:88:3");
     expect(frame).toEqual({
       lineIndex: 0,
-      file: "/repo/out/hono_api/src/domain/order.ts",
+      file: "/repo/out/hono-api/src/domain/order.ts",
       line: 88,
       col: 3,
     });
@@ -26,11 +26,11 @@ describe("parseFrames", () => {
 
   it("parses a .NET frame", () => {
     const [frame] = parseFrames(
-      "   at Orders.OrderService.Confirm() in /repo/out/dotnet_api/Domain/OrderService.cs:line 47",
+      "   at Orders.OrderService.Confirm() in /repo/out/dotnet-api/Domain/OrderService.cs:line 47",
     );
     expect(frame).toEqual({
       lineIndex: 0,
-      file: "/repo/out/dotnet_api/Domain/OrderService.cs",
+      file: "/repo/out/dotnet-api/Domain/OrderService.cs",
       line: 47,
     });
   });
@@ -47,20 +47,20 @@ describe("parseFrames", () => {
 
   it("parses a Python frame", () => {
     const [frame] = parseFrames(
-      '  File "/repo/out/python_api/app/domain/order.py", line 47, in confirm',
+      '  File "/repo/out/python-api/app/domain/order.py", line 47, in confirm',
     );
     expect(frame).toEqual({
       lineIndex: 0,
-      file: "/repo/out/python_api/app/domain/order.py",
+      file: "/repo/out/python-api/app/domain/order.py",
       line: 47,
     });
   });
 
   it("parses a Python frame with no trailing `in fn`", () => {
-    const [frame] = parseFrames('  File "/repo/out/python_api/app/domain/order.py", line 47');
+    const [frame] = parseFrames('  File "/repo/out/python-api/app/domain/order.py", line 47');
     expect(frame).toEqual({
       lineIndex: 0,
-      file: "/repo/out/python_api/app/domain/order.py",
+      file: "/repo/out/python-api/app/domain/order.py",
       line: 47,
     });
   });

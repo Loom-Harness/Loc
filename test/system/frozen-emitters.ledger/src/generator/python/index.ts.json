@@ -1,6 +1,6 @@
 {
   "kind": "byte-identical",
-  "why": "the compiler's own dataSource names say resource (#8903); emitted text unchanged",
-  "reviewUntil": "2027-01-31",
-  "hash": "4ebd109de108f1879543b88789acf05e340b7614a71b47a75026e80ee0182194"
+  "why": "a comment names the function that spells the database (#8270); emitted text unchanged",
+  "reviewUntil": "2027-02-01",
+  "hash": "ad8e94d27b65b3bc03cf7c6d4aabbcafa157b463ae4d2b2229c43bfa3d39fa54"
 }

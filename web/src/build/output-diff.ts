@@ -12,7 +12,7 @@
 //      100-file tree is re-diffed on every keystroke-driven regenerate, and
 //      the worker already has the bytes in hand.
 //   2. `groupByDeployable` — the same change list folded by generated
-//      project (`api/`, `web_app/`, `docs/`, the root), which is how a
+//      project (`api/`, `web-app/`, `docs/`, the root), which is how a
 //      reader actually asks the question: "did my edit touch the frontend?".
 //
 // Pure: no React, no DOM, no worker.

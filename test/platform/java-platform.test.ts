@@ -62,9 +62,9 @@ describe("java platform — surface shape", () => {
 
   it("compose service is a Postgres-backed Spring service probing /ready", () => {
     const shape = javaPlatform.composeService({
-      deployable: { name: "shopApi" } as never,
+      deployable: { name: "shopApi", platform: "java" } as never,
       sys: {} as never,
-      slug: "shop_api",
+      slug: "shop-api",
     });
     expect(shape.dependsOnDb).toBe(true);
     expect(javaPlatform.operations.health.compose).toBe("/ready");

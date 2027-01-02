@@ -141,8 +141,8 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, elixir c
       redisUrl = `redis://localhost:${REDIS_PORT}`;
     }
 
-    installGeneratedProject(join(dir, "out", "sales_api"), { flags: [], timeout: 600_000 });
-    const shipDir = join(dir, "out", "ship_api");
+    installGeneratedProject(join(dir, "out", "sales-api"), { flags: [], timeout: 600_000 });
+    const shipDir = join(dir, "out", "ship-api");
     const shipEnv = {
       DATABASE_URL: pgUrl("ship_api"),
       CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
@@ -171,12 +171,12 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, elixir c
       child.stderr?.on("data", sink);
       apps.push(child);
     };
-    boot("sales_api", join(dir, "out", "sales_api", "node_modules/.bin/tsx"), ["host/index.ts"], {
+    boot("sales-api", join(dir, "out", "sales-api", "node_modules/.bin/tsx"), ["host/index.ts"], {
       DATABASE_URL: pgUrl("sales_api"),
       CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
       PORT: String(SALES_PORT),
     });
-    boot("ship_api", "mix", ["phx.server"], shipEnv);
+    boot("ship-api", "mix", ["phx.server"], shipEnv);
     await waitFor(ready(SALES_PORT), 60_000, "salesApi /ready");
     await waitFor(ready(SHIP_PORT, "/health"), 180_000, "shipApi (phoenix) /health");
   }, 900_000);
@@ -211,11 +211,11 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, elixir c
       body: JSON.stringify({ customerId: "c1", status: "Draft" }),
     });
     if (createRes.status !== 201) {
-      const tail = readFileSync(join(dir, "sales_api.log"), "utf8")
+      const tail = readFileSync(join(dir, "sales-api.log"), "utf8")
         .split("\n")
         .slice(-12)
         .join("\n");
-      throw new Error(`create -> ${createRes.status}\n--- sales_api log tail ---\n${tail}`);
+      throw new Error(`create -> ${createRes.status}\n--- sales-api log tail ---\n${tail}`);
     }
     const { id } = (await createRes.json()) as { id: string };
     const placeRes = await fetch(`http://localhost:${SALES_PORT}/api/orders/${id}/place`, {

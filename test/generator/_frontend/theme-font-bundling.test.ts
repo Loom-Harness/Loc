@@ -59,7 +59,7 @@ ${tokens.join("\n")}
 
 function packageJson(c: ThemeCase, files: Map<string, string>) {
   const path =
-    c.framework === "phoenixLiveView" ? "api/assets/package.json" : "web_app/package.json";
+    c.framework === "phoenixLiveView" ? "api/assets/package.json" : "web-app/package.json";
   const text = files.get(path);
   if (text === undefined) throw new Error(`${c.design}: no ${path}`);
   return JSON.parse(text) as {

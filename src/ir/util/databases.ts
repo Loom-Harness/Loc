@@ -31,7 +31,7 @@
 import { descriptorFor } from "../../platform/metadata.js";
 import { snake } from "../../util/naming.js";
 import { databaseUrlEnvs } from "../../util/runtime-wire-names.js";
-import { serviceSlug } from "../../util/service-slug.js";
+import { identifierSlug } from "../../util/service-slug.js";
 import type { DeployableIR } from "../types/deployment.js";
 import type { SystemIR } from "../types/system.js";
 
@@ -56,7 +56,7 @@ export interface DatabaseBinding {
  *  has no database. */
 export function databaseOf(_sys: Topology, d: DeployableIR): DatabaseBinding | undefined {
   if (!d.platform || !descriptorFor(d.platform).needsDb) return undefined;
-  return { name: serviceSlug(d.name), primary: true };
+  return { name: identifierSlug(d.name), primary: true };
 }
 
 /** The Postgres storages the deployable's database bindings use, in
@@ -83,7 +83,7 @@ export function databasesOf(sys: Partial<Bindings> & Topology, d: DeployableIR):
   return storages.map((storage, i) =>
     i === 0
       ? { ...first, storage }
-      : { name: `${first.name}_${serviceSlug(storage)}`, storage, primary: false },
+      : { name: `${first.name}_${identifierSlug(storage)}`, storage, primary: false },
   );
 }
 

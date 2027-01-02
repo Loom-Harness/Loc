@@ -481,7 +481,7 @@ function pageSource(files: ReadonlyMap<string, string>, cell: Cell, primitive: s
     return app.slice(start, start + head.length + (next < 0 ? rest.length : next));
   }
   const want = `p${primitive.toLowerCase()}`;
-  const root = cell.platform === "elixir" ? "phoenix_app/" : "web/";
+  const root = cell.platform === "elixir" ? "phoenix-app/" : "web/";
   const ext = PAGE_EXT[cell.framework ?? cell.platform]!;
   for (const [p, src] of files) {
     if (!p.startsWith(root) || !p.endsWith(ext) || /\/(e2e|test)\//.test(p)) continue;
@@ -502,7 +502,7 @@ const HOISTED: ReadonlySet<string> = new Set(["DataGrid", "Frame", "Subframe", "
  *  co-located catalog carries only `page.*`/`chrome.*` keys, never a probe's
  *  bare witness string outside a `"key" "default"` pair the page also has.) */
 function appText(files: ReadonlyMap<string, string>, cell: Cell): string {
-  const root = cell.platform === "elixir" ? "phoenix_app/" : "web/";
+  const root = cell.platform === "elixir" ? "phoenix-app/" : "web/";
   return [...files]
     .filter(
       ([p]) =>

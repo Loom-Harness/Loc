@@ -228,7 +228,7 @@ system FindShadow {
 
 language Domain { term WorkOrder { plural: WorkOrders } }
 `);
-    const repo = files.get("hono_api/work/workOrder.repository.ts");
+    const repo = files.get("hono-api/work/workOrder.repository.ts");
     expect(repo).toBeDefined();
     // The predicate compares the DECLARED column to the parameter…
     expect(repo).toContain("schema.workOrders.title, id)");
@@ -292,11 +292,11 @@ const UNBOUND_RECEIVER = /this\._id|self\._id|\b(?:this|self|record)\.(?:_?id|_?
  *  `record` parameter — and reported the FIXED tree as broken.  The coverage
  *  assertion below is what turns a third such omission into a failure. */
 const BACKENDS: readonly { dir: string; read: RegExp }[] = [
-  { dir: "hono_api/", read: /workOrders\.getById\(/ },
-  { dir: "dotnet_api/", read: /_?workOrders\.GetByIdAsync\(/i },
-  { dir: "java_api/", read: /workOrderRepository\.getById\(/ },
-  { dir: "py_api/", read: /work_orders\.get_by_id\(/ },
-  { dir: "phoenix_api/", read: /Work\.get_work_order\(/ },
+  { dir: "hono-api/", read: /workOrders\.getById\(/ },
+  { dir: "dotnet-api/", read: /_?workOrders\.GetByIdAsync\(/i },
+  { dir: "java-api/", read: /workOrderRepository\.getById\(/ },
+  { dir: "py-api/", read: /work_orders\.get_by_id\(/ },
+  { dir: "phoenix-api/", read: /Work\.get_work_order\(/ },
 ];
 
 describe("the emitted workflow binds the `id` parameter on every backend (F-025)", () => {

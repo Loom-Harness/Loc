@@ -109,7 +109,7 @@ system Helpdesk {
     expect(compose).toContain('- "8082:8080"');
     expect(compose).toContain("KC_HOSTNAME: http://host.docker.internal:8082");
     expect(compose).toContain('OIDC_ISSUER: "http://host.docker.internal:8082/realms/helpdesk"');
-    expect(compose).toContain('- "8081:8080"'); // java_api's own mapping
+    expect(compose).toContain('- "8081:8080"'); // java-api's own mapping
     // No host port is published by two services.
     const hostPorts = [...compose.matchAll(/- "(\d+):\d+"/g)].map((m) => m[1]);
     expect(new Set(hostPorts).size).toBe(hostPorts.length);

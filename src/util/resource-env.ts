@@ -11,6 +11,8 @@
 // its baked-in default — so the derivation belongs in exactly one place.
 // ---------------------------------------------------------------------------
 
+import { serviceSlug } from "./service-slug.js";
+
 /** `SALES_FILES`-style SCREAMING_SNAKE env-var base for a resource name. */
 export function resourceEnvBase(resourceName: string): string {
   return resourceName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
@@ -22,12 +24,11 @@ export function resourceEnvUrlVar(resourceName: string): string {
 }
 
 /** The dev-compose host of a `storage` sidecar — the service name
- *  `docker-compose.yml` gives it (`serviceSlug` in `src/system/index.ts`, the
- *  same snake-casing rule).  A resource's client must dial THIS host, never
+ *  `docker-compose.yml` gives it.  A resource's client must dial THIS host, never
  *  its own resource name: `resource mail { use: smtp }` reaches Mailpit at
  *  `smtp`, not `mail` (H-27). */
 function storageServiceHost(storageName: string): string {
-  return storageName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+  return serviceSlug(storageName);
 }
 
 /** The connection URL a storage-backed resource dials inside the dev compose

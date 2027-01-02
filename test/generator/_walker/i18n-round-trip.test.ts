@@ -547,9 +547,9 @@ function consumptionTree(
   files: ReadonlyMap<string, string>,
   t: FrontendTarget,
 ): Map<string, string> {
-  const root = t.platform === "elixir" ? "phoenix_app/" : "web/";
+  const root = t.platform === "elixir" ? "phoenix-app/" : "web/";
   const out = new Map<string, string>();
-  if (t.platform === "elixir") out.set("phoenix_app/<no-sidebar app layout>", noSidebarLayout(t));
+  if (t.platform === "elixir") out.set("phoenix-app/<no-sidebar app layout>", noSidebarLayout(t));
   for (const [p, src] of files) {
     if (!p.startsWith(root)) continue;
     if (/\/(e2e|test|node_modules)\//.test(p)) continue;

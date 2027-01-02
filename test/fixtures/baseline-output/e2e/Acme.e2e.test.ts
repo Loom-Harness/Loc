@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 // Override per environment; defaults match the docker-compose ports.
 const ENDPOINTS: Record<string, string> = {
   api: process.env.E2E_API_BASE ?? "http://localhost:8080",
-  web_app: process.env.E2E_WEB_APP_BASE ?? "http://localhost:3001",
+  "web-app": process.env.E2E_WEB_APP_BASE ?? "http://localhost:3001",
 };
 
 // The parsed JSON body of one call.  Tests read wire fields straight off it

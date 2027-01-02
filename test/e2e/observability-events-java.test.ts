@@ -127,7 +127,7 @@ describe.skipIf(!ENABLED)(
             cwd: repoRoot,
           },
         );
-        const projectDir = path.join(outDir, "obs_api");
+        const projectDir = path.join(outDir, "obs-api");
         execSync("gradle --no-daemon -q bootJar", {
           cwd: projectDir,
           stdio: "inherit",

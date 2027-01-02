@@ -16,10 +16,10 @@ it. Every P0/P1 below is an instance of closing that gap.
 **Closes:** the blind spot that let Friction #5 ship in `examples/showcase.ddd`.
 
 **Problem.** `react-build-cases.ts` type-checks exactly **one** web deployable
-per example (`reactDir`, e.g. `console_web`). A system with a second frontend
-(`admin_web`, a scaffold) is generated but never compiled — so a scaffold that
+per example (`reactDir`, e.g. `console-web`). A system with a second frontend
+(`admin-web`, a scaffold) is generated but never compiled — so a scaffold that
 emits uncompilable TSX passes CI. This is *why* the internal-field bug (#5) was
-invisible: showcase's `admin_web` has failed `tsc` on `row.isDeleted` for as long
+invisible: showcase's `admin-web` has failed `tsc` on `row.isDeleted` for as long
 as the scaffold+softDeletable combo existed.
 
 **Proposal.** Change the react/vue/svelte/angular build gates to iterate **all**

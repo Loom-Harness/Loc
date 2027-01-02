@@ -50,7 +50,7 @@ describe("ddd generate system — a generated file names something undeclared", 
     expect(status).toBe(1);
     expect(wrote).toBe(false);
     expect(err).toContain(
-      "the generated file shop_api/a/order.schemas.ts uses 'KindSchema', which comes from 'Kind' in your model, but nothing declares it",
+      "the generated file shop-api/a/order.schemas.ts uses 'KindSchema', which comes from 'Kind' in your model, but nothing declares it",
     );
     expect(err).toContain("This is a defect in Loom, not in your model");
     expect(err).not.toMatch(/^\s+at /m);

@@ -100,7 +100,7 @@ describe.skipIf(!RUN)(
       );
 
       // Boot the WHOLE generated stack — db + keycloak + the containerized
-      // Phoenix release (built from ./phoenix_app; its bin/server runs
+      // Phoenix release (built from ./phoenix-app; its bin/server runs
       // PhoenixApp.Release.migrate() then starts).  `--build` exercises the
       // emitted Dockerfile; `--wait` blocks on the compose healthchecks (db
       // pg_isready + phoenix /health).  The Phoenix image build (mix deps.get +

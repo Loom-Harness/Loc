@@ -20,7 +20,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/operation-returns.ddd", "utf8");
 
-const ROOT = "ru_api/src/main/java/com/loom/ruapi";
+const ROOT = "ru-api/src/main/java/com/loom/ruapi";
 
 async function files(): Promise<Map<string, string>> {
   return generateSystemFiles(SRC);

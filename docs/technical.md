@@ -1090,7 +1090,7 @@ the targeted `web` deployable's `e2e/` folder, next to its
 auto-generated page objects:
 
 ```
-web_app/e2e/<System>.ui.spec.ts
+web-app/e2e/<System>.ui.spec.ts
 ```
 
 **Responsibilities**
@@ -1178,7 +1178,7 @@ reserved `'ui'` modifier (which would shadow the body's
 
 **Non-responsibilities**
 - Migration directories (`api/migrations/*.sql`,
-  `api_net/Migrations/*.cs`) are emitted, but a migration already
+  `api-net/Migrations/*.cs`) are emitted, but a migration already
   written to disk is not re-emitted, so hand edits survive regeneration.
   The output layer doesn't need a special exclusion rule.
 

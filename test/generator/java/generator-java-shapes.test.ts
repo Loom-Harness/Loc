@@ -36,7 +36,7 @@ const EMB = readFileSync("test/e2e/fixtures/java-build/embedded.ddd", "utf8");
 describe("java generator — shape: document", () => {
   it("entity is a plain domain class; the impl round-trips one jsonb column", async () => {
     const files = await generateSystemFiles(DOC);
-    const root = "doc_api/src/main/java/com/loom/docapi";
+    const root = "doc-api/src/main/java/com/loom/docapi";
     const entity = javaFile(files, `${root}/features/articles/Article.java`)!;
     expect(entity).not.toContain("@Table(");
     expect(entity).not.toContain("@EmbeddedId");
@@ -69,7 +69,7 @@ describe("java generator — shape: document", () => {
     const files = await generateSystemFiles(DOC);
     const impl = javaFile(
       files,
-      "doc_api/src/main/java/com/loom/docapi/features/articles/ArticleRepositoryImpl.java",
+      "doc-api/src/main/java/com/loom/docapi/features/articles/ArticleRepositoryImpl.java",
     )!;
     // The paged `ListPopular` read: filter, then sort + page in memory.
     expect(impl).toContain(
@@ -84,7 +84,7 @@ describe("java generator — shape: document", () => {
 describe("java generator — shape: embedded", () => {
   it("root stays a queryable @Entity; containments fold into jsonb columns", async () => {
     const files = await generateSystemFiles(EMB);
-    const root = "emb_api/src/main/java/com/loom/embapi";
+    const root = "emb-api/src/main/java/com/loom/embapi";
     const entity = javaFile(files, `${root}/features/orders/Order.java`)!;
     expect(entity).toContain('@Table(name = "orders", schema = "shop")');
     expect(entity).toContain("    @JdbcTypeCode(SqlTypes.JSON)");
@@ -118,7 +118,7 @@ describe("java generator — shape: embedded", () => {
     expect(errors).toEqual([]);
 
     const files = await generateSystemFiles(withRefColl);
-    const root = "emb_api/src/main/java/com/loom/embapi";
+    const root = "emb-api/src/main/java/com/loom/embapi";
     // The `List<TagId>` field rides @Convert + @JdbcTypeCode(JSON) so the
     // FormatMapper serialises the bare id `value`s into the jsonb column.
     const entity = javaFile(files, `${root}/features/orders/Order.java`)!;

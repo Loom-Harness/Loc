@@ -36,7 +36,7 @@ const FIXTURES: Array<[string, string]> = [
   // Core domain shapes: enums, VOs (embedded records), events, containment
   // collections, derived sums over BigDecimal, declared finds → @Query JPQL,
   // Flyway migration emission.
-  ["test/e2e/fixtures/java-build/domain.ddd", "shop_api"],
+  ["test/e2e/fixtures/java-build/domain.ddd", "shop-api"],
   // Natural-key reads (D-REPO-KEY-LOOKUP): `getBy` / `findBy` over declared
   // `unique (…)` tuples → one @Query method per used tuple, `getBy` raising
   // AggregateNotFoundException on a miss.
@@ -49,20 +49,20 @@ const FIXTURES: Array<[string, string]> = [
   // capability stamps, softDelete, seeding, event sourcing.
   ["variant:examples/showcase.ddd", "api"],
   // Paged finds: Paged<T> envelope, Spring Data Pageable count derivation.
-  ["test/e2e/fixtures/java-build/paged.ddd", "paged_api"],
+  ["test/e2e/fixtures/java-build/paged.ddd", "paged-api"],
   // Retrievals + reified criteria: Specification factories, the
   // JpaSpecificationExecutor path, composed-where @Query JPQL fallback,
   // workflow `Repo.run` + `for` loops.
-  ["test/e2e/fixtures/java-build/retrieval.ddd", "crm_api"],
+  ["test/e2e/fixtures/java-build/retrieval.ddd", "crm-api"],
   // First-boot seeding: <Ctx>SeedRunner with domain + raw datasets and
   // the _seed ship-once marker.
-  ["test/e2e/fixtures/java-build/seeding.ddd", "seed_api"],
+  ["test/e2e/fixtures/java-build/seeding.ddd", "seed-api"],
   // Single (non-collection) containment: hidden owning `_parent`
   // @OneToOne on the part, inverse mappedBy on the root, orphanRemoval.
-  ["test/e2e/fixtures/java-build/single-containment.ddd", "sc_api"],
+  ["test/e2e/fixtures/java-build/single-containment.ddd", "sc-api"],
   // Exception-less operation returns: sealed domain union + Jackson
   // polymorphic wire DTO + controller ProblemDetail translation.
-  ["test/e2e/fixtures/java-build/operation-returns.ddd", "ru_api"],
+  ["test/e2e/fixtures/java-build/operation-returns.ddd", "ru-api"],
   // DEBT-15 / nested-parts: a part inside a part — Shipment contains a single
   // Label + a collection of Stickers.  Each nested part FKs to its DIRECT parent
   // (shipment_id), so the @OneToOne/@OneToMany join column matches the Flyway
@@ -70,7 +70,7 @@ const FIXTURES: Array<[string, string]> = [
   ["test/e2e/fixtures/java-build/nested-parts.ddd", "api"],
   // Capability filters: @SQLRestriction from the non-principal filter
   // predicate (softDelete pattern).
-  ["test/e2e/fixtures/java-build/context-filter.ddd", "cf_api"],
+  ["test/e2e/fixtures/java-build/context-filter.ddd", "cf-api"],
   // §11.6 `ignoring` filter bypass: softDeletable promoted off @SQLRestriction to
   // a bypassable @FilterDef/@Filter, disabled per-read via the Hibernate Session
   // (disableFilter/enableFilter); the bare `filter price > 0` stays @SQLRestriction.
@@ -94,37 +94,37 @@ const FIXTURES: Array<[string, string]> = [
   ["corpus:tph", CORPUS_DEPLOYABLE],
   // Embedded-SPA fullstack mount: /api route prefix, SpaWebConfig
   // (resource handler + index.html fallback), ClientApp/ React project.
-  ["test/e2e/fixtures/java-build/fullstack.ddd", "fs_app"],
+  ["test/e2e/fixtures/java-build/fullstack.ddd", "fs-app"],
   // `hosts:` fullstack embed (M-T6.5): same Spring surface as `ui:`, but
   // bound via the D-PHOENIX-SURFACE `hosts:` clause onto a framework-owning
   // `ui { }` block — the dotnet `hosts:` twin.
-  ["test/e2e/fixtures/java-build/fullstack-hosts.ddd", "fsh_app"],
+  ["test/e2e/fixtures/java-build/fullstack-hosts.ddd", "fsh-app"],
   // `hosts:` fullstack embed — Angular arm.  Angular's `ng build` nests the
   // browser bundle under `dist/browser/`, so the Dockerfile COPY differs from
   // the vite `dist/` (react/vue) and SvelteKit `build/` arms; the ClientApp/
   // Angular project must `ng build` clean.
-  ["test/e2e/fixtures/java-build/hosts-angular.ddd", "hsa_app"],
+  ["test/e2e/fixtures/java-build/hosts-angular.ddd", "hsa-app"],
   // `hosts:` fullstack embed — Feliz (F#/Fable) arm.  Feliz builds via
   // `dotnet fable` + `vite build`, so the host Dockerfile's spa-build stage is
   // a .NET SDK + Node image, not `node:24-alpine`; its vite output is flat
   // `dist/`.  This gate is a BACKEND compile (gradle testClasses bootJar) — it
   // verifies the java project compiles with feliz wiring + emits the Dockerfile,
   // with no dotnet-fable cost (the SPA itself isn't built here).
-  ["test/e2e/fixtures/java-build/hosts-feliz.ddd", "hsf_app"],
+  ["test/e2e/fixtures/java-build/hosts-feliz.ddd", "hsf-app"],
   // Union finds (`Order or NotFound` / `Order option`): optional-twin
   // repo/service, tagged 200 wire record, problem/bare-404 absence.
-  ["test/e2e/fixtures/java-build/union-finds.ddd", "uf_api"],
+  ["test/e2e/fixtures/java-build/union-finds.ddd", "uf-api"],
   // Resource clients (objectStore / queue / api): S3 / RabbitMQ /
   // HttpClient classes + workflow resource-op call sites.
-  ["test/e2e/fixtures/java-build/resources.ddd", "rc_api"],
+  ["test/e2e/fixtures/java-build/resources.ddd", "rc-api"],
   // File field (M-T1.2 slice 2c): the FileRef record + @JdbcTypeCode jsonb
   // column + the localDisk bytes adapter + the root POST /files /
   // GET /files/{key} controller.  The first File-bearing Java project to
   // compile — domain/JPA/DTO never type-checked with a File field before.
-  ["test/e2e/fixtures/java-build/file-upload.ddd", "fu_api"],
+  ["test/e2e/fixtures/java-build/file-upload.ddd", "fu-api"],
   // Event sourcing (persistedAs: eventLog): JdbcTemplate stream
   // append + applier fold, no state table / Spring Data interface.
-  ["test/e2e/fixtures/java-build/event-sourced.ddd", "es_api"],
+  ["test/e2e/fixtures/java-build/event-sourced.ddd", "es-api"],
   // State-based saga: a broadcast channel + a correlation-row workflow with
   // both a `create(...)` starter and an `on(...)` continuation reactor — the
   // plain (non-event-sourced) `@EventListener` handler path, each reactor
@@ -135,29 +135,29 @@ const FIXTURES: Array<[string, string]> = [
   ["corpus:eventsourced-workflow", CORPUS_DEPLOYABLE],
   // shape: document: whole aggregate in one jsonb column via the
   // field-visibility Jackson mapper, version-bumping upserts.
-  ["test/e2e/fixtures/java-build/document.ddd", "doc_api"],
+  ["test/e2e/fixtures/java-build/document.ddd", "doc-api"],
   // DEBT-02: a capability `filter` on a document aggregate — applied in-app
   // over the rehydrated aggregate (findById gate + findAll filter; custom finds
   // inherit via findAll().stream()).
   ["test/e2e/fixtures/java-build/document-filter.ddd", "api1"],
   // shape: embedded: containments fold into jsonb columns via the
   // Hibernate JSON FormatMapper; scalar columns stay queryable.
-  ["test/e2e/fixtures/java-build/embedded.ddd", "emb_api"],
+  ["test/e2e/fixtures/java-build/embedded.ddd", "emb-api"],
   // M-T6.19: shape: embedded WITH a reference collection (`X id[]`) — the
   // jsonb id-array column rides a per-target AttributeConverter
   // (<Target>IdJsonListConverter) that unwraps List<XId> to a plain
   // List<String> so the FormatMapper serialises ["v1","v2"].  Boot-verified:
   // create → jsonb ["uuid","uuid"] → getById/byCode round-trip the ids.
-  ["test/e2e/fixtures/java-build/embedded-refcoll.ddd", "emb_ref_api"],
+  ["test/e2e/fixtures/java-build/embedded-refcoll.ddd", "emb-ref-api"],
   // DEBT-02: a capability `filter` on an embedded aggregate — the root scalars
   // are real columns, so it rides @SQLRestriction (static SQL) on the root
   // entity, exactly like the relational path (no in-app filtering).
-  ["test/e2e/fixtures/java-build/embedded-filter.ddd", "emb_api"],
+  ["test/e2e/fixtures/java-build/embedded-filter.ddd", "emb-api"],
   // DEBT-02 Slice A: a PRINCIPAL-referencing capability filter on an EMBEDDED
   // aggregate — the root scalars are real columns, so it reuses the
   // relational-principal path: an auto-enabled @Filter on the embedded root
   // entity, under `auth: required`.
-  ["test/e2e/fixtures/java-build/embedded-tenancy.ddd", "emb_api"],
+  ["test/e2e/fixtures/java-build/embedded-tenancy.ddd", "emb-api"],
   // DEBT-02 Slice B: a PRINCIPAL-referencing capability filter on a DOCUMENT
   // aggregate — the whole aggregate is one jsonb column, so the principal can't
   // ride @SQLRestriction; the document store injects a CurrentUserAccessor bean,
@@ -184,12 +184,12 @@ const FIXTURES: Array<[string, string]> = [
   // `when` canCommand state gate (criterion.md, use site 2): the service
   // throws DisallowedException (→ 409) before mutating, and the controller
   // auto-exposes `GET /orders/{id}/can_cancel` → CanResponse { allowed }.
-  ["test/e2e/fixtures/java-build/when.ddd", "when_api"],
+  ["test/e2e/fixtures/java-build/when.ddd", "when-api"],
   // Workflow with a value-object param + a bare int money-literal in the
   // factory-let: the workflow Request DTO + service import the VO's request
   // record (cross-package) and emit the `to<Vo>` mapper; `threshold: 0`
   // promotes to `new BigDecimal("0")` rather than a raw `int 0`.
-  ["test/e2e/fixtures/java-build/workflow-vo-param.ddd", "wallet_api"],
+  ["test/e2e/fixtures/java-build/workflow-vo-param.ddd", "wallet-api"],
   // M-T5.10 handler-param rewrite: `has handlers` synthesises explicit
   // commandHandler/queryHandlers taking a single `command`/`query` record param.
   // The Java `@Service handle(...)` FLATTENS the record's fields (byte-identical
@@ -253,7 +253,7 @@ describe.skipIf(!ENABLED)(
           `node ${cli} scaffold test/e2e/fixtures/java-build/domain.ddd -o ${outDir} && node ${cli} generate system test/e2e/fixtures/java-build/domain.ddd -o ${outDir} --sourcemap`,
           { stdio: "inherit", cwd: repoRoot },
         );
-        const projectDir = path.join(outDir, "shop_api");
+        const projectDir = path.join(outDir, "shop-api");
         const smaps = execSync(`find src/main/java -name '*.smap'`, {
           cwd: projectDir,
           encoding: "utf8",

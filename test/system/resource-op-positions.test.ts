@@ -345,7 +345,7 @@ system AC {
     const files = await generateSystemFiles(src(body, api));
     const callers = [...files].filter(
       ([p, t]) =>
-        p.startsWith("shipping_svc/") && !p.includes("/resources/") && t.includes("orders$"),
+        p.startsWith("shipping-svc/") && !p.includes("/resources/") && t.includes("orders$"),
     );
     expect(callers.length).toBeGreaterThan(0);
     for (const [p, t] of callers) {

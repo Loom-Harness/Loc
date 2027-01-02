@@ -412,7 +412,7 @@ describe.skipIf(!PHX_RUN)("auth UI-gate runtime smoke (phoenix / server-rendered
         stdio: "pipe",
       },
     );
-    projDir = path.join(workDir, "out", "phoenix_app");
+    projDir = path.join(workDir, "out", "phoenix-app");
     expect(fs.existsSync(path.join(projDir, "mix.exs")), "phoenix project emitted").toBe(true);
 
     // 2. Postgres sidecar on the host (the app's dev default is

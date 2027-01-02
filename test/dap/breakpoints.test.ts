@@ -71,7 +71,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "main.ddd", span: CONFIRM_SPAN },
@@ -84,9 +84,9 @@ describe("translateBreakpoint", () => {
     const out = translateBreakpoint(map, "main.ddd", CONFIRM_LINE, readSource);
     expect(out).toEqual([
       {
-        file: "hono_api/domain/order.ts",
+        file: "hono-api/domain/order.ts",
         line: 55,
-        region: map.files["hono_api/domain/order.ts"]![0],
+        region: map.files["hono-api/domain/order.ts"]![0],
       },
     ]);
   });
@@ -103,7 +103,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [40, 40],
             origin: { kind: "source", path: "main.ddd", span: AGGREGATE_SPAN },
@@ -120,7 +120,7 @@ describe("translateBreakpoint", () => {
 
     const out = translateBreakpoint(map, "main.ddd", CONFIRM_LINE, readSource);
     expect(out.map((t) => ({ file: t.file, line: t.line }))).toEqual([
-      { file: "hono_api/domain/order.ts", line: 55 }, // `confirm` — maps this line
+      { file: "hono-api/domain/order.ts", line: 55 }, // `confirm` — maps this line
     ]);
   });
 
@@ -133,7 +133,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [40, 40],
             origin: { kind: "source", path: "main.ddd", span: AGGREGATE_SPAN },
@@ -145,7 +145,7 @@ describe("translateBreakpoint", () => {
 
     const out = translateBreakpoint(map, "main.ddd", 5, readSource);
     expect(out.map((t) => ({ file: t.file, line: t.line }))).toEqual([
-      { file: "hono_api/domain/order.ts", line: 40 },
+      { file: "hono-api/domain/order.ts", line: 40 },
     ]);
   });
 
@@ -154,7 +154,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [40, 40],
             origin: { kind: "source", path: "main.ddd", span: AGGREGATE_SPAN },
@@ -177,7 +177,7 @@ describe("translateBreakpoint", () => {
       lineLocalOnly: true,
     });
     expect(own.map((t) => ({ file: t.file, line: t.line }))).toEqual([
-      { file: "hono_api/domain/order.ts", line: 55 },
+      { file: "hono-api/domain/order.ts", line: 55 },
     ]);
   });
 
@@ -186,7 +186,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "main.ddd", span: CONFIRM_SPAN },
@@ -205,7 +205,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "main.ddd", span: CONFIRM_SPAN },
@@ -223,7 +223,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["/proj/main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "/proj/main.ddd", span: CONFIRM_SPAN },
@@ -236,9 +236,9 @@ describe("translateBreakpoint", () => {
     const out = translateBreakpoint(map, "main.ddd", CONFIRM_LINE, readSource);
     expect(out).toEqual([
       {
-        file: "hono_api/domain/order.ts",
+        file: "hono-api/domain/order.ts",
         line: 55,
-        region: map.files["hono_api/domain/order.ts"]![0],
+        region: map.files["hono-api/domain/order.ts"]![0],
       },
     ]);
   });
@@ -253,7 +253,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["orders/main.ddd", "payments/main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "payments/main.ddd", span: CONFIRM_SPAN },
@@ -272,7 +272,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "main.ddd", span: AGGREGATE_SPAN },
@@ -297,7 +297,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "main.ddd", span: CONFIRM_SPAN },
@@ -318,7 +318,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "main.ddd", span: CONFIRM_SPAN },
@@ -346,7 +346,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "main.ddd", span: CONFIRM_LINE_SPAN },
@@ -365,8 +365,8 @@ describe("translateBreakpoint", () => {
 
     const out = translateBreakpoint(map, "main.ddd", CONFIRM_LINE, readSource);
     expect(out.map((t) => ({ file: t.file, line: t.line, column: t.column }))).toEqual([
-      { file: "hono_api/domain/order.ts", line: 55, column: 11 }, // narrowest origin span first
-      { file: "hono_api/domain/order.ts", line: 55, column: 32 }, // widest origin span last
+      { file: "hono-api/domain/order.ts", line: 55, column: 11 }, // narrowest origin span first
+      { file: "hono-api/domain/order.ts", line: 55, column: 32 }, // widest origin span last
     ]);
   });
 
@@ -375,7 +375,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "main.ddd", span: AGGREGATE_SPAN },
@@ -401,7 +401,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           { target: [99, 99], origin: { kind: "derived", reason: "auto-findAll" } },
         ],
       },
@@ -415,7 +415,7 @@ describe("translateBreakpoint", () => {
       version: 1,
       sources: ["other.ddd"],
       files: {
-        "hono_api/domain/order.ts": [
+        "hono-api/domain/order.ts": [
           {
             target: [55, 55],
             origin: { kind: "source", path: "other.ddd", span: CONFIRM_SPAN },
@@ -476,9 +476,9 @@ describe("translateBreakpoint — real round trip over a generated system's sour
     expect(targets.length).toBeGreaterThan(0);
 
     const honoTarget = targets.find(
-      (t) => t.file.startsWith("hono_api/") && t.file.endsWith(".ts"),
+      (t) => t.file.startsWith("hono-api/") && t.file.endsWith(".ts"),
     );
-    expect(honoTarget, "expected a hono_api/*.ts target for the `let ok = 1` line").toBeDefined();
+    expect(honoTarget, "expected a hono-api/*.ts target for the `let ok = 1` line").toBeDefined();
     const { file, line } = honoTarget!;
 
     // Back: resolveFrame from that generated file:line resolves to a region

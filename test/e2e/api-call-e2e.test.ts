@@ -510,8 +510,8 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
     // The callee is always Hono; only the caller varies.
     const callee = CALLERS.node;
     const caller = CALLERS[CALLER];
-    callee.install(join(dir, "out", "orders_svc"));
-    caller.install(join(dir, "out", "shipping_svc"));
+    callee.install(join(dir, "out", "orders-svc"));
+    caller.install(join(dir, "out", "shipping-svc"));
 
     const boot = (app: string, spec: BootSpec): void => {
       // Detached process group: the tsx / uv wrappers spawn the server as a
@@ -537,12 +537,12 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
     // emitted client reads, so a rename of either half breaks HERE.
     const ordersUrl = `http://localhost:${ORDERS_PORT}`;
     boot(
-      "orders_svc",
-      callee.boot(join(dir, "out", "orders_svc"), ORDERS_PORT, pg("orders_svc"), ordersUrl),
+      "orders-svc",
+      callee.boot(join(dir, "out", "orders-svc"), ORDERS_PORT, pg("orders_svc"), ordersUrl),
     );
     boot(
-      "shipping_svc",
-      caller.boot(join(dir, "out", "shipping_svc"), SHIPPING_PORT, pg("shipping_svc"), ordersUrl),
+      "shipping-svc",
+      caller.boot(join(dir, "out", "shipping-svc"), SHIPPING_PORT, pg("shipping_svc"), ordersUrl),
     );
     await waitFor(ready(ORDERS_PORT), 60_000, "ordersSvc /ready");
     await waitFor(ready(SHIPPING_PORT), caller.readyMs, `shippingSvc (${CALLER}) /ready`);
@@ -590,7 +590,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
   // the failure loud if the wire contract ever changes.
   const shipments = async (): Promise<{ orderCode: string; status: string }[]> => {
     const res = await signedIn(`http://localhost:${SHIPPING_PORT}/api/shipments`);
-    expect(res.ok, `list failed:\n${tail("shipping_svc")}`).toBe(true);
+    expect(res.ok, `list failed:\n${tail("shipping-svc")}`).toBe(true);
     const body = (await res.json()) as { items?: { orderCode: string; status: string }[] };
     expect(
       Array.isArray(body.items),
@@ -608,7 +608,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code, status: "Draft" }),
     });
-    expect(created.status, `create failed:\n${tail("orders_svc")}`).toBe(201);
+    expect(created.status, `create failed:\n${tail("orders-svc")}`).toBe(201);
     const { id } = (await created.json()) as { id: string };
     expect(id).toBeTruthy();
 
@@ -618,14 +618,14 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ orderId: id }),
     });
-    expect(ran.ok, `workflow failed:\n${tail("shipping_svc")}`).toBe(true);
+    expect(ran.ok, `workflow failed:\n${tail("shipping-svc")}`).toBe(true);
 
     // The round-trip proof: the caller's own row carries the callee's data.
     const rows = await shipments();
     const match = rows.find((s) => s.orderCode === code);
     expect(
       match,
-      `no shipment carried the callee's code ${code}:\n${JSON.stringify(rows)}\n${tail("shipping_svc")}`,
+      `no shipment carried the callee's code ${code}:\n${JSON.stringify(rows)}\n${tail("shipping-svc")}`,
     ).toBeDefined();
     expect(match?.status).toBe("Pending");
   }, 120_000);
@@ -647,14 +647,14 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code }),
     });
-    expect(ran.ok, `placeOrder failed:\n${tail("shipping_svc")}`).toBe(true);
+    expect(ran.ok, `placeOrder failed:\n${tail("shipping-svc")}`).toBe(true);
 
     // Ask the CALLEE.  A row here can only exist because the caller's typed
     // POST created it — the caller never touches this database.
     const found = await signedIn(
       `http://localhost:${ORDERS_PORT}/api/orders/by_code?code=${encodeURIComponent(code)}`,
     );
-    expect(found.status, `callee has no order ${code}:\n${tail("orders_svc")}`).toBe(200);
+    expect(found.status, `callee has no order ${code}:\n${tail("orders-svc")}`).toBe(200);
     const order = (await found.json()) as { code: string; status: string };
     expect(order.code).toBe(code);
     expect(order.status).toBe("Draft");
@@ -680,12 +680,12 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
       headers: { "content-type": "application/json", authorization: bearer({ id: who }) },
       body: JSON.stringify({ code }),
     });
-    expect(ran.ok, `placeOrder failed:\n${tail("shipping_svc")}`).toBe(true);
+    expect(ran.ok, `placeOrder failed:\n${tail("shipping-svc")}`).toBe(true);
 
     const found = await signedIn(
       `http://localhost:${ORDERS_PORT}/api/orders/by_code?code=${encodeURIComponent(code)}`,
     );
-    expect(found.status, `callee has no order ${code}:\n${tail("orders_svc")}`).toBe(200);
+    expect(found.status, `callee has no order ${code}:\n${tail("orders-svc")}`).toBe(200);
     const order = (await found.json()) as { createdBy?: string };
     expect(order.createdBy, `callee stamped the wrong principal:\n${JSON.stringify(order)}`).toBe(
       who,
@@ -702,7 +702,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ label }),
     });
-    expect(ran.ok, `census failed:\n${tail("shipping_svc")}`).toBe(true);
+    expect(ran.ok, `census failed:\n${tail("shipping-svc")}`).toBe(true);
 
     const rows = await shipments();
     const row = rows.find((s) => s.orderCode === label);
@@ -728,7 +728,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
     const after = await shipments();
     expect(
       after.length,
-      `a failed remote call must not leave a Shipment behind:\n${tail("shipping_svc")}`,
+      `a failed remote call must not leave a Shipment behind:\n${tail("shipping-svc")}`,
     ).toBe(before.length);
   }, 120_000);
 });

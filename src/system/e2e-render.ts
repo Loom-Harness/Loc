@@ -45,6 +45,7 @@ import {
   INVITE_EMAIL_CLAIM,
 } from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
+import { serviceSlug } from "../util/service-slug.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
 import {
   TEST_CLOCK_PATH,
@@ -141,9 +142,16 @@ export interface DevIdpUser {
   claims: Record<string, string[]>;
 }
 
+/** A deployable's key in the suite's `ENDPOINTS` table, quoted where its slug is
+ *  no identifier. */
+const endpointKey = (slug: string): string => (slug.includes("-") ? JSON.stringify(slug) : slug);
+
+const endpointMember = (slug: string): string =>
+  slug.includes("-") ? `[${JSON.stringify(slug)}]` : `.${slug}`;
+
 /** The environment variable that points the e2e suite at a deployable. */
 export function e2eBaseEnvVar(deployableSlug: string): string {
-  return `E2E_${deployableSlug.toUpperCase()}_BASE`;
+  return `E2E_${deployableSlug.replace(/-/g, "_").toUpperCase()}_BASE`;
 }
 
 export function renderE2EFile(
@@ -176,7 +184,9 @@ export function renderE2EFile(
   lines.push(`const ENDPOINTS: Record<string, string> = {`);
   for (const d of sys.deployables) {
     const slug = serviceSlug(d.name);
-    lines.push(`  ${slug}: process.env.${e2eBaseEnvVar(slug)} ?? "http://localhost:${d.port}",`);
+    lines.push(
+      `  ${endpointKey(slug)}: process.env.${e2eBaseEnvVar(slug)} ?? "http://localhost:${d.port}",`,
+    );
   }
   lines.push(`};`);
   lines.push("");
@@ -344,7 +354,7 @@ function collectContextsFor(
 function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer = false): string[] {
   const out: string[] = [];
   out.push(`it(${JSON.stringify(t.name + nameSuffix)}, async () => {`);
-  out.push(`  const base = ENDPOINTS.${serviceSlug(ctx.deployable.name)};`);
+  out.push(`  const base = ENDPOINTS${endpointMember(serviceSlug(ctx.deployable.name))};`);
   // Inside the `it()` for the same reason as the reset below: the harnesses
   // that evaluate this file shim only `describe`/`it`/`expect`, so a
   // `beforeAll` would not run there.  The first call mints; the rest return.
@@ -1046,10 +1056,6 @@ function e2eReplySpec(plan: RouteReplyPlan, redirect: readonly string[] | undefi
     ...(redirect ? [`redirect: ${JSON.stringify(redirect)}`] : []),
   ];
   return `{ ${parts.join(", ")} }`;
-}
-
-function serviceSlug(name: string): string {
-  return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 }
 
 /** Comparison key for a WIRE value.  Emitted into every e2e suite; consumed by

@@ -48,7 +48,7 @@ test("mock backend: bundles, boots with no storage, previews rows and stores a c
   await test.step("Generate: the footer names the mock", async () => {
     await page.getByTestId("btn-generate").click();
     await expect(page.getByText(/generated \d+ file\(s\)/)).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId("footer-mocks")).toHaveText("catalog_api (mock: rules not simulated)");
+    await expect(page.getByTestId("footer-mocks")).toHaveText("catalog-api (mock: rules not simulated)");
   });
 
   await test.step("Bundle", async () => {
@@ -61,8 +61,8 @@ test("mock backend: bundles, boots with no storage, previews rows and stores a c
     await page.getByTestId("devtools-tab-backend").click();
     await page.getByTestId("btn-boot").click();
     await expect(page.getByTestId("backend-status")).toHaveText("booted", { timeout: 600_000 });
-    await expect(page.getByTestId("deployable-mock-catalog_api")).toHaveText("mock: rules not simulated");
-    await expect(page.getByTestId("deployable-storage-catalog_api")).toHaveCount(0);
+    await expect(page.getByTestId("deployable-mock-catalog-api")).toHaveText("mock: rules not simulated");
+    await expect(page.getByTestId("deployable-storage-catalog-api")).toHaveCount(0);
     expect(await pgliteStarts(page), "no PGlite started for a mock-only system").toEqual([]);
     await shot(page, "2-booted");
   });
@@ -111,7 +111,7 @@ test("mock backend: bundles, boots with no storage, previews rows and stores a c
     await page.getByTestId("devtools-tab-tests").click();
     await expect(page.getByTestId("test-suite-api")).toBeVisible({ timeout: 300_000 });
     await expect(page.getByTestId("suite-hint-api")).toHaveText(
-      "API tests target catalog_api, a mock (rules not simulated) — its answers are not the backend's behaviour, so they are not run.",
+      "API tests target catalog-api, a mock (rules not simulated) — its answers are not the backend's behaviour, so they are not run.",
     );
     await expect(page.getByTestId("btn-run-all-api")).toBeDisabled();
     await shot(page, "6-tests");

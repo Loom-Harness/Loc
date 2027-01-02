@@ -70,7 +70,7 @@ interface WireRegionLike {
 }
 
 /** Read the emitted map + find the 1-based `.ddd` line hosting `needle`, and
- *  a region in `hono_api/orders/order.ts` that maps THAT LINE (its origin span
+ *  a region in `hono-api/orders/order.ts` that maps THAT LINE (its origin span
  *  sits inside the line's byte range) — mirroring `translateBreakpoint`'s own
  *  test rather than hardcoding line numbers (the #1748 pattern).
  *

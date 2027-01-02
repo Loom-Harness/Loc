@@ -231,7 +231,7 @@ const SCAFFOLD: Case = {
  *  value objects behind a static vue ui. */
 const SHOWCASE: Case = {
   name: "showcase",
-  vueDir: "web_app",
+  vueDir: "web-app",
   fromFile: "examples/vue-showcase.ddd",
 };
 

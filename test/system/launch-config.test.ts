@@ -14,9 +14,9 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 // src/system/index.ts) before becoming the output path prefix / launch
 // config `cwd`/`program` slug.
 const SLUG_FOR: Record<string, string> = {
-  node: "hono_api",
-  dotnet: "dotnet_api",
-  java: "java_api",
+  node: "hono-api",
+  dotnet: "dotnet-api",
+  java: "java-api",
 };
 
 // A context belongs to exactly one deployable, so each debuggable backend

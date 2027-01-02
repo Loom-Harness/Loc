@@ -70,6 +70,6 @@ system Acme {
 describe(".NET typed in-system api client", () => {
   it("emits no client class for a deployable that binds no api", async () => {
     const files = await emit(system("string"));
-    expect(dotnetHas(files, "orders_svc/Resources/ApiClients.cs")).toBe(false);
+    expect(dotnetHas(files, "orders-svc/Resources/ApiClients.cs")).toBe(false);
   });
 });

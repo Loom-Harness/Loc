@@ -60,7 +60,7 @@ system Soft {
 describe("scaffolded Detail — a soft delete redirects to the list", () => {
   it("emits a direct Action that navigates to the aggregate's list route", async () => {
     const files = await generateSystemFiles(withPlurals(SRC));
-    const detail = files.get("web_app/src/pages/projects/detail.tsx");
+    const detail = files.get("web-app/src/pages/projects/detail.tsx");
     expect(detail, "projects/detail.tsx was not emitted").toBeDefined();
     const src = detail!;
 
@@ -79,7 +79,7 @@ describe("scaffolded Detail — a soft delete redirects to the list", () => {
 
   it("the soft delete no longer opens a modal that leaves the page mounted", async () => {
     const files = await generateSystemFiles(withPlurals(SRC));
-    const src = files.get("web_app/src/pages/projects/detail.tsx")!;
+    const src = files.get("web-app/src/pages/projects/detail.tsx")!;
     // Pinned on the op-form TESTID rather than the pack's component name: the
     // modal component is named by the design pack (`openSoftDeleteModal` on
     // mantine, `SoftDeleteOpModal` on shadcn), the testid is the walker's and is

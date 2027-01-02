@@ -29,6 +29,7 @@ import { carriedEvents } from "../../ir/plan/channel-bindings.js";
 import type { DeclaredSystemIR } from "../../ir/types/loom-ir.js";
 import { consumedEvents, contextsByName } from "../../ir/util/channel-consumption.js";
 import { type BrokerTopology, brokerTopology } from "../../util/channels.js";
+import { identifierSlug } from "../../util/service-slug.js";
 import { sha256 } from "../../util/sha256.js";
 import { systemNamespace } from "../../util/system-namespace.js";
 import { type BrokerBinding, brokerChannelBindings } from "./bindings.js";
@@ -39,13 +40,13 @@ function topologyFor(sys: DeclaredSystemIR, deployableName: string): BrokerTopol
   return brokerTopology(systemNamespace(sys.name), deployableName);
 }
 
-const slug = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-
 /** Deterministic dev password for the broker `storageName` grants
  *  `user` — `dev-<storage>` for the broker-wide redis credential
  *  (user "") or `dev-<storage>-<user>` for a per-deployable one. */
 export function devPassword(storageName: string, user = ""): string {
-  return user === "" ? `dev-${slug(storageName)}` : `dev-${slug(storageName)}-${user}`;
+  return user === ""
+    ? `dev-${identifierSlug(storageName)}`
+    : `dev-${identifierSlug(storageName)}-${user}`;
 }
 
 /** Gives the password one broker storage grants `user`.  Compose uses
@@ -53,10 +54,10 @@ export function devPassword(storageName: string, user = ""): string {
  *  password is public and must not reach a cluster. */
 export type BrokerPassword = (storageName: string, user?: string) => string;
 
-/** The per-deployable broker username — the deployable's service slug (the
- *  same name its compose service and database already use). */
+/** The per-deployable broker username — the name its database
+ *  has too. */
 export function brokerUser(deployableName: string): string {
-  return slug(deployableName);
+  return identifierSlug(deployableName);
 }
 
 /** RabbitMQ `password_hash` for definitions.json —

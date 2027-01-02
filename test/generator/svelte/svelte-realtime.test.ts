@@ -55,19 +55,19 @@ describe("realtime SSE wire — SvelteKit (`on <Context>.<Event>`)", () => {
   it("emits the client, the handlers component, and the root-layout mount", async () => {
     const out = await generateSystemFiles(BASE);
 
-    const client = out.get("web_app/src/lib/api/realtime.ts") ?? "";
+    const client = out.get("web-app/src/lib/api/realtime.ts") ?? "";
     expect(client).toContain('import { API_BASE_URL } from "./config";');
     expect(client).toContain('"OrderPlaced"');
     expect(client).toContain("/realtime/events");
 
-    const handlers = out.get("web_app/src/lib/components/RealtimeHandlers.svelte") ?? "";
+    const handlers = out.get("web-app/src/lib/components/RealtimeHandlers.svelte") ?? "";
     expect(handlers).toContain('import { subscribeRealtime } from "$lib/api/realtime";');
     expect(handlers).toContain('import { toast } from "$lib/toast.svelte";');
     expect(handlers).toContain('case "OrderPlaced":');
     expect(handlers).toContain('toast.success("Order " + String(event.order ?? "") + " placed");');
     expect(handlers).toContain("$effect(");
 
-    const layout = out.get("web_app/src/routes/+layout.svelte") ?? "";
+    const layout = out.get("web-app/src/routes/+layout.svelte") ?? "";
     expect(layout).toContain(
       'import RealtimeHandlers from "$lib/components/RealtimeHandlers.svelte";',
     );
@@ -80,7 +80,7 @@ describe("realtime SSE wire — SvelteKit (`on <Context>.<Event>`)", () => {
       'on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }',
     );
     const out = await generateSystemFiles(src);
-    const handlers = out.get("web_app/src/lib/components/RealtimeHandlers.svelte") ?? "";
+    const handlers = out.get("web-app/src/lib/components/RealtimeHandlers.svelte") ?? "";
     expect(handlers).toContain('import { useQueryClient } from "@tanstack/svelte-query";');
     expect(handlers).toContain("const queryClient = useQueryClient();");
     expect(handlers).toContain('case "OrderPlaced":');
@@ -90,9 +90,9 @@ describe("realtime SSE wire — SvelteKit (`on <Context>.<Event>`)", () => {
   it("emits the client but no handlers component when the ui declares no `on` members", async () => {
     const src = BASE.replace(/ {4}on \w+\.OrderPlaced.*\n/, "");
     const out = await generateSystemFiles(src);
-    expect(out.has("web_app/src/lib/api/realtime.ts")).toBe(true);
-    expect(out.has("web_app/src/lib/components/RealtimeHandlers.svelte")).toBe(false);
-    expect(out.get("web_app/src/routes/+layout.svelte") ?? "").not.toContain("RealtimeHandlers");
+    expect(out.has("web-app/src/lib/api/realtime.ts")).toBe(true);
+    expect(out.has("web-app/src/lib/components/RealtimeHandlers.svelte")).toBe(false);
+    expect(out.get("web-app/src/routes/+layout.svelte") ?? "").not.toContain("RealtimeHandlers");
   });
 
   it("emits no realtime client when the system has no broadcast channel", async () => {
@@ -100,7 +100,7 @@ describe("realtime SSE wire — SvelteKit (`on <Context>.<Event>`)", () => {
       .replace(/ {4}on \w+\.OrderPlaced.*\n/, "")
       .replace(/\n {4}event OrderPlaced.*\n/, "\n");
     const out = await generateSystemFiles(src);
-    expect(out.has("web_app/src/lib/api/realtime.ts")).toBe(false);
-    expect(out.has("web_app/src/lib/components/RealtimeHandlers.svelte")).toBe(false);
+    expect(out.has("web-app/src/lib/api/realtime.ts")).toBe(false);
+    expect(out.has("web-app/src/lib/components/RealtimeHandlers.svelte")).toBe(false);
   });
 });

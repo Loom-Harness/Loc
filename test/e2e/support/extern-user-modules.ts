@@ -15,12 +15,12 @@ import { EXTERN_FUNCTION_DIR } from "../../../src/generator/_frontend/extern-shi
  * a whole tree and nothing else; there is no seam through which an example can
  * ship a hand-written source file.  So `examples/showcase.ddd`, which declares
  * `function initials(name: string): string extern from "./helpers"` to cover
- * the UiFunction surface, generates a `console_web` whose `npm run build`
+ * the UiFunction surface, generates a `console-web` whose `npm run build`
  * (`tsc --noEmit && vite build`) cannot pass:
  *
  *     error TS2307: Cannot find module '…/helpers'
  *
- * — which is what killed `docker compose build` (target console_web) in every
+ * — which is what killed `docker compose build` (target console-web) in every
  * conformance-full run from 2026-09-08 onward.  The gate was not red before
  * that because it was SKIPPING, not because the tree built.
  *

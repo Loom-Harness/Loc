@@ -118,7 +118,7 @@ describe("DddImplementationProvider (textDocument/implementation)", () => {
     const provider = services.Ddd.lsp.ImplementationProvider!;
 
     // (a) cursor inside confirm()'s `let` statement — expect a Location
-    // whose uri ends `hono_api/orders/order.ts` matching the statement's
+    // whose uri ends `hono-api/orders/order.ts` matching the statement's
     // own recorded line range (cross-checked against the map itself).
     {
       const pos = positionOf(SOURCE, "customerName\n");
@@ -129,10 +129,10 @@ describe("DddImplementationProvider (textDocument/implementation)", () => {
       expect(links, "expected locations for the let-statement position").toBeDefined();
       expect(links!.length).toBeGreaterThan(0);
       for (const link of links!) {
-        expect(link.targetUri.endsWith("hono_api/orders/order.ts")).toBe(true);
+        expect(link.targetUri.endsWith("hono-api/orders/order.ts")).toBe(true);
       }
 
-      const stmtRegions = map.files["hono_api/orders/order.ts"]!.filter(
+      const stmtRegions = map.files["hono-api/orders/order.ts"]!.filter(
         (r) => r.construct === "Orders.Order.confirm",
       ).sort((x, y) => x.target[0] - y.target[0]);
       expect(stmtRegions.length).toBeGreaterThan(0);
@@ -189,7 +189,7 @@ describe("DddImplementationProvider (textDocument/implementation)", () => {
       expect(links, "expected locations for the hand-written page position").toBeDefined();
       expect(links!.length).toBeGreaterThan(0);
       for (const link of links!) {
-        expect(link.targetUri.endsWith("web_app/src/pages/back/order-board.tsx")).toBe(true);
+        expect(link.targetUri.endsWith("web-app/src/pages/back/order-board.tsx")).toBe(true);
       }
     }
   });
@@ -291,7 +291,7 @@ describe("DddImplementationProvider (textDocument/implementation)", () => {
     expect(links!.length).toBeGreaterThan(0);
     for (const link of links!) {
       expect(link.targetUri.includes("/deep-project/out/")).toBe(true);
-      expect(link.targetUri.endsWith("hono_api/orders/order.ts")).toBe(true);
+      expect(link.targetUri.endsWith("hono-api/orders/order.ts")).toBe(true);
     }
   });
 });

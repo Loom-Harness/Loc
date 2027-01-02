@@ -62,7 +62,7 @@ system Acme {
 `;
 }
 const WORKFLOW =
-  "shipping_svc/src/main/java/com/loom/shippingsvc/application/workflows/ShippingWorkflows.java";
+  "shipping-svc/src/main/java/com/loom/shippingsvc/application/workflows/ShippingWorkflows.java";
 
 describe("Java typed in-system api client", () => {
   it("imports the api client class even with no sourceType-routed resource", async () => {
@@ -79,14 +79,14 @@ describe("Java typed in-system api client", () => {
     // so any channel-less project referencing a foreign id failed javac.
     const files = await emit(system("Orders.Order id"));
     expect(
-      hasJavaFile(files, "shipping_svc/src/main/java/com/loom/shippingsvc/domain/ids/OrderId.java"),
+      hasJavaFile(files, "shipping-svc/src/main/java/com/loom/shippingsvc/domain/ids/OrderId.java"),
     ).toBe(true);
   });
 
   it("emits no client class for a deployable that binds no api", async () => {
     const files = await emit(system("string"));
     expect(
-      [...files.keys()].some((k) => k.startsWith("orders_svc") && k.endsWith("ApiClients.java")),
+      [...files.keys()].some((k) => k.startsWith("orders-svc") && k.endsWith("ApiClients.java")),
     ).toBe(false);
   });
 });

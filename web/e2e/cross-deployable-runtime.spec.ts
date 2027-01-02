@@ -1,6 +1,6 @@
 // Backend → backend HTTP: `shippingSvc` calls `ordersSvc` over a typed api
 // resource.  The caller's `ORDERS_URL` (from the generated compose file) names
-// `http://orders_svc:3000`; the playground routes that address to the other
+// `http://orders-svc:3000`; the playground routes that address to the other
 // deployable's app, each running in its own worker.  Needs real internet, like
 // runtime.spec.ts.
 
@@ -62,7 +62,7 @@ test("cross-deployable: shippingSvc reads and writes ordersSvc through its api c
 
   let orderId = "";
   await test.step("POST /orders on ordersSvc → the order the caller will read", async () => {
-    await pickTarget(page, "orders_svc");
+    await pickTarget(page, "orders-svc");
     await pickEndpoint(page, /^POST \/(api\/)?orders$/);
     await setBody(page, JSON.stringify({ code: "ORD-7", status: "Draft" }));
     await page.getByTestId("btn-send").click();
@@ -72,7 +72,7 @@ test("cross-deployable: shippingSvc reads and writes ordersSvc through its api c
   });
 
   await test.step("fulfil on shippingSvc → reads ORD-7 over HTTP, stores a shipment", async () => {
-    await pickTarget(page, "shipping_svc");
+    await pickTarget(page, "shipping-svc");
     // The endpoint picker lists the first backend's spec only (#4780), so the
     // workflow's route is typed in.
     await page.getByTestId("req-method").click();

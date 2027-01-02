@@ -115,8 +115,8 @@ describe("platform: mock — generated project", () => {
   });
 
   it("wires the web deployable to the mock exactly as to a node backend", () => {
-    const web = composeService(files.get("docker-compose.yml") ?? "", "web_app");
-    const nodeWeb = composeService(nodeFiles.get("docker-compose.yml") ?? "", "web_app");
+    const web = composeService(files.get("docker-compose.yml") ?? "", "web-app");
+    const nodeWeb = composeService(nodeFiles.get("docker-compose.yml") ?? "", "web-app");
     expect(web).toBe(nodeWeb);
     expect(web).toContain('VITE_API_PROXY_TARGET: "http://api:3000"');
   });

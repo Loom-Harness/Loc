@@ -185,7 +185,7 @@ const FRONTENDS: ReadonlyArray<Frontend> = [
     framework: "phoenixLiveView",
     selfHosted: "elixir",
     deployable: (ui) => `        ui: ${ui}Cell`,
-    // A Phoenix deployable emits the WHOLE backend under `fe_cell/`, not just
+    // A Phoenix deployable emits the WHOLE backend under `fe-cell/`, not just
     // rendered markup — and one of those backend files legitimately contains a
     // `FALLBACK_MARKERS` substring: `not_found_controller.ex` answers a 404 with
     // "... is not supported for #{conn.request_path}".  Scanning the whole
@@ -248,7 +248,7 @@ async function renderCell(frontend: Frontend, ui: string): Promise<string | null
   } catch (e) {
     return `THROW: ${(e as Error).message}`;
   }
-  const emitted = [...files].filter(([p]) => p.startsWith("fe_cell/"));
+  const emitted = [...files].filter(([p]) => p.startsWith("fe-cell/"));
   if (emitted.length === 0) return "no files emitted for the frontend deployable";
   // A `web` cell must render the framework it names, not the React default.
   const own = FRAMEWORK_FILE[frontend.name];
@@ -313,7 +313,7 @@ describe("frontend showcase render matrix", () => {
     ).toContain(FLUTTER_COMMENT_ORIGIN.template);
     // …and the scanner still reads it.
     const seeded = analyzeFlutterParity(
-      new Map([["fe_cell/lib/pages/x_page.dart", "const SizedBox.shrink() /* Seeded: dropped */"]]),
+      new Map([["fe-cell/lib/pages/x_page.dart", "const SizedBox.shrink() /* Seeded: dropped */"]]),
     );
     expect(
       seeded.map((f) => f.message),

@@ -40,7 +40,7 @@ function file(suffix: string): string {
 describe("node", () => {
   it("emits the methods, throwing on a getBy miss and honouring ignoring *", () => {
     // The scope helper calls are resolved to the predicates they apply.
-    const repo = inlineDrizzleScope(files, file("node_api/catalog/product.repository.ts"));
+    const repo = inlineDrizzleScope(files, file("node-api/catalog/product.repository.ts"));
     const get = repo.slice(
       repo.indexOf("async getBySku("),
       repo.indexOf("async findByRegionAndName("),
@@ -51,8 +51,8 @@ describe("node", () => {
     expect(repo).toContain("async findBySku(sku: string): Promise<LoadedProduct | null>");
     const any = repo.slice(repo.indexOf("async getBySkuIgnoringAll("));
     expect(any.slice(0, any.indexOf("\n  }"))).not.toContain("not(eq(schema.products.isDeleted");
-    expect(workflowText(files, "node_api")).toContain("await products.getBySku(sku)");
-    expect(file("node_api/catalog/services.ts")).toContain(
+    expect(workflowText(files, "node-api")).toContain("await products.getBySku(sku)");
+    expect(file("node-api/catalog/services.ts")).toContain(
       "(await products.findBySku(sku)) !== null",
     );
   });

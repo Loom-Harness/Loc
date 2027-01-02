@@ -115,7 +115,7 @@ function get(files: Map<string, string>, suffix: string): string {
 describe("event origin rides the outbox row and the envelope (ruling D1, item 3d)", () => {
   describe("node", () => {
     it("platform/auth/middleware.ts: the system principal of an origin", async () => {
-      const mw = get(await gen("node"), "ship_api/platform/auth/middleware.ts");
+      const mw = get(await gen("node"), "ship-api/platform/auth/middleware.ts");
       expect(mw).toContain(
         "export function systemPrincipalFor(origin: EventOrigin | null): User {",
       );
@@ -125,7 +125,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     });
 
     it("producer: the outbox row records the origin; the relay hands it on", async () => {
-      const wf = get(await gen("node"), "sales_api/host/outbox.ts");
+      const wf = get(await gen("node"), "sales-api/host/outbox.ts");
       // The writer is handed the origin.
       expect(wf).toContain("deliveryRowsOf(event, origin)");
       expect(wf).toContain("const payload = { ...event, type, __origin: origin };");
@@ -136,7 +136,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     });
 
     it("envelope carries tenantid / causedby; the consumer hands it on", async () => {
-      const ch = get(await gen("node"), "ship_api/host/channels.ts");
+      const ch = get(await gen("node"), "ship-api/host/channels.ts");
       expect(ch).toContain("  tenantid?: string;");
       expect(ch).toContain("    ...originAttributes(origin),");
       expect(ch).toContain("        const origin = originOf(envelope);");
@@ -157,9 +157,9 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("an auth-less deployable keeps the bare row and envelope", async () => {
       const files = await gen("node", false);
-      expect(get(files, "sales_api/host/outbox.ts")).not.toContain("__origin");
-      expect(get(files, "ship_api/host/channels.ts")).not.toContain("tenantid");
-      expect(get(files, "ship_api/host/channels.ts")).toContain(
+      expect(get(files, "sales-api/host/outbox.ts")).not.toContain("__origin");
+      expect(get(files, "ship-api/host/channels.ts")).not.toContain("tenantid");
+      expect(get(files, "ship-api/host/channels.ts")).toContain(
         "        await (async () => {\n          if (!(await queue?.(event, envelope))) await dispatcher.dispatch(event, null);",
       );
     });

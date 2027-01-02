@@ -95,10 +95,10 @@ describe("byte-equivalence — page emitter vs legacy direct walk", () => {
     // contain the right archetype entries AND the per-archetype
     // dispatch in `emitPageObjectsForUi` to route them).
     const files = await generateSystemFilesFromProject(acmePath);
-    expect([...files.keys()]).toContain("web_app/e2e/pages/order.ts");
-    expect([...files.keys()]).toContain("web_app/e2e/pages/customer.ts");
-    expect([...files.keys()]).toContain("web_app/e2e/pages/product.ts");
-    expect([...files.keys()]).toContain("web_app/e2e/pages/workflows/place-order.ts");
+    expect([...files.keys()]).toContain("web-app/e2e/pages/order.ts");
+    expect([...files.keys()]).toContain("web-app/e2e/pages/customer.ts");
+    expect([...files.keys()]).toContain("web-app/e2e/pages/product.ts");
+    expect([...files.keys()]).toContain("web-app/e2e/pages/workflows/place-order.ts");
   });
 
   it("the new page-IR path is the active one (acme's webApp has uiName populated)", async () => {

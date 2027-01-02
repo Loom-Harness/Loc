@@ -71,7 +71,7 @@ function inspectLine(source: string, marker: string): string {
 describe("cross-backend inspect: an optional scalar prints its VALUE, not `[string?]`", () => {
   it("node: guards each optional leaf and never falls back to the type shorthand", async () => {
     const files = await generateOptional();
-    const person = nodeFile(files, "hono_api/domain/person.ts")!;
+    const person = nodeFile(files, "hono-api/domain/person.ts")!;
     const line = inspectLine(person, "get inspect()");
 
     // The defect: the literal type shorthand, for ANY of the three optionals.

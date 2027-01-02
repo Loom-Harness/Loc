@@ -50,7 +50,7 @@ describe("form text census", () => {
     const files = await generateSystemFiles(
       forReferencePair(applyFrontend(FIXTURE, "react", pack)),
     );
-    const web = [...files].filter(([p]) => p.startsWith("web_app/"));
+    const web = [...files].filter(([p]) => p.startsWith("web-app/"));
     expect(
       web.some(([p]) => p.endsWith("src/lib/form-text.ts")),
       `${pack}: the form text rule's module is not emitted`,

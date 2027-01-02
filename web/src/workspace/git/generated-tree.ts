@@ -43,7 +43,7 @@ import type { VfsPath } from "../../vfs/types.js";
 export { GENERATED_PREFIX };
 
 /** A generated file as produced by the build worker — a project-
- *  relative path (`catalog_web/domain/product.ts`) and its content. */
+ *  relative path (`catalog-web/domain/product.ts`) and its content. */
 export interface GeneratedFile {
   path: string;
   content: string;

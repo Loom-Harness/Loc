@@ -248,20 +248,20 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
       );
     }
 
-    for (const app of ["sales_api", "ship_api"] as const) {
+    for (const app of ["sales-api", "ship-api"] as const) {
       installGeneratedProject(join(dir, "out", app), { flags: [], timeout: 420_000 });
     }
-    boot("sales_api", SALES_PORT, "sales_api");
+    boot("sales-api", SALES_PORT, "sales_api");
     // Replica 1 boots first and owns the migration run; 2 and 3 join after —
     // concurrent first-boot DDL races the migrator (drizzle has no advisory
     // lock around it), which is a real-deployment concern, not this gate's.
-    boot("ship_api", REPLICA_PORTS[0], "ship_api");
+    boot("ship-api", REPLICA_PORTS[0], "ship_api");
     await waitFor(ready(SALES_PORT), 60_000, "salesApi /ready");
     await waitFor(ready(REPLICA_PORTS[0]), 60_000, "shipApi replica 1 /ready");
     // The next replica's boot purges the consumer inbox (redelivery witness).
     seedInboxForPurge(PG_NAME, CONSUMER_TABLES.ref("inbox"));
-    boot("ship_api", REPLICA_PORTS[1], "ship_api");
-    boot("ship_api", REPLICA_PORTS[2], "ship_api");
+    boot("ship-api", REPLICA_PORTS[1], "ship_api");
+    boot("ship-api", REPLICA_PORTS[2], "ship_api");
     await waitFor(ready(REPLICA_PORTS[1]), 60_000, "shipApi replica 2 /ready");
     await waitFor(ready(REPLICA_PORTS[2]), 60_000, "shipApi replica 3 /ready");
   }, 600_000);
@@ -298,7 +298,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
         body: JSON.stringify({ customerId: `c${i}`, status: "Draft" }),
       });
       if (createRes.status !== 201) {
-        const tail = readFileSync(join(dir, `sales_api-${SALES_PORT}.log`), "utf8")
+        const tail = readFileSync(join(dir, `sales-api-${SALES_PORT}.log`), "utf8")
           .split("\n")
           .slice(-12)
           .join("\n");
@@ -339,7 +339,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
     }
     // Work was actually SHARED: total consumed across replica logs == ORDERS.
     const consumedPerReplica = REPLICA_PORTS.map((p) => {
-      const log = readFileSync(join(dir, `ship_api-${p}.log`), "utf8");
+      const log = readFileSync(join(dir, `ship-api-${p}.log`), "utf8");
       return (log.match(/channel_consumed/g) ?? []).length;
     });
     expect(consumedPerReplica.reduce((a, b) => a + b, 0)).toBe(ORDERS);
@@ -379,7 +379,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
     ).json()) as { total: number };
     expect(after.total).toBe(ORDERS);
     const consumedAfter = REPLICA_PORTS.map((p) => {
-      const log = readFileSync(join(dir, `ship_api-${p}.log`), "utf8");
+      const log = readFileSync(join(dir, `ship-api-${p}.log`), "utf8");
       return (log.match(/channel_consumed/g) ?? []).length;
     }).reduce((a, b) => a + b, 0);
     expect(consumedAfter).toBe(ORDERS);
@@ -390,7 +390,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
     consumer: `http://localhost:${REPLICA_PORTS[0]}`,
     postgres: PG_NAME,
     logs: () =>
-      REPLICA_PORTS.map((p) => readFileSync(join(dir, `ship_api-${p}.log`), "utf8")).join(""),
+      REPLICA_PORTS.map((p) => readFileSync(join(dir, `ship-api-${p}.log`), "utf8")).join(""),
   });
 
   redeliveryWitness({
@@ -427,7 +427,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
     await waitFor(
       async () =>
         REPLICA_PORTS.some((p) =>
-          readFileSync(join(dir, `ship_api-${p}.log`), "utf8").includes("channel_dead_lettered"),
+          readFileSync(join(dir, `ship-api-${p}.log`), "utf8").includes("channel_dead_lettered"),
         ),
       10_000,
       "channel_dead_lettered announced by a replica",

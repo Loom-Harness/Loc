@@ -380,7 +380,7 @@ import {
   PRINCIPAL_OPERATING_TENANT,
   PRINCIPAL_ROLE,
 } from "../../../util/principal.js";
-import { serviceSlug } from "../../../util/service-slug.js";
+import { identifierSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
 import {
@@ -2784,7 +2784,7 @@ export function generateTypeScriptForContexts(
     const integrationTests = renderContextIntegrationTest(ctx, {
       database:
         contextDatabase(system.sys, system.deployable, ctx.name)?.name ??
-        serviceSlug(system.deployable.name),
+        identifierSlug(system.deployable.name),
       inProcessDispatcher: /^export function createInProcessDispatcher\(/m.test(
         out.get(NODE_FILES.workflows) ?? "",
       ),
