@@ -28,6 +28,7 @@ export const FAST_CASES = new Set([
   "list-rules-and-bare-events",
   "money-ops",
   "per-tenant-job",
+  "row-security",
   "sales-system",
   "storefront-system",
   "test-assertions",

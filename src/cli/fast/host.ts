@@ -16,6 +16,8 @@ import {
   type TestRunPlan,
   type TestRunResult,
 } from "../../api/run-tests.js";
+import { appLoginSql } from "../../generator/app-login-sql.js";
+import { ROW_SECURITY_MANIFEST } from "../../generator/typescript/emit/row-security.js";
 import { NODE_FILES } from "../../generator/typescript/layout.js";
 import { generateSystemsFromLoom } from "../../system/index.js";
 import { PLATFORM_ROLE_SQL } from "../../util/platform-role-sql.js";
@@ -153,6 +155,7 @@ export function createFastHost(options: FastHostOptions = {}): FastHost {
                   slug: api.slug,
                   ...(api.signIn ? { signIn: api.signIn } : {}),
                   migrations: migrationStatements(plan.files, api),
+                  ...appLogin(plan.files, api),
                 },
               }
             : {}),
@@ -272,6 +275,12 @@ export function migrationStatements(files: ReadonlyMap<string, string>, api: Api
   return files.has(`${api.root}/${NODE_FILES.rowSeat}`)
     ? [...statements, PLATFORM_ROLE_SQL]
     : statements;
+}
+
+/** The login the app goes on as under row-level security, as a part of the order. */
+function appLogin(files: ReadonlyMap<string, string>, api: ApiPlan): { appLogin?: string } {
+  const sql = appLoginSql(files.get(`${api.root}/migrations/${ROW_SECURITY_MANIFEST}`));
+  return sql === undefined ? {} : { appLogin: sql };
 }
 
 function runEnv(api: ApiPlan | undefined): Record<string, string> {
