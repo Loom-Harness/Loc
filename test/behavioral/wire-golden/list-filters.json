@@ -1,0 +1,1392 @@
+{
+  "case": "list-filters",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/people",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/people",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/tasks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/tasks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/tasks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/tasks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/tasks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/tasks/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/tasks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/tasks?q=door",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": null,
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [],
+            "title": "Bolt door",
+            "urgent": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/tasks?q=door",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": null,
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [],
+            "title": "Bolt door",
+            "urgent": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/tasks?q=door",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          },
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          },
+          {
+            "assignee": null,
+            "cost": "30.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": false,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": "doorway leaks",
+            "pay": null,
+            "points": 3,
+            "status": "Done",
+            "tags": [],
+            "title": "Roof",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/tasks?q=secret",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/tasks?q=old",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/tasks?q=bolt",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/tasks?pointsFrom=9",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/tasks?draft=true",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/people?q=b",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Bea"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/tasks",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          },
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          },
+          {
+            "assignee": null,
+            "cost": "30.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": false,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": "doorway leaks",
+            "pay": null,
+            "points": 3,
+            "status": "Done",
+            "tags": [],
+            "title": "Roof",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/tasks?q=",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          },
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          },
+          {
+            "assignee": null,
+            "cost": "30.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": false,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": "doorway leaks",
+            "pay": null,
+            "points": 3,
+            "status": "Done",
+            "tags": [],
+            "title": "Roof",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/tasks?status=Open",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/tasks?status=Done&status=Open",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          },
+          {
+            "assignee": null,
+            "cost": "30.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": false,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": "doorway leaks",
+            "pay": null,
+            "points": 3,
+            "status": "Done",
+            "tags": [],
+            "title": "Roof",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/tasks?urgent=true",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/tasks?urgent=false",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          },
+          {
+            "assignee": null,
+            "cost": "30.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": false,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": "doorway leaks",
+            "pay": null,
+            "points": 3,
+            "status": "Done",
+            "tags": [],
+            "title": "Roof",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/tasks?assignee=<uuid>",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/tasks?dueFrom=<timestamp>",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/tasks?dueBefore=<timestamp>",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/tasks?dueBefore=<timestamp>&dueFrom=<timestamp>",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          },
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/tasks?dayFrom=2027-01-31&dayTo=2027-01-31",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/tasks?pointsFrom=2&pointsTo=3",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          },
+          {
+            "assignee": null,
+            "cost": "30.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": false,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": "doorway leaks",
+            "pay": null,
+            "points": 3,
+            "status": "Done",
+            "tags": [],
+            "title": "Roof",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/tasks?costFrom=10.50&costTo=20",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          },
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/tasks?costFrom=30.01",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/tasks?dueFrom=<timestamp>&pointsFrom=1&pointsTo=5&q=door&status=Doing&status=Open",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          },
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": null,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/tasks?dir=asc&page=2&pageSize=2&q=door&sort=title",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": null,
+            "cost": "30.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": false,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": "doorway leaks",
+            "pay": null,
+            "points": 3,
+            "status": "Done",
+            "tags": [],
+            "title": "Roof",
+            "urgent": false
+          }
+        ],
+        "page": 2,
+        "pageSize": 2,
+        "total": 3,
+        "totalPages": 2
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/tasks?dueFrom=soon",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.type-mismatch",
+            "message": "Expected an ISO 8601 date-time.",
+            "pointer": "/dueFrom"
+          }
+        ],
+        "instance": "/api/tasks",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/tasks?costTo=much",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.money-grammar",
+            "message": "Invalid decimal: \"much\"",
+            "params": {
+              "value": "much"
+            },
+            "pointer": "/costTo"
+          }
+        ],
+        "instance": "/api/tasks",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/tasks?assignee=ann",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.malformed-id",
+            "message": "Expected UUID.",
+            "pointer": "/assignee"
+          }
+        ],
+        "instance": "/api/tasks",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/tasks?q=fix",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": null,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/tasks?q=door",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "<uuid>",
+            "cost": "10.5000",
+            "day": "2027-01-31",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": "Front side",
+            "pay": 70,
+            "points": 1,
+            "status": "Open",
+            "tags": [
+              "home"
+            ],
+            "title": "Fix the door",
+            "urgent": true
+          },
+          {
+            "assignee": "<uuid>",
+            "cost": "20.0000",
+            "day": "2027-02-01",
+            "deletedAt": null,
+            "draft": false,
+            "due": "<timestamp>",
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": 80,
+            "points": 2,
+            "status": "Doing",
+            "tags": [],
+            "title": "Paint the side door",
+            "urgent": false
+          },
+          {
+            "assignee": null,
+            "cost": "30.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": false,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": "doorway leaks",
+            "pay": 90,
+            "points": 3,
+            "status": "Done",
+            "tags": [],
+            "title": "Roof",
+            "urgent": false
+          },
+          {
+            "assignee": null,
+            "cost": "99.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": true,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": 1,
+            "points": 9,
+            "status": "Open",
+            "tags": [],
+            "title": "Secret door",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/tasks?draft=true",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": null,
+            "cost": "99.0000",
+            "day": null,
+            "deletedAt": null,
+            "draft": true,
+            "due": null,
+            "id": "<volatile:key>",
+            "note": null,
+            "pay": 1,
+            "points": 9,
+            "status": "Open",
+            "tags": [],
+            "title": "Secret door",
+            "urgent": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/sheets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/sheets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/sheets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/sheets?q=floor",
+      "status": 200,
+      "body": [
+        {
+          "due": null,
+          "id": "<volatile:key>",
+          "points": 1,
+          "status": "Open",
+          "title": "Floor sweep"
+        }
+      ]
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/sheets",
+      "status": 200,
+      "body": [
+        {
+          "due": "<timestamp>",
+          "id": "<volatile:key>",
+          "points": 1,
+          "status": "Open",
+          "title": "Floor plan"
+        },
+        {
+          "due": null,
+          "id": "<volatile:key>",
+          "points": 2,
+          "status": "Done",
+          "title": "Price list"
+        }
+      ]
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/sheets?q=FLOOR",
+      "status": 200,
+      "body": [
+        {
+          "due": "<timestamp>",
+          "id": "<volatile:key>",
+          "points": 1,
+          "status": "Open",
+          "title": "Floor plan"
+        }
+      ]
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/sheets?status=Done",
+      "status": 200,
+      "body": [
+        {
+          "due": null,
+          "id": "<volatile:key>",
+          "points": 2,
+          "status": "Done",
+          "title": "Price list"
+        }
+      ]
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/sheets?dueBefore=<timestamp>",
+      "status": 200,
+      "body": [
+        {
+          "due": "<timestamp>",
+          "id": "<volatile:key>",
+          "points": 1,
+          "status": "Open",
+          "title": "Floor plan"
+        }
+      ]
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/sheets?dueFrom=<timestamp>",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/sheets?pointsTo=1&status=Done&status=Open",
+      "status": 200,
+      "body": [
+        {
+          "due": "<timestamp>",
+          "id": "<volatile:key>",
+          "points": 1,
+          "status": "Open",
+          "title": "Floor plan"
+        }
+      ]
+    },
+    {
+      "seq": 50,
+      "method": "PATCH",
+      "path": "/api/people",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/people",
+        "instance": "/api/people",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/people",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/people",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/tasks/{id}/soft_delete",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Task {id} not found",
+        "instance": "/api/tasks/{id}/soft_delete",
+        "params": {
+          "type": "Desk.Task"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/tasks/{id}/soft_delete",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Task {id} not found",
+        "instance": "/api/tasks/{id}/soft_delete",
+        "params": {
+          "type": "Desk.Task"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/tasks/{id}/soft_delete",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Task {id} not found",
+        "instance": "/api/tasks/{id}/soft_delete",
+        "params": {
+          "type": "Desk.Task"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

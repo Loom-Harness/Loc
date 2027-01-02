@@ -1,0 +1,25 @@
+{
+  "title": "`has handlers(search: searchFields(), filters: filterFields())`: a list searched and filtered within the rows its caller sees",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: a word search and a list parameter in a query condition are refused on every frozen backend (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 18,
+      "why": "a bare `null` literal in each `<parameter> == null` test that `handlers(filters: …)` writes, and the one `softDeletable` writes: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

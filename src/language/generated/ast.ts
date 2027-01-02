@@ -2122,7 +2122,7 @@ export function isLValueTail(item: unknown): item is LValueTail {
 }
 
 export interface MacroArg extends langium.AstNode {
-    readonly $container: MacroCall;
+    readonly $container: MacroArgCall | MacroCall;
     readonly $type: 'MacroArg';
     name: MacroArgName;
     value: MacroArgValue;
@@ -2151,6 +2151,23 @@ export const MacroArgBool = {
 
 export function isMacroArgBool(item: unknown): item is MacroArgBool {
     return reflection.isInstance(item, MacroArgBool.$type);
+}
+
+export interface MacroArgCall extends langium.AstNode {
+    readonly $container: MacroArg;
+    readonly $type: 'MacroArgCall';
+    args: Array<MacroArg>;
+    name: string;
+}
+
+export const MacroArgCall = {
+    $type: 'MacroArgCall',
+    args: 'args',
+    name: 'name'
+} as const;
+
+export function isMacroArgCall(item: unknown): item is MacroArgCall {
+    return reflection.isInstance(item, MacroArgCall.$type);
 }
 
 export interface MacroArgInt extends langium.AstNode {
@@ -2192,7 +2209,7 @@ export function isMacroArgRef(item: unknown): item is MacroArgRef {
 export interface MacroArgRefList extends langium.AstNode {
     readonly $container: MacroArg;
     readonly $type: 'MacroArgRefList';
-    refs: Array<ContextQualifiedName>;
+    refs: Array<MacroListName>;
 }
 
 export const MacroArgRefList = {
@@ -2219,7 +2236,7 @@ export function isMacroArgString(item: unknown): item is MacroArgString {
     return reflection.isInstance(item, MacroArgString.$type);
 }
 
-export type MacroArgValue = MacroArgBool | MacroArgInt | MacroArgRef | MacroArgRefList | MacroArgString;
+export type MacroArgValue = MacroArgBool | MacroArgCall | MacroArgInt | MacroArgRef | MacroArgRefList | MacroArgString;
 
 export const MacroArgValue = {
     $type: 'MacroArgValue'
@@ -2246,6 +2263,12 @@ export const MacroCall = {
 
 export function isMacroCall(item: unknown): item is MacroCall {
     return reflection.isInstance(item, MacroCall.$type);
+}
+
+export type MacroListName = string;
+
+export function isMacroListName(item: unknown): item is MacroListName {
+    return typeof item === 'string';
 }
 
 export type MacroRegistryName = string;
@@ -5286,6 +5309,7 @@ export type DddAstType = {
     LoadSegment: LoadSegment
     MacroArg: MacroArg
     MacroArgBool: MacroArgBool
+    MacroArgCall: MacroArgCall
     MacroArgInt: MacroArgInt
     MacroArgRef: MacroArgRef
     MacroArgRefList: MacroArgRefList
@@ -7107,6 +7131,20 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             properties: {
                 bool: {
                     name: MacroArgBool.bool
+                }
+            },
+            superTypes: [MacroArgValue.$type]
+        },
+        MacroArgCall: {
+            name: MacroArgCall.$type,
+            properties: {
+                args: {
+                    name: MacroArgCall.args,
+                    defaultValue: [],
+                    optional: true
+                },
+                name: {
+                    name: MacroArgCall.name
                 }
             },
             superTypes: [MacroArgValue.$type]

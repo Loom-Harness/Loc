@@ -27,6 +27,8 @@ export const segments = [
   "import",
 ] as const;
 
+type ListField = { aggregate: unknown; name: unknown; arg: unknown; given?: unknown };
+
 export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/block-keys.ts
@@ -448,6 +450,36 @@ export const messages = {
   }) =>
     `handlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
     `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop handlers.`,
+  "loom.scaffold-list-of": (p: { arg: unknown; macro: unknown; context: unknown }) =>
+    `\`${p.arg}: […]\` names fields of one aggregate, and \`has handlers\` on '${p.context}' is for all of them. Write \`handlers(of: <Aggregate>, ${p.arg}: […])\`, or \`${p.arg}: ${p.macro}()\` for the fields of each.`,
+  "loom.scaffold-list-of#names-one": (p: { macro: unknown; given: unknown }) =>
+    `\`${p.macro}(of: ${p.given})\` stands in a \`handlers\` for every aggregate of the context. Leave \`of:\` out, or write \`handlers(of: ${p.given}, …)\`.`,
+  "loom.scaffold-list-of#names-none": (p: { macro: unknown; name: unknown; given?: unknown }) =>
+    `In \`handlers(of: ${p.name}, …)\` the list is of '${p.name}'${p.given ? `, not of '${p.given}'` : ""}: write \`${p.macro}(of: ${p.name})\`.`,
+  "loom.scaffold-list-of#not-aggregate": (p: { arg: unknown; name: unknown }) =>
+    `\`${p.arg}:\` is for the list of an aggregate the context declares, and '${p.name}' is none. Leave it out.`,
+  "loom.scaffold-list-of#abstract": (p: { arg: unknown; name: unknown }) =>
+    `'${p.name}' is abstract, and the list of an abstract base answers every row. Leave \`${p.arg}:\` out, and put it on the lists of its subtypes.`,
+  "loom.scaffold-list-field#unknown": (p: ListField) =>
+    `'${p.name}' in \`${p.arg}:\` is not a field of '${p.aggregate}'.`,
+  "loom.scaffold-list-field#except": (p: ListField) =>
+    `\`except:\` leaves out '${p.name}', which \`${p.arg}:\` ${p.aggregate ? `of '${p.aggregate}' ` : ""}would not have. Delete it.`,
+  "loom.scaffold-list-field#twice": (p: ListField) =>
+    `\`${p.arg}:\` names '${p.name}' twice. Keep one.`,
+  "loom.scaffold-list-field#hidden": (p: ListField) =>
+    `'${p.aggregate}.${p.name}' has a \`mask unless\`, so it cannot stand in \`${p.arg}:\`: the rows a list answers, and their number, would tell a caller who may not read the value what it is.`,
+  "loom.scaffold-list-field#classified": (p: ListField) =>
+    `'${p.aggregate}.${p.name}' is \`sensitive\`, so it cannot stand in \`${p.arg}:\`: what a caller looks for is kept in addresses and logs, and the rows a list answers tell the value.`,
+  "loom.scaffold-list-field#unserved": (p: ListField) =>
+    `'${p.aggregate}.${p.name}' is not served, so it cannot stand in \`${p.arg}:\`: the rows a list answers would tell its value.`,
+  "loom.scaffold-list-field#token": (p: ListField) =>
+    `'${p.aggregate}.${p.name}' is a \`token\`, which no list is filtered by.`,
+  "loom.scaffold-list-field#text": (p: ListField) =>
+    `\`search:\` takes string fields, and '${p.aggregate}.${p.name}' is none.`,
+  "loom.scaffold-list-field#kind": (p: ListField) =>
+    `\`filters:\` takes enum, bool, date, datetime, number, money and reference fields, and '${p.aggregate}.${p.name}' is none. A string field goes in \`search:\`.`,
+  "loom.scaffold-list-field#name": (p: ListField) =>
+    `The filter on '${p.aggregate}.${p.name}' would take the request parameter '${p.given}', which the list has already. Write the query handler out, with a name of your own.`,
   "loom.scaffold-handlers-of": (p: { name: string; context: string }) =>
     `'${p.name}' is not declared in context '${p.context}', and \`handlers\` writes only for its own context. Write \`has handlers(of: ${p.name})\` on the context that declares it.`,
   "loom.scaffold-handlers-of#beside-all": (p: { name: string; context: string }) =>
@@ -472,6 +504,18 @@ export const messages = {
     refText: unknown;
   }) =>
     `Argument '${p.argName}' to macro '${p.macroName}' references unknown ${p.of} '${p.refText}'.`,
+  "loom.macro-arg-kind-mismatch#fields": (p: {
+    argName: unknown;
+    macroName: unknown;
+    macro: unknown;
+  }) =>
+    `\`${p.argName}:\` of '${p.macroName}' takes a list of fields, \`[title, note]\`, or \`${p.macro}()\`, which may say \`of:\` and \`except: [note]\`.`,
+  "loom.macro-arg-kind-mismatch#call": (p: {
+    argName: unknown;
+    macroName: unknown;
+    call: unknown;
+  }) =>
+    `\`${p.argName}:\` of '${p.macroName}' takes no macro, and '${p.call}(…)' is one. Only \`search:\` and \`filters:\` of 'handlers' do.`,
   "loom.macro-arg-kind-mismatch": (p: { argName: unknown; macroName: unknown; kind: unknown }) =>
     `Argument '${p.argName}' to macro '${p.macroName}' expected kind '${p.kind}'.`,
 
