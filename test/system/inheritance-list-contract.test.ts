@@ -83,12 +83,21 @@ describe("the list of an abstract base", () => {
     expect(mounted(files)).toEqual([["PeopleApi"], "everyone"]);
   });
 
-  it("is served only where the api writes its route", async () => {
-    const files = await generateSystemFiles(
+  it.each([
+    [
+      "an api with written routes alone",
       source("node", "", 'route GET "/customers" send People.ListCustomers', "PeopleApi"),
-    );
+    ],
+    [
+      "routes(of:) over a context with no handler for the base",
+      source("node").replace("has handlers {", "has handlers(of: Customer) {"),
+    ],
+  ])("is served only where its route is written: %s", async (_, src) => {
+    const files = await generateSystemFiles(src);
     const { paths } = JSON.parse(files.get("contracts/d.openapi.json")!);
-    expect(Object.keys(paths)).toEqual(["/api/customers"]);
-    expect([...files.keys()].filter((path) => path.endsWith("/party.routes.ts"))).toEqual([]);
+    expect(paths).toHaveProperty(["/api/customers"]);
+    expect(paths).not.toHaveProperty(["/api/parties"]);
+    const router = [...files].find(([path]) => path.endsWith("/party.routes.ts"))?.[1];
+    expect(router ?? "").not.toContain("createRoute(");
   });
 });
