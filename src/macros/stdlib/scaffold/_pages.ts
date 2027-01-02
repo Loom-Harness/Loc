@@ -8,6 +8,7 @@ import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectSystemMembers } from "../../../language/composed-roots.js";
 import {
   type Api,
+  type EnumDecl,
   isAggregate,
   isArea,
   isBoundedContext,
@@ -44,6 +45,7 @@ import {
   idRef,
   intLit,
   modelTextExpr,
+  namedType,
   nameRefExpr,
   originOf,
   page,
@@ -63,7 +65,6 @@ import {
   scaffoldNewForm,
   scaffoldWorkflowForm,
   scaffoldWorkflowsIndex,
-  withRecordTarget,
 } from "./_body-builders.js";
 import { dashboardFieldsFor } from "./_dashboard-shared.js";
 import { formGate } from "./_form-gate.js";
@@ -161,6 +162,16 @@ function pageKeyType(type: TypeRef, ctx: BoundedContext, facts: MacroFacts | und
     : cloneTypeRef(type);
 }
 
+/** `type`, of the enum `decl`, on a page: with the context that holds the enum, since a
+ *  page stands in none, and carried to it, since the clone stands nowhere near. */
+function enumType(type: TypeRef, decl: EnumDecl): TypeRef {
+  const home = decl.$container;
+  const name = isBoundedContext(home) ? `${home.name}.${decl.name}` : decl.name;
+  const out = namedType(name, { array: type.array, optional: type.optional });
+  (out.base as { target: unknown }).target = { $refText: name, ref: decl };
+  return out;
+}
+
 /** Whether the author wrote the New page of `agg`: a page at its address. */
 function writesNewPage(ui: Ui, agg: Aggregate): boolean {
   const route = `/${routeSegmentFor(agg.name)}/new`;
@@ -227,7 +238,7 @@ export function pagesForAggregate(
     (f): StateFieldSpec => ({
       name: f.name,
       type: "string",
-      typeRef: withRecordTarget(pageKeyType(f.type, ctx, facts), agg),
+      typeRef: f.enum ? enumType(f.type, f.enum) : pageKeyType(f.type, ctx, facts),
     }),
   );
   return [

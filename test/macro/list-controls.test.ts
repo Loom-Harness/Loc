@@ -86,6 +86,17 @@ describe("the controls of a generated list", () => {
     expect(page).toContain("state { lang: Ordering.Status[]? }");
   });
 
+  it("finds an enum that stands outside the context", async () => {
+    const source = shop(ALL)
+      .replace("lang: Status", "level: Level")
+      .replace("\nsystem Shop", "\nenum Level { Low, High }\nsystem Shop");
+    expect(controlsOf(await listPage(source))).toContain(
+      "SelectField { label(Task.level), bind: level, multiple: true }",
+    );
+    const files = await generateSystemFiles(source);
+    expect(files.get("web/src/pages/tasks/list.tsx")).toContain('["Low","High"].map(');
+  });
+
   it("keeps the page and the order of a list without filters there too", async () => {
     const page = await listPage(shop(" has handlers"));
     expect(page).not.toContain("FilterBar");

@@ -2,10 +2,19 @@
 // the macros stand for, and the source `unfold` writes.  What the list answers is the corpus
 // fixture `list-filters`.
 
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { URI } from "langium";
+import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { rename, unfoldMacro } from "../../src/api/refactor.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { projectContexts } from "../../src/language/composed-roots.js";
+import { createDddServices } from "../../src/language/ddd-module.js";
+import { isPayloadDecl } from "../../src/language/generated/ast.js";
+import { loadProject } from "../../src/language/project-loader.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
@@ -239,6 +248,89 @@ describe("a written list refuses, field by field", () => {
   ])("%s", async (header, message) => {
     const errors = (await errorsOf(header)).filter((e) => e.startsWith("loom.scaffold-list-of"));
     expect(errors).toEqual([expect.stringContaining(message)]);
+  });
+});
+
+describe("the type of a field", () => {
+  const DESK = `
+      valueObject Size { w: int }
+      aggregate Task has crud { title: string  level: Level  prio: Other.Prio  size: Size  kind: Kind }
+      enum Kind { A, B }`;
+  /** A project of three files: root-level declarations, another context, and the system. */
+  const project = (desk: string, shared = "enum Level { Low, High }") => ({
+    "shared.ddd": shared,
+    "other.ddd": `context Other has handlers {
+  published enum Prio { Now, Later }
+  enum Size { S, L }
+  aggregate Thing has crud { size: Size  prio: Prio }
+}`,
+    "main.ddd": `import "./shared.ddd"
+import "./other.ddd"
+system Shop {
+  subdomain Core { context Desk has handlers(filters: filterFields()) {${desk}
+  } }
+  subdomain More { context Rest has handlers { aggregate Left has crud { at: int } } }
+  api A has routes(of: Core)
+  storage pg { type: postgres }
+  resource st { for: Desk, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Desk], resources: [st], serves: A, port: 4000 }
+}
+language Domain { term Task { plural: Tasks }  term Left { plural: Lefts }  term Thing { plural: Things } }`,
+  });
+  /** The project of `files`, loaded from disk as the CLI loads it. */
+  const projectOf = async (files: Record<string, string>) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-list-filters-"));
+    for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+    const { shared } = createDddServices(NodeFileSystem);
+    const { entry, all } = await loadProject(URI.file(path.join(dir, "main.ddd")), shared);
+    await shared.workspace.DocumentBuilder.build(all, { validation: true });
+    const errors = all.flatMap((d) =>
+      (d.diagnostics ?? []).filter((x) => x.severity === 1).map((x) => x.message),
+    );
+    fs.rmSync(dir, { recursive: true });
+    return { model: entry.parseResult.value, errors };
+  };
+  const listRecord = async (files: Record<string, string>) => {
+    const { model, errors } = await projectOf(files);
+    const desk = projectContexts(model).find((c) => c.name === "Desk")!;
+    const record = desk.members.filter(isPayloadDecl).find((p) => p.name === "ListTasks")!;
+    return { fields: record.fields.map((f) => f.name), errors };
+  };
+
+  it("is found in another file, by its context, and its own context's first", async () => {
+    const { fields, errors } = await listRecord(project(DESK));
+    // `Size` is a value object here, though another context has an enum of that name.
+    expect(fields).toEqual(["level", "prio", "kind"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("is found once its file is opened, after the one with the macro", async () => {
+    const files = project(DESK);
+    const { shared } = createDddServices(NodeFileSystem);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-list-filters-"));
+    const uri = (name: string) => URI.file(path.join(dir, name));
+    for (const name of ["main.ddd", "other.ddd", "shared.ddd"] as const) {
+      fs.writeFileSync(path.join(dir, name), files[name]);
+      shared.workspace.LangiumDocuments.addDocument(
+        shared.workspace.LangiumDocumentFactory.fromString(files[name], uri(name)),
+      );
+      await shared.workspace.DocumentBuilder.update([uri(name)], []);
+    }
+    fs.rmSync(dir, { recursive: true });
+    const main = shared.workspace.LangiumDocuments.getDocument(uri("main.ddd"))!;
+    const desk = projectContexts(main.parseResult.value).find((c) => c.name === "Desk")!;
+    const record = desk.members.filter(isPayloadDecl).find((p) => p.name === "ListTasks")!;
+    expect(record.fields.map((f) => f.name)).toEqual(["level", "prio", "kind"]);
+    expect((main.diagnostics ?? []).filter((d) => d.severity === 1).map((d) => d.message)).toEqual(
+      [],
+    );
+  });
+
+  it("is never passed over where it cannot be told", async () => {
+    const both = "enum Level { Low, High }\nvalueObject Level { n: int }";
+    const { fields, errors } = await listRecord(project(DESK, both));
+    expect(fields).toEqual(["prio", "kind"]);
+    expect(errors).toContainEqual(expect.stringContaining("type of 'Task.level' cannot be told"));
   });
 });
 

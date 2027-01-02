@@ -8,14 +8,23 @@
 
 import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { contextMembers } from "../../../language/builtin-libraries.js";
+import { declarationsIn } from "../../../language/composed-roots.js";
 import {
   type Aggregate,
+  type EnumDecl,
   isAggregate,
+  isBoundedContext,
+  isEntityPart,
   isEnumDecl,
   isMacroArgCall,
   isMacroArgRefList,
+  isPayloadDecl,
   isProperty,
+  isValueObject,
   type MacroCall,
+  type Model,
+  type NamedType,
   type Property,
   type TypeRef,
 } from "../../../language/generated/ast.js";
@@ -43,7 +52,7 @@ import {
   query,
   thisRef,
 } from "../../api/index.js";
-import { handlersCallOf } from "./_operation-names.js";
+import { handlersCallOf, scopeOf } from "./_operation-names.js";
 
 /** What `search:` / `filters:` says: some fields by name, the macro that lists those that
  *  qualify, or nothing. */
@@ -75,22 +84,47 @@ const primitiveOf = (t: TypeRef): string | undefined =>
 const isSingle = (t: TypeRef): boolean =>
   !t.array && t.ctors.length === 0 && t.alternatives.length === 0;
 
-export function isEnumType(t: TypeRef, from: AstNode): boolean {
-  if (t.base.$type !== "NamedType") return false;
-  const name = t.base.target.$refText.split(".").pop();
-  // By name: cross-references are not linked while macros run.
-  return AstUtils.streamAllContents(AstUtils.findRootNode(from)).some(
-    (n) => isEnumDecl(n) && n.name === name,
-  );
+/** What a named type may be: a declaration a field can be of. */
+const isTypeDecl = (n: AstNode): n is AstNode & { name: string } =>
+  isEnumDecl(n) || isValueObject(n) || isAggregate(n) || isEntityPart(n) || isPayloadDecl(n);
+
+/** The enum named at `at`, false where the name is of another type; undefined where the project declares no such
+ *  type, or an enum and something else that the name could each mean.  It reads names,
+ *  since references are not linked while macros run: a `Context.Name` in that context, a
+ *  bare one in its own context first, then outside every context, then in the others. */
+export function enumNamed(at: NamedType): EnumDecl | false | undefined {
+  const [name, qualifier] = at.target.$refText.split(".").reverse();
+  const own = AstUtils.getContainerOfType(at, isBoundedContext);
+  const root = AstUtils.findRootNode(at) as Model;
+  const named = (ns: readonly AstNode[]) => ns.filter((n) => isTypeDecl(n) && n.name === name);
+  const homeOf = (n: AstNode) => AstUtils.getContainerOfType(n, isBoundedContext)?.name;
+  const found = named(scopeOf(root).flatMap(declarationsIn));
+  const tiers = qualifier
+    ? [found.filter((n) => homeOf(n) === qualifier)]
+    : [
+        found.filter((n) => own !== undefined && homeOf(n) === own.name),
+        found.filter((n) => homeOf(n) === undefined),
+        own ? named(contextMembers(own)) : [],
+        found,
+      ];
+  const meant = tiers.find((t) => t.length > 0) ?? [];
+  const enums = meant.filter(isEnumDecl);
+  if (enums.length < meant.length) return enums.length === 0 ? false : undefined;
+  return enums[0];
 }
 
-function filterKind(f: Property): FilterKind | undefined {
+/** How `f` is filtered, undefined for a type that is not; `"untold"` where its name does
+ *  not say what the type is. */
+function filterKind(f: Property): FilterKind | "untold" | undefined {
   if (!isSingle(f.type)) return undefined;
-  if (f.type.base.$type === "IdType") return "one";
+  const { base } = f.type;
+  if (base.$type === "IdType") return "one";
   const primitive = primitiveOf(f.type);
   if (primitive !== undefined)
     return SINGLE.has(primitive) ? "one" : RANGE.has(primitive) ? "range" : undefined;
-  return isEnumType(f.type, f) ? "several" : undefined;
+  if (base.$type !== "NamedType") return undefined;
+  const named = enumNamed(base);
+  return named === undefined ? "untold" : named ? "several" : undefined;
 }
 
 const isSearchable = (f: Property): boolean => isSingle(f.type) && primitiveOf(f.type) === "string";
@@ -152,6 +186,7 @@ const REFUSED = {
   text: (p: Refused) => diagMessage("loom.scaffold-list-field#text", p),
   kind: (p: Refused) => diagMessage("loom.scaffold-list-field#kind", p),
   name: (p: Refused) => diagMessage("loom.scaffold-list-field#name", p),
+  untold: (p: Refused) => diagMessage("loom.scaffold-list-field#untold", p),
 };
 type Refused = { aggregate: string; name: string; arg: string; given?: string };
 
@@ -211,7 +246,10 @@ export function listFilters(
   const taken = new Set([...RESERVED, ...(searched.length > 0 ? [SEARCH_PARAM] : [])]);
   const filtered = pick(filter, "filters", (f) => filterKind(f) !== undefined, "kind").flatMap(
     (f) => {
-      const kind = filterKind(f)!;
+      const kind = filterKind(f);
+      // Also in a macro's list: a filter that is left out without a word would be missed.
+      if (kind === undefined || kind === "untold")
+        return refuse("untold", String(f.name), "filters") ?? [];
       const names = paramsOf(f, kind).map((p) => p.name);
       const clash = names.find((n) => taken.has(n));
       if (clash !== undefined) {
@@ -357,7 +395,16 @@ export function checkListArgs(
         diagMessage("loom.scaffold-list-of#names-none", { macro, name: of.name, given: given.of }),
       );
     const all: FieldsCall = { ...given, except: [] };
-    const names = new Set(aggregates.flatMap((a) => listedNames(a, arg, all)));
+    const untold = (a: Aggregate) =>
+      [...fieldsOf(a).values()]
+        .filter((f) => filterKind(f) === "untold")
+        .map((f) => String(f.name));
+    const names = new Set(
+      aggregates.flatMap((a) => [
+        ...listedNames(a, arg, all),
+        ...(arg === "filters" ? untold(a) : []),
+      ]),
+    );
     for (const name of given.except)
       if (!names.has(name))
         report?.(

@@ -12,6 +12,7 @@ import { contextMembers } from "../../../language/builtin-libraries.js";
 import {
   type Aggregate,
   type BoundedContext,
+  type EnumDecl,
   isPayloadDecl,
   type PayloadDecl,
   type Property,
@@ -31,8 +32,8 @@ import {
 } from "../../api/index.js";
 import { listHandlerName, queryRecordName } from "./_handlers-shared.js";
 import {
+  enumNamed,
   fieldsOf,
-  isEnumType,
   type ListParam,
   scaffoldedListParams,
   withheld,
@@ -50,8 +51,9 @@ interface Control {
 }
 
 export interface ListControls {
-  /** The states the controls write, one per field of the record they stand for. */
-  readonly states: readonly ListParam[];
+  /** The states the controls write, one per field of the record they stand for, each
+   *  with the enum it is of. */
+  readonly states: readonly (ListParam & { readonly enum?: EnumDecl | undefined })[];
   /** The `FilterBar`, for a page whose list is on the page number `pageState`. */
   bar(pageState: string, slug: string): Expression;
 }
@@ -115,7 +117,9 @@ export function listControls(agg: Aggregate, ctx: BoundedContext): ListControls 
     const type = primitiveOf(field);
     const list = !!field.type.array;
     if (type === undefined) {
-      if (field.type.base.$type === "IdType" || isEnumType(field.type, ctx))
+      // The type of a field the macro made stands nowhere yet: its source's is asked.
+      const { base } = (field.of ?? field).type;
+      if (base.$type === "IdType" || (base.$type === "NamedType" && enumNamed(base)))
         control("SelectField", ...(list ? [{ name: "multiple", value: boolLit(true) }] : []));
       continue;
     }
@@ -139,7 +143,12 @@ export function listControls(agg: Aggregate, ctx: BoundedContext): ListControls 
   }
   if (controls.length === 0) return undefined;
   return {
-    states: controls.flatMap((c) => c.fields),
+    states: controls.flatMap((c) =>
+      c.fields.map((f) => {
+        const { base } = (f.of ?? f).type;
+        return { ...f, enum: (base.$type === "NamedType" && enumNamed(base)) || undefined };
+      }),
+    ),
     bar: (pageState, slug) =>
       callExpr("FilterBar", [
         { name: "page", value: nameRefExpr(pageState) },

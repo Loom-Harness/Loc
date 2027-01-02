@@ -43,7 +43,8 @@ export function clearNamingScope(model: Model): void {
   projectRoots.delete(model);
 }
 
-const scopeOf = (root: Model): readonly Model[] =>
+/** The files of the project `root` belongs to, itself last. */
+export const scopeOf = (root: Model): readonly Model[] =>
   projectRoots.get(root) ?? [...composedFor(root), root];
 
 /** An operation named like one the built-in macros write (`has softDelete`)

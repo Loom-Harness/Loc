@@ -2455,7 +2455,7 @@ function variantName(t: TypeAtom): string {
  *  carried to its declaration (the operation's context, else the file root).  An
  *  enum or a value object of the context is spelled with it, since another context
  *  the page serves may declare the name too. */
-export function withRecordTarget(t: TypeRef, home: Aggregate | CommandHandler): TypeRef {
+function withRecordTarget(t: TypeRef, home: Aggregate | CommandHandler): TypeRef {
   const base = t.base as { $type: string; target?: { $refText: string; ref?: unknown } };
   if (base.$type !== "NamedType" || !base.target) return t;
   const name = base.target.$refText;
