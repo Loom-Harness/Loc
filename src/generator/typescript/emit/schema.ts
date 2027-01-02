@@ -685,7 +685,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   traceId: ${T.text}("trace_id").primaryKey(),
   snapshotId: ${T.text}("snapshot_id").notNull(),
   targetType: ${T.text}("target_type").notNull(),
-  targetId: ${T.text}("target_id").notNull(),
+  targetId: ${T.text}("target_id"),
   field: ${T.text}("field").notNull(),
   inputs: ${T.jsonb}("inputs").notNull(),
   computedValue: ${T.jsonb}("computed_value"),

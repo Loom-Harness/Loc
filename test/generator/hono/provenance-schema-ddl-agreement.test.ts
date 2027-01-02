@@ -120,17 +120,10 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
       "actor_id",
       "parent_id",
       "tenant_id",
+      "target_id",
     ])
       expect(fromSql.get(nullable), nullable).toBe(true);
-    for (const notNull of [
-      "trace_id",
-      "snapshot_id",
-      "target_type",
-      "target_id",
-      "field",
-      "inputs",
-      "at",
-    ])
+    for (const notNull of ["trace_id", "snapshot_id", "target_type", "field", "inputs", "at"])
       expect(fromSql.get(notNull), notNull).toBe(false);
   });
 

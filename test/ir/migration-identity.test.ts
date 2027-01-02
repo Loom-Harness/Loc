@@ -76,8 +76,8 @@ describe("the identity of an applied migration", () => {
   // Stored in users' databases: a value here changes only for a migration that
   // does something else than before.
   it("keeps the values already stored", () => {
-    expect(entryIdentity(create())).toBe("9ru45i");
-    expect(entryIdentity(ALTERS)).toBe("5jvyda");
+    expect(entryIdentity(create())).toBe("2:9ru45i");
+    expect(entryIdentity(ALTERS)).toBe("2:5jvyda");
   });
 
   it("ignores what the compiler notes beside the change", () => {

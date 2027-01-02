@@ -16,8 +16,9 @@ import type {
 // compiler that records more, or renders the same step to other SQL text, computes
 // the same value for the same migration.
 //
-// `test/ir/migration-identity.test.ts` pins the values.  A pinned value that
-// changes makes every database migrated from an unrecorded chain refuse to start.
+// `test/ir/migration-identity.test.ts` pins the values.  A value carries the version
+// of the formula that made it, and the runner judges only values of one version: a
+// formula that has to change raises it, and every migrated database still starts.
 
 /** Per key of a shape: part of the identity (as it is, or as the function says it),
  *  or `false` for a key that changes nothing in the database.
@@ -193,13 +194,16 @@ const STEPS: { [Op in MigrationStep["op"]]: Facts<Step<Op>> } = {
   sqlExec: { op: true, sql: true },
 };
 
-/** What the entry `steps` belong to does to the database, as one hash. */
+const FORMULA = "2";
+
+/** What the entry `steps` belong to does to the database: `<formula>:<hash>`. */
 export function entryIdentity(steps: readonly MigrationStep[]): string {
-  return contentHash(
+  const hash = contentHash(
     JSON.stringify(
       steps
         .filter((s) => s.op !== "sqlComment")
         .map((s) => project(STEPS[s.op] as Facts<MigrationStep>, s)),
     ),
   );
+  return `${FORMULA}:${hash}`;
 }

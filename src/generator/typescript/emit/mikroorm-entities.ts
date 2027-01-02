@@ -1030,7 +1030,7 @@ function provenanceRecordEntity(pgSchema: string | undefined): {
       TEXT("traceId", { primary: true }),
       TEXT("snapshotId"),
       TEXT("targetType"),
-      TEXT("targetId"),
+      TEXT("targetId", { nullable: true }),
       TEXT("field"),
       JSONB("inputs", false),
       JSONB("computedValue", true),

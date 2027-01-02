@@ -296,8 +296,8 @@ function renderJournal(units: readonly MigrationUnit[]): string {
 
 /** The runners' guard against a chain entry replaced after this database
  *  applied it: the watermark is a position, so the entry now at that position
- *  would be skipped in silence.  A ledger row without an identity (written
- *  before the ledger kept one) is not judged. */
+ *  would be skipped in silence.  A ledger row without an identity, or
+ *  with one of another formula (`entryIdentity`), is not judged. */
 const REPLACED_CHECK = `// The entry each journal position holds, by \`when\`.
 function journalEntries(folder: string): Map<number, { tag: string; entry?: string }> {
   const journal = JSON.parse(readFileSync(join(folder, "meta", "_journal.json"), "utf8")) as {
@@ -322,9 +322,12 @@ function refuseReplaced(
   entries: Map<number, { tag: string; entry?: string }>,
   applied: { created_at: string | number | null; entry: string | null }[],
 ): void {
+  // Two identities say something of each other only when one formula made both.
+  const formula = (entry: string): string => entry.slice(0, entry.indexOf(":") + 1);
   for (const row of applied) {
     const now = entries.get(Number(row.created_at));
     if (!now?.entry || row.entry === null || row.entry === now.entry) continue;
+    if (formula(row.entry) !== formula(now.entry)) continue;
     throw new Error(
       \`migrations/\${chain}: this database has already applied another migration in the place of "\${now.tag}", \` +
         "so that one would never run here. The model's change was not recorded, or a recorded migration was replaced " +
