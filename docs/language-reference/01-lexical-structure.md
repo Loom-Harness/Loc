@@ -280,7 +280,7 @@ main.ddd:1:1 error: main.ddd is written for language version 1; this toolchain c
 
 ## `import` & multi-file source
 
-`ImportStmt` is `'import' path=STRING ';'?` — a path-based include of another `.ddd` file, resolved **relative to the importing file** (`"./shared/money.ddd"` against that file's directory). Imports come before the model members (after the `version` line in a root file); an import after a declaration is `loom.import-misplaced`. `import` is a soft keyword: it heads an import only at the top of a file, and `import: string` is a valid field. An import that names no file is `loom.import-not-found`, reported on the `import` statement with the absolute path the loader tried.
+`ImportStmt` is `'import' path=STRING ';'?` — a path-based include of another `.ddd` file, resolved **relative to the importing file** (`"./shared/money.ddd"` against that file's directory). Imports come before the model members (after the `version` line in a root file); an import after a declaration is `loom.import-misplaced`. `import` is a soft keyword: it heads an import only at the top of a file, and `import: string` is a valid field. An import that names no file is `loom.import-not-found`, reported on the `import` statement with the absolute path the loader tried; one that leads back to a file that imports it is `loom.import-cycle`, with the chain.
 
 ```ddd
 // main.ddd

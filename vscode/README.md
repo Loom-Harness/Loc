@@ -19,6 +19,8 @@ server so these editor features work out of the box:
   `detail` label for cross-reference candidates ("aggregate",
   "valueObject", "enum", "event", "subdomain", "deployable", ...).
 - **Signature help** for calls.
+- **Diagnostics**: everything `ddd parse` reports, in the file it is about.
+  The checks of the whole model follow when typing pauses.
 - **Code actions**: quick fixes for diagnostics that carry a fix hint,
   and "Unfold macro", which rewrites a `with X(...)` clause into its
   expanded source in place.

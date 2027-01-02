@@ -224,7 +224,9 @@ tiers: syntax + AST-level (phases ①–④) *and* **IR-level** (phases ⑤–�
 — queryability of a `retrieval` / `view` `where`, cross-aggregate
 reference rules, persistence-binding, wire-shape and migration checks.
 A source that `parse`s clean is one `generate` will accept; the only
-thing `parse` skips is the emission itself.  An internal failure in those
+thing `parse` skips is the emission itself.  The human output, `--json`
+and the editor report the same diagnostics: the IR-level checks run beside
+an AST-level error, and only a syntax error holds them back.  An internal failure in those
 phases (a lowering throw) is reported as a `loom.ir-internal` error and
 exits non-zero, as it would abort `generate`.
 

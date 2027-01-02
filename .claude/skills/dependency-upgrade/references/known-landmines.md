@@ -79,7 +79,7 @@ Format: symptom → cause → fix → where it's pinned / who found it.
 
 - **Symptom:** after bumping the **toolchain** TypeScript to 6, `tsc -b` reports
   ~49 errors about missing Node globals (`process`, `Buffer`, `__dirname`, etc.)
-  concentrated in `src/cli/`, `src/mcp/`, and `src/language/main.ts` — code
+  concentrated in `src/cli/`, `src/mcp/`, and `src/lsp/main.ts` — code
   unrelated to whatever dep pulled TS 6 in.
 - **Cause:** TS 6 changed how `@types/node` globals resolve across the Node-only
   islands (the modules that legitimately use Node APIs while the rest of the
