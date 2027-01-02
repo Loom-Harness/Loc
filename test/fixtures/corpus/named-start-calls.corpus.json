@@ -1,0 +1,8 @@
+{
+  "title": "a named workflow start called from `test e2e` by its own name, with its own parameters and its own `T or E` answer",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The reference backend alone: what is new is how a model names the route, which every backend already serves."
+}

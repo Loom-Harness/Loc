@@ -585,7 +585,7 @@ The rules:
 
 ### Driving a workflow
 
-A workflow is started and read through the routes its api writes for it: `start<Workflow>` for its unnamed `create` (a named one is called by its name), `list<Workflow>Instances` and `get<Workflow>Instance`.
+A workflow is started and read through the routes its api writes for it: `start<Workflow>` for its unnamed `create`, `<name><Workflow>` for a named one (`create fill(…)` of `Restock` is `StockApi.fillRestock(itemId: i.id, to: 5)`, sent to `POST /workflows/restock/fill`), `list<Workflow>Instances` and `get<Workflow>Instance`.
 
 ```ddd
 test e2e "the command create persists a saga row and the reactor folds it" against d {
