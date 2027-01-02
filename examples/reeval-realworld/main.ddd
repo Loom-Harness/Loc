@@ -21,6 +21,7 @@ system Conduit {
         username: string
         bio: string?
         image: string?
+        derived display: string = username
         unique (account)
         unique (username)
         invariant usernameNotBlank: username.trim() != ""
@@ -61,6 +62,7 @@ system Conduit {
         tagList: string[] = []
         internal tagIndex: string = ""
         immutable author: Profile id
+        derived display: string = title
         unique (slug)
         invariant titleNotBlank: title.trim() != ""
         invariant descriptionNotBlank: description.trim() != ""
@@ -134,7 +136,10 @@ system Conduit {
         operation reader(p: Profile, me: Profile?): AuthorCard {
           return author(p, Follow.all(FollowsOf(me == null ? null : me.id)))
         }
-        operation one(a: Article, me: Profile?): ArticleCard { return list([a], me).first }
+        operation one(a: Article, me: Profile?): ArticleCard {
+          let cards = list([a], me)
+          return cards.first
+        }
         operation comments(rows: Comment[], me: Profile?): CommentCard[] {
           let people = Profile.all(ProfilesIn(rows.map(c => c.author)))
           let follows = Follow.all(FollowsOf(me == null ? null : me.id))
@@ -231,8 +236,8 @@ system Conduit {
         if let me = Profile.findBy(account: currentUser.id) {
           return UserView { username: me.username, email: currentUser.email, bio: me.bio, image: me.image }
         } else {
-          let me = Profile.create(username: currentUser.username)
-          return UserView { username: me.username, email: currentUser.email, bio: me.bio, image: me.image }
+          let made = Profile.create(username: currentUser.username)
+          return UserView { username: made.username, email: currentUser.email, bio: made.bio, image: made.image }
         }
       }
       command EditProfile { username: string?  bio: string?  image: string? }
@@ -355,6 +360,185 @@ system Conduit {
     auth: required
     port: 4000
   }
+
+  ui Web {
+    frame: Frame {
+      banner: { start: Anchor { "conduit", to: Home() }, end: Account {} },
+      nav: Menu {},
+      notFound: Empty { "Page not found" }
+    }
+    component Menu() {
+      body: Nav { NavLink { Home() }, NavLink { YourFeed() }, NavLink { Write() }, NavLink { Settings() } }
+    }
+    component Account() {
+      action enter() { signIn() }
+      action leave() { signOut() }
+      body: currentUser == null ? Button { "Sign in", onClick: enter }
+                                : Group { Anchor { currentUser.username, to: Reader(currentUser.username) }, Button { "Sign out", onClick: leave } }
+    }
+
+    component Preview(a: ArticleCard) {
+      state { note: string = "" }
+      action like() {
+        match await ConduitApi.addFavorite(slug: a.slug) { ArticleView done => { note := "" } else => { note := "Could not save. Did you create your profile?" } }
+      }
+      action unlike() {
+        match await ConduitApi.dropFavorite(slug: a.slug) { ArticleView done => { note := "" } else => { note := "Could not save." } }
+      }
+      body: Card {
+        Group {
+          Avatar { src: a.author.image ?? "", alt: a.author.username },
+          Anchor { a.author.username, to: Reader(a.author.username) },
+          DateDisplay { a.createdAt },
+          a.favorited ? Button { `♥ {a.favoritesCount}`, onClick: unlike } : Button { `♡ {a.favoritesCount}`, onClick: like }
+        },
+        Anchor { a.title, to: Story(a.slug) },
+        Text { a.description },
+        Group { For { a.tagList, t => Badge { t } } },
+        Text { note }
+      }
+    }
+    component Pager(from: int, total: int, onMove: action(int)) {
+      body: Group {
+        Button { "Newer", onClick: onMove(from - 10), disabled: from <= 0 },
+        Text { `{total} articles` },
+        Button { "Older", onClick: onMove(from + 10), disabled: from + 10 >= total }
+      }
+    }
+
+    page Home {
+      route: "/"
+      title: "Home"
+      requires true
+      state { tag: string? = null  from: int = 0 }
+      action pick(t: string) { tag := t  from := 0 }
+      action clear() { tag := null  from := 0 }
+      action move(n: int) { from := n }
+      body: Stack {
+        Heading { "conduit", level: 1 },
+        Text { "A place to share your knowledge." },
+        QueryView { of: ConduitApi.tags(), single: true, data: r => Group {
+          Button { "All articles", onClick: clear },
+          For { r.tags, t => Button { t, onClick: pick(t), variant: "secondary" } }
+        } },
+        QueryView { of: ConduitApi.searchArticles(tag: tag, limit: 10, offset: from), single: true, data: r => Stack {
+          For { r.articles, a => Preview { a: a }, empty: Empty { "No articles are here... yet." } },
+          Pager { from: from, total: r.articlesCount, onMove: move }
+        } }
+      }
+    }
+
+    page YourFeed {
+      route: "/feed"
+      title: "Your feed"
+      state { from: int = 0 }
+      action move(n: int) { from := n }
+      body: Stack {
+        Heading { "Your feed", level: 1 },
+        QueryView { of: ConduitApi.feed(limit: 10, offset: from), single: true,
+          error: Empty { "Create your profile under Settings first." },
+          data: r => Stack {
+            For { r.articles, a => Preview { a: a }, empty: Empty { "Follow an author to fill your feed." } },
+            Pager { from: from, total: r.articlesCount, onMove: move }
+          } }
+      }
+    }
+
+    page Story(slug: string) {
+      route: "/article/:slug"
+      requires true
+      state { note: string = "" }
+      action remove() {
+        match await ConduitApi.removeArticle(slug: slug) { Ok => { navigate(Home()) } else => { note := "Could not delete." } }
+      }
+      action drop(c: Comment id) {
+        match await ConduitApi.removeComment(slug: slug, comment: c) { Ok => { note := "" } else => { note := "Could not delete the comment." } }
+      }
+      body: Stack {
+        QueryView { of: ConduitApi.readArticle(slug: slug), single: true,
+          error: Empty { "No such article." },
+          data: r => Stack {
+            Heading { r.article.title, level: 1 },
+            Preview { a: r.article },
+            currentUser != null and currentUser.username == r.article.author.username ? Group {
+              Button { "Edit", to: Rewrite(r.article.slug) }, Button { "Delete", onClick: remove }
+            } : null,
+            Text { r.body }
+          } },
+        Text { note },
+        Heading { "Comments", level: 2 },
+        currentUser != null ? OperationForm { ConduitApi.addComment(slug: slug) } : Text { "Sign in to comment." },
+        QueryView { of: ConduitApi.commentsOfArticle(slug: slug), single: true, data: r => Stack {
+          For { r.comments, c => Card {
+            Text { c.body },
+            Group { Anchor { c.author.username, to: Reader(c.author.username) }, DateDisplay { c.createdAt },
+              currentUser != null and currentUser.username == c.author.username ? Button { "Delete comment", onClick: drop(c.comment) } : null }
+          } }
+        } }
+      }
+    }
+
+    page Write {
+      route: "/editor"
+      title: "New article"
+      body: Stack { Heading { "New article", level: 1 }, OperationForm { ConduitApi.publish(), then: navigate(Home()) } }
+    }
+    page Rewrite(slug: string) {
+      route: "/editor/:slug"
+      body: Stack {
+        Heading { "Edit article", level: 1 },
+        QueryView { of: ConduitApi.readArticle(slug: slug), single: true,
+          data: r => OperationForm { ConduitApi.edit(slug: slug), then: navigate(Story(slug)) } }
+      }
+    }
+
+    page Reader(username: string) {
+      route: "/profile/:username"
+      requires true
+      state { liked: bool = false  from: int = 0  note: string = "" }
+      action written() { liked := false  from := 0 }
+      action favorites() { liked := true  from := 0 }
+      action move(n: int) { from := n }
+      action follow() {
+        match await ConduitApi.followReader(username: username) { ProfileView done => { note := "" } else => { note := "Could not follow." } }
+      }
+      action unfollow() {
+        match await ConduitApi.unfollowReader(username: username) { ProfileView done => { note := "" } else => { note := "Could not unfollow." } }
+      }
+      body: Stack {
+        QueryView { of: ConduitApi.readProfile(username: username), single: true,
+          error: Empty { "No such reader." },
+          data: r => Card {
+            Avatar { src: r.profile.image ?? "", alt: r.profile.username },
+            Heading { r.profile.username, level: 1 },
+            Text { r.profile.bio ?? "" },
+            r.profile.following ? Button { "Unfollow", onClick: unfollow } : Button { "Follow", onClick: follow },
+            Text { note }
+          } },
+        Group { Button { "Articles", onClick: written }, Button { "Favorited", onClick: favorites } },
+        QueryView { of: ConduitApi.searchArticles(author: liked ? null : username, favorited: liked ? username : null, limit: 10, offset: from), single: true,
+          data: r => Stack {
+            For { r.articles, a => Preview { a: a }, empty: Empty { "No articles are here... yet." } },
+            Pager { from: from, total: r.articlesCount, onMove: move }
+          } }
+      }
+    }
+
+    page Settings {
+      route: "/settings"
+      title: "Settings"
+      action join() {
+        match await ConduitApi.join() { UserView done => { toast("Profile created") } else => { toast("That username is taken") } }
+      }
+      body: Stack {
+        Heading { "Your settings", level: 1 },
+        QueryView { of: ConduitApi.me(), single: true,
+          error: Button { "Create my profile", onClick: join },
+          data: u => OperationForm { ConduitApi.editProfile() } }
+      }
+    }
+  }
+  deployable web { platform: web  design: shadcn  targets: api  ui: Web { ConduitApi: api }  port: 3001  auth: ui }
 }
 
 language ConduitWords {
