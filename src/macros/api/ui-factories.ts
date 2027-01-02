@@ -415,7 +415,10 @@ export function stateBlock(
 ): StateBlock {
   const origin = _currentOrigin();
   const fields = specs.map((s) => typedStateField(normalizeStateSpec(s)));
-  const block = _tag(mkStateBlock({ $type: "StateBlock", fields, ...(persist ? { persist } : {}) }), origin);
+  const block = _tag(
+    mkStateBlock({ $type: "StateBlock", fields, ...(persist ? { persist } : {}) }),
+    origin,
+  );
   fields.forEach((f, i) => {
     _setContainer(f, block, "fields", i);
   });

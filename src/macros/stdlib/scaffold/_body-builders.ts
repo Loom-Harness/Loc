@@ -2367,13 +2367,13 @@ export function scaffoldList(
         value: nameRefExpr(f.name),
       })),
       ...(serverPagedAll
-      ? [
-          { name: "page", value: nameRefExpr("pageNum") },
-          { name: "pageSize", value: intLit(10) },
-          { name: "sortKey", value: nameRefExpr("sortKey") },
-          { name: "sortDir", value: nameRefExpr("sortDir") },
-        ]
-      : []),
+        ? [
+            { name: "page", value: nameRefExpr("pageNum") },
+            { name: "pageSize", value: intLit(10) },
+            { name: "sortKey", value: nameRefExpr("sortKey") },
+            { name: "sortDir", value: nameRefExpr("sortDir") },
+          ]
+        : []),
     ],
   });
 

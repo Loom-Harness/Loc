@@ -26,6 +26,7 @@
 // entry per chrome string as the pack-chrome slices land.
 // ---------------------------------------------------------------------------
 
+import { pageStateOf } from "../../ir/plan/paged-view.js";
 import type {
   ActionIR,
   ExprIR,
@@ -147,6 +148,9 @@ export const CHROME_MESSAGES: Record<string, string> = {
   // The two inputs of a `DateRangeField`.
   [chromeKey("rangeFrom")]: "From",
   [chromeKey("rangeTo")]: "To",
+  // A page of a list past its last one, and the button that leaves it.
+  [chromeKey("pastLastPage")]: "This page is past the end of the list.",
+  [chromeKey("showLastPage")]: "Show the last page",
   // What a select in a `FilterBar` reads while it filters by nothing.
   [chromeKey("anyOption")]: "Any",
   // What a screen reader says for a `Chart` without a `label:`, before the
@@ -1034,6 +1038,8 @@ export function chromeMergedWhenEnabled(
     }
   if (scope?.drafts)
     Object.assign(out, EARLIER_SAVE_CHROME, UNSEEN_VALUE_CHROME, FLAG_CHOICE_CHROME);
+  if (scope?.drafts && ui && uiCalls(ui, (c) => pageStateOf(c) !== undefined))
+    for (const name of ["pastLastPage", "showLastPage"]) out[chromeKey(name)] = chromeMessage(name);
   if (scope?.drafts && ui && uiCalls(ui, (c) => c.name === "FilterBar"))
     out[chromeKey("anyOption")] = chromeMessage("anyOption");
   if (ui && uiCalls(ui, (c) => c.name === "ProvenanceInfo")) Object.assign(out, PROVENANCE_CHROME);

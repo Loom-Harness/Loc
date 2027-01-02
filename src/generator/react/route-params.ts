@@ -119,6 +119,17 @@ export function amountParam(raw: string | undefined): string | undefined {
   return /^-?\\d+(\\.\\d+)?$/.test(raw ?? "") ? raw : undefined;
 }
 
+/** An amount with the digits its type holds: \`precision\` in all, \`scale\` of them
+ *  after the point.  The server refuses one with more. */
+export function sizedParam(
+  raw: string | undefined,
+  precision: number,
+  scale: number,
+): string | undefined {
+  const [, whole = "", part = ""] = /^-?0*(\\d*)(?:\\.(\\d*?)0*)?$/.exec(amountParam(raw) ?? "") ?? [];
+  return whole.length <= precision - scale && part.length <= scale ? amountParam(raw) : undefined;
+}
+
 export function decimalParam(raw: string | undefined): number | undefined {
   // A link spells a very small or large number with an exponent, as \`String\` does.
   const value = /^-?\\d+(\\.\\d+)?(e[+-]?\\d+)?$/.test(raw ?? "") ? Number(raw) : Number.NaN;

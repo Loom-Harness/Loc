@@ -359,7 +359,7 @@ export default function Tasks() {
 
 - **The address decides.** `/tasks?q=door&status=Open&status=Done` opens the page with those values: the parameter has the field's name, and a list repeats it. A link, a reload, Back, Forward and coming back from sign-in all read it.
 - **A field at its start value is left out**, so `/tasks` is the page as it starts. Start values are therefore constants.
-- **A wrong value counts as none.** Text that is not of the field's type (`?pageNum=x`), or a page number or sort key the called list does not take, gives the start value.
+- **A wrong value counts as none.** Text that is not of the field's type (`?pageNum=x`), or a page number or sort key the called list does not take, gives the start value. So does an amount with more digits than its type holds. A page number past the end of the list keeps its place, and the view offers the last page.
 - **One change is one step of the history**, however many fields an action sets. Typing into a `Field`, `NumberField` or `MultilineField` is one step per pause of 300 ms, or when the input is left.
 
 A field holds text, a number, `money`, `bool`, `date`, `datetime`, an enum value or an `X id`: one, an optional one or a list.

@@ -167,6 +167,28 @@ export async function generatedListsProbe(browser, origin) {
     await settles("the last two, loaded anew", rows("people"), ["Person 09", "Person 10"]);
   });
 
+  await part("a page past the last one", ANN, async ({ page, at, rows, query }) => {
+    await page.goto(`${origin}/tasks?${byTitle}&pageNum=9`);
+    await at("past-last-page").waitFor();
+    expect("no word of an empty list", await page.getByText("No tasks found.").count(), 0);
+    await at("past-last-page").getByRole("button").click();
+    await settles("the last page", rows("tasks"), SECOND);
+    await settles("its address", query, `?${byTitle}&pageNum=2`);
+  });
+
+  await part("an amount with too many digits", ANN, async ({ page, at, rows, query }) => {
+    await page.goto(`${origin}/tasks?${byTitle}&costFrom=1.23456`);
+    await settles("a link with one filters nothing", rows("tasks"), FIRST);
+    await at("tasks-filter-costFrom").fill("60.12345");
+    await settles("marked", () => at("tasks-filter-costFrom").getAttribute("aria-invalid"), "true");
+    await at("tasks-filter-costFrom").press("Enter");
+    await page.waitForTimeout(400);
+    expect("its rows", await rows("tasks")(), FIRST);
+    await at("tasks-filter-costFrom").fill("60.1000");
+    await settles("one that fits", rows("tasks"), ["paint the roof"]);
+    await settles("as the address has it", async () => (await query()).includes("costFrom=60.1"), true);
+  });
+
   await part("a slow first answer", ANN, async ({ page, at, rows }) => {
     await page.goto(`${origin}/tasks?${byTitle}`);
     await settles("the first page", rows("tasks"), FIRST);

@@ -673,6 +673,10 @@
       {
         "from": "../api/client",
         "named": ["ApiError"]
+      },
+      {
+        "from": "@/components/ui/button",
+        "named": ["Button"]
       }
     ],
     "app-shell": [

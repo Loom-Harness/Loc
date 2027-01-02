@@ -30,7 +30,13 @@ import {
   stringLit,
 } from "../../api/index.js";
 import { listHandlerName, queryRecordName } from "./_handlers-shared.js";
-import { fieldsOf, isEnumType, type ListParam, scaffoldedListParams, withheld } from "./_list-filters.js";
+import {
+  fieldsOf,
+  isEnumType,
+  type ListParam,
+  scaffoldedListParams,
+  withheld,
+} from "./_list-filters.js";
 
 interface Control {
   /** What it is about: a field of the record, or the one a range spans. */
