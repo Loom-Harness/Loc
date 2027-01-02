@@ -91,7 +91,7 @@ export { expect };
 export const PLAYWRIGHT_CONFIG_TS = `// Auto-generated.
 import { defineConfig, devices } from "@playwright/test";
 
-// Tests target a running web_app — typically the docker-compose
+// Tests target a running web app — typically the docker-compose
 // service on port 3001.  Override via E2E_BASE_URL.
 export default defineConfig({
   testDir: ".",
@@ -289,7 +289,7 @@ export function e2ePackageJson(packageName: string): string {
  *  `elixir` platform's `defaultPort`) rather than the vite preview port.
  *  Still overridable via E2E_BASE_URL (the compose/CI port). */
 export const PLAYWRIGHT_CONFIG_TS_PHOENIX = PLAYWRIGHT_CONFIG_TS.replace(
-  "// Tests target a running web_app — typically the docker-compose\n// service on port 3001.  Override via E2E_BASE_URL.",
+  "// Tests target a running web app — typically the docker-compose\n// service on port 3001.  Override via E2E_BASE_URL.",
   "// Tests target a running Phoenix/LiveView server — typically the\n// docker-compose service on port 4000.  Override via E2E_BASE_URL.",
 ).replace('"http://localhost:3001"', '"http://localhost:4000"');
 

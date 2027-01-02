@@ -58,7 +58,7 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
     // the on-disk snapshot rather than re-generating acme.ddd here
     // (faster + isolates the comparison from acme.ddd churn).
     const scaffold = readFileSync(
-      resolve(repoRoot, "test/fixtures/baseline-output/web_app/src/pages/orders/list.tsx"),
+      resolve(repoRoot, "test/fixtures/baseline-output/web-app/src/pages/orders/list.tsx"),
       "utf8",
     );
     // Explicit page emits at /pages/order-list.tsx (snake of page name).
@@ -71,7 +71,7 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
   it("explicit OrderList exposes the scaffold's interactive testids", async () => {
     const explicit = await generateFromFile("examples/acme-order-explicit.ddd");
     const scaffold = readFileSync(
-      resolve(repoRoot, "test/fixtures/baseline-output/web_app/src/pages/orders/list.tsx"),
+      resolve(repoRoot, "test/fixtures/baseline-output/web-app/src/pages/orders/list.tsx"),
       "utf8",
     );
     const explicitTsx = explicit.get("web/src/pages/order-list.tsx")!;
@@ -105,7 +105,7 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
   it("explicit OrderNew exposes the scaffold's form testids (input-* + submit)", async () => {
     const explicit = await generateFromFile("examples/acme-order-explicit.ddd");
     const scaffold = readFileSync(
-      resolve(repoRoot, "test/fixtures/baseline-output/web_app/src/pages/orders/new.tsx"),
+      resolve(repoRoot, "test/fixtures/baseline-output/web-app/src/pages/orders/new.tsx"),
       "utf8",
     );
     const explicitTsx = explicit.get("web/src/pages/order-new.tsx")!;

@@ -244,17 +244,17 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
       );
     }
 
-    for (const app of ["sales_api", "ship_api"] as const) {
+    for (const app of ["sales-api", "ship-api"] as const) {
       installGeneratedProject(join(dir, "out", app), { flags: [], timeout: 420_000 });
     }
-    boot("sales_api", SALES_PORT, "sales_api");
+    boot("sales-api", SALES_PORT, "sales_api");
     // Replica 1 boots first and owns the migration run; replica 2 joins after.
-    boot("ship_api", REPLICA_PORTS[0], "ship_api");
+    boot("ship-api", REPLICA_PORTS[0], "ship_api");
     await waitFor(ready(SALES_PORT), 120_000, "salesApi /ready");
     await waitFor(ready(REPLICA_PORTS[0]), 120_000, "shipApi replica 1 /ready");
     // The next replica's boot purges the consumer inbox (redelivery witness).
     seedInboxForPurge("loom-channels-kf-pg", CONSUMER_TABLES.ref("inbox"));
-    boot("ship_api", REPLICA_PORTS[1], "ship_api");
+    boot("ship-api", REPLICA_PORTS[1], "ship_api");
     await waitFor(ready(REPLICA_PORTS[1]), 120_000, "shipApi replica 2 /ready");
   }, 900_000);
 
@@ -290,7 +290,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
         body: JSON.stringify({ customerId: `c${i}`, status: "Draft" }),
       });
       if (createRes.status !== 201) {
-        const tail = readFileSync(join(dir, `sales_api-${SALES_PORT}.log`), "utf8")
+        const tail = readFileSync(join(dir, `sales-api-${SALES_PORT}.log`), "utf8")
           .split("\n")
           .slice(-12)
           .join("\n");
@@ -333,14 +333,14 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
     await waitFor(
       async () =>
         REPLICA_PORTS.flatMap((p) =>
-          consumedEntries(readFileSync(join(dir, `ship_api-${p}.log`), "utf8")),
+          consumedEntries(readFileSync(join(dir, `ship-api-${p}.log`), "utf8")),
         ).length >=
         ORDERS * 2,
       20_000,
       "all events consumed across the fleet",
     );
     const perReplica = REPLICA_PORTS.map((p) =>
-      consumedEntries(readFileSync(join(dir, `ship_api-${p}.log`), "utf8")),
+      consumedEntries(readFileSync(join(dir, `ship-api-${p}.log`), "utf8")),
     );
     expect(perReplica.flat().length).toBe(ORDERS * 2);
     // …and ORDERED PER KEY: both of an order's events carry its id as the
@@ -356,7 +356,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
       ]);
     }
     // The producer relay announced every publish (design §5: all durable).
-    const salesLog = readFileSync(join(dir, `sales_api-${SALES_PORT}.log`), "utf8");
+    const salesLog = readFileSync(join(dir, `sales-api-${SALES_PORT}.log`), "utf8");
     expect((salesLog.match(/channel_published/g) ?? []).length).toBe(ORDERS * 2);
   }, 120_000);
 
@@ -365,7 +365,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
     consumer: `http://localhost:${REPLICA_PORTS[0]}`,
     postgres: "loom-channels-kf-pg",
     logs: () =>
-      REPLICA_PORTS.map((p) => readFileSync(join(dir, `ship_api-${p}.log`), "utf8")).join(""),
+      REPLICA_PORTS.map((p) => readFileSync(join(dir, `ship-api-${p}.log`), "utf8")).join(""),
   });
 
   redeliveryWitness({
@@ -412,7 +412,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
     await waitFor(
       async () =>
         REPLICA_PORTS.some((p) =>
-          readFileSync(join(dir, `ship_api-${p}.log`), "utf8").includes("channel_dead_lettered"),
+          readFileSync(join(dir, `ship-api-${p}.log`), "utf8").includes("channel_dead_lettered"),
         ),
       10_000,
       "channel_dead_lettered announced by a replica",
@@ -547,12 +547,12 @@ describe.skipIf(!ENABLED)("kafka work queue: a late-joining group starts at earl
         "kafka accepting api-versions",
       );
     }
-    for (const app of ["sales_api", "ship_api"] as const) {
+    for (const app of ["sales-api", "ship-api"] as const) {
       installGeneratedProject(join(dir, "out", app), { flags: [], timeout: 420_000 });
     }
     // ONLY the producer boots here — the consumer's group must not exist
     // until after the events are on the topic.
-    boot("sales_api", LATE_SALES_PORT, "sales_api");
+    boot("sales-api", LATE_SALES_PORT, "sales_api");
     await waitFor(ready(LATE_SALES_PORT), 120_000, "salesApi /ready");
   }, 900_000);
 
@@ -598,7 +598,7 @@ describe.skipIf(!ENABLED)("kafka work queue: a late-joining group starts at earl
     await waitFor(
       async () =>
         (
-          readFileSync(join(dir, `sales_api-${LATE_SALES_PORT}.log`), "utf8").match(
+          readFileSync(join(dir, `sales-api-${LATE_SALES_PORT}.log`), "utf8").match(
             /channel_published/g,
           ) ?? []
         ).length >= LATE_ORDERS,
@@ -606,10 +606,10 @@ describe.skipIf(!ENABLED)("kafka work queue: a late-joining group starts at earl
       "every OrderPlaced published by the relay",
     );
     // Now the consumer boots for the first time — a brand-new group.
-    boot("ship_api", LATE_SHIP_PORT, "ship_api");
+    boot("ship-api", LATE_SHIP_PORT, "ship_api");
     await waitFor(ready(LATE_SHIP_PORT), 120_000, "shipApi /ready");
     // Count ONLY this scenario's shipments: under LOOM_CHANNELS_PG_URL (CI)
-    // both describes share the `ship_api` database, so the log scenario's
+    // both describes share the `ship-api` database, so the log scenario's
     // shipments are already in the table.
     const lateShipments = async (): Promise<string[]> => {
       const res = await fetch(`http://localhost:${LATE_SHIP_PORT}/api/shipments?pageSize=100`);

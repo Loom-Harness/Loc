@@ -154,9 +154,6 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   "src/ir/validate/checks/structural-checks.ts": {
     "c.name": "module folder",
   },
-  "src/ir/validate/checks/system-compose-channel-checks.ts": {
-    "d.name": "compose service",
-  },
   "src/ir/validate/checks/ui-unresolved-ref-checks.ts": {
     "target.name": "page path",
   },

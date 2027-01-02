@@ -118,7 +118,7 @@ describe.skipIf(!ENABLED)("Phoenix LiveView UI smoke — runtime e2e (LOOM_PHOEN
           cwd: repoRoot,
         },
       );
-      const projDir = path.join(outDir, "out", "phoenix_app");
+      const projDir = path.join(outDir, "out", "phoenix-app");
       expect(fs.existsSync(path.join(projDir, "mix.exs"))).toBe(true);
       const e2eDir = path.join(projDir, "e2e");
       expect(fs.existsSync(path.join(e2eDir, "smoke.spec.ts")), "smoke spec emitted").toBe(true);

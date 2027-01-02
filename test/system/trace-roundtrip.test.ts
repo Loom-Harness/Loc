@@ -103,26 +103,26 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
   it.each([
     {
       platform: "node",
-      slug: "hono_api",
+      slug: "hono-api",
       ext: ".ts",
       frame: (path: string, line: number) => `    at OrderDomain.rename (${path}:${line}:3)`,
     },
     {
       platform: "dotnet",
-      slug: "dotnet_api",
+      slug: "dotnet-api",
       ext: ".cs",
       frame: (path: string, line: number) =>
         `   at Orders.OrderService.Confirm() in ${path}:line ${line}`,
     },
     {
       platform: "python",
-      slug: "python_api",
+      slug: "python-api",
       ext: ".py",
       frame: (path: string, line: number) => `  File "${path}", line ${line}, in confirm`,
     },
     {
       platform: "elixir",
-      slug: "phoenix_api",
+      slug: "phoenix-api",
       ext: ".ex",
       frame: (path: string, line: number) =>
         `(phoenix_api 0.1.0) ${path}:${line}: PhoenixApi.Orders.Order.confirm/2`,
@@ -150,8 +150,8 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
   it("java: an FQN-carrying frame into a source-kind region resolves the same way (path derived from the FQN, not the log's own path)", async () => {
     const { map, read } = await mapOn("java");
 
-    const found = findRegion(map, "java_api/", "source", (p) => p.endsWith(".java"));
-    expect(found, "no source-kind Order region found under java_api/*.java").toBeDefined();
+    const found = findRegion(map, "java-api/", "source", (p) => p.endsWith(".java"));
+    expect(found, "no source-kind Order region found under java-api/*.java").toBeDefined();
     const { path, region } = found!;
     const line = lineInside(region);
 

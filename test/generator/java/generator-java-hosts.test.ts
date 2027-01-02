@@ -68,9 +68,9 @@ describe("java generator — hosts: fullstack embed (M-T6.5)", () => {
 
   it("embeds the hosted react SPA under ClientApp/ targeting /api, without project-root files", async () => {
     const files = await generateSystemFiles(src("react", "mantine"));
-    expect(files.has("jh_app/ClientApp/package.json")).toBe(true);
-    expect(files.has("jh_app/ClientApp/Dockerfile")).toBe(false);
-    const api = [...files.keys()].find((k) => k.startsWith("jh_app/ClientApp/src/api/"));
+    expect(files.has("jh-app/ClientApp/package.json")).toBe(true);
+    expect(files.has("jh-app/ClientApp/Dockerfile")).toBe(false);
+    const api = [...files.keys()].find((k) => k.startsWith("jh-app/ClientApp/src/api/"));
     expect(api).toBeDefined();
   });
 });

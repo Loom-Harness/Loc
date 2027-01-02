@@ -11,7 +11,7 @@
 // load, was read as absence, skipped the whole describe, and finished GREEN in
 // five minutes (runs 33953650250 on 2026-09-05 and 34020901813 on 2026-09-06).
 // The first run after the probe was fixed found a `tsc` break in the generated
-// console_web that had been there the whole time.
+// console-web that had been there the whole time.
 //
 // The fix that shipped then was TWO things, and only one of them was shared:
 // the probe moved into `docker-probe.ts`, but the guard that turns "asked and

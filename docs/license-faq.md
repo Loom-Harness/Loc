@@ -31,8 +31,8 @@ generator's license.**
 
 Concretely:
 
-- Every project Loom emits — `<outdir>/api/`, `<outdir>/web_app/`,
-  `<outdir>/catalog_web/`, the docker-compose.yml, the e2e suite —
+- Every project Loom emits — `<outdir>/api/`, `<outdir>/web-app/`,
+  `<outdir>/catalog-web/`, the docker-compose.yml, the e2e suite —
   is yours to ship under whatever license your project uses.
 - `ddd new` writes a `LICENSE` file at the project root containing
   the MIT grant for the generated code, alongside the `main.ddd` /

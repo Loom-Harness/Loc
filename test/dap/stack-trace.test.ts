@@ -56,7 +56,7 @@ const AGGREGATE_SPAN: [number, number] = [startOfLine(AGGREGATE_LINE), startOfLi
 
 const readSource = (p: string) => (p === "main.ddd" ? DDD_SOURCE : undefined);
 
-const GEN_FILE = "hono_api/orders/order.ts";
+const GEN_FILE = "hono-api/orders/order.ts";
 
 describe("remapStackFrames", () => {
   it("resolved, line-only: a coarse (column-less) region rewrites source/line, keeps id/name", () => {
@@ -282,7 +282,7 @@ describe("remapStackFrames — real round trip over examples/showcase.ddd", () =
 
     // Locate a domain/*.ts region carrying a targetCol — the same
     // `requires currentUser.role == "admin"` guard construct M23/M24's
-    // round trips used (`hono_api/<context>/build.ts:45` at column 11 or 32,
+    // round trips used (`hono-api/<context>/build.ts:45` at column 11 or 32,
     // per the brief's scouted fixture).
     let found: { genFile: string; genLine: number; column: number } | undefined;
     for (const genFile of Object.keys(map.files)) {

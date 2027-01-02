@@ -95,12 +95,12 @@ function file(all: Map<string, string>, path: string): string {
   return content ?? "";
 }
 
-const JAVA = "ship_java/src/main/java/com/loom/shipjava";
+const JAVA = "ship-java/src/main/java/com/loom/shipjava";
 
 describe("item 11 — the consumer DECLARES a foreign event's value objects + enums (transitively)", () => {
   it("node: the value-objects modules declare every VO/enum the events modules import", async () => {
     const all = await files();
-    const vos = file(all, "ship_api/domain/value-objects.ts");
+    const vos = file(all, "ship-api/domain/value-objects.ts");
     for (const decl of [
       "export class Price",
       "export class Band",
@@ -110,21 +110,21 @@ describe("item 11 — the consumer DECLARES a foreign event's value objects + en
       expect(vos).toContain(decl);
     }
     // …and every name events.ts imports from it resolves.
-    const events = file(all, "ship_api/domain/events.ts");
+    const events = file(all, "ship-api/domain/events.ts");
     for (const m of events.matchAll(/import type \{ (\w+) \} from "\.\/value-objects"/g)) {
       expect(vos).toMatch(new RegExp(`export (class|const|type) ${m[1]}\\b`));
     }
     // The VO's own foreign id field needs its brand too.
-    expect(file(all, "ship_api/domain/ids.ts")).toContain("OrderId");
+    expect(file(all, "ship-api/domain/ids.ts")).toContain("OrderId");
   });
 
   it("dotnet: emits the VO and enum files the event record names", async () => {
     const all = await files();
     for (const p of [
-      "ship_net/Domain/ValueObjects/Price.cs",
-      "ship_net/Domain/ValueObjects/Band.cs",
-      "ship_net/Domain/Enums/Level.cs",
-      "ship_net/Domain/Enums/Tier.cs",
+      "ship-net/Domain/ValueObjects/Price.cs",
+      "ship-net/Domain/ValueObjects/Band.cs",
+      "ship-net/Domain/Enums/Level.cs",
+      "ship-net/Domain/Enums/Tier.cs",
     ]) {
       expect(anyHas(all, p), `missing ${p}`).toBe(true);
     }
@@ -159,7 +159,7 @@ describe("item 11 — a carried value object is rebuilt field-by-field, never ha
   });
 
   it("node rebuilds the VO instance — executed, not grepped", async () => {
-    const mod = file(await files(), "ship_api/host/channels.ts");
+    const mod = file(await files(), "ship-api/host/channels.ts");
     expect(mod).toMatch(
       /import \{\n {2}Band,\n {2}type Level,\n {2}Price,\n {2}type Tier,\n\} from "\.\/value-objects";/,
     );
@@ -196,7 +196,7 @@ describe("item 11 — a carried value object is rebuilt field-by-field, never ha
 
 describe("F-046 — node envelopeFor destructures the event as its own type", () => {
   it("no `as unknown as` in the emitted channels module", async () => {
-    const mod = file(await files(), "ship_api/host/channels.ts");
+    const mod = file(await files(), "ship-api/host/channels.ts");
     expect(mod).not.toContain("as unknown as");
     expect(mod).toContain(
       "event: DomainEvent & { readonly __eventId?: string; readonly __destination?: string; readonly __frame?: boolean },",

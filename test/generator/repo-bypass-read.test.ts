@@ -47,7 +47,7 @@ function block(src: string, start: string, end: string): string {
 
 describe("node", () => {
   it("the widened reads drop the softDeletable predicate; the plain retrieval keeps it", () => {
-    const repo = file("node_api/catalog/product.repository.ts");
+    const repo = file("node-api/catalog/product.repository.ts");
     const crit = block(
       repo,
       "async findFirstProductsInRegionIgnoringSoftDeletable(region: string): Promise<LoadedProduct | null>",
@@ -64,11 +64,11 @@ describe("node", () => {
     expect(byId).toContain("where(eq(schema.products.id, id))");
     expect(byId).not.toContain("productScope()");
     expect(block(repo, "async findInRegion(", "\n  }\n")).toContain("productScope()");
-    const wf = workflowText(files, "node_api");
+    const wf = workflowText(files, "node-api");
     expect(wf).toContain("await products.findFirstProductsInRegionIgnoringSoftDeletable(region)");
     expect(wf).toContain("await products.findFirstProductsInRegionIgnoringAll(region)");
     expect(wf).toContain("await products.findFirstProductsInRegionIgnoringSoftDeletable(c.region)");
-    const svc = file("node_api/catalog/services.ts");
+    const svc = file("node-api/catalog/services.ts");
     expect(svc).toContain("(await products.findFirstProductsInRegionIgnoringAll(region)) !== null");
     expect(svc).toContain("(await products.findByIdIgnoringSoftDeletable(id)) !== null");
   });

@@ -2474,7 +2474,7 @@ export async function runSharedDatabaseGate(driver: BackendDriver): Promise<void
     throw new Error(`shared-db ${driver.platform}: \`${driver.toolchain.name}\` not on PATH.`);
   }
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), `loom-shared-db-${driver.platform}-`));
-  const apps = { catalog: path.join(tree, "catalog_svc"), billing: path.join(tree, "billing") };
+  const apps = { catalog: path.join(tree, "catalog-svc"), billing: path.join(tree, "billing") };
   let server: PgServer | undefined;
   const boots: BootHandle[] = [];
   const boot = async (appDir: string, pg: PgConn): Promise<BootHandle> => {

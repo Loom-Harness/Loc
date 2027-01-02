@@ -53,7 +53,7 @@ const filesFor = (src: string): Promise<Map<string, string>> => generateSystemFi
 // A backend + a static React frontend targeting it — the shape a `ddd new`
 // project has after `generate system`.  The backend is deliberately named in
 // camelCase (`ordersApi`), so its compose SERVICE name is the snake_case slug
-// `orders_api`: the overlay has to derive that name the same way the base file
+// `orders-api`: the overlay has to derive that name the same way the base file
 // does, and a fixture named `api` (slug == name) could not tell the two apart.
 const SYSTEM = `
 system Shop {
@@ -91,8 +91,8 @@ describe("G7 — the base compose stack is the app, nothing else", () => {
     expect(compose).not.toContain("OTEL_SERVICE_NAME");
 
     // The app itself is untouched: its services and its database are there.
-    expect(compose).toMatch(/^ {2}orders_api:$/m);
-    expect(compose).toMatch(/^ {2}web_app:$/m);
+    expect(compose).toMatch(/^ {2}orders-api:$/m);
+    expect(compose).toMatch(/^ {2}web-app:$/m);
     expect(compose).toMatch(/^ {2}db:$/m);
 
     // The file names the one command that turns observability on, so the
@@ -116,12 +116,12 @@ describe("G7 — the base compose stack is the app, nothing else", () => {
     // an overlay and not a `profiles:` block: compose can gate a service on a
     // profile, but not a single `environment:` key, so a profile would leave
     // every backend exporting into a void).
-    expect(overlay).toMatch(/^ {2}orders_api:$/m);
+    expect(overlay).toMatch(/^ {2}orders-api:$/m);
     expect(overlay).toContain('OTEL_EXPORTER_OTLP_ENDPOINT: "http://jaeger:4318"');
-    expect(overlay).toContain('OTEL_SERVICE_NAME: "orders_api"');
+    expect(overlay).toContain('OTEL_SERVICE_NAME: "orders-api"');
 
     // The pure static frontend exports nothing — it runs no backend spans.
-    expect(overlay).not.toMatch(/^ {2}web_app:$/m);
+    expect(overlay).not.toMatch(/^ {2}web-app:$/m);
 
     // The scrape config the overlay mounts is emitted alongside it.
     expect(files.get("monitoring/prometheus.yml")).toBeDefined();
@@ -161,8 +161,8 @@ describe("G7 — the base compose stack is the app, nothing else", () => {
     expect(base.stdout.trim().split("\n").sort()).toEqual([
       "db",
       "db-bootstrap",
-      "orders_api",
-      "web_app",
+      "orders-api",
+      "web-app",
     ]);
 
     // With the overlay the two collectors join in.
@@ -172,9 +172,9 @@ describe("G7 — the base compose stack is the app, nothing else", () => {
       "db",
       "db-bootstrap",
       "jaeger",
-      "orders_api",
+      "orders-api",
       "prometheus",
-      "web_app",
+      "web-app",
     ]);
 
     // …and the backend's environment is MERGED, not replaced: the base keys
@@ -191,7 +191,7 @@ describe("G7 — the base compose stack is the app, nothing else", () => {
     expect(merged.status, merged.stderr).toBe(0);
     expect(merged.stdout).toContain("DATABASE_URL: postgres://");
     expect(merged.stdout).toContain("OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318");
-    expect(merged.stdout).toContain("OTEL_SERVICE_NAME: orders_api");
+    expect(merged.stdout).toContain("OTEL_SERVICE_NAME: orders-api");
   });
 
   it("emits no overlay at all for a system with no backend to observe", async () => {

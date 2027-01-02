@@ -62,7 +62,7 @@ system Shop {
 language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } }
 `;
 
-const ROOT = "shop_api/src/main/java/com/loom/shopapi";
+const ROOT = "shop-api/src/main/java/com/loom/shopapi";
 
 async function files(): Promise<Map<string, string>> {
   return generateSystemFiles(SRC);
@@ -373,10 +373,10 @@ language Domain { term Account { plural: Accounts } }
 
   it("serves the OpenAPI document at /openapi.json", async () => {
     const files_ = await files();
-    expect(files_.get("shop_api/src/main/resources/application.yml")).toContain(
+    expect(files_.get("shop-api/src/main/resources/application.yml")).toContain(
       "path: /openapi.json",
     );
-    expect(files_.get("shop_api/build.gradle.kts")).toContain(
+    expect(files_.get("shop-api/build.gradle.kts")).toContain(
       "org.springdoc:springdoc-openapi-starter-webmvc-ui",
     );
   });

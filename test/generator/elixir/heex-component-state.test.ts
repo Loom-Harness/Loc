@@ -52,8 +52,8 @@ async function buildUnchecked(uiBody: string, why: string): Promise<Map<string, 
   return generateSystemFilesUnchecked(SYSTEM(uiBody), why);
 }
 
-const LIVE = "phoenix_app/lib/phoenix_app_web/live/home_live.ex";
-const COMPONENTS = "phoenix_app/lib/phoenix_app_web/components/ui_components.ex";
+const LIVE = "phoenix-app/lib/phoenix_app_web/live/home_live.ex";
+const COMPONENTS = "phoenix-app/lib/phoenix_app_web/components/ui_components.ex";
 
 const COUNTER = `
   component Counter(label: string) {

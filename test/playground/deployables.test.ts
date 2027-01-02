@@ -56,11 +56,11 @@ describe("analyzeDeployables", () => {
     const out = analyzeDeployables(await tree(allNode));
     expect(out.backends).toEqual([
       "api/host/app.ts",
-      "catalog_api/host/app.ts",
-      "catalog_web/host/app.ts",
+      "catalog-api/host/app.ts",
+      "catalog-web/host/app.ts",
     ]);
     expect(out.frontends).toEqual([
-      { slug: "web_app", entry: "web_app/src/main.tsx", framework: "react", apiTarget: "api" },
+      { slug: "web-app", entry: "web-app/src/main.tsx", framework: "react", apiTarget: "api" },
     ]);
     expect(out.unsupported).toEqual([]);
   });
@@ -76,9 +76,9 @@ describe("analyzeDeployables", () => {
     expect(source).toContain("pages(of: [CatalogApi]), home");
     const out = analyzeDeployables(await tree(source));
     expect(out.backends).toEqual([
-      "catalog_web/host/app.ts",
+      "catalog-web/host/app.ts",
       "api/host/app.ts",
-      "catalog_api/host/app.ts",
+      "catalog-api/host/app.ts",
     ]);
     expect(out.unsupported).toEqual([]);
   });
@@ -91,10 +91,10 @@ describe("analyzeDeployables", () => {
 
   it("a mixed system boots its only Hono backend and lists the .NET ones", async () => {
     const out = analyzeDeployables(await tree(SHOP));
-    expect(out.backends).toEqual(["catalog_web/host/app.ts"]);
+    expect(out.backends).toEqual(["catalog-web/host/app.ts"]);
     expect(out.unsupported).toEqual([
       { slug: "api", platform: "dotnet" },
-      { slug: "catalog_api", platform: "dotnet" },
+      { slug: "catalog-api", platform: "dotnet" },
     ]);
   });
 });
@@ -133,14 +133,14 @@ describe("analyzeDeployables lists every frontend", () => {
     const out = analyzeDeployables(await tree(source));
     expect(out.frontends).toEqual([
       {
-        slug: "admin_web",
-        entry: "admin_web/src/main.tsx",
+        slug: "admin-web",
+        entry: "admin-web/src/main.tsx",
         framework: "react",
         apiTarget: "writer",
       },
       { slug: "kiosk", entry: "kiosk/src/app.html", framework: "svelte", apiTarget: "reader" },
       { slug: "ops", entry: "ops/src/main.ts", framework: "angular", apiTarget: "writer" },
-      { slug: "shop_web", entry: "shop_web/src/main.ts", framework: "vue", apiTarget: "reader" },
+      { slug: "shop-web", entry: "shop-web/src/main.ts", framework: "vue", apiTarget: "reader" },
     ]);
     // The first frontend's backend leads the boot order (the console's
     // default target).
@@ -154,15 +154,15 @@ describe("frontendApiTarget", () => {
     "services:",
     "  api:",
     "    build: ./api",
-    "  web_app:",
+    "  web-app:",
     "    environment:",
-    '      VITE_API_PROXY_TARGET: "http://catalog_web:3000"',
+    '      VITE_API_PROXY_TARGET: "http://catalog-web:3000"',
     "  other:",
     '      VITE_API_PROXY_TARGET: "http://api:3000"',
   ].join("\n");
 
   it("reads the proxy target inside the frontend's own service block", () => {
-    expect(frontendApiTarget(compose, "web_app")).toBe("catalog_web");
+    expect(frontendApiTarget(compose, "web-app")).toBe("catalog-web");
   });
 
   it("does not read past the frontend's block into the next service", () => {
@@ -201,10 +201,10 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
     expect(out.backends).toEqual([]);
     expect(out.frontends).toEqual([]);
     expect(out.unsupported).toEqual([
-      { slug: "fl_web", platform: "flutter" },
-      { slug: "fz_web", platform: "feliz" },
-      { slug: "jv_api", platform: "java" },
-      { slug: "py_api", platform: "python" },
+      { slug: "fl-web", platform: "flutter" },
+      { slug: "fz-web", platform: "feliz" },
+      { slug: "jv-api", platform: "java" },
+      { slug: "py-api", platform: "python" },
     ]);
   });
 });
@@ -212,7 +212,7 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
 describe("unsupportedPlatformOf", () => {
   it("finds a multi-word files-only deployable by its declared name (Targets drawer note)", async () => {
     const { unsupported } = analyzeDeployables(await tree(SHOP));
-    expect(unsupported.map((d) => d.slug)).toContain("catalog_api");
+    expect(unsupported.map((d) => d.slug)).toContain("catalog-api");
     expect(unsupportedPlatformOf(unsupported, "catalogApi")).toBe("dotnet");
     expect(unsupportedPlatformOf(unsupported, "api")).toBe("dotnet");
     expect(unsupportedPlatformOf(unsupported, "catalogWeb")).toBeNull();

@@ -194,7 +194,7 @@ describe.skipIf(!ENABLED)("extern component end-to-end (LOOM_REACT_BUILD)", () =
         `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
         { stdio: "inherit", cwd: repoRoot },
       );
-      const projectDir = path.join(outDir, "web_app");
+      const projectDir = path.join(outDir, "web-app");
       installGeneratedProject(projectDir, { timeout: 240_000 });
       expect(() =>
         execSync(`npm run build`, { cwd: projectDir, stdio: "inherit", timeout: 180_000 }),

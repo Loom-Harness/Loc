@@ -38,14 +38,14 @@ const MAP: SourceMap = {
   version: 1,
   sources: ["main.ddd"],
   files: {
-    "hono_api/src/domain/order.ts": [
+    "hono-api/src/domain/order.ts": [
       {
         target: [1, 20],
         origin: { kind: "source", path: "main.ddd", span: AGGREGATE_SPAN },
         construct: "Sales.Orders.Order",
       },
     ],
-    "hono_api/src/ui/pages/CartPage.tsx": [
+    "hono-api/src/ui/pages/CartPage.tsx": [
       {
         target: [12, 61],
         origin: {
@@ -56,7 +56,7 @@ const MAP: SourceMap = {
         construct: "Sales.CartPage",
       },
     ],
-    "hono_api/src/domain/repository.ts": [
+    "hono-api/src/domain/repository.ts": [
       {
         target: [80, 96],
         origin: { kind: "derived", reason: "auto-findAll" },
@@ -71,13 +71,13 @@ function readMainDdd(path: string): string | undefined {
 
 describe("annotateTrace", () => {
   it("annotates a source-kind region with the construct and .ddd line (when readSource is given)", () => {
-    const log = "    at /repo/out/hono_api/src/domain/order.ts:10:3";
+    const log = "    at /repo/out/hono-api/src/domain/order.ts:10:3";
     const out = annotateTrace(log, MAP, readMainDdd);
     expect(out).toBe(`${log}  →  Sales.Orders.Order  (main.ddd:4)`);
   });
 
   it("falls back to a byte span when readSource is omitted", () => {
-    const log = "    at /repo/out/hono_api/src/domain/order.ts:10:3";
+    const log = "    at /repo/out/hono-api/src/domain/order.ts:10:3";
     const out = annotateTrace(log, MAP);
     expect(out).toBe(
       `${log}  →  Sales.Orders.Order  (main.ddd@bytes ${AGGREGATE_SPAN[0]}..${AGGREGATE_SPAN[1]})`,
@@ -85,7 +85,7 @@ describe("annotateTrace", () => {
   });
 
   it("falls back to a byte span when readSource returns undefined for that path", () => {
-    const log = "    at /repo/out/hono_api/src/domain/order.ts:10:3";
+    const log = "    at /repo/out/hono-api/src/domain/order.ts:10:3";
     const out = annotateTrace(log, MAP, () => undefined);
     expect(out).toBe(
       `${log}  →  Sales.Orders.Order  (main.ddd@bytes ${AGGREGATE_SPAN[0]}..${AGGREGATE_SPAN[1]})`,
@@ -93,7 +93,7 @@ describe("annotateTrace", () => {
   });
 
   it("marks a macro-kind region with [macro <name>] and the call-site location", () => {
-    const log = "    at /repo/out/hono_api/src/ui/pages/CartPage.tsx:31:5";
+    const log = "    at /repo/out/hono-api/src/ui/pages/CartPage.tsx:31:5";
     const out = annotateTrace(log, MAP, readMainDdd);
     const callLine = new LineIndex(DDD_SOURCE).lineOf(MACRO_CALL_SPAN[0]);
     expect(out).toBe(`${log}  →  Sales.CartPage  [macro scaffold]  (main.ddd:${callLine})`);
@@ -108,7 +108,7 @@ describe("annotateTrace", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/src/domain/order.ts": [
+        "hono-api/src/domain/order.ts": [
           {
             target: [1, 20],
             origin: { kind: "source", path: "main.ddd", span: AGGREGATE_SPAN },
@@ -126,29 +126,29 @@ describe("annotateTrace", () => {
         ],
       },
     };
-    const log = "    at /repo/out/hono_api/src/domain/order.ts:10:3";
+    const log = "    at /repo/out/hono-api/src/domain/order.ts:10:3";
     const out = annotateTrace(log, nested, readMainDdd);
     expect(out).toBe(`${log}  →  Sales.Orders.Order.confirm  (main.ddd:5)`);
   });
 
   it("marks a derived-kind region [synthetic: <reason>] with no location (no `from` chain)", () => {
-    const log = "    at /repo/out/hono_api/src/domain/repository.ts:88:3";
+    const log = "    at /repo/out/hono-api/src/domain/repository.ts:88:3";
     const out = annotateTrace(log, MAP, readMainDdd);
     expect(out).toBe(`${log}  →  [synthetic: auto-findAll]`);
   });
 
   it("passes an unmatched frame through unchanged (wrong file)", () => {
-    const log = "    at /repo/out/hono_api/src/domain/nonexistent.ts:1:1";
+    const log = "    at /repo/out/hono-api/src/domain/nonexistent.ts:1:1";
     expect(annotateTrace(log, MAP, readMainDdd)).toBe(log);
   });
 
   it("passes an unmatched frame through unchanged (matched file, line outside every region)", () => {
-    const log = "    at /repo/out/hono_api/src/domain/order.ts:999:1";
+    const log = "    at /repo/out/hono-api/src/domain/order.ts:999:1";
     expect(annotateTrace(log, MAP, readMainDdd)).toBe(log);
   });
 
   it("leaves non-frame lines (headers, messages, blank lines) untouched", () => {
-    const log = ["Error: boom", "", "    at /repo/out/hono_api/src/domain/order.ts:10:3"].join(
+    const log = ["Error: boom", "", "    at /repo/out/hono-api/src/domain/order.ts:10:3"].join(
       "\n",
     );
     const out = annotateTrace(log, MAP, readMainDdd);
@@ -156,7 +156,7 @@ describe("annotateTrace", () => {
     expect(outLines[0]).toBe("Error: boom");
     expect(outLines[1]).toBe("");
     expect(outLines[2]).toBe(
-      `    at /repo/out/hono_api/src/domain/order.ts:10:3  →  Sales.Orders.Order  (main.ddd:4)`,
+      `    at /repo/out/hono-api/src/domain/order.ts:10:3  →  Sales.Orders.Order  (main.ddd:4)`,
     );
   });
 });
@@ -217,7 +217,7 @@ describe("resolveFrame — column-aware region selection", () => {
     version: 1,
     sources: ["main.ddd"],
     files: {
-      "hono_api/src/domain/order.ts": [
+      "hono-api/src/domain/order.ts": [
         {
           target: [1, 20],
           origin: { kind: "source", path: "main.ddd", span: CONSTRUCT_SPAN },
@@ -240,7 +240,7 @@ describe("resolveFrame — column-aware region selection", () => {
   };
 
   function frame(col: number | undefined): ParsedFrame {
-    return { lineIndex: 0, file: "hono_api/src/domain/order.ts", line: 10, col };
+    return { lineIndex: 0, file: "hono-api/src/domain/order.ts", line: 10, col };
   }
 
   it("(a) a col inside a targetCol region resolves to the fine region's origin and prints path:line:col", () => {
@@ -252,7 +252,7 @@ describe("resolveFrame — column-aware region selection", () => {
       span: { start: INNER_SPAN[0], end: INNER_SPAN[1] },
     });
 
-    const log = "    at /repo/out/hono_api/src/domain/order.ts:10:15";
+    const log = "    at /repo/out/hono-api/src/domain/order.ts:10:15";
     const out = annotateTrace(log, COL_MAP, readMainDdd);
     const idx = new LineIndex(DDD_SOURCE);
     expect(out).toBe(
@@ -269,7 +269,7 @@ describe("resolveFrame — column-aware region selection", () => {
       span: { start: CONSTRUCT_SPAN[0], end: CONSTRUCT_SPAN[1] },
     });
 
-    const log = "    at /repo/out/hono_api/src/domain/order.ts:10:999";
+    const log = "    at /repo/out/hono-api/src/domain/order.ts:10:999";
     const out = annotateTrace(log, COL_MAP, readMainDdd);
     const idx = new LineIndex(DDD_SOURCE);
     expect(out).toBe(`${log}  →  Sales.Orders.Order  (main.ddd:${idx.lineOf(CONSTRUCT_SPAN[0])})`);
@@ -314,7 +314,7 @@ describe("resolveFrame — column-aware region selection", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/src/domain/order.ts": [
+        "hono-api/src/domain/order.ts": [
           {
             target: [10, 10],
             targetCol: [5, 15],
@@ -350,7 +350,7 @@ describe("resolveFrame — realistic map with a coarse same-line statement regio
     version: 1,
     sources: ["main.ddd"],
     files: {
-      "hono_api/src/domain/order.ts": [
+      "hono-api/src/domain/order.ts": [
         {
           target: [1, 20],
           origin: { kind: "source", path: "main.ddd", span: CONSTRUCT_SPAN },
@@ -374,7 +374,7 @@ describe("resolveFrame — realistic map with a coarse same-line statement regio
   };
 
   function frame(col: number | undefined): ParsedFrame {
-    return { lineIndex: 0, file: "hono_api/src/domain/order.ts", line: 10, col };
+    return { lineIndex: 0, file: "hono-api/src/domain/order.ts", line: 10, col };
   }
 
   it("a col inside the fine region still picks it over the coarse same-line sibling", () => {

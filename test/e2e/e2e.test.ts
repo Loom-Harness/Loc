@@ -10,6 +10,7 @@ import { factsFor } from "../../src/platform/metadata.js";
 import { BUILTIN_AGGREGATES } from "../../src/util/builtin-aggregates.js";
 import { plural, snake } from "../../src/util/naming.js";
 import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
+import { serviceSlug } from "../../src/util/service-slug.js";
 import {
   type AnyBackendPlatform,
   BACKEND_PLATFORMS,
@@ -107,9 +108,6 @@ const VARIANT_NAMES: Readonly<Record<AnyBackendPlatform, string>> = {
   java: "javaApi",
   elixir: "phoenixApi",
 };
-
-/** A deployable name's compose-service / directory slug (`dotnetApi` → `dotnet_api`). */
-const slugOf = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 
 const DIAGNOSTICS_LOG = "/tmp/loom-e2e-diagnostics.log";
 
@@ -219,7 +217,7 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
       const project = `loom-e2e-${platform}`;
       variants.set(platform, {
         platform,
-        service: slugOf(name),
+        service: serviceSlug(name),
         outDir,
         project,
         compose: `docker compose -p ${project} -f ${outDir}/docker-compose.yml`,

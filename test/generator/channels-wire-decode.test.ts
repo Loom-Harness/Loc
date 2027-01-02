@@ -386,21 +386,21 @@ system Multi {
 
 /** file → the per-backend source text that MUST be reviving the `at` field. */
 const DATETIME_DECODE: ReadonlyArray<readonly [string, string, string]> = [
-  ["node", "cons_node/host/channels.ts", 'new Date(data["at"] as string)'],
+  ["node", "cons-node/host/channels.ts", 'new Date(data["at"] as string)'],
   [
     "dotnet",
-    "cons_net/Infrastructure/Channels/ChannelTransport.cs",
+    "cons-net/Infrastructure/Channels/ChannelTransport.cs",
     'DateTime.Parse(data.GetProperty("at").GetString()!',
   ],
-  ["python", "cons_py/app/channels.py", 'datetime.fromisoformat(cast(str, payload["at"]))'],
+  ["python", "cons-py/app/channels.py", 'datetime.fromisoformat(cast(str, payload["at"]))'],
   [
     "elixir",
-    "cons_ex/lib/cons_ex/platform/channels.ex",
+    "cons-ex/lib/cons_ex/platform/channels.ex",
     'elem(DateTime.from_iso8601(data["at"]), 1)',
   ],
   [
     "java",
-    "cons_jv/src/main/java/com/loom/consjv/config/ChannelCodec.java",
+    "cons-jv/src/main/java/com/loom/consjv/config/ChannelCodec.java",
     'Instant.parse((String) data.get("at"))',
   ],
 ];

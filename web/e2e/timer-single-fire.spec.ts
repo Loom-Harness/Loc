@@ -56,8 +56,8 @@ test("an every: timer fires once per period", async ({ page }) => {
     await page.getByTestId("devtools-tab-backend").click();
     await page.getByTestId("btn-boot").click();
     await expect(page.getByTestId("backend-status")).toHaveText("booted", { timeout: 600_000 });
-    await expect(page.getByTestId("deployable-state-orders_svc")).toHaveText("booted");
-    await expect(page.getByTestId("deployable-state-shipping_svc")).toHaveText("booted");
+    await expect(page.getByTestId("deployable-state-orders-svc")).toHaveText("booted");
+    await expect(page.getByTestId("deployable-state-shipping-svc")).toHaveText("booted");
   });
 
   await test.step("One fire per period, and the timer keeps firing", async () => {

@@ -105,7 +105,7 @@ describe("submit failure census", () => {
           ? staticApp(c.framework, c.pack)
           : forReferencePair(applyFrontend(FIXTURE, c.framework, c.pack)),
       );
-      const runtime = files.get(`web_app/${RUNTIME[c.framework]}`);
+      const runtime = files.get(`web-app/${RUNTIME[c.framework]}`);
       expect(runtime, `${c.name}: ${RUNTIME[c.framework]} is not emitted`).toBeDefined();
       expect(runtime).toContain(
         `const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = ${JSON.stringify(c.framework === "react" ? LIVE_STATUS_PROBLEM_CODE : STATUS_PROBLEM_CODE)};`,
@@ -124,7 +124,7 @@ describe("submit failure census", () => {
         forReferencePair(applyFrontend(FIXTURE, c.framework, c.pack)),
       );
       const sources = [...files].filter(([p]) =>
-        /^web_app\/src\/(pages|components)\/.*\.tsx$/.test(p),
+        /^web-app\/src\/(pages|components)\/.*\.tsx$/.test(p),
       );
       expect(sources.length, `${c.name}: no page or component emitted`).toBeGreaterThan(0);
       let runs = 0;

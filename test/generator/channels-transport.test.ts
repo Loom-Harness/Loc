@@ -63,7 +63,7 @@ system Acme {
 describe("redis broker transport (M-T4.4 slice 2)", () => {
   it("emits the transport module on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    for (const dep of ["sales_api", "ship_api"]) {
+    for (const dep of ["sales-api", "ship-api"]) {
       const mod = files.get(`${dep}/host/channels.ts`);
       expect(mod, `${dep}/host/channels.ts`).toBeDefined();
       expect(mod).toContain("export interface ChannelTransport");
@@ -81,7 +81,7 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
 
   it("boots the tee in both deployables; the consumer loop where a reactor or browser stream consumes", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    for (const dep of ["sales_api", "ship_api"]) {
+    for (const dep of ["sales-api", "ship-api"]) {
       const boot = files.get(`${dep}/host/boot.ts`) ?? "";
       expect(boot).toContain("const channelTransports = createChannelTransports(");
       expect(boot).toContain("channelPublishTee(channelTransports,");
@@ -89,11 +89,11 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     // salesApi hosts no reactor, but `Lifecycle` is a broadcast channel its
     // browser stream serves: the publish goes to the broker only, so the
     // consumer loop brings it back to every replica's browsers.
-    const producer = files.get("sales_api/host/boot.ts") ?? "";
+    const producer = files.get("sales-api/host/boot.ts") ?? "";
     expect(producer).toContain("await startChannelConsumers(channelTransports, inProcessEvents)");
     // shipApi hosts the Fulfil reactor: the consumer loop starts at boot and
     // its stop function (which closes the transports) runs at shutdown.
-    const consumer = files.get("ship_api/host/boot.ts") ?? "";
+    const consumer = files.get("ship-api/host/boot.ts") ?? "";
     expect(consumer).toContain("await startChannelConsumers(channelTransports, inProcessEvents)");
     expect(consumer).toContain("stopChannelConsumers()");
   });
@@ -106,9 +106,9 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     // them, so no consumer-side timeout recovers the loss.  `subscribe`
     // must therefore resolve on the broker's ACK, and boot must await it.
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("ship_api/host/channels.ts") ?? "";
-    const boot = files.get("ship_api/host/boot.ts") ?? "";
-    const index = files.get("ship_api/host/index.ts") ?? "";
+    const mod = files.get("ship-api/host/channels.ts") ?? "";
+    const boot = files.get("ship-api/host/boot.ts") ?? "";
+    const index = files.get("ship-api/host/index.ts") ?? "";
 
     // The seam is awaitable — a synchronous unsubscribe handle cannot
     // carry "the broker has acknowledged me".
@@ -132,9 +132,9 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     const files = await generateSystemFiles(FIXTURE);
     // shipApi does NOT host Orders, yet consumes OrderPlaced via the wired
     // channel: the event type + id brand + dispatcher arm must all exist.
-    expect(nodeFile(files, "ship_api/domain/events.ts")).toContain("export interface OrderPlaced");
-    expect(nodeFile(files, "ship_api/domain/ids.ts")).toContain("export type OrderId");
-    const workflows = files.get("ship_api/host/workflows.ts") ?? "";
+    expect(nodeFile(files, "ship-api/domain/events.ts")).toContain("export interface OrderPlaced");
+    expect(nodeFile(files, "ship-api/domain/ids.ts")).toContain("export type OrderId");
+    const workflows = files.get("ship-api/host/workflows.ts") ?? "";
     expect(workflows).toContain('case "OrderPlaced"');
   });
 

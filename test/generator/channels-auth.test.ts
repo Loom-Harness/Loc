@@ -317,7 +317,7 @@ system Acme {
   it("matches the declares the node client emits, argument for argument", async () => {
     const files = await generateSystemFiles(RABBIT);
     const consumer = [...files.entries()].find(
-      ([path, body]) => path.includes("ship_api/") && body.includes("assertQueue(queue"),
+      ([path, body]) => path.includes("ship-api/") && body.includes("assertQueue(queue"),
     )?.[1];
     expect(consumer, "expected the consumer's emitted channel wiring").toBeDefined();
     const src = consumer ?? "";
@@ -361,7 +361,7 @@ describe("broker auth — kafka (SASL/PLAIN)", () => {
 
   it("parses the URL userinfo into kafkajs SASL config (hono driver)", async () => {
     const files = await generateSystemFiles(KAFKA);
-    const channels = files.get("sales_api/host/channels.ts") ?? "";
+    const channels = files.get("sales-api/host/channels.ts") ?? "";
     expect(channels).toContain('mechanism: "plain" as const');
     expect(channels).toContain("username: decodeURIComponent(userinfo.slice(0, colon))");
     // Credential-less URLs keep sasl undefined — the pre-auth contract.
@@ -385,26 +385,26 @@ describe("broker auth — kafka (SASL/PLAIN)", () => {
     };
 
     const py = await generateSystemFiles(on("python"));
-    const pyMod = pyFile(py, "sales_api/app/channels.py") ?? "";
+    const pyMod = pyFile(py, "sales-api/app/channels.py") ?? "";
     expect(pyMod).toContain('"sasl_plain_username": unquote(user),');
     expect(pyMod).toContain("AIOKafkaProducer(bootstrap_servers=self._bootstrap, **self._sasl)");
 
     const cs = await generateSystemFiles(on("dotnet"));
-    const csMod = find(cs, "sales_api", "ChannelTransport.cs");
+    const csMod = find(cs, "sales-api", "ChannelTransport.cs");
     expect(csMod).toContain("config.SecurityProtocol = SecurityProtocol.SaslPlaintext;");
     expect(csMod).toContain(
       "new ProducerBuilder<string, string>(ApplySasl(new ProducerConfig { BootstrapServers = _bootstrap })).Build()",
     );
 
     const jv = await generateSystemFiles(on("java"));
-    const jvMod = find(jv, "sales_api", "KafkaChannelTransport.java");
+    const jvMod = find(jv, "sales-api", "KafkaChannelTransport.java");
     expect(jvMod).toContain('props.put("security.protocol", "SASL_PLAINTEXT");');
     expect(jvMod).toContain(
       '"org.apache.kafka.common.security.plain.PlainLoginModule required username=\\""',
     );
 
     const ex = await generateSystemFiles(on("elixir"));
-    const exMod = ex.get("sales_api/lib/sales_api/platform/kafka_broker.ex") ?? "";
+    const exMod = ex.get("sales-api/lib/sales_api/platform/kafka_broker.ex") ?? "";
     expect(exMod).toContain("[user, pass] -> [sasl: {:plain, URI.decode(user), URI.decode(pass)}]");
   });
 
@@ -412,7 +412,7 @@ describe("broker auth — kafka (SASL/PLAIN)", () => {
     const files = await generateSystemFiles(REDIS.replace(/platform: node/g, "platform: dotnet"));
     let mod = "";
     for (const [path, content] of files) {
-      if (path.startsWith("sales_api/") && path.endsWith("ChannelTransport.cs")) mod = content;
+      if (path.startsWith("sales-api/") && path.endsWith("ChannelTransport.cs")) mod = content;
     }
     expect(mod).toContain(
       'config = $"{config[(at + 1)..]},password={Uri.UnescapeDataString(pass)}";',

@@ -308,13 +308,13 @@ deployable webReact {
 
 > Deployable names are `LooseName` — identifiers, **not** kebab-case. `api-node` parses as `api` then `-node` and fails; write `apiNode`.
 
-Each deployable becomes one directory under `<outdir>/` (the name slugified — `apiNode` → `api_node`) plus one `docker compose` service. Two deployables whose names slugify identically (`apiNode` + `ApiNode`) are rejected with `loom.duplicate-service-slug`; two publishing the same host `port:` with `loom.duplicate-host-port`. The orchestrator wires the database, dependency ordering, ports, CORS origins (every frontend's host URL), OTLP tracing, and (for frontends) the in-network API proxy target. Here is the compose service each platform's deployable produces in the same stack:
+Each deployable becomes one directory under `<outdir>/` (the name slugified — `apiNode` → `api-node`) plus one `docker compose` service. Two deployables whose names slugify identically (`apiNode` + `ApiNode`) are rejected with `loom.duplicate-service-slug`; two publishing the same host `port:` with `loom.duplicate-host-port`. The orchestrator wires the database, dependency ordering, ports, CORS origins (every frontend's host URL), OTLP tracing, and (for frontends) the in-network API proxy target. Here is the compose service each platform's deployable produces in the same stack:
 
 ::: tabs backend
 == node
 ```yaml
-  api_node:
-    build: ./api_node
+  api-node:
+    build: ./api-node
     depends_on:
       db:
         condition: service_healthy
@@ -324,7 +324,7 @@ Each deployable becomes one directory under `<outdir>/` (the name slugified — 
       SECURE_TRANSPORT: "false"   # local http stack — no HSTS, no Secure cookies
       CORS_ORIGIN: "http://localhost:3000,http://localhost:3006,http://localhost:3007"
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://jaeger:4318"
-      OTEL_SERVICE_NAME: "api_node"
+      OTEL_SERVICE_NAME: "api-node"
     ports:
       - "3001:3000"          # host 3001 → container 3000 (node default)
     healthcheck:
@@ -335,8 +335,8 @@ Each deployable becomes one directory under `<outdir>/` (the name slugified — 
 ```
 == dotnet
 ```yaml
-  api_dotnet:
-    build: ./api_dotnet
+  api-dotnet:
+    build: ./api-dotnet
     depends_on:
       db:
         condition: service_healthy
@@ -346,7 +346,7 @@ Each deployable becomes one directory under `<outdir>/` (the name slugified — 
       SECURE_TRANSPORT: "false"   # local http stack — no HSTS, no Secure cookies
       CORS_ORIGIN: "http://localhost:3000,http://localhost:3006,http://localhost:3007"
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://jaeger:4318"
-      OTEL_SERVICE_NAME: "api_dotnet"
+      OTEL_SERVICE_NAME: "api-dotnet"
     ports:
       - "3002:8080"          # container 8080 (dotnet default)
     healthcheck:
@@ -427,11 +427,11 @@ The frontend deployables are the exception — no DB, no `depends_on`, and they 
 ::: tabs frontend
 == react
 ```yaml
-  web_react:
-    build: ./web_react
+  web-react:
+    build: ./web-react
     environment:
       VITE_API_BASE_URL: "http://localhost:3001/api"
-      VITE_API_PROXY_TARGET: "http://api_node:3000"   # in-network → targets: apiNode
+      VITE_API_PROXY_TARGET: "http://api-node:3000"   # in-network → targets: apiNode
     ports:
       - "3000:3000"
     healthcheck:
@@ -440,11 +440,11 @@ The frontend deployables are the exception — no DB, no `depends_on`, and they 
 ```
 == feliz
 ```yaml
-  web_feliz:
-    build: ./web_feliz
+  web-feliz:
+    build: ./web-feliz
     environment:
       VITE_API_BASE_URL: "http://localhost:3001/api"
-      VITE_API_PROXY_TARGET: "http://api_node:3000"
+      VITE_API_PROXY_TARGET: "http://api-node:3000"
     ports:
       - "3006:3000"          # dotnet fable + vite build, served by nginx on :3000
     healthcheck:
@@ -453,11 +453,11 @@ The frontend deployables are the exception — no DB, no `depends_on`, and they 
 ```
 == flutter
 ```yaml
-  web_flutter:
-    build: ./web_flutter
+  web-flutter:
+    build: ./web-flutter
     environment:
       API_BASE_URL: "http://localhost:3001/api"          # Dart --dart-define, not a Vite var
-      VITE_API_PROXY_TARGET: "http://api_node:3000"
+      VITE_API_PROXY_TARGET: "http://api-node:3000"
     ports:
       - "3007:3000"          # flutter build web, served by nginx on :3000
     healthcheck:
@@ -466,14 +466,14 @@ The frontend deployables are the exception — no DB, no `depends_on`, and they 
 ```
 ::: end
 
-`VITE_API_PROXY_TARGET` points at the *compose service name* of the deployable named in `targets:` — inside the compose network the backend is `api_node`, not `localhost` — so the bundle stays same-origin (the `injectsApiProxyTarget` flag on the surface drives this). A `web` deployable produces the same stanza shape whatever its ui framework.
+`VITE_API_PROXY_TARGET` points at the *compose service name* of the deployable named in `targets:` — inside the compose network the backend is `api-node`, not `localhost` — so the bundle stays same-origin (the `injectsApiProxyTarget` flag on the surface drives this). A `web` deployable produces the same stanza shape whatever its ui framework.
 
 The on-disk shape is idiomatic per ecosystem — each backend lays its project out the way its build tool expects:
 
 ::: tabs backend
 == node
 ```
-api_node/
+api-node/
   package.json  tsconfig.json  drizzle.config.ts  tsup.config.ts  Dockerfile  certs/
   migrations/        # drizzle SQL + meta, one chain per context
   host/              # index.ts (entry), boot.ts, app.ts (mounts every api unit), pooled runtime
@@ -484,7 +484,7 @@ api_node/
 ```
 == dotnet
 ```
-api_dotnet/
+api-dotnet/
   ApiDotnet.csproj  Program.cs  Dockerfile
   Api/                              # controllers, filters
   Application/Orders/{Commands,Queries,Requests,Responses}/
@@ -494,7 +494,7 @@ api_dotnet/
 ```
 == java
 ```
-api_java/
+api-java/
   build.gradle.kts  settings.gradle.kts  Dockerfile
   src/main/java/com/loom/apijava/
     platform/{auth,config,persistence,web}/  kernel/  host/
@@ -504,7 +504,7 @@ api_java/
 ```
 == python
 ```
-api_python/
+api-python/
   pyproject.toml  Dockerfile
   app/
     main.py  settings.py
@@ -516,10 +516,10 @@ api_python/
 ```
 == elixir
 ```
-api_elixir/
+api-elixir/
   mix.exs  config/  rel/  Dockerfile
   lib/
-    api_elixir/orders/                  # Ecto schemas / changesets / repositories
+    api-elixir/orders/                  # Ecto schemas / changesets / repositories
     api_elixir_web/{api,api/schemas,controllers}/
       components/ live/                 # only when the deployable mounts a `ui:`
   priv/repo/migrations/  priv/static/  certs/
@@ -531,7 +531,7 @@ The frontend trees are UI-shaped — pages, an API client, e2e page objects — 
 ::: tabs frontend
 == react
 ```
-web_react/
+web-react/
   index.html  vite.config.ts  package.json  tsconfig.json  Dockerfile
   src/
     api/         # generated React-Query client
@@ -542,7 +542,7 @@ web_react/
 ```
 == feliz
 ```
-web_feliz/
+web-feliz/
   App.fsproj  index.html  vite.config.js  tailwind.config.js  package.json  Dockerfile
   .config/dotnet-tools.json   # fable
   src/App.fs                  # one Elmish MVU program: wire types, pages, views
@@ -550,7 +550,7 @@ web_feliz/
 ```
 == flutter
 ```
-web_flutter/
+web-flutter/
   pubspec.yaml  Makefile  Dockerfile     # make apk / ipa build the native targets
   lib/
     main.dart  config.dart  models.dart  providers.dart  i18n.dart

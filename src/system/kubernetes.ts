@@ -27,6 +27,7 @@ import {
 import { emissionSink } from "../util/emission-sink.js";
 import { resourceEnvUrlVar } from "../util/resource-env.js";
 import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
+import { serviceSlug } from "../util/service-slug.js";
 import { signInFrontDoors } from "./front-doors.js";
 import {
   buildGatewayRoutes,
@@ -625,12 +626,6 @@ export function buildBrokers(sys: DeclaredSystemIR): BrokerModel[] {
     }
   }
   return out;
-}
-
-/** Same compose-safe slug as `src/system/index.ts` — kept local so this
- *  emitter doesn't reach into the orchestrator (one-directional layering). */
-function serviceSlug(name: string): string {
-  return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 }
 
 // ---------------------------------------------------------------------------

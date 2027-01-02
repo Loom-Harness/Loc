@@ -1,6 +1,6 @@
 // B24 (finding 20): the generated docker-compose.yml publishes each
-// deployable's host `port` and keys every service by `serviceSlug(name)`
-// (= `naming.snake`); the bundled Keycloak publishes on the first free port
+// deployable's host `port` and keys every service by `serviceSlug(name)`;
+// the bundled Keycloak publishes on the first free port
 // >= 8081, stepping past deployable ports.  Two services sharing a host port abort
 // `docker compose up`; two deployables whose names slug to the same key merge
 // into one output dir + one compose service.  The IR validator catches both.
@@ -69,6 +69,15 @@ describe("compose uniqueness — service slugs (B24)", () => {
     const src = twoDeployables(
       "SalesApi2 { platform: node, contexts: [A], resources: [stA], serves: Aapi, port: 3000 }",
       "salesApi2 { platform: node, contexts: [B], resources: [stB], serves: Aapi, port: 3001 }",
+    );
+    expect(await codes(src)).toContain("loom.duplicate-service-slug");
+  });
+
+  it("rejects names that differ only inside a run of capitals", async () => {
+    // Both folders are `apigateway`.
+    const src = twoDeployables(
+      "APIGateway { platform: node, contexts: [A], resources: [stA], serves: Aapi, port: 3000 }",
+      "Apigateway { platform: node, contexts: [B], resources: [stB], serves: Aapi, port: 3001 }",
     );
     expect(await codes(src)).toContain("loom.duplicate-service-slug");
   });

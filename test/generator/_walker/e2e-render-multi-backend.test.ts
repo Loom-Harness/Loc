@@ -74,9 +74,9 @@ language Domain { term Account { plural: Accounts } term Campaign { plural: Camp
 
 /** The Banking backend's name per platform, and the slug its files land under. */
 const BANKING: [AnyBackendPlatform, string, string][] = [
-  ["node", "honoApi", "hono_api"],
-  ["dotnet", "dotnetApi", "dotnet_api"],
-  ["elixir", "elixirApi", "elixir_api"],
+  ["node", "honoApi", "hono-api"],
+  ["dotnet", "dotnetApi", "dotnet-api"],
+  ["elixir", "elixirApi", "elixir-api"],
 ];
 
 /** BANK with its Banking backend on `platform` — the emitted e2e suite. */
@@ -101,7 +101,7 @@ describe("e2e expansion — replay against the hosting backend", () => {
     const e2e = await bankE2e(platform, name);
     expect(e2e).toMatch(
       new RegExp(
-        `it\\("create an account against ${slug}"[\\s\\S]*?const base = ENDPOINTS\\.${slug};`,
+        `it\\("create an account against ${slug}"[\\s\\S]*?const base = ENDPOINTS\\["${slug}"\\];`,
       ),
     );
   });
@@ -124,7 +124,7 @@ describe("e2e expansion — replay against the hosting backend", () => {
     const e2e = await bankE2e(platform, name);
     // Only marketingApi serves the Marketing module → only one `it()` for
     // the campaign test.
-    expect(e2e).toMatch(/it\("create a campaign against marketing_api"/);
+    expect(e2e).toMatch(/it\("create a campaign against marketing-api"/);
     expect(e2e).not.toMatch(new RegExp(`it\\("create a campaign against ${slug}"`));
   });
 
@@ -134,8 +134,8 @@ describe("e2e expansion — replay against the hosting backend", () => {
     const e2e = await bankE2e(platform, name);
     // `webApp` is `platform: web` (targets the Banking backend).  Through the
     // `targets:` enrichment its `moduleNames` would inherit Accounts — but
-    // isBackendPlatform skips frontends, so no `against web_app` it() emits.
-    expect(e2e).not.toMatch(/it\("create an account against web_app"/);
+    // isBackendPlatform skips frontends, so no `against web-app` it() emits.
+    expect(e2e).not.toMatch(/it\("create an account against web-app"/);
   });
 });
 

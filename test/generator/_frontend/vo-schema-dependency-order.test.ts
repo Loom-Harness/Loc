@@ -6,7 +6,7 @@
 //                                          used before its declaration.
 //   src/api/thing.ts(9,11): error TS2454: Variable 'CodeSchema' is used before
 //                                          being assigned.
-//   => docker compose build web_app: "npm run build" exit code 2
+//   => docker compose build web-app: "npm run build" exit code 2
 //
 // Emission was in POOL order, which put CONTEXT-LOCAL value objects ahead of
 // root-level (shared-kernel) ones — inverting exactly the shared-kernel-inside-
@@ -45,8 +45,8 @@ system ZO {
 /** The per-aggregate api module each frontend emits for `Thing`. */
 const MODULES = [
   { frontend: "react", path: "web/src/api/thing.ts" },
-  { frontend: "vue", path: "web_v/src/api/thing.ts" },
-  { frontend: "svelte", path: "web_s/src/lib/api/thing.ts" },
+  { frontend: "vue", path: "web-v/src/api/thing.ts" },
+  { frontend: "svelte", path: "web-s/src/lib/api/thing.ts" },
 ] as const;
 
 describe("a value object nested in another is declared before its user", () => {

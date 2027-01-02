@@ -131,7 +131,7 @@ describe("overlaySourcemapArtifacts — reconstructing the mapped tree from a re
 
   it("preserves a hand edit to a file the sourcemap flag never touches", () => {
     const off: VirtualFile[] = [
-      { path: "hono_api/ids.ts", content: "export type Id = string;\n", size: 26 },
+      { path: "hono-api/ids.ts", content: "export type Id = string;\n", size: 26 },
       { path: "docker-compose.yml", content: "services: {}\n", size: 13 },
     ];
     const on: VirtualFile[] = [...off]; // flag has no effect on either path in this synthetic case
@@ -147,24 +147,24 @@ describe("overlaySourcemapArtifacts — reconstructing the mapped tree from a re
 
   it("discards a hand edit to a file the sourcemap flag DOES touch, in favour of the mapped content (documented limitation)", () => {
     const off: VirtualFile[] = [
-      { path: "hono_api/domain/build.ts", content: "export const x = 1;\n", size: 21 },
+      { path: "hono-api/domain/build.ts", content: "export const x = 1;\n", size: 21 },
     ];
     const on: VirtualFile[] = [
       {
-        path: "hono_api/domain/build.ts",
+        path: "hono-api/domain/build.ts",
         content: "export const x = 1;\n//# sourceMappingURL=build.ts.map\n",
         size: 55,
       },
-      { path: "hono_api/domain/build.ts.map", content: '{"sources":["a.ddd"]}', size: 21 },
+      { path: "hono-api/domain/build.ts.map", content: '{"sources":["a.ddd"]}', size: 21 },
     ];
     const merged: VirtualFile[] = [
       // Hand-edited since the last generate: differs from `off`.
-      { path: "hono_api/domain/build.ts", content: "export const x = 999; // mine\n", size: 31 },
+      { path: "hono-api/domain/build.ts", content: "export const x = 999; // mine\n", size: 31 },
     ];
     const overlaid = overlaySourcemapArtifacts(merged, off, on);
-    const ts = overlaid.find((f) => f.path === "hono_api/domain/build.ts");
+    const ts = overlaid.find((f) => f.path === "hono-api/domain/build.ts");
     expect(ts?.content).toBe(on[0].content); // hand edit discarded for this mapped file
-    expect(overlaid.find((f) => f.path === "hono_api/domain/build.ts.map")).toBeDefined();
+    expect(overlaid.find((f) => f.path === "hono-api/domain/build.ts.map")).toBeDefined();
   });
 
   it("adds a brand-new artifact path (e.g. a new .ts.map) without disturbing unrelated merged entries", () => {
@@ -186,9 +186,9 @@ describe("overlaySourcemapArtifacts — reconstructing the mapped tree from a re
 describe("stripSourcemapArtifacts — narrow defensive filter (not the primary mechanism)", () => {
   it("drops .ts.map / .tsx.map / .java.smap sidecars, debug/sourcemap.json, and .vscode/launch.json, leaving other files untouched", () => {
     const files: VirtualFile[] = [
-      { path: "hono_api/domain/build.ts.map", content: "{}", size: 2 },
-      { path: "react_web/src/pages/Home.tsx.map", content: "{}", size: 2 },
-      { path: "java_api/domain/Build.java.smap", content: "SMAP", size: 4 },
+      { path: "hono-api/domain/build.ts.map", content: "{}", size: 2 },
+      { path: "react-web/src/pages/Home.tsx.map", content: "{}", size: 2 },
+      { path: "java-api/domain/Build.java.smap", content: "SMAP", size: 4 },
       { path: "debug/sourcemap.json", content: "{}", size: 2 },
       { path: ".vscode/launch.json", content: "{}", size: 2 },
       { path: ".loom/mermaid.md", content: "graph TD", size: 8 },
@@ -201,7 +201,7 @@ describe("stripSourcemapArtifacts — narrow defensive filter (not the primary m
   it("strips a trailing //# sourceMappingURL directive, leaving the rest of the content untouched", () => {
     const content = "export const x = 1;\n//# sourceMappingURL=build.ts.map\n";
     const files: VirtualFile[] = [
-      { path: "hono_api/domain/build.ts", content, size: content.length },
+      { path: "hono-api/domain/build.ts", content, size: content.length },
     ];
     const [out] = stripSourcemapArtifacts(files);
     expect(out.content).toBe("export const x = 1;\n");
@@ -224,26 +224,26 @@ describe("inlineSourcemapArtifacts (esbuild-WASM can't read .ts.map sidecars)", 
   it("folds a sidecar .ts.map into an inline data: URI and drops the sidecar", () => {
     const files: VirtualFile[] = [
       {
-        path: "hono_api/domain/build.ts",
+        path: "hono-api/domain/build.ts",
         content: "export const x = 1;\n//# sourceMappingURL=build.ts.map\n",
         size: 0,
       },
       {
-        path: "hono_api/domain/build.ts.map",
+        path: "hono-api/domain/build.ts.map",
         content: JSON.stringify(MAP),
         size: 0,
       },
-      { path: "hono_api/index.ts", content: "export {};\n", size: 0 },
+      { path: "hono-api/index.ts", content: "export {};\n", size: 0 },
     ];
     const out = inlineSourcemapArtifacts(files);
 
     // Sidecar is gone.
     expect(out.some((f) => f.path.endsWith(".map"))).toBe(false);
     // Untouched file passes through.
-    expect(out.find((f) => f.path === "hono_api/index.ts")?.content).toBe("export {};\n");
+    expect(out.find((f) => f.path === "hono-api/index.ts")?.content).toBe("export {};\n");
 
     // The .ts now carries an INLINE data: map that decodes back to the sidecar.
-    const ts = out.find((f) => f.path === "hono_api/domain/build.ts");
+    const ts = out.find((f) => f.path === "hono-api/domain/build.ts");
     const m = /\/\/# sourceMappingURL=data:application\/json;base64,(\S+)\n?$/.exec(
       ts?.content ?? "",
     );

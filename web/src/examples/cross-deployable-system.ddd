@@ -1,6 +1,6 @@
 // Backend → backend HTTP in the playground.  `shippingSvc` calls `ordersSvc`
 // through a typed `kind: api` resource: no address is authored — the compose
-// file derives `ORDERS_URL=http://orders_svc:3000`, the generated client reads
+// file derives `ORDERS_URL=http://orders-svc:3000`, the generated client reads
 // it, and the playground routes that address to `ordersSvc`'s in-browser app
 // (each deployable boots in its own worker with its own env).
 //

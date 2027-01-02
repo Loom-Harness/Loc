@@ -61,7 +61,7 @@ describe("E7 — the app title comes from the system, not the deployable", () =>
   for (const { name, file, title } of TARGETS) {
     it(`${name}: ${file} titles the app 'Fable', not 'webApp'`, async () => {
       const files = await generateSystemFiles(spa(name));
-      const entry = [...files].find(([p]) => p.endsWith(`web_app/${file}`));
+      const entry = [...files].find(([p]) => p.endsWith(`web-app/${file}`));
       expect(entry, `no ${file} was emitted for ${name}`).toBeDefined();
       expect(entry![1]).toContain(title);
       // The deployable name must not be what names the app.  (Checked on the
@@ -91,7 +91,7 @@ describe("a page's own static title still wins", () => {
   }
 `),
     );
-    const html = [...files].find(([p]) => p.endsWith("web_app/index.html"))![1];
+    const html = [...files].find(([p]) => p.endsWith("web-app/index.html"))![1];
     // The static title carries its catalog key, so the runtime re-spells it
     // in the active locale at boot and on a switch.
     expect(html).toMatch(

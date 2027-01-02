@@ -246,7 +246,7 @@ describe.skipIf(!ENABLED)(
             // only — the tsc pass is what catches an off-wire field reference; a
             // second vite build would add cost without new coverage.  Built once,
             // on the first pack that renders the example, because injectDesign only rewrites the
-            // primary (console_web) design slot — every extra dir builds
+            // primary (console-web) design slot — every extra dir builds
             // identically under every pack, so ×N packs would be pure redundancy.
             const isFirstPackCell = pack === PACKS.find((p) => rendersOn(example, p));
             if (isFirstPackCell) {

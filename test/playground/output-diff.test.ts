@@ -72,11 +72,11 @@ describe("groupByDeployable", () => {
   it("folds by the first path segment, root last", () => {
     const groups = groupByDeployable([
       { path: "docker-compose.yml", status: "changed" },
-      { path: "web_app/src/App.tsx", status: "added" },
+      { path: "web-app/src/App.tsx", status: "added" },
       { path: "api/index.ts", status: "changed" },
       { path: "api/db/schema.ts", status: "changed" },
     ]);
-    expect(groups.map((g) => g.name)).toEqual(["api", "web_app", ""]);
+    expect(groups.map((g) => g.name)).toEqual(["api", "web-app", ""]);
     expect(groups[0]!.changes.map((c) => c.path)).toEqual(["api/db/schema.ts", "api/index.ts"]);
   });
 
@@ -90,12 +90,12 @@ describe("generatedChangesOf", () => {
     const changes = generatedChangesOf([
       { path: "/workspace/main.ddd", status: "modified" },
       { path: "/workspace/generated/api/index.ts", status: "modified" },
-      { path: "/workspace/generated/web_app/src/App.tsx", status: "added" },
+      { path: "/workspace/generated/web-app/src/App.tsx", status: "added" },
       { path: "/workspace/design/pack.json", status: "added" },
     ]);
     expect(changes).toEqual([
       { path: "api/index.ts", status: "changed" },
-      { path: "web_app/src/App.tsx", status: "added" },
+      { path: "web-app/src/App.tsx", status: "added" },
     ]);
   });
 

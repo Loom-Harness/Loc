@@ -103,14 +103,14 @@ export function rollingDeployWitness(o: RollingDeployOptions): void {
     writeFileSync(next, o.source(nextVersion(o.fixture)));
     const cli = join(process.cwd(), "bin/cli.js");
     execSync(`node ${cli} generate system next.ddd -o out-next`, { cwd: o.dir(), stdio: "pipe" });
-    cpSync(join(o.dir(), "out-next/ship_api"), join(o.dir(), "out/ship_api_next"), {
+    cpSync(join(o.dir(), "out-next/ship-api"), join(o.dir(), "out/ship-api-next"), {
       recursive: true,
     });
     symlinkSync(
-      join(o.dir(), "out/ship_api/node_modules"),
-      join(o.dir(), "out/ship_api_next/node_modules"),
+      join(o.dir(), "out/ship-api/node_modules"),
+      join(o.dir(), "out/ship-api-next/node_modules"),
     );
-    await o.boot("ship_api_next");
+    await o.boot("ship-api-next");
     cancelled.push(...publish("Orders.OrderCancelled"));
     publish("Orders.OrderNoted");
 

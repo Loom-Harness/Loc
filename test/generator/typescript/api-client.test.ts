@@ -52,7 +52,7 @@ system Acme {
 
 async function client(): Promise<string> {
   const files = await emit(SRC);
-  return files.get("shipping_svc/platform/resources/api-clients.ts") ?? "";
+  return files.get("shipping-svc/platform/resources/api-clients.ts") ?? "";
 }
 
 describe("Hono typed in-system api client", () => {
@@ -65,7 +65,7 @@ describe("Hono typed in-system api client", () => {
     const files = await emit(
       SRC.replace("serves: OrdersApi port: 3000", "serves: OrdersApi port: 8080"),
     );
-    expect(files.get("shipping_svc/platform/resources/api-clients.ts")).toContain(
+    expect(files.get("shipping-svc/platform/resources/api-clients.ts")).toContain(
       'ordersBaseUrl = process.env.ORDERS_URL || "http://localhost:8080";',
     );
   });
@@ -102,7 +102,7 @@ describe("Hono typed in-system api client", () => {
         "aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string  tags: string[] }",
       ),
     );
-    const src = files.get("shipping_svc/platform/resources/api-clients.ts") ?? "";
+    const src = files.get("shipping-svc/platform/resources/api-clients.ts") ?? "";
     expect(src).toContain("tags: string[]");
     expect(src).not.toContain("tags: unknown");
   });
@@ -140,7 +140,7 @@ describe("Hono typed in-system api client", () => {
     const files = await emit(
       SRC.replace("create(orderId: string)", "create(orderId: Orders.Order id)"),
     );
-    const ids = nodeFile(files, "shipping_svc/domain/ids.ts") ?? "";
+    const ids = nodeFile(files, "shipping-svc/domain/ids.ts") ?? "";
     expect(ids).toContain("export type OrderId =");
   });
 
@@ -156,6 +156,6 @@ describe("Hono typed in-system api client", () => {
   it("emits no client module for a deployable that binds no api", async () => {
     // The byte-identity gate: the callee itself wires only a state resource.
     const files = await emit(SRC);
-    expect(files.has("orders_svc/platform/resources/api-clients.ts")).toBe(false);
+    expect(files.has("orders-svc/platform/resources/api-clients.ts")).toBe(false);
   });
 });

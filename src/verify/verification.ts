@@ -66,10 +66,10 @@ export interface VerificationJoinInfo {
 /** The separator `src/system/e2e-render.ts` puts before the backend slug. */
 const AGAINST = " against ";
 
-/** `serviceSlug()` lowercases a deployable name and underscore-splits its
- *  camel humps, so a slug is exactly one `[a-z0-9]+(_[a-z0-9]+)*` token.
+/** `serviceSlug()` lowercases a deployable name and splits its camel
+ *  humps with dashes, so a slug is exactly one `[a-z0-9]+(-[a-z0-9]+)*` token.
  *  Used to bound the suffix when the caller supplies no slug set. */
-const SLUG_SHAPE = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
+const SLUG_SHAPE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Append `value` to the array stored at `key`, creating it if absent. */
 function pushInto<K, V>(map: Map<K, V[]>, key: K, value: V): void {

@@ -885,8 +885,6 @@ function systemMigrations(
   });
 }
 
-/** A docker-compose-safe slug: lowercase, no characters outside the
- * conservative `[a-z0-9_]` set. */
 /** The browser origins the system's frontend deployables are served from
  *  (compose host ports) — the CORS allowlist for every backend service. */
 function frontendOrigins(sys: DeclaredSystemIR): string[] {

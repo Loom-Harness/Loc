@@ -57,8 +57,8 @@ services:
       timeout: 3s
       retries: 10
 
-  web_app:
-    build: ./web_app
+  web-app:
+    build: ./web-app
     restart: unless-stopped
     environment:
       VITE_API_BASE_URL: "http://localhost:8080/api"

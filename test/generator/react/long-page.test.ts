@@ -54,8 +54,8 @@ describe("a page that holds a `long`", () => {
     const model = fs.readFileSync("test/behavioral/long-ui.ddd", "utf8");
     const web = new Map(
       [...(await generateSystemFiles(model))]
-        .filter(([p]) => p.startsWith("web_app/"))
-        .map(([p, text]) => [p.slice("web_app/".length), text]),
+        .filter(([p]) => p.startsWith("web-app/"))
+        .map(([p, text]) => [p.slice("web-app/".length), text]),
     );
     web.set(
       "src/call.ts",

@@ -1,7 +1,7 @@
 // `docs/README.md` — the orientation page for a generated system tree.
 //
 // The problem it solves (testability audit finding F12): `ddd generate system`
-// wrote `api/`, `web_app/`, `e2e/`, `docker-compose.yml` and the derived documents — and
+// wrote `api/`, `web-app/`, `e2e/`, `docker-compose.yml` and the derived documents — and
 // nothing that said what any of them were.  The emitted TEST projects were the
 // sharpest edge: `e2e/` and `<frontend>/e2e/` are STANDALONE npm projects with
 // their own `package.json`, so they need their own `npm install` and are not
@@ -32,8 +32,10 @@ import { deployableView } from "../ir/util/tenancy-view.js";
 import { platformFor } from "../platform/registry.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
+import { identifierSlug } from "../util/service-slug.js";
 import { systemSlug } from "../util/system-namespace.js";
 import { ARTIFACT_PATHS } from "./artifact-paths.js";
+import { e2eBaseEnvVar } from "./e2e-render.js";
 
 /** Everything the renderer needs that only the system orchestrator knows. */
 export interface SystemReadmeContext {
@@ -481,9 +483,13 @@ function packageScripts(raw: string): Record<string, string> {
 function tests(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string[] {
   // Backends whose project both knows how to run tests AND emitted some.
   const unit = sys.deployables
-    .map((d) => ({ slug: ctx.slugOf(d.name), layout: layoutFor(d, ctx) }))
+    .map((d) => ({
+      slug: ctx.slugOf(d.name),
+      database: identifierSlug(d.name),
+      layout: layoutFor(d, ctx),
+    }))
     .filter(
-      (u): u is { slug: string; layout: ProjectLayout & { test: string[] } } =>
+      (u): u is { slug: string; database: string; layout: ProjectLayout & { test: string[] } } =>
         u.layout.test !== undefined && hasEmitted(ctx, u.slug, u.layout.isTestFile),
     );
   // A standalone project is one with its OWN package.json — that is precisely
@@ -538,7 +544,7 @@ function tests(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string[] {
         ? u.layout.integrationSetup.map((c) => `${c}   # once: create + migrate the test database`)
         : [];
     const env =
-      integration && u.layout.integrationEnv ? envPrefix(u.layout.integrationEnv(u.slug)) : "";
+      integration && u.layout.integrationEnv ? envPrefix(u.layout.integrationEnv(u.database)) : "";
     // The setup needs the dependencies, so it goes just before the run step.
     lines.push(...u.layout.test.slice(0, -1), ...setup);
     lines.push(...u.layout.test.slice(-1).map((c) => `${env}${c}`));
@@ -660,7 +666,7 @@ function rootE2E(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string[] {
   // as at four.
   lines.push("cd e2e");
   for (const d of sys.deployables) {
-    lines.push(`E2E_${ctx.slugOf(d.name).toUpperCase()}_BASE=http://localhost:${d.port} \\`);
+    lines.push(`${e2eBaseEnvVar(ctx.slugOf(d.name))}=http://localhost:${d.port} \\`);
   }
   lines.push("  npm test");
   lines.push("```");

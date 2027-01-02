@@ -61,7 +61,7 @@ import {
   MigrationDestructiveError,
   MigrationShapeChangeError,
 } from "../../../src/system/migrations-builder.js";
-import { serviceSlug } from "../../../src/util/service-slug.js";
+import { identifierSlug, serviceSlug } from "../../../src/util/service-slug.js";
 import type { SnapshotStore } from "../../../src/system/snapshot.js";
 import { MemoryVfs } from "../vfs/memory-vfs.js";
 import { chainDir, readChainFiles } from "./chain-files.js";
@@ -454,7 +454,7 @@ type SystemOf = EnrichedLoomModel["systems"][number];
  *  way the generated compose file gives each backend its own database
  *  (`src/ir/util/databases.ts`), each carrying the chains the deployable hosts
  *  (`migrationChains` keys) — the migrations that database receives.  A
- *  group's key is the deployable's slug, its database's name. */
+ *  group's key is the name of the deployable's database. */
 export function storageGroups(
   sys: SystemOf,
   slugOf: (deployableName: string) => string,
@@ -467,7 +467,7 @@ export function storageGroups(
     const chains = new Set(
       units.filter((u) => u.host === d.name).map((u) => chainKey(u.kind, u.name)),
     );
-    groups.push({ key: slug, deployables: [slug], chains });
+    groups.push({ key: identifierSlug(d.name), deployables: [slug], chains });
   }
   return groups;
 }

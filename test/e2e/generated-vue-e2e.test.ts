@@ -104,8 +104,8 @@ describe.skipIf(!ENABLED)("generated vue project runs (vite preview + Playwright
       repoRoot,
     );
 
-    // The vue-showcase frontend deployable is `webApp` → `web_app`.
-    const project = path.join(work, "out", "web_app");
+    // The vue-showcase frontend deployable is `webApp` → `web-app`.
+    const project = path.join(work, "out", "web-app");
     expect(fs.existsSync(path.join(project, "vite.config.ts")), "vue project emitted").toBe(true);
     installGeneratedProject(project, { timeout: 900_000 });
     run("npx vite build", project);

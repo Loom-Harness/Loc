@@ -151,14 +151,14 @@ describe("api-e2e replay-suffix normalization", () => {
       }
       testCase TC-001 verifies R-001 { covers: [ Core.Core.Widget.touch ] }
     `);
-    const slugs = ["hono_api", "dotnet_api"];
+    const slugs = ["hono-api", "dotnet-api"];
     // Both green → VERIFIED.
     expect(
       verify(
         loom,
         [
-          { name: "creates a widget against hono_api", suite: "VerifyProbe e2e", status: "pass" },
-          { name: "creates a widget against dotnet_api", suite: "VerifyProbe e2e", status: "pass" },
+          { name: "creates a widget against hono-api", suite: "VerifyProbe e2e", status: "pass" },
+          { name: "creates a widget against dotnet-api", suite: "VerifyProbe e2e", status: "pass" },
         ],
         slugs,
       ).requirements["R-001"].verdict,
@@ -169,8 +169,8 @@ describe("api-e2e replay-suffix normalization", () => {
       verify(
         loom,
         [
-          { name: "creates a widget against hono_api", suite: "VerifyProbe e2e", status: "pass" },
-          { name: "creates a widget against dotnet_api", suite: "VerifyProbe e2e", status: "fail" },
+          { name: "creates a widget against hono-api", suite: "VerifyProbe e2e", status: "pass" },
+          { name: "creates a widget against dotnet-api", suite: "VerifyProbe e2e", status: "fail" },
         ],
         slugs,
       ).requirements["R-001"].verdict,
@@ -315,7 +315,7 @@ describe("ui-e2e spec-file suite normalization", () => {
       const v = verify(
         loom,
         [{ name: "creates a widget in the UI", suite, status: "pass" }],
-        ["api", "web_app"],
+        ["api", "web-app"],
       );
       expect(v.requirements["R-001"].verdict, `suite ${suite}`).toBe("VERIFIED");
       expect(v.diagnostics.unknownTests, `suite ${suite}`).toEqual([]);
@@ -328,12 +328,12 @@ describe("ui-e2e spec-file suite normalization", () => {
       loom,
       [
         {
-          name: "creates a widget in the UI against web_app",
+          name: "creates a widget in the UI against web-app",
           suite: "VerifyProbe.ui.spec.ts",
           status: "pass",
         },
       ],
-      ["api", "web_app"],
+      ["api", "web-app"],
     );
     expect(v.diagnostics.unknownTests).toHaveLength(1);
     expect(v.requirements["R-001"].verdict).toBe("UNVERIFIED");
@@ -344,7 +344,7 @@ describe("ui-e2e spec-file suite normalization", () => {
     const v = verify(
       loom,
       [{ name: "creates a widget in the UI", suite: "SomethingElse.ui.spec.ts", status: "pass" }],
-      ["api", "web_app"],
+      ["api", "web-app"],
     );
     expect(v.diagnostics.unknownTests).toHaveLength(1);
     expect(v.requirements["R-001"].verdict).toBe("UNVERIFIED");

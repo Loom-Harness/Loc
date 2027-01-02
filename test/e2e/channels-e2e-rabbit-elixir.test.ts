@@ -221,24 +221,24 @@ describe.skipIf(!ENABLED)("rabbitmq queue semantics — elixir leg (M-T4.4 slice
     }
 
     for (const [app, db] of [
-      ["sales_api", "sales_api"],
-      ["ship_api", "ship_api"],
+      ["sales-api", "sales_api"],
+      ["ship-api", "ship_api"],
     ] as const) {
       const env = { DATABASE_URL: pgUrl(db), MIX_ENV: "dev" };
       sh(mixDepsGet(), join(dir, "out", app), env);
       sh("mix ecto.migrate", join(dir, "out", app), env);
     }
 
-    boot("sales_api", SALES_PORT, "sales_api");
+    boot("sales-api", SALES_PORT, "sales_api");
     // Replica 1 boots first and owns any residual first-boot work; replica 2
     // joins after (they share one project dir, so serialising the boots also
     // avoids racing the dev-mode compile).
-    boot("ship_api", REPLICA_PORTS[0], "ship_api");
+    boot("ship-api", REPLICA_PORTS[0], "ship_api");
     await waitFor(ready(SALES_PORT), 180_000, "salesApi /health");
     await waitFor(ready(REPLICA_PORTS[0]), 180_000, "shipApi replica 1 /health");
     // The next replica's boot purges the consumer inbox (redelivery witness).
     seedInboxForPurge("loom-channels-rbex-pg");
-    boot("ship_api", REPLICA_PORTS[1], "ship_api");
+    boot("ship-api", REPLICA_PORTS[1], "ship_api");
     await waitFor(ready(REPLICA_PORTS[1]), 180_000, "shipApi replica 2 /health");
   }, 900_000);
 
@@ -274,7 +274,7 @@ describe.skipIf(!ENABLED)("rabbitmq queue semantics — elixir leg (M-T4.4 slice
         body: JSON.stringify({ customerId: `c${i}`, status: "Draft" }),
       });
       if (createRes.status !== 201) {
-        const tail = readFileSync(join(dir, `sales_api-${SALES_PORT}.log`), "utf8")
+        const tail = readFileSync(join(dir, `sales-api-${SALES_PORT}.log`), "utf8")
           .split("\n")
           .slice(-12)
           .join("\n");
@@ -320,7 +320,7 @@ describe.skipIf(!ENABLED)("rabbitmq queue semantics — elixir leg (M-T4.4 slice
     const consumed = await settledCount(
       () =>
         REPLICA_PORTS.map((p) =>
-          countEvents(readFileSync(join(dir, `ship_api-${p}.log`), "utf8"), "channel_consumed"),
+          countEvents(readFileSync(join(dir, `ship-api-${p}.log`), "utf8"), "channel_consumed"),
         ).reduce((a, b) => a + b, 0),
       ORDERS,
     );
@@ -328,13 +328,13 @@ describe.skipIf(!ENABLED)("rabbitmq queue semantics — elixir leg (M-T4.4 slice
     const published = await settledCount(
       () =>
         countEvents(
-          readFileSync(join(dir, `sales_api-${SALES_PORT}.log`), "utf8"),
+          readFileSync(join(dir, `sales-api-${SALES_PORT}.log`), "utf8"),
           "channel_published",
         ),
       ORDERS,
     );
     expect(published).toBe(ORDERS);
-    const salesLog = readFileSync(join(dir, `sales_api-${SALES_PORT}.log`), "utf8");
+    const salesLog = readFileSync(join(dir, `sales-api-${SALES_PORT}.log`), "utf8");
     // §5: the envelope id IS the outbox row id — every publish comes from
     // the relay, never the inline tee.
     expect(salesLog).toContain("publish_from_relay");
@@ -367,7 +367,7 @@ describe.skipIf(!ENABLED)("rabbitmq queue semantics — elixir leg (M-T4.4 slice
     await waitFor(
       async () =>
         REPLICA_PORTS.some((p) =>
-          readFileSync(join(dir, `ship_api-${p}.log`), "utf8").includes("channel_dead_lettered"),
+          readFileSync(join(dir, `ship-api-${p}.log`), "utf8").includes("channel_dead_lettered"),
         ),
       10_000,
       "channel_dead_lettered announced by a replica",

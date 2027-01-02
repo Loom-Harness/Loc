@@ -46,7 +46,7 @@ describe("resolveTestId", () => {
     const target = resolveTestId(files, map, "products-list", source);
 
     expect(target).not.toBeNull();
-    expect(target!.file).toBe("web_app/src/pages/products/list.tsx");
+    expect(target!.file).toBe("web-app/src/pages/products/list.tsx");
     expect(target!.construct).toBe("WebApp.products.List");
     // The `.ddd` line it landed on has to be inside the ui declaration the
     // scaffold macro expanded — that is what the editor reveals.
@@ -64,7 +64,7 @@ describe("resolveTestId", () => {
     // longer id must not land on whichever line mentions the shorter one.
     const create = resolveTestId(files, map, "products-list-create", source);
     expect(create).not.toBeNull();
-    expect(create!.file).toBe("web_app/src/pages/products/list.tsx");
+    expect(create!.file).toBe("web-app/src/pages/products/list.tsx");
     const line = files.find((f) => f.path === create!.file)!.content.split("\n")[
       create!.generatedLine - 1
     ]!;
@@ -81,7 +81,7 @@ describe("resolveTestId", () => {
 
   it("never resolves to the emitted Playwright page objects", async () => {
     const { files, map, source } = await fixture();
-    // The same ids appear in `web_app/e2e/pages/*.ts`; those describe the
+    // The same ids appear in `web-app/e2e/pages/*.ts`; those describe the
     // page, they do not render it.
     const target = resolveTestId(files, map, "products-list", source);
     expect(target!.file).not.toContain("/e2e/");
@@ -91,10 +91,10 @@ describe("resolveTestId", () => {
     const { files, source } = await fixture();
     const target = resolveTestId(files, null, "products-list", source);
     expect(target).not.toBeNull();
-    expect(target!.file).toBe("web_app/src/pages/products/list.tsx");
+    expect(target!.file).toBe("web-app/src/pages/products/list.tsx");
     // No map → no construct, and the node path degrades to the file rather
     // than inventing one.
     expect(target!.construct).toBeUndefined();
-    expect(selectNodePath(target!)).toBe("web_app/src/pages/products/list.tsx");
+    expect(selectNodePath(target!)).toBe("web-app/src/pages/products/list.tsx");
   });
 });

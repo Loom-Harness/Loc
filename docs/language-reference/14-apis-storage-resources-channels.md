@@ -672,7 +672,7 @@ resource ordersState {
 ```
 
 ```sql
--- orders_svc/migrations/contexts/Orders/20260101000000_orders_initial.sql
+-- orders-svc/migrations/contexts/Orders/20260101000000_orders_initial.sql
 CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
@@ -688,7 +688,7 @@ resource orders { for: Shipping, kind: api, use: OrdersApi }
 ```
 
 ```python
-# ship_svc/app/resources/api_clients.py — generated typed client
+# ship-svc/app/resources/api_clients.py — generated typed client
 _orders_base_url = os.environ.get("ORDERS_URL", "http://localhost:3000")
 
 async def orders_create_order(body: object) -> OrderCreated:
@@ -698,11 +698,11 @@ async def orders_create_order(body: object) -> OrderCreated:
 
 ```yaml
 # docker-compose.yml — the address is derived, and startup ordered after the callee
-  ship_svc:
+  ship-svc:
     environment:
-      ORDERS_URL: "http://orders_svc:3000"
+      ORDERS_URL: "http://orders-svc:3000"
     depends_on:
-      orders_svc: { condition: service_healthy }
+      orders-svc: { condition: service_healthy }
 ```
 
 ### `File` fields need an object store
@@ -710,11 +710,11 @@ async def orders_create_order(body: object) -> OrderCreated:
 The `File` primitive is [chapter 4](04-type-system.md#file--a-stored-object-reference); the binding it needs is here. A deployable hosting a `File`-bearing aggregate must wire a `kind: objectStore` resource or it is `loom.file-field-needs-object-storage`. With one wired, the backend emits the store client plus the root-mounted upload/download routes:
 
 ```ts
-// orders_svc/host/app.ts
+// orders-svc/host/app.ts
 app.post("/api/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
 app.get("/api/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
 
-// orders_svc/resources/localDisk.ts — the `type: localDisk` client
+// orders-svc/resources/localDisk.ts — the `type: localDisk` client
 export const ordersFilesDir = process.env.ORDERS_FILES_URL_DIR ?? path.join(process.cwd(), "data", "ordersFiles");
 ```
 
@@ -832,7 +832,7 @@ deployable shipSvc   { platform: python contexts: [Shipping] channels: [lifecycl
 
 ```yaml
 # docker-compose.yml — the wired rabbitmq storage becomes a provisioned broker
-  ordersSvc:  # (service `orders_svc`)
+  ordersSvc:  # (service `orders-svc`)
     environment:
       CHANNEL_LIFECYCLE_BUS_URL: "amqp://orders_svc:dev-bus-orders_svc@bus:5672/loom"
   bus:

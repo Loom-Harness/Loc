@@ -139,10 +139,10 @@ describe("a declared test with no `verifies` is not an unknown test", () => {
       two.traceability!,
       ["R-001"],
       [
-        { name: "creates against hono_api", suite: "P e2e", status: "pass" },
-        { name: "creates against dotnet_api", suite: "P e2e", status: "pass" },
+        { name: "creates against hono-api", suite: "P e2e", status: "pass" },
+        { name: "creates against dotnet-api", suite: "P e2e", status: "pass" },
       ],
-      { serviceSlugs: ["hono_api", "dotnet_api"] },
+      { serviceSlugs: ["hono-api", "dotnet-api"] },
     );
     expect(v.requirements["R-001"].verdict).toBe("VERIFIED");
     expect(v.diagnostics.unknownTests).toEqual([]);
