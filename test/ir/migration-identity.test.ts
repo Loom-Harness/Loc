@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import type { MigrationStep, TableShape } from "../../src/ir/types/migrations-ir.js";
-import { entryIdentity } from "../../src/ir/util/migration-identity.js";
+import { entryIdentities } from "../../src/ir/util/migration-identity.js";
+
+const entryIdentity = (steps: MigrationStep[]): string => entryIdentities(steps).at(-1)!;
 
 const table: TableShape = {
   name: "lines",
@@ -76,8 +78,12 @@ describe("the identity of an applied migration", () => {
   // Stored in users' databases: a value here changes only for a migration that
   // does something else than before.
   it("keeps the values already stored", () => {
-    expect(entryIdentity(create())).toBe("9ru45i");
-    expect(entryIdentity(ALTERS)).toBe("5jvyda");
+    expect(entryIdentity(create())).toBe("2:9ru45i");
+    expect(entryIdentity(ALTERS)).toBe("2:5jvyda");
+  });
+
+  it("keeps the values of the former formula", () => {
+    expect(entryIdentities(create())[0]).toBe("vfk3r3");
   });
 
   it("ignores what the compiler notes beside the change", () => {

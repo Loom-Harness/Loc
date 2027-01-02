@@ -2258,8 +2258,10 @@ skipped. The journal and the ledger therefore also hold each entry's identity
 position. The identity is a hash of what the entry's steps do to the database
 (`src/ir/util/migration-identity.ts`): not of the SQL they render to, nor of the
 other facts a step records, so a later compiler answers the same identity for the
-same change. A ledger row written before the column existed is
-not judged.
+same change. A value carries the version
+of its formula (`2:9ru45i`). The journal also lists the identity under each older
+formula (`older`), so a stored value is compared with what its own formula gives; a
+row without one, or with one of a later compiler, is not judged.
 
 `when` is therefore the entry's **position in its chain's order**:
 `when = epochMillis(BASE_VERSION) + ordinal * 2`. The chain only grows at its
