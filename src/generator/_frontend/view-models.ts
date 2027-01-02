@@ -229,6 +229,8 @@ export interface FormFieldVM {
     | { kind: "enum"; valuesJson: string }
     | { kind: "ref"; optionsExpr: string; hookVar: string; hasDisplay: boolean }
     | { kind: "scalar"; element: FormScalarKind };
+  /** A `field-input-file` that holds a list of files. */
+  many?: true;
   /** RHF dotted path (e.g. "customerId", "price.amount"). */
   path: string;
   /** Humanised label, derived from the leaf path segment so nested

@@ -2027,6 +2027,12 @@ The gate is a hoisted `requires`, so it runs wherever the operation's gates run
 form also calls).  A client that echoes a whole read body back sends the masked
 key as `null`, so it is refused: send only the keys you mean to change.
 
+The update form does that (React on `shadcn`): it shows a masked field to a
+caller who reads it, and leaves the input and the key out for everyone else, so
+their save keeps the stored value.  The mask itself is never sent to a browser, so
+the form goes by the record: a field it answers `null` for is not shown, and an
+empty optional one is filled in through an operation of its own.
+
 The write side inherits the mask as a hoisted gate (above); a gate of your own
 on another field has the same shape:
 `operation update(…) requires <field> == this.<field> or <caller-check>`.

@@ -14,6 +14,13 @@ import {
 import { type ExprLeaves, jsExprLeavesFor } from "../../_walker/js-expr-leaves.js";
 import type { WalkerTarget } from "../../_walker/target.js";
 
+/** A `datetime` on a page is its ISO text, where the server holds a `Date`: the
+ *  operations that answer another instant answer text here. */
+const TEXT_INSTANTS: Readonly<Record<string, (recv: string) => string>> = {
+  "datetime.startOfDay": (recv) =>
+    `(new Date(${recv}).toISOString().slice(0, 10) + "T00:00:00.000Z")`,
+};
+
 /** The leaves of a live page, whose code names decimal.js's class `decimal`. */
 export function reactLeavesFor(decimal: string) {
   const leaves = jsExprLeavesFor(decimal);
@@ -44,7 +51,8 @@ export function reactLeavesFor(decimal: string) {
       args: readonly string[],
     ) =>
       (receiverType.kind === "primitive"
-        ? JS_LONG_INTRINSICS[intrinsicKey(receiverType.name, member)]?.(recv, [...args])
+        ? (JS_LONG_INTRINSICS[intrinsicKey(receiverType.name, member)]?.(recv, [...args]) ??
+          TEXT_INSTANTS[intrinsicKey(receiverType.name, member)]?.(recv))
         : undefined) ?? leaves.renderIntrinsic?.(receiverType, member, recv, args),
     renderCollectionOp: (spec: Parameters<NonNullable<ExprLeaves["renderCollectionOp"]>>[0]) =>
       spec.op === "sum"

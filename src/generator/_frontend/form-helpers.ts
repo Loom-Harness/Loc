@@ -235,6 +235,8 @@ export function formSeedTs(
   live = false,
   /** The fields the form's call gives, read off its `given` prop. */
   given: ReadonlySet<string> = new Set(),
+  /** The condition a masked field is shown under; hidden, it holds no value. */
+  shownWhen: ReadonlyMap<string, string> = new Map(),
 ): string {
   const entries = spec.fields.map((f) => {
     if (given.has(f.name)) {
@@ -249,6 +251,8 @@ export function formSeedTs(
     const zero = (): string =>
       zeroSeedTs(f, live) ??
       (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields, live));
+    const shown = shownWhen.get(f.name);
+    if (shown !== undefined) return `${f.name}: ${shown} ? ${seed ?? zero()} : undefined`;
     if (live && f.prefill.from === "record") {
       if (seedCtx.recordVar !== undefined && f.prefill.mayBeAbsent)
         return `${f.name}: ${unanswered(seedCtx.recordVar, f)} ? ${unseenTs(f)} : ${fromRecord}`;
