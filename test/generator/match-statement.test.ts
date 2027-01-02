@@ -145,11 +145,11 @@ describe("statement match — dotnet / java / python operation bodies", () => {
     const src = await fileOf("java", "/Order.java");
     expectBlock(src, [
       "switch (r) {",
-      "case stringOrRejected_string sCarrier -> {",
+      "case StringOrRejected_string sCarrier -> {",
       "var s = sCarrier.value();",
       "this.code = s;",
       "}",
-      "case stringOrRejected_Rejected e -> {",
+      "case StringOrRejected_Rejected e -> {",
     ]);
     expect(src).toContain("if (n != null) {");
   });

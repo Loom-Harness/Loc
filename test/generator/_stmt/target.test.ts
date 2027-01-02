@@ -320,7 +320,7 @@ describe("renderStmtsWith — `variant-match` dispatch", () => {
     // Arm bodies render first, through the same table; the arm read by its
     // body keeps its binding, the one whose body never reads it drops it.
     expect(calls.map((c) => c.kind)).toEqual(["assign", "emit", "variant-match"]);
-    expect(out).toBe("match#0/0<stringOrRejected>string s![assign#1/1]Rejected[emit#2/2]*");
+    expect(out).toBe("match#0/0<StringOrRejected>string s![assign#1/1]Rejected[emit#2/2]*");
   });
 
   it("passes the else body and marks a match that leaves a variant out", () => {

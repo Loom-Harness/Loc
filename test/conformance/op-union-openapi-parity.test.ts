@@ -76,12 +76,12 @@ interface Published {
 const EXPECTED: Published = {
   ops: {
     reject: {
-      success: "stringOrNotFoundSuccess",
+      success: "StringOrNotFoundSuccess",
       successTags: ["string"],
       errors: { "404": ["NotFoundProblem", "ProblemDetails"] },
     },
     hold: {
-      success: "stringOrOutOfStockSuccess",
+      success: "StringOrOutOfStockSuccess",
       successTags: ["string"],
       errors: { "409": ["OutOfStockProblem", "ProblemDetails"] },
     },

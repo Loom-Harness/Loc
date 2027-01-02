@@ -35,44 +35,44 @@ describe("java generator — exception-less operation returns", () => {
 
   it("emits the sealed domain union + variant records in the entity package", async () => {
     const files_ = await files();
-    const iface = javaFile(files_, `${ROOT}/features/orders/stringOrNotFound.java`)!;
+    const iface = javaFile(files_, `${ROOT}/features/orders/StringOrNotFound.java`)!;
     expect(iface).toContain(
-      "public sealed interface stringOrNotFound permits stringOrNotFound_string, stringOrNotFound_NotFound {",
+      "public sealed interface StringOrNotFound permits StringOrNotFound_string, StringOrNotFound_NotFound {",
     );
-    const err = javaFile(files_, `${ROOT}/features/orders/stringOrNotFound_NotFound.java`)!;
+    const err = javaFile(files_, `${ROOT}/features/orders/StringOrNotFound_NotFound.java`)!;
     expect(err).toContain(
-      "public record stringOrNotFound_NotFound(String resource) implements stringOrNotFound {",
+      "public record StringOrNotFound_NotFound(String resource) implements StringOrNotFound {",
     );
-    const ok = javaFile(files_, `${ROOT}/features/orders/stringOrNotFound_string.java`)!;
+    const ok = javaFile(files_, `${ROOT}/features/orders/StringOrNotFound_string.java`)!;
     expect(ok).toContain(
-      "public record stringOrNotFound_string(String value) implements stringOrNotFound {",
+      "public record StringOrNotFound_string(String value) implements StringOrNotFound {",
     );
   });
 
   it("renders the domain method returning tagged variant records", async () => {
     const entity = javaFile(await files(), `${ROOT}/features/orders/Order.java`)!;
-    expect(entity).toContain("public stringOrNotFound reject() {");
-    expect(entity).toContain("return new stringOrNotFound_NotFound(this.code);");
-    expect(entity).toContain("return new stringOrNotFound_string(this.code);");
+    expect(entity).toContain("public StringOrNotFound reject() {");
+    expect(entity).toContain("return new StringOrNotFound_NotFound(this.code);");
+    expect(entity).toContain("return new StringOrNotFound_string(this.code);");
   });
 
   it("emits the Jackson-polymorphic wire union with the pinned `type` tag", async () => {
-    const wire = javaFile(await files(), `${ROOT}/features/orders/stringOrNotFoundResponse.java`)!;
+    const wire = javaFile(await files(), `${ROOT}/features/orders/StringOrNotFoundResponse.java`)!;
     expect(wire).toContain(
       '@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")',
     );
     expect(wire).toContain(
-      '@JsonSubTypes.Type(value = stringOrNotFoundResponse_string.class, name = "string")',
+      '@JsonSubTypes.Type(value = StringOrNotFoundResponse_string.class, name = "string")',
     );
     expect(wire).toContain(
-      '@JsonSubTypes.Type(value = stringOrNotFoundResponse_NotFound.class, name = "NotFound")',
+      '@JsonSubTypes.Type(value = StringOrNotFoundResponse_NotFound.class, name = "NotFound")',
     );
   });
 
   it("service threads the union through: capture, save, publish, return", async () => {
     const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     expect(svc).toContain(
-      "    public stringOrNotFound accept(OrderId id, Integer expectedVersion) {",
+      "    public StringOrNotFound accept(OrderId id, Integer expectedVersion) {",
     );
     expect(svc).toContain("        var result = order.accept();");
     expect(svc).toContain("        repository.save(order);");
@@ -86,7 +86,7 @@ describe("java generator — exception-less operation returns", () => {
     );
     expect(c).toContain("return switch (result) {");
     expect(c).toContain(
-      "ResponseEntity.ok((stringOrNotFoundResponse) new stringOrNotFoundResponse_string(v.value()));",
+      "ResponseEntity.ok((StringOrNotFoundResponse) new StringOrNotFoundResponse_string(v.value()));",
     );
     expect(c).toContain("var problem = ProblemDetail.forStatus(404);");
     expect(c).toContain('problem.setTitle("Not Found");');

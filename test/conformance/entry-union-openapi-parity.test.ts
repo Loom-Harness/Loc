@@ -43,7 +43,7 @@ const ROUTES = [
     node: '"/peek/{account}"',
     path: "/api/peek/{account}",
     id: "peek",
-    success: "intOrPaymentDeclinedSuccess",
+    success: "IntOrPaymentDeclinedSuccess",
   },
 ] as const;
 

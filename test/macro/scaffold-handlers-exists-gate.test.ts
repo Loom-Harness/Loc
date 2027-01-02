@@ -30,7 +30,7 @@ const names = async (src: string) => {
 describe("handlers over an exists-gated operation", () => {
   it("mints no permission query for it", async () => {
     expect(GATED).not.toBe(BASE);
-    expect(await names(GATED)).not.toContain("canBumpOrder");
+    expect(await names(GATED)).not.toContain("CanBumpOrder");
   });
 
   it("validates clean", async () => {
