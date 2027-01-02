@@ -439,9 +439,7 @@ function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
 
 /** The list of a membership test, each value in the form the column takes. */
 function listValues(m: ListMembership, acc: string): string {
-  const list = filterValue(m.list, acc);
-  const type = columnTypeOf(m.value);
-  return type ? filterListOperand(type, list) : list;
+  return filterListOperand(m, filterValue(m.list, acc));
 }
 
 function filterValue(e: ExprIR, acc: string): string {
