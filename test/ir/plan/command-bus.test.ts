@@ -119,3 +119,23 @@ describe("busEntries", () => {
     ]);
   });
 });
+
+describe("finding the handler of one record", () => {
+  it("does not read the context's records again for each workflow", async () => {
+    const ctx = await ordering(
+      [1, 2, 3, 4, 5]
+        .map((n) => `workflow W${n} { create(o: Order id) { send Orphan { orderId: o } } }`)
+        .join("\n      "),
+    );
+    let read = 0;
+    const counted = Object.defineProperty({ ...ctx }, "payloads", {
+      get: () => {
+        read++;
+        return ctx.payloads;
+      },
+    });
+    expect(handlerFor(counted, "ShipOrder")?.handler.name).toBe("ShipOrderHandler");
+    expect(handlerFor(counted, "StartW4")?.handler).toMatchObject({ workflow: "W4" });
+    expect(read).toBeLessThan(3);
+  });
+});

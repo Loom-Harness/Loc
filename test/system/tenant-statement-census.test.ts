@@ -24,6 +24,9 @@ const CASES = [
 
 const WRITE = /\.(?:update|delete)\(schema\.|\.native(?:Update|Delete)\(/;
 const UPSERT = /\.onConflictDoUpdate\(|\bem\.upsert(?:Many)?\(/;
+/** An upsert that leaves the row it meets as it is overwrites nothing, like Drizzle's
+ *  `onConflictDoNothing`. */
+const KEEPS = /\bonConflictAction: "ignore"/;
 const READ = /\.from\(schema\.|\bem\.find(?:One)?\(/;
 
 interface Statement {
@@ -84,6 +87,7 @@ describe.each([undefined, "mikroorm"] as const)("a statement on tenant data (%s)
         }
         for (const s of statements(files.get(path)!, UPSERT)) {
           seen++;
+          if (KEEPS.test(s.text)) continue;
           if (!/tenant/i.test(overwritesBy(s.text)))
             open.push(`${agg.name}.${s.method}: ${s.text}`);
         }

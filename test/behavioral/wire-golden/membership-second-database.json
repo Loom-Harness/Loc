@@ -42,7 +42,7 @@
         "invitedAt": "<timestamp>",
         "name": "",
         "role": "clerk",
-        "rowVersion": 1,
+        "rowVersion": 2,
         "status": "active",
         "tenant": "<uuid>",
         "user": "bob"

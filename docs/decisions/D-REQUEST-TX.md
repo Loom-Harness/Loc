@@ -39,15 +39,19 @@ commits it before the answer goes out.
 - **What a store keeps** (`keep` in `platform/work.ts`) lives as long as the transaction and
   goes with a savepoint that is rolled back.
 - **A load always reads the root.**  One transaction can hold several callers, so the database
-  says each time who sees the row.  Its parts and lists come from memory while the root has
-  the version they were read with, or this transaction has saved it since, and until this
-  transaction changes one of them.
-- **A save compares with the rows its load kept** (`platform/kept-rows.ts`), as long as the
-  root still has the version (`xmin`) it was loaded with; otherwise it reads the stored rows
-  again, and the last write wins.  A reference list is always read again: deleting its target
-  shortens it and leaves the root as it is.  A statement run by hand on a part's table alone
-  is not seen: a later load in the transaction may answer the row as it was, and the save
-  leaves it as it is.
+  says each time who sees the row.  Its parts and lists come from memory
+  (`platform/kept-rows.ts`) while the root has the version they were read with, or, of an
+  aggregate without one, where they were read after this transaction saved the root and so
+  locked its row; and until this transaction changes one of them.
+- **A save compares with the rows as its request loaded them** (`rowsBefore` in
+  `platform/gate.ts`), and writes only what the request changed.  With
+  `is optimisticallyConcurrent` the version proves that they are still what is stored.
+  Without it they may not be, and what another request added stays; what has no key of its own
+  (a list of values, a part held once) is as the last save left it.  PostgreSQL's `xmin` is not
+  used: the capability is the one mechanism against lost changes.  A statement run by hand on a
+  part's table alone is not seen: a later load in the transaction may answer the row as it was.
+- **A save locks nothing ahead of its UPDATE.**  A `SELECT … FOR UPDATE` of a root waits for
+  every request that holds a foreign key to the row, and two of those deadlock.
 
 **Rationale.** A page and its total read in two transactions can disagree, and a request that
 fails halfway through several bodies must keep nothing.  A savepoint per repository call

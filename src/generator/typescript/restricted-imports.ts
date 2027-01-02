@@ -103,7 +103,7 @@ const KINDS = {
   gates: isGatesFile,
   /** `platform/gate.ts`: what each row has passed. */
   gateRecords: (path) => path === NODE_FILES.gate,
-  /** `platform/kept-rows.ts`: the rows below a root, from its load to its save. */
+  /** `platform/kept-rows.ts`: the rows below a root, from one load to the next. */
   keptRows: (path) => path === NODE_FILES.keptRows,
   /** `platform/cache/by-id-cache.ts`: a copy of the rows, kept elsewhere. */
   byIdCache: (path) => path === NODE_FILES.byIdCache,
@@ -247,6 +247,8 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
       "saved",
       "stored",
       "removed",
+      "rowsBefore",
+      "belowStored",
       "loadedTenant",
       "storedTenant",
       "LostRow",
@@ -358,7 +360,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("keptRows"),
-    names: ["keptBelow", "keepLoaded", "keepSaved", "updateKept"],
+    names: ["keptBelow", "keepLoaded", "keepSaved"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
   },

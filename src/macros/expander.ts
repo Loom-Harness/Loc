@@ -32,7 +32,13 @@ import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
 import { contextMembers, redecideBuiltins } from "../language/builtin-libraries.js";
-import { composedFor, readingLastGood, rootToRead } from "../language/composed-roots.js";
+import {
+  composedFor,
+  contextsAmong,
+  declarationsIn,
+  readingLastGood,
+  rootToRead,
+} from "../language/composed-roots.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
   type Aggregate,
@@ -59,6 +65,7 @@ import {
   isProjection,
   isProperty,
   isRetrieval,
+  isRolesBlock,
   isSubdomain,
   isSystem,
   isTenancyBlock,
@@ -406,13 +413,19 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     }
   };
   const scan = (root: Model, own: boolean): void => {
-    const declare = (into: Declared, name: string, node: AstNode): void => {
+    const declare = (into: Declared, name: string | undefined, node: AstNode): void => {
+      if (name === undefined) return;
       const known = into.get(name) ?? [];
       if (!own) outside.add(node);
       into.set(name, [...(own ? known.filter((n) => !outside.has(n)) : known), node]);
     };
-    for (const node of AstUtils.streamAllContents(root)) {
+    for (const node of declarationsIn(root)) {
       if (own) stateFact(node);
+      // Permissions and roles stand in a block of their own.
+      if (isSubdomain(node))
+        for (const p of node.permissions.flatMap((b) => b.decls))
+          declare(inv.Permission, p.name, p);
+      else if (isRolesBlock(node)) for (const r of node.decls) declare(inv.Role, r.name, r);
       const named = node as AstNode & { name?: string };
       if (typeof named.name !== "string") continue;
       if (isAggregate(node)) declare(inv.Aggregate, named.name, node);
@@ -427,8 +440,6 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       // Function form only — `returnType` present discriminates
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
       else if (isPolicyDecl(node) && node.returnType) declare(inv.Policy, named.name, node);
-      else if (node.$type === "PermissionDecl") declare(inv.Permission, named.name, node);
-      else if (node.$type === "RoleDecl") declare(inv.Role, named.name, node);
       else if (node.$type === "Api") declare(inv.Api, named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
     }
@@ -475,7 +486,7 @@ function expandModel(
   }
   // A macro wins a name collision with a capability, so a capability named
   // like a macro would never be applied anywhere.
-  for (const node of AstUtils.streamAllContents(model)) {
+  for (const node of declarationsIn(model)) {
     if (isCapability(node) && lookupMacro(node.name)) {
       recordDiagnostic(doc, {
         severity: "error",
@@ -517,7 +528,7 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
   const buildRef = buildCapabilityRef;
   // A ui comes after the contexts it shows, those of other files included: its
   // scaffolded frame asks which handlers they carry (`stdlib/scaffold/_frame.ts`).
-  for (const node of [...AstUtils.streamAllContents(model)].filter(isUi)) {
+  for (const node of declarationsIn(model).filter(isUi)) {
     expandHost(node, "ui", doc, inv, buildRef);
   }
   // An aggregate the first sweep spliced in (a `<X>Share` of `has sharing`) is
@@ -526,7 +537,7 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
   if (!hasSyntaxErrors(doc)) spliceAggregateRepositories(model);
   // Second sweep: `late` macros (they read the finished aggregate surface of
   // their scope), now that every aggregate's own `with` clause has spliced.
-  for (const node of [...AstUtils.streamAllContents(model)]) {
+  for (const node of declarationsIn(model)) {
     const kind = isUi(node)
       ? "ui"
       : isBoundedContext(node)
@@ -555,13 +566,12 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
 }
 
 function redecideContextBuiltins(model: Model): void {
-  for (const node of AstUtils.streamAllContents(model))
-    if (isBoundedContext(node)) redecideBuiltins(node);
+  for (const ctx of contextsAmong(model.members)) redecideBuiltins(ctx);
 }
 
 /** Give every aggregate that has none its repository node. */
 function spliceAggregateRepositories(model: Model): void {
-  for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
+  for (const ctx of contextsAmong(model.members)) {
     const repos = aggregateRepositories(ctx);
     if (repos.length > 0) spliceIntoTarget(ctx, repos);
   }

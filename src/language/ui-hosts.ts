@@ -3,7 +3,7 @@
 
 import { type AstNode, AstUtils } from "langium";
 import { hostReadsThroughApis } from "../platform/reads-through-apis.js";
-import { projectNodes } from "./composed-roots.js";
+import { projectDeclarations } from "./composed-roots.js";
 import {
   type Deployable,
   isBoundedContext,
@@ -16,12 +16,11 @@ import {
 /** Every deployable of the project that hosts the ui, in whatever file it is
  *  written, found by name: macros run before linking. */
 export function uiHosts(ui: Ui): Deployable[] {
-  return projectNodes(ui)
+  return projectDeclarations(ui)
     .filter(isDeployable)
     .filter((d) =>
       [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].some((r) => r?.$refText === ui.name),
-    )
-    .toArray();
+    );
 }
 
 /** The backend a deployable's frontend is generated against: the one it targets, else itself. */
@@ -39,7 +38,7 @@ export function servedContexts(from: AstNode): ReadonlySet<string> {
   const uis = ui
     ? [ui]
     : AstUtils.getContainerOfType(from, isComponent)
-      ? projectNodes(from).filter(isUi).toArray()
+      ? projectDeclarations(from).filter(isUi)
       : [];
   return new Set(
     uis.flatMap(uiHosts).flatMap((d) => backendOf(d).contextRefs.map((c) => c.$refText)),

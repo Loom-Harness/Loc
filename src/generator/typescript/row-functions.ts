@@ -10,7 +10,13 @@
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../../ir/util/value-collections.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
-import { keepLoadedLine, keepsRowsBelow } from "./child-rows.js";
+import {
+  hasRowsBelow,
+  keepLoadedLine,
+  keepsRowsBelow,
+  loadedVersion,
+  ROWS_BELOW,
+} from "./child-rows.js";
 import { markLoaded } from "./marked-rows.js";
 import { type PartPlace, placesBelow } from "./part-rows.js";
 import { domainClassType } from "./render-module-expr.js";
@@ -40,6 +46,7 @@ export const drizzleRows = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): Ro
     part: (part) => rowOf(tsTableConst(part.name)),
     list: (list) => rowOf(list.tableConst),
     own: () => undefined,
+    ...(hasRowsBelow(agg) ? { below: ROWS_BELOW } : {}),
   };
 };
 
@@ -151,7 +158,7 @@ export function fromRow(
   return {
     functions: [...functions].map(([name, lines]) => ({ name, lines })),
     stored,
-    root: (row, loaded) => markLoaded(agg, ctx, stored(row, loaded)),
+    root: (row, loaded) => markLoaded(agg, ctx, stored(row, loaded), undefined, store.below),
     part,
     parts: (place, rows) =>
       givenOfPart(agg, ctx, store, place).length === 0
@@ -218,7 +225,7 @@ export function loadedRootLines(
   const read = "__read__0";
   return [
     `${indent}const ${read} = ${from.stored(row, "locals")};`,
-    keepLoadedLine(agg, ctx, { indent, work, xmin: `${row}.xmin`, read }),
-    `${indent}const loaded = ${markLoaded(agg, ctx, read)};`,
+    keepLoadedLine(agg, ctx, { indent, work, version: loadedVersion(agg, row), read }),
+    `${indent}const loaded = ${markLoaded(agg, ctx, read, undefined, ROWS_BELOW)};`,
   ];
 }

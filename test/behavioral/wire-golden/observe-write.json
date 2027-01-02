@@ -167,7 +167,7 @@
         "id": "<volatile:key>",
         "qty": 5,
         "revision": 3,
-        "rowVersion": 1,
+        "rowVersion": 3,
         "title": "second"
       }
     },
@@ -257,7 +257,7 @@
         "id": "<volatile:key>",
         "qty": 6,
         "revision": 4,
-        "rowVersion": 1,
+        "rowVersion": 4,
         "title": "locked"
       }
     },
@@ -305,7 +305,7 @@
             "id": "<volatile:key>",
             "qty": 6,
             "revision": 4,
-            "rowVersion": 1,
+            "rowVersion": 4,
             "title": "locked"
           }
         ],

@@ -12,6 +12,8 @@
 import { factsFor } from "../../platform/metadata.js";
 import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
 import type { ApiIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
+import { hasSavePreconditions } from "../util/save-preconditions.js";
+import { aggregateIsVersioned } from "../util/versioned-capability.js";
 
 /** True when `platform` names a live (unfrozen) target. */
 export function isLivePlatform(platform: string): boolean {
@@ -110,7 +112,14 @@ export function contextForDeployable<C extends BoundedContextIR>(
   return withReadsBeforeWrites(withBuiltinsWhereLive(ctx, live), live);
 }
 
-/** `ctx` carrying the read-before-write order when `live` (idempotent). */
+/** `ctx` carrying what a live backend alone does, when `live` (idempotent): the
+ *  read-before-write order, and the row version checked beside save-time preconditions. */
 export function withReadsBeforeWrites<C extends BoundedContextIR>(ctx: C, live: boolean): C {
-  return live && !ctx.readsBeforeWrites ? { ...ctx, readsBeforeWrites: true } : ctx;
+  if (!live || ctx.readsBeforeWrites) return ctx;
+  const aggregates = ctx.aggregates.map((a) =>
+    aggregateIsVersioned(a) && hasSavePreconditions(a)
+      ? { ...a, versionBesidePreconditions: true as const }
+      : a,
+  );
+  return { ...ctx, aggregates, readsBeforeWrites: true };
 }

@@ -73,7 +73,6 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { RUNTIME_ROW_TENANT, TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import { keepsRowsBelow } from "../child-rows.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { authModule, NODE_MODULES } from "../layout.js";
@@ -414,18 +413,6 @@ function renderValueCollectionRowEntities(
 export function valueCollectionRowClassOf(vc: { tableConst: string }): string {
   return `${upperFirst(vc.tableConst)}Row`;
 }
-
-/** The version Postgres gives a root's row (`rootUpdate` in `child-rows.ts`), where a save
- *  asks for it. */
-const XMIN: MikroColumn = {
-  prop: "xmin",
-  mikroType: "string",
-  tsType: "string",
-  nullable: false,
-  primary: false,
-  formula: "${cols}.xmin::text",
-  lazy: true,
-};
 
 /** The Row columns of an aggregate's root, `X id[]` lists left out.  `listOf` is
  *  where a list of value objects is read from: its child table, unless the row
@@ -1281,7 +1268,7 @@ export function renderMikroEntities(
         ? documentColumnsOf(agg)
         : embedded
           ? embeddedColumnsOf(agg, ctx)
-          : [...columnsOf(agg, ctx), ...(keepsRowsBelow(agg) ? [XMIN] : [])];
+          : columnsOf(agg, ctx);
     const cls = heldRowClassOf(agg, opts.holderOf?.(agg) ?? ctx);
     const schemaName = `${cls}Schema`;
     schemaNames.push(schemaName);
@@ -1314,7 +1301,7 @@ export function renderMikroEntities(
     const concreteCols = concretes.map((c) => ({
       agg: c,
       cls: rowClassOf(c.name),
-      cols: [...tphConcreteColumns(c, agg, taken, ctx), ...(keepsRowsBelow(c) ? [XMIN] : [])],
+      cols: tphConcreteColumns(c, agg, taken, ctx),
     }));
     // A TPH root's `discriminatorMap` names the concrete CLASSES, so every class
     // of the hierarchy is declared before the first schema is built.

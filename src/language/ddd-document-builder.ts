@@ -15,6 +15,7 @@
 // documents wait.
 
 import {
+  type BuildOptions,
   Cancellation,
   DefaultDocumentBuilder,
   DocumentState,
@@ -29,6 +30,7 @@ import { expandDocuments, getMacroRefDeps, macroDiagnostics } from "../macros/in
 import { keepLastGood, lastGoodRoot, rebindRoot } from "./composed-roots.js";
 import { declarationsOf } from "./declarations-text.js";
 import type { Model } from "./generated/ast.js";
+import { startReading, stopReading } from "./read-run.js";
 import { sameTree } from "./same-tree.js";
 import { connectedTo } from "./validators/composition.js";
 
@@ -47,6 +49,9 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
   /** The files that composed with an edited one before the edit, until they are checked
    *  again: once an import is gone nothing else leads to them. */
   private readonly apart = new Set<string>();
+  /** The files with a syntax error that were so while another file was edited: what was
+   *  checked then read them broken, and nothing else says so once they are repaired. */
+  private readonly readBroken = new Set<string>();
   /** The last edit left its file with a syntax error. */
   private halfTyped = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -112,13 +117,24 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
         continue;
       }
       keepLastGood(doc, undefined);
-      if (!good || declarationsOf(good) !== declarationsOf(doc.parseResult.value as Model))
+      if (
+        this.readBroken.delete(key) ||
+        !good ||
+        declarationsOf(good) !== declarationsOf(doc.parseResult.value as Model)
+      )
         this.moved.add(key);
     }
-    if (edited.size > 0 || deleted.length > 0) this.halfTyped = halfTyped.length > 0;
+    if (edited.size > 0 || deleted.length > 0) {
+      this.halfTyped = halfTyped.length > 0;
+      for (const doc of this.langiumDocuments.all) {
+        const key = doc.uri.toString();
+        if (hasSyntaxErrors(doc) && !edited.has(key)) this.readBroken.add(key);
+      }
+    }
     for (const uri of deleted) {
       halfTyped = halfTyped.filter((key) => key !== uri.toString());
       this.moved.add(uri.toString());
+      this.readBroken.delete(uri.toString());
     }
     if (this.moved.size > 0 || halfTyped.length > 0) for (const key of before) this.apart.add(key);
     for (const key of this.project([...this.moved, ...halfTyped, ...this.apart]))
@@ -142,6 +158,22 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
     if (!this.owed.has(key)) return false;
     const doc = this.langiumDocuments.all.find((d) => d.uri.toString() === key);
     return !!doc && doc.state >= DocumentState.Linked;
+  }
+
+  /** The phases up to validation write to the trees, and validation, the last one, only
+   *  reads them: its runs share what they read. */
+  protected override async buildDocuments(
+    documents: LangiumDocument[],
+    options: BuildOptions,
+    cancelToken: Cancellation.CancellationToken,
+  ): Promise<void> {
+    const validating = this.onBuildPhase(DocumentState.IndexedReferences, startReading);
+    try {
+      await super.buildDocuments(documents, options, cancelToken);
+    } finally {
+      validating.dispose();
+      stopReading();
+    }
   }
 
   /** What an owed document holds of the macros is older than the files it names, so

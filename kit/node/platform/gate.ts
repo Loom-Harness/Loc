@@ -25,6 +25,7 @@
 //
 // One entry can work in several tenants (`with currentTenant = …`), so a row that belongs
 // to a tenant is changed and stored by a caller of that tenant only (`ownRow`).
+import { copied } from "./changes";
 import type { Acted, InstanceOf } from "./row";
 import {
   afterwards,
@@ -69,7 +70,14 @@ interface RowRecord {
   takenOn?: HandedWork<unknown>;
   /** The operation of the running act answered an error, and its changes are undone. */
   undone?: boolean;
+  /** Lists the rows below the root, as a save writes them. */
+  below?: RowsBelow | undefined;
+  /** What `below` answered before the first change that is not stored yet. */
+  before?: object | undefined;
 }
+
+/** Lists the rows of the parts and lists of a row. */
+type RowsBelow = (row: never) => object;
 
 interface Owner {
   /** The tenant the row names; empty on a row that is not stored yet. */
@@ -201,13 +209,15 @@ function same(a: unknown, b: unknown): boolean {
 /** Records that a store on `work` loaded `row`; `field` names its tenant.  Answers the
  *  copy the body holds of it: with its changes, where some are not stored yet, and as
  *  the database has it now, where the body stored it since.  A row somebody else
- *  changed in between is a new copy, and saving the first is still a version conflict.
+ *  changed in between is a new copy; whether the first can still be saved is for its store
+ *  to say.  `below` lists the rows of its parts and lists, for the save (`rowsBefore`).
  *  Only a store may import it. */
 export function asLoaded<Marked>(
   work: HandedWork<unknown>,
   row: (Marked | InstanceOf<Marked>) & object,
   field?: keyof InstanceOf<Marked>,
   shared = false,
+  below?: (row: InstanceOf<Marked>) => object,
 ): Marked {
   const body = bodyOf(work);
   const alone = aside.has(work);
@@ -223,14 +233,17 @@ export function asLoaded<Marked>(
     if (settled && record.behind && !older) {
       Object.assign(held, row);
       record.behind = false;
+      record.below = below;
+      record.before = undefined;
     }
     if (!settled || older || same(held, row)) {
+      record.below ??= below;
       record.owner?.takenIn.add(tenantOf(work));
       if (record.owner !== undefined && settled) record.owner.stored = record.owner.tenant();
       return held as Marked;
     }
   }
-  const made = { entry: entryOf(work), body, acts: [], owner: ownerOf(work, row, field, shared) };
+  const made = { entry: entryOf(work), body, acts: [], owner: ownerOf(work, row, field, shared), below };
   if (made.owner !== undefined) made.owner.stored = made.owner.tenant();
   records.set(row, made);
   if (!alone) keep(made, row);
@@ -318,16 +331,18 @@ export function change<Result>(
   operation: () => Result,
   errors: readonly string[] = [],
 ): Result {
+  const record = records.get(row)!;
+  if (record.below !== undefined) record.before ??= copied(record.below(row as never));
   const undo = errors.length > 0 ? undoOf(row) : undefined;
   try {
     const result = operation();
     if (undo !== undefined && errors.includes((result as { type: string }).type)) {
       undo();
-      records.get(row)!.undone = true;
+      record.undone = true;
     }
     return result;
   } catch (err) {
-    records.get(row)!.spent = `${act} failed partway through it: load it again to change it`;
+    record.spent = `${act} failed partway through it: load it again to change it`;
     throw err;
   }
 }
@@ -441,6 +456,20 @@ class LateWidenedRead extends Error {
  *  committed or not. */
 export function onceSettled(row: object, body: () => Promise<void>): Promise<void> {
   return afterwards(records.get(row)!.takenOn!, body);
+}
+
+/** The rows below the root of `row` as they were when it was loaded, or last stored, which its
+ *  save compares with: it writes what this request changed, and leaves alone what another has
+ *  added since.  Undefined where no act has changed the row.  Only a store may import it. */
+export const rowsBefore = <Rows>(row: object): Rows | undefined =>
+  records.get(row)?.before as Rows | undefined;
+
+/** Notes that a store has written `row` and what is below it.  Only a store may import it. */
+export function belowStored<Row extends object>(row: Row, below: (row: Row) => object): void {
+  const record = records.get(row);
+  if (record === undefined) return;
+  record.below = below;
+  record.before = undefined;
 }
 
 /** The tenant `row` was stored under when it was loaded, which its UPDATE and its DELETE

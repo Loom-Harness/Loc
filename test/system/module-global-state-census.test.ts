@@ -286,10 +286,15 @@ const PINNED: Record<string, Pin> = {
       "Late-bound `printStmt` reference, installed once to break the " +
       "print-expr / print-stmt import cycle.  Never reassigned per call.",
   },
-  "src/language/validators/model-contents.ts:active": {
+  "src/language/read-run.ts:active": {
     discipline: "scoped-restore",
     reason:
-      "Per-validation-run contents cache: `withModelContentsCache` installs a fresh map for one synchronous `DddValidator.check` and clears it in a `finally` (a nested call reuses the outer map); outside a run `modelContents` walks fresh.",
+      "Per-validation-run memory: `asReadRun` installs it for one synchronous `DddValidator.check` and clears it in a `finally` (a nested call reuses the outer one); outside a run `oncePerRun` computes afresh.",
+  },
+  "src/language/read-run.ts:shared": {
+    discipline: "keyed-cache",
+    reason:
+      "The memory the validation runs of one build share, keyed by AST root.  `DddDocumentBuilder.buildDocuments` opens it for the last phase, which writes nothing, and drops it in a `finally`.",
   },
   "src/generator/_i18n/rule-text.ts:live": {
     discipline: "scoped-restore",

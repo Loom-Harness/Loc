@@ -66,6 +66,8 @@ const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
     "consumed in the IR by `validateLoweringViolations` (src/ir/validate/checks/lowering-checks.ts): a model carrying one is refused as `loom.ir-ill-formed` before any target runs",
   ancestors:
     "consumed in the IR by `flowScope` (src/ir/enrich/mask-members.ts): a row handed on under a base's name is still the row, so what a `derived` reads through it is hidden; the targets render the masks that answers",
+  versionBesidePreconditions:
+    "consumed in the IR by `savesByVersion` and the write contracts beside it (src/ir/enrich/version-check.ts), which the node save builders and routes ask",
   founderRole:
     "read by the conformance gate (src/conformance/probes.ts, outside the scanned dirs) to seat a member; the targets get the role from the founding listener the macro writes",
   unresolvedTypes:

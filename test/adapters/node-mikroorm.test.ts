@@ -483,7 +483,9 @@ language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Train
       "await em.nativeDelete(TrainerPartyRow, { trainerId: trainer.id as string, pokemonId: { $in: batch } });",
     );
     expect(repo).toContain("of batches(trainerPartyChanges.added)");
-    expect(repo).toContain("await em.insertMany(TrainerPartyRow, batch);");
+    expect(repo).toContain(
+      'await em.upsertMany(TrainerPartyRow, batch, { onConflictFields: ["trainerId", "pokemonId"], onConflictAction: "ignore" });',
+    );
     // Delete — clear pivot rows (no FK cascade) then the root.
     expect(repo).toContain("await em.nativeDelete(TrainerPartyRow, { trainerId: id as string });");
     // The `party` column is NOT on the aggregate Row (it lives in the pivot).
