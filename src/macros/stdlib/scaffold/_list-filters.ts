@@ -136,6 +136,20 @@ function conditionsOf(f: Property, kind: FilterKind): Expression[] {
   ];
 }
 
+/** Why a list cannot name a field. */
+const REFUSED = {
+  unknown: (p: Refused) => diagMessage("loom.scaffold-list-field#unknown", p),
+  twice: (p: Refused) => diagMessage("loom.scaffold-list-field#twice", p),
+  hidden: (p: Refused) => diagMessage("loom.scaffold-list-field#hidden", p),
+  classified: (p: Refused) => diagMessage("loom.scaffold-list-field#classified", p),
+  unserved: (p: Refused) => diagMessage("loom.scaffold-list-field#unserved", p),
+  token: (p: Refused) => diagMessage("loom.scaffold-list-field#token", p),
+  text: (p: Refused) => diagMessage("loom.scaffold-list-field#text", p),
+  kind: (p: Refused) => diagMessage("loom.scaffold-list-field#kind", p),
+  name: (p: Refused) => diagMessage("loom.scaffold-list-field#name", p),
+};
+type Refused = { aggregate: string; name: string; arg: string; given?: string };
+
 /** What a list is searched in and filtered by. */
 export interface ListFilters {
   readonly search: readonly Property[];
@@ -156,21 +170,10 @@ export function listFilters(
   // The list of an abstract base answers every row (`loom.repository-base-read`).
   if (agg.isAbstract) return { search: [], filter: [] };
   const fields = fieldsOf(agg);
-  const refuse = (
-    reason:
-      | "unknown"
-      | "twice"
-      | "name"
-      | "text"
-      | "kind"
-      | NonNullable<ReturnType<typeof withheld>>,
-    name: string,
-    arg: string,
-    given?: string,
-  ): undefined => {
+  const refuse = (reason: keyof typeof REFUSED, name: string, arg: string, given?: string) => {
     report?.(
       "loom.scaffold-list-field",
-      diagMessage(`loom.scaffold-list-field#${reason}`, { aggregate: agg.name, name, arg, given }),
+      REFUSED[reason]({ aggregate: agg.name, name, arg, given }),
     );
     return undefined;
   };

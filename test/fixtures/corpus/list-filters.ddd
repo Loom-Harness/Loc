@@ -75,6 +75,7 @@ system ListFilters {
     DeskApi.createTask(title: "Secret door", note: null, status: Open, urgent: false, points: 9, cost: "99.00", due: null, day: null, assignee: null, draft: true, pay: 1, pin: "x4", tags: [])
     let gone = DeskApi.createTask(title: "Old door", note: null, status: Open, urgent: false, points: 9, cost: "99.00", due: null, day: null, assignee: null, draft: false, pay: 1, pin: "x5", tags: [])
     DeskApi.softDeleteTask(id: gone.id)
+    expect(DeskApi.listOrgs(q: "acme").total).toBe(1)
     as { id: "zed", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     DeskApi.createTask(title: "Bolt door", note: null, status: Open, urgent: true, points: 1, cost: "10.50", due: "2027-01-31T10:00:00Z", day: "2027-01-31", assignee: null, draft: false, pay: null, pin: "x6", tags: [])
 
@@ -128,11 +129,31 @@ system ListFilters {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "boss" }
     expect(DeskApi.listTasks(q: "door").total).toBe(4)
     expect(DeskApi.listTasks(draft: true).items.map(t => t.title).join(",")).toBe("Secret door")
+
+    // What another tenant's list leaves out, its caller cannot read or write either.
+    as { id: "zed", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(DeskApi.getTaskById(id: door.id)).toThrow(404)
+    expect(DeskApi.getPersonById(id: ann.id)).toThrow(404)
+
+    // A changed row is found by what it holds now.
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "boss" }
+    DeskApi.updatePerson(id: bea.id, name: "Beatrix")
+    expect(DeskApi.getPersonById(id: bea.id).name).toBe("Beatrix")
+    expect(DeskApi.listPeople(q: "beat").total).toBe(1)
+    // `restore` reads the row through the same filter, so it finds none.
+    expect(DeskApi.restoreTask(id: gone.id)).toThrow(404)
+    DeskApi.updateTask(id: roof.id, title: "Roof", note: "fixed", status: Open, urgent: false, points: 3, cost: "30.00", due: null, day: null, assignee: null, draft: false, pay: 90, pin: "x3", tags: [])
+    expect(DeskApi.getTaskById(id: roof.id).status).toBe(Open)
+    expect(DeskApi.listTasks(status: [Done]).total).toBe(0)
+    DeskApi.destroyTask(id: door.id)
+    expect(DeskApi.listTasks(q: "front").total).toBe(0)
+    DeskApi.destroyPerson(id: ann.id)
+    expect(DeskApi.listPeople(q: "ann").total).toBe(0)
   }
 
   test e2e "a list kept as documents is searched and filtered alike" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
-    DeskApi.createSheet(title: "Floor plan", status: Open, due: "2027-01-31T10:00:00Z", points: 1)
+    let plan = DeskApi.createSheet(title: "Floor plan", status: Open, due: "2027-01-31T10:00:00Z", points: 1)
     DeskApi.createSheet(title: "Price list", status: Done, due: null, points: 2)
     as { id: "zed", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     DeskApi.createSheet(title: "Floor sweep", status: Open, due: null, points: 1)
@@ -144,6 +165,11 @@ system ListFilters {
     expect(DeskApi.listSheets(dueBefore: "2027-02-01T00:00:00Z").length).toBe(1)
     expect(DeskApi.listSheets(dueFrom: "2027-02-01T00:00:00Z").length).toBe(0)
     expect(DeskApi.listSheets(pointsTo: 1, status: [Open, Done]).length).toBe(1)
+    DeskApi.updateSheet(id: plan.id, title: "Ground plan", status: Done, due: null, points: 1)
+    expect(DeskApi.getSheetById(id: plan.id).title).toBe("Ground plan")
+    expect(DeskApi.listSheets(q: "floor").length).toBe(0)
+    DeskApi.destroySheet(id: plan.id)
+    expect(DeskApi.listSheets().length).toBe(1)
   }
 }
 

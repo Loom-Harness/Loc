@@ -191,6 +191,9 @@ system WordSearch {
     expect(LibraryApi.findBooks(q: "tolkien").length).toBe(0)
     expect(LibraryApi.findCards(q: "tolkien").length).toBe(0)
     expect(LibraryApi.listBooks().total).toBe(2)
+    expect(LibraryApi.listCards().length).toBe(2)
+    expect(LibraryApi.listEntries().length).toBe(3)
+    expect(LibraryApi.entryEvents(id: entry.id).total).toBe(1)
   }
 }
 

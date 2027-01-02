@@ -49,6 +49,7 @@ const FIXTURES = [
   "row-security",
   "base-reference",
   "hand-written-tenant",
+  "list-filters",
   "tenant-child-rows",
   "extern-write-rules",
   "foreign-id-check",
