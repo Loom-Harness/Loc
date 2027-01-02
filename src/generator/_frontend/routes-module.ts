@@ -65,6 +65,21 @@ function heldAs(type: TypeIR): "number" | "bigint" | "boolean" | "Decimal" | und
   return t.name === "int" || t.name === "decimal" ? "number" : undefined;
 }
 
+/** What one value of a list parameter is.  The query string repeats the
+ *  parameter once per value, so an empty list sends none. */
+function listElement(type: TypeIR): TypeIR | undefined {
+  const t = type.kind === "optional" ? type.inner : type;
+  return t.kind === "array" ? t.element : undefined;
+}
+
+/** The `[name, text]` pairs a query string is built of, for the parameters in
+ *  `types`: a value left out sends no pair, a list one per element. */
+function queryPairs(types: readonly TypeIR[]): string {
+  return types.some(listElement)
+    ? "flatMap(([k, v]) => (v == null ? [] : (Array.isArray(v) ? v : [v]).map((one) => [k, String(one)] as [string, string])))"
+    : "flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))";
+}
+
 const isGiven = (p: { name: string; type: TypeIR }): string =>
   heldAs(p.type) ? `${p.name} != null && ${p.name} !== ""` : `!!${p.name}`;
 
@@ -218,8 +233,11 @@ export function buildRoutesApiModule(
     const signatureOf = (params: RouteRead["params"]): string =>
       params
         .map((p) => {
-          const held = heldAs(p.type);
+          const element = listElement(p.type);
+          const held = heldAs(element ?? p.type);
           const type = held === "Decimal" ? DECIMAL_TYPE : held;
+          if (element && p.location === "query")
+            return `${p.name}?: readonly ${held ? `(string | ${type})` : "string"}[] | null`;
           const object = held === "Decimal" || held === "bigint" ? ` | ${type}` : "";
           if (p.location === "query")
             return `${p.name}?: string | number | boolean${object} | null`;
@@ -237,17 +255,17 @@ export function buildRoutesApiModule(
     const enabled = pathParams.length > 0 ? pathParams.map(isGiven).join(" && ") : "true";
     // A computed amount may have more digits than the parameter's type holds.
     const sent = (p: RouteRead["params"][number], value: string): string => {
-      const t = p.type.kind === "optional" ? p.type.inner : p.type;
+      const element = listElement(p.type);
+      const t = element ?? (p.type.kind === "optional" ? p.type.inner : p.type);
       if (t.kind !== "primitive" || t.name !== "money") return value;
       const { precision, scale } = sizeOf(t);
-      return `${S.sentDecimal}(${value}, ${precision}, ${scale})`;
+      const exact = (one: string): string => `${S.sentDecimal}(${one}, ${precision}, ${scale})`;
+      return element ? `${value}?.map((one) => ${exact("one")})` : exact(value);
     };
     const searchOf = (value: (name: string) => string): string =>
       `new URLSearchParams([${queryParams
         .map((p) => `[${JSON.stringify(p.wire)}, ${sent(p, value(p.name))}] as const`)
-        .join(
-          ", ",
-        )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString()`;
+        .join(", ")}].${queryPairs(queryParams.map((p) => p.type))}).toString()`;
     if (r.everyRow) {
       const own = r.params.filter((p) => !PAGE_WINDOW.includes(p.name));
       const window = (name: string): string =>
@@ -369,9 +387,7 @@ function emitRouteWrite(w: RouteWrite, scope: RoutesModuleScope, names: SchemaNa
     body.push(
       `const search = new URLSearchParams([${query
         .map((p) => `[${JSON.stringify(p.wire)}, ${at(p.name)}] as const`)
-        .join(
-          ", ",
-        )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString();`,
+        .join(", ")}].${queryPairs(query.map((p) => p.type))}).toString();`,
     );
   }
   const url = `\`${template}${query.length > 0 ? `\${search ? \`?\${search}\` : ""}` : ""}\``;
