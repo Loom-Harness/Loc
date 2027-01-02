@@ -208,6 +208,16 @@ export async function filterBarProbe(browser, origin) {
       searches.slice(dates).map((s) => s.get("dayFrom")),
       ["2027-01-31"],
     );
+    // A year of five digits is no date the server takes.
+    for (const end of ["f-day-from", "f-due-to"]) {
+      const years = searches.length;
+      await at(end).fill("12027-01-31");
+      await page.waitForTimeout(400);
+      expect(`a year of five digits in ${end}`, await at(end).getAttribute("aria-invalid"), "true");
+      expect(`the long years sent from ${end}`, searches.length - years, 0);
+      await at("f-q").focus();
+    }
+    await at("f-day-from").focus();
     // Half a date is none, and goes when the input is left.
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("Backspace");
@@ -224,6 +234,27 @@ export async function filterBarProbe(browser, origin) {
     await page.waitForTimeout(400);
     expect("a wrong number", await at("f-effort").getAttribute("aria-invalid"), "true");
     expect("the wrong numbers sent", searches.length - numbers, 0);
+  });
+
+  await part("an input method", {}, async (tab) => {
+    const { context, page, at, rows, searches, entries } = tab;
+    await home(tab);
+    const keys = await context.newCDPSession(page);
+    await at("f-q").focus();
+    const sent = searches.length;
+    const before = await entries();
+    for (const text of ["d", "do"]) {
+      await keys.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+      await page.waitForTimeout(400);
+    }
+    await keys.send("Input.insertText", { text: "door" });
+    await settles("the rows of a composed text", rows, ["door"]);
+    expect(
+      "the composed texts sent",
+      searches.slice(sent).map((s) => s.get("q")),
+      ["door"],
+    );
+    expect("the entries of a composed text", (await entries()) - before, 1);
   });
 
   await part("a slow first answer", {}, async (tab) => {
