@@ -22,9 +22,20 @@ import type {
   RenameResult,
   UnfoldMacroResult,
 } from "../diagnostics/contract.js";
-import { isMacroCall, type MacroCall } from "../language/generated/ast.js";
+import { headerCalls } from "../language/decl-header.js";
+import {
+  type DeclHeader,
+  isMacroArgCall,
+  isMacroCall,
+  type MacroArgCall,
+  type MacroCall,
+} from "../language/generated/ast.js";
 import { RenameRefused } from "../language/lsp/rename-check.js";
-import { unfoldMacro as unfoldMacroCall, unfoldPageMacro } from "../language/lsp/unfold-macro.js";
+import {
+  unfoldFieldList,
+  unfoldMacro as unfoldMacroCall,
+  unfoldPageMacro,
+} from "../language/lsp/unfold-macro.js";
 import { resolvePatchEdits } from "../language/model-patch.js";
 import { type PageMacroSite, pageMacroSites } from "../language/page-macro-sites.js";
 import { validate } from "./index.js";
@@ -134,6 +145,16 @@ function findMacroCall(host: AstNode, macro: string): MacroCall | undefined {
   return undefined;
 }
 
+/** The `searchFields(…)` / `filterFields(…)` in the header of `host` that go by `macro`, a
+ *  name or a whole text. */
+const fieldListsIn = (host: AstNode, macro: string): MacroArgCall[] =>
+  headerCalls((host as { header?: DeclHeader }).header).flatMap((call) =>
+    call.args
+      .map((a) => a.value)
+      .filter(isMacroArgCall)
+      .filter((v) => v.name === macro || v.$cstNode?.text === macro),
+  );
+
 /** The calls of the page macro `macro` in the bodies of `host`. */
 const pageMacrosIn = (model: AstNode, host: AstNode, macro: string): PageMacroSite[] =>
   pageMacroSites(model).filter(
@@ -162,6 +183,17 @@ export async function unfoldMacro(
     if (inBody.length > 0) {
       const edits = inBody.flatMap((site) => unfoldPageMacro(doc, site)?.edits ?? []);
       return { edits: edits.map(toNavEdit), title: `Unfold macro '${macro}'` };
+    }
+    const lists = call ? [] : fieldListsIn(resolved.node, macro);
+    if (lists.length > 0) {
+      const results = lists.flatMap((value) => unfoldFieldList(doc, value) ?? []);
+      const refused = results.find((r) => "refused" in r);
+      if (refused && "refused" in refused)
+        return { error: "cannot-unfold", message: refused.refused };
+      return {
+        edits: results.flatMap((r) => ("edits" in r ? r.edits.map(toNavEdit) : [])),
+        title: `Unfold macro '${macro}'`,
+      };
     }
     if (!call) {
       const available = [...AstUtils.streamAllContents(resolved.node)]

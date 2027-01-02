@@ -221,6 +221,10 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/index-suggestion-checks.ts
   // ----------------------------------------------------------------------
+  "loom.index-suggestion#search": (p: { name: unknown; fields: unknown; resource?: unknown }) =>
+    `'${p.name}' is searched by word over ${p.fields} but has no index for it. ` +
+    `Consider \`index: [${p.name}.search(${p.fields})]\` ` +
+    `${p.resource ? `on resource '${p.resource}'` : "on its `kind: state` resource"}.`,
   "loom.index-suggestion": (p: { name: unknown; fName: unknown; resource?: unknown }) =>
     `'${p.name}.${p.fName}' is read on a query filter but has no index. ` +
     `Consider \`index: [${p.name}.${p.fName}]\` ` +

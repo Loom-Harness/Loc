@@ -6,6 +6,7 @@
 [binary].resultType
 [binary].rightType
 [call].moneyZero
+[call].stdlibMatches — only on the built-in `matches(q, …)`, as `stdlibSnapshot` on `snapshot(x)`
 [call].stdlibSnapshot
 [call].style
 [call].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses

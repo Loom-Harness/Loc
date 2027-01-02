@@ -179,6 +179,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     moneyZero: drop,
     withCopy: drop,
     stdlibSnapshot: drop,
+    stdlibMatches: drop,
     resultType: typeRule,
     callKind: oneOf(UI_CALL_KINDS, "a UI body calls no domain code"),
     wfScope: deny("a workflow helper never ships to a frontend"),

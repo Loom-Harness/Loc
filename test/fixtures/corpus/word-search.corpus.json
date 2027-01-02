@@ -1,0 +1,14 @@
+{
+  "title": "`matches(q, title, author)`: a word search over text fields, and the index that serves it",
+  "doc": "criterion",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: a word search and its index are refused on every frozen backend (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

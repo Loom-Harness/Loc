@@ -157,6 +157,7 @@ import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { declaredEvent } from "../../util/view-names.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead, isNeverRead } from "../../util/wire-access.js";
+import { hasWordSearch } from "../../util/word-search.js";
 import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -703,6 +704,13 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         .filter((r) => r.contextName === ctx.name && r.rowSecurity !== undefined)
         .map((r) => ({ what: `resource '${r.name}'`, source: r.name })),
   },
+  "clause:searchIndex@resource": {
+    label: "a word index (`index: [Task.search(title)]`)",
+    backend: (ctx, sys) =>
+      sys.resources
+        .filter((r) => r.contextName === ctx.name && r.manualIndexes.some((i) => i.search))
+        .map((r) => ({ what: `resource '${r.name}'`, source: r.name })),
+  },
   "contains:repeated@aggregate": {
     label: "a part type contained more than once",
     backend: (ctx) =>
@@ -858,6 +866,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       const uses: ConstructUse[] = [];
       forEachUiExpr(ui, ({ expr, source }) => {
         if (isListPlusItem(expr)) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:matches@query": {
+    label: "a word search in a query condition (`matches(q, this.title)`)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form === "expr" && hasWordSearch(b.expr))
+          uses.push({ what: b.source, source: b.source });
       });
       return uses;
     },

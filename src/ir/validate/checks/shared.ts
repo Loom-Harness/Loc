@@ -9,12 +9,14 @@ import {
   type BackendConstruct,
   platformBackendOwnedBy,
 } from "../../../util/target-capabilities.js";
+import { MATCHES_FN } from "../../../util/word-search.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { listMembership } from "../../util/list-membership.js";
 import { isParamTerm } from "../../util/param-term.js";
 import { principalMembership, principalTerm } from "../../util/principal-term.js";
 import { durationCtorOperand, isDatetimeTypedIR } from "../../util/temporal.js";
 import { walkExprDeep } from "../../util/walk.js";
+import { isStoredField, wordSearch } from "../../util/word-search.js";
 import { writtenName } from "../../util/written-name.js";
 
 /** True when `name` is a stored field, containment, or derived property
@@ -406,6 +408,7 @@ const PREDICATE_COMPARE_OPS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=
  *    - `this.<refColl>.contains(<value>)` membership,
  *    - `<list parameter>.contains(this.<col>)` membership,
  *    - a bool-returning queryable intrinsic (`where this.path.startsWith(p)`),
+ *    - a word search over the row's text fields (`where matches(q, this.title)`),
  *    - an authorization / tenancy filter sentinel,
  *  combined with `and` / `or` / `not` / parentheses.  Everything inside those
  *  leaves is still judged by `firstNonQueryableNode`. */
@@ -454,7 +457,7 @@ export function firstNonQueryablePredicate(
   if (isColumnRootedBool(inner)) return null;
   if (isParamTerm(inner)) return null;
   if (isRowColumn(inner) && isBoolTyped(inner)) return null;
-  if (listMembership(inner)) return firstNonQueryableNode(inner);
+  if (listMembership(inner) || wordSearch(inner)) return firstNonQueryableNode(inner);
   if (inner.kind === "method-call") {
     // `this.<refColl>.contains(x)` membership and a bool-returning queryable
     // intrinsic are both whole predicates; `firstNonQueryableNode` owns the
@@ -853,8 +856,18 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
       return `collection op '.${e.member}'`;
     case "lambda":
       return "lambda";
-    case "call":
-      return `call to '${e.name}' (${e.callKind})`;
+    case "call": {
+      const search = wordSearch(e);
+      if (!search) return `call to '${e.name}' (${e.callKind})`;
+      const other = search.fields.find((f) => !isStoredField(f));
+      if (other) return `'${MATCHES_FN}(…)' over something other than a field of the row`;
+      let readsColumn = false;
+      walkExprDeep(search.asked, (x) => {
+        if (isStoredField(x)) readsColumn = true;
+      });
+      if (readsColumn) return `a '${MATCHES_FN}(…)' that asks for a field of the row`;
+      return firstNonQueryableNode(search.asked);
+    }
     case "new":
       return `'new ${e.partName}' construction`;
     case "object":

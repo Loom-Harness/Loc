@@ -123,6 +123,7 @@ import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
 import { inLanguageOf } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { parseDurationMs } from "../../util/timer.js";
+import { SEARCH_INDEX } from "../../util/word-search.js";
 import { enrichContext } from "../enrich/enrichments.js";
 import type {
   AggregateIR,
@@ -1022,6 +1023,7 @@ function lowerSystem(
         manualIndexes: d.indexes.map((spec) => ({
           entity: spec.entity,
           columns: [...spec.columns],
+          ...(spec.method === SEARCH_INDEX ? { search: true as const } : {}),
         })),
         config: d.config.map(lowerConfigEntry),
       };
@@ -1838,12 +1840,12 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
   // `of T as o` — the author's alias for the candidate; a bare `o` resolves as
   // `this` (read-path-architecture.md, "Aligned with criterion").
   if (c.alias) bodyEnv = { ...bodyEnv, candidateAlias: c.alias };
-  for (const p of c.params) {
-    bodyEnv = withLocal(bodyEnv, p.name, "param", lowerType(p.type));
-  }
+  // With the scope, since the type of a macro-written parameter is resolved by name.
+  const params = c.params.map((p) => ({ name: p.name, type: lowerType(p.type, env) }));
+  for (const p of params) bodyEnv = withLocal(bodyEnv, p.name, "param", p.type);
   return {
     name: c.name,
-    params: c.params.map((p) => ({ name: p.name, type: lowerType(p.type) })),
+    params,
     targetType,
     body: lowerExpr(c.body, bodyEnv),
     origin: originFor(c),

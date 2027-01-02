@@ -22,6 +22,7 @@ const NOT_TARGETS: Record<string, string> = {
   BuilderEntry: "a builder-call entry",
   WithField: "a changed field in a `with { … }` copy",
   MacroArg: "a macro argument",
+  MacroArgCall: "a macro argument",
   MacroCall: "a macro application",
   LoadSegment: "a path segment of a `load` clause",
   PrimitiveType: "a built-in type name",

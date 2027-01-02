@@ -272,6 +272,7 @@ import { validateValueObjectAccess } from "./checks/value-object-access-checks.j
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWalkedLists } from "./checks/walked-list-checks.js";
 import { validateWithOrg } from "./checks/with-tenant-checks.js";
+import { validateWordSearch } from "./checks/word-search-checks.js";
 import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
   validateBareListReads,
@@ -622,6 +623,7 @@ function validateLoomModelIn(
     validateEventStreamReads(c, diags);
     validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
+    validateWordSearch(c, diags);
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);

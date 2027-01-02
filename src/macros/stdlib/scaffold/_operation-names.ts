@@ -107,6 +107,15 @@ function handledName(call: MacroCall): string | undefined {
   return of && isMacroArgRef(of) ? of.ref.split(".").pop() : undefined;
 }
 
+/** Whether `ctx` asks for a search or filters on the list of its aggregate `name`. */
+export const filtersList = (ctx: BoundedContext, name: string): boolean =>
+  headerCalls(ctx.header).some(
+    (c) =>
+      c.name === "handlers" &&
+      [undefined, name].includes(handledName(c)) &&
+      c.args.some((a) => a.name === "search" || a.name === "filters"),
+  );
+
 /** Whether a `handlers(of: <name>)` of `ctx` has written what it writes. */
 export function hasWrittenHandlers(ctx: BoundedContext, name: string): boolean {
   return ctx.members.some((m) => {

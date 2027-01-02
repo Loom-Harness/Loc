@@ -41,6 +41,7 @@ import { listMembership } from "../../util/list-membership.js";
 import { resolveResourceForAggregate } from "../../util/resolve-resource.js";
 import { tenantFieldName } from "../../util/tenant-field.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
+import { searchedFields } from "../../util/word-search.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { walkExpr } from "./shared.js";
 
@@ -72,6 +73,17 @@ function collectFilterColumns(expr: ExprIR | undefined, out: Set<string>): void 
   });
 }
 
+/** The field lists the searches of a predicate read (`matches(q, title, note)`),
+ *  by their names joined.  One over a row an `exists` binds is left out. */
+function collectSearches(expr: ExprIR | undefined, out: Map<string, string[]>): void {
+  walkExpr(expr, (n) => {
+    const searched = searchedFields(n);
+    if (searched.length === 0 || searched.some((f) => f.row)) return;
+    const names = searched.map((f) => f.field);
+    out.set(names.join(), names);
+  });
+}
+
 /** The fields whose column already leads a derived or declared index of this
  *  aggregate's root table: every `X id` field, the tenant field, each
  *  `unique (...)` key's first, each manual `resource index:` first (for a spec
@@ -94,7 +106,7 @@ function coveredFields(
   }
   const ds = resolveResourceForAggregate(agg, ctx, sys);
   for (const mi of ds?.manualIndexes ?? []) {
-    if (mi.entity === agg.name && mi.columns[0]) covered.add(mi.columns[0]);
+    if (mi.entity === agg.name && mi.columns[0] && !mi.search) covered.add(mi.columns[0]);
   }
   return covered;
 }
@@ -140,17 +152,23 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
         // alone made the advice vanish on the migration the tool told you to
         // make (audit 2026-09-10 §D7).
         const filterColumns = new Set<string>();
+        const searches = new Map<string, string[]>();
         for (const find of repoByAgg.get(agg.name)?.finds ?? []) {
           collectFilterColumns(find.filter, filterColumns);
+          collectSearches(find.filter, searches);
         }
         for (const f of loweredAggregate(agg).contextFilters)
           collectFilterColumns(f, filterColumns);
         for (const crit of ctx.criteria) {
-          if (candidateIs(crit.targetType, agg.name))
-            collectFilterColumns(crit.body, filterColumns);
+          if (!candidateIs(crit.targetType, agg.name)) continue;
+          const { body } = crit;
+          collectFilterColumns(body, filterColumns);
+          collectSearches(body, searches);
         }
         for (const ret of ctx.retrievals) {
-          if (candidateIs(ret.targetType, agg.name)) collectFilterColumns(ret.where, filterColumns);
+          if (!candidateIs(ret.targetType, agg.name)) continue;
+          collectFilterColumns(ret.where, filterColumns);
+          collectSearches(ret.where, searches);
         }
 
         const covered = coveredFields(agg, ctx, sys);
@@ -170,6 +188,31 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
             message: diagMessage("loom.index-suggestion", {
               name: agg.name,
               fName: f.name,
+              resource: resourceName,
+            }),
+            source: `${ctx.name}/${agg.name}`,
+            origin: agg.origin,
+          });
+        }
+        // A search is served by the index over the same fields in the same order.
+        const indexed = new Set(
+          (ds?.manualIndexes ?? [])
+            .filter((mi) => mi.search && mi.entity === agg.name)
+            .map((mi) => mi.columns.join()),
+        );
+        for (const [key, fields] of searches) {
+          const stored = fields.map((name) => agg.fields.find((f) => f.name === name));
+          if (indexed.has(key)) continue;
+          if (
+            stored.some((f) => !f || manualIndexObstacle(agg, agg.name, f, voNames, ctx.aggregates))
+          )
+            continue;
+          diags.push({
+            severity: "warning",
+            code: "loom.index-suggestion",
+            message: diagMessage("loom.index-suggestion#search", {
+              name: agg.name,
+              fields: fields.join(", "),
               resource: resourceName,
             }),
             source: `${ctx.name}/${agg.name}`,

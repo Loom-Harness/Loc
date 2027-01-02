@@ -16,7 +16,6 @@ export const segments = [
   "ambiguous",
   "parse",
   "macro",
-  "scaffold",
   "ir",
   "validator",
   "multiple",
@@ -216,10 +215,6 @@ export const messages = {
   "loom.ambiguous-value-object": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>
     `'${p.name}' is a value object of several contexts (${p.contexts}). ` +
     `Name the context: ${p.spellings}.`,
-  "loom.scaffold-unexpanded": (p: { name: unknown }) =>
-    `un-expanded scaffold primitive '${p.name}' — the scaffold macro could not resolve its ` +
-    `target aggregate or workflow; check that the referenced symbol exists in the ` +
-    `surrounding context.`,
 
   // --- the M-T9.56 drain of `match.ts` ------------------------------------
   "loom.unknown-permission": (p: { name: unknown }) =>
@@ -440,22 +435,6 @@ export const messages = {
   "loom.macro-escapes-host#sibling":
     "Macro emitted a sibling declaration, but only an aggregate inside a context has a place " +
     "for siblings (its context).",
-  "loom.scaffold-name-taken": (p: {
-    context: unknown;
-    name: unknown;
-    kind: unknown;
-    target: unknown;
-  }) =>
-    `handlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
-    `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop handlers.`,
-  "loom.scaffold-handlers-of": (p: { name: string; context: string }) =>
-    `'${p.name}' is not declared in context '${p.context}', and \`handlers\` writes only for its own context. Write \`has handlers(of: ${p.name})\` on the context that declares it.`,
-  "loom.scaffold-handlers-of#beside-all": (p: { name: string; context: string }) =>
-    `\`has handlers\` on '${p.context}' writes the handlers of '${p.name}' already. Delete \`handlers(of: ${p.name})\`, or name each declaration in place of \`handlers\`.`,
-  "loom.scaffold-handlers-of#twice": (p: { name: string; context: string }) =>
-    `'${p.context}' says \`handlers(of: ${p.name})\` more than once. Keep one.`,
-  "loom.scaffold-handlers-of#nothing": (p: { name: string; context: string }) =>
-    `\`handlers(of: ${p.name})\` writes nothing: '${p.name}' of '${p.context}' is a workflow without instances to read, or a projection no handler can read. Delete it.`,
   "loom.macro-arg-duplicate": (p: { name: unknown; macroName: unknown }) =>
     `Duplicate argument '${p.name}' in call to macro '${p.macroName}'.`,
   "loom.macro-arg-unknown": (p: { name: unknown; macroName: unknown; spec: unknown }) =>
@@ -472,6 +451,18 @@ export const messages = {
     refText: unknown;
   }) =>
     `Argument '${p.argName}' to macro '${p.macroName}' references unknown ${p.of} '${p.refText}'.`,
+  "loom.macro-arg-kind-mismatch#fields": (p: {
+    argName: unknown;
+    macroName: unknown;
+    macro: unknown;
+  }) =>
+    `\`${p.argName}:\` of '${p.macroName}' takes a list of fields, \`[title, note]\`, or \`${p.macro}()\`, which may say \`of:\` and \`except: [note]\`.`,
+  "loom.macro-arg-kind-mismatch#call": (p: {
+    argName: unknown;
+    macroName: unknown;
+    call: unknown;
+  }) =>
+    `\`${p.argName}:\` of '${p.macroName}' takes no macro, and '${p.call}(…)' is one. Only \`search:\` and \`filters:\` of 'handlers' do.`,
   "loom.macro-arg-kind-mismatch": (p: { argName: unknown; macroName: unknown; kind: unknown }) =>
     `Argument '${p.argName}' to macro '${p.macroName}' expected kind '${p.kind}'.`,
 
