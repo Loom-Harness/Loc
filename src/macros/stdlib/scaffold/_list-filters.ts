@@ -331,7 +331,7 @@ export function checkListArgs(
 }
 
 /** The names `searchFields` / `filterFields` stands for in the list `arg` of `agg`. */
-export function listedNames(agg: Aggregate, arg: "search" | "filters", call: FieldsCall): string[] {
+function listedNames(agg: Aggregate, arg: "search" | "filters", call: FieldsCall): string[] {
   const { search, filter } =
     arg === "search" ? listFilters(agg, call, undefined) : listFilters(agg, undefined, call);
   return [...search, ...filter.map((f) => f.field)].map((f) => String(f.name));
