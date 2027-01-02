@@ -24,13 +24,13 @@ export default function CustomerNew() {
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="customers-new-page">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
-        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.New.anchor.n0mxf2", "Home")}</RouterLink>
+        <RouterLink to="/" className="app-link">{t("WebApp.page.New.anchor.n0mxf2", "Home")}</RouterLink>
     
-        <RouterLink to="/customers" className="text-primary hover:underline">{t("Customers.Customer.name.other", "Customers")}</RouterLink>
+        <RouterLink to="/customers" className="app-link">{t("Customers.Customer.name.other", "Customers")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("WebApp.page.New.text.2ludo1", "New")}</p>
       </nav>
-      <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.New.heading.m0eqrn", "Create customer")}</h2>
+      <h1 className="text-3xl font-bold tracking-tight">{t("WebApp.page.New.heading.m0eqrn", "Create customer")}</h1>
       <Card>
         <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {

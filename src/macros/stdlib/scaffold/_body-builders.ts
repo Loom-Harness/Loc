@@ -41,6 +41,8 @@ import {
   isDestroy,
   isEntityPart,
   isEnumDecl,
+  isFunctionDecl,
+  isMemberSuffix,
   isNameRef,
   isOperation,
   isPayloadDecl,
@@ -51,7 +53,6 @@ import {
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
 import { isServedOperation, restCreateOpName } from "../../../language/served-operation.js";
 import { serverSortable } from "../../../language/server-sortable.js";
-import { SOFT_DELETE_FLAG } from "../../../language/soft-delete-flag.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { exactDecimalType } from "../../../util/exact-decimal.js";
@@ -92,6 +93,7 @@ import {
   variantMatch,
 } from "../../api/index.js";
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
+import { flagsDeleted, revives } from "../softDelete/_soft-deletable.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
 import { formGate } from "./_form-gate.js";
 import {
@@ -106,7 +108,9 @@ import {
   routeSlotOf,
 } from "./_handlers-shared.js";
 import { crumb, pageLink, type SiteLinks } from "./_links.js";
+import type { ListControls } from "./_list-controls.js";
 import { operationBaseName } from "./_operation-names.js";
+import { policyReadGate } from "./_policy-inline.js";
 import { destroyRecordName, ownCommands, type RoutedCommand } from "./_routed-commands.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
@@ -165,7 +169,7 @@ export function scaffoldNewForm(
     {
       value: callExpr("Heading", [
         { value: stringLit(`Create ${humanAgg.toLowerCase()}`) },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(1) },
       ]),
     },
     ...(opts.registry
@@ -220,16 +224,7 @@ export function scaffoldNewForm(
  *  `restore` writes the same field with `false` and is therefore NOT one of
  *  these — which is why the literal is part of the test. */
 function removesRecordFromReads(op: Operation): boolean {
-  if (op.params.length > 0) return false;
-  return op.body.some(
-    (s) =>
-      s.$type === "AssignOrCallStmt" &&
-      s.op === ":=" &&
-      s.target.head === SOFT_DELETE_FLAG &&
-      s.target.tail.length === 0 &&
-      s.value?.$type === "BoolLit" &&
-      s.value.value === "true",
-  );
+  return op.params.length === 0 && flagsDeleted(op, true);
 }
 
 /** The unnamed `destroy` (written, or added by `has crud`) a page may offer. */
@@ -309,6 +304,8 @@ export function offeredActions(agg: Aggregate, host: ActionsHost): OfferedAction
   const operations = agg.members
     .filter(isOperation)
     .filter((op) => isServedOperation(op) && !replaced.has(op))
+    // No page shows a deleted row, so none offers to bring one back.
+    .filter((op) => !revives(agg, op))
     // No page offers what only the system principal may do.
     .filter((op) => !formGate(op, agg).systemOnly)
     .flatMap((op): OfferedAction[] => {
@@ -515,7 +512,7 @@ export function scaffoldWorkflowForm(
       ]),
     },
     {
-      value: callExpr("Heading", [{ value: labelOf(wfName) }, { name: "level", value: intLit(2) }]),
+      value: callExpr("Heading", [{ value: labelOf(wfName) }, { name: "level", value: intLit(1) }]),
     },
     {
       value: callExpr("Card", [
@@ -552,6 +549,8 @@ export function scaffoldHome(
   nav: {
     aggregates?: readonly { aggregate: string; label: string }[];
     hasWorkflows?: boolean;
+    /** The heading's level: 2 where a frozen frontend renders the page. */
+    headingLevel?: number;
   } = {},
 ): Expression {
   const cards: Array<{ value: Expression }> = [];
@@ -586,7 +585,7 @@ export function scaffoldHome(
     {
       value: callExpr("Heading", [
         { value: stringLit("Welcome") },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(nav.headingLevel ?? 1) },
       ]),
     },
     {
@@ -778,7 +777,7 @@ export function scaffoldWorkflowsIndex(
     {
       value: callExpr("Heading", [
         { value: stringLit("Workflows") },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(1) },
       ]),
     },
     {
@@ -884,7 +883,7 @@ export function scaffoldInstanceList(
     {
       value: callExpr("Heading", [
         { value: stringLit(`${humanWf} instances`) },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(1) },
       ]),
     },
     {
@@ -950,7 +949,7 @@ export function scaffoldInstanceDetails(wf: Workflow, links: SiteLinks, api: str
     {
       value: callExpr("Heading", [
         { value: stringLit(`${humanWf} instance`) },
-        { name: "level", value: intLit(2) },
+        { name: "level", value: intLit(1) },
       ]),
     },
     { value: view },
@@ -1048,30 +1047,35 @@ function scaffoldHistorySection(
       { value: stringLit(label) },
       { name: "onClick", value: nameRefExpr(action) },
       { name: "disabled", value: disabled },
+      { name: "emphasis", value: stringLit("secondary") },
       { name: "testid", value: stringLit(`${slug}-detail-history-${id}`) },
     ]);
   const shown = paged
     ? callExpr("Stack", [
         { value: timeline },
         {
-          value: callExpr("Group", [
-            {
-              value: step(
-                "Previous",
-                HISTORY_PAGE.back,
-                binaryExpr(page(), "<=", intLit(1)),
-                "previous",
-              ),
-            },
-            {
-              value: step(
-                "Next",
-                HISTORY_PAGE.next,
-                binaryExpr(page(), ">=", memberAccess(nameRefExpr("entries"), "totalPages")),
-                "next",
-              ),
-            },
-          ]),
+          value: ternaryExpr(
+            binaryExpr(memberAccess(nameRefExpr("entries"), "totalPages"), ">", intLit(1)),
+            callExpr("Group", [
+              {
+                value: step(
+                  "Previous",
+                  HISTORY_PAGE.back,
+                  binaryExpr(page(), "<=", intLit(1)),
+                  "previous",
+                ),
+              },
+              {
+                value: step(
+                  "Next",
+                  HISTORY_PAGE.next,
+                  binaryExpr(page(), ">=", memberAccess(nameRefExpr("entries"), "totalPages")),
+                  "next",
+                ),
+              },
+            ]),
+            nullLit(),
+          ),
         },
       ])
     : timeline;
@@ -1141,10 +1145,17 @@ export function scaffoldDetailsParts(
   const lowerAgg = humanAgg.toLowerCase();
   const cellVar = "data";
 
+  // The heading, and with it the browser tab, is the record's own name where the
+  // model gives it one that every reader of the page is answered.  The card below
+  // then leaves it out.
+  const named = alwaysAnsweredLabel(agg);
   const ofRecord = (macro: "fields" | "cards"): Expression =>
     callExpr(macro, [
       { name: "of", value: nameRefExpr(opts.of ?? agg.name) },
       { name: "from", value: nameRefExpr(cellVar) },
+      ...(named && macro === "fields"
+        ? [{ name: "except", value: listLit([nameRefExpr(named)]) }]
+        : []),
     ]);
   const card = callExpr("Card", [
     {
@@ -1163,9 +1174,12 @@ export function scaffoldDetailsParts(
         { name: "from", value: nameRefExpr(cellVar) },
       ]),
     );
+  const heading = (text: Expression): Expression =>
+    callExpr("Heading", [{ value: text }, { name: "level", value: intLit(1) }]);
+  const ownHeading = named ? [heading(memberAccess(nameRefExpr(cellVar), named))] : [];
   const dataBody = callExpr(
     "Stack",
-    [card, ...dataExtras].map((value) => ({ value })),
+    [...ownHeading, card, ...dataExtras].map((value) => ({ value })),
   );
 
   return [
@@ -1176,12 +1190,7 @@ export function scaffoldDetailsParts(
         { value: callExpr("Text", [{ value: stringLit("Detail") }]) },
       ]),
     },
-    {
-      value: callExpr("Heading", [
-        { value: stringLit(`${humanAgg} detail`) },
-        { name: "level", value: intLit(2) },
-      ]),
-    },
+    ...(named ? [] : [{ value: heading(stringLit(`${humanAgg} detail`)) }]),
     {
       value: callExpr("QueryView", [
         {
@@ -1275,7 +1284,9 @@ function shownEntries(
       continue;
     }
     const kind = kindForType(f.type, true)!; // non-array, VO handled above ⇒ always a cell
-    const cell = typedCell(fieldRead(f, record), kind);
+    const read = fieldRead(f, record);
+    const optional = !!f.type.optional || f.maskUnless !== undefined;
+    const cell = present(read, optional && needsDash(kind), typedCell(read, kind));
     const valueCell = withLineage(f, cell, record, slug);
     row(
       name,
@@ -1296,11 +1307,13 @@ function shownEntries(
     const kind = columnKindForType(d.type);
     if (!kind) continue;
     const name = String(d.name);
+    const read = () => memberAccess(record(), name);
+    const optional = !!d.type.optional || readsMasked(agg, name);
     row(
       name,
       callExpr("KeyValueRow", [
         { value: labelOf(agg.name, name) },
-        { value: typedCell(() => memberAccess(record(), name), kind) },
+        { value: present(read, optional && needsDash(kind), typedCell(read, kind)) },
         { name: "testid", value: stringLit(`${slug}-detail-${name}`) },
       ]),
     );
@@ -1418,6 +1431,11 @@ function present(read: () => Expression, optional: boolean, shown: Expression): 
       )
     : shown;
 }
+
+/** Whether a cell of `kind` shows nothing for an absent value: a text, a number or
+ *  an enum.  The other cells show "—" themselves. */
+const needsDash = (kind: ColumnKind): boolean =>
+  kind.tag === "text" || kind.tag === "numeric" || kind.tag === "enum";
 
 /** The items of a string list in one line. */
 function joinedText(read: () => Expression, optional: boolean): Expression {
@@ -1874,6 +1892,8 @@ export interface ListLabel {
   sortField?: string;
   /** Whether the server's `?sort=` whitelist accepts `sortField`. */
   sortFieldServerSortable?: boolean;
+  /** A mask may hide it, so its link needs a text of its own. */
+  maskable?: boolean;
 }
 
 /** What a scaffolded list renders: the label column (when the aggregate has a
@@ -1935,13 +1955,52 @@ function listLabelFor(agg: Aggregate): ListLabel | undefined {
     (d) => d.name === "display" && isPlainRequiredString(d.type),
   );
   if (!display) return undefined;
-  const label: ListLabel = { name: "display", derived: true };
+  const label: ListLabel = {
+    name: "display",
+    derived: true,
+    ...(readsMasked(agg, "display") ? { maskable: true } : {}),
+  };
   const reads = [...new Set(labelReads(agg, label))];
   const only =
     reads.length === 1 ? declaredProperties(agg).find((p) => p.name === reads[0]) : undefined;
   return only
     ? { ...label, sortField: String(only.name), sortFieldServerSortable: serverSortable(only) }
     : label;
+}
+
+/** The label of `agg` when no reader is refused it: a label computed from a masked
+ *  field is absent for whom the mask refuses. */
+function alwaysAnsweredLabel(agg: Aggregate): string | undefined {
+  const label = listLabelFor(agg);
+  if (!label) return undefined;
+  return readsMasked(agg, label.name) ? undefined : label.name;
+}
+
+/** Whether the member `name` of `agg` is masked or computed from a masked field, so
+ *  that it is absent for a reader the mask refuses. */
+function readsMasked(agg: Aggregate, name: string): boolean {
+  const masked = new Set(
+    declaredProperties(agg).flatMap((p) => (p.maskUnless === undefined ? [] : [String(p.name)])),
+  );
+  if (masked.size === 0) return false;
+  // What it is computed with, through other derived values and functions.
+  const computed = new Map<string, AstNode>(
+    [...derivedPropsOf(agg), ...agg.members.filter(isFunctionDecl)].map((m) => [String(m.name), m]),
+  );
+  const open = [name];
+  const read = new Set(open);
+  for (let member = open.pop(); member !== undefined; member = open.pop()) {
+    if (masked.has(member)) return true;
+    const body = computed.get(member);
+    if (!body) continue;
+    for (const node of AstUtils.streamAst(body)) {
+      const ref = isNameRef(node) ? node.name : isMemberSuffix(node) ? node.member : undefined;
+      if (ref === undefined || read.has(ref)) continue;
+      read.add(ref);
+      open.push(ref);
+    }
+  }
+  return false;
 }
 
 /** The property names a derived label's expression reads by bare name
@@ -2050,6 +2109,7 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
   }
   if (base.$type === "PrimitiveType") {
     switch (exactDecimalType(base).name) {
+      case "date":
       case "datetime":
         return { tag: "datetime" };
       case "bool":
@@ -2095,13 +2155,7 @@ function columnKindForType(type: TypeRef): ColumnKind | null {
  *  without lowering.
  */
 export function listReadGateForAggregate(agg: Aggregate): Expression | undefined {
-  for (const m of agg.$container.members) {
-    if (m.$type !== "PolicyDecl") continue;
-    for (const r of m.rules) {
-      if (r.effect === "read" && r.target === agg.name && r.gate) return r.gate;
-    }
-  }
-  return undefined;
+  return policyReadGate(agg.$container as BoundedContext, agg);
 }
 
 /** What `columns(of: …)` writes: one `Column` per field of `of` that has a cell.  It
@@ -2205,6 +2259,8 @@ export function scaffoldList(
      *  of the raw-id column (`listShapeForAggregate`).  Absent ⇒ the id
      *  column is the row's link. */
     label?: ListLabel;
+    /** The search box and the filters above the table. */
+    controls?: ListControls;
   },
 ): Expression {
   // Whether the aggregate's implicit `all` is the paged `Paged<T>` findAll
@@ -2242,6 +2298,13 @@ export function scaffoldList(
     if (!label.sortField) return undefined;
     return !serverPaged || label.sortFieldServerSortable ? label.sortField : undefined;
   };
+  /** What the link says; a hidden label still opens its record. */
+  const labelText = (name: string): Expression => {
+    const read = () => memberAccess(nameRefExpr("row"), name);
+    return label?.maskable
+      ? ternaryExpr(binaryExpr(read(), "!=", nullLit()), read(), stringLit("—"))
+      : read();
+  };
   const linkColumn = (serverPaged: boolean): { name?: string; value: Expression } =>
     label
       ? {
@@ -2256,7 +2319,7 @@ export function scaffoldList(
               value: lambda(
                 "row",
                 callExpr("Anchor", [
-                  { value: memberAccess(nameRefExpr("row"), label.name) },
+                  { value: labelText(label.name) },
                   links.to([plural(aggName), "Detail"], [memberAccess(nameRefExpr("row"), "id")]),
                 ]),
               ),
@@ -2343,7 +2406,13 @@ export function scaffoldList(
         name: "error",
         value: callExpr("Alert", [{ value: stringLit(`Couldn't load ${humanLower}`) }]),
       },
-      { name: "empty", value: callExpr("Empty", [{ value: stringLit(`No ${humanLower} yet.`) }]) },
+      {
+        name: "empty",
+        value: callExpr("Empty", [
+          // A filter may be why there is none.
+          { value: stringLit(opts.controls ? `No ${humanLower} found.` : `No ${humanLower} yet.`) },
+        ]),
+      },
       {
         name: "data",
         value: lambda("rows", callExpr("Paper", [{ value: makeTable(serverPaged) }])),
@@ -2356,14 +2425,20 @@ export function scaffoldList(
   // A non-paged list answers a bare `T[]`, sliced and sorted in the browser.
   const listRead = memberAccess(nameRefExpr(opts.api), listCallName(aggName), {
     call: true,
-    namedArgs: serverPagedAll
-      ? [
-          { name: "page", value: nameRefExpr("pageNum") },
-          { name: "pageSize", value: intLit(10) },
-          { name: "sortKey", value: nameRefExpr("sortKey") },
-          { name: "sortDir", value: nameRefExpr("sortDir") },
-        ]
-      : [],
+    namedArgs: [
+      ...(opts.controls?.states ?? []).map((f) => ({
+        name: f.name,
+        value: nameRefExpr(f.name),
+      })),
+      ...(serverPagedAll
+        ? [
+            { name: "page", value: nameRefExpr("pageNum") },
+            { name: "pageSize", value: intLit(10) },
+            { name: "sortKey", value: nameRefExpr("sortKey") },
+            { name: "sortDir", value: nameRefExpr("sortDir") },
+          ]
+        : []),
+    ],
   });
 
   return callExpr("Stack", [
@@ -2373,7 +2448,7 @@ export function scaffoldList(
         {
           value: callExpr("Heading", [
             { value: otherNameOf(aggName) },
-            { name: "level", value: intLit(2) },
+            { name: "level", value: intLit(1) },
           ]),
         },
         ...((opts.creates ?? true)
@@ -2389,6 +2464,7 @@ export function scaffoldList(
           : []),
       ]),
     },
+    ...(opts.controls ? [{ value: opts.controls.bar("pageNum", slug) }] : []),
     { value: makeQueryView(listRead, serverPagedAll) },
     { name: "testid", value: stringLit(`${slug}-list`) },
   ]);

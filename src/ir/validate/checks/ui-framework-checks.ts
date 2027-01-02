@@ -6,6 +6,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { frameworkFacts } from "../../../platform/target-facts.js";
 import { FLUTTER_DEFERRED_BUILDER_NAMES } from "../../../util/flutter-deferred-primitives.js";
 import { frontendAxesOf } from "../../../util/frontend-axes.js";
 import {
@@ -1070,10 +1071,7 @@ export function validateUiBodyStatementKinds(sys: DeclaredSystemIR, diags: LoomD
 // it is genuinely broader and must not be refused here.
 // -------------------------------------------------------------------------
 
-/** Literal kinds all three gate renderers spell.  `null` is deliberately OUT:
- *  `_frontend/gate-expr.ts` renders it, the Feliz and Flutter siblings throw on
- *  it, so the intersection — the only thing every mounted frontend can render
- *  — excludes it. */
+/** Literal kinds all three gate renderers spell. */
 const GATE_LITERAL_KINDS: ReadonlySet<string> = new Set([
   "string",
   "bool",
@@ -1081,6 +1079,11 @@ const GATE_LITERAL_KINDS: ReadonlySet<string> = new Set([
   "long",
   "decimal",
 ]);
+
+/** What a live framework spells besides: `currentUser.id != null` is how a model
+ *  says "any signed-in user", and a scaffolded page copies the read's gate.  The
+ *  Feliz and Flutter renderers have no form for it, so the frozen ones refuse it. */
+const LIVE_GATE_LITERAL_KINDS: ReadonlySet<string> = new Set([...GATE_LITERAL_KINDS, "null"]);
 
 /** Frameworks whose page-gate renderer is the CLOSED table this rule mirrors.
  *  Spelled as the membership set rather than `fw !== "phoenixLiveView"` so a
@@ -1095,10 +1098,10 @@ const CLOSED_GATE_FRAMEWORKS: ReadonlySet<string> = frameworksOwned(
  *  INNER refusals (a non-`currentUser`/enum ref, and any method other than
  *  collection `contains`), which throw from inside an arm the switch does
  *  list. */
-function pageGateProblem(e: ExprIR): string | undefined {
+function pageGateProblem(e: ExprIR, literals: ReadonlySet<string>): string | undefined {
   switch (e.kind) {
     case "literal":
-      return GATE_LITERAL_KINDS.has(e.lit)
+      return literals.has(e.lit)
         ? undefined
         : `uses a \`${e.lit}\` literal, which has no client-side gate form`;
     case "ref":
@@ -1108,25 +1111,29 @@ function pageGateProblem(e: ExprIR): string | undefined {
         `a gate may only touch \`currentUser\` and constants`
       );
     case "member":
-      return pageGateProblem(e.receiver);
+      return pageGateProblem(e.receiver, literals);
     case "method-call":
       if (e.isCollectionOp && e.member === "contains" && e.args.length === 1) {
-        return pageGateProblem(e.receiver) ?? pageGateProblem(e.args[0]!);
+        return pageGateProblem(e.receiver, literals) ?? pageGateProblem(e.args[0]!, literals);
       }
       return (
         `calls '.${e.member}(…)' — the only method a gate admits is ` +
         `collection membership (\`currentUser.<claim>.contains(x)\`)`
       );
     case "paren":
-      return pageGateProblem(e.inner);
+      return pageGateProblem(e.inner, literals);
     case "unary":
-      return pageGateProblem(e.operand);
+      return pageGateProblem(e.operand, literals);
     case "binary":
-      return pageGateProblem(e.left) ?? pageGateProblem(e.right);
+      return pageGateProblem(e.left, literals) ?? pageGateProblem(e.right, literals);
     case "ternary":
-      return pageGateProblem(e.cond) ?? pageGateProblem(e.then) ?? pageGateProblem(e.otherwise);
+      return (
+        pageGateProblem(e.cond, literals) ??
+        pageGateProblem(e.then, literals) ??
+        pageGateProblem(e.otherwise, literals)
+      );
     case "coalesce":
-      return pageGateProblem(e.left) ?? pageGateProblem(e.fallback);
+      return pageGateProblem(e.left, literals) ?? pageGateProblem(e.fallback, literals);
     default:
       return `uses a \`${e.kind}\` expression`;
   }
@@ -1137,9 +1144,11 @@ export function validatePageGateExprs(sys: DeclaredSystemIR, diags: LoomDiagnost
   for (const d of sys.deployables) {
     for (const { ui, fw } of mountedUis(sys, d)) {
       if (!CLOSED_GATE_FRAMEWORKS.has(fw)) continue;
+      const live = frameworkFacts(fw)?.frozen === false;
+      const literals = live ? LIVE_GATE_LITERAL_KINDS : GATE_LITERAL_KINDS;
       for (const page of ui.pages) {
         if (!page.requires) continue;
-        const problem = pageGateProblem(page.requires);
+        const problem = pageGateProblem(page.requires, literals);
         if (!problem) continue;
         // One ui can be mounted by several deployables on the same framework
         // family; the refusal is a property of the PAGE, so report it once.
@@ -1153,6 +1162,7 @@ export function validatePageGateExprs(sys: DeclaredSystemIR, diags: LoomDiagnost
             where: `ui '${ui.name}': page '${page.name}' \`requires\` gate`,
             detail: problem,
             fw,
+            literals: [...literals].join("/"),
           }),
           source: `${ui.name}/${page.name}`,
         });

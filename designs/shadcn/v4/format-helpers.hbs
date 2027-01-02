@@ -36,31 +36,38 @@ export function IdValue({ id }: { id: string | null | undefined }) {
   );
 }
 
-/** Locale-formatted datetime; raw ISO surfaced in tooltip.  A calendar day
- *  (`2027-01-05`) has no time and is the same day in every zone. */
+{{#if i18nEnabled}}/** The app's language in the reader's own region: an `en-GB` browser writes a
+ *  date its way in an app that ships `en`. */
+function dateLocale(): string {
+  const language = getLocale();
+  if (language.includes("-")) return language;
+  return navigator.languages.find((tag) => tag.split("-")[0] === language) ?? language;
+}
+
+{{/if}}/** A date or a point in time as the reader writes it, and any other text as it
+ *  is.  A calendar day (`2027-01-05`) has no time and is the same day in every
+ *  zone. */
+export function dateText(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(iso);
+  return date.toLocaleString({{#if i18nEnabled}}dateLocale(){{else}}undefined{{/if}}, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    ...(day ? { timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit" }),
+  });
+}
+
+/** Locale-formatted date or datetime; raw ISO surfaced in tooltip. */
 export function DateTimeValue({ iso, "data-testid": testid }: { iso: string | null | undefined; "data-testid"?: string }) {
   if (isEmpty(iso)) return <EmptyValue data-testid={testid} />;
   const text = String(iso);
-  let pretty = text;
-  try {
-    const day = /^\d{4}-\d{2}-\d{2}$/.test(text);
-    const date = new Date(text);
-    if (!Number.isNaN(date.getTime())) {
-      pretty = date.toLocaleString({{#if i18nEnabled}}getLocale(){{else}}undefined{{/if}}, {
-        year: "numeric",
-        month: "short",
-        day: "2-digit",
-        ...(day ? { timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit" }),
-      });
-    }
-  } catch {
-    // fall through with raw string
-  }
   return (
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span data-testid={testid}>{pretty}</span>
+          <span data-testid={testid}>{dateText(text)}</span>
         </TooltipTrigger>
         <TooltipContent>{text}</TooltipContent>
       </Tooltip>
@@ -88,15 +95,21 @@ export function NumberValue({ value, decimals = 0 }: { value: number | string | 
   return <span className="tabular-nums">{formatter.format(number)}</span>;
 }
 
-/** Money value, rendered VERBATIM: the wire's own digits,
- *  locale-neutral — no Number() coercion, no locale grouping, no
- *  currency symbol, no re-scaling.  `currency` prefixes the CODE the
+/** How many decimals an amount shows where the page names no number: two, and a
+ *  third or fourth where it is not zero, so nothing is rounded away. */
+function shownDecimals(value: number | string | { toString(): string }): number {
+  return Math.max(2, /\.(\d*?)0*$/.exec(String(value))?.[1]?.length ?? 0);
+}
+
+/** Money value in its own digits: no Number() coercion, no locale
+ *  grouping, no currency symbol.  `currency` prefixes the CODE the
  *  page source declared (`Money(x, currency: "EUR")`); `decimals`
  *  re-scales the digit string.  Neither is invented here — money
  *  has no currency dimension.  Semantics live in `moneyText` below. */
 export function MoneyValue({ value, currency, decimals, localized, "data-testid": testid }: { value: number | string | { toString(): string } | null | undefined; currency?: string; decimals?: number; localized?: boolean; "data-testid"?: string }) {
   if (isEmpty(value)) return <EmptyValue data-testid={testid} />;
-  return <span className="tabular-nums" data-testid={testid}>{moneyText(value as number | string | { toString(): string }, currency, decimals, localized, {{#if i18nEnabled}}localized ? getLocale() : undefined{{else}}undefined{{/if}})}</span>;
+  const amount = value as number | string | { toString(): string };
+  return <span className="tabular-nums" data-testid={testid}>{moneyText(amount, currency, decimals ?? shownDecimals(amount), localized, {{#if i18nEnabled}}localized ? getLocale() : undefined{{else}}undefined{{/if}})}</span>;
 }
 
 /** Generic value display with empty-state handling. */
@@ -105,7 +118,8 @@ export function PlainValue({ value }: { value: unknown }) {
   return <span>{String(value)}</span>;
 }
 
-/** Two-column key/value row for detail cards. */
+/** Two-column key/value row for detail cards; the value goes under its label
+ *  where the two do not fit side by side. */
 export function KeyValueRow({
   label,
   children,
@@ -118,9 +132,9 @@ export function KeyValueRow({
   "data-testid"?: string;
 }) {
   return (
-    <div className={cn("flex items-start gap-2", className)}>
-      <span className="min-w-[140px] font-medium text-muted-foreground">{label}</span>
-      <div className="flex flex-1 flex-col gap-0.5 min-w-0" data-testid={testid}>{children}</div>
+    <div className={cn("flex flex-wrap items-start gap-2 gap-y-0.5 text-sm leading-relaxed", className)}>
+      <span className="w-36 shrink-0 font-medium text-muted-foreground">{label}</span>
+      <div className="flex min-w-0 flex-1 basis-36 flex-col gap-0.5 break-words" data-testid={testid}>{children}</div>
     </div>
   );
 }

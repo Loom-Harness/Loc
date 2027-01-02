@@ -1,0 +1,69 @@
+{
+  "title": "`has handlers(search: searchFields(), filters: filterFields())`: a list searched and filtered within the rows its caller sees",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: a word search and a list parameter in a query condition are refused on every frozen backend (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 18,
+      "why": "a bare `null` literal in each `<parameter> == null` test that `handlers(filters: …)` writes, and the one `softDeletable` writes: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  },
+  "apiCaller": {
+    "//": "The registry only names the tenants; its by-id read is proved by the registry's own fixtures.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById"
+    }
+  },
+  "authzGate": {
+    "//": "The refused caller is in the e2e itself: a caller of another tenant lists none of these rows, counts none, and reads 404.",
+    "create POST /api/people": "sharedTenancyIdentity",
+    "create POST /api/sheets": "sharedTenancyIdentity",
+    "create POST /api/tasks": "sharedTenancyIdentity",
+    "destroy DELETE /api/people/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/sheets/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/tasks/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/people/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/sheets/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/tasks/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/people": "sharedTenancyIdentity",
+    "explicitHandler GET /api/people/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/sheets": "sharedTenancyIdentity",
+    "explicitHandler GET /api/sheets/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/tasks": "sharedTenancyIdentity",
+    "explicitHandler GET /api/tasks/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/people/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/sheets/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/tasks/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler POST /api/tasks/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler POST /api/tasks/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/people": "sharedTenancyIdentity",
+    "find GET /api/sheets": "sharedTenancyIdentity",
+    "find GET /api/tasks": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/people/{id}": "sharedTenancyIdentity",
+    "getById GET /api/sheets/{id}": "sharedTenancyIdentity",
+    "getById GET /api/tasks/{id}": "sharedTenancyIdentity",
+    "operation POST /api/people/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/sheets/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/tasks/{id}/restore": "sharedTenancyIdentity",
+    "operation POST /api/tasks/{id}/soft_delete": "sharedTenancyIdentity",
+    "operation POST /api/tasks/{id}/update": "sharedTenancyIdentity"
+  }
+}

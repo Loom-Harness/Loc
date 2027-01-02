@@ -30,6 +30,7 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { responseWireFor, valueObjectWire } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
 import { errorVariantResponse } from "../../ir/util/wire-policy.js";
+import { RFC7807_MEMBERS } from "../../util/problem-members.js";
 import { isNullishZod, nullishZod } from "../typescript/codec-spelling.js";
 
 /** A normalized field contributed by a record-shaped union variant. */
@@ -362,20 +363,7 @@ function memberJsonSchema(m: UnionMember): unknown {
 // does not change.
 // ---------------------------------------------------------------------------
 
-/** The problem body's reserved members: the RFC 7807 core plus the `code` /
- *  `params` extension members every refusal carries (#4473).  Every backend
- *  spreads the arm first and the problem members after it, so an arm field with
- *  one of these names is overwritten on the wire and is not declared as an arm
- *  field (its value still rides in `params`, keyed by the field name). */
-export const RFC7807_MEMBERS: ReadonlySet<string> = new Set([
-  "code",
-  "params",
-  "type",
-  "title",
-  "status",
-  "detail",
-  "instance",
-]);
+export { RFC7807_MEMBERS };
 
 /** One `error`-kind arm of an operation-return union. */
 export interface OpUnionErrorArm {

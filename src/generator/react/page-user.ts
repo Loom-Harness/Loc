@@ -69,7 +69,7 @@ export const keptStores = (stores: readonly StoreIR[]): StoreIR[] =>
 
 /** `src/auth/own-stores.ts`: opens the signed-in user's own copy of each kept
  *  store, so the next user of the browser does not find a draft of the one
- *  before. */
+ *  before.  What a visitor filled on a public page goes with them into the sign-in. */
 export function renderOwnStores(
   stores: readonly StoreIR[],
   namespace: string,
@@ -81,15 +81,22 @@ export function renderOwnStores(
     `// Auto-generated.
 ${stores.map((s) => tsImportSlot(`~/src/stores/${fileOf(s)}`)).join("\n")}
 
-/** Open the copies of the kept stores that belong to \`user\`. */
+${
+  visitors
+    ? CARRIED
+    : `/** Open the copies of the kept stores that belong to \`user\`. */
 export function openOwnStores(user: string): void {
-  // A copy that names no user belongs to nobody.
+  // A copy that names no user belongs to nobody.`
+}
   try {
 ${stores
-  .map(
-    (s) =>
-      `    ${s.lifetime === "persistLocal" ? "localStorage" : "sessionStorage"}.removeItem(${JSON.stringify(storeStorageKey(namespace, s.name))});`,
-  )
+  .map((s) => {
+    const storage = s.lifetime === "persistLocal" ? "localStorage" : "sessionStorage";
+    const key = JSON.stringify(storeStorageKey(namespace, s.name));
+    return visitors
+      ? `    carry(${storage}, ${key}, user, ${storeHookRef(s.name)}.getInitialState());`
+      : `    ${storage}.removeItem(${key});`;
+  })
   .join("\n")}
   } catch {
     // The browser refuses storage, so nothing was kept.
@@ -106,6 +113,27 @@ ${visitors ? visitorStores(stores, namespace) : ""}`,
     "src/auth/own-stores.ts",
   );
 }
+
+/** What a visitor filled is theirs when they sign in.  The copy is compared with the
+ *  text the store writes of its defaults: one that says no more was never filled, and
+ *  the user's earlier copy stands. */
+const CARRIED = `/** Hands the copy a visitor filled to \`user\`, in place of the one they had; a copy
+ *  at the store's defaults is dropped. */
+function carry(storage: Storage, name: string, user: string, defaults: unknown): void {
+  const filled = storage.getItem(name);
+  // First: a move, which makes room for the copy it writes.
+  storage.removeItem(name);
+  if (filled === null || filled === JSON.stringify({ state: defaults, version: 0 })) return;
+  try {
+    storage.setItem(\`\${name}:\${user}\`, filled);
+  } catch {
+    // The storage is full: the copy is dropped.
+  }
+}
+
+/** Open the copies of the kept stores that belong to \`user\`, with what they filled
+ *  before they signed in. */
+export function openOwnStores(user: string): void {`;
 
 /** The visitor's half: the copy under the store's own name, which names no user. */
 const visitorStores = (stores: readonly StoreIR[], namespace: string): string => `

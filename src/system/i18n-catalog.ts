@@ -312,6 +312,7 @@ function messageCatalog(sys: EnrichedDeclaredSystemIR): Record<string, string> {
         authGate: uiDrawsAuthGate(sys, ui),
         sessionView: uiDrawsSessionView(sys, ui),
         signInNotice: authUiDeployables(sys, ui).some((d) => deployableUiFormat(d) === "tsx"),
+        signInPage: uiDrawsSessionView(sys, ui) && pickerLabelsFor(sys, ui) !== undefined,
         crashPanel: uiDrawsCrashPanel(sys, ui),
         readFailures: pickerLabelsFor(sys, ui) !== undefined,
         liveProblems: formats.has("tsx"),

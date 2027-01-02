@@ -25,6 +25,8 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
+import { handlerAction } from "../util/handler-action.js";
+import { isTpcConcrete } from "../util/inheritance.js";
 import { pagesInReadOrder, writtenPageControls } from "../util/paged-run.js";
 import { resolvedRouteOperations, workflowStartRoutes } from "../util/route-operations.js";
 import {
@@ -192,7 +194,7 @@ export function e2eOperations(
     };
     for (const r of resolvedRouteOperations(api.routes, contexts)) {
       const { handler } = r.routed;
-      const rowsOnly = readsWholeList(handler);
+      const rowsOnly = readsWholeList(handler, r.context);
       add({
         api: api.name,
         id: r.operation.id,
@@ -241,9 +243,27 @@ export function e2eOperations(
 /** Whether `h` is a scaffolded read that answers the whole list where a live
  *  target's answers a page (`E2eOperation.rowsOnly`).  A list an author's own
  *  handler declares is read as declared. */
-function readsWholeList(h: CommandHandlerIR | QueryHandlerIR): boolean {
+function readsWholeList(
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+): boolean {
+  if (macroNameOf(h.origin) !== "handlers" || h.returnType?.kind !== "array") return false;
+  return pagesInReadOrder(h) || readsOwnTableSubtype(h, ctx);
+}
+
+/** Whether `h` is the list read of a subtype with a table of its own, which a
+ *  frozen backend answers whole. */
+function readsOwnTableSubtype(
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+): boolean {
+  const action = handlerAction(h, ctx);
   return (
-    macroNameOf(h.origin) === "handlers" && h.returnType?.kind === "array" && pagesInReadOrder(h)
+    action?.kind === "find" &&
+    action.find.name === "all" &&
+    isTpcConcrete(action.aggregate, ctx.aggregates) &&
+    action.aggregate.persistedAs !== "eventLog" &&
+    (action.aggregate.savingShape ?? "relational") === "relational"
   );
 }
 

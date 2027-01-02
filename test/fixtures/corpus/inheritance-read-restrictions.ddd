@@ -172,6 +172,8 @@ system InheritanceReadRestrictions {
     expect(FleetApi.getTruckById(id: truck.id).payloadKg).toBe(950)
 
     // Soft delete: the row stays in the shared table, only the filter hides it.
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    FleetApi.restoreCar(id: car.id)
     FleetApi.softDeleteCar(id: car.id)
     expect(FleetApi.getCarById(id: car.id)).toThrow(404)
     expect(FleetApi.getCarByPlate(p: "C-1")).toThrow(404)
@@ -184,11 +186,6 @@ system InheritanceReadRestrictions {
     expect(FleetApi.getCarByPlateAll(p: "C-0")).toThrow(404)
     // `ignoring tenantOwned` keeps the not-deleted conjunct.
     expect(FleetApi.getCarByPlateAnyTenant(p: "C-1")).toThrow(404)
-
-    // `restore()` addresses a row the capability's own read filter hides, and
-    // every backend narrows an operation's load by that filter (RS-27, the
-    // same 404 `tph-crossings` pins).
-    expect(FleetApi.restoreCar(id: car.id)).toThrow(404)
 
     // The sibling never saw a filter that reads a column only Car has — and a
     // hard delete out of the shared table removes exactly its own row.
@@ -204,21 +201,22 @@ system InheritanceReadRestrictions {
 
     expect(FleetApi.getDriverByName(n: "Ada").licence).toBe("L-1")
     FleetApi.updateDriver(id: d1.id, licence: "L-2")
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    FleetApi.restoreDriver(id: d1.id)
     FleetApi.softDeleteDriver(id: d1.id)
     expect(FleetApi.getDriverById(id: d1.id)).toThrow(404)
     expect(FleetApi.getDriverByName(n: "Ada")).toThrow(404)
-    expect(FleetApi.listDrivers().length).toBe(0)
+    expect(FleetApi.listDrivers().total).toBe(0)
     expect(FleetApi.getDriverByNameAll(n: "Ada").licence).toBe("L-2")
-    expect(FleetApi.restoreDriver(id: d1.id)).toThrow(404)
 
-    expect(FleetApi.listDispatchers().length).toBe(1)
+    expect(FleetApi.listDispatchers().total).toBe(1)
     // The TPC base read merges each concrete's own scoped read: the deleted
     // driver is absent.
     expect(FleetApi.listCrews().total).toBe(1)
     FleetApi.updateDispatcher(id: disp.id, desk: 4)
     expect(FleetApi.getDispatcherById(id: disp.id).desk).toBe(4)
     FleetApi.destroyDispatcher(id: disp.id)
-    expect(FleetApi.listDispatchers().length).toBe(0)
+    expect(FleetApi.listDispatchers().total).toBe(0)
   }
 }
 

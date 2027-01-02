@@ -125,7 +125,6 @@ generator/react/react-destroy-hook.test.ts
 generator/react/scaffold-detail-op-this-relative.test.ts
 generator/react/scaffold-soft-delete-redirect.test.ts
 generator/react/sourcemap.test.ts
-generator/react/timeline-actor-label.test.ts
 generator/react/walker-destroy-form.test.ts
 generator/retrieval-unsorted-id-order.test.ts
 generator/routed-handler-route-contract.test.ts

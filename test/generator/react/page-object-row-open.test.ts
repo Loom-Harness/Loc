@@ -25,7 +25,7 @@ describe("list page object open(id)", () => {
     const files = await generateSystemFiles(src);
     const list = files.get("web/src/pages/notes/list.tsx")!;
     const pageObject = files.get("web/e2e/pages/note.ts")!;
-    expect(list).toContain("<RouterLink to={`/notes/${ row.id }`}>");
+    expect(list).toContain("<RouterLink to={`/notes/${ row.id }`}");
     expect(pageObject).toContain('this.row(id).locator(`a[href$="/notes/${id}"]`)');
   });
 });

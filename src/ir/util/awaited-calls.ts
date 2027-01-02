@@ -3,7 +3,7 @@
 import type { ExprIR, PageIR, StmtIR, UiIR } from "../types/loom-ir.js";
 import { walkStmtsDeep } from "./walk.js";
 
-type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
+export type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
 
 /** The bodies of `ui` that may await: its pages, components and stores. */
 export const awaitingHosts = (

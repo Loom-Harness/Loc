@@ -26,6 +26,7 @@
 // entry per chrome string as the pack-chrome slices land.
 // ---------------------------------------------------------------------------
 
+import { pageStateOf } from "../../ir/plan/paged-view.js";
 import type {
   ActionIR,
   ExprIR,
@@ -141,10 +142,23 @@ export const CHROME_MESSAGES: Record<string, string> = {
   [chromeKey("emptyPage")]: "Empty page",
   // What an `InstanceView` shows when its read fails or answers nothing.
   [chromeKey("instanceLoadFailed")]: "Couldn't load this record.",
+  // `FilterBar`: its name for screen readers, and its one button.
+  [chromeKey("filters")]: "Filters",
+  [chromeKey("clearFilters")]: "Clear",
+  // The two inputs of a `DateRangeField`.
+  [chromeKey("rangeFrom")]: "From",
+  [chromeKey("rangeTo")]: "To",
+  // A page of a list past its last one, and the button that leaves it.
+  [chromeKey("pastLastPage")]: "This page is past the end of the list.",
+  [chromeKey("showLastPage")]: "Show the last page",
+  // What a select in a `FilterBar` reads while it filters by nothing.
+  [chromeKey("anyOption")]: "Any",
   // What a screen reader says for a `Chart` without a `label:`, before the
   // labels of the two fields it plots.
   [chromeKey("barChart")]: "Bar chart",
   [chromeKey("lineChart")]: "Line chart",
+  // In place of a reference to a record the reader may not see.
+  [chromeKey("refHidden")]: "No access",
   [chromeKey("instanceMissing")]: "No record matches that id.",
 };
 
@@ -451,6 +465,8 @@ export interface FormSentenceScope {
   /** The session view says that a sign-in failed ({@link SIGN_IN_NOTICE_CHROME});
    *  React only. */
   readonly signInNotice?: boolean;
+  /** A live app's sign-in page says why it asks ({@link SIGN_IN_PAGE_CHROME}). */
+  readonly signInPage?: boolean;
   /** The rendering frontend draws the crash panel (a page that crashed, its
    *  correlation id and a reload action), so {@link CRASH_PANEL_CHROME} belongs
    *  in the catalog. */
@@ -738,6 +754,8 @@ export const CHROME_BY_PRIMITIVE: Record<string, ChromeContribution> = {
   // The form-built pickers spell the SAME placeholder, but they are not here —
   // a form primitive must not FLIP i18n on (see `FORM_CHROME`).
   SelectField: [entry("selectPlaceholder")],
+  FilterBar: [entry("filters"), entry("clearFilters")],
+  DateRangeField: [entry("rangeFrom"), entry("rangeTo")],
   InstanceView: [entry("instanceLoadFailed"), entry("instanceMissing")],
 };
 
@@ -905,12 +923,21 @@ const SIGN_IN_NOTICE_CHROME: Record<string, string> = {
   [chromeKey("signInFailed")]: "Signing in did not work. Please try again.",
 };
 
+/** What a live app's sign-in page says above its button. */
+const SIGN_IN_PAGE_CHROME: Record<string, string> = {
+  [chromeKey("signInPrompt")]: "Sign in to continue.",
+};
+
 /** The source-language text of a session-gate or session-view chrome string, as
  *  the emitted `t(key, default)` carries it (the translator's source override
  *  applies). */
 export function authGateMessage(name: string): string {
   const key = chromeKey(name);
-  const message = AUTH_GATE_CHROME[key] ?? SESSION_VIEW_CHROME[key] ?? SIGN_IN_NOTICE_CHROME[key];
+  const message =
+    AUTH_GATE_CHROME[key] ??
+    SESSION_VIEW_CHROME[key] ??
+    SIGN_IN_NOTICE_CHROME[key] ??
+    SIGN_IN_PAGE_CHROME[key];
   if (message === undefined) throw new Error(`i18n-chrome: unknown auth-gate string "${name}"`);
   return sourceText(key, message);
 }
@@ -1014,6 +1041,7 @@ export function chromeMergedWhenEnabled(
   if (scope?.authGate) Object.assign(out, AUTH_GATE_CHROME);
   if (scope?.sessionView) Object.assign(out, SESSION_VIEW_CHROME);
   if (scope?.signInNotice) Object.assign(out, SIGN_IN_NOTICE_CHROME);
+  if (scope?.signInPage) Object.assign(out, SIGN_IN_PAGE_CHROME);
   if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
   if (scope?.readFailures) Object.assign(out, READ_FAILURE_CHROME);
   if (scope?.liveProblems) Object.assign(out, LIVE_WIRE_ERROR_MESSAGES);
@@ -1024,6 +1052,10 @@ export function chromeMergedWhenEnabled(
     }
   if (scope?.drafts)
     Object.assign(out, EARLIER_SAVE_CHROME, UNSEEN_VALUE_CHROME, FLAG_CHOICE_CHROME);
+  if (scope?.drafts && ui && uiCalls(ui, (c) => pageStateOf(c) !== undefined))
+    for (const name of ["pastLastPage", "showLastPage"]) out[chromeKey(name)] = chromeMessage(name);
+  if (scope?.drafts && ui && uiCalls(ui, (c) => c.name === "FilterBar"))
+    out[chromeKey("anyOption")] = chromeMessage("anyOption");
   if (ui && uiCalls(ui, (c) => c.name === "ProvenanceInfo")) Object.assign(out, PROVENANCE_CHROME);
   const namesFiles = (c: ExprIR & { kind: "call" }): boolean =>
     c.name === "InstanceView" || (c.name === "FileLink" && !c.argNames?.includes("label"));

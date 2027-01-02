@@ -8,7 +8,7 @@
 // a broken starter — `test/cli/new.test.ts` pins every combination.
 
 import { hostReadsThroughApis } from "../platform/reads-through-apis.js";
-import { frameworkFacts } from "../platform/target-facts.js";
+import { frameworkFacts, TARGET_FACTS } from "../platform/target-facts.js";
 import {
   BUILTIN_PACK_LATEST,
   type BuiltinPackFamily,
@@ -152,6 +152,8 @@ interface DomainBlock {
   api: { name: string; source: string };
   /** The aggregates, to declare each one's plural. */
   aggregates: readonly string[];
+  /** The `index:` entries of its state resource. */
+  indexes?: readonly string[];
 }
 
 /** The `language` block of a starter.  A name is exposed exactly as written
@@ -187,9 +189,13 @@ function blankDomain(): DomainBlock {
   };
 }
 
-function crudDomain(): DomainBlock {
+function crudDomain(platform: StarterPlatform): DomainBlock {
+  // A frozen backend renders no search and no filters.
+  const live = !TARGET_FACTS[platform].frozen;
+  const handlers = live ? "handlers(search: searchFields(), filters: filterFields())" : "handlers";
   return {
     context: "Projects",
+    ...(live ? { indexes: ["Project.search(name)", "Task.search(title)"] } : {}),
     aggregates: ["Project", "Task"],
     api: {
       name: "TasksApi",
@@ -201,7 +207,13 @@ function crudDomain(): DomainBlock {
     source: `  subdomain Core {
     // \`pagedHandler\` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's \`sort:\` (unfold it to see the source).
-    context Projects has handlers, pagedHandler(of: TasksInProject) {
+${
+  live
+    ? `    // \`searchFields()\` and \`filterFields()\` give every list a search and filters over
+    // the fields that qualify; unfold \`handlers\`, then a list, to choose them.
+`
+    : ""
+}    context Projects has ${handlers}, pagedHandler(of: TasksInProject) {
       // \`has crud\` is for a simple record: every plain field is the client's to
       // change.  An aggregate with a lifecycle writes its own create and operations.
       aggregate Project is optimisticallyConcurrent, has crud {
@@ -232,11 +244,11 @@ function crudDomain(): DomainBlock {
 function renderDeployment(
   platform: StarterPlatform,
   design: DesignPack,
-  context: string,
-  api: string,
+  { context, api: { name: api }, indexes }: DomainBlock,
 ): string {
+  const index = indexes ? `, index: [${indexes.join(", ")}]` : "";
   const storage = `  storage primary { type: postgres }
-  resource appState { for: ${context}, kind: state, use: primary }`;
+  resource appState { for: ${context}, kind: state, use: primary${index} }`;
   const serves = `\n    serves: ${api},`;
 
   if (isLiveView(platform, design)) {
@@ -429,8 +441,8 @@ export function renderStarter(opts: {
 }): string {
   const sys = toSystemName(opts.name);
   if (opts.template === "tenant") return renderTenantStarter(sys, opts.invocation);
-  const domain = opts.template === "crud" ? crudDomain() : blankDomain();
-  const deployment = renderDeployment(opts.platform, opts.design, domain.context, domain.api.name);
+  const domain = opts.template === "crud" ? crudDomain(opts.platform) : blankDomain();
+  const deployment = renderDeployment(opts.platform, opts.design, domain);
 
   return `// ${sys} — scaffolded by \`ddd new\` (template: ${opts.template}, platform: ${opts.platform}).
 // Edit this model, then regenerate:

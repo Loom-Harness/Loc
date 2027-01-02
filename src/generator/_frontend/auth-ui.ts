@@ -151,6 +151,9 @@ export const FOLLOW_OTHER_TABS = `
   }, [state]);
 `;
 
+/** A live gate shows the sign-in page (`react/sign-in.ts`). */
+const SIGN_IN_IMPORT = `import { SignIn } from "./SignIn";`;
+
 /** `src/auth/AuthGate.tsx` — the route guard + session context.  With `live` a
  *  probe the server did not answer says so and can be repeated
  *  (`lib/read-failure.tsx`), and a tab starts over once another tab of the
@@ -169,7 +172,9 @@ export function authGateTsx(
     `// Auto-generated.
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useState } from "react";
 ${clientSlot()}
-import { type SessionUser, fetchSession, signIn, signOut } from "./session";
+import { type SessionUser, fetchSession, ${live ? "" : "signIn, "}signOut } from "./session";${
+      live ? "\n" + SIGN_IN_IMPORT : ""
+    }
 ${gateSlots()}
 
 interface Session {
@@ -265,7 +270,10 @@ ${
 `
     : ""
 }  if (state.kind === "anon") {
-    return (
+${
+  live
+    ? "    return <SignIn failed={signInFailed} />;\n"
+    : `    return (
       <div style={centered}>
         <div style={{ textAlign: "center" }}>
           <h1 style={{ marginBottom: 16 }}>${text.signIn}</h1>
@@ -276,7 +284,8 @@ ${
         </div>
       </div>
     );
-  }
+`
+}  }
   return (
     <SessionContext.Provider value={{ user: state.user, signOut }}>
       {children}
@@ -290,12 +299,16 @@ const centered: CSSProperties = {
   justifyContent: "center",
   minHeight: "100vh",
 };
-const primaryButton: CSSProperties = {
+${
+  live
+    ? ""
+    : `const primaryButton: CSSProperties = {
   padding: "8px 20px",
   fontSize: 16,
   cursor: "pointer",
 };
-`,
+`
+}`,
     "src/auth/AuthGate.tsx",
   );
 }

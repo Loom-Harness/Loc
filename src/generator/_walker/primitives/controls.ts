@@ -3,6 +3,7 @@
 // detection (via emitExpr), navigation, lambda handlers, and aggregate
 // lookups, so they pull the core walk/expr/stmt helpers.
 
+import { pageStateOf } from "../../../ir/plan/paged-view.js";
 import { type ExprIR, isPayloadDeclKind, type TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
@@ -17,8 +18,15 @@ import {
 } from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
-import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
+import { historyAggregate } from "../history-rows.js";
+import {
+  localizedAriaLabelAttr,
+  localizedNamedValue,
+  localizedPageChromeText,
+  localizedText,
+} from "../i18n-emit.js";
 import { lookupBuiltinIcon } from "../icons.js";
+import { stateSetter } from "../js-target-helpers.js";
 import { actionButtonLabel } from "../model-text-sites.js";
 import { navigator, refusalToast } from "../name-from.js";
 import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
@@ -948,6 +956,10 @@ export function renderQueryView(
         lambdaParams: extendLambdaParams(ctx, data.param, dataAccess),
         paramTypes: childParamTypes,
         ...(held ? { heldRecords: new Map([...(ctx.heldRecords ?? []), [data.param, held]]) } : {}),
+        historyRows: rebind(
+          ctx.historyRows,
+          isReferencePair(ctx) ? historyAggregate(ofArg, ctx.aggregatesByName) : undefined,
+        ),
         pagedListBindings: childPagedListBindings,
         listRowAggregates: listAgg
           ? new Map([...(ctx.listRowAggregates ?? []), [data.param, listAgg]])
@@ -1001,7 +1013,17 @@ export function renderQueryView(
   // A target that keeps the read's state itself binds it now, after the
   // branches, and answers what the ladder tests.
   const bound = ctx.target.bindQueryView?.({ call, of: ofArg }, ctx);
+  const page = paged && isReferencePair(ctx) ? pageStateOf(call) : undefined;
+  const pastEnd =
+    page !== undefined && ctx.stateNames.has(page)
+      ? {
+          setPage: stateSetter(ctx.target, page),
+          text: localizedPageChromeText(ctx, "pastLastPage"),
+          button: localizedPageChromeText(ctx, "showLastPage"),
+        }
+      : undefined;
   return renderPrimitive(ctx, "primitive-query-view", {
+    pastEnd,
     queryExpr: bound?.readExpr ?? queryExpr,
     loadingJsx,
     errorJsx,

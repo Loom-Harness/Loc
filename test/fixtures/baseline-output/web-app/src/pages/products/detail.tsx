@@ -142,13 +142,12 @@ export default function ProductDetail() {
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="products-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
-        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
+        <RouterLink to="/" className="app-link">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
     
-        <RouterLink to="/products" className="text-primary hover:underline">{t("Products.Product.name.other", "Products")}</RouterLink>
+        <RouterLink to="/products" className="app-link">{t("Products.Product.name.other", "Products")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("WebApp.page.Detail.text.ei31dg", "Detail")}</p>
       </nav>
-      <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.Detail.heading.8ba34l", "Product detail")}</h2>
       <>
         { product.isLoading && (
           <div className="flex flex-col gap-2" aria-hidden="true">
@@ -165,18 +164,18 @@ export default function ProductDetail() {
         ) }
         { product.data && !(product.error instanceof ApiError && product.error.status === 404) && (
           <div className="flex flex-col gap-4 [&>button]:self-start">
+            <h1 className="text-3xl font-bold tracking-tight">{product.data.display}</h1>
             <Card>
               <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <KeyValueRow label={t("Products.Product.field.sku", "Sku")} data-testid="products-detail-sku"><p className="text-sm leading-relaxed">{product.data.sku}</p></KeyValueRow>
                 <KeyValueRow label={t("Products.Product.field.price", "Price")} data-testid="products-detail-price"><MoneyValue value={ product.data.price.amount } currency={ product.data.price.currency } /></KeyValueRow>
-                <KeyValueRow label={t("Products.Product.field.display", "Display")} data-testid="products-detail-display"><p className="text-sm leading-relaxed">{product.data.display}</p></KeyValueRow>
               </div></CardContent>
             </Card>
-            <div className="flex flex-row items-center gap-2">
+            <div className="flex flex-row flex-wrap items-center gap-2">
               <UpdateProductDialog mutation={ updateWrite } id={ id ?? "" } record={ product.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) deleteProduct.click({ id: id ?? "" }, undefined, () => { navigate("/products"); }); }} disabled={deleteProduct.isPending} aria-busy={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
+            <Button variant="destructive" onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) deleteProduct.click({ id: id ?? "" }, undefined, () => { navigate("/products"); }); }} disabled={deleteProduct.isPending} aria-busy={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
           </div>
         ) }
       </>

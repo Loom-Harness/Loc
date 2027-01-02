@@ -1,7 +1,7 @@
 import { diagMessage } from "../diagnostics/messages.js";
 import { qIdent, renderDropForeignKey, renderPgType } from "../generator/sql-pg.js";
 import { renderSqlScalarExpr } from "../generator/sql-pg-expr.js";
-import { onlyFrozenHosted } from "../ir/enrich/builtin-hosting.js";
+import { onlyFrozenHosted, onlyLiveHosted } from "../ir/enrich/builtin-hosting.js";
 import { idColumn } from "../ir/enrich/codec.js";
 import { foldTenancyFor } from "../ir/enrich/fold-tenancy.js";
 import { timerOwner } from "../ir/enrich/hosting-facts.js";
@@ -12,6 +12,7 @@ import {
   projectionTableName,
   tableNameFor,
 } from "../ir/enrich/storage-names.js";
+import { backfillColumns, valueObjectMember } from "../ir/plan/backfill-columns.js";
 import { crossContextForeignKeys } from "../ir/plan/cross-context-fk.js";
 import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
 import {
@@ -130,7 +131,7 @@ import {
   withColumnNaming,
 } from "../ir/util/column-name.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
-import { onStoringEntities } from "../ir/util/index-column.js";
+import { manualIndexName, onStoringEntities } from "../ir/util/index-column.js";
 import {
   isDiscriminatedTphBase,
   isTpcBase,
@@ -327,6 +328,8 @@ export function schemaFromModule(
    *  (`fileIndexes`), answered over the system by `buildMigrations`;
    *  schema-only callers have none. */
   fileIndexesOf: (ctx: EnrichedBoundedContextIR) => readonly FileIndex[] = () => [],
+  /** Whether a context's lineage names its row; schema-only callers have a live one. */
+  provenanceTarget: (ctx: EnrichedBoundedContextIR) => ProvenanceTarget = () => "required",
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -555,7 +558,7 @@ export function schemaFromModule(
       pushHistory(t);
     }
     if (keepsHistory(ctx, "provenance")) {
-      const t = provenanceTableShape(module.name);
+      const t = provenanceTableShape(module.name, provenanceTarget(ctx));
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       pushHistory(t);
     }
@@ -788,7 +791,8 @@ function withEnumMembers(t: TableShape, enumLookup: EnumLookup): TableShape {
 }
 
 function withoutIndexesImpliedByUnique(indexes: IndexShape[]): IndexShape[] {
-  const key = (i: IndexShape): string => JSON.stringify([i.columns, i.using ?? null]);
+  const key = (i: IndexShape): string =>
+    JSON.stringify([i.columns, i.using ?? null, i.words ?? null]);
   const uniqueKeys = new Set(indexes.filter((i) => i.unique && !i.predicate).map(key));
   if (uniqueKeys.size === 0) return indexes;
   return indexes.filter((i) => i.unique || !!i.predicate || !uniqueKeys.has(key(i)));
@@ -956,8 +960,8 @@ function inboxTableShape(ownerModule: string, t: SystemTables): TableShape {
   };
 }
 
-/** The `every:` timer claim table — one row per timer, holding the last period
- *  (`floor(epoch_ms / everyMs)` on the database clock) it fired in.  Every
+/** The `every:` timer claim table — one row per timer, holding the last period it
+ *  fired in.  Every
  *  backend's tick claims a period with `timerClaimSql` (`util/timer.ts`); the
  *  row needs no index beyond its primary key. */
 function timerClaimTableShape(ownerModule: string, t: SystemTables): TableShape {
@@ -1010,6 +1014,10 @@ function auditTableShape(ownerModule: string): TableShape {
   };
 }
 
+/** Whether a lineage names its row: the frozen backends' writers do not, so a table
+ *  they share with a live one admits none, and one they have alone has no column. */
+type ProvenanceTarget = "required" | "nullable" | "absent";
+
 /** The provenance history table (provenance.md) — one per context that
  *  declares a `provenanced` field, in the context's schema.  Append-only: one row per provenanced write
  *  site, carrying the rule-snapshot id, the resolved inputs and the computed
@@ -1025,7 +1033,7 @@ function auditTableShape(ownerModule: string): TableShape {
  *  `(target_type, field)` index and silently omitted the `correlation_id` one
  *  its five siblings emit — the index that makes "show me every lineage row
  *  from one request" not a sequential scan. */
-function provenanceTableShape(ownerModule: string): TableShape {
+function provenanceTableShape(ownerModule: string, target: ProvenanceTarget): TableShape {
   return {
     name: "provenance_records",
     ownerModule,
@@ -1038,6 +1046,16 @@ function provenanceTableShape(ownerModule: string): TableShape {
       // only columns any backend's flush can leave null.
       { name: "snapshot_id", type: { kind: "text" }, nullable: false },
       { name: "target_type", type: { kind: "text" }, nullable: false },
+      // The id of the written row, as `audit_records.target_id` spells it.
+      ...(target === "absent"
+        ? []
+        : [
+            {
+              name: "target_id",
+              type: { kind: "text" } as ColumnType,
+              nullable: target === "nullable",
+            },
+          ]),
       { name: "field", type: { kind: "text" }, nullable: false },
       { name: "inputs", type: { kind: "json" }, nullable: false },
       { name: "computed_value", type: { kind: "json" }, nullable: true },
@@ -1056,7 +1074,8 @@ function provenanceTableShape(ownerModule: string): TableShape {
       {
         name: "provenance_records_target_idx",
         table: "provenance_records",
-        columns: ["target_type", "field"],
+        columns:
+          target === "absent" ? ["target_type", "field"] : ["target_type", "target_id", "field"],
         unique: false,
       },
       {
@@ -2012,7 +2031,7 @@ function indexRenamed(
   if (di.unique !== ai.unique) return false;
   if ((di.predicate ?? "") !== (ai.predicate ?? "")) return false;
   if (di.nullsNotDistinct !== ai.nullsNotDistinct) return false;
-  if (di.using !== ai.using) return false;
+  if (di.using !== ai.using || di.words !== ai.words) return false;
   const mapCol = (c: string): string => colRename.get(c) ?? c;
   const dCols = di.columns.map(mapCol);
   if (dCols.length !== ai.columns.length) return false;
@@ -2680,7 +2699,7 @@ export class MigrationBackfillRequiredError extends MigrationDestructiveError {
     this.message = diagMessage("loom.migration-destructive#backfill-required", {
       module,
       columns: offending.map((s) => `  - ${describeDestructive(s)}`).join("\n"),
-      blocks: blocks.join("\n"),
+      blocks: [...new Set(blocks)].join("\n"),
     });
   }
 }
@@ -3974,14 +3993,18 @@ export interface ResolvedBackfill {
  *  aggregates, or keep one block per module) so the statement runs against
  *  the right database. */
 export class MigrationSqlScopeError extends Error {
+  readonly code = "loom.migration-sql-scope";
   constructor(
     readonly migration: string,
     readonly modules: readonly string[],
   ) {
     super(
       modules.length > 1
-        ? `migration block "${migration}" spans modules ${modules.join(", ")} — its sql steps cannot be pinned to one database. Split the block so each module's steps (and sql) live in their own block.`
-        : `migration block "${migration}" has sql steps but no module affinity in a multi-module system — add a step naming one of the module's aggregates, or split per module.`,
+        ? diagMessage("loom.migration-sql-scope#several", {
+            migration,
+            contexts: modules.join(", "),
+          })
+        : diagMessage("loom.migration-sql-scope", { migration }),
     );
     this.name = "MigrationSqlScopeError";
   }
@@ -4236,6 +4259,10 @@ function buildMigrationsIn(
           u.kind === "deployable" && keepsRateLimitHost(u.host),
           u.kind === "deployable" && keepsUploadHost(u.host),
           fileIndexesOf,
+          (ctx) => {
+            if (onlyFrozenHosted(sys, ctx.name)) return "absent";
+            return onlyLiveHosted(sys, ctx.name) ? "required" : "nullable";
+          },
         ),
       ),
     );
@@ -4589,7 +4616,9 @@ function buildMigrationsIn(
           for (const agg of ctx.aggregates) {
             if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
             if (schemaOf(agg, ctx) !== schema) continue;
-            const field = agg.fields.find((f) => columnOf(f) === column);
+            const field = agg.fields.find((f) =>
+              storedColumns(f, ctx, "tables").some((c) => c.column === column),
+            );
             if (field) return `${stepOwner(sysContexts, ctx.name, agg.name)}.${field.name}`;
           }
         }
@@ -5840,13 +5869,18 @@ function resolveBackfills(
     t.kind === "enum" ||
     t.kind === "id" ||
     (t.kind === "optional" && isScalar(t.inner));
-  for (const bi of intents) {
+  for (const { intent: bi, column, nullable, value } of intents.flatMap((intent) => {
+    const ctx = ctxByName.get(intent.context);
+    const field = ctx?.aggregates
+      .find((a) => a.name === intent.aggregate)
+      ?.fields.find((f) => f.name === intent.field);
+    if (!ctx || !field || !(isScalar(field.type) || field.type.kind === "valueobject")) return [];
+    return (backfillColumns(field, intent.value, ctx) ?? []).map((c) => ({ intent, ...c }));
+  })) {
     const ctx = ctxByName.get(bi.context);
     if (!ctx) continue; // aggregate's context is in another module
     const agg = ctx.aggregates.find((a) => a.name === bi.aggregate);
     if (!agg) continue;
-    const field = agg.fields.find((f) => f.name === bi.field);
-    if (!field || !isScalar(field.type)) continue; // validator reported
     // A value is a constant when rendering it never resolves a column.  The
     // renderer's vocabulary holds no volatile function (`now()` is STABLE —
     // one value per statement, the same one a column default takes), so
@@ -5861,10 +5895,13 @@ function resolveBackfills(
     };
     let valueSql: string;
     try {
-      valueSql = renderSqlScalarExpr(bi.value, { columnFor });
+      valueSql = renderSqlScalarExpr(value, { columnFor });
     } catch {
       continue; // outside the SQL subset — validator reported
     }
+    // An added part of a value object that is left out is null already.
+    if (valueSql === "NULL" && nullable && agg.fields.every((f) => columnOf(f) !== column))
+      continue;
     const constant = !readsColumn && valueSql !== "NULL";
     // A TPC base owns no table: its fields live on every concrete's own
     // table, under the same column names, so the step fans out to each of
@@ -5877,7 +5914,7 @@ function resolveBackfills(
       out.push({
         table: aggregateTableName(target, ctx.aggregates),
         schema: schemaOf(target, ctx),
-        column: columnOf(field),
+        column,
         valueSql,
         ...(constant ? { constant: true } : {}),
       });
@@ -6316,9 +6353,10 @@ function applyManualIndexes(
     // that is gone names no column, so its database never had it.
     if (!spec.columns.every((c) => c === "id" || fields.some((f) => f.name === c))) continue;
     const columns = spec.columns.map((c) => columnNamed(fields, c));
-    const name = `${table.name}_${columns.join("_")}_idx`;
+    const name = manualIndexName(table.name, columns, spec);
     if (table.indexes.some((i) => i.name === name)) continue;
-    table.indexes.push({ name, table: table.name, columns, unique: false });
+    const words = spec.search ? { words: true as const } : {};
+    table.indexes.push({ name, table: table.name, columns, unique: false, ...words });
   }
 }
 
@@ -6876,7 +6914,10 @@ function valueCollectionTableShape(
   const columns: ColumnShape[] = [
     { name: vc.parentFk, type: idType, nullable: false },
     { name: "ordinal", type: { kind: "int" }, nullable: false },
-    ...elementColumns(vc.voName, types).map(columnShape),
+    ...elementColumns(vc.voName, types).map((c) => ({
+      ...columnShape(c),
+      ...partDefault(c, { kind: "valueobject", name: vc.voName }, types),
+    })),
   ];
   // The ELEMENT value object is never absent — a row IS an element — so the
   // root node gets no check (`nodeOptional: false`); an OPTIONAL value object
@@ -6955,6 +6996,7 @@ function columnsForField(
         ...columnShape(c),
         ...(c.path.length > 0 ? { voGroup: columnOf(f) } : {}),
         ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
+        ...partDefault(c, f.type, types),
         ...(enumOf !== undefined ? { enumOf } : {}),
       },
       ...reference(c),
@@ -6964,6 +7006,20 @@ function columnsForField(
 
 function columnShape(c: StoredColumn): ColumnShape {
   return { name: c.column, type: c.columnType, nullable: c.nullable };
+}
+
+/** What the declared default of a required part of `valueObject` says of the rows
+ *  stored before the part was added.  Every construction writes the part, so it is
+ *  no default of the database. */
+function partDefault(
+  c: StoredColumn,
+  valueObject: TypeIR,
+  types: TypeScope,
+): Pick<ColumnShape, "addColumnDefault"> {
+  if (c.path.length === 0 || c.nullable) return {};
+  const part = valueObjectMember(valueObject, c.path, types);
+  const addColumnDefault = part && addColumnDefaultFor(part);
+  return addColumnDefault === undefined ? {} : { addColumnDefault };
 }
 
 /** The table a stored column refers to, and the context that declares it.  An

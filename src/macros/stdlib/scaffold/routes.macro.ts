@@ -201,7 +201,7 @@ export default defineMacro({
       // derived surface serves them on.  Each is sent
       // the record its handler takes.
       const reads: { owner: string; path: string; handler: string }[] = [
-        ...[...listReadTargets(ctx), ...unpagedListTargets(ctx)].map(({ agg }) => ({
+        ...[...listReadTargets(ctx, facts), ...unpagedListTargets(ctx, facts)].map(({ agg }) => ({
           owner: agg.name,
           path: listRoutePath(agg, ctx),
           handler: listHandlerName(agg, ctx),

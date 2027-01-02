@@ -822,7 +822,6 @@
  "test/generator/react/table-pagination.test.ts": 0.6,
  "test/generator/react/table-sort.test.ts": 0.6,
  "test/generator/react/table-vo-array-key.test.ts": 0.3,
- "test/generator/react/timeline-actor-label.test.ts": 0.5,
  "test/generator/react/toast-effect.test.ts": 0.8,
  "test/generator/react/transitive-vo-enum-schema.test.ts": 0.1,
  "test/generator/react/variant-match-await.test.ts": 0.5,

@@ -407,7 +407,8 @@ export async function generateOk(page: Page, label: string): Promise<void> {
 }
 
 /** The language server's verdict on the open workspace is clean: `0 errors`
- *  on the Validate segment and nothing in Problems.
+ *  on the Validate segment and no error in Problems (which also lists the
+ *  warnings `ddd parse` prints for the example).
  *
  *  The count reads `0 errors` the instant a workspace opens — the diagnostics
  *  slot is reset before the server has looked at the new documents — so one
@@ -417,12 +418,12 @@ export async function generateOk(page: Page, label: string): Promise<void> {
  *  lands and stays. */
 export async function expectCleanValidation(page: Page, label: string): Promise<void> {
   const count = page.getByTestId("pipeline-count-validate");
-  const empty = page.getByTestId("problems-empty");
+  const errors = page.locator('[data-testid="problem-row"][data-severity="error"]');
   for (let i = 0; i < 6; i++) {
     await expect(count, `"${label}" should validate clean in the playground`).toHaveText(
       "0 errors",
     );
-    await expect(empty, `Problems should be empty for "${label}"`).toBeVisible();
+    await expect(errors, `Problems should list no error for "${label}"`).toHaveCount(0);
     await page.waitForTimeout(500);
   }
 }

@@ -50,6 +50,7 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
     n: "a request parameter, compared with a column",
     field: "the tenant claim, on a row that is no database row",
     hint: "a request parameter",
+    "t.segment": "a route segment, compared with a request parameter",
     'hint.replace(/_?id$/i, "")': "a request parameter",
     "t.owner.slice(t.owner.search(/[^. ]+$/))": "a declaration, compared with a request parameter",
   },
@@ -218,6 +219,8 @@ const OPENS_A_SCOPE: Record<string, string> = {
   "src/system/tables.ts": "the list of a deployable's tables",
   "src/conformance/sweep-facts.ts": "the tables of the deployable the leak sweep reads",
   "src/ir/validate/checks/column-name-checks.ts": "a context's columns, as its host names them",
+  "src/ir/validate/checks/migration-checks.ts":
+    "the parts of a backfilled field, whose names it drops",
 };
 
 /** The code of `file`, without its comments and import lines. */

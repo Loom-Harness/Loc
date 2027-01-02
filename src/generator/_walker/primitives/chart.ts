@@ -38,6 +38,7 @@ import type { ExprIR } from "../../../ir/types/loom-ir.js";
 import { routedProjectionName } from "../../../ir/util/projection-read.js";
 import { localizedModelText, localizedNamedValue, localizedPageChromeValue } from "../i18n-emit.js";
 import { chartAxisTexts, chartChromeName, enumBadgeValueExpr } from "../model-text-sites.js";
+import { nameFrom } from "../name-from.js";
 import { isPagedQuery } from "../paged-query.js";
 import { isReferencePair } from "../reference-pair.js";
 import { addImport } from "../render-primitive.js";
@@ -124,6 +125,24 @@ function chartNames(
   return { ariaName: own ?? `[${kind}, ${y}, ${x}].join(", ")`, seriesName: y };
 }
 
+/** What the category axis shows for `value`, on the reference pair: an enum's
+ *  label, a day or a time as the reader writes it, anything else itself. */
+function categoryText(
+  call: ExprIR & { kind: "call" },
+  categoryEnum: string | undefined,
+  value: string,
+  ctx: WalkContext,
+): string {
+  const axis = lambdaArg(call, "x")?.body;
+  const typed = axis?.kind === "member" ? axis.memberType : undefined;
+  const type = typed?.kind === "optional" ? typed.inner : typed;
+  if (type?.kind === "primitive" && (type.name === "date" || type.name === "datetime")) {
+    const text = `${nameFrom(ctx, "../lib/format", "dateText")}(${value})`;
+    return typed?.kind === "optional" ? `${value} && ${text}` : text;
+  }
+  return enumBadgeValueExpr(ctx, categoryEnum, value);
+}
+
 export function emitChart(
   call: ExprIR & { kind: "call" },
   ctx: WalkContext,
@@ -173,7 +192,7 @@ export function emitChart(
     dataKey,
     seriesField,
     ...(isReferencePair(ctx)
-      ? { labelOf: (value: string) => enumBadgeValueExpr(ctx, categoryEnum, value) }
+      ? { labelOf: (value: string) => categoryText(call, categoryEnum, value, ctx) }
       : {}),
   });
 
@@ -207,6 +226,8 @@ export function emitChart(
     seriesField,
     ariaLabel,
     ...(isReferencePair(ctx) ? chartNames(call, ctx, ariaLabel) : {}),
+    // The read has answered, and there is nothing to plot.
+    emptyExpr: `${queryExpr}.data && (${rowsExpr}).length === 0`,
     // Integer ticks for an integral series — the cross-pack chart rule in
     // docs/design-packs.md.  A `count(…)` projection plotted 0.0 / 0.2 / 0.4
     // …  on every pack, because a charting library picks its tick step from

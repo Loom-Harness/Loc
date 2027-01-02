@@ -45,6 +45,7 @@
     "field-input-id-select": "field-input-id-select.hbs",
     "field-input-id-text": "field-input-id-text.hbs",
     "field-input-enum-select": "field-input-enum-select.hbs",
+    "field-input-variant": "field-input-variant.hbs",
     "field-input-valueobject": "field-input-valueobject.hbs",
     "field-input-array": "field-input-array.hbs",
     "primitive-heading": "primitive-heading.hbs",
@@ -110,7 +111,12 @@
     "components-ui-textarea": "components-ui-textarea.hbs",
     "realtime-toast": "realtime-toast.hbs",
     "field-input-file": "field-input-file.hbs",
-    "primitive-file-upload": "primitive-file-upload.hbs"
+    "primitive-file-upload": "primitive-file-upload.hbs",
+    "components-ui-filter-controls": "components-ui-filter-controls.hbs",
+    "primitive-choice-field": "primitive-choice-field.hbs",
+    "primitive-date-range-field": "primitive-date-range-field.hbs",
+    "primitive-draft-field": "primitive-draft-field.hbs",
+    "primitive-filter-bar": "primitive-filter-bar.hbs"
   },
   "sentenceChrome": ["addItem", "operationDone", "created", "opUnavailable"],
   "crashPanel": true,
@@ -120,6 +126,7 @@
     "boolFalse": "No",
     "boolTrue": "Yes",
     "breadcrumbsLandmark": "Breadcrumb",
+    "chartEmpty": "No data yet",
     "closeDialog": "Close",
     "noParameters": "This operation has no parameters.",
     "removeItem": "Remove"
@@ -167,6 +174,38 @@
       {
         "from": "@/components/ui/label",
         "named": ["Label"]
+      }
+    ],
+    "primitive-draft-field": [
+      {
+        "from": "@/components/ui/filter-controls",
+        "named": ["DraftInput"]
+      },
+      {
+        "from": "@/components/ui/label",
+        "named": ["Label"]
+      }
+    ],
+    "primitive-choice-field": [
+      {
+        "from": "@/components/ui/filter-controls",
+        "named": ["Choice", "ChoiceList"]
+      },
+      {
+        "from": "@/components/ui/label",
+        "named": ["Label"]
+      }
+    ],
+    "primitive-date-range-field": [
+      {
+        "from": "@/components/ui/filter-controls",
+        "named": ["DateRange"]
+      }
+    ],
+    "primitive-filter-bar": [
+      {
+        "from": "@/components/ui/filter-controls",
+        "named": ["differs", "FilterBar"]
       }
     ],
     "primitive-number-field": [
@@ -421,6 +460,16 @@
         "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
+    "field-input-variant": [
+      {
+        "from": "@/components/ui/select",
+        "named": ["Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue"]
+      },
+      {
+        "from": "@/components/ui/form",
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
+      }
+    ],
     "field-input-array": [
       {
         "from": "@/components/ui/input",
@@ -636,6 +685,10 @@
       {
         "from": "../api/client",
         "named": ["ApiError"]
+      },
+      {
+        "from": "@/components/ui/button",
+        "named": ["Button"]
       }
     ],
     "app-shell": [
@@ -689,7 +742,7 @@
       },
       {
         "from": "../lib/page-per-path",
-        "named": ["pagePerPath"]
+        "named": ["OneVisit", "pagePerPath"]
       }
     ],
     "main": [

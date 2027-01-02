@@ -29,6 +29,7 @@ import {
   type FormFieldArms,
   type FormFieldSpec,
   formFieldSpec,
+  recordKindOf,
   renderFormField,
 } from "../_frontend/form-spec.js";
 import type { FormFieldVM } from "../_frontend/view-models.js";
@@ -103,7 +104,7 @@ function prepareFormFieldVMInner(
   // "Amount" / "Currency" rather than "price.amount" / etc.
   const leaf = path.split(".").pop()!;
   const spec = formFieldSpec({ name: leaf, type: t }, model.formSpecEnv(ctx), path);
-  return renderFormField(spec, JSX_FORM_FIELD_ARMS, {
+  const arm: JsxArmCtx = {
     path,
     label: humanize(leaf),
     testId,
@@ -112,7 +113,9 @@ function prepareFormFieldVMInner(
     aggregatesByName,
     model,
     live,
-  });
+  };
+  if (live && spec.variants) return variantVM(spec, arm);
+  return renderFormField(spec, JSX_FORM_FIELD_ARMS, arm);
 }
 
 interface JsxArmCtx {
@@ -178,17 +181,71 @@ function valueObjectVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
       `${c.testId}-${cf.name}`,
       c.aggregatesByName,
       c.model,
-      groupLabelOwner(f),
+      groupLabelOwner(f, c),
       c.live,
     ),
   );
   return { ...base(c), template: "field-input-valueobject", children };
 }
 
-/** The model type a group's fields are labelled under: a value object is a
- *  model type; a payload record carries no field text. */
-function groupLabelOwner(f: FormFieldSpec): string | undefined {
-  return f.record === "payload" ? undefined : f.valueObject;
+/** A union on the reference frontend and pack: a select of its variants, and the
+ *  inputs of the chosen one. */
+function variantVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
+  const { payloadFields } = c.model.formSpecEnv(c.ctx);
+  return {
+    ...base(c),
+    template: "field-input-variant",
+    ...clearableOf(f),
+    variants: f.variants!.map(({ tag, record, children }) => ({
+      tag,
+      label: humanize(tag),
+      ...(record ? { labelKey: recordNameKey(recordLabelOwner(record, tag, c.ctx)!, c) } : {}),
+      zeroTs: `{ ${[
+        `type: ${JSON.stringify(tag)}`,
+        ...children.map((cf) => `${cf.name}: ${memberSeedTs(cf, c.ctx, payloadFields, true)}`),
+      ].join(", ")} }`,
+      children: children.map((cf) =>
+        prepareFormFieldVM(
+          `${c.path}.${cf.name}`,
+          cf.type,
+          c.ctx,
+          `${c.testId}-${cf.name}`,
+          c.aggregatesByName,
+          c.model,
+          record && recordLabelOwner(record, tag, c.ctx),
+          true,
+        ),
+      ),
+    })),
+  };
+}
+
+/** The catalog key of a record's own name. */
+function recordNameKey(owner: RecordLabelOwner, c: Pick<JsxArmCtx, "model" | "ctx">): string {
+  const of = typeof owner === "string" ? c.model.modelTextType(owner, c.ctx) : owner;
+  return modelTextKey({ ...of, facet: "name.one" });
+}
+
+/** What a group's fields are labelled under: the value object, or on the reference
+ *  frontend and pack the payload record. */
+function groupLabelOwner(f: FormFieldSpec, c: JsxArmCtx): RecordLabelOwner | undefined {
+  if (f.record === "payload" && !c.live) return undefined;
+  return recordLabelOwner(f.record, f.valueObject, c.ctx);
+}
+
+/** What the fields of a record a form holds are labelled under, by the record's
+ *  name: a value object is a model type of its own, a payload one of the context. */
+export type RecordLabelOwner = string | Omit<ModelTextRef, "facet" | "member">;
+
+export { recordKindOf };
+
+export function recordLabelOwner(
+  record: "valueobject" | "payload" | undefined,
+  name: string | undefined,
+  home: WalkerHome,
+): RecordLabelOwner | undefined {
+  if (name === undefined) return undefined;
+  return record === "payload" ? { ctx: home.name, type: name } : name;
 }
 
 /** A scalar / enum / id array renders the pack's disabled stub: the
@@ -302,7 +359,7 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
       `${c.testId}-${vf.name}`,
       c.aggregatesByName,
       c.model,
-      groupLabelOwner(f),
+      groupLabelOwner(f, c),
       c.live,
     );
     // The row's own error access: the sub-field VM's `errorExpr` was built

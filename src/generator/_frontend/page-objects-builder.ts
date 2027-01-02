@@ -1,5 +1,11 @@
+import { variantTag } from "../../ir/stdlib/unions.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
-import { type AnyTypeScope, findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import {
+  type AnyTypeScope,
+  findValueObjectInScope,
+  unionVariantsOf,
+  variantFields,
+} from "../../ir/util/reachable-types.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { finalizeTsModule, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
@@ -38,7 +44,7 @@ export function filledType(
   fields: readonly { readonly type: TypeIR }[],
   scope: AnyTypeScope,
 ): string {
-  return fields.some((f) => formStateDiffers(f.type, scope))
+  return fields.some((f) => formStateDiffers(f.type, scope, true))
     ? `${base}FormState`
     : `${base}Request`;
 }
@@ -393,6 +399,26 @@ export function fillBlock(
       lines.push(`}`);
       return lines;
     }
+  }
+
+  const variants = live ? unionVariantsOf(inner, ctx) : undefined;
+  if (variants) {
+    lines.push(
+      `if (${accessor}) {`,
+      `  await this.page.getByTestId("${testId}-type").click();`,
+      `  await this.page.getByTestId(\`${testId}-type-option-\${${accessor}.type}\`).click();`,
+    );
+    for (const v of variants) {
+      const fields = variantFields(v, ctx).flatMap((vf) =>
+        fillBlock(accessor, vf.name, vf.type, ctx, `${testId}-${vf.name}`, selectStyle, live),
+      );
+      if (fields.length === 0) continue;
+      lines.push(`  if (${accessor}.type === ${JSON.stringify(variantTag(v))}) {`);
+      for (const l of fields) lines.push(`    ${l}`);
+      lines.push("  }");
+    }
+    lines.push("}");
+    return lines;
   }
 
   lines.push(`if (${accessor} !== undefined) {`);

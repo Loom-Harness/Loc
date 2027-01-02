@@ -620,7 +620,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(paths).toContain("api/parties/party.repository.ts");
   });
 
-  it("emits a TPC base reader: `find all Party` delegates to each concrete repo", async () => {
+  it("emits a TPC base reader: a page of Party loads its rows through each concrete repo", async () => {
     const files = await generateSystemFiles(OWN_TABLE);
     const union = files.get("api/parties/party.ts") ?? "";
     expect(union).toMatch(/export type Party = ReadOnlyCustomer/);
@@ -630,8 +630,8 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(reader).toMatch(/export class PartyRepository/);
     // Constructs the concrete repos and delegates.
     expect(reader).toMatch(/new CustomerRepository\(work\)/);
-    expect(reader).toMatch(/async findAll\(\): Promise<Party\[\]>/);
-    expect(reader).toMatch(/this\.customerRepo\.all\(\)/);
+    expect(reader).toMatch(/async findPage\(page: number, pageSize: number\)/);
+    expect(reader).toMatch(/this\.customerRepo\.findManyByIds\(/);
     // findById tries each concrete in turn.
     expect(reader).toMatch(/async findById\(id: Ids\.PartyId\): Promise<Party \| null>/);
     expect(reader).toMatch(/this\.customerRepo\.findById\(/);

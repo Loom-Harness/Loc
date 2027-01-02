@@ -55,7 +55,8 @@ describe("session view chrome", () => {
   for (const { framework, gate, t } of TARGETS) {
     it(`${framework}: reads the catalog keys, and the catalog carries them only when gated`, async () => {
       const on = await generateSystemFiles(SYS(framework, "auth: ui", 'Heading { "Helpdesk" }'));
-      const view = on.get(gate)!;
+      // The live gate asks for sign-in on a page of its own.
+      const view = on.get(gate)! + (on.get("web/src/auth/SignIn.tsx") ?? "");
       expect(view).toContain(t);
       expect(view).toContain(SIGN_IN);
       expect(view).toContain(LOADING);
@@ -79,7 +80,7 @@ describe("session view chrome", () => {
 
     it(`${framework}: stays literal English when the app has no translation runtime`, async () => {
       const files = await generateSystemFiles(SYS(framework, "auth: ui", ""));
-      const view = files.get(gate)!;
+      const view = files.get(gate)! + (files.get("web/src/auth/SignIn.tsx") ?? "");
       expect(view).not.toContain("chrome.signIn");
       expect(view).toContain("Sign in");
       expect(view).toContain("Loading…");

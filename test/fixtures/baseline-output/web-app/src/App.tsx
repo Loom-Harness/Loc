@@ -8,7 +8,7 @@ import React from "react";
 import { t } from "./i18n";
 import { LocaleSwitcher } from "./lib/locale-switcher";
 import { Frame, NavLink, NavSection } from "@/components/ui/frame";
-import { pagePerPath } from "./lib/page-per-path";
+import { OneVisit, pagePerPath } from "./lib/page-per-path";
 const Home = pagePerPath(React.lazy(() => import("./pages/home")));
 const ProductList = pagePerPath(React.lazy(() => import("./pages/products/list")));
 const ProductNew = pagePerPath(React.lazy(() => import("./pages/products/new")));
@@ -86,9 +86,9 @@ function RouteLoading() {
 
 function NotFound() {
   return (
-    <div data-testid="not-found" className="p-4 flex flex-col gap-4">
-      <h2 className="text-2xl font-semibold tracking-tight">{t("chrome.notFound", "Not found")}</h2>
-      <RouterLink to="/" className="text-primary hover:underline">← {t("chrome.backToHome", "Back to home")}</RouterLink>
+    <div data-testid="not-found" className="flex flex-col gap-4">
+      <h1 className="text-3xl font-bold tracking-tight">{t("chrome.notFound", "Not found")}</h1>
+      <RouterLink to="/" className="app-link">← {t("chrome.backToHome", "Back to home")}</RouterLink>
     </div>
   );
 }
@@ -98,9 +98,9 @@ function AppShellLayout() {
   return (
     <Frame
   hasBanner={ true }
-  bannerStart={<><RouterLink to="/" className="text-primary hover:underline">{t("WebApp.frame.anchor.ize8jz", "Acme")}</RouterLink>
+  bannerStart={<><RouterLink to="/" className="app-link">{t("WebApp.frame.anchor.ize8jz", "Acme")}</RouterLink>
 </>}
-  bannerEnd={<><div className="flex flex-row items-center gap-2">
+  bannerEnd={<><div className="flex flex-row flex-wrap items-center gap-2">
     <LocaleSwitcher />
   </div></>}
   nav={<><nav aria-label={ t("chrome.primaryNav", "Primary navigation") } data-testid="nav-sidebar">
@@ -147,7 +147,7 @@ export default function App() {
         <Route path="/customers/:id" element={<CustomerDetail />} />
         <Route path="/workflows" element={<WorkflowsIndex />} />
         <Route path="/workflows/place_order" element={<PlaceOrderWorkflowPage />} />
-        <Route path="*" element={ <NotFound /> } />
+        <Route path="*" element={ <OneVisit><NotFound /></OneVisit> } />
       </Route>
     </Routes>
     </React.Suspense>

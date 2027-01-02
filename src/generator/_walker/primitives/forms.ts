@@ -29,6 +29,7 @@ import {
   initialValuesTs,
   needsController,
   unanswered,
+  withVariantFields,
 } from "../../_frontend/form-helpers.js";
 import { optionalGroupRendererFor } from "../../_frontend/form-optional-group.js";
 import { rowBinderFor } from "../../_frontend/form-row-binding.js";
@@ -78,6 +79,7 @@ import {
 import { nameFrom, navigator, refusalToast, typeFrom } from "../name-from.js";
 import { givenObject, opDialogNames } from "../op-dialog.js";
 import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
+import { pickerFailure } from "../picker-failure.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
@@ -140,7 +142,7 @@ function formStateTypeFor(
   fields: readonly { type: TypeIR }[],
   home: WalkerHome,
 ): string | undefined {
-  return fields.some((f) => formStateDiffers(f.type, home))
+  return fields.some((f) => formStateDiffers(f.type, home, isReferencePair(ctx)))
     ? typeFrom(ctx, apiModule, `${action}FormState`)
     : undefined;
 }
@@ -331,6 +333,7 @@ export function emitDestroyForm(
     label: localizedPageChromeText(ctx, sentenceChromeName("deleteEntity", agg.name)),
     onClick,
     hasOnClick: true,
+    destructive: isReferencePair(ctx),
     ...pendingControl(`${localVar}.isPending`, undefined, ctx),
     testidAttr: ` data-testid="${testidNamespace}"`,
     styleAttr: "",
@@ -1096,11 +1099,6 @@ function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
 }
 
-/** A picker whose options did not load has nothing to pick, and says why. */
-function pickerFailure(ctx: WalkContext, read: string, testId: string): string {
-  return `{ ${read}.isError && (<${nameFrom(ctx, "../lib/read-failure", "ReadFailure")} error={${read}.error} onRetry={() => { void ${read}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
-}
-
 /** Whether the pack's datetime control takes an instant. */
 const takesInstants = (ctx: WalkContext): boolean => ctx.pack.manifest.datetimeInput === "instant";
 
@@ -1139,7 +1137,7 @@ function prepareFormFields(
   const payloadFields = ctx.model.formSpecEnv(home).payloadFields;
   // React declares an option query only for a field that reads it.
   const idTargets = idTargetsInFields(
-    fieldsForHelpers,
+    isReferencePair(ctx) ? withVariantFields(fieldsForHelpers, home) : fieldsForHelpers,
     home,
     aggregatesByNameMut,
     payloadFields,

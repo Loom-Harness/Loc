@@ -28,13 +28,13 @@ export default function PlaceOrderWorkflow() {
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="workflow-place_order-page">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
-        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.PlaceOrderWorkflow.anchor.n0mxf2", "Home")}</RouterLink>
+        <RouterLink to="/" className="app-link">{t("WebApp.page.PlaceOrderWorkflow.anchor.n0mxf2", "Home")}</RouterLink>
     
-        <RouterLink to="/workflows" className="text-primary hover:underline">{t("WebApp.page.PlaceOrderWorkflow.anchor.qrue75", "Workflows")}</RouterLink>
+        <RouterLink to="/workflows" className="app-link">{t("WebApp.page.PlaceOrderWorkflow.anchor.qrue75", "Workflows")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("Orders.placeOrder.name.one", "Place Order")}</p>
       </nav>
-      <h2 className="text-2xl font-semibold tracking-tight">{t("Orders.placeOrder.name.one", "Place Order")}</h2>
+      <h1 className="text-3xl font-bold tracking-tight">{t("Orders.placeOrder.name.one", "Place Order")}</h1>
       <Card>
         <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {

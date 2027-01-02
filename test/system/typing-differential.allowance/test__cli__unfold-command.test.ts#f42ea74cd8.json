@@ -1,0 +1,3 @@
+{
+  "test/cli/unfold-command.test.ts#f42ea74cd8 :: ir-differs": {"n": 1, "why": "the `null` that the scaffolded `restore` assigns to `deletedAt`: the pass types it never?, the IR's untyped null literal carries the string placeholder"}
+}

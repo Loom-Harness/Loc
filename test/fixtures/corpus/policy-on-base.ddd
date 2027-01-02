@@ -1,0 +1,140 @@
+// Gate for D-INHERITED-CAPABILITIES (docs/decisions).
+// A `policy` line on an abstract base holds for every subtype:
+//
+//     policy { read Vehicle requires currentUser.role == agent or currentUser.role == clerk }
+//     abstract aggregate Vehicle { … }   aggregate Van extends Vehicle has crud { … }
+//
+// The line covers the base's own reads and every read of a concrete below it,
+// through a base in the middle too; a concrete's own line is added to it.
+// `write` lines reach the subtypes the same way.  One shared table (`Vehicle`)
+// and a table per concrete (`Crew`).
+system PolicyOnBase {
+  roles { agent clerk visitor }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Fleet {
+    context Fleet has handlers {
+      abstract aggregate Vehicle {
+        plate: string
+      }
+      abstract aggregate Lorry extends Vehicle {
+        axles: int
+      }
+      aggregate Van extends Vehicle has crud {
+        seats: int
+      }
+      aggregate Tanker extends Lorry has crud {
+        litres: int
+      }
+
+      abstract aggregate Crew {
+        name: string
+      }
+      aggregate Driver extends Crew has crud {
+        licence: string
+      }
+
+      policy {
+        read Vehicle requires currentUser.role == agent or currentUser.role == clerk
+        write Vehicle requires currentUser.role == agent
+        // Added to the base's line: a clerk reads a van and no tanker.
+        read Tanker requires currentUser.role == agent or currentUser.role == visitor
+        read Crew requires currentUser.role == agent
+      }
+    }
+  }
+
+  api FleetApi has routes(of: Fleet)
+
+  storage pg { type: postgres }
+  resource fleetState { for: Fleet, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable, Crew: ownTable, Driver: ownTable } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Fleet]
+    resources: [fleetState]
+    serves: FleetApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a read line on a base holds for the base and every subtype, one shared table" against d {
+    as { id: "mia", role: "agent" }
+    let van = FleetApi.createVan(plate: "V-1", seats: 3)
+    let tanker = FleetApi.createTanker(plate: "T-1", axles: 4, litres: 9000)
+    expect(FleetApi.listVehicles().total).toBe(2)
+    expect(FleetApi.getVehicleById(id: van.id).plate).toBe("V-1")
+    expect(FleetApi.getTankerById(id: tanker.id).litres).toBe(9000)
+
+    as { id: "vic", role: "visitor" }
+    expect(FleetApi.getVanById(id: van.id)).toThrow(403)
+    expect(FleetApi.listVans()).toThrow(403)
+    expect(FleetApi.getVehicleById(id: van.id)).toThrow(403)
+    expect(FleetApi.listVehicles()).toThrow(403)
+    // The tanker's own line admits a visitor; the base's still refuses one.
+    expect(FleetApi.getTankerById(id: tanker.id)).toThrow(403)
+    expect(FleetApi.listTankers()).toThrow(403)
+    expect(FleetApi.listLorries()).toThrow(403)
+
+    as { id: "carl", role: "clerk" }
+    expect(FleetApi.getVanById(id: van.id).plate).toBe("V-1")
+    expect(FleetApi.getTankerById(id: tanker.id)).toThrow(403)
+    expect(FleetApi.listLorries()).toThrow(403)
+    expect(FleetApi.listVehicles()).toThrow(403)
+
+    as { id: "mia", role: "agent" }
+    expect(FleetApi.getLorryById(id: tanker.id).plate).toBe("T-1")
+  }
+
+  test e2e "a write line on a base holds for every subtype" against d {
+    as { id: "mia", role: "agent" }
+    let van = FleetApi.createVan(plate: "V-2", seats: 3)
+    let tanker = FleetApi.createTanker(plate: "T-2", axles: 4, litres: 9000)
+
+    as { id: "carl", role: "clerk" }
+    expect(FleetApi.createVan(plate: "V-3", seats: 1)).toThrow(403)
+    expect(FleetApi.createTanker(plate: "T-3", axles: 2, litres: 1)).toThrow(403)
+    expect(FleetApi.updateVan(id: van.id, seats: 9)).toThrow(403)
+    expect(FleetApi.destroyVan(id: van.id)).toThrow(403)
+    expect(FleetApi.updateTanker(id: tanker.id, litres: 1)).toThrow(403)
+    expect(FleetApi.destroyTanker(id: tanker.id)).toThrow(403)
+    expect(FleetApi.getVanById(id: van.id).seats).toBe(3)
+
+    as { id: "mia", role: "agent" }
+    FleetApi.updateVan(id: van.id, seats: 4)
+    expect(FleetApi.getVanById(id: van.id).seats).toBe(4)
+    FleetApi.destroyVan(id: van.id)
+    expect(FleetApi.getVanById(id: van.id)).toThrow(404)
+    FleetApi.updateTanker(id: tanker.id, litres: 8000)
+    FleetApi.destroyTanker(id: tanker.id)
+  }
+
+  test e2e "a read line on a base holds for the base and every subtype, a table each" against d {
+    as { id: "mia", role: "agent" }
+    let driver = FleetApi.createDriver(name: "Ada", licence: "L-1")
+    expect(FleetApi.getDriverById(id: driver.id).licence).toBe("L-1")
+    expect(FleetApi.listDrivers().total).toBe(1)
+    expect(FleetApi.listCrews().total).toBe(1)
+
+    as { id: "carl", role: "clerk" }
+    expect(FleetApi.getDriverById(id: driver.id)).toThrow(403)
+    expect(FleetApi.listDrivers()).toThrow(403)
+    expect(FleetApi.listCrews()).toThrow(403)
+    expect(FleetApi.updateDriver(id: driver.id, licence: "L-2")).toThrow(403)
+    expect(FleetApi.destroyDriver(id: driver.id)).toThrow(403)
+
+    as { id: "mia", role: "agent" }
+    FleetApi.updateDriver(id: driver.id, licence: "L-3")
+    expect(FleetApi.getDriverById(id: driver.id).licence).toBe("L-3")
+    FleetApi.destroyDriver(id: driver.id)
+  }
+}
+
+language Domain {
+  term Vehicle { plural: Vehicles }
+  term Lorry { plural: Lorries }
+  term Van { plural: Vans }
+  term Tanker { plural: Tankers }
+  term Crew { plural: Crews }
+  term Driver { plural: Drivers }
+}

@@ -1,3 +1,3 @@
 {
-  "test/walk/models/nested-and-json.ddd :: ir-differs": {"n": 1, "why": "the `null` literal of the scaffolded Detail page's test for an absent optional list (never?): the IR, which has no type for a bare null, carries its string placeholder"}
+  "test/walk/models/nested-and-json.ddd :: ir-differs": {"n": 2, "why": "the `null` literal of the scaffolded Detail page's test for an absent optional list (never?): the IR, which has no type for a bare null, carries its string placeholder"}
 }

@@ -1,0 +1,3 @@
+{
+  "test/macro/scaffold-sortable-allowlist.test.ts#142ecdc8b2 :: ir-differs": {"n": 2, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

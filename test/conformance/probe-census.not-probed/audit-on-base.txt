@@ -1,0 +1,8 @@
+d: concurrency on GET /api/assets/{id} :: no create operation for Asset, so the gate cannot seed one
+d: concurrency on GET /api/audit_entries/fleet/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: concurrency on GET /api/crews/{id} :: no create operation for Crew, so the gate cannot seed one
+d: concurrency on GET /api/machines/{id} :: no create operation for Machine, so the gate cannot seed one
+d: concurrency on GET /api/vehicles/{id} :: no create operation for Vehicle, so the gate cannot seed one
+d: merge-patch on POST /api/drivers/{id}/update :: no caller the row rules and filters admit reaches the row to POST /api/drivers/{{row_id}}/update
+d: requires on GET /api/audit_entries/fleet/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: requires on GET /api/presses/{id}/history :: no claim values satisfy (currentUser.role == "agent" or currentUser.role == "boss" and currentUser.role == "agent" or currentUser.role == "auditor") and not (currentUser.role != "clerk")

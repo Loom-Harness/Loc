@@ -61,6 +61,8 @@ export const R = {
   useRouterNavigate: named(ROUTER_PACKAGE, "useNavigate"),
   /** The `useNavigate` of a live page: it ends with the user's visit. */
   useVisitNavigate: named(PAGE_PER_PATH, "useNavigate"),
+  /** The tab title of a live page. */
+  usePageTitle: named(PAGE_PER_PATH, "usePageTitle"),
   useSession: named(AUTH_GATE, "useSession"),
   toast: named(TOAST, "toast"),
   signOut: named(SESSION, "signOut"),

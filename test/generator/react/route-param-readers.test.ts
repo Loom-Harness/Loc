@@ -26,6 +26,12 @@ describe("the readers of a parameter of the address", () => {
       expect(instantParam!(at)).toBe(at);
   });
 
+  it("take an amount with more digits than its type holds as none", async () => {
+    const sized = (await readers()).sizedParam as (raw: string, p: number, s: number) => unknown;
+    for (const text of ["999.99", "-0001.5000", "0", "0.10"]) expect(sized(text, 5, 2)).toBe(text);
+    for (const text of ["1000", "1.234", "", "x", "1e2"]) expect(sized(text, 5, 2)).toBeUndefined();
+  });
+
   it("take what the server refuses as none", async () => {
     const { intParam, decimalParam, dateParam, instantParam } = await readers();
     for (const text of ["2147483648", "-2147483649", "1.5", "", "x"])

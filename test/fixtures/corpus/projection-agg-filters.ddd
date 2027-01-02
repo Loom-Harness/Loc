@@ -195,6 +195,8 @@ system ProjectionAggFilters {
     // `softDeletable` turns this into an UPDATE, so the row stays in the table
     // and only the capability predicate hides it.  That is what makes the next
     // four assertions a test of the emitted WHERE clause rather than of DELETE.
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    OrdersApi.restoreOrder(id: b.id)
     OrdersApi.softDeleteOrder(id: b.id)
 
     // The filtered reads move; the `ignoring` read does not.
@@ -256,13 +258,6 @@ system ProjectionAggFilters {
     // settled.  Putting it back is the check that the fix worked: this block
     // is where the grouped read's runtime oracle belongs, and the only reason
     // it is not here is that the promise it would assert is currently false.
-
-    // `restore()` cannot reach the row it is for — the SAME RS-27 shape
-    // `scaffold-macros` pins out loud: the route loads through the scoped read,
-    // which the capability's own filter hides, so the only honest assertion is
-    // the 404.  Recorded here too because this fixture now drives the identical
-    // lifecycle, and a fix that lifts the restriction must flip BOTH.
-    expect(OrdersApi.restoreOrder(id: b.id)).toThrow(404)
 
     // The row-shaped routes beside the aggregations — the same predicates on
     // the path that already worked, as the control for the aggregation half.

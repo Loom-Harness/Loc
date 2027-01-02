@@ -52,6 +52,13 @@ import {
   effectivePermissions,
   isPrincipalPermissionsRead,
 } from "../../plan/effective-permissions.js";
+import {
+  boundState,
+  controlArg,
+  heldValue,
+  offersOwnOptions,
+  picksSeveral,
+} from "../../plan/filter-controls.js";
 import { startDefault } from "../../plan/first-value.js";
 import { foldParts } from "../../plan/fold-parts.js";
 import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
@@ -121,6 +128,7 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
+import { macroNameOf } from "../../types/origin.js";
 import { awaitedCallsOf, awaitingHosts } from "../../util/awaited-calls.js";
 import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
@@ -150,6 +158,7 @@ import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { declaredEvent } from "../../util/view-names.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead, isNeverRead } from "../../util/wire-access.js";
+import { hasWordSearch } from "../../util/word-search.js";
 import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -352,6 +361,16 @@ function thenOf(ui: UiIR, primitive: string): ConstructUse[] {
   return uses;
 }
 
+/** The calls of `ui` that `uses` accepts. */
+function callsIn(ui: UiIR, uses: (c: ExprIR & { kind: "call" }) => boolean): ConstructUse[] {
+  const found: ConstructUse[] = [];
+  forEachUiExpr(ui, ({ expr, source }) => {
+    if (expr.kind === "call" && uses(expr))
+      found.push({ what: source, source, origin: expr.origin });
+  });
+  return found;
+}
+
 function holds(node: unknown, test: (n: IrNode) => boolean): boolean {
   if (Array.isArray(node)) return node.some((n) => holds(n, test));
   if (typeof node !== "object" || node === null) return false;
@@ -474,6 +493,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   "arg:operationFormThen@ui": {
     label: "`OperationForm`'s `then:`",
     ui: (ui) => thenOf(ui, "OperationForm"),
+  },
+  "arg:selectFieldMultiple@ui": {
+    label: "`SelectField`'s `multiple:`",
+    ui: (ui) => callsIn(ui, (c) => c.name === "SelectField" && picksSeveral(c)),
+  },
+  "arg:selectFieldOwnOptions@ui": {
+    label: "a `SelectField` without `options:`",
+    ui: (ui) =>
+      callsIn(ui, (c) => {
+        const type = c.name === "SelectField" ? boundState(c, "bind")?.type : undefined;
+        return (
+          type !== undefined &&
+          controlArg(c, "options") === undefined &&
+          offersOwnOptions(heldValue(type).one)
+        );
+      }),
   },
   "arm:forbidden@QueryView": {
     label: "a `forbidden:` arm on `QueryView`",
@@ -653,6 +688,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: c.owner,
       })),
   },
+  "clause:ignoring@load": {
+    label: "`get(…) ignoring …` (bind `find(…) ignoring …` with `if let` instead)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (body) => {
+        if (body.form !== "workflow") return;
+        if (body.kind === "command-handler" && macroNameOf(body.decl.origin) === "handlers") return;
+        for (const top of body.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "repo-let" && st.op === "load" && st.bypassRead)
+              uses.push({ what: `the load of '${st.name}'`, source: body.source });
+          });
+        }
+      });
+      return uses;
+    },
+  },
   "clause:isolation@commandHandler": {
     label: "`isolationLevel: <level>`",
     backend: (ctx) =>
@@ -668,6 +720,13 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     backend: (ctx, sys) =>
       sys.resources
         .filter((r) => r.contextName === ctx.name && r.rowSecurity !== undefined)
+        .map((r) => ({ what: `resource '${r.name}'`, source: r.name })),
+  },
+  "clause:searchIndex@resource": {
+    label: "a word index (`index: [Task.search(title)]`)",
+    backend: (ctx, sys) =>
+      sys.resources
+        .filter((r) => r.contextName === ctx.name && r.manualIndexes.some((i) => i.search))
         .map((r) => ({ what: `resource '${r.name}'`, source: r.name })),
   },
   "contains:repeated@aggregate": {
@@ -825,6 +884,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       const uses: ConstructUse[] = [];
       forEachUiExpr(ui, ({ expr, source }) => {
         if (isListPlusItem(expr)) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:matches@query": {
+    label: "a word search in a query condition (`matches(q, this.title)`)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form === "expr" && hasWordSearch(b.expr))
+          uses.push({ what: b.source, source: b.source });
       });
       return uses;
     },
@@ -1368,6 +1438,18 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ];
       });
     },
+  },
+  "primitive:DateField@body": {
+    label: "`DateField`",
+    ui: (ui) => callsIn(ui, (c) => c.name === "DateField"),
+  },
+  "primitive:DateRangeField@body": {
+    label: "`DateRangeField`",
+    ui: (ui) => callsIn(ui, (c) => c.name === "DateRangeField"),
+  },
+  "primitive:FilterBar@body": {
+    label: "`FilterBar`",
+    ui: (ui) => callsIn(ui, (c) => c.name === "FilterBar"),
   },
   "primitive:InstanceView@body": {
     label: "`InstanceView`",

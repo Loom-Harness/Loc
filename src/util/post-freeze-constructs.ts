@@ -21,6 +21,11 @@ const SORTED = [
   /** `OperationForm { …, then: … }`: what the page does after the write, once
    *  the dialog has closed. */
   "arg:operationFormThen@ui",
+  /** `SelectField { …, multiple: true }`: several values of a list state. */
+  "arg:selectFieldMultiple@ui",
+  /** A `SelectField` without `options:` over an enum, a bool or a reference: it
+   *  offers that type's values (`offersOwnOptions`, `src/ir/plan/filter-controls.ts`). */
+  "arg:selectFieldOwnOptions@ui",
   /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
    *  `error:`, when the server refuses the read (403). */
   "arm:forbidden@QueryView",
@@ -64,12 +69,19 @@ const SORTED = [
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   "call:guardedOp@body",
+  /** `let o = Order.get(id) ignoring …`: the load past a capability's filter, written by
+   *  the author.  The one `has handlers` writes for `restore` renders as the plain load
+   *  (`src/ir/enrich/widened-loads.ts`). */
+  "clause:ignoring@load",
   /** `isolationLevel: <level>` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   "clause:isolation@commandHandler",
   /** `rowSecurity:` on a context's state resource: the policies, and a tenant set on
    *  every transaction (`src/ir/plan/row-security.ts`). */
   "clause:rowSecurity@resource",
+  /** `index: [Task.search(title, note)]`: the index a word search is served by
+   *  (`wordVectorSql`, `src/util/word-search.ts`). */
+  "clause:searchIndex@resource",
   /** A part type contained more than once where only the live target tells the clauses
    *  apart: by its rows in an aggregate stored as tables, or in the root and inside another
    *  part (`partKeys`, `src/ir/plan/part-keys.ts`). */
@@ -112,6 +124,9 @@ const SORTED = [
   /** `list + item`: a new list, one item longer (`LIST_PLUS_ITEM`,
    *  `src/util/collection-ops.ts`). */
   "expr:listPlusItem@body",
+  /** `matches(q, this.title, …)` in a query condition (`src/ir/util/word-search.ts`):
+   *  every word asked starts a word of one of the fields. */
+  "expr:matches@query",
   /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
    *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
   "expr:moneyDisplay@ui",
@@ -244,6 +259,14 @@ const SORTED = [
    *  share): its body changes a row through the repositories it is handed
    *  (`handlerHatch(…).ctx`, `src/ir/plan/handler-hatch.ts`). */
   "policy:writeRule@externHandler",
+  /** `DateField { …, bind: day }`: a day input outside a form. */
+  "primitive:DateField@body",
+  /** `DateRangeField { …, from: …, before: … }`: two days, as the two ends of a
+   *  filter. */
+  "primitive:DateRangeField@body",
+  /** `FilterBar { page: …, … }`: the controls of a list
+   *  (`src/ir/plan/filter-controls.ts`). */
+  "primitive:FilterBar@body",
   /** `InstanceView { of: … }`: the state fields of the workflow instance a
    *  routed read answers (`src/ir/plan/instance-view.ts`). */
   "primitive:InstanceView@body",
@@ -487,6 +510,10 @@ export const POST_FREEZE_PRIMITIVES: readonly string[] = [
   "primitive-nav",
   "primitive-nav-section",
   "primitive-nav-link",
+  "primitive-choice-field",
+  "primitive-date-range-field",
+  "primitive-draft-field",
+  "primitive-filter-bar",
 ];
 
 /** The primitives of a frame and its menus (`markup:frame@ui`). */
@@ -501,6 +528,9 @@ export const FRAME_PRIMITIVES: readonly string[] = [
 /** Every page primitive a frozen target refuses by construct, by call name. */
 export const POST_FREEZE_CALLS: readonly string[] = [
   ...FRAME_PRIMITIVES,
+  "DateField",
+  "DateRangeField",
+  "FilterBar",
   "InstanceView",
   "OrgSwitch",
 ];

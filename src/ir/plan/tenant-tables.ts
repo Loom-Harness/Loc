@@ -25,7 +25,7 @@ import type {
   FieldIR,
   SystemIR,
 } from "../types/loom-ir.js";
-import { isTphBase, tphConcretesOf } from "../util/inheritance.js";
+import { isTphBase, isTphConcrete, rootBaseOf, tphConcretesOf } from "../util/inheritance.js";
 import { tenantField } from "../util/tenant-field.js";
 import { isTenantData } from "../util/tenant-stance.js";
 import { persistedTablesOf, type TableHolder } from "./context-tables.js";
@@ -78,6 +78,22 @@ export function sharedTableRequires(
   return (
     aggregateTenantClass(base, pool, { tenancy: undefined }) === "tenant" &&
     tphConcretesOf(base, pool).every((c) => tenantField(c)?.name === f.name)
+  );
+}
+
+/** Whether the column behind the field `name` of `agg` admits NULL for its siblings'
+ *  sake alone: `agg` is a subtype in a shared table, and the field is its own. */
+export function sharedColumnMayBeEmpty(
+  agg: AggregateIR,
+  pool: readonly AggregateIR[],
+  name: string,
+): boolean {
+  if (!isTphConcrete(agg, pool)) return false;
+  const base = rootBaseOf(agg, pool);
+  return (
+    agg.fields.some((f) => f.name === name) &&
+    !base.fields.some((f) => f.name === name) &&
+    !sharedTableRequires(base, pool, { name })
   );
 }
 

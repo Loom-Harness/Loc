@@ -1,0 +1,823 @@
+{
+  "case": "word-search",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/books",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/books",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/books",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/search/books?q=TOLK ring",
+      "status": 200,
+      "body": [
+        "A"
+      ]
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/search/cards?q=TOLK ring",
+      "status": 200,
+      "body": [
+        "A"
+      ]
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/search/entries?q=TOLK ring",
+      "status": 200,
+      "body": [
+        "A"
+      ]
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/search/books?q=olkien",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/search/cards?q=olkien",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/search/entries?q=olkien",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/search/books?q=ring paid",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/search/cards?q=ring paid",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/search/entries?q=ring paid",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/search/books?q=4711",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/search/cards?q=4711",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/search/entries?q=4711",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/search/books?q=inv-4711",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/search/cards?q=inv-4711",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/search/entries?q=inv-4711",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/search/books?q=neil example list 2",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/search/cards?q=neil example list 2",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/search/entries?q=neil example list 2",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/search/books?q=öster ДВ",
+      "status": 200,
+      "body": [
+        "C"
+      ]
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/search/cards?q=öster ДВ",
+      "status": 200,
+      "body": [
+        "C"
+      ]
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/search/entries?q=öster ДВ",
+      "status": 200,
+      "body": [
+        "C"
+      ]
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/search/books?q=!ring:* & (tolkien | 'x')",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/search/cards?q=!ring:* & (tolkien | 'x')",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/search/entries?q=!ring:* & (tolkien | 'x')",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/search/books?q='ring':* \\ <-> tolkien",
+      "status": 200,
+      "body": [
+        "A"
+      ]
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/search/cards?q='ring':* \\ <-> tolkien",
+      "status": 200,
+      "body": [
+        "A"
+      ]
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/search/entries?q='ring':* \\ <-> tolkien",
+      "status": 200,
+      "body": [
+        "A"
+      ]
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/search/books?q=50%",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/search/cards?q=50%",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/search/entries?q=50%",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/search/books?q=",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/search/cards?q=",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/search/entries?q=",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/search/books?q= - % ",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/search/cards?q= - % ",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/search/entries?q= - % ",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/search/books",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/search/cards",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/search/entries",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/search/without?author=Дверь&q=invoice",
+      "status": 200,
+      "body": [
+        "C"
+      ]
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/search/without?author=paid&q=lord",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/loans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/search/lent?q=ann ev",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/search/lent?q=tolkien",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/search/page?page=1&pageSize=1&q=ring",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "author": "J. R. R. Tolkien",
+            "code": "A",
+            "id": "<volatile:key>",
+            "note": null,
+            "title": "The Lord of the Rings"
+          }
+        ],
+        "page": 1,
+        "pageSize": 1,
+        "total": 2,
+        "totalPages": 2
+      }
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/search/page?page=2&pageSize=1&q=ring",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "author": "Дверь",
+            "code": "C",
+            "id": "<volatile:key>",
+            "note": "ring",
+            "title": "ÖSTERREICH im Überblick"
+          }
+        ],
+        "page": 2,
+        "pageSize": 1,
+        "total": 2,
+        "totalPages": 2
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/books/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/search/books?q=ring",
+      "status": 200,
+      "body": [
+        "C"
+      ]
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/search/books?q=hob",
+      "status": 200,
+      "body": [
+        "A"
+      ]
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/cards/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/search/cards?q=ring",
+      "status": 200,
+      "body": [
+        "C"
+      ]
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/books/{id}",
+      "status": 200,
+      "body": {
+        "author": "J. R. R. Tolkien",
+        "code": "A",
+        "id": "<volatile:key>",
+        "note": null,
+        "title": "The Hobbit"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "author": "J. R. R. Tolkien",
+        "code": "A",
+        "id": "<volatile:key>",
+        "note": null,
+        "title": "The Hobbit"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/entries/{id}",
+      "status": 200,
+      "body": {
+        "author": "J. R. R. Tolkien",
+        "code": "A",
+        "id": "<volatile:key>",
+        "note": null,
+        "title": "The Lord of the Rings"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/loans/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 64,
+      "method": "GET",
+      "path": "/api/loans/{id}",
+      "status": 200,
+      "body": {
+        "book": "<uuid>",
+        "id": "<volatile:key>",
+        "reader": "Mary-Ann Evans"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/search/lent?q=mary",
+      "status": 200,
+      "body": [
+        "A"
+      ]
+    },
+    {
+      "seq": 66,
+      "method": "DELETE",
+      "path": "/api/loans/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/api/loans",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 68,
+      "method": "DELETE",
+      "path": "/api/books/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 69,
+      "method": "DELETE",
+      "path": "/api/cards/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 70,
+      "method": "GET",
+      "path": "/api/search/books?q=tolkien",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 71,
+      "method": "GET",
+      "path": "/api/search/cards?q=tolkien",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 72,
+      "method": "GET",
+      "path": "/api/books",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "author": "Ann O'Neil",
+            "code": "B",
+            "id": "<volatile:key>",
+            "note": "Paid, 50% off; see ann@example.com/list_2",
+            "title": "Invoice INV-4711"
+          },
+          {
+            "author": "Дверь",
+            "code": "C",
+            "id": "<volatile:key>",
+            "note": "ring",
+            "title": "ÖSTERREICH im Überblick"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 73,
+      "method": "GET",
+      "path": "/api/cards",
+      "status": 200,
+      "body": [
+        {
+          "author": "Ann O'Neil",
+          "code": "B",
+          "id": "<volatile:key>",
+          "note": "Paid, 50% off; see ann@example.com/list_2",
+          "title": "Invoice INV-4711"
+        },
+        {
+          "author": "Дверь",
+          "code": "C",
+          "id": "<volatile:key>",
+          "note": "ring",
+          "title": "ÖSTERREICH im Überblick"
+        }
+      ]
+    },
+    {
+      "seq": 74,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": [
+        {
+          "author": "J. R. R. Tolkien",
+          "code": "A",
+          "id": "<volatile:key>",
+          "note": null,
+          "title": "The Lord of the Rings"
+        },
+        {
+          "author": "Ann O'Neil",
+          "code": "B",
+          "id": "<volatile:key>",
+          "note": "Paid, 50% off; see ann@example.com/list_2",
+          "title": "Invoice INV-4711"
+        },
+        {
+          "author": "Дверь",
+          "code": "C",
+          "id": "<volatile:key>",
+          "note": "ring",
+          "title": "ÖSTERREICH im Überblick"
+        }
+      ]
+    },
+    {
+      "seq": 75,
+      "method": "GET",
+      "path": "/api/entries/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "author": "J. R. R. Tolkien",
+            "code": "A",
+            "entry": "<uuid>",
+            "note": null,
+            "occurredAt": "<timestamp>",
+            "title": "The Lord of the Rings",
+            "type": "Filed",
+            "version": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 76,
+      "method": "PATCH",
+      "path": "/api/books",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/books",
+        "instance": "/api/books",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "POST",
+      "path": "/api/books",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/books",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

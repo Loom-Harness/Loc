@@ -19,6 +19,7 @@ import type { ContractResponse, ContractResponseField } from "../../ir/util/decl
 import {
   type AnyTypeScope,
   findValueObjectInScope,
+  heldTypes,
   type ScopeEnum,
 } from "../../ir/util/reachable-types.js";
 import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
@@ -883,14 +884,21 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
  *
  *  It gates the dual FormState/Payload aliases (frontend-acl.md — emitted only
  *  where `z.input` and `z.output` genuinely diverge). */
-export function formStateDiffers(t: TypeIR, ctx: AnyTypeScope): boolean {
+export function formStateDiffers(
+  t: TypeIR,
+  ctx: AnyTypeScope,
+  /** Looks into a payload record and a union too, as the live frontend does. */
+  records = false,
+): boolean {
   if (t.kind === "primitive") return formTextKindOf(t.name) !== undefined;
-  if (t.kind === "array") return formStateDiffers(t.element, ctx);
-  if (t.kind === "optional") return t.inner.kind === "enum" || formStateDiffers(t.inner, ctx);
+  if (t.kind === "array") return formStateDiffers(t.element, ctx, records);
+  if (t.kind === "optional")
+    return t.inner.kind === "enum" || formStateDiffers(t.inner, ctx, records);
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
-    return (vo?.fields ?? []).some((f) => formStateDiffers(f.type, ctx));
+    return (vo?.fields ?? []).some((f) => formStateDiffers(f.type, ctx, records));
   }
+  if (records) return heldTypes(t, ctx).some((h) => formStateDiffers(h, ctx, true));
   return false;
 }
 

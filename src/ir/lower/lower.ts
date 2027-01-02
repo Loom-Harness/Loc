@@ -4,6 +4,7 @@ import { type DeclaredLayout, layoutOfAggregate } from "../../language/binding-l
 import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
 import { setComposedRoles } from "../../language/catalogue.js";
 import { headerCalls } from "../../language/decl-header.js";
+import { chainProperties } from "../../language/factory-call.js";
 import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
@@ -16,6 +17,7 @@ import type {
   ConnectionSource,
   Create,
   Criterion,
+  Deployable,
   Destroy,
   DomainService,
   EntityPart,
@@ -123,6 +125,7 @@ import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
 import { inLanguageOf } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { parseDurationMs } from "../../util/timer.js";
+import { SEARCH_INDEX } from "../../util/word-search.js";
 import { enrichContext } from "../enrich/enrichments.js";
 import type {
   AggregateIR,
@@ -1022,6 +1025,7 @@ function lowerSystem(
         manualIndexes: d.indexes.map((spec) => ({
           entity: spec.entity,
           columns: [...spec.columns],
+          ...(spec.method === SEARCH_INDEX ? { search: true as const } : {}),
         })),
         config: d.config.map(lowerConfigEntry),
       };
@@ -1455,9 +1459,11 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
   // An api nobody calls costs nothing.
   const boundApis = new Map<string, Api>();
   const apiDecls = new Map<string, Api>();
+  const deployables: Deployable[] = [];
   const collectApis = (members: readonly AstNode[]): void => {
     for (const m of members) {
       if (isApi(m)) apiDecls.set(m.name, m);
+      if (isDeployable(m)) deployables.push(m);
       if ("members" in m && Array.isArray((m as { members?: unknown }).members))
         collectApis((m as { members: AstNode[] }).members);
     }
@@ -1505,7 +1511,10 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
       // enriched IR and the list read is an enrichment (the `all` find).  No
       // user shape or module permissions are threaded in, and both steps are
       // pure, so the IR built here is discarded.
-      enrichedContexts.push(enrichContext(lowerContext(ctx)));
+      const hosts = deployables
+        .filter((d) => d.contextRefs.some((r) => r.$refText === ctx.name))
+        .map((d) => d.platform ?? "");
+      enrichedContexts.push(enrichContext(lowerContext(ctx), [], [], [], hosts));
     }
     // An explicit route is named by the handler it reaches.  One at an
     // aggregate operation's slot under its name is that operation, not a second
@@ -1753,8 +1762,9 @@ function lowerSeed(s: Seed, env: Env, context: string): SeedIR {
     // Per-field declared type, so a bare object literal in a value-object-
     // typed create field (`contact: { email: … }`) coerces to a VO ctor
     // instead of an unassignable plain object.
-    const fieldTypes = new Map<string, TypeRef | undefined>();
-    if (agg) for (const m of agg.members) if (isProperty(m)) fieldTypes.set(m.name, m.type);
+    const fieldTypes = new Map(
+      agg ? chainProperties(agg).map((p) => [p.name, p.type] as const) : [],
+    );
     // `SeedRow: aggregate=[Aggregate:ID] value=ObjectLit` — so the AST type
     // says `value` is always present, and on a CLEAN parse it is.  Error
     // recovery is the exception: `seed Party { name: "x" }` reads `Party` as
@@ -1788,18 +1798,20 @@ function lowerSeed(s: Seed, env: Env, context: string): SeedIR {
  *  value-object-typed position (`contact: { email: … }`) into a value-object
  *  ctor call.  The seed grammar allows the unprefixed object form, but the
  *  backends construct value objects as classes — a plain object literal isn't
- *  assignable to the VO type (missing its derived getters / methods).  Other
- *  values lower normally.  Nested value objects coerce recursively. */
+ *  assignable to the VO type (missing its derived getters / methods).  The same
+ *  in an optional slot.  Other values lower normally.  Nested value objects coerce
+ *  recursively. */
 function lowerSeedValue(value: Expression, expected: TypeRef | undefined, env: Env): ExprIR {
   if (!expected) return lowerExpr(value, env);
-  const t = lowerType(expected, env);
+  const slot = lowerType(expected, env);
+  const t = slot.kind === "optional" ? slot.inner : slot;
   if (isObjectLit(value) && t.kind === "valueobject") {
     const vo = findValueObjectByName(homeEnv(env, t), t.name);
     if (vo) return objectLitToVoCtor(value, vo, env);
   }
   // A bare numeric literal promotes against the declared slot (`amount:
   // 50000.00` in a `money` slot), as every other typed position does.
-  return lowerExprInContext(value, t, env);
+  return lowerExprInContext(value, slot, env);
 }
 
 /** Build a `value-object-ctor` call IR from a bare object literal and its
@@ -1838,12 +1850,12 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
   // `of T as o` — the author's alias for the candidate; a bare `o` resolves as
   // `this` (read-path-architecture.md, "Aligned with criterion").
   if (c.alias) bodyEnv = { ...bodyEnv, candidateAlias: c.alias };
-  for (const p of c.params) {
-    bodyEnv = withLocal(bodyEnv, p.name, "param", lowerType(p.type));
-  }
+  // With the scope, since the type of a macro-written parameter is resolved by name.
+  const params = c.params.map((p) => ({ name: p.name, type: lowerType(p.type, env) }));
+  for (const p of params) bodyEnv = withLocal(bodyEnv, p.name, "param", p.type);
   return {
     name: c.name,
-    params: c.params.map((p) => ({ name: p.name, type: lowerType(p.type) })),
+    params,
     targetType,
     body: lowerExpr(c.body, bodyEnv),
     origin: originFor(c),

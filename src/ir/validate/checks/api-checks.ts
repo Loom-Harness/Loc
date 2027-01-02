@@ -758,6 +758,42 @@ export function validateUnservedApis(sys: DeclaredSystemIR, diags: LoomDiagnosti
   }
 }
 
+/** `loom.hosted-nowhere`: a context with something to run that no backend
+ *  deployable lists in `contexts:`, so nothing of it is generated.  A context of types
+ *  alone needs no host: whoever uses them generates them.  A route some deployable serves
+ *  into it is `loom.serves-context-unhosted`'s. */
+export function validateUnlistedContexts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const backends = sys.deployables.filter((d) => !descriptorFor(d.platform).isFrontend);
+  if (backends.length === 0) return;
+  const listed = new Set(backends.flatMap((d) => d.contextNames));
+  const served = new Set(backends.flatMap((d) => d.serves));
+  const reached = new Set(
+    sys.apis.filter((a) => served.has(a.name)).flatMap((a) => a.routes.map(routeContext)),
+  );
+  for (const c of sys.subdomains.flatMap((sd) => sd.contexts)) {
+    if (listed.has(c.name) || reached.has(c.name)) continue;
+    const runs = [
+      c.aggregates.filter((a) => !a.builtin),
+      c.workflows,
+      c.projections,
+      c.commandHandlers,
+      c.queryHandlers,
+      c.domainServices,
+    ].some((list) => list.length > 0);
+    if (!runs) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.hosted-nowhere",
+      message: diagMessage("loom.hosted-nowhere", {
+        context: c.name,
+        backends: backends.map((d) => `'${d.name}'`).join(", "),
+      }),
+      source: `${sys.name}/${c.name}`,
+      origin: c.origin,
+    });
+  }
+}
+
 /** `loom.serves-context-unhosted`: a backend deployable `serves:` an api with a
  *  route to a context it does not host, so that route is never mounted.  One api
  *  belongs to the deployable that hosts every context it reaches; the routes

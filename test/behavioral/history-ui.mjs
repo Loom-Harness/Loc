@@ -33,7 +33,8 @@ export async function historyProbe(page, origin) {
   const id = (part) => page.getByTestId(`orders-detail-history-${part}`);
   /** The code each entry left, once `first` heads the page. */
   const shown = async (first) => {
-    await id("timeline").locator("li").first().getByText(`→ ${first}`).waitFor();
+    const left = id("timeline").locator("li").first().locator("dd");
+    await left.filter({ hasText: new RegExp(`(^|→ )${first}$`) }).waitFor();
     const rows = await id("timeline").locator("li dd").allInnerTexts();
     return rows.map((t) => t.split("→").pop().trim());
   };

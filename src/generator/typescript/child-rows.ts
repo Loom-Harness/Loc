@@ -23,6 +23,7 @@
 // parents before their descendants.
 
 import { savesByVersion } from "../../ir/enrich/version-check.js";
+import { sharedColumnMayBeEmpty } from "../../ir/plan/tenant-tables.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -234,9 +235,17 @@ export const keepLoadedLine = (
 ): string =>
   `${at.indent}${T.keepLoaded}(${at.work}, ${keptAs(agg, ctx)}, id as string, ${at.version}, ${KEPT_BELOW}, () => ${ROWS_BELOW}(${at.read}));`;
 
-/** The version of the root a load has in `row`, where it has one (`kept-rows.ts`). */
-export const loadedVersion = (agg: AggregateIR, row: string): string =>
-  savesByVersion(agg) ? `${row}.${ROW_VERSION_FIELD}` : "undefined";
+/** The version of the root a load has in `row`, where it has one (`kept-rows.ts`).  In a
+ *  shared table the column of a subtype is NULL on its siblings' rows alone. */
+export function loadedVersion(
+  agg: AggregateIR,
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  row: string,
+): string {
+  if (!savesByVersion(agg)) return "undefined";
+  const filled = sharedColumnMayBeEmpty(agg, ctx.aggregates, ROW_VERSION_FIELD) ? "!" : "";
+  return `${row}.${ROW_VERSION_FIELD}${filled}`;
+}
 
 /** The UPDATE of a root, as an adapter spells it. */
 export interface RootUpdate {

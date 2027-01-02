@@ -460,7 +460,13 @@ export function renderHttpIndex(
      *  `resources/<sourceType>.ts` module exposing `<resource>$putBytes` /
      *  `<resource>$getBytes`).  Absent → no `/files` routes emitted
      *  (byte-identical output). */
-    fileUpload?: { resource: string; sourceType: string };
+    fileUpload?: {
+      resource: string;
+      sourceType: string;
+      /** A visitor may open some of the files, so the download answers without a
+       *  sign-in. */
+      visitors: boolean;
+    };
     /** The deployable's outbox tier (`channelPlan(...).hasOutbox`): durable
      *  events are captured in `_outbox` exactly when the relay runs.
      *  Absent (a single-context emit) → captured when a hosted workflow
@@ -694,6 +700,13 @@ export function renderHttpIndex(
         // the same RFC 7807 envelope every other absent read answers with —
         // including the `httpStatus NotFound -> <Code>` override, which a
         // hand-built body would not honour.
+        // A visitor gets one answer for every file he may not open, whether it
+        // exists or not: the one a route behind sign-in gives.
+        ...(fileUpload.visitors
+          ? [
+              `    if (!obj && ${T.stampedBy}(${T.requestWork}(c).caller).currentUser === null) return ${ref(tsNamed(authModule("middleware"), "unauthorized"))}(c);`,
+            ]
+          : []),
         `    if (!obj) ${tsNotFoundThrow("File", "key")}`,
         `    return ${ref(tsNamed(NODE_MODULES.wire, "answerBytes"))}(c, obj);`,
         `  });`,

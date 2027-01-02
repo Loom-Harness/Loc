@@ -65,7 +65,14 @@ export function projectionReads(
     functionOf: (owner, name) =>
       owner === undefined || (owner === source && from !== own)
         ? from.functionOf(source, name)
-        : own.functionOf(owner, name),
+        : (own.functionOf(owner, name) ??
+          (from !== own && from.subtypesOf?.(source).includes(owner)
+            ? from.functionOf(owner, name)
+            : undefined)),
+    subtypesOf: (owner) =>
+      (owner === undefined || owner === source
+        ? from.subtypesOf?.(source)
+        : own.subtypesOf?.(owner)) ?? [],
     // `memberLabel` answers for a derived member whole.
     derivedOf: undefined,
   };

@@ -6,6 +6,7 @@
 [binary].resultType
 [binary].rightType
 [call].moneyZero
+[call].stdlibMatches — only on the built-in `matches(q, …)`, as `stdlibSnapshot` on `snapshot(x)`
 [call].stdlibSnapshot
 [call].style
 [call].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses
@@ -18,6 +19,7 @@
 [lambda].body
 [list].elementType
 [literal].origin
+[literal].typeNameOf — only `typeName(row)`, which a subtype that inherits the body re-reads
 [match].otherwise
 [match].overEnum — only a `match` written over an enum value, which a frozen target refuses
 [match].subject
@@ -26,6 +28,7 @@
 [modelText].values
 [new].nested
 [object].absent
+[object].record — only a `payload` built in a ui, which says so where a union is taken
 [object].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses
 [paren].can
 [paren].can.called — only where the operation leads with the gate of one it calls

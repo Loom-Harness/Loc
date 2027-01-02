@@ -141,7 +141,7 @@ describe("type-position table", () => {
               form === "transport-record" ||
               form === "event-stream-union");
           if (rule.verdict === "refused") {
-            expect(codes).toContain(unresolved ? "linking-error" : rule.code);
+            expect(codes).toContain(unresolved ? "loom.linking-error" : rule.code);
           } else expect(codes).not.toContain(FORM_CODE[form]);
         });
       }

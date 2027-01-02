@@ -32,7 +32,7 @@ export async function publicPagesProbe(browser, origin) {
   const signOut = page.getByTestId("sign-out");
   const closedAt = async (path, body) => {
     // The sign-in screen stands alone: no frame around it, nothing of the page.
-    await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+    await page.getByTestId("sign-in-page").waitFor();
     if ((await page.getByRole("banner").count()) !== 0) throw new Error("the frame is up");
     await gone(page, body);
     const at = new URL(page.url()).pathname;
@@ -164,8 +164,8 @@ export async function publicPagesProbe(browser, origin) {
     await page.getByText(/^greeting for (?!nobody)./).waitFor();
     await signOut.waitFor();
   });
-  await check("signed in: a kept store starts without what the visitor left, and outlives a reload", async () => {
-    await jot();
+  await check("signed in: a kept store holds what the visitor put in, and outlives a reload", async () => {
+    await shown(page, "memo jotted").waitFor();
     await page.reload();
     await page.getByText(/^hello (?!visitor)./).waitFor();
     await shown(page, "memo jotted").waitFor();

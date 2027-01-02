@@ -6,6 +6,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
 import { isNeverSent } from "../../util/field-access.js";
 import { contextMembers } from "../builtin-libraries.js";
+import { composedFor } from "../composed-roots.js";
 import { isInferredContainment } from "../containment.js";
 import type { DddServices } from "../ddd-module.js";
 import {
@@ -36,6 +37,7 @@ import {
   isBoundedContext,
   isBuilderCall,
   isCallSuffix,
+  isColumnStep,
   isComponent,
   isContainment,
   isEntityPart,
@@ -60,7 +62,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
-import { contextValueObjects, homeContextName, inFrontendDecl } from "../ui-value-object.js";
+import { buildsPrimitive, contextRecords, homeContextName } from "../ui-value-object.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
 import { canPromoteLiteralTo } from "./_shared.js";
 import { misfit } from "./branch-values.js";
@@ -74,6 +76,7 @@ const BINDABLE_INPUTS: ReadonlySet<string> = new Set([
   "MultilineField",
   "Toggle",
   "SelectField",
+  "DateField",
   "FileUpload",
 ]);
 
@@ -277,7 +280,8 @@ function describeType(t: Ty): string {
  *  names nothing callable.  Unreported, every backend emits the class called
  *  as a function.  The AST shape is a `PostfixChain` whose first suffix is a
  *  `CallSuffix` and whose head is a bare `NameRef` resolving to one of those
- *  declarations in the enclosing context or at file scope. */
+ *  declarations in the enclosing context, or at the root of this file or of one
+ *  it imports. */
 export function checkRecordTypeCalls(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isPostfixChain(node)) continue;
@@ -292,12 +296,14 @@ export function checkRecordTypeCalls(model: Model, accept: ValidationAcceptor): 
         (isValueObject(m) && m.name === name) ||
         (isAggregate(m) && m.members.some((inner) => isEntityPart(inner) && inner.name === name)),
     );
-    const atFileScope = model.members.some(
-      (m) =>
-        (isValueObject(m) && m.name === name) ||
-        (isPayloadDecl(m) && m.name === name && m.variants.length === 0),
-    );
-    if (!inContext && !atFileScope) continue;
+    const atRoot = [model, ...composedFor(model)]
+      .flatMap((r) => r.members)
+      .some(
+        (m) =>
+          (isValueObject(m) && m.name === name) ||
+          (isPayloadDecl(m) && m.name === name && m.variants.length === 0),
+      );
+    if (!inContext && !atRoot) continue;
     accept("error", diagMessage("loom.member-not-callable#name", { name }), {
       node,
       code: "loom.member-not-callable",
@@ -332,10 +338,14 @@ export function resolveRecordDecl(
   model: Model,
 ): ValueObject | EntityPart | PayloadDecl | undefined {
   const name = bc.type;
-  if (isWalkerPrimitive(name) && inFrontendDecl(bc)) return undefined;
+  if (buildsPrimitive(bc)) return undefined;
   const isRecordPayload = (m: unknown): m is PayloadDecl =>
     isPayloadDecl(m) && m.name === name && m.variants.length === 0;
-  const ctx = AstUtils.getContainerOfType(bc, isBoundedContext);
+  // A migration step stands outside every context and names one by its owner.
+  const ctx = AstUtils.getContainerOfType(
+    AstUtils.getContainerOfType(bc, isColumnStep)?.owner.ref ?? bc,
+    isBoundedContext,
+  );
   for (const m of ctx ? contextMembers(ctx) : []) {
     if (isValueObject(m) && m.name === name) return m;
     if (isRecordPayload(m)) return m;
@@ -345,11 +355,12 @@ export function resolveRecordDecl(
       }
     }
   }
-  for (const m of model.members) {
+  // The shared kernel: a record at the root of this file, or of one it imports.
+  for (const m of [model, ...composedFor(model)].flatMap((r) => r.members)) {
     if (isValueObject(m) && m.name === name) return m;
     if (isRecordPayload(m)) return m;
   }
-  const inContexts = contextValueObjects(bc);
+  const inContexts = contextRecords(bc);
   return inContexts.length === 1 ? inContexts[0] : undefined;
 }
 
@@ -847,13 +858,13 @@ export function checkBuilderCallType(
     const bc = node as BuilderCall;
     const name = bc.type;
     // 1. Walker primitive (stdlib).
-    if (isWalkerPrimitive(name)) continue;
+    if (isWalkerPrimitive(name) && contextRecords(bc).length === 0) continue;
     // 2. A record the enclosing context sees (its own, or a built-in's) or one at
-    //    the root of the SAME document.  The type is a plain string, not a linked
-    //    reference, so a record at another document's root is not constructible by
-    //    bare name, as in the lowering (`findValueObjectByName`, `findPayloadByName`).
+    //    the root of a file of the project.  The type is a plain string, not a linked
+    //    reference, so it is looked up here as the lowering does
+    //    (`findValueObjectByName`, `findPayloadByName`).
     if (resolveRecordDecl(bc, model)) continue;
-    const homes = contextValueObjects(bc).map(homeContextName);
+    const homes = contextRecords(bc).map(homeContextName);
     if (homes.length > 1) {
       accept(
         "error",

@@ -110,7 +110,7 @@ describe("scaffold body-builders — AST → printable source", () => {
     expect(flat(src)).toContain(
       'Breadcrumbs { Anchor { "Home", to: Home() }, Anchor { plural(Order), to: Orders.List() }, Text { "New" } }',
     );
-    expect(src).toContain('Heading { "Create order", level: 2 }');
+    expect(src).toContain('Heading { "Create order", level: 1 }');
     expect(src).toContain('Card { CreateForm { SalesApi.createOrder, testid: "orders-new" } }');
     expect(src).toContain('testid: "orders-new-page"');
     expect(
@@ -124,7 +124,7 @@ describe("scaffold body-builders — AST → printable source", () => {
     const src = printExpr(scaffoldList("Order", links, { api, leftOut: ["status"] }));
     // breadcrumb + toolbar with a "New order" button
     expect(src).toContain('Breadcrumbs { Anchor { "Home", to: Home() }, Text { plural(Order) } }');
-    expect(src).toContain("Heading { plural(Order), level: 2 }");
+    expect(src).toContain("Heading { plural(Order), level: 1 }");
     expect(src).toContain('Button { "New order", to: Orders.New(), testid: "orders-list-create" }');
     // QueryView over the server-paged list operation: it takes the
     // page window + sort controls and the view carries `paged: true`. The
@@ -218,7 +218,7 @@ describe("scaffold body-builders — AST → printable source", () => {
   it("uses the aggregate's own pluralisation/casing", () => {
     const src = printExpr(scaffoldNewForm(declared("Category"), links, { api }));
     expect(src).toContain("Anchor { plural(Category), to: Categories.List() }");
-    expect(src).toContain('Heading { "Create category", level: 2 }');
+    expect(src).toContain('Heading { "Create category", level: 1 }');
     expect(src).toContain('CreateForm { SalesApi.createCategory, testid: "categories-new" }');
   });
 });
@@ -254,7 +254,7 @@ describe("scaffoldWorkflowForm — workflow command page body", () => {
     expect(flat(src)).toContain(
       'Breadcrumbs { Anchor { "Home", to: Home() }, Anchor { "Workflows", to: WorkflowsIndex() }, Text { label(placeOrder) } }',
     );
-    expect(src).toContain("Heading { label(placeOrder), level: 2 }");
+    expect(src).toContain("Heading { label(placeOrder), level: 1 }");
     expect(src).toContain(
       'Card { WorkflowForm { SalesApi.startPlaceOrder, testid: "workflow-place_order" } }',
     );
@@ -505,7 +505,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     expect(flat(src)).toContain(
       'Breadcrumbs { Anchor { "Home", to: Home() }, Anchor { plural(Order), to: Orders.List() }, Text { "Detail" } }',
     );
-    expect(src).toContain('Heading { "Order detail", level: 2 }');
+    expect(src).toContain('Heading { "Order detail", level: 1 }');
     expect(src).toContain("of: SalesApi.getOrderById(id: id),");
     expect(src).toContain("single: true,");
     expect(src).toContain('Alert { "No order matches that id.", color: "yellow" }');
@@ -529,6 +529,32 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
+  });
+
+  it("says so where a mask may hide the label: the row's link and the detail's line", async () => {
+    const { model, errors } = await parseString(
+      withPlurals(`
+      system S {
+        user { id: string  vip: bool }
+        context C {
+          aggregate Patient is optimisticallyConcurrent {
+            name: string mask unless currentUser.vip
+            code: string
+            derived display: string = name
+            derived tag: string = code
+          }
+        }
+      }
+    `),
+    );
+    expect(errors).toEqual([]);
+    const patient = findNode(model, "Aggregate", "Patient");
+    const shape = listShapeForAggregate(patient);
+    const list = flat(printExpr(scaffoldList("Patient", links, { api, ...shape })));
+    expect(list).toContain('Anchor { row.display != null ? row.display : "—", ');
+    const shown = flat(shownOf(patient));
+    expect(shown).toContain('data.display != null ? Text { data.display } : Text { "—" }');
+    expect(shown).toContain("label(Patient.tag), Text { data.tag }");
   });
 
   it("pairs a provenanced field's value with a ProvenanceInfo disclosure", async () => {
@@ -577,7 +603,7 @@ describe("scaffold instance builders — observable workflow pages", () => {
     );
     expect(src).toContain('rowTestid: row => "fulfillment-instances-row-" + row.orderId');
     expect(src).toContain("of: SalesApi.listFulfillmentInstances(),");
-    expect(src).toContain('Heading { "Fulfillment instances", level: 2 }');
+    expect(src).toContain('Heading { "Fulfillment instances", level: 1 }');
     expect(src).toContain('testid: "fulfillment-instances-list"');
     expect(
       parseRawResult(withPlurals(inPage(src)))

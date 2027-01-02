@@ -1,0 +1,22 @@
+{
+  "Person.field.display": "Display",
+  "Person.field.name": "Name",
+  "Person.name.other": "People",
+  "Person.op.create": "Create",
+  "Person.op.update": "Update",
+  "Status.value.Blocked": "Blocked",
+  "Status.value.Done": "Done",
+  "Status.value.Open": "Open",
+  "Task.field.assignee": "Assignee",
+  "Task.field.cost": "Cost",
+  "Task.field.day": "Day",
+  "Task.field.display": "Display",
+  "Task.field.done": "Done",
+  "Task.field.due": "Due",
+  "Task.field.effort": "Effort",
+  "Task.field.status": "Status",
+  "Task.field.title": "Title",
+  "Task.name.other": "Tasks",
+  "Task.op.create": "Create",
+  "Task.op.update": "Update"
+}

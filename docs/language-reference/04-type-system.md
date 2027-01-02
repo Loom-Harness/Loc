@@ -738,6 +738,29 @@ add :customer, references(:customers, prefix: "orders", type: :uuid, on_delete: 
 
 Deleting a row that another row still references answers 409 `ReferencedInUse`. A reference into another context gets the same `ON DELETE RESTRICT` foreign key when the writing deployable hosts both contexts on one storage and the target has a table of its own; a frozen backend keeps an id-only column there.
 
+#### A reference into another database
+
+PostgreSQL holds a foreign key only inside one database. Where the aggregate a reference names lives in another one of the same app, a save still looks the row up (422 when it is missing), but **a delete on the other side is not stopped**. That is so for two contexts of one deployable whose `state` resources bind different storages:
+
+```ddd
+aggregate Product is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
+  name: string
+  create(name: string) { name := name }
+}
+// … in another context:
+aggregate Order is optimisticallyConcurrent has crud { product: Catalog.Product id }
+
+resource catalogState { for: Catalog, kind: state, use: catalogDb }
+resource salesState   { for: Sales,   kind: state, use: salesDb }
+```
+
+```sql
+-- migrations/contexts/Sales/…: the id alone, no FOREIGN KEY
+"product_id" UUID NOT NULL,
+```
+
+An order whose product was removed then names a row that is gone. The usual answer is to keep the row: `is softDeletable` on the aggregate that is referred to, as on `Product` above. Its delete hides it from the reads and leaves it in the table, so the id still names a row, and `restore` brings it back.
+
 On the wire the reference flattens to its id value (`customer: z.string()` / `Guid Customer` / `UUID customer` / `customer: str` / `format: :uuid`).
 
 ## Collections — `T[]`

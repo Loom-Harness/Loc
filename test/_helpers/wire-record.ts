@@ -431,11 +431,14 @@ export interface RecordDivergence {
 /** The derived list reads of a workflow's instances and a projection's rows. */
 const LIST_READ_PATH = /\/(workflows\/[^/]+\/instances|projections\/[^/?]+)(\?.*)?$/;
 
+/** The list reads of the corpus's subtypes with a table of their own. */
+const OWN_TABLE_LIST_PATH = /\/api\/(drivers|dispatchers|machines|vehicles)(\?.*)?$/;
+
 /** The read of one row's audit history, oldest first on every backend. */
 const HISTORY_PATH = /\/history(\?.*)?$/;
 
 /** The golden as a FROZEN backend answers it: node answers the list reads of
- *  `LIST_READ_PATH` a page at a time in key order, a frozen backend the whole
+ *  `LIST_READ_PATH` and `OWN_TABLE_LIST_PATH` a page at a time in key order, a frozen backend the whole
  *  list in no stated order, so its body is compared with the rows of the
  *  golden's page.  A row's history is the whole trail there, in the stated order.
  *  The rows and every other response stay compared as recorded. */
@@ -447,7 +450,7 @@ export function goldenForFrozenLists(
     const page = g.body as { items?: Json; totalPages?: Json } | null;
     const list = actual[i]?.body;
     return g.method === "GET" &&
-      (LIST_READ_PATH.test(g.path) || HISTORY_PATH.test(g.path)) &&
+      [LIST_READ_PATH, OWN_TABLE_LIST_PATH, HISTORY_PATH].some((p) => p.test(g.path)) &&
       Array.isArray(page?.items) &&
       page.totalPages !== undefined &&
       Array.isArray(list)

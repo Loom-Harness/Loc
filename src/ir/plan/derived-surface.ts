@@ -18,7 +18,7 @@ import type { AggregateIR, ApiIR, BoundedContextIR, DeployableIR } from "../type
 import { explicitRouteSlot, routeSlot } from "../util/api-surface.js";
 import { apisServedBy } from "../util/routed-handler.js";
 import { answersWrittenRoutesOnly } from "../util/written-routes-only.js";
-import { isBaseReadRoute } from "./base-reads.js";
+import { baseReadHandlers } from "./base-reads.js";
 import { routeContext, startedWorkflow } from "./route-handler.js";
 
 interface SubdomainWithContexts {
@@ -39,6 +39,8 @@ export type DerivedSurface =
       /** The slots whose written route the surface itself answers: a workflow's
        *  command route, or an abstract base's reader. */
       readonly standing: readonly string[];
+      /** The handler of each written base read among `standing`, by slot. */
+      readonly baseReads: Readonly<Record<string, string>>;
     };
 
 export function derivedSurfaceOf(
@@ -58,18 +60,24 @@ export function derivedSurfaceOf(
   if (covering.length === 0) return { mounted: false };
   const slots: string[] = [];
   const standing: string[] = [];
+  const baseReads: Record<string, string> = {};
+  // A surface context with no aggregates has no base to read.
+  const withAggregates = contexts.filter((c): c is BoundedContextIR => "aggregates" in c);
   for (const api of covering) {
-    standing.push(...(api.baseReadSlots ?? []));
+    const reads = { ...api.baseReads, ...baseReadHandlers(api.routes, withAggregates) };
+    Object.assign(baseReads, reads);
+    standing.push(...Object.keys(reads));
     for (const route of api.routes) {
       const slot = explicitRouteSlot(route);
-      if (standsForWorkflowStart(route, contexts) || standsForBaseRead(route, contexts)) {
+      if (slot in reads) continue;
+      if (standsForWorkflowStart(route, contexts)) {
         standing.push(slot);
         continue;
       }
       if (!slots.includes(slot)) slots.push(slot);
     }
   }
-  return { mounted: true, api: covering[0]!.name, slots, standing };
+  return { mounted: true, api: covering[0]!.name, slots, standing, baseReads };
 }
 
 /** The contexts `d` hosts, as it mounts them: an aggregate of a context no
@@ -97,7 +105,7 @@ export function mountedSurfaceView<
         ...ctx,
         derivedSurface: {
           api: surface.api,
-          ...(writtenOnly ? { writtenRoutes: surface.standing } : {}),
+          ...(writtenOnly ? { writtenRoutes: surface.standing, baseReads: surface.baseReads } : {}),
         },
         explicitRouteSlots: [...surface.slots],
         aggregates: ctx.aggregates.map((a) => ({
@@ -143,15 +151,6 @@ export function servesDerivedRoute(
 type SurfaceContext = { readonly name: string } & Partial<
   Pick<BoundedContextIR, "payloads" | "commandHandlers" | "queryHandlers" | "workflows">
 >;
-
-function standsForBaseRead(
-  route: ApiIR["routes"][number],
-  contexts: readonly SurfaceContext[],
-): boolean {
-  const ctx = contexts.find((c) => c.name === routeContext(route));
-  // A surface context with no aggregates has no base to read.
-  return ctx !== undefined && "aggregates" in ctx && isBaseReadRoute(route, ctx as never);
-}
 
 function standsForWorkflowStart(
   route: ApiIR["routes"][number],

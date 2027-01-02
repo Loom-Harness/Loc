@@ -43,7 +43,6 @@ import {
   GrammarUtils,
   type LangiumCoreServices,
   type LangiumDocument,
-  type LinkingError,
   type ParseResult,
   UriUtils,
   type ValidationOptions,
@@ -53,11 +52,11 @@ import type { Diagnostic } from "vscode-languageserver-types";
 import { diagMessage } from "../diagnostics/messages.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 import { channelTenantClause } from "./channel-tenant-clause.js";
-import { matchedEnum } from "./enum-match.js";
-import { isVariantArm, isVariantStmtArm } from "./generated/ast.js";
+import { diagnosticCode } from "./diagnostic-code.js";
 import { mismatchedLanguageVersion, type ScannedVersion } from "./language-version.js";
 import { macroCallSiteOf } from "./macro-origin.js";
 import { misplacedDeclaration } from "./misplaced-declaration.js";
+import { isNamedCase } from "./named-case.js";
 import {
   bareConditionForm,
   declaredFind,
@@ -72,17 +71,6 @@ import {
 import { removedSpelling } from "./removed-spellings.js";
 import { storageConfigKey } from "./storage-config-key.js";
 
-/** An unresolved name written as a match arm that names no declaration: `Ok`,
- *  or a value of the enum the match is over.  A name that enum does not have is
- *  reported by `checkEnumMatches`. */
-function isNamedCase(error: LinkingError): boolean {
-  const { container, reference } = error.info;
-  const atom = container.$container;
-  const arm = atom?.$container;
-  if (!arm || !(isVariantArm(arm) || isVariantStmtArm(arm)) || arm.varType !== atom) return false;
-  return reference.$refText === "Ok" || matchedEnum(arm.$container) !== undefined;
-}
-
 export class DddDocumentValidator extends DefaultDocumentValidator {
   private readonly coreServices: LangiumCoreServices;
 
@@ -95,7 +83,7 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
    *  passed.  An explicit `false` from a caller is honoured — the LSP or a
    *  test may deliberately want the noisy behaviour — but nobody has to
    *  remember to ask for the quiet one. */
-  override validateDocument(
+  override async validateDocument(
     document: LangiumDocument,
     options: ValidationOptions = {},
     cancelToken?: Cancellation.CancellationToken,
@@ -104,8 +92,8 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
     // grammar it was not written for, so nothing else said about it is
     // trustworthy: the mismatch is its only diagnostic.
     const mismatch = mismatchedLanguageVersion(document.textDocument.getText());
-    if (mismatch) return Promise.resolve([versionMismatchDiagnostic(document, mismatch)]);
-    return super.validateDocument(
+    if (mismatch) return [versionMismatchDiagnostic(document, mismatch)];
+    const found = await super.validateDocument(
       document,
       {
         stopAfterLexingErrors: true,
@@ -114,6 +102,8 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       },
       cancelToken,
     );
+    for (const d of found) d.code ??= diagnosticCode(d);
+    return found;
   }
 
   /** A diagnostic raised on a macro-synthesised node lands on the `with X(...)`

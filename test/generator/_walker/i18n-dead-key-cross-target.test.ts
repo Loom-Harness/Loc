@@ -157,7 +157,7 @@ describe("the page title renders through the catalog key it owns", () => {
   // `t()` call for it that is not assigned to the document title is a dead key
   // that happens to pass the containment check above.
   const SINK: Record<string, (call: string) => string> = {
-    react: (c) => `document.title = ${c};`,
+    react: (c) => `usePageTitle(${c});`,
     svelte: (c) => `document.title = ${c};`,
     vue: (c) => `pageTitle = computed(() => ${c});`,
     angular: (c) => `document.title = ${c};`,

@@ -31,6 +31,7 @@
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/close": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/reopen": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/ping": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
@@ -41,6 +42,7 @@
     "find GET /api/invoices": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/close": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/reopen": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/ping": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "explicitHandler GET /api/invoices/{id}": "sharedTenancyIdentity",
@@ -50,6 +52,10 @@
     "explicitHandler GET /api/invoices": "sharedTenancyIdentity"
   },
   "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the `null` that `reopen` assigns to `deletedAt`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    },
     "unknown{no-rule}": {
       "n": 4,
       "why": "the 4 seed rows: the pass has no rule for a seed row",

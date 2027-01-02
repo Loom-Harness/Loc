@@ -10,6 +10,7 @@
 // the frozen-target refusal.
 
 import type { ExprIR } from "../types/loom-ir.js";
+import { nullComparison } from "./comparison-operands.js";
 import { walkExprDeep } from "./walk.js";
 
 const COMPARE_OPS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">="]);
@@ -55,4 +56,47 @@ export function hasParamTerm(e: ExprIR): boolean {
   if (e.kind === "exists") return hasParamTerm(e.where);
   if (e.kind !== "binary" || (e.op !== "&&" && e.op !== "||")) return false;
   return hasParamTerm(e.left) || hasParamTerm(e.right);
+}
+
+/** A chain of one operator, cut at its first null test of a parameter. */
+export interface GuardedChain {
+  readonly op: "&&" | "||";
+  /** What stands ahead of the test, in order. */
+  readonly before: readonly ExprIR[];
+  /** `text == null` in an `or`, `text != null` in an `and`. */
+  readonly test: ExprIR;
+  /** What follows it.  Reached only where the parameter is present. */
+  readonly rest: ExprIR;
+}
+
+/** The chain `e` as the condition that guards an absent parameter, or undefined
+ *  when it holds none.  A query's operands are built in the host language, so an
+ *  operand behind the test (`text.toLower()`) is built only where the test lets it
+ *  be read: a renderer writes `test ? … : rest`, not two operands. */
+export function guardedChain(e: ExprIR): GuardedChain | undefined {
+  const inner = unwrapped(e);
+  if (inner.kind !== "binary" || (inner.op !== "&&" && inner.op !== "||")) return undefined;
+  const { op } = inner;
+  const terms: ExprIR[] = [];
+  const visit = (n: ExprIR): void => {
+    const x = unwrapped(n);
+    if (x.kind === "binary" && x.op === op) {
+      visit(x.left);
+      visit(x.right);
+    } else terms.push(x);
+  };
+  visit(inner);
+  const guards = (t: ExprIR): boolean =>
+    t.kind === "binary" &&
+    isParamTerm(t) &&
+    nullComparison(t.op, t.left, t.right)?.negated === (op === "&&");
+  const at = terms.slice(0, -1).findIndex(guards);
+  if (at < 0) return undefined;
+  const join = (left: ExprIR, right: ExprIR): ExprIR => ({ ...inner, left, right });
+  return {
+    op,
+    before: terms.slice(0, at),
+    test: terms[at]!,
+    rest: terms.slice(at + 1).reduce(join),
+  };
 }

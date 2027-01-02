@@ -257,13 +257,13 @@ export default function OrderDetail() {
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="orders-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
-        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
+        <RouterLink to="/" className="app-link">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
     
-        <RouterLink to="/orders" className="text-primary hover:underline">{t("Orders.Order.name.other", "Orders")}</RouterLink>
+        <RouterLink to="/orders" className="app-link">{t("Orders.Order.name.other", "Orders")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("WebApp.page.Detail.text.ei31dg", "Detail")}</p>
       </nav>
-      <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.Detail.heading.90lkpw", "Order detail")}</h2>
+      <h1 className="text-3xl font-bold tracking-tight">{t("WebApp.page.Detail.heading.90lkpw", "Order detail")}</h1>
       <>
         { order.isLoading && (
           <div className="flex flex-col gap-2" aria-hidden="true">
@@ -300,7 +300,7 @@ export default function OrderDetail() {
                   <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                     { order.data.lines.map((row) => (
                       <TableRow key={ row.id }>
-                        <TableCell><RouterLink to={`/products/${ row.productId }`}><RefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></RefLabel></RouterLink></TableCell>
+                        <TableCell><RouterLink to={`/products/${ row.productId }`} className="app-link"><RefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></RefLabel></RouterLink></TableCell>
                         <TableCell><p className="text-sm leading-relaxed">{row.quantity}</p></TableCell>
                       </TableRow>
                     )) }
@@ -308,7 +308,7 @@ export default function OrderDetail() {
                 </Table>
               </div></CardContent>
             </Card>
-            <div className="flex flex-row items-center gap-2">
+            <div className="flex flex-row flex-wrap items-center gap-2">
               <UpdateOrderDialog mutation={ updateWrite } id={ id ?? "" } record={ order.data! } />
     
               <AddLineDialog mutation={ addLineWrite } id={ id ?? "" } />
@@ -316,7 +316,7 @@ export default function OrderDetail() {
               <ConfirmOrderDialog mutation={ confirmWrite } id={ id ?? "" } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) deleteOrder.click({ id: id ?? "" }, undefined, () => { navigate("/orders"); }); }} disabled={deleteOrder.isPending} aria-busy={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
+            <Button variant="destructive" onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) deleteOrder.click({ id: id ?? "" }, undefined, () => { navigate("/orders"); }); }} disabled={deleteOrder.isPending} aria-busy={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
           </div>
         ) }
       </>

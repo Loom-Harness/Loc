@@ -474,6 +474,7 @@ describe.skipIf(!ENABLED)("generated frontend clears axe-core (preview + axe)", 
         await page.goto(`${baseUrl}${prefix}${route}`, { waitUntil: "networkidle" });
         // The sign-in screen is not the page of the route.
         expect(await page.getByRole("heading", { name: "Sign in" }).count(), route).toBe(0);
+        expect(await page.getByTestId("sign-in-page").count(), route).toBe(0);
         const { violations } = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
           .analyze();

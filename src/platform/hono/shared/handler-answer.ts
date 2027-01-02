@@ -435,7 +435,14 @@ export function answeredArm(
 
 /** The route's answer to a refusal: each error at its mapped status, its fields
  *  beside the standard problem members. */
-export function refusalAnswers(er: EntryResult, ctx: BoundedContextIR, v: string): string[] {
+export function refusalAnswers(
+  er: EntryResult,
+  ctx: BoundedContextIR,
+  v: string,
+  /** The context of the entry, where `ctx` stands for several: an error's `code`
+   *  names it. */
+  home = ctx.name,
+): string[] {
   return entryErrorTags(er).flatMap((tag) => {
     const { status } = errorVariantResponse(tag, ctx.errorStatusOverrides);
     const { type, title, detail } = errorVariantResponse(tag);
@@ -450,7 +457,7 @@ export function refusalAnswers(er: EntryResult, ctx: BoundedContextIR, v: string
       `type: ${JSON.stringify(type)}`,
       `title: ${JSON.stringify(title)}`,
       `detail: ${JSON.stringify(detail)}`,
-      tsErrorVariantExt(ctx, tag, (f) => encoded.get(f)!),
+      tsErrorVariantExt({ name: home, payloads: ctx.payloads }, tag, (f) => encoded.get(f)!),
       ...(encoded.size > 0
         ? [`fields: { ${[...encoded].map(([k, e]) => `${k}: ${e}`).join(", ")} }`]
         : []),

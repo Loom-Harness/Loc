@@ -62,6 +62,7 @@ import type {
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
 import { maskedHistoryFields } from "../ir/util/audit-history.js";
+import { denyLines } from "../ir/util/policy-lines.js";
 import { valueObjectPool } from "../ir/util/reachable-types.js";
 import { valueObjectWire } from "../ir/util/response-wire.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
@@ -2469,7 +2470,7 @@ class Generator {
   private levels(aggregate: string, access: "read" | "write"): readonly Level[] | undefined {
     const ctx = this.findAggregate(aggregate)?.ctx;
     if (!ctx) return undefined;
-    if (ctx.policyDenies.some((d) => d.aggregate === aggregate && d.access === access)) return [];
+    if (denyLines(ctx).some((d) => d.aggregate === aggregate && d.access === access)) return [];
     const all = access === "read" ? ctx.policyReadLevels : ctx.policyWriteLevels;
     const own = all.filter((l) => l.aggregate === aggregate && l.level !== "crossTenant");
     return own.length > 0 ? own : undefined;
