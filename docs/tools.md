@@ -270,7 +270,8 @@ See the pipeline phases in [`technical.md`](technical.md).
 `ddd test` runs the model's tests while you write it: every `test` block, and
 every `test e2e` against the node backend.  They run as the generated node
 code, in one process, on an in-process Postgres (PGlite).  It needs no Docker
-and writes nothing into the project.
+and writes nothing into the project.  A context-level `test` runs on that database
+too, with the migrations applied, and each is rolled back.
 
 ```ddd
 test "raising adds" verifies TC-2 {
@@ -297,7 +298,9 @@ A test that cannot run this way is listed with the reason, never as passed:
 - a test against a backend that is not node;
 - a `test e2e` of a model with several node deployables, with state in several
   databases, on `persistence: mikroorm`, or with a resource outside the process
-  (object store, mailer, queue, remote api, redis cache). Its `test` blocks still run;
+  (object store, mailer, queue, remote api, redis cache). Its `test` blocks still run,
+  but a context-level one stores rows, so it needs one database and the default
+  persistence too;
 - any test of a model with an extern implementation it cannot find. `-o <dir>`
   names the generated tree that holds yours.
 
@@ -504,6 +507,8 @@ looked like before.
   ```
   Wrote 4 file(s) in ./out, unchanged: 150
   6 file(s) not produced by the model (2.5 KB), left untouched; `--prune` deletes them.
+  The image build compiles 1 of these source file(s) with the rest. One that an earlier generation wrote can fail it, so delete those:
+    api/test/orders.integration.test.ts
   ```
 
   `--prune` deletes exactly those files (and directories the deletion
