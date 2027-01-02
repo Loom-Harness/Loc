@@ -218,7 +218,7 @@ export function printStructural(node: AstNode): string {
     case "AdapterParam":
       return printAdapterParam(node as import("../generated/ast.js").AdapterParam);
     case "Resource":
-      return printDataSource(node as import("../generated/ast.js").Resource);
+      return printResource(node as import("../generated/ast.js").Resource);
     case "Capability":
       return printCapability(node as import("../generated/ast.js").Capability);
     case "BoundedContext":
@@ -450,7 +450,7 @@ function printConfigValue(v: import("../generated/ast.js").ConfigValue): string 
   return JSON.stringify(v.value);
 }
 
-function printDataSource(node: import("../generated/ast.js").Resource): string {
+function printResource(node: import("../generated/ast.js").Resource): string {
   const items: string[] = [];
   if (node.context) items.push(`for: ${node.context.$refText}`);
   if (node.kind) items.push(`kind: ${node.kind}`);
@@ -538,8 +538,8 @@ function printDeployable(node: Deployable): string {
   if (node.contextRefs.length > 0) {
     items.push(`contexts: [${node.contextRefs.map((r) => r.$refText).join(", ")}]`);
   }
-  if (node.dataSourceRefs.length > 0) {
-    items.push(`resources: [${node.dataSourceRefs.map((r) => r.$refText).join(", ")}]`);
+  if (node.resourceRefs.length > 0) {
+    items.push(`resources: [${node.resourceRefs.map((r) => r.$refText).join(", ")}]`);
   }
   if (node.adapters.length > 0) {
     items.push(`adapters: [${node.adapters.map((r) => r.$refText).join(", ")}]`);

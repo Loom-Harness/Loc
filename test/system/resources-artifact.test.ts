@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { renderDataSourcesMd } from "../../src/system/resources.js";
+import { renderResourcesMd } from "../../src/system/resources.js";
 import { parseString } from "../_helpers/index.js";
 
 async function buildSys(src: string) {
@@ -26,11 +26,11 @@ describe("docs/resources.md", () => {
 }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     expect(md).toContain("# Acme — resource routing");
   });
 
-  it("renders a per-deployable table with one row per dataSource", async () => {
+  it("renders a per-deployable table with one row per resource", async () => {
     const sys = await buildSys(`
       system S {
         subdomain M { context Orders has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
@@ -42,7 +42,7 @@ describe("docs/resources.md", () => {
 }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     expect(md).toMatch(/### api — `platform: node`/);
     expect(md).toMatch(
       /\| Orders \| state \| ordersState \| pg \| postgres \| orders _\(default\)_ \|$/m,
@@ -61,7 +61,7 @@ describe("docs/resources.md", () => {
 }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     expect(md).toContain("customer_orders _(default)_");
   });
 
@@ -76,7 +76,7 @@ describe("docs/resources.md", () => {
 }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     expect(md).toContain("legacy_app");
     expect(md).not.toContain("_(default)_");
   });
@@ -95,7 +95,7 @@ describe("docs/resources.md", () => {
 }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     // Cache row uses redis (non-relational) → schema column is n/a.
     expect(md).toMatch(/\| C \| cache \| cCache \| r \| redis \| n\/a \|$/m);
   });
@@ -116,7 +116,7 @@ describe("docs/resources.md", () => {
 }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     expect(md).toContain("## Per storage");
     expect(md).toMatch(/\| pg \| postgres \| .*api → A \(state\).*api → B \(state\)/);
   });
@@ -133,7 +133,7 @@ describe("docs/resources.md", () => {
 }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     expect(md).toMatch(/\| unused \| redis \| _unused_ \|/);
   });
 
@@ -149,7 +149,7 @@ describe("docs/resources.md", () => {
 }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     expect(md).toContain("## Unused resources");
     expect(md).toContain("`extra` (for: C, kind: cache, use: pg)");
   });
@@ -166,7 +166,7 @@ describe("docs/resources.md", () => {
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     expect(md).not.toMatch(/### web/);
     expect(md).toMatch(/### api/);
   });
@@ -177,7 +177,7 @@ describe("docs/resources.md", () => {
         subdomain M { context C { } }
       }
     `);
-    const md = renderDataSourcesMd(sys);
+    const md = renderResourcesMd(sys);
     expect(md).toContain("_No backend deployables in this system._");
   });
 });

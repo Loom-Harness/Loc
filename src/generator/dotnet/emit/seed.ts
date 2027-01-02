@@ -53,7 +53,7 @@ export function emitDotnetSeeds(
    *  persistence-agnostic and identical; only the marker table / raw-insert /
    *  idempotency plumbing swaps to raw Npgsql. */
   dapper = false,
-  /** Postgres schema an aggregate's table lives in (its dataSource's).  The
+  /** Postgres schema an aggregate's table lives in (its resource's).  The
    *  DOMAIN path is qualified by EF's own model mapping; the RAW path builds
    *  SQL by hand, so it has to be told — unqualified, `INSERT INTO "widgets"`
    *  cannot see a table created as `"catalog"."widgets"` and every `seed raw`
@@ -110,7 +110,7 @@ function renderDatasetFn(
   const saveLines = entries.map((e) => {
     if (e.raw) {
       // raw path (D-SEED-XREF): direct INSERT with explicit id + FK columns,
-      // qualified with the aggregate's dataSource schema (see `schemaFor`).
+      // qualified with the aggregate's resource schema (see `schemaFor`).
       const insert = renderSeedRowInsert(e.table, e.row.fields, schemaFor(e.row.aggregate));
       return dapper
         ? `        await conn.ExecuteAsync(new CommandDefinition(${csVerbatim(insert)}, cancellationToken: cancellationToken));`

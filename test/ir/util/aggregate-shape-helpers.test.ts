@@ -13,7 +13,7 @@ import { aggregateIsVersioned } from "../../../src/ir/util/versioned-capability.
 //
 // `file-field`: a `File` is a wire-only leaf whose bytes live in an object
 // store, so a File-bearing aggregate CONSTRAINS its host deployable (it must
-// bind an `objectStore` dataSource — `validateFileFieldObjectStorage`) and makes
+// bind an `objectStore` resource — `validateFileFieldObjectStorage`) and makes
 // the Hono backend emit the upload/download endpoints.  A false negative drops
 // both the constraint and the endpoints, leaving a field with no way to carry
 // its bytes.

@@ -45,7 +45,7 @@ import type { EffectIR } from "../types/effect-ir.js";
 import type { AggregateIR, OperationIR, SavingShape } from "../types/loom-ir.js";
 import type { EffectBodyIR } from "../util/effects.js";
 import { bodyEffects } from "../util/effects.js";
-import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
+import { aggregateIsEventSourced } from "../util/resolve-resource.js";
 import { hasSavePreconditions, savePreconditionTokenField } from "../util/save-preconditions.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 

@@ -554,8 +554,8 @@ function reportPackageNamespaceClashes(
 ): void {
   const storeType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
   const roots = new Map<string, { pkg: string; resource: string }>();
-  for (const r of sys.dataSources) {
-    if (!dep.dataSourceNames.includes(r.name)) continue;
+  for (const r of sys.resources) {
+    if (!dep.resourceNames.includes(r.name)) continue;
     if (r.kind !== "objectStore" && r.kind !== "queue" && r.kind !== "mailer") continue;
     const entry = CS_PACKAGE_ROOT_NAMESPACES[storeType.get(r.storageName) ?? ""];
     if (!entry) continue;

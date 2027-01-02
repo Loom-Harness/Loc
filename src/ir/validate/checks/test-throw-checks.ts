@@ -33,7 +33,7 @@ import type {
   TestStmtIR,
 } from "../../types/loom-ir.js";
 import { type BodyExclusions, eachContextBody } from "../../util/bodies.js";
-import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
+import { isDocumentShaped, resolveResourceConfig } from "../../util/resolve-resource.js";
 import { contextView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -88,7 +88,7 @@ function checkContext(
       if (!owner || !op || owner.invariants.length === 0) continue;
       if (!rejectionNeedsInvariant(plan, op, owner)) continue;
       if (owner.persistedAs === "eventLog") continue;
-      if (!isDocumentShaped(owner, resolveDataSourceConfig(owner, ctx, sys))) continue;
+      if (!isDocumentShaped(owner, resolveResourceConfig(owner, ctx, sys))) continue;
       diags.push({
         severity: "error",
         code: "loom.test-throw-unsupported",

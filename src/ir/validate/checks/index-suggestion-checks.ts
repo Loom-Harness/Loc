@@ -38,7 +38,7 @@ import type {
 import { loweredAggregate, loweredUniqueKey } from "../../types/lowered.js";
 import { manualIndexObstacle } from "../../util/index-column.js";
 import { listMembership } from "../../util/list-membership.js";
-import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
+import { resolveResourceForAggregate } from "../../util/resolve-resource.js";
 import { tenantFieldName } from "../../util/tenant-field.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -92,7 +92,7 @@ function coveredFields(
     const first = loweredUniqueKey(uk).columns[0];
     if (first) covered.add(first);
   }
-  const ds = resolveDataSourceForAggregate(agg, ctx, sys);
+  const ds = resolveResourceForAggregate(agg, ctx, sys);
   for (const mi of ds?.manualIndexes ?? []) {
     if (mi.entity === agg.name && mi.columns[0]) covered.add(mi.columns[0]);
   }
@@ -128,7 +128,7 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
         if (agg.isAbstract || agg.persistedAs === "eventLog" || agg.savingShape === "document") {
           continue;
         }
-        const ds = resolveDataSourceForAggregate(agg, ctx, sys);
+        const ds = resolveResourceForAggregate(agg, ctx, sys);
         if (ds && ds.kind !== "state") continue;
 
         // Filter columns: every finder's `where` + the aggregate's reified

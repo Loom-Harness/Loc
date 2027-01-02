@@ -77,7 +77,7 @@ deployable api {
 - `storage-and-platform-config.md` — §2.1 invariant 4 (which
   asserted "no storage homogeneity per BC") conflicts with
   D-GRANULARITY below and needs rewriting; §3.2 ("Logical storage")
-  becomes the `dataSource` section; §3.9 ("Module bindings — bare
+  becomes the `resource` section; §3.9 ("Module bindings — bare
   form") replaced by deployable's `resources:` clause; §3.8
   ("Per-deployable `overrides`") deferred under D-ENV-SWAP.
 - `bounded-context-model.md` — the deployable-side
@@ -86,7 +86,7 @@ deployable api {
   unchanged.
 - `storage-and-platform-config-plan.md` and
   `storage-and-platform-config-micro-plan.md` — F1 sub-PRs that
-  introduce the logical form ship `dataSource` from day one;
+  introduce the logical form ship `resource` from day one;
   per-aggregate `for:` does not land in v1 (see D-GRANULARITY).
 
 **Enforced by:** `test/system/diagnostic-firing-census.test.ts`, `test/cli/parse-ir-validation.test.ts`

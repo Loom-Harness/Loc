@@ -1,47 +1,47 @@
 // ---------------------------------------------------------------------------
-// Per-aggregate DataSource resolution.
+// Per-aggregate Resource resolution.
 //
-// Each system declares `dataSource X { for: <ctx>, kind: <state |
+// Each system declares `resource X { for: <ctx>, kind: <state |
 // eventLog | cache>, use: <storage>, … }`.  The
-// emit-time question is: given an aggregate, WHICH dataSource binding
+// emit-time question is: given an aggregate, WHICH resource binding
 // carries its per-(context, kind) config (schema, ttl,
 // isolationLevel, readonly)?
 //
 // Rule:
-//   - `stateBased`  aggregate → matching dataSource with `kind: state`
-//   - `eventSourced` aggregate → matching dataSource with `kind: eventLog`
+//   - `stateBased`  aggregate → matching resource with `kind: state`
+//   - `eventSourced` aggregate → matching resource with `kind: eventLog`
 //   - aggregate without an explicit persistenceStrategy defaults to
 //     `stateBased`.
 //
-// Returns `undefined` when no matching dataSource exists — the caller
+// Returns `undefined` when no matching resource exists — the caller
 // emits its existing default-shaped output (no schema, no prefix, …)
 // so byte-identical behaviour holds for systems that haven't added
-// any dataSource declarations.
+// any resource declarations.
 // ---------------------------------------------------------------------------
 
 import { snake } from "../../util/naming.js";
 import type {
   AggregateIR,
   BoundedContextIR,
-  DataSourceIR,
-  DataSourceKind,
   DeclaredSystemIR,
   EnrichedAggregateIR,
   IsolationLevel,
   ManualIndexIR,
+  ResourceIR,
+  ResourceKind,
   SavingShape,
   WorkflowIR,
 } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 
-/** The dataSource kind an aggregate's truth kind reads from.  Identity:
+/** The resource kind an aggregate's truth kind reads from.  Identity:
  *  `persistedAs: …` values are the `kind` names (default `state`). */
-export function dataSourceKindForAggregate(agg: EnrichedAggregateIR): DataSourceKind {
+export function resourceKindForAggregate(agg: EnrichedAggregateIR): ResourceKind {
   return agg.persistedAs ?? "state";
 }
 
 /** True when the aggregate's primary truth is its event stream
- *  (`persistedAs: eventLog`).  Parallel to {@link dataSourceKindForAggregate}
+ *  (`persistedAs: eventLog`).  Parallel to {@link resourceKindForAggregate}
  *  (the `state` default means anything not `eventLog` is stateful) but takes a
  *  bare `AggregateIR` so backend index gates can call it before enrichment.
  *
@@ -56,39 +56,39 @@ export function aggregateIsEventSourced(agg: AggregateIR): boolean {
   return agg.persistedAs === "eventLog";
 }
 
-/** Find the dataSource binding for an aggregate within its bounded
+/** Find the resource binding for an aggregate within its bounded
  *  context.  Returns `undefined` when:
  *    - the aggregate doesn't belong to the passed context, OR
- *    - no dataSource matches the (context, kind) pair.
+ *    - no resource matches the (context, kind) pair.
  *
  *  Pure — does not consult the registry or any caches; the lookup is
- *  a single linear scan over `sys.dataSources`. */
-export function resolveDataSourceForAggregate(
+ *  a single linear scan over `sys.resources`. */
+export function resolveResourceForAggregate(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   sys: DeclaredSystemIR,
-): DataSourceIR | undefined {
+): ResourceIR | undefined {
   // Guard: the aggregate must actually belong to the passed context.
   // The orchestrator threads (agg, ctx) pairs from its own loop, but
   // we keep the guard so callers from elsewhere (validators,
   // upcoming style-adapter rewires) stay correct.
   if (!ctx.aggregates.some((a) => a.name === agg.name)) return undefined;
-  const kind = dataSourceKindForAggregate(agg);
-  return sys.dataSources.find((d) => d.contextName === ctx.name && d.kind === kind);
+  const kind = resourceKindForAggregate(agg);
+  return sys.resources.find((d) => d.contextName === ctx.name && d.kind === kind);
 }
 
-/** Per-aggregate dataSource config after implicit defaults are folded
- *  in.  Returned by {@link resolveDataSourceConfig}; this is what every
+/** Per-aggregate resource config after implicit defaults are folded
+ *  in.  Returned by {@link resolveResourceConfig}; this is what every
  *  backend emitter (EF Core ToTable, Drizzle pgSchema, Ecto
- *  schema-prefix) should consume — not the raw `DataSourceIR`.
+ *  schema-prefix) should consume — not the raw `ResourceIR`.
  *
  *  The defaulting rule that matters:
  *    - `schema:` omitted → defaults to `snake(context.name)`.  A
  *      bounded context lands in its own Postgres schema by default;
  *      explicit `schema: "..."` overrides for legacy-database mapping. */
-export interface ResolvedDataSource {
+export interface ResolvedResource {
   name: string;
-  kind: DataSourceKind;
+  kind: ResourceKind;
   /** Effective Postgres schema — never `undefined` when this
    *  configuration is returned at all.  Either the DSL `schema:` value
    *  verbatim, or `snake(context.name)` when DSL omitted it. */
@@ -100,18 +100,18 @@ export interface ResolvedDataSource {
   manualIndexes?: readonly ManualIndexIR[];
 }
 
-/** Resolve the aggregate's dataSource and fold in implicit defaults.
- *  Returns `undefined` when no dataSource matches the (context, kind)
- *  pair — emitters fall back to their pre-dataSource default shape
+/** Resolve the aggregate's resource and fold in implicit defaults.
+ *  Returns `undefined` when no resource matches the (context, kind)
+ *  pair — emitters fall back to their pre-resource default shape
  *  (no schema qualifier).  When a binding exists, `.schema` is always
  *  populated: either from DSL or defaulted to the snake-cased context
  *  name. */
-export function resolveDataSourceConfig(
+export function resolveResourceConfig(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   sys: DeclaredSystemIR,
-): ResolvedDataSource | undefined {
-  const ds = resolveDataSourceForAggregate(agg, ctx, sys);
+): ResolvedResource | undefined {
+  const ds = resolveResourceForAggregate(agg, ctx, sys);
   if (!ds) return undefined;
   return {
     name: ds.name,
@@ -126,10 +126,10 @@ export function resolveDataSourceConfig(
  *  tied to a single aggregate (a workflow's saga correlation-state /
  *  event-log table) sit beside them instead of leaking to `public`.
  *
- *  Resolution mirrors {@link resolveDataSourceConfig}: prefer the
- *  `state`-kind dataSource for the context, else any dataSource for it;
+ *  Resolution mirrors {@link resolveResourceConfig}: prefer the
+ *  `state`-kind resource for the context, else any resource for it;
  *  `schema:` from the DSL wins, otherwise the `snake(ctx.name)` default —
- *  also for a context no dataSource binds (one with workflows or
+ *  also for a context no resource binds (one with workflows or
  *  projections but no aggregate), so every table a context owns carries its
  *  schema and belongs to the context's migration chain.
  *
@@ -137,7 +137,7 @@ export function resolveDataSourceConfig(
  *  the migration DDL and each ORM mapping agree on the qualifier (a
  *  divergence here is a boot break, not a compile error). */
 export function resolveContextSchema(ctx: BoundedContextIR, sys: DeclaredSystemIR): string {
-  const state = sys.dataSources.find((d) => d.contextName === ctx.name && d.kind === "state");
+  const state = sys.resources.find((d) => d.contextName === ctx.name && d.kind === "state");
   return state?.schema ?? snake(ctx.name);
 }
 
@@ -150,7 +150,7 @@ export function resolveContextSchema(ctx: BoundedContextIR, sys: DeclaredSystemI
  *  accepted only so call sites keep passing the binding they resolved. */
 export function effectiveSavingShape(
   agg: EnrichedAggregateIR,
-  _resolved?: Pick<ResolvedDataSource, "name">,
+  _resolved?: Pick<ResolvedResource, "name">,
 ): SavingShape {
   return agg.savingShape ?? "relational";
 }
@@ -165,7 +165,7 @@ export function layoutOrigin<T>(
   clause: "shape" | "inheritanceUsing",
   fallback: T,
 ): OriginRef | T {
-  const ds = resolveDataSourceForAggregate(agg as EnrichedAggregateIR, ctx, sys);
+  const ds = resolveResourceForAggregate(agg as EnrichedAggregateIR, ctx, sys);
   const written = clause === "shape" ? ds?.shapes : ds?.inheritanceLayouts;
   return (written && agg.name in written ? ds?.origin : undefined) ?? fallback;
 }
@@ -176,7 +176,7 @@ export function layoutOrigin<T>(
  *  existing document-emit call sites read naturally. */
 export function isDocumentShaped(
   agg: EnrichedAggregateIR,
-  resolved?: Pick<ResolvedDataSource, "name">,
+  resolved?: Pick<ResolvedResource, "name">,
 ): boolean {
   return effectiveSavingShape(agg, resolved) === "document";
 }
@@ -187,7 +187,7 @@ export function isDocumentShaped(
  *  {@link effectiveSavingShape}, mirroring {@link isDocumentShaped}. */
 export function isEmbeddedShaped(
   agg: EnrichedAggregateIR,
-  resolved?: Pick<ResolvedDataSource, "name">,
+  resolved?: Pick<ResolvedResource, "name">,
 ): boolean {
   return effectiveSavingShape(agg, resolved) === "embedded";
 }
@@ -196,12 +196,12 @@ export function isEmbeddedShaped(
  *
  *  The DSL has two surfaces that can set isolation:
  *    1. `workflow W transactional: <level>` — per-workflow override
- *    2. `dataSource X { for: ctx, kind: state, isolationLevel: <level> }`
+ *    2. `resource X { for: ctx, kind: state, isolationLevel: <level> }`
  *       — per-context default for any transactional workflow in `ctx`
  *
  *  Resolution:
  *    - Workflow-level wins outright.
- *    - Otherwise, the state-kind dataSource for the workflow's context
+ *    - Otherwise, the state-kind resource for the workflow's context
  *      provides the default.
  *    - Otherwise, undefined — backend opens a transaction without an
  *      explicit level (connection default applies).
@@ -211,17 +211,17 @@ export function isEmbeddedShaped(
 export function resolveWorkflowIsolation(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
-  sys: Pick<DeclaredSystemIR, "dataSources">,
+  sys: Pick<DeclaredSystemIR, "resources">,
 ): IsolationLevel | undefined {
   return wf.isolation ?? stateIsolationLevel(ctx, sys);
 }
 
-/** The `isolationLevel:` of `ctx`'s state dataSource: the level of a
+/** The `isolationLevel:` of `ctx`'s state resource: the level of a
  *  `transactional` workflow or a command handler that names none. */
 export function stateIsolationLevel(
   ctx: BoundedContextIR,
-  sys: Pick<DeclaredSystemIR, "dataSources">,
+  sys: Pick<DeclaredSystemIR, "resources">,
 ): IsolationLevel | undefined {
-  return sys.dataSources.find((d) => d.contextName === ctx.name && d.kind === "state")
+  return sys.resources.find((d) => d.contextName === ctx.name && d.kind === "state")
     ?.isolationLevel;
 }

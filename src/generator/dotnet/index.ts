@@ -74,8 +74,8 @@ import {
   isDocumentShaped,
   isEmbeddedShaped,
   resolveContextSchema,
-  resolveDataSourceConfig,
-} from "../../ir/util/resolve-datasource.js";
+  resolveResourceConfig,
+} from "../../ir/util/resolve-resource.js";
 import { hasValueObjectInvariants } from "../../ir/util/value-object-invariants.js";
 import { aggregateRouteTypes } from "../../ir/util/wire-policy.js";
 import { hatchStub } from "../../util/hatch.js";
@@ -496,9 +496,9 @@ function emitProjectFromContexts(
   const hasFileField = contexts.some((c) => c.aggregates.some((a) => aggregateHasFileField(a)));
   let fileUpload: { putBytes: string; getBytes: string } | undefined;
   if (hasFileField) {
-    const wired = new Set(system.deployable.dataSourceNames);
+    const wired = new Set(system.deployable.resourceNames);
     const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
-    const objStore = system.sys.dataSources.find(
+    const objStore = system.sys.resources.find(
       (r) => wired.has(r.name) && r.kind === "objectStore",
     );
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
@@ -967,7 +967,7 @@ function emitProjectFromContexts(
     // Per-context event log (event-log-architecture.md): the shared `EventRecord`
     // POCO + one `<Ctx>EventRecordConfiguration` per event-sourced context, and
     // the matching config-class list threaded into the DbContext so it maps the
-    // single `Events` DbSet.  The event table lives in the context's dataSource
+    // single `Events` DbSet.  The event table lives in the context's resource
     // schema (map-back over `contexts`, since `merged` unions several).
     const resolveEventLogSchema = (c: EnrichedBoundedContextIR): string | undefined =>
       resolveContextSchema(c, system.sys);
@@ -1260,7 +1260,7 @@ function emitProjectFromContexts(
   // dataset (D-SEED-IDEMPOTENCY).  Program.cs gets `hasSeeds` below so it
   // adds the `Seed.RunSeeds(...)` startup call after `Database.Migrate()`.
   if (merged.seeds.length > 0) {
-    // RAW seed rows are hand-built SQL, so they need the same dataSource schema
+    // RAW seed rows are hand-built SQL, so they need the same resource schema
     // the EF model routes the tables into (the DOMAIN path is qualified by the
     // model mapping itself).
     //
@@ -1274,11 +1274,11 @@ function emitProjectFromContexts(
     emitDotnetSeeds(merged, ns, out, usingDapper, (aggName) => {
       if (usingDapper) return undefined;
       // Resolve through the aggregate's OWNING context, not `merged`: the
-      // dataSource bindings name the real contexts, so a merged pseudo-context
+      // resource bindings name the real contexts, so a merged pseudo-context
       // resolves to nothing and the qualifier would silently go missing again.
       const owning = contexts.find((c) => c.aggregates.some((a) => a.name === aggName));
       const agg = owning?.aggregates.find((a) => a.name === aggName);
-      return agg && owning ? resolveDataSourceConfig(agg, owning, system.sys)?.schema : undefined;
+      return agg && owning ? resolveResourceConfig(agg, owning, system.sys)?.schema : undefined;
     });
   }
   const hasSeeds = out.has(`${ROLE_ROOT.Infrastructure}/Persistence/Seed.cs`);
@@ -1507,7 +1507,7 @@ function emitAggregate(
         agg.origin,
       );
       // EF path: the base's EntityTypeConfiguration owns the table (`ToTable` +
-      // `HasDiscriminator`) — it must carry the SAME dataSource schema/tablePrefix
+      // `HasDiscriminator`) — it must carry the SAME resource schema/tablePrefix
       // the migration stamps on that table (the owning context's Postgres schema),
       // else EF issues `INSERT INTO "vehicles"` while the migration created
       // `"fleet"."vehicles"` → `relation "vehicles" does not exist` at runtime.
@@ -1515,7 +1515,7 @@ function emitAggregate(
       // `kind` + base + nullable union of concrete columns), so no EF config is
       // emitted (it would reference Microsoft.EntityFrameworkCore, absent here).
       if (!usingDapperEarly) {
-        const baseDs = emitCtx ? resolveDataSourceConfig(agg, ctx, emitCtx.sys) : undefined;
+        const baseDs = emitCtx ? resolveResourceConfig(agg, ctx, emitCtx.sys) : undefined;
         place(
           `${agg.name}Configuration.cs`,
           "ef-configuration",
@@ -1575,13 +1575,13 @@ function emitAggregate(
   // own origin (the `repository X for Y { }` declaration) when the model has
   // one, falling back to the owning aggregate's origin otherwise.
   const repoOrigin = repo?.origin ?? agg.origin;
-  // dataSource resolution drives BOTH the table-mapping knobs (schema /
+  // resource resolution drives BOTH the table-mapping knobs (schema /
   // tablePrefix) and the saving SHAPE.  `isDoc` (shape: document)
   // switches this aggregate onto the document-persistence path: a
   // single JSONB column + STJ round-trip, no normalised entity table,
   // no join tables.  With no binding config, resolution falls back to the
   // aggregate header's `normalised(…)` (the default).
-  const ds = resolveDataSourceConfig(agg, ctx, emitCtx.sys);
+  const ds = resolveResourceConfig(agg, ctx, emitCtx.sys);
   const shape = effectiveSavingShape(agg, ds);
   // Event-sourced (`persistedAs: eventLog`) wins over the saving-shape axis:
   // the aggregate persists to a `<agg>_events` stream (an EF event-record
@@ -1902,7 +1902,7 @@ function emitAggregate(
       // `embedded` folds each containment into a JSONB column via owned-
       // types `.ToJson(...)` (no child table), so its `OwnsMany/OwnsOne`
       // calls carry `.ToJson()` and the join tables are skipped.
-      // dataSource-driven schema / tablePrefix knobs flow through both.
+      // resource-driven schema / tablePrefix knobs flow through both.
       place(
         `${agg.name}Configuration.cs`,
         "ef-configuration",
@@ -2266,7 +2266,7 @@ function documentAggNames(contexts: EnrichedBoundedContextIR[], sys?: SystemIR):
   for (const ctx of contexts) {
     for (const agg of ctx.aggregates) {
       if (agg.persistedAs === "eventLog") continue; // event sourcing wins over the shape axis
-      const ds = sys ? resolveDataSourceConfig(agg, ctx, sys) : undefined;
+      const ds = sys ? resolveResourceConfig(agg, ctx, sys) : undefined;
       if (isDocumentShaped(agg, ds)) names.add(agg.name);
     }
   }
@@ -2348,7 +2348,7 @@ function embeddedAggNames(contexts: EnrichedBoundedContextIR[], sys?: SystemIR):
   for (const ctx of contexts) {
     for (const agg of ctx.aggregates) {
       if (agg.persistedAs === "eventLog") continue; // event sourcing wins over the shape axis
-      const ds = sys ? resolveDataSourceConfig(agg, ctx, sys) : undefined;
+      const ds = sys ? resolveResourceConfig(agg, ctx, sys) : undefined;
       if (isEmbeddedShaped(agg, ds)) names.add(agg.name);
     }
   }

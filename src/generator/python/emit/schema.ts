@@ -27,8 +27,8 @@ import {
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
-import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
-import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
+import type { ResolvedResource } from "../../../ir/util/resolve-resource.js";
+import { effectiveSavingShape } from "../../../ir/util/resolve-resource.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import { lines } from "../../../util/code-builder.js";
 import { pythonIdent, snake, workflowStateTableName } from "../../../util/naming.js";
@@ -65,7 +65,7 @@ import { provColumn } from "./provenance.js";
 // (S14), `<VO>[]` value-collection child tables, workflow state (S15).
 // ---------------------------------------------------------------------------
 
-export type PyDataSourceLookup = (agg: AggregateIR) => ResolvedDataSource | undefined;
+export type PyResourceLookup = (agg: AggregateIR) => ResolvedResource | undefined;
 
 /** A context's models module text and the row classes it declares. */
 export interface PyModels {
@@ -78,7 +78,7 @@ export interface PyModels {
  *  objects, enums) reach the whole deployable, the rows are the context's own. */
 export function renderPySchema(
   ctx: EnrichedBoundedContextIR,
-  resolveDataSource?: PyDataSourceLookup,
+  resolveResource?: PyResourceLookup,
   /** Per-workflow saga-table schema, resolved from the workflow's OWNING
    *  context (`ctx` here may be a merged union).  Built by the caller via
    *  `resolveContextSchema`; undefined → unqualified, byte-identical. */
@@ -123,14 +123,14 @@ export function renderPySchema(
     // inheritance.ts) makes the author write `inheritanceUsing: ownTable` — so
     // `embedded` is the only crossing this ordering changes.
     if (isTphBase(agg, ctx.aggregates) || isTphConcrete(agg, ctx.aggregates)) {
-      const tphDs = resolveDataSource?.(agg);
+      const tphDs = resolveResource?.(agg);
       models.push(...tphModels(agg, ctx, tphDs?.schema, tphDs?.tablePrefix));
       continue;
     }
     // shape: document: the whole aggregate tree is one jsonb blob — the
     // canonical document triple `(id, data, version)`.
-    if (effectiveSavingShape(agg as EnrichedAggregateIR, resolveDataSource?.(agg)) === "document") {
-      const dds = resolveDataSource?.(agg);
+    if (effectiveSavingShape(agg as EnrichedAggregateIR, resolveResource?.(agg)) === "document") {
+      const dds = resolveResource?.(agg);
       models.push(
         renderDocumentModel(
           agg,
@@ -144,15 +144,15 @@ export function renderPySchema(
     // shape: embedded: the root stays a queryable row, but each
     // containment folds into one JSONB column and reference collections
     // fold into a JSONB id-array column — no part / join tables.
-    if (effectiveSavingShape(agg as EnrichedAggregateIR, resolveDataSource?.(agg)) === "embedded") {
-      const eds = resolveDataSource?.(agg);
+    if (effectiveSavingShape(agg as EnrichedAggregateIR, resolveResource?.(agg)) === "embedded") {
+      const eds = resolveResource?.(agg);
       models.push(renderEmbeddedModel(agg, ctx, eds?.schema, eds?.tablePrefix));
       continue;
     }
-    // dataSource-driven routing — the table lives in the binding's
+    // resource-driven routing — the table lives in the binding's
     // schema (default `snake(context)`), exactly where the shared DDL
     // (sql-pg) creates it.
-    const ds = resolveDataSource?.(agg);
+    const ds = resolveResource?.(agg);
     const schema = ds?.schema;
     const prefix = ds?.tablePrefix;
     // TPC base: owns no table (each concrete is standalone).
@@ -215,7 +215,7 @@ export function renderPySchema(
     if (agg.persistedAs !== "eventLog") continue;
     const owner = resolveStreamContext?.(agg.name) ?? ctx.name;
     if (!eventLogs.has(owner)) {
-      const ds = resolveDataSource?.(agg);
+      const ds = resolveResource?.(agg);
       eventLogs.set(owner, { schema: ds?.schema, prefix: ds?.tablePrefix });
     }
     // A tenant-scoped stream's log carries the tenant metadata columns.

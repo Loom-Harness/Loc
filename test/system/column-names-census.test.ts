@@ -124,7 +124,7 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
     short: "diagnostic text",
     l: "diagnostic text",
   },
-  "src/ir/util/resolve-datasource.ts": {
+  "src/ir/util/resolve-resource.ts": {
     "ctx.name": "schema",
   },
   "src/ir/util/wire-policy.ts": {
@@ -134,7 +134,7 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
     "c.name": "route segment",
     "wf.name": "route segment",
   },
-  "src/ir/validate/checks/datasource-checks.ts": {
+  "src/ir/validate/checks/resource-coverage-checks.ts": {
     's.target.segments[0] ?? ""': "compares two member names",
     "c.name": "compares two member names",
   },

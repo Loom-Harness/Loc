@@ -55,7 +55,7 @@ import type {
   ValueObjectIR,
 } from "../../types/loom-ir.js";
 import { findValueObjectInScope } from "../../util/reachable-types.js";
-import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
+import { isDocumentShaped, resolveResourceConfig } from "../../util/resolve-resource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 type Owner = "aggregate" | "part" | "projection" | "workflow";
@@ -185,7 +185,7 @@ function storedAsDocument(
   sys: SystemIR | undefined,
 ): boolean {
   if (agg.persistedAs === "eventLog") return false;
-  return isDocumentShaped(agg, sys ? resolveDataSourceConfig(agg, ctx, sys) : undefined);
+  return isDocumentShaped(agg, sys ? resolveResourceConfig(agg, ctx, sys) : undefined);
 }
 
 export function validatePersistedCollectionPositions(

@@ -178,7 +178,7 @@ function viewOf(sys: DeclaredSystemIR, tenancy: TenancyIR | undefined): SystemIR
         (mounts.length === 0 || mounts.some((d) => deployableNames.has(d.name)))
       );
     }),
-    dataSources: sys.dataSources.filter(
+    resources: sys.resources.filter(
       (d) => contexts.has(d.contextName) && (d.apiName === undefined || apiNames.has(d.apiName)),
     ),
     channelSources: sys.channelSources.filter((c) => channels.has(c.channelName)),

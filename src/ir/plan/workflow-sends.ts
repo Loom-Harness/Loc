@@ -44,7 +44,7 @@ export interface StoreReason {
   readonly kind: "own-state" | "send";
   /** The record sent, or the context whose state the body writes. */
   readonly via: string;
-  /** The `resource` (dataSource) binding that puts it on that storage. */
+  /** The `resource` binding that puts it on that storage. */
   readonly resource: string;
 }
 

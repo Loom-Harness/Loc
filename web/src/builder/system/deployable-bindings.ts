@@ -34,7 +34,7 @@ function nodeNames(ast: Model, type: string): string[] {
 
 export const subdomainNames = (ast: Model): string[] => nodeNames(ast, "Subdomain");
 export const boundedContextNames = (ast: Model): string[] => nodeNames(ast, "BoundedContext");
-export const dataSourceNames = (ast: Model): string[] => nodeNames(ast, "Resource");
+export const resourceNames = (ast: Model): string[] => nodeNames(ast, "Resource");
 export const apiNames = (ast: Model): string[] => nodeNames(ast, "Api");
 export const uiNames = (ast: Model): string[] => nodeNames(ast, "Ui");
 export const deployableNames = (ast: Model): string[] => nodeNames(ast, "Deployable");
@@ -48,8 +48,8 @@ function asDeployable(node: AstNode): Deployable | null {
 export function deployableContexts(node: AstNode): string[] {
   return asDeployable(node)?.contextRefs.map((b) => b.$refText) ?? [];
 }
-export function deployableDataSources(node: AstNode): string[] {
-  return asDeployable(node)?.dataSourceRefs.map((b) => b.$refText) ?? [];
+export function deployableResources(node: AstNode): string[] {
+  return asDeployable(node)?.resourceRefs.map((b) => b.$refText) ?? [];
 }
 export function deployableServes(node: AstNode): string[] {
   return asDeployable(node)?.serves.map((s) => s.$refText) ?? [];
@@ -135,7 +135,7 @@ function locate(source: string, name: string): Deployable | null {
 
 interface RefListClause {
   /** The Deployable property holding the refs. */
-  prop: "contextRefs" | "dataSourceRefs" | "serves";
+  prop: "contextRefs" | "resourceRefs" | "serves";
   keyword: string;
   /** The clause's list is bracketed (a single `serves:` item may stay bare). */
   bracketed: boolean;
@@ -183,8 +183,8 @@ function setRefList(source: string, name: string, clause: RefListClause, values:
 export function setDeployableContexts(source: string, name: string, contexts: string[]): string | null {
   return setRefList(source, name, { prop: "contextRefs", keyword: "contexts", bracketed: true }, contexts);
 }
-export function setDeployableDataSources(source: string, name: string, dataSources: string[]): string | null {
-  return setRefList(source, name, { prop: "dataSourceRefs", keyword: "resources", bracketed: true }, dataSources);
+export function setDeployableResources(source: string, name: string, resources: string[]): string | null {
+  return setRefList(source, name, { prop: "resourceRefs", keyword: "resources", bracketed: true }, resources);
 }
 export function setDeployableServes(source: string, name: string, apis: string[]): string | null {
   return setRefList(source, name, { prop: "serves", keyword: "serves", bracketed: true }, apis);

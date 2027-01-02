@@ -137,7 +137,7 @@ export function emitMigrations(
   migrations: MigrationsIR[],
   appModule: string,
   out: Map<string, string>,
-  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "resources">,
 ): EctoChain[] {
   const chains: EctoChain[] = [];
   for (const h of chainHistories(sys, migrations)) {

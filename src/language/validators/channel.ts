@@ -1,6 +1,6 @@
 // Channel + channelSource validation (channels.md, M-T4.4).
 //
-// The checks, mirroring the dataSource matrix validator:
+// The checks, mirroring the resource matrix validator:
 //
 //   - `loom.channel-retention-missing` — every channel states its `retention:`;
 //     there is no default, so adding a channel never silently turns an

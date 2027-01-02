@@ -1,10 +1,5 @@
 import { brokerChannelBindings, uniqueBindings } from "../ir/plan/channel-bindings.js";
-import type {
-  DataSourceIR,
-  DeclaredSystemIR,
-  DeployableIR,
-  StorageIR,
-} from "../ir/types/loom-ir.js";
+import type { DeclaredSystemIR, DeployableIR, ResourceIR, StorageIR } from "../ir/types/loom-ir.js";
 import { platformOwnsBackend } from "../language/validators/data/platform-rules.js";
 import { lines } from "../util/code-builder.js";
 import { snake } from "../util/naming.js";
@@ -35,9 +30,9 @@ import { isRelational } from "../util/source-types.js";
 // DSL keyword controls it.
 // ---------------------------------------------------------------------------
 
-export function renderDataSourcesMd(sys: DeclaredSystemIR): string {
-  const dsByName = new Map<string, DataSourceIR>();
-  for (const ds of sys.dataSources) dsByName.set(ds.name, ds);
+export function renderResourcesMd(sys: DeclaredSystemIR): string {
+  const dsByName = new Map<string, ResourceIR>();
+  for (const ds of sys.resources) dsByName.set(ds.name, ds);
   const storageByName = new Map<string, StorageIR>();
   for (const st of sys.storages) storageByName.set(st.name, st);
 
@@ -75,7 +70,7 @@ export function renderDataSourcesMd(sys: DeclaredSystemIR): string {
         out.push("| --- | --- | --- | --- | --- | --- |");
         for (const r of rows) {
           out.push(
-            `| ${r.context} | ${r.kind} | ${r.dataSource} | ${r.storage} | ${r.storageType} | ${r.schema} |`,
+            `| ${r.context} | ${r.kind} | ${r.resource} | ${r.storage} | ${r.storageType} | ${r.schema} |`,
           );
         }
       }
@@ -102,8 +97,8 @@ export function renderDataSourcesMd(sys: DeclaredSystemIR): string {
 
   // ---- Unused resources ----
   const referenced = new Set<string>();
-  for (const dep of backends) for (const n of dep.dataSourceNames ?? []) referenced.add(n);
-  const unused = sys.dataSources.filter((ds) => !referenced.has(ds.name));
+  for (const dep of backends) for (const n of dep.resourceNames ?? []) referenced.add(n);
+  const unused = sys.resources.filter((ds) => !referenced.has(ds.name));
   if (unused.length > 0) {
     out.push("## Unused resources");
     out.push("");
@@ -125,7 +120,7 @@ export function renderDataSourcesMd(sys: DeclaredSystemIR): string {
 interface RoutingRow {
   context: string;
   kind: string;
-  dataSource: string;
+  resource: string;
   storage: string;
   storageType: string;
   schema: string;
@@ -133,18 +128,18 @@ interface RoutingRow {
 
 function collectRows(
   dep: DeployableIR,
-  dsByName: Map<string, DataSourceIR>,
+  dsByName: Map<string, ResourceIR>,
   storageByName: Map<string, StorageIR>,
 ): RoutingRow[] {
   const rows: RoutingRow[] = [];
-  for (const dsName of dep.dataSourceNames ?? []) {
+  for (const dsName of dep.resourceNames ?? []) {
     const ds = dsByName.get(dsName);
     if (!ds) continue;
     const st = storageByName.get(ds.storageName);
     rows.push({
       context: ds.contextName,
       kind: ds.kind,
-      dataSource: ds.name,
+      resource: ds.name,
       storage: ds.storageName,
       storageType: st?.type ?? "_unresolved_",
       schema: effectiveSchema(ds, st, dsByName),
@@ -161,9 +156,9 @@ function collectRows(
  *  the `schema:` of the context's state resource, else `snake(contextName)`.
  *  A non-relational store has no schema and renders as `n/a`. */
 function effectiveSchema(
-  ds: DataSourceIR,
+  ds: ResourceIR,
   st: StorageIR | undefined,
-  dsByName: ReadonlyMap<string, DataSourceIR>,
+  dsByName: ReadonlyMap<string, ResourceIR>,
 ): string {
   const state = [...dsByName.values()].find(
     (d) => d.contextName === ds.contextName && d.kind === "state",
@@ -176,12 +171,12 @@ function effectiveSchema(
 function collectStorageUsages(
   st: StorageIR,
   sys: DeclaredSystemIR,
-  dsByName: Map<string, DataSourceIR>,
+  dsByName: Map<string, ResourceIR>,
 ): string[] {
   const out: string[] = [];
   for (const dep of sys.deployables) {
     if (!platformOwnsBackend(dep.platform)) continue;
-    for (const dsName of dep.dataSourceNames ?? []) {
+    for (const dsName of dep.resourceNames ?? []) {
       const ds = dsByName.get(dsName);
       if (!ds) continue;
       if (ds.storageName !== st.name) continue;

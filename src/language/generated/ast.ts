@@ -1149,9 +1149,6 @@ export function isCriterion(item: unknown): item is Criterion {
     return reflection.isInstance(item, Criterion.$type);
 }
 
-export type DataSourceKind = Word;
-
-
 export interface DecimalSize extends langium.AstNode {
     readonly $container: PrimitiveType;
     readonly $type: 'DecimalSize';
@@ -1207,7 +1204,6 @@ export interface Deployable extends langium.AstNode {
     auth?: AuthMode;
     channelRefs: Array<langium.Reference<ChannelSource>>;
     contextRefs: Array<langium.Reference<BoundedContext>>;
-    dataSourceRefs: Array<langium.Reference<Resource>>;
     design?: DesignPack;
     favicon?: string;
     gathers: Array<GatheredPart>;
@@ -1217,6 +1213,7 @@ export interface Deployable extends langium.AstNode {
     persistence?: LooseName;
     platform?: Platform;
     port?: number;
+    resourceRefs: Array<langium.Reference<Resource>>;
     serves: Array<langium.Reference<Api>>;
     servesNone: boolean;
     targets?: langium.Reference<Deployable>;
@@ -1232,7 +1229,6 @@ export const Deployable = {
     auth: 'auth',
     channelRefs: 'channelRefs',
     contextRefs: 'contextRefs',
-    dataSourceRefs: 'dataSourceRefs',
     design: 'design',
     favicon: 'favicon',
     gathers: 'gathers',
@@ -1242,6 +1238,7 @@ export const Deployable = {
     persistence: 'persistence',
     platform: 'platform',
     port: 'port',
+    resourceRefs: 'resourceRefs',
     serves: 'serves',
     servesNone: 'servesNone',
     targets: 'targets',
@@ -3492,7 +3489,7 @@ export interface Resource extends langium.AstNode {
     indexes: Array<IndexSpec>;
     isolationLevel?: IsolationLevel;
     keyPrefix?: string;
-    kind?: DataSourceKind;
+    kind?: ResourceKind;
     layouts: Array<LayoutEntry>;
     name: LooseName;
     readonly: boolean;
@@ -3524,6 +3521,9 @@ export const Resource = {
 export function isResource(item: unknown): item is Resource {
     return reflection.isInstance(item, Resource.$type);
 }
+
+export type ResourceKind = Word;
+
 
 export type ResourceTarget = Api | Storage;
 
@@ -6283,12 +6283,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     referenceType: BoundedContext.$type,
                     optional: true
                 },
-                dataSourceRefs: {
-                    name: Deployable.dataSourceRefs,
-                    defaultValue: [],
-                    referenceType: Resource.$type,
-                    optional: true
-                },
                 design: {
                     name: Deployable.design,
                     optional: true
@@ -6326,6 +6320,12 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 port: {
                     name: Deployable.port,
+                    optional: true
+                },
+                resourceRefs: {
+                    name: Deployable.resourceRefs,
+                    defaultValue: [],
+                    referenceType: Resource.$type,
                     optional: true
                 },
                 serves: {

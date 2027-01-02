@@ -3,7 +3,7 @@ import { isStdlibError } from "../../../util/error-defaults.js";
 import { savePreconditionTokenFields } from "../../plan/save-preconditions.js";
 import type { BoundedContextIR, ExprIR, LoomModel } from "../../types/loom-ir.js";
 import { loweredAggregate } from "../../types/lowered.js";
-import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { aggregateIsEventSourced } from "../../util/resolve-resource.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 

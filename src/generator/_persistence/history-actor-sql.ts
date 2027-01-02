@@ -17,7 +17,7 @@ import type { HistoryActorHosts } from "../../ir/plan/history-actor.js";
 import { HISTORY_ACTOR_MEMBER_STATUSES } from "../../ir/plan/history-actor.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../../ir/types/loom-ir.js";
 import { columnNamed } from "../../ir/util/column-name.js";
-import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
+import { resolveContextSchema } from "../../ir/util/resolve-resource.js";
 import { tenantFieldName } from "../../ir/util/tenant-field.js";
 import { ACCESS_RECORD_FIELDS as A } from "../../util/principal.js";
 

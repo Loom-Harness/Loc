@@ -152,8 +152,7 @@ The migration side is
 
 ## Resource bindings
 
-`storage` says *what physical store exists*; `resource` (renamed from
-`dataSource`) says *which context's data of which kind lands where*.
+`storage` says *what physical store exists*; `resource` says *which context's data of which kind lands where*.
 The split (D-STORAGE-SPLIT) means a single `storage` instance can back
 multiple contexts (each in its own Postgres schema), and a single
 context can route different data kinds (state vs eventLog vs cache)
@@ -526,4 +525,4 @@ testable piece:
 - **11.27** — `storage X { type: T }` + per-module storage map on backend deployable
 - **11.28** — Architecture integration test + acme.ddd migration
 - **11.29** — Button `disabled:` / `loading:` + object literal expressions
-- **D-STORAGE-SPLIT** — replaced 11.27's `modules: M { primary: storage }` block with system-scope `dataSource Name { for: C, kind: K, use: storage, … }` decls + `deployable.contexts: [...] resources: [...]`.  Adds the kind/storage compatibility matrix, the (context, kind) coverage validator, and the per-decl knob validator (PRs #698, #699, #701, #702).
+- **D-STORAGE-SPLIT** — replaced 11.27's `modules: M { primary: storage }` block with system-scope `resource Name { for: C, kind: K, use: storage, … }` decls + `deployable.contexts: [...] resources: [...]`.  Adds the kind/storage compatibility matrix, the (context, kind) coverage validator, and the per-decl knob validator (PRs #698, #699, #701, #702).

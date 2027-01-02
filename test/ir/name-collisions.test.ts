@@ -417,7 +417,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   resource b { for: Stock, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Sales, Stock]  serves: ${handlers ? "A" : "none"}  dataSources: [s, b]  port: 8080 }
+  deployable d { platform: node  contexts: [Sales, Stock]  serves: ${handlers ? "A" : "none"}  resources: [s, b]  port: 8080 }
 }
 language Domain { term Order { plural: Orders } term Item { plural: Items } term Seen { plural: Seens } term Viewed { plural: Vieweds } }`;
   };

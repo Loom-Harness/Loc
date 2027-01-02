@@ -738,7 +738,7 @@ export function validateUnservedApis(sys: DeclaredSystemIR, diags: LoomDiagnosti
   const served = new Set(
     sys.deployables.filter((d) => !descriptorFor(d.platform).isFrontend).flatMap((d) => d.serves),
   );
-  const resourceBound = new Set(sys.dataSources.map((r) => r.apiName).filter(Boolean));
+  const resourceBound = new Set(sys.resources.map((r) => r.apiName).filter(Boolean));
   const backends = sys.deployables
     .filter((d) => !descriptorFor(d.platform).isFrontend)
     .map((d) => `'${d.name}'`);

@@ -591,7 +591,7 @@ export function validatePolicyReadGates(
   // A `read` gate may also name a resource of this context with verbs
   // (`policy { read jobs requires … }`): it covers the resource's read verbs.
   const resources = new Set(
-    (sys?.dataSources ?? [])
+    (sys?.resources ?? [])
       .filter((d) => d.contextName === ctx.name && verbsForKind(d.kind).length > 0)
       .map((d) => d.name),
   );

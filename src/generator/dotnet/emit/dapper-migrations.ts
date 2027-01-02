@@ -90,7 +90,7 @@ export function emitDapperMigrations(
   migrations: readonly MigrationsIR[],
   ns: string,
   out: Map<string, string>,
-  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "resources">,
 ): void {
   for (const chain of chainHistories(sys, migrations)) {
     const dir = `${ROLE_ROOT.Migrations}/${chainFolder(chain)}`;

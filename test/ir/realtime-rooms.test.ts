@@ -108,7 +108,7 @@ describe("relay obligation gate (`loom.relay-target-not-subscribed`)", () => {
 // ─── rooms parity: no residual tenant-broadcast warning ─────────────────────
 
 function tenantSys(backendPlatform: string): string {
-  const dataSources = backendPlatform === "elixir" ? "" : " resources: [coreSt, acctSt]";
+  const resources = backendPlatform === "elixir" ? "" : " resources: [coreSt, acctSt]";
   return bindUiApis(`
 system TenantRt {
   user { id: guid  tenantId: Organization id }
@@ -130,7 +130,7 @@ system TenantRt {
   resource acctSt { for: Accounts, kind: state, use: primary }
   deployable backend {
     platform: ${platformSource(backendPlatform)}
-    contexts: [Fulfillment, Accounts]${dataSources}
+    contexts: [Fulfillment, Accounts]${resources}
     serves: FulfillmentApi
     port: 3000
     auth: required tenant: user.tenantId

@@ -67,13 +67,13 @@ describe("resource { kind: api, use: <Api> } — lowering", () => {
     const sys = loom.systems[0];
     if (!sys) throw new Error("no system lowered");
 
-    const apiBound = sys.dataSources.find((r) => r.name === "orders");
+    const apiBound = sys.resources.find((r) => r.name === "orders");
     expect(apiBound?.apiName).toBe("OrdersApi");
     // Not written into `storageName` — a storage lookup keyed by "OrdersApi"
     // resolves to nothing, which downstream reads as "no storage configured".
     expect(apiBound?.storageName).toBe("");
 
-    const storageBound = sys.dataSources.find((r) => r.name === "ordersState");
+    const storageBound = sys.resources.find((r) => r.name === "ordersState");
     expect(storageBound?.storageName).toBe("primary");
     expect(storageBound?.apiName).toBeUndefined();
   });

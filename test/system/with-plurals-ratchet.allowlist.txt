@@ -146,7 +146,7 @@ generator/typescript/find-criterion-reify.test.ts
 generator/typescript/find-predicate-nullable-value.test.ts
 generator/typescript/find-predicate-operand-order.test.ts
 generator/typescript/handler-reading-service.test.ts
-generator/typescript/hono-datasource-schema.test.ts
+generator/typescript/hono-resource-schema.test.ts
 generator/typescript/hono-erp-bundle-regressions.test.ts
 generator/typescript/hono-find-gate.test.ts
 generator/typescript/hono-tph-capability-filter.test.ts

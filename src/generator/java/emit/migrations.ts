@@ -40,7 +40,7 @@ export interface FlywayChain {
 export function emitJavaMigrations(
   migrations: MigrationsIR[],
   out: Map<string, string>,
-  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "resources">,
 ): FlywayChain[] {
   const chains: FlywayChain[] = [];
   for (const h of chainHistories(sys, migrations)) {

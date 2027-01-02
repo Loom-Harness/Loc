@@ -197,7 +197,7 @@ export function dedupesRequests(deployable: DeployableIR): boolean {
   return (
     SYSTEM_TABLE_PLACEMENT[deployable.platform] === "deployableSchema" &&
     deployable.serves.length > 0 &&
-    deployable.dataSourceNames.length > 0
+    deployable.resourceNames.length > 0
   );
 }
 

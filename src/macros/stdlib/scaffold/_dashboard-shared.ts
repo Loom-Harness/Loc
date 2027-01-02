@@ -68,7 +68,7 @@ export function hasDashboardTable(agg: Aggregate): boolean {
  *  aggregate persists as `(id, data, version)`; its fields live inside the
  *  jsonb blob, so nothing but `id` is nameable in a direct-table aggregation.
  *
- *  Header-visible only: a dataSource binding may override `shape:` at the system
+ *  Header-visible only: a resource binding may override `shape:` at the system
  *  level, which phase ② cannot see.  That residual is caught honestly by the IR
  *  gate rather than miscompiled. */
 export function fieldsAreColumns(agg: Aggregate): boolean {

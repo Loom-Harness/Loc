@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "the compiler's own dataSource names say resource (#8903); emitted text unchanged",
+  "reviewUntil": "2027-01-31",
+  "hash": "8aceded878ff7c84ac2132c7717faa652e9ee8f4f717582eab326201e5b9d9c1"
+}

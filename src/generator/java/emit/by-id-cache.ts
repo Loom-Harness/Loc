@@ -136,7 +136,7 @@ export function cachesOnRedis(reads: readonly CachedByIdRead[]): boolean {
 /** `config/ByIdCaches.java`, or null when the deployable caches nothing. */
 export function renderJavaByIdCaches(
   sys: SystemIR,
-  deployable: Pick<DeployableIR, "dataSourceNames">,
+  deployable: Pick<DeployableIR, "resourceNames">,
   reads: readonly CachedByIdRead[],
   basePkg: string,
 ): string | null {

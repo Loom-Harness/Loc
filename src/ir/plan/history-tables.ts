@@ -12,7 +12,7 @@
 import type { BoundedContextIR, DeclaredSystemIR, SystemIR } from "../types/loom-ir.js";
 import { contextHasAuditedTarget } from "../util/audit-capability.js";
 import { contextsHaveProvenancedField } from "../util/prov-id.js";
-import { resolveContextSchema } from "../util/resolve-datasource.js";
+import { resolveContextSchema } from "../util/resolve-resource.js";
 
 export type HistoryKind = "audit" | "provenance";
 
@@ -28,7 +28,7 @@ export function keepsHistory(ctx: BoundedContextIR, kind: HistoryKind): boolean 
  *  schema sharing it. */
 export function historySchemas(
   contexts: readonly BoundedContextIR[],
-  sys: Pick<SystemIR, "dataSources">,
+  sys: Pick<SystemIR, "resources">,
   kind: HistoryKind,
 ): string[] {
   const out: string[] = [];

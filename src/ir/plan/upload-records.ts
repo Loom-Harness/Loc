@@ -62,7 +62,7 @@ export const UPLOAD_COLUMNS: readonly UploadColumn[] = [
 
 export const UPLOAD_PRIMARY_KEY = ["key"] as const;
 
-type FileSystemFacts = Pick<SystemIR, "dataSources" | "storages" | "subdomains" | "deployables">;
+type FileSystemFacts = Pick<SystemIR, "resources" | "storages" | "subdomains" | "deployables">;
 
 /** Whether `d` records its uploads, and so deletes those no row holds: it serves
  *  the file routes, its target takes new behaviour (a frozen one keeps every
@@ -97,12 +97,12 @@ export function sharedFileStorage(
 /** The storage `d` keeps its files in, when it serves files. */
 function fileStorage(
   d: DeployableIR,
-  sys: Pick<SystemIR, "dataSources" | "storages" | "subdomains">,
+  sys: Pick<SystemIR, "resources" | "storages" | "subdomains">,
 ): string | undefined {
   const hosted: BoundedContextIR[] = sys.subdomains
     .flatMap((sd) => sd.contexts)
     .filter((c) => d.contextNames.includes(c.name));
   if (!servesFiles(d, hosted, sys)) return undefined;
-  return sys.dataSources.find((r) => d.dataSourceNames.includes(r.name) && r.kind === "objectStore")
+  return sys.resources.find((r) => d.resourceNames.includes(r.name) && r.kind === "objectStore")
     ?.storageName;
 }

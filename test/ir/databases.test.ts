@@ -11,7 +11,7 @@ import type { MigrationsIR } from "../../src/ir/types/migrations-ir.js";
 import { contextDatabase, databasesOf, systemDatabases } from "../../src/ir/util/databases.js";
 import { parseString } from "../_helpers/parse.js";
 
-const SRC = (resources: string, dataSources: string) => `
+const SRC = (resources: string, names: string) => `
 system P {
   subdomain D {
     context Orders has handlers {
@@ -29,11 +29,11 @@ system P {
   storage ledger { type: postgres }
   storage ev { type: kafka }
 ${resources}
-  deployable shopSvc { platform: node, contexts: [Orders, Billing, Notes], serves: DApi, resources: [${dataSources}], port: 3000 }
+  deployable shopSvc { platform: node, contexts: [Orders, Billing, Notes], serves: DApi, resources: [${names}], port: 3000 }
 }`;
 
-async function system(resources: string, dataSources: string) {
-  const { model } = await parseString(SRC(resources, dataSources), { validate: false });
+async function system(resources: string, names: string) {
+  const { model } = await parseString(SRC(resources, names), { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
   const sys = loom.systems[0]!;
   return { sys, d: sys.deployables[0]! };
@@ -59,7 +59,7 @@ describe("databasesOf / contextDatabase", () => {
     expect(systemDatabases(sys)).toEqual(["shop_svc"]);
   });
 
-  it("gives each further Postgres storage its own database, in dataSources order", async () => {
+  it("gives each further Postgres storage its own database, in resources order", async () => {
     const { sys, d } = await system(
       [
         "  resource os { for: Orders, kind: state, use: main }",

@@ -87,8 +87,8 @@ export function admitsByExistence(aggregate: Pick<AggregateIR, "capabilities">):
 export function readPorts<C extends BoundedContextIR>(
   contexts: readonly C[],
   deployment: {
-    sys: Pick<SystemIR, "dataSources">;
-    dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">;
+    sys: Pick<SystemIR, "resources">;
+    dep: Pick<DeployableIR, "contextNames" | "resourceNames">;
   },
 ): ReadPort<C>[] {
   const admitted = new Set<string>();

@@ -61,7 +61,7 @@ const END_WRITE: PostBodyStep["kind"] = "durable-capture";
 
 /** The write point of the workflow's command body.  `ctx` is its owning
  *  context; `sys` resolves a `held` transaction's level from the context's
- *  state dataSource (without it only the workflow's own level is known).
+ *  state resource (without it only the workflow's own level is known).
  *  `durable` is the deployable's durable event set (`ChannelPlan.hostedDurable`);
  *  absent, the context's own durable channels decide the capture.  `joins`
  *  says whether a send lands in the body's own database; absent, every one

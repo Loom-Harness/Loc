@@ -161,9 +161,9 @@ import {
 import {
   effectiveSavingShape,
   resolveContextSchema,
-  resolveDataSourceConfig,
-  resolveDataSourceForAggregate,
-} from "../ir/util/resolve-datasource.js";
+  resolveResourceConfig,
+  resolveResourceForAggregate,
+} from "../ir/util/resolve-resource.js";
 import { sqlLiteralColumnDefault, sqlRenderableExpr } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
 import { contextView, deployableView, refuseTenancyRead } from "../ir/util/tenancy-view.js";
@@ -243,13 +243,13 @@ export function schemaFromModule(
    *  tables), or `document` (the whole aggregate as one `(id, data,
    *  version)` blob).  Defaults to the aggregate-header value;
    *  `buildMigrations` passes a binding-aware resolver so a
-   *  per-projection `dataSource shape:` override is honoured (the schema
+   *  per-projection `resource shape:` override is honoured (the schema
    *  stays consistent with the EF/Drizzle/Ecto emitters, which resolve
    *  the same way via `effectiveSavingShape`). */
   shapeOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => SavingShape = (agg) =>
     effectiveSavingShape(agg),
   /** Per-aggregate Postgres schema — the owning context's schema, from
-   *  `resolveDataSourceConfig` (`buildMigrations` passes a binding-aware
+   *  `resolveResourceConfig` (`buildMigrations` passes a binding-aware
    *  resolver; mirrors `shapeOf`).  Defaults to `() => undefined` so
    *  callers (and the many `schemaFromModule(module)` unit tests) that
    *  have no system to resolve against keep the legacy unqualified
@@ -4112,20 +4112,20 @@ function buildMigrationsIn(
     blockSpent.set(block, e);
   };
   // Binding-aware saving-shape resolver: resolve each aggregate's
-  // effective shape via its (context, kind) dataSource binding so a
+  // effective shape via its (context, kind) resource binding so a
   // per-projection `shape:` override matches what the backend emitters
   // produce.  The owning context is passed in by IDENTITY from
   // `schemaFromModule` (not looked up by aggregate name), so two
   // same-named aggregates in sibling contexts resolve independently.
   const shapeOf = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): SavingShape =>
-    effectiveSavingShape(agg, resolveDataSourceConfig(agg, ctx, sys));
+    effectiveSavingShape(agg, resolveResourceConfig(agg, ctx, sys));
   // Same binding-aware resolution for the Postgres schema each table
   // lands in — the owning context's schema (`snake(ctx.name)` default,
-  // or the dataSource `schema:` override).  Matches what the EF /
+  // or the resource `schema:` override).  Matches what the EF /
   // Drizzle table mappings resolve, so the migration DDL creates the
   // exact schema-qualified relations the backends query at runtime.
   const schemaOf = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string | undefined =>
-    resolveDataSourceConfig(agg, ctx, sys)?.schema;
+    resolveResourceConfig(agg, ctx, sys)?.schema;
   // Binding-aware manual-index resolver: the `index: [...]` specs on the
   // aggregate's (context, state) storage binding.
   const manualIndexesOf = (
@@ -4133,7 +4133,7 @@ function buildMigrationsIn(
     ctx: EnrichedBoundedContextIR,
   ): readonly ManualIndexIR[] => [
     ...(onlyFrozenHosted(sys, ctx.name) ? frozenTenantIndexes(agg) : []),
-    ...(resolveDataSourceForAggregate(agg, ctx, sys)?.manualIndexes ?? []),
+    ...(resolveResourceForAggregate(agg, ctx, sys)?.manualIndexes ?? []),
   ];
   // Context-owned saga tables land in the context's schema (same resolver
   // the backend schema emitters use), not `public`.
@@ -7332,13 +7332,13 @@ function findPrimaryStorageBinding(
 ): string | null {
   // D-STORAGE-SPLIT: the primary storage for a subdomain is the
   // physical storage referenced by the owner deployable's `state`
-  // dataSource for any context in the subdomain.  Returns the
+  // resource for any context in the subdomain.  Returns the
   // first such storage name in declaration order.
   const d = sys.deployables.find((x) => x.name === ownerName);
   if (!d) return null;
   const contextNames = new Set(m.contexts.map((c) => c.name));
-  for (const dsName of d.dataSourceNames) {
-    const ds = sys.dataSources.find((x) => x.name === dsName);
+  for (const dsName of d.resourceNames) {
+    const ds = sys.resources.find((x) => x.name === dsName);
     if (ds?.kind !== "state") continue;
     if (contextNames.has(ds.contextName)) return ds.storageName;
   }

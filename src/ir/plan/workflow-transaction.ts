@@ -14,13 +14,13 @@
 // save on its own, a listed known difference.
 //
 // The isolation level is the workflow's own `transactional: <level>`, else
-// its context's state dataSource `isolationLevel:`.  It is the level of EVERY
+// its context's state resource `isolationLevel:`.  It is the level of EVERY
 // transaction a `transactional` workflow opens: its command `create`s and its
 // reactions alike.  A workflow without `transactional` pins no level anywhere;
 // its transactions run at the connection default.
 //
 // A command handler's level is its own `isolationLevel: <level>`, else its context's
-// state dataSource `isolationLevel:`.  It applies when the handler commits
+// state resource `isolationLevel:`.  It applies when the handler commits
 // alone: inside a workflow's transaction the handler runs at the level that
 // transaction already has, and naming another is refused
 // (`loom.workflow-send-isolation`).
@@ -57,7 +57,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { durableEventTypes } from "../util/channels.js";
-import { resolveWorkflowIsolation, stateIsolationLevel } from "../util/resolve-datasource.js";
+import { resolveWorkflowIsolation, stateIsolationLevel } from "../util/resolve-resource.js";
 import { workflowEmits } from "../util/walk.js";
 import { commandCreateEntryResult } from "../util/workflow-command-route.js";
 import { commandCreateKeyParam } from "../util/workflow-own-state.js";
@@ -127,12 +127,12 @@ export interface BodyIsolation {
  *  - a workflow's command `create` holds one from its start when
  *    `workflowRunsInTransaction` says so; only a `transactional` workflow pins
  *    a level: its own `transactional: <level>`, else its owning context's state
- *    dataSource `isolationLevel:`;
+ *    resource `isolationLevel:`;
  *  - a reaction always holds one; it runs at the workflow's level when the
  *    workflow is `transactional` (the same level as its command `create`),
  *    else at the connection default;
  *  - a command handler always holds one (D-HANDLER-TX), at its own
- *    `isolationLevel: <level>`, else its context's state dataSource
+ *    `isolationLevel: <level>`, else its context's state resource
  *    `isolationLevel:`; a query handler writes nothing and holds none.
  *
  *  `ctx` is the body's OWNING context (a merged multi-context deployable's
@@ -141,7 +141,7 @@ export interface BodyIsolation {
 export function bodyIsolation(
   scope: TransactionScope,
   ctx?: BoundedContextIR,
-  sys?: Pick<SystemIR, "dataSources">,
+  sys?: Pick<SystemIR, "resources">,
 ): BodyIsolation {
   switch (scope.kind) {
     case "workflow": {
@@ -176,7 +176,7 @@ export const namesIsolation = (h: CommandHandlerIR | QueryHandlerIR): boolean =>
 function workflowLevel(
   wf: WorkflowIR,
   ctx: BoundedContextIR | undefined,
-  sys: Pick<SystemIR, "dataSources"> | undefined,
+  sys: Pick<SystemIR, "resources"> | undefined,
 ): IsolationLevel | undefined {
   return sys && ctx ? resolveWorkflowIsolation(wf, ctx, sys) : wf.isolation;
 }

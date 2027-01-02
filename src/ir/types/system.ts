@@ -1,6 +1,6 @@
 import type { HandshakeShape } from "../../util/auth-providers.js";
 import type { TestClauses, TestStmtIR } from "./aggregate.js";
-import type { DataSourceIR, DeployableIR, SubdomainIR } from "./deployment.js";
+import type { DeployableIR, ResourceIR, SubdomainIR } from "./deployment.js";
 import type { FieldIR } from "./members.js";
 import type { TypeIR } from "./types.js";
 import type { ApiIR, UiIR } from "./ui.js";
@@ -60,18 +60,18 @@ export interface DeclaredSystemIR {
    *  `consumes:` an api from a named target. */
   apis: ApiIR[];
   /** Storage declarations at system scope.  Each is a physical
-   *  infrastructure instance referenced from a `dataSource` binding.
+   *  infrastructure instance referenced from a `resource` binding.
    *  Reusable across deployables. */
   storages: StorageIR[];
-  /** DataSource declarations at system scope.  Each binds a
-   *  `(BoundedContext, DataSourceKind)` pair to a physical storage,
+  /** Resource declarations at system scope.  Each binds a
+   *  `(BoundedContext, ResourceKind)` pair to a physical storage,
    *  optionally with per-kind config (`schema:` / `ttl:` /
-   *  …).  Deployables list which dataSources they host via the
+   *  …).  Deployables list which resources they host via the
    *  `resources:` clause. */
-  dataSources: DataSourceIR[];
+  resources: ResourceIR[];
   /** ChannelSource declarations at system scope (channels.md) — the physical
    *  binding of a `channel` to a `storage`, the messaging twin of
-   *  `dataSource`.  Deployables do not yet list which they wire; these
+   *  `resource`.  Deployables do not yet list which they wire; these
    *  bindings drive the `contracts/asyncapi.yaml` emission. */
   channelSources: ChannelSourceIR[];
   /** TimerSource declarations at system scope (scheduling.md, M-T4.1) — a
@@ -103,7 +103,7 @@ export interface SystemIR extends DeclaredSystemIR {
 }
 
 /** Physical binding of a `channel` to a `storage` (channels.md).
- *  System-scope, mirroring `DataSourceIR`.  `channelName` is the bare
+ *  System-scope, mirroring `ResourceIR`.  `channelName` is the bare
  *  channel name; `storageName` the bound storage instance. */
 export interface ChannelSourceIR {
   name: string;

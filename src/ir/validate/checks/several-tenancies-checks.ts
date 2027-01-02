@@ -293,7 +293,7 @@ function checkCrossings(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
 /** A typed call to an in-system api stays inside the tenancy, or goes to a
  *  shared one. */
 function checkApiCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
-  for (const r of sys.dataSources) {
+  for (const r of sys.resources) {
     const api = sys.apis.find((a) => a.name === r.apiName);
     if (!api) continue;
     const own = tenancyOfContext(sys, r.contextName);

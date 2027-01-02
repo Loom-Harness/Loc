@@ -40,8 +40,8 @@ export function crossContextForeignKeys(
   ctx: ReferenceScope,
   contexts: readonly BoundedContextIR[],
   deployment: {
-    sys: Pick<SystemIR, "dataSources">;
-    dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">;
+    sys: Pick<SystemIR, "resources">;
+    dep: Pick<DeployableIR, "contextNames" | "resourceNames">;
     /** The writer's target is frozen (`TargetFacts.frozen`): no FK. */
     frozen: boolean;
   },

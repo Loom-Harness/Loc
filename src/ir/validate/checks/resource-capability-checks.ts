@@ -25,9 +25,9 @@ import type {
 import { manualIndexObstacle } from "../../util/index-column.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** Returns a human-readable reason a dataSource of `kind` covers
+/** Returns a human-readable reason a resource of `kind` covers
  *  nothing in `ctx`, or undefined when the binding is exercised by
- *  at least one aggregate.  Encodes the dataSource-kind → aggregate-
+ *  at least one aggregate.  Encodes the resource-kind → aggregate-
  *  predicate matrix:
  *    - state    → needs at least one stateBased aggregate
  *    - eventLog → needs at least one eventSourced aggregate
@@ -52,7 +52,7 @@ export function validateNeedCapabilities(
 ): void {
   const storageType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
   for (const need of sys.needs) {
-    const resource = sys.dataSources.find(
+    const resource = sys.resources.find(
       (d) => d.contextName === need.contextName && d.kind === need.kind,
     );
     if (!resource) continue; // coverage gaps are reported elsewhere
@@ -88,7 +88,7 @@ export function validateNeedCapabilities(
 // ---------------------------------------------------------------------------
 
 export function validateApiResourceBindings(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const apiBound = sys.dataSources.filter((r) => r.apiName);
+  const apiBound = sys.resources.filter((r) => r.apiName);
   if (apiBound.length === 0) return;
   validateApiCallPrincipal(sys, diags);
   for (const r of apiBound) {
@@ -127,7 +127,7 @@ export function validateApiResourceBindings(sys: SystemIR, diags: LoomDiagnostic
     // hop and losing the ambient transaction.
     const server = servers[0] as (typeof servers)[number];
     for (const dep of sys.deployables) {
-      if (!dep.dataSourceNames.includes(r.name)) continue;
+      if (!dep.resourceNames.includes(r.name)) continue;
       if (dep.name !== server.name) continue;
       diags.push({
         severity: "error",
@@ -156,7 +156,7 @@ export function validateResourceConfig(sys: DeclaredSystemIR, diags: LoomDiagnos
   for (const s of sys.storages) {
     checkConfigBlock(s.config, s.type, `storage '${s.name}'`, true, sys.name, diags);
   }
-  for (const r of sys.dataSources) {
+  for (const r of sys.resources) {
     const sourceType = storageType.get(r.storageName);
     if (sourceType) {
       checkConfigBlock(r.config, sourceType, `resource '${r.name}'`, false, sys.name, diags);
@@ -171,7 +171,7 @@ export function validateResourceConfig(sys: DeclaredSystemIR, diags: LoomDiagnos
  *  `for:` context. */
 
 function validateManualIndexes(
-  r: DeclaredSystemIR["dataSources"][number],
+  r: DeclaredSystemIR["resources"][number],
   sys: DeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {

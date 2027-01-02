@@ -1,6 +1,6 @@
 {
   "kind": "byte-identical",
-  "why": "comments name the header settings by their new spelling; no output changes",
-  "reviewUntil": "2027-01-26",
-  "hash": "175e23cae0c12488169370c9debcfd43f76cc614cdd66d99ba114f99305b4fa0"
+  "why": "the compiler's own dataSource names say resource (#8903); emitted text unchanged",
+  "reviewUntil": "2027-01-31",
+  "hash": "cea07596a42aee92deee5290d7244d30635791fa721e4b933bdf8cfa3b8713a4"
 }

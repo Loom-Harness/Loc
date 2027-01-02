@@ -27,7 +27,7 @@ const HOSTING_CLAUSES: ReadonlyArray<{
   clause: string;
   property:
     | "contextRefs"
-    | "dataSourceRefs"
+    | "resourceRefs"
     | "channelRefs"
     | "serves"
     | "uiSugar"
@@ -38,8 +38,8 @@ const HOSTING_CLAUSES: ReadonlyArray<{
   { clause: "contexts", property: "contextRefs", present: (d) => d.contextRefs.length > 0 },
   {
     clause: "resources",
-    property: "dataSourceRefs",
-    present: (d) => d.dataSourceRefs.length > 0,
+    property: "resourceRefs",
+    present: (d) => d.resourceRefs.length > 0,
   },
   { clause: "channels", property: "channelRefs", present: (d) => d.channelRefs.length > 0 },
   { clause: "serves", property: "serves", present: (d) => d.serves.length > 0 },

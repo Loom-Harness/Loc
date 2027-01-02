@@ -110,7 +110,7 @@ describe("ref-scope plan", () => {
     // Another storage: the producer's read port answers.
     const split = {
       ...sys,
-      dataSources: sys.dataSources.map((d) =>
+      resources: sys.resources.map((d) =>
         d.contextName === "Main" ? { ...d, storageName: "elsewhere" } : d,
       ),
     };

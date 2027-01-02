@@ -37,7 +37,7 @@ describe("hono event-sourced workflows", () => {
     const schema = file(await gen(), "/o/schema.ts");
     // The ES workflow's stream lives in the shared per-context event log,
     // discriminated by stream_type — not a per-workflow `tally_events` table.
-    // Schema-qualified — the deployable binds a `dataSource` for context `O`
+    // Schema-qualified — the deployable binds a `resource` for context `O`
     // (which every accepted model must), so its tables live in the `o` schema.
     expect(schema).toContain('export const oSchema = pgSchema("o");');
     expect(schema).toContain('oSchema.table("o_events"');

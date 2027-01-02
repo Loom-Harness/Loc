@@ -81,7 +81,7 @@ describe("a workflow block is one transaction without `transactional`", () => {
 
 /** `Take` names `level`; `Hold`, declared `workflow Hold${header}`, sends to it
  *  from its create and from a reaction. */
-const sending = (level: string, header: string, dataSource = "") => `
+const sending = (level: string, header: string, resource = "") => `
 system S {
   subdomain M { context C has handlers {
     event Held { stock: Stock id }
@@ -95,7 +95,7 @@ system S {
     }
   } }
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg${dataSource} }
+  resource st { for: C, kind: state, use: pg${resource} }
   deployable api { platform: node, contexts: [C], resources: [st], port: 3000, serves: none }
 }`;
 

@@ -2,7 +2,7 @@
 //
 // A `File` is a passive wire-only leaf whose bytes live in an object store;
 // a File-bearing aggregate therefore constrains its host deployable (it must
-// bind an `objectStore` dataSource — see `validateFileFieldObjectStorage`) and
+// bind an `objectStore` resource — see `validateFileFieldObjectStorage`) and
 // makes the Hono backend emit the upload/download endpoints.  Both the IR
 // validator and the generator need the same "does this aggregate have a File
 // field?" predicate, so it lives here (at the layer both consumers sit above),

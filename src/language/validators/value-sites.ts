@@ -15,7 +15,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import type { DataSourceKind } from "../../ir/types/loom-ir.js";
+import type { ResourceKind } from "../../ir/types/loom-ir.js";
 import { nearestName } from "../../util/edit-distance.js";
 import { repositoryName } from "../../util/naming.js";
 import { repositoryVerb } from "../../util/repository-contract.js";
@@ -1052,7 +1052,7 @@ function checkResourceCall(
       });
     return true;
   }
-  const def = findVerb(recv.shape.ref.kind as DataSourceKind, verb);
+  const def = findVerb(recv.shape.ref.kind as ResourceKind, verb);
   if (!def || isApi(api)) return true;
   const label = `'${head}.${verb}'`;
   if (call.args.length !== def.params.length) {

@@ -53,7 +53,7 @@ describe("bodyIsolation", () => {
     });
   });
 
-  it("a transactional workflow without a level takes the state dataSource's isolationLevel", async () => {
+  it("a transactional workflow without a level takes the state resource's isolationLevel", async () => {
     const { sys, ctx, wf } = await load(", isolationLevel: repeatableRead");
     expect(bodyIsolation({ kind: "workflow", wf: wf("dflt") }, ctx, sys)).toEqual({
       holdsTransaction: true,
@@ -76,7 +76,7 @@ describe("bodyIsolation", () => {
       holdsTransaction: true,
       level: "serializable",
     });
-    // Without its own level, the state dataSource's — as for its `create`.
+    // Without its own level, the state resource's — as for its `create`.
     expect(bodyIsolation({ kind: "reaction", wf: wf("dflt") }, ctx, sys)).toEqual({
       holdsTransaction: true,
       level: "repeatableRead",

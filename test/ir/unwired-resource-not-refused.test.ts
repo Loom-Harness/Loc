@@ -27,7 +27,7 @@ const refusals = async (listed: string) => {
   );
 };
 
-describe("capability detectors read the deployable's dataSources", () => {
+describe("capability detectors read the deployable's resources", () => {
   it("refuses a listed resource and leaves an unlisted one alone", async () => {
     expect(await refusals("st, ev")).toHaveLength(1);
     expect(await refusals("st")).toEqual([]);

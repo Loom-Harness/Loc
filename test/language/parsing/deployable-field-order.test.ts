@@ -4,7 +4,7 @@ import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Deployable, Model, System } from "../../../src/language/generated/ast.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 
-// The `deployable { … }` clauses (contexts / dataSources / targets / serves /
+// The `deployable { … }` clauses (contexts / resources / targets / serves /
 // ui / hosts / port / auth / design / favicon) are ORDER-INDEPENDENT: each is
 // introduced by a distinct keyword, so they parse in any order. This pins that
 // — a regression to the old fixed-order sequence would fail here.
@@ -62,11 +62,11 @@ describe("deployable field order-independence", () => {
     expect(byName.web?.port).toBe(3001);
     expect(byName.web?.targets?.$refText).toBe("api");
 
-    // Backend: dataSources-before-contexts is accepted and both bind.
+    // Backend: resources-before-contexts is accepted and both bind.
     expect(byName.api?.platform).toBe("node");
     expect(byName.api?.port).toBe(3000);
     expect(byName.api?.contextRefs.map((r) => r.$refText)).toEqual(["C"]);
-    expect(byName.api?.dataSourceRefs.map((r) => r.$refText)).toEqual(["cState"]);
+    expect(byName.api?.resourceRefs.map((r) => r.$refText)).toEqual(["cState"]);
   });
 
   it("still parses the canonical order the printer emits", async () => {

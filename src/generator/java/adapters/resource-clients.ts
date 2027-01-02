@@ -1,4 +1,4 @@
-import type { DataSourceIR, StorageIR } from "../../../ir/types/loom-ir.js";
+import type { ResourceIR, StorageIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { emissionSink } from "../../../util/emission-sink.js";
 import { upperFirst } from "../../../util/naming.js";
@@ -29,7 +29,7 @@ export interface JavaResourceAdapter {
   gradleDeps(): Record<string, string>;
   /** A full java file body for the resources of this kind. */
   emitClientClass(
-    resources: readonly DataSourceIR[],
+    resources: readonly ResourceIR[],
     stores: readonly StorageIR[],
     pkg: string,
   ): string;
@@ -44,7 +44,7 @@ function cfg(store: StorageIR | undefined, key: string): string | undefined {
  *  silently, so both sides read one helper. */
 const envVar = resourceEnvUrlVar;
 
-function storeOf(resource: DataSourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
+function storeOf(resource: ResourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
   return stores.find((s) => s.name === resource.storageName);
 }
 
@@ -362,7 +362,7 @@ const restApiJavaAdapter: JavaResourceAdapter = {
 };
 
 /** The env-overridable `from:` sender address literal for a mailer. */
-function mailFrom(r: DataSourceIR, stores: readonly StorageIR[]): string {
+function mailFrom(r: ResourceIR, stores: readonly StorageIR[]): string {
   return cfg(storeOf(r, stores), "from") ?? "no-reply@example.test";
 }
 
@@ -720,7 +720,7 @@ export function javaResourceAdapterFor(sourceType: string): JavaResourceAdapter 
  *  the resourceName → class map the render layer's `resource-op` arm
  *  dispatches through. */
 export function emitJavaResourceFiles(
-  sys: { dataSources: readonly DataSourceIR[]; storages: readonly StorageIR[] } | undefined,
+  sys: { resources: readonly ResourceIR[]; storages: readonly StorageIR[] } | undefined,
   wiredNames: ReadonlySet<string>,
   pkg: string,
 ): { files: Map<string, string>; deps: Record<string, string>; classes: Map<string, string> } {
@@ -729,8 +729,8 @@ export function emitJavaResourceFiles(
   const classes = new Map<string, string>();
   if (!sys) return { files, deps, classes };
   const storeType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
-  const bySourceType = new Map<string, DataSourceIR[]>();
-  for (const r of sys.dataSources) {
+  const bySourceType = new Map<string, ResourceIR[]>();
+  for (const r of sys.resources) {
     if (!wiredNames.has(r.name)) continue;
     if (r.kind !== "objectStore" && r.kind !== "queue" && r.kind !== "api" && r.kind !== "mailer")
       continue;

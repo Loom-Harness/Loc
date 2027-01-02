@@ -28,7 +28,7 @@ loom.<area>-<symptom>
 ```
 
 - **`area`** — the feature/phase the check belongs to, lower-kebab:
-  `storage`, `datasource`, `payload`, `error`, `criterion`, `lifecycle`,
+  `storage`, `resource`, `payload`, `error`, `criterion`, `lifecycle`,
   `policy`, `tenancy`, `i18n`, `sensitive`, `audit`, `provenance`,
   `deployable`, `react`, `slot`, `derived`.
 - **`symptom`** — what is wrong, lower-kebab, phrased as the problem not
