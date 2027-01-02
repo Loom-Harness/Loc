@@ -70,6 +70,7 @@ system Praxis {
     }
 
     context Scheduling has multitenancy, handlers {
+      enum MailLanguage { en, de }
       enum AppointmentStatus { Booked, CheckedIn, Completed, Cancelled, NoShow }
 
       policy Admin(): bool = currentUser.role == clinicAdmin
@@ -117,10 +118,11 @@ system Praxis {
         birthDate: date
         email: string sensitive(phi) mask unless currentUser.role != clinician
         phone: string? sensitive(phi) mask unless currentUser.role != clinician
+        language: MailLanguage = en
         account: string?
         derived display: string = name
         unique (account)
-        create(name: string, birthDate: date, email: string, phone: string?, account: string?) requires FrontDesk() { }
+        create(name: string, birthDate: date, email: string, phone: string?, language: MailLanguage, account: string?) requires FrontDesk() { }
         operation correct(name: string, email: string, phone: string?) requires FrontDesk() {
           this.name := name
           this.email := email
@@ -217,14 +219,12 @@ system Praxis {
       }
 
       workflow rescheduling {
-        create(appointment: Appointment id, day: date, at: ClockTime, minutes: int): Appointment id or NotAvailable
+        create(appointment: Appointment id, day: date, at: ClockTime, minutes: int): Appointment id
             requires Staff() or currentUser.role == patientUser {
           precondition notPast: day >= today()
           let a = Appointment.get(appointment)
           let doctor = Practitioner.get(a.practitioner)
-          if not doctor.active or not doctor.worksAt(day, at.minutes, minutes) {
-            fail NotAvailable { reason: "outside-hours" }
-          }
+          precondition withinHours: doctor.active and doctor.worksAt(day, at.minutes, minutes)
           send MoveAppointment { id: appointment, day: day, start: at.minutes, minutes: minutes }
           with currentUser = Scheduler {
             if let old = DaySheet.find(SheetOf(doctor.id, a.day)) {
@@ -297,7 +297,11 @@ system Praxis {
       workflow reminderMail {
         on(d: ReminderDue) {
           let p = Patient.get(d.patient)
-          mail.send(exposed(p.email), "Your appointment / Ihr Termin", `{p.name}: {d.day.format("yyyy-MM-dd")} {d.time}`)
+          if p.language == de {
+            mail.send(exposed(p.email), "Ihr Termin", `Guten Tag {p.name}, Ihr Termin ist am {d.day.format("dd.MM.yyyy")} um {d.time} Uhr.`)
+          } else {
+            mail.send(exposed(p.email), "Your appointment", `Hello {p.name}, your appointment is on {d.day.format("dd/MM/yyyy")} at {d.time}.`)
+          }
         }
       }
 
@@ -393,6 +397,157 @@ system Praxis {
     route GET "/patient_documents/of_patient" send Records.DocumentsOfPatient
   }
 
+  ui Web has pages(of: [CareApi]) {
+    page Home {
+      route: "/"
+      title: "Dashboard"
+      body: currentUser.role == patientUser
+        ? Stack { Heading { "Welcome", level: 1 }, Button { "My appointments", to: MyAppointments() }, Button { "Book an appointment", to: Book() } }
+        : ClinicDashboard()
+    }
+
+    component ClinicDashboard() {
+      body: Stack {
+        Heading { "Clinic dashboard", level: 1 },
+        QueryView {
+          of: CareApi.listClinicLoad(),
+          loading: Loader {},
+          error: Alert { "The figures could not be loaded" },
+          empty: Empty { "No appointments yet" },
+          data: rows => Grid { For { each: rows, r => Card { EnumBadge { r.status }, Stat { "Appointments", r.appointments } } } }
+        },
+        Card { Heading { "Appointments per day", level: 2 }, Chart { kind: "bar", of: CareApi.listDayLoad(), x: r => r.day, y: r => r.appointments, label: "Appointments per day" } }
+      }
+    }
+
+    page DayPlans {
+      route: "/day"
+      title: "Day view"
+      requires currentUser.role != patientUser
+      body: Stack {
+        Heading { "Choose a practitioner", level: 1 },
+        QueryView {
+          of: CareApi.listPractitioners(),
+          loading: Loader {},
+          error: Alert { "Practitioners could not be loaded" },
+          empty: Empty { "No practitioners yet" },
+          data: rows => Grid { For { each: rows, p => Card { Heading { p.name, level: 2 }, Text { p.specialty }, Button { "Open day", to: DayPlan(p.id) } } } }
+        }
+      }
+    }
+
+    page DayPlan(id: Scheduling.Practitioner id) {
+      route: "/day/:id"
+      title: "Day view"
+      requires currentUser.role != patientUser
+      state { day: date = today(), note: string = "" }
+      action previous() { day := day.addDays(0 - 1) }
+      action next() { day := day.addDays(1) }
+      action checkIn(a: Scheduling.Appointment id) { match await CareApi.checkIn(id: a) { Ok => { note := "Checked in" } else => { note := "Not possible in this state" } } }
+      action complete(a: Scheduling.Appointment id) { match await CareApi.completeAppointment(id: a) { Ok => { note := "Completed" } else => { note := "Not possible in this state" } } }
+      action noShow(a: Scheduling.Appointment id) { match await CareApi.markNoShow(id: a) { Ok => { note := "Marked as no-show" } else => { note := "Not possible in this state" } } }
+      action cancel(a: Scheduling.Appointment id) { match await CareApi.startCancelling(appointment: a) { Ok => { note := "Cancelled" } else => { note := "Not possible in this state" } } }
+      body: Stack {
+        QueryView { of: CareApi.getPractitionerById(id: id), single: true, data: p => Heading { p.name, level: 1 } },
+        Toolbar { label: "Day",
+          Button { "Previous day", onClick: previous }, DateDisplay { day }, Button { "Next day", onClick: next }
+        },
+        Text { note },
+        QueryView {
+          of: CareApi.dayView(practitioner: id, day: day),
+          loading: Loader {},
+          error: Alert { "The day could not be loaded" },
+          empty: Empty { "Nothing booked on this day" },
+          data: rows => Table { rows: rows, key: a => a.id,
+            Column { "Time", a => Text { a.time } },
+            Column { "Patient", a => IdLink { a.patient, of: Patient } },
+            Column { "Reason", a => Text { a.reason } },
+            Column { "Status", a => EnumBadge { a.status } },
+            Column { "Actions", a => Group {
+              Button { "Check in", onClick: checkIn(a.id), disabled: a.status != Booked },
+              Button { "Complete", onClick: complete(a.id), disabled: a.status != CheckedIn },
+              Button { "No-show", onClick: noShow(a.id), disabled: a.status != Booked },
+              Button { "Reschedule", to: Reschedule(a.id) },
+              Button { "Cancel", onClick: cancel(a.id), disabled: a.status != Booked, variant: "secondary" }
+            } }
+          }
+        }
+      }
+    }
+
+    page Book {
+      route: "/book"
+      title: "Book an appointment"
+      body: Stack {
+        Heading { "Book an appointment", level: 1 },
+        Card { WorkflowForm { CareApi.startBooking, testid: "book" } }
+      }
+    }
+
+    page MyAppointments {
+      route: "/my-appointments"
+      title: "My appointments"
+      requires currentUser.role == patientUser
+      state { note: string = "" }
+      action cancel(a: Scheduling.Appointment id) { match await CareApi.startCancelling(appointment: a) { Ok => { note := "Cancelled" } else => { note := "This appointment can no longer be cancelled" } } }
+      body: Stack {
+        Heading { "My appointments", level: 1 },
+        Button { "Book an appointment", to: Book() },
+        Text { note },
+        QueryView {
+          of: CareApi.myAppointments(),
+          loading: Loader {},
+          error: Alert { "Your appointments could not be loaded" },
+          empty: Empty { "You have no appointments" },
+          data: rows => Table { rows: rows, key: a => a.id,
+            Column { "Day", a => DateDisplay { a.day } },
+            Column { "Time", a => Text { a.time } },
+            Column { "With", a => IdLink { a.practitioner, of: Practitioner } },
+            Column { "Status", a => EnumBadge { a.status } },
+            Column { "Change", a => Group {
+              Button { "Reschedule", to: Reschedule(a.id), disabled: a.status != Booked },
+              Button { "Cancel", onClick: cancel(a.id), disabled: a.status != Booked, variant: "secondary" }
+            } }
+          }
+        }
+      }
+    }
+
+    page Reschedule(id: Scheduling.Appointment id) {
+      route: "/appointments/:id/reschedule"
+      title: "Reschedule"
+      body: Stack {
+        Heading { "Reschedule", level: 1 },
+        QueryView { of: CareApi.getAppointmentById(id: id), single: true, loading: Loader {}, empty: Empty { "Appointment not found" },
+          data: a => KeyValueRow { "Now", Group { DateDisplay { a.day }, Text { a.time } } } },
+        Card { OperationForm { CareApi.startRescheduling(appointment: id), testid: "reschedule" } }
+      }
+    }
+
+    page PatientFile(id: Scheduling.Patient id) {
+      route: "/patients/:id/file"
+      title: "Patient file"
+      requires currentUser.role != patientUser
+      body: Stack {
+        QueryView { of: CareApi.getPatientById(id: id), single: true, loading: Loader {}, empty: Empty { "Patient not found" },
+          data: p => Card { Heading { p.name, level: 1 }, KeyValueRow { "Born", DateDisplay { p.birthDate } }, KeyValueRow { "E-mail", Text { p.email ?? "hidden" } }, KeyValueRow { "Phone", Text { p.phone ?? "—" } } } },
+        Heading { "Appointments", level: 2 },
+        QueryView { of: CareApi.appointmentsOf(patient: id), loading: Loader {}, error: Alert { "Could not be loaded" }, empty: Empty { "No appointments" },
+          data: rows => Table { rows: rows, key: a => a.id, Column { "Day", a => DateDisplay { a.day } }, Column { "Time", a => Text { a.time } }, Column { "Status", a => EnumBadge { a.status } } } },
+        Heading { "Clinical notes", level: 2 },
+        QueryView { of: CareApi.notesOfPatient(patient: id), loading: Loader {}, error: Alert { "Could not be loaded" }, empty: Empty { "No notes you may see" },
+          data: rows => For { each: rows, n => Card { DateDisplay { n.createdAt }, KeyValueRow { "Diagnosis", Text { n.diagnosis ?? "hidden" } }, Text { n.text ?? "hidden" } } } },
+        currentUser.role == clinician
+          ? Modal { trigger: Button { "Write a note" }, title: "Write a note", OperationForm { CareApi.createClinicalNote(patient: id, author: currentUser.id) } }
+          : Empty { "Only the treating practitioner writes notes" },
+        Heading { "Documents", level: 2 },
+        QueryView { of: CareApi.documentsOfPatient(patient: id), loading: Loader {}, error: Alert { "Could not be loaded" }, empty: Empty { "No documents" },
+          data: rows => Table { rows: rows, key: d => d.id, Column { "Title", d => Text { d.title } }, Column { "File", d => FileLink { d.file } } } },
+        Modal { trigger: Button { "Add a document" }, title: "Add a document", OperationForm { CareApi.createPatientDocument(patient: id) } }
+      }
+    }
+  }
+
   deployable api {
     platform: node
     contexts: [Directory, Clock, Scheduling, Records]
@@ -401,6 +556,14 @@ system Praxis {
     auth: required
     tenant: user.tenantId
     port: 4000
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Web { CareApi: api }
+    auth: ui
+    port: 4001
   }
 }
 
