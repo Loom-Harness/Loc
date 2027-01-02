@@ -401,6 +401,14 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
   // aggregate operation.
   const ctxByName = new Map<string, (typeof sys.subdomains)[number]["contexts"][number]>();
   for (const sd of sys.subdomains) for (const c of sd.contexts) ctxByName.set(c.name, c);
+  const routedHandlers = new Set(
+    sys.apis
+      .flatMap((api) => api.routes)
+      .flatMap((route) => {
+        const c = ctxByName.get(routeContext(route));
+        return (c && routeHandler(route, c)?.handler) ?? [];
+      }),
+  );
   for (const api of sys.apis) {
     for (const route of api.routes) {
       const c = ctxByName.get(routeContext(route));
@@ -418,7 +426,9 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       // A handler that does nothing but call and read what is protected where it is
       // declared needs no second gate.  A workflow's start says itself who may start it.
       const isStart = routed.kind === "command" && routed.start !== undefined;
-      const open = isStart ? undefined : firstUnprotected(handler, c, { contexts, guarded });
+      const open = isStart
+        ? undefined
+        : firstUnprotected(handler, c, { contexts, guarded, routed: routedHandlers });
       if (!isStart && !open) continue;
       const params = {
         kind: cmd ? "commandHandler" : "queryHandler",

@@ -47,6 +47,8 @@ system S {
         operation mine(by: string) requires by == currentUser.id { text := by }
         operation allowed(t: string) requires mayEdit() { text := t }
         operation anyone(t: string) requires true { text := t }
+        internal operation inner(t: string) requires true { text := t }
+        internal operation kept(t: string) ${GATE} { text := t }
         operation both(by: string) ${GATE} requires by == this.owner { text := by }
         operation unopened() requires not this.open { open := true }
         destroy ${GATE} { }
@@ -62,6 +64,10 @@ system S {
         text: string
         note: Note id
         create(text: string, note: Note id) ${GATE} { }
+      }
+      aggregate Seed is optimisticallyConcurrent {
+        text: string
+        internal create(text: string) requires true { }
       }
       aggregate Gift is optimisticallyConcurrent {
         text: string
@@ -96,6 +102,10 @@ system S {
       queryHandler OpenCount(q: OpenCount): int { let ss = Shut.all(Every)  return ss.count }
       query Named { by: string  q: string }
       queryHandler Named(q: Named): int requires q.by == currentUser.id { return 1 }
+      query Anyone { a: string }
+      queryHandler Anyone(q: Anyone): int requires true { return 1 }
+      query Unrouted { a: string }
+      queryHandler Unrouted(q: Unrouted): int requires true { return 1 }
       query Secret { word: string }
       queryHandler Secret(q: Secret): int requires q.word == "sesame" { return 1 }
       query Relay { by: string }
@@ -107,7 +117,7 @@ system S {
       ${handler}
     }
   }
-  api A has routes(of: Main) { route POST "/h" send Desk.${/queryHandler/.test(handler) ? "Ask" : "Ping"} }
+  api A has routes(of: Main) { route POST "/h" send Desk.${/queryHandler/.test(handler) ? "Ask" : "Ping"}  route GET "/anyone" send Desk.Anyone }
   storage pg { type: postgres }
   storage disk { type: localDisk }
   resource tenantState { for: Tenants, kind: state, use: pg }
@@ -124,7 +134,7 @@ system S {
   }
 }
 language Domain {
-  term Note { plural: Notes }  term Draft { plural: Drafts }  term Shut { plural: Shuts }  term Org { plural: Orgs }
+  term Note { plural: Notes }  term Seed { plural: Seeds }  term Draft { plural: Drafts }  term Shut { plural: Shuts }  term Org { plural: Orgs }
 }
 `.replace("route POST", /queryHandler/.test(handler) ? "route GET" : "route POST");
 }
@@ -175,6 +185,10 @@ const ACCEPTED: Readonly<Record<string, string>> = {
   "an operation open to everyone by `requires true`": command(
     `let n = Note.get(cmd.note)  n.anyone("x")`,
   ),
+  "an internal operation that asks who is calling": command(
+    `let n = Note.get(cmd.note)  n.kept("x")`,
+  ),
+  "a send to a routed handler open to everyone": query(`let n = send Anyone { a: "x" }  return n`),
   "the caller's own input for a create": command(`let g = Gift.create(text: "x", by: cmd.a)`),
   "the caller's own input in a send": query(`let n = send Named { by: q.a, q: "x" }  return n`),
   "the caller's own input in two sends": query(`let n = send Relay { by: q.a }  return n`),
@@ -187,7 +201,7 @@ const ACCEPTED: Readonly<Record<string, string>> = {
   ),
 };
 
-const REFUSED: Readonly<Record<string, readonly [handler: string, names: string]>> = {
+const REFUSED: Readonly<Record<string, readonly [handler: string, names: string, but?: string]>> = {
   "an open operation": [
     command(`let n = Note.get(cmd.note)  n.loose(cmd.a)`),
     "calls 'Note.loose'",
@@ -231,6 +245,20 @@ const REFUSED: Readonly<Record<string, readonly [handler: string, names: string]
   "`requires true` beside a gate that never asks": [
     command(`let n = Note.get(cmd.note)  n.keyed("root")`),
     "calls 'Note.keyed', whose `requires` does not ask who is calling",
+  ],
+  "an internal operation with `requires true`": [
+    command(`let n = Note.get(cmd.note)  n.inner("x")`),
+    "calls 'Note.inner', whose `requires` does not ask who is calling",
+  ],
+  "an internal create with `requires true`": [
+    command(`let s = Seed.create(text: "x")`),
+    "creates 'Seed', whose `create` has a `requires` that does not ask who is calling",
+    // The tenant rule refuses this one as well.
+    "loom.anonymous-route-tenant-data",
+  ],
+  "a send to an unrouted handler with `requires true`": [
+    query(`let n = send Unrouted { a: "x" }  return n`),
+    "sends to 'Desk.Unrouted', whose `requires` does not ask who is calling",
   ],
   "the caller filled in": [
     command(`let n = Note.get(cmd.note)  n.mine(currentUser.id)`),
@@ -293,8 +321,8 @@ describe("default-deny — a handler without its own `requires`", () => {
     expect(await aboutH(source(handler))).toEqual([]);
   });
 
-  it.each(Object.entries(REFUSED))("is refused with %s", async (_name, [handler, names]) => {
-    const found = await aboutH(source(handler));
+  it.each(Object.entries(REFUSED))("is refused with %s", async (_name, [handler, names, but]) => {
+    const found = await aboutH(source(handler), but);
     expect(found).toHaveLength(1);
     expect(found[0]).toContain(names);
   });

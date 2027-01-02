@@ -6,7 +6,9 @@
 // caller with an input the handler fills in itself (`n.claim(currentUser.id)`), so each
 // input such a gate reads has to be the caller's own, handed on unchanged.
 //
-// `requires true` alone is the author's explicit word that the thing is open.
+// `requires true` alone is the author's explicit word that the thing is open, where the
+// thing has a route of its own.  Nobody outside reaches an `internal` operation or a
+// handler without a route, so there it says nothing about who may call it.
 
 import { type ExprIR, exprUsesCurrentUser } from "../types/loom-ir.js";
 import { isDerivedGate } from "../util/op-gates.js";
@@ -36,6 +38,8 @@ export interface CallInputs {
   readonly takes: readonly string[];
   /** Those the caller sent and the handler hands on unchanged. */
   readonly fromCaller: ReadonlySet<string>;
+  /** A caller reaches the thing on a route of its own. */
+  readonly routed: boolean;
   /** The names a handler's record goes by in its body (`q` of `q.by`). */
   readonly record?: ReadonlySet<string>;
 }
@@ -52,7 +56,7 @@ export type GateAnswer =
 export function gatesDecide(statements: readonly GateFacts[], inputs: CallInputs): GateAnswer {
   const gates = statements.flatMap((s) => (isOwnGate(s) && s.expr ? [s.expr] : []));
   if (gates.length === 0) return { kind: "none" };
-  if (gates.every((g) => foldConst(g) === true)) return { kind: "holds" };
+  if (inputs.routed && gates.every((g) => foldConst(g) === true)) return { kind: "holds" };
   const asking = gates.filter(exprUsesCurrentUser).map((g) => filledInput(g, inputs));
   if (asking.length === 0) return { kind: "blind" };
   const filled = asking.find((input) => input !== undefined);

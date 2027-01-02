@@ -232,7 +232,9 @@ a `requires` on the handler there.
 
 An open gate counts, `requires true` on what is called as well: `policy { read Note requires true }` is the author's explicit word
 that anyone may read `Note`, so a handler that only reads `Note` is open too, without
-sign-in.  A workflow's `create` always declares its own `requires`.
+sign-in.  It does not count on an `internal` operation, `create` or `destroy`, or on a
+handler no api routes: nobody outside reaches those, so `requires true` there says nothing
+about who may call the handler.  A workflow's `create` always declares its own `requires`.
 <!-- gate: `test/ir/default-deny-handler-protection.test.ts`, `test/fixtures/corpus/handler-without-gate.ddd` -->
 
 ### Migration: the synthesised reads fail closed

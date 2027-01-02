@@ -81,7 +81,12 @@ export interface ProtectionScope {
   readonly contexts: readonly Context[];
   /** The contexts an `auth: required` backend hosts under `denyByDefault`. */
   readonly guarded: ReadonlySet<string>;
+  /** The handlers an api routes. */
+  readonly routed: ReadonlySet<Handler>;
 }
+
+const isPublic = (op: { visibility: string } | null | undefined): boolean =>
+  op?.visibility === "public";
 
 const widens = (b: Bypassing | undefined): boolean =>
   b !== undefined && (b.bypassAll === true || (b.bypassCaps?.length ?? 0) > 0);
@@ -243,7 +248,7 @@ class HandlerWalk {
         const create = factoryCreate(this.ctx.aggregates.find((a) => a.name === s.aggName));
         const takes = create?.params.map((p) => p.name) ?? [];
         const fromCaller = this.handedOn(s.fields);
-        const inputs: CallInputs = { takes, fromCaller };
+        const inputs: CallInputs = { takes, fromCaller, routed: isPublic(create) };
         this.gated(create?.statements, inputs, "create", s.aggName);
         break;
       }
@@ -251,13 +256,18 @@ class HandlerWalk {
         const op = lookupOp(this.ctx, s.aggName, s.op);
         const takes = op?.params.map((p) => p.name) ?? [];
         const fromCaller = this.handedOn(takes.map((name, i) => ({ name, value: s.args[i] })));
-        this.gated(op?.statements, { takes, fromCaller }, "operation", `${s.aggName}.${s.op}`);
+        this.gated(
+          op?.statements,
+          { takes, fromCaller, routed: isPublic(op) },
+          "operation",
+          `${s.aggName}.${s.op}`,
+        );
         break;
       }
       case "repo-delete": {
         const destroy = canonicalDestroy(this.ctx.aggregates.find((a) => a.name === s.aggName));
         const takes = destroy?.params.map((p) => p.name) ?? [];
-        const inputs: CallInputs = { takes, fromCaller: new Set() };
+        const inputs: CallInputs = { takes, fromCaller: new Set(), routed: isPublic(destroy) };
         this.gated(destroy?.statements, inputs, "destroy", s.aggName);
         break;
       }
@@ -351,7 +361,7 @@ class HandlerWalk {
         .find((w) => w.name === caught.workflow)
         ?.creates.find((c) => c.triggerKind === "command" && (c.name ?? "create") === caught.name);
       const takes = create?.params.map((p) => p.name) ?? [];
-      const inputs: CallInputs = { takes, fromCaller: this.handedOn(fields) };
+      const inputs: CallInputs = { takes, fromCaller: this.handedOn(fields), routed: false };
       this.gated(create?.statements, inputs, "workflow-start", `${context}.${caught.workflow}`);
       return;
     }
@@ -360,6 +370,7 @@ class HandlerWalk {
     const inputs: CallInputs = {
       takes: (sentRecord(home, record)?.fields ?? fields).map((f) => f.name),
       fromCaller,
+      routed: target !== undefined && this.scope.routed.has(target),
       record: new Set(target?.params.map((p) => p.name)),
     };
     if (target && hasOwnGate(target.statements)) {
