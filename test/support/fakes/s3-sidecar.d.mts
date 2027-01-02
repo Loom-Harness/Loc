@@ -27,4 +27,8 @@ export interface S3Sidecar {
 }
 
 export const S3_IMAGE: string;
+export function envFor(
+  resources: Array<{ name: string; bucket?: string }>,
+  endpoint: string,
+): Record<string, string>;
 export function start(opts?: S3SidecarOptions): Promise<S3Sidecar>;

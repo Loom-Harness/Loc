@@ -16,7 +16,7 @@
 // sorted, `{ bucket, key, size, contentType }`: nothing that varies by run.
 
 import { docker, runContainer, until } from "./broker-sidecar.mjs";
-import { resourceEnvUrlVar, resourceHostEnvVar, S3_DEV_SIDECAR } from "./resource-env.mjs";
+import { resourceEnvBase, resourceHostEnvVar, S3_DEV_SIDECAR } from "./resource-env.mjs";
 
 /** Pinned by digest so a re-tag upstream cannot change a leg; pulled through
  *  `mirror.gcr.io`, never Docker Hub. */
@@ -24,7 +24,8 @@ export const S3_IMAGE =
   "mirror.gcr.io/adobe/s3mock:4.7.0@sha256:468ba0b0e87f20ad54fbb6085e98c143f5bd1e384a844fa12a58535b4e39d4aa";
 const PORT = 9090;
 
-function envFor(resources, endpoint) {
+/** What the app is started with: the names its object-store client reads. */
+export function envFor(resources, endpoint) {
   if (resources.length === 0) return {};
   const env = {
     AWS_ACCESS_KEY_ID: S3_DEV_SIDECAR.accessKey,
@@ -33,7 +34,7 @@ function envFor(resources, endpoint) {
   };
   for (const r of resources) {
     env[resourceHostEnvVar("s3", r.name)] = endpoint;
-    env[`${resourceEnvUrlVar(r.name)}_BUCKET`] = r.bucket;
+    env[`${resourceEnvBase(r.name)}_BUCKET`] = r.bucket;
   }
   return env;
 }

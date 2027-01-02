@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { S3_IMAGE, start } from "./s3-sidecar.mjs";
+import { envFor, S3_IMAGE, start } from "./s3-sidecar.mjs";
 
 describe("s3 sidecar — pins", () => {
   it("pins its image by digest", () => {
@@ -23,6 +23,11 @@ describe("s3 sidecar — pins", () => {
       );
     expect(found.length).toBeGreaterThanOrEqual(5);
     for (const image of found) expect(image).toBe(S3_IMAGE);
+  });
+
+  it("hands the app its bucket and endpoint under the names the object-store client reads", () => {
+    const env = envFor([{ name: "salesFiles", bucket: "b" }], "http://s3");
+    expect(env).toMatchObject({ SALES_FILES_BUCKET: "b", SALES_FILES_ENDPOINT: "http://s3" });
   });
 
   it("refuses a resource with no bucket before starting anything", async () => {
