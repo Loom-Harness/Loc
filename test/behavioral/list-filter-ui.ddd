@@ -1,0 +1,45 @@
+// Filters of a list on a hand-written page, which only a browser can show: what
+// the page holds is what the request says and what the rows are.  Booted by
+// `run-ui.mjs` (`textProbe: "list-filter"`).
+system ListFilter {
+  subdomain Work {
+    context Tasks has handlers {
+      enum Status { Open, Blocked, Done }
+      aggregate Task has crud {
+        title: string
+        status: Status
+        cost: money
+        derived display: string = title
+      }
+      criterion Wanted(status: Status[], costs: money[]) of Task =
+        status.contains(this.status) and costs.contains(this.cost)
+      query SearchTask { status: Status[]  costs: money[] }
+      queryHandler SearchTask(query: SearchTask): Task paged {
+        let result = Task.all(Wanted(query.status, query.costs))
+        return result
+      }
+    }
+  }
+  api CoreApi has routes(of: Work) { route GET "/task-search" send Tasks.SearchTask }
+  ui WebApp has pages(of: [CoreApi]), home {
+    // A list goes out as one parameter per value.
+    page Several {
+      route: "/several"
+      state { status: Status[] = [Status.Open]  costs: money[] = [money("1.50"), money("2.00")] }
+      action two() { status := [Status.Open, Status.Done] }
+      body: Stack {
+        Button { "Two", onClick: two, testid: "several-two" },
+        QueryView {
+          of: CoreApi.searchTask(status: status, costs: costs, page: 1, pageSize: 10),
+          data: rows => For { each: rows, row => Text { row.title, testid: "several-row" } }
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource workState { for: Tasks, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Tasks], resources: [workState], serves: CoreApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { CoreApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain { term Task { plural: Tasks } }
