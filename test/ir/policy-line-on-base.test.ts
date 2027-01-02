@@ -1,7 +1,7 @@
 // Gate for D-INHERITED-CAPABILITIES (docs/decisions).
 // What a `policy` line on an abstract base reaches, where no booted fixture
-// says it: the gate a subtype's reads and writes carry, an `exists` over the
-// base, and what a projection, an event's frame and the attack sweep take.
+// says it: the gate a subtype's reads and writes carry
+// and what a projection, an event's frame and the attack sweep take.
 
 import { describe, expect, it } from "vitest";
 import { sweepFacts } from "../../src/conformance/sweep-facts.js";
@@ -9,7 +9,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { eventReadGates } from "../../src/ir/plan/row-ruled-events.js";
 import { loweredFind } from "../../src/ir/types/lowered.js";
-import { readGateLine, rowReadGateLines } from "../../src/ir/util/policy-lines.js";
+import { readGateLine } from "../../src/ir/util/policy-lines.js";
 import { listReadGate } from "../../src/ir/util/read-gates.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -81,14 +81,6 @@ describe("a policy line on an abstract base", () => {
   it("is added once, however often the model is enriched", async () => {
     const once = await enriched(src(`${AGENT}  write Vehicle requires currentUser.role == agent`));
     expect(text(enrichLoomModel(once as never))).toBe(text(once));
-  });
-
-  it("asks an `exists` over the base for the gate of every row it can find", async () => {
-    const ctx = contextOf(await enriched(src("read Tanker requires currentUser.role == agent")));
-    const line = (name: string) => rowReadGateLines(ctx).find((g) => g.aggregate === name);
-    expect(line("Vehicle")).toBeDefined();
-    expect(line("Lorry")).toBeDefined();
-    expect(line("Van")).toBeUndefined();
   });
 
   it("reaches a subtype's event frames and the attack sweep's facts", async () => {

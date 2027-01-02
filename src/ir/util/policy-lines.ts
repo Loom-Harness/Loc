@@ -17,7 +17,7 @@ import type {
   PolicyWriteGateIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { ancestorsOf, concretesBelow } from "./inheritance.js";
+import { ancestorsOf } from "./inheritance.js";
 
 type GateLine = PolicyReadGateIR | PolicyWriteGateIR;
 type GatedAggregate = Pick<AggregateIR, "name" | "extendsAggregate" | "isAbstract">;
@@ -109,21 +109,3 @@ export const writeGateLines = (ctx: WriteLines): PolicyWriteGateIR[] =>
 /** The write gate a caller passes to write a row of `aggregate`. */
 export const writeGateLine = (ctx: WriteLines, aggregate: string): PolicyWriteGateIR | undefined =>
   writeGateLines(ctx).find((g) => g.aggregate === aggregate);
-
-/** The read gate of each name of `ctx` as a question about its rows asks it.  A
- *  row of an abstract base is a row of some subtype, so a base asks the gate of
- *  every concrete below it too. */
-export function rowReadGateLines(ctx: ReadLines): PolicyReadGateIR[] {
-  const lines = readGateLines(ctx);
-  const of = (name: string) => lines.filter((g) => g.aggregate === name);
-  const bases = ctx.aggregates.filter((a) => a.isAbstract);
-  const asked = new Map(lines.map((g) => [g.aggregate, g] as const));
-  for (const base of bases) {
-    const line = allOf(base.name, "read", [
-      ...of(base.name),
-      ...concretesBelow(base.name, ctx.aggregates).flatMap((a) => of(a.name)),
-    ]);
-    if (line) asked.set(base.name, line);
-  }
-  return [...asked.values()];
-}

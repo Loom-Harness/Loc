@@ -462,8 +462,7 @@ if (!((currentUser.role === "agent" || currentUser.role === "clerk") && currentU
 <!-- gate: `test/fixtures/corpus/policy-on-base.ddd` -->
 
 The gate of each aggregate is asked of `readGateLine` / `writeGateLine`
-(`src/ir/util/policy-lines.ts`); an `exists` over a base asks the gate of every
-concrete below it.
+(`src/ir/util/policy-lines.ts`).
 
 ### How .NET EF hosts TPH filters (D-EF-TPH-ROOT-READS)
 
