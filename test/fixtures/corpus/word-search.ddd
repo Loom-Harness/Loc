@@ -1,0 +1,185 @@
+// Word search: `matches(q, title, author, note)` holds where every word of `q`
+// starts a word in one of the fields, upper and lower case being equal.
+//
+// The rule is ours, not the text-search parser's of the database: a word is a run
+// of letters and digits, so `4711` finds `INV-4711`.  The same records are kept
+// three ways (columns, one JSON document, an event stream); the database cuts the
+// words of the first and the app those of the other two, and every question has to
+// be answered alike.
+system WordSearch {
+  subdomain Core {
+    context Library has handlers {
+      aggregate Book has crud {
+        code: string
+        title: string
+        author: string
+        note: string?
+      }
+      aggregate Card has crud {
+        code: string
+        title: string
+        author: string
+        note: string?
+      }
+      event Filed { entry: Entry id, code: string, title: string, author: string, note: string? }
+      aggregate Entry persistedAs: eventLog {
+        code: string
+        title: string
+        author: string
+        note: string?
+        create file(code: string, title: string, author: string, note: string?) {
+          emit Filed { entry: id, code: code, title: title, author: author, note: note }
+        }
+        apply(e: Filed) { code := e.code  title := e.title  author := e.author  note := e.note }
+      }
+      aggregate Loan has crud { book: Book id  reader: string }
+
+      criterion BookWords(q: string?) of Book = matches(q, title, author, note)
+      criterion CardWords(q: string?) of Card = matches(q, title, author, note)
+      criterion EntryWords(q: string?) of Entry = matches(q, title, author, note)
+      // Beside other conditions, negated, and over the rows an `exists` reads.
+      criterion BookWithout(q: string, author: string) of Book as b =
+        not matches(q, b.title) and (b.author == author or matches(author, b.note))
+      criterion LentTo(q: string) of Book =
+        exists Loan as l where l.book == this.id and matches(q, l.reader)
+
+      query FindBooks { q: string? }
+      queryHandler FindBooks(query: FindBooks): string[] {
+        let found = Book.all(BookWords(query.q), sort: [code])
+        return found.map(b => b.code)
+      }
+      query FindCards { q: string? }
+      queryHandler FindCards(query: FindCards): string[] {
+        let found = Card.all(CardWords(query.q), sort: [code])
+        return found.map(c => c.code)
+      }
+      query FindEntries { q: string? }
+      queryHandler FindEntries(query: FindEntries): string[] {
+        let found = Entry.all(EntryWords(query.q), sort: [code])
+        return found.map(r => r.code)
+      }
+      query FindBooksWithout { q: string  author: string }
+      queryHandler FindBooksWithout(query: FindBooksWithout): string[] {
+        let found = Book.all(BookWithout(query.q, query.author), sort: [code])
+        return found.map(b => b.code)
+      }
+      query FindLent { q: string }
+      queryHandler FindLent(query: FindLent): string[] {
+        let found = Book.all(LentTo(query.q), sort: [code])
+        return found.map(b => b.code)
+      }
+      query BookPage { q: string? }
+      queryHandler BookPage(query: BookPage): Book paged {
+        let found = Book.all(BookWords(query.q), sort: [code])
+        return found
+      }
+    }
+  }
+
+  api LibraryApi has routes(of: Core) {
+    route GET "/search/books" send Library.FindBooks
+    route GET "/search/cards" send Library.FindCards
+    route GET "/search/entries" send Library.FindEntries
+    route GET "/search/without" send Library.FindBooksWithout
+    route GET "/search/lent" send Library.FindLent
+    route GET "/search/page" send Library.BookPage
+  }
+  storage primary { type: postgres }
+  resource shelf {
+    for: Library, kind: state, use: primary,
+    shape: { Card: document },
+    index: [Book.search(title, author, note), Book.code]
+  }
+  resource shelfLog { for: Library, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Library]
+    resources: [shelf, shelfLog]
+    serves: LibraryApi
+    port: 4000
+  }
+
+  test e2e "a word search answers alike however the rows are kept" against d {
+    let a = LibraryApi.createBook(code: "A", title: "The Lord of the Rings", author: "J. R. R. Tolkien", note: null)
+    let b = LibraryApi.createBook(code: "B", title: "Invoice INV-4711", author: "Ann O'Neil", note: "Paid, 50% off; see ann@example.com/list_2")
+    LibraryApi.createBook(code: "C", title: "ÖSTERREICH im Überblick", author: "Дверь", note: "ring")
+    LibraryApi.createCard(code: "A", title: "The Lord of the Rings", author: "J. R. R. Tolkien", note: null)
+    LibraryApi.createCard(code: "B", title: "Invoice INV-4711", author: "Ann O'Neil", note: "Paid, 50% off; see ann@example.com/list_2")
+    LibraryApi.createCard(code: "C", title: "ÖSTERREICH im Überblick", author: "Дверь", note: "ring")
+    LibraryApi.fileEntry(code: "A", title: "The Lord of the Rings", author: "J. R. R. Tolkien", note: null)
+    LibraryApi.fileEntry(code: "B", title: "Invoice INV-4711", author: "Ann O'Neil", note: "Paid, 50% off; see ann@example.com/list_2")
+    LibraryApi.fileEntry(code: "C", title: "ÖSTERREICH im Überblick", author: "Дверь", note: "ring")
+
+    // Two words, each the start of a word, in two fields, in any case.
+    expect(LibraryApi.findBooks(q: "TOLK ring").join(",")).toBe("A")
+    expect(LibraryApi.findCards(q: "TOLK ring").join(",")).toBe("A")
+    expect(LibraryApi.findEntries(q: "TOLK ring").join(",")).toBe("A")
+    // Only the start of a word is found.
+    expect(LibraryApi.findBooks(q: "olkien").length).toBe(0)
+    expect(LibraryApi.findCards(q: "olkien").length).toBe(0)
+    expect(LibraryApi.findEntries(q: "olkien").length).toBe(0)
+    // Every word has to be found.
+    expect(LibraryApi.findBooks(q: "ring paid").length).toBe(0)
+    expect(LibraryApi.findCards(q: "ring paid").length).toBe(0)
+    expect(LibraryApi.findEntries(q: "ring paid").length).toBe(0)
+    // A number behind a dash, and both halves of the written number.
+    expect(LibraryApi.findBooks(q: "4711").join(",")).toBe("B")
+    expect(LibraryApi.findCards(q: "4711").join(",")).toBe("B")
+    expect(LibraryApi.findEntries(q: "4711").join(",")).toBe("B")
+    expect(LibraryApi.findBooks(q: "inv-4711").join(",")).toBe("B")
+    expect(LibraryApi.findCards(q: "inv-4711").join(",")).toBe("B")
+    expect(LibraryApi.findEntries(q: "inv-4711").join(",")).toBe("B")
+    // An apostrophe, an address and an underscore end a word.
+    expect(LibraryApi.findBooks(q: "neil example list 2").join(",")).toBe("B")
+    expect(LibraryApi.findCards(q: "neil example list 2").join(",")).toBe("B")
+    expect(LibraryApi.findEntries(q: "neil example list 2").join(",")).toBe("B")
+    // Letters of other scripts, and their lower case.
+    expect(LibraryApi.findBooks(q: "öster ДВ").join(",")).toBe("C")
+    expect(LibraryApi.findCards(q: "öster ДВ").join(",")).toBe("C")
+    expect(LibraryApi.findEntries(q: "öster ДВ").join(",")).toBe("C")
+    // What means something to the text search of the database is a separator here.
+    expect(LibraryApi.findBooks(q: "!ring:* & (tolkien | 'x')").length).toBe(0)
+    expect(LibraryApi.findCards(q: "!ring:* & (tolkien | 'x')").length).toBe(0)
+    expect(LibraryApi.findEntries(q: "!ring:* & (tolkien | 'x')").length).toBe(0)
+    expect(LibraryApi.findBooks(q: "'ring':* \\ <-> tolkien").join(",")).toBe("A")
+    expect(LibraryApi.findCards(q: "'ring':* \\ <-> tolkien").join(",")).toBe("A")
+    expect(LibraryApi.findEntries(q: "'ring':* \\ <-> tolkien").join(",")).toBe("A")
+    expect(LibraryApi.findBooks(q: "50%").join(",")).toBe("B")
+    expect(LibraryApi.findCards(q: "50%").join(",")).toBe("B")
+    expect(LibraryApi.findEntries(q: "50%").join(",")).toBe("B")
+    // Nothing to look for finds everything.
+    expect(LibraryApi.findBooks(q: "").join(",")).toBe("A,B,C")
+    expect(LibraryApi.findCards(q: "").join(",")).toBe("A,B,C")
+    expect(LibraryApi.findEntries(q: "").join(",")).toBe("A,B,C")
+    expect(LibraryApi.findBooks(q: " - % ").join(",")).toBe("A,B,C")
+    expect(LibraryApi.findCards(q: " - % ").join(",")).toBe("A,B,C")
+    expect(LibraryApi.findEntries(q: " - % ").join(",")).toBe("A,B,C")
+    // Left out, as empty.
+    expect(LibraryApi.findBooks().length).toBe(3)
+    expect(LibraryApi.findCards().length).toBe(3)
+    expect(LibraryApi.findEntries().length).toBe(3)
+
+    // Negated, beside another condition, over an empty note, and inside an `exists`.
+    expect(LibraryApi.findBooksWithout(q: "invoice", author: "Дверь").join(",")).toBe("C")
+    expect(LibraryApi.findBooksWithout(q: "lord", author: "paid").join(",")).toBe("B")
+    LibraryApi.createLoan(book: b.id, reader: "Mary-Ann Evans")
+    expect(LibraryApi.findLent(q: "ann ev").join(",")).toBe("B")
+    expect(LibraryApi.findLent(q: "tolkien").length).toBe(0)
+
+    // The page and its count are both searched.
+    expect(LibraryApi.bookPage(q: "ring", page: 1, pageSize: 1).total).toBe(2)
+    expect(LibraryApi.bookPage(q: "ring", page: 2, pageSize: 1).items.length).toBe(1)
+
+    // A changed row is found by its new words only.
+    LibraryApi.updateBook(id: a.id, code: "A", title: "The Hobbit", author: "J. R. R. Tolkien", note: null)
+    expect(LibraryApi.findBooks(q: "ring").join(",")).toBe("C")
+    expect(LibraryApi.findBooks(q: "hob").join(",")).toBe("A")
+  }
+}
+
+language Domain {
+  term Book { plural: Books }
+  term Card { plural: Cards }
+  term Entry { plural: Entries }
+  term Loan { plural: Loans }
+}

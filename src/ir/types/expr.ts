@@ -148,6 +148,10 @@ export type ExprIR =
          *  record's members and the call's rendering come from the plan
          *  (`src/ir/plan/snapshot.ts`); the call itself keeps `callKind: "free"`. */
         stdlibSnapshot?: { fn: "snapshot" | "changes"; aggregate: string };
+        /** Set on `matches(q, title, note)` (`src/util/word-search.ts`): the
+         *  first argument is what is asked, the others are the searched fields.
+         *  The call itself keeps `callKind: "free"`. */
+        stdlibMatches?: true;
       } & CallShape &
         CallTarget)
     | {

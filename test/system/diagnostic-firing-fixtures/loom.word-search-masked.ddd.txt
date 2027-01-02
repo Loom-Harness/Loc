@@ -1,0 +1,10 @@
+system Shop {
+  user { id: string  vip: bool }
+  subdomain Core {
+    context Ordering has handlers {
+      aggregate Task has crud { title: string mask unless currentUser.vip }
+      criterion Found(q: string) of Task = matches(q, title)
+    }
+  }
+}
+language Domain { term Task { plural: Tasks } }

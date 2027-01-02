@@ -149,6 +149,7 @@ import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { declaredEvent } from "../../util/view-names.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead, isNeverRead } from "../../util/wire-access.js";
+import { hasWordSearch } from "../../util/word-search.js";
 import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -669,6 +670,13 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         .filter((r) => r.contextName === ctx.name && r.rowSecurity !== undefined)
         .map((r) => ({ what: `resource '${r.name}'`, source: r.name })),
   },
+  "clause:searchIndex@resource": {
+    label: "a word index (`index: [Task.search(title)]`)",
+    backend: (ctx, sys) =>
+      sys.resources
+        .filter((r) => r.contextName === ctx.name && r.manualIndexes.some((i) => i.search))
+        .map((r) => ({ what: `resource '${r.name}'`, source: r.name })),
+  },
   "contains:repeated@aggregate": {
     label: "a part type contained more than once",
     backend: (ctx) =>
@@ -861,6 +869,27 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "expr:matches@query": {
+    label: "a word search in a query condition (`matches(q, this.title)`)",
+    backend: (ctx) => [
+      ...queryConditions(ctx, hasWordSearch),
+      // Also one only a capability `filter` names.
+      ...ctx.criteria
+        .filter((c) => hasWordSearch(c.body))
+        .map((c) => ({
+          what: `criterion '${c.name}'`,
+          source: `${ctx.name}/${c.name}`,
+          origin: c.origin,
+        })),
+      ...ctx.projections
+        .filter((p) => p.query?.filter && hasWordSearch(p.query.filter))
+        .map((p) => ({
+          what: `projection '${p.name}'`,
+          source: `${ctx.name}/projection/${p.name}`,
+          origin: p.origin,
+        })),
+    ],
   },
   "expr:paramTerm@query": {
     label: "a query condition that reads only parameters (`type == null`)",

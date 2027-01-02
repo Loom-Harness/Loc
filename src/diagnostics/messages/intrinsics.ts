@@ -10,9 +10,18 @@
 import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["intrinsic"] as const;
+export const segments = ["intrinsic", "word"] as const;
 
 export const messages = {
+  "loom.word-search-position": () =>
+    "`matches(q, …)` is a query condition: write it in a `criterion`, or in the `where` of a `retrieval` or a `projection`. " +
+    "For one string in hand, use `text.contains(q)`.",
+  "loom.word-search-args": () =>
+    "`matches` takes the text to look for, then the fields to look in, by position: `matches(q, title, note)`.",
+  "loom.word-search-args#type": (p: { actual: unknown }) =>
+    `\`matches\` takes a string and string fields, got '${p.actual}'.`,
+  "loom.word-search-masked": (p: { field: unknown }) =>
+    `\`matches\` cannot search '${p.field}': the field has a \`mask unless\`, and a hit would tell a caller who may not read it a word of its value. Leave the field out of the search.`,
   "loom.intrinsic-bare": (p: { member: unknown; signature: unknown }) =>
     `'${p.member}' is an intrinsic operation and needs a call — write '.${p.member}${p.signature})'.`,
   "loom.intrinsic-arity": (p: { member: unknown; expected: unknown; signature: unknown }) =>

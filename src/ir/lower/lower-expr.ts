@@ -140,6 +140,7 @@ import {
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
+import { MATCHES_FN } from "../../util/word-search.js";
 import { findVerb, type ResourceVerbDef } from "../resource-verbs.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import { variantTag } from "../stdlib/unions.js";
@@ -1016,6 +1017,21 @@ function applySuffixToRecv(
             recvType: { kind: "primitive", name: "duration" },
           };
         }
+      }
+      if (callKind === "free" && recv.name === MATCHES_FN) {
+        const bool: TypeIR = { kind: "primitive", name: "bool" };
+        return {
+          recv: {
+            kind: "call",
+            callKind: "free",
+            name: recv.name,
+            args,
+            ...(named ? { argNames } : {}),
+            resultType: bool,
+            stdlibMatches: true,
+          },
+          recvType: bool,
+        };
       }
       const snapshotCall =
         callKind === "free" && (recv.name === SNAPSHOT_FN || recv.name === CHANGES_FN)

@@ -476,6 +476,8 @@ export const messages = {
   }) =>
     `${p.label}: \`index:\` references '${p.entity}.${p.col}', but '${p.col}' is not a field on '${p.entity}'.` +
     didYouMean(p.suggestion),
+  "loom.resource-index-not-text": (p: { label: unknown; entity: unknown; col: unknown }) =>
+    `${p.label}: \`index: [${p.entity}.search(…)]\` indexes the words of string fields, and '${p.entity}.${p.col}' is not a string.`,
   "loom.resource-index-no-column": (p: {
     label: unknown;
     entity: unknown;
