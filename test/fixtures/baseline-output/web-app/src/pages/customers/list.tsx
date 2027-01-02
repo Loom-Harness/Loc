@@ -48,7 +48,10 @@ export default function CustomerList() {
         { customers.isError && (
           <Alert variant="destructive"><AlertDescription>{t("WebApp.page.List.alert.4hka48", "Couldn't load customers")}</AlertDescription></Alert>
         ) }
-        { customers.data && customers.data.items.length === 0 && (
+        { customers.data && customers.data.items.length === 0 && customers.data.totalPages > 0 && (
+          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3" data-testid="past-last-page"><p className="text-sm text-muted-foreground">{t("chrome.pastLastPage", "This page is past the end of the list.")}</p><Button type="button" variant="outline" size="sm" onClick={() => setPageNum(customers.data?.totalPages ?? 1)}>{t("chrome.showLastPage", "Show the last page")}</Button></div>
+        ) }
+        { customers.data && customers.data.items.length === 0 && customers.data.totalPages === 0 && (
           <div className="flex min-h-[200px] items-center justify-center"><p className="text-sm text-muted-foreground">{t("WebApp.page.List.empty.u6pr2h", "No customers yet.")}</p></div>
         ) }
         { customers.data && customers.data.items.length > 0 && (

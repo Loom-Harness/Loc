@@ -51,7 +51,10 @@ export default function OrderList() {
         { orders.isError && (
           <Alert variant="destructive"><AlertDescription>{t("WebApp.page.List.alert.cpshqe", "Couldn't load orders")}</AlertDescription></Alert>
         ) }
-        { orders.data && orders.data.items.length === 0 && (
+        { orders.data && orders.data.items.length === 0 && orders.data.totalPages > 0 && (
+          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3" data-testid="past-last-page"><p className="text-sm text-muted-foreground">{t("chrome.pastLastPage", "This page is past the end of the list.")}</p><Button type="button" variant="outline" size="sm" onClick={() => setPageNum(orders.data?.totalPages ?? 1)}>{t("chrome.showLastPage", "Show the last page")}</Button></div>
+        ) }
+        { orders.data && orders.data.items.length === 0 && orders.data.totalPages === 0 && (
           <div className="flex min-h-[200px] items-center justify-center"><p className="text-sm text-muted-foreground">{t("WebApp.page.List.empty.louti1", "No orders yet.")}</p></div>
         ) }
         { orders.data && orders.data.items.length > 0 && (

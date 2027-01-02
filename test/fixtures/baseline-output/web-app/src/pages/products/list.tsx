@@ -49,7 +49,10 @@ export default function ProductList() {
         { products.isError && (
           <Alert variant="destructive"><AlertDescription>{t("WebApp.page.List.alert.qx0ntz", "Couldn't load products")}</AlertDescription></Alert>
         ) }
-        { products.data && products.data.items.length === 0 && (
+        { products.data && products.data.items.length === 0 && products.data.totalPages > 0 && (
+          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3" data-testid="past-last-page"><p className="text-sm text-muted-foreground">{t("chrome.pastLastPage", "This page is past the end of the list.")}</p><Button type="button" variant="outline" size="sm" onClick={() => setPageNum(products.data?.totalPages ?? 1)}>{t("chrome.showLastPage", "Show the last page")}</Button></div>
+        ) }
+        { products.data && products.data.items.length === 0 && products.data.totalPages === 0 && (
           <div className="flex min-h-[200px] items-center justify-center"><p className="text-sm text-muted-foreground">{t("WebApp.page.List.empty.nnvlb2", "No products yet.")}</p></div>
         ) }
         { products.data && products.data.items.length > 0 && (
