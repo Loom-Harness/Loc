@@ -77,7 +77,6 @@ import {
   type DeclaredSystemIR,
   type ExprIR,
   exprUsesCurrentUser,
-  type OperationIR,
   type PolicyReadGateIR,
   type SystemIR,
   type WorkflowStmtIR,
