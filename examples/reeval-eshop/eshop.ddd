@@ -17,7 +17,6 @@ system EShop {
         read CatalogBrand requires true
         read CatalogType requires true
         read CatalogItem requires true
-        read DeadLetter requires CatalogAdmin()
       }
 
       aggregate CatalogBrand is optimisticallyConcurrent, has crud(requires: CatalogAdmin) {
@@ -109,7 +108,7 @@ system EShop {
       criterion ItemsIn(ids: CatalogItem id[]) of CatalogItem = ids.contains(this.id)
       published payload ItemInfo { item: CatalogItem id, name: string, price: money, stock: int }
       published query ItemInfos { ids: CatalogItem id[] }
-      queryHandler ItemInfosHandler(q: ItemInfos): ItemInfo[] requires true {
+      queryHandler ItemInfos(q: ItemInfos): ItemInfo[] requires true {
         let items = CatalogItem.all(ItemsIn(q.ids))
         return items.map(i => ItemInfo { item: i.id, name: i.name, price: i.price, stock: i.availableStock })
       }
@@ -117,7 +116,6 @@ system EShop {
       // Takes the stock of every line of an order, or of none.
       published event StockConfirmed { order: Ordering.Order id }
       published event StockRejected { order: Ordering.Order id, missing: CatalogItem id[] }
-      channel StockEvents { carries: [StockConfirmed, StockRejected, ItemPriceChanged]  delivery: queue  retention: work }
 
       workflow StockKeeping {
         on(e: Ordering.OrderAwaitingValidation) {
@@ -153,17 +151,17 @@ system EShop {
         unique (owner)
 
         internal create(owner: string) requires owner == currentUser.id { }
-        operation addItem(product: Catalog.CatalogItem id, quantity: int) requires owner == currentUser.id {
+        internal operation addItem(product: Catalog.CatalogItem id, quantity: int) requires owner == currentUser.id {
           precondition someUnits: quantity > 0
           for i in items { if i.product == product { i.quantity += quantity } }
           if not items.any(i => i.product == product) { items += BasketItem { product: product, quantity: quantity } }
         }
-        operation setQuantity(product: Catalog.CatalogItem id, quantity: int) requires owner == currentUser.id {
+        internal operation setQuantity(product: Catalog.CatalogItem id, quantity: int) requires owner == currentUser.id {
           precondition notNegative: quantity >= 0
           if quantity == 0 { items := items.where(i => i.product != product) }
           else { for i in items { if i.product == product { i.quantity := quantity } } }
         }
-        operation clear() requires owner == currentUser.id { items := [] }
+        internal operation clear() requires owner == currentUser.id { items := [] }
       }
 
       command AddToMyBasket { product: Catalog.CatalogItem id, quantity: int }
@@ -177,15 +175,20 @@ system EShop {
       }
 
       published valueObject BasketLine { product: Catalog.CatalogItem id, name: string, unitPrice: money, quantity: int, cost: money }
+      command ChangeMyBasket { product: Catalog.CatalogItem id, quantity: int }
+      commandHandler ChangeMyBasket(cmd: ChangeMyBasket) requires SignedIn() {
+        let b = Basket.getBy(owner: currentUser.id)
+        b.setQuantity(cmd.product, cmd.quantity)
+      }
       published command EmptyMyBasket { }
-      commandHandler EmptyMyBasketHandler(cmd: EmptyMyBasket) requires SignedIn() {
+      commandHandler EmptyMyBasket(cmd: EmptyMyBasket) requires SignedIn() {
         let b = Basket.getBy(owner: currentUser.id)
         b.clear()
       }
 
-      published payload BasketView { basket: Basket id?, lines: BasketLine[], total: money }
+      published payload BasketView { lines: BasketLine[], total: money }
       published query MyBasket { }
-      queryHandler MyBasketHandler(q: MyBasket): BasketView requires SignedIn() {
+      queryHandler MyBasket(q: MyBasket): BasketView requires SignedIn() {
         if let b = Basket.findBy(owner: currentUser.id) {
           let infos = send Catalog.ItemInfos { ids: b.items.map(i => i.product) }
           let lines = infos.map(p => BasketLine {
@@ -193,9 +196,9 @@ system EShop {
             quantity: b.items.where(i => i.product == p.item).sum(i => i.quantity),
             cost: p.price * b.items.where(i => i.product == p.item).sum(i => i.quantity)
           })
-          return BasketView { basket: b.id, lines: lines, total: lines.sum(l => l.cost) }
+          return BasketView { lines: lines, total: lines.sum(l => l.cost) }
         } else {
-          return BasketView { basket: null, lines: [], total: 0 }
+          return BasketView { lines: [], total: 0 }
         }
       }
     }
@@ -270,6 +273,7 @@ system EShop {
           }
         }
         derived total: money = lines.sum(l => l.units * l.unitPrice)
+        derived display: string = `Order of {customerName}`
         invariant hasLines: lines.count > 0
 
         internal create(customer: string, customerName: string, address: Address, cardToken: string, items: NewLine[])
@@ -336,6 +340,7 @@ system EShop {
       published event OrderPaid { order: Order id }
       published event OrderShipped { order: Order id, customerName: string }
       published event OrderCancelled { order: Order id, lines: StockLine[], stockTaken: bool }
+      // Only this context names its channel: a port beside two durable channels crashes the generator (#9459).
       channel OrderEvents {
         carries: [PaymentMethodVerified, OrderStarted, OrderAwaitingValidation, OrderStockConfirmed, OrderPaid, OrderShipped, OrderCancelled, GraceOver]
         delivery: queue  retention: work
@@ -397,7 +402,6 @@ system EShop {
       policy {
         read WebhookSubscription requires currentUser.id != "" or currentUser.isSystem
         allow local on WebhookSubscription as w where w.owner == currentUser.id
-        read DeadLetter requires currentUser.role == storeAdmin
       }
 
       aggregate WebhookSubscription {
@@ -431,7 +435,6 @@ system EShop {
 
       criterion OfType(t: WebhookType) of WebhookSubscription = this.type == t
       event WebhookDue { subscription: WebhookSubscription id, body: string }
-      channel Deliveries { carries: WebhookDue  delivery: queue  retention: work }
       workflow Notify {
         on(e: Ordering.OrderShipped) {
           for s in WebhookSubscription.all(OfType(OrderShipped)) { emit WebhookDue { subscription: s.id, body: `{e.order}` } }
@@ -468,6 +471,7 @@ system EShop {
     route GET "/catalog/search" send Catalog.SearchItems
     route GET "/basket" send Baskets.MyBasket
     route POST "/basket/items" send Baskets.AddToMyBasket
+    route POST "/basket/items/{product}" send Baskets.ChangeMyBasket
     route GET "/orders/mine" send Ordering.MyOrders
     route POST "/orders/checkout" send Ordering.PlaceOrder
     route POST "/webhooks/subscribe" send Webhooks.Subscribe
@@ -483,6 +487,242 @@ system EShop {
     auth: required
     port: 4000
   }
+
+  // ------------------------------------------------------------------ Pages
+  ui Store {
+    frame: Frame {
+      banner: {
+        start: Anchor { "eShop", to: Home() },
+        end: Group { currentUser != null ? Text { currentUser.name } : Text { "Guest" }, Session {} }
+      },
+      nav: MainNav {},
+      notFound: Empty { "Page not found" }
+    }
+    component Session() {
+      action enter() { signIn() }
+      action leave() { signOut() }
+      body: currentUser != null ? Button { "Sign out", onClick: leave, variant: "secondary" } : Button { "Sign in", onClick: enter }
+    }
+    component MainNav() {
+      body: Nav {
+        NavLink { Home() }, NavLink { MyBasketPage() }, NavLink { MyOrdersPage() }, NavLink { MyWebhooks() },
+        NavSection { "Store admin", NavLink { Admin.Items() }, NavLink { Admin.Lookups() }, NavLink { Admin.AllOrders() } }
+      }
+    }
+
+    component Filters(pickBrand: action(CatalogBrand id), pickType: action(CatalogType id), clear: action) {
+      body: Stack {
+        QueryView { of: ShopApi.listCatalogBrands(page: 1, pageSize: 50), paged: true, data: rows => Toolbar {
+          Text { "Brand" }, For { each: rows.items, b => Button { b.brand, onClick: e => pickBrand(b.id), variant: "secondary" } } } },
+        QueryView { of: ShopApi.listCatalogTypes(page: 1, pageSize: 50), paged: true, data: rows => Toolbar {
+          Text { "Type" }, For { each: rows.items, t => Button { t.label, onClick: e => pickType(t.id), variant: "secondary" } } } },
+        Button { "Clear filters", onClick: clear, variant: "ghost" }
+      }
+    }
+
+    page Home {
+      route: "/"
+      title: "Catalog"
+      requires true
+      state { text: string = ""  brand: CatalogBrand id?  type: CatalogType id?  pageNum: int = 1 }
+      action pickBrand(b: CatalogBrand id) { brand := b  pageNum := 1 }
+      action pickType(t: CatalogType id) { type := t  pageNum := 1 }
+      action clear() { brand := null  type := null  text := ""  pageNum := 1 }
+      action back() { pageNum -= 1 }
+      action more() { pageNum += 1 }
+      body: Stack {
+        Heading { "Catalog", level: 1 },
+        Field { "Search by name", bind: text },
+        Filters { pickBrand: pickBrand, pickType: pickType, clear: clear },
+        QueryView {
+          of: ShopApi.searchItems(text: text, brand: brand, type: type, page: pageNum, pageSize: 9, sortKey: "name"),
+          paged: true,
+          loading: Loader {},
+          error: Alert { "The catalog could not be read." },
+          empty: Empty { "No product matches." },
+          data: rows => Stack {
+            Grid { For { each: rows.items, i => Card {
+              i.picture != null ? Image { i.picture.url, alt: i.name } : Text { "No picture" },
+              Anchor { i.name, to: ItemPage(i.id) },
+              Money { i.price, currency: "USD" },
+              i.availableStock > 0 ? Badge { "In stock" } : Badge { "Sold out" }
+            } } },
+            Group {
+              Button { "Previous", onClick: back, disabled: pageNum <= 1, variant: "secondary" },
+              Text { `Page {rows.page} of {rows.totalPages}` },
+              Button { "Next", onClick: more, disabled: pageNum >= rows.totalPages, variant: "secondary" }
+            }
+          }
+        }
+      }
+    }
+
+    page ItemPage(id: CatalogItem id) {
+      route: "/items/:id"
+      title: "Product"
+      requires true
+      body: QueryView {
+        of: ShopApi.getCatalogItemById(id: id), single: true, loading: Loader {}, empty: Empty { "No such product." },
+        data: i => Stack {
+          Heading { i.name, level: 1 },
+          i.picture != null ? Image { i.picture.url, alt: i.name } : Text { "No picture" },
+          Text { i.description ?? "" },
+          Money { i.price, currency: "USD" },
+          Text { `{i.availableStock} in stock` },
+          currentUser != null
+            ? Card { OperationForm { ShopApi.addToMyBasket(product: i.id), then: navigate(MyBasketPage()) } }
+            : Text { "Sign in to buy." }
+        }
+      }
+    }
+
+    component BasketRow(line: BasketLine) {
+      action remove() {
+        match await ShopApi.changeMyBasket(product: line.product, quantity: 0) {
+          Ok => { toast("Removed") }
+          else => { toast("Could not change the basket") }
+        }
+      }
+      body: Group {
+        Anchor { line.name, to: ItemPage(line.product) },
+        Money { line.unitPrice, currency: "USD" },
+        Text { `x {line.quantity}` },
+        Money { line.cost, currency: "USD" },
+        Modal { trigger: Button { "Change quantity", variant: "secondary" }, title: "Change quantity",
+                OperationForm { ShopApi.changeMyBasket(product: line.product) } },
+        Button { "Remove", onClick: remove, variant: "ghost" }
+      }
+    }
+    page MyBasketPage {
+      route: "/basket"
+      title: "Basket"
+      body: Stack {
+        Heading { "Your basket", level: 1 },
+        QueryView { of: ShopApi.myBasket(), single: true, loading: Loader {},
+          data: v => v.lines.count == 0
+            ? Empty { "Your basket is empty." }
+            : Stack {
+                For { each: v.lines, l => BasketRow { line: l } },
+                Stat { "Total", Money { v.total, currency: "USD" } },
+                Button { "Check out", to: CheckoutPage() }
+              } }
+      }
+    }
+    page CheckoutPage {
+      route: "/checkout"
+      title: "Checkout"
+      body: Stack {
+        Heading { "Checkout", level: 1 },
+        QueryView { of: ShopApi.myBasket(), single: true, data: v => Stat { "To pay", Money { v.total, currency: "USD" } } },
+        Card { OperationForm { ShopApi.placeOrder, then: navigate(MyOrdersPage()) } }
+      }
+    }
+
+    page MyOrdersPage {
+      route: "/orders"
+      title: "My orders"
+      state { pageNum: int = 1 }
+      body: Stack {
+        Heading { "My orders", level: 1 },
+        QueryView { of: ShopApi.myOrders(page: pageNum, pageSize: 10, sortKey: "orderDate", sortDir: "desc"), paged: true,
+          loading: Loader {}, empty: Empty { "You have no orders yet." },
+          data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages,
+            Column { "Order", o => Anchor { "Open", to: OrderPage(o.id) } },
+            Column { "Date", o => DateDisplay { o.orderDate } },
+            Column { "Products", o => Text { o.lines.map(l => `{l.units} x {l.productName}`).join(", ") } },
+            Column { "Total", o => Money { o.total, currency: "USD" } },
+            Column { "Status", o => EnumBadge { o.status } } } }
+      }
+    }
+    page OrderPage(id: Order id) {
+      route: "/orders/:id"
+      title: "Order"
+      body: QueryView { of: ShopApi.getOrderById(id: id), single: true, loading: Loader {}, empty: Empty { "No such order." },
+        data: o => Stack {
+          Heading { "Order", level: 1 },
+          Stack { fields(of: Order, from: o, except: [cardToken, customer]) },
+          Table { rows: o.lines, columns(of: OrderLine) },
+          actions(of: Order, via: [ShopApi], id: id, from: o)
+        } }
+    }
+
+    page MyWebhooks {
+      route: "/webhooks"
+      title: "Webhooks"
+      body: Stack {
+        Heading { "Webhook subscriptions", level: 1 },
+        Modal { trigger: Button { "Subscribe" }, title: "Subscribe",
+          OperationForm { ShopApi.subscribe, onResult: r => match r { AddressRefused a => toast(a.reason)  else => toast("Subscribed") } } },
+        QueryView { of: ShopApi.listWebhookSubscriptions(page: 1, pageSize: 50), paged: true, empty: Empty { "No subscriptions." },
+          data: rows => Table { rows: rows.items, Column { "Event", s => EnumBadge { s.type } }, Column { "Url", s => Text { s.destUrl } },
+                                Column { "Since", s => DateDisplay { s.createdAt } } } }
+      }
+    }
+
+    area Admin {
+      page Items {
+        route: "/admin/items"
+        title: "Products"
+        requires currentUser.role == storeAdmin
+        state { pageNum: int = 1, sortKey: string = "name", sortDir: string = "asc" }
+        body: Stack {
+          Heading { "Products", level: 1 },
+          Button { "New product", to: Admin.NewItem() },
+          QueryView { of: ShopApi.listCatalogItems(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir), paged: true,
+            loading: Loader {}, empty: Empty { "No products yet." },
+            data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+              Column { "Name", i => Anchor { i.name, to: Admin.EditItem(i.id) }, sortable: true, field: "name" },
+              columns(of: CatalogItem, except: [name, description, picture]) } }
+        }
+      }
+      page NewItem {
+        route: "/admin/items/new"
+        title: "New product"
+        requires currentUser.role == storeAdmin
+        body: Stack { Heading { "New product", level: 1 }, Card { CreateForm { ShopApi.createCatalogItem, then: navigate(Admin.Items()) } } }
+      }
+      page EditItem(id: CatalogItem id) {
+        route: "/admin/items/:id"
+        title: "Edit product"
+        requires currentUser.role == storeAdmin
+        body: QueryView { of: ShopApi.getCatalogItemById(id: id), single: true, loading: Loader {}, empty: Empty { "No such product." },
+          data: i => Stack {
+            Heading { i.name, level: 1 },
+            Stack { fields(of: CatalogItem, from: i) },
+            actions(of: CatalogItem, via: [ShopApi], id: id, from: i, except: [destroy]),
+            DestroyForm { ShopApi.destroyCatalogItem(id: id), then: navigate(Admin.Items()) }
+          } }
+      }
+      page Lookups {
+        route: "/admin/lookups"
+        title: "Brands and types"
+        requires currentUser.role == storeAdmin
+        body: Stack {
+          Heading { "Brands and types", level: 1 },
+          Card { Heading { "Brands", level: 2 }, Table { rows: ShopApi.listCatalogBrands(page: 1, pageSize: 50), columns(of: CatalogBrand) },
+                 Modal { trigger: Button { "New brand" }, title: "New brand", OperationForm { ShopApi.createCatalogBrand } } },
+          Card { Heading { "Types", level: 2 }, Table { rows: ShopApi.listCatalogTypes(page: 1, pageSize: 50), columns(of: CatalogType) },
+                 Modal { trigger: Button { "New type" }, title: "New type", OperationForm { ShopApi.createCatalogType } } }
+        }
+      }
+      page AllOrders {
+        route: "/admin/orders"
+        title: "All orders"
+        requires currentUser.role == storeAdmin
+        state { pageNum: int = 1, sortKey: string = "orderDate", sortDir: string = "desc" }
+        body: Stack {
+          Heading { "All orders", level: 1 },
+          QueryView { of: ShopApi.listOrders(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir), paged: true,
+            loading: Loader {}, empty: Empty { "No orders." },
+            data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+              Column { "Order", o => Anchor { "Open", to: OrderPage(o.id) } },
+              columns(of: Order, except: [customer, buyer, description, cardToken]) } }
+        }
+      }
+    }
+  }
+
+  deployable web { platform: web  targets: api  ui: Store { ShopApi: api }  auth: ui  design: shadcn  port: 3000 }
 }
 
 language ShopWords {
