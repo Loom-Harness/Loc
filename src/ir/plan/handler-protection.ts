@@ -11,6 +11,9 @@
 // reader enrichment gates nowhere (a workflow's instances in a command handler, an
 // `exists`) is unprotected whatever its declaration says.
 //
+// A gate that reads what the handler hands it counts only for the caller's own input
+// (`gate-inputs.ts`).
+//
 // `requires true` is a gate: the author's explicit word that the thing is open.
 
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
@@ -30,11 +33,11 @@ import { type Body, eachContextBody } from "../util/bodies.js";
 import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { handlerAction } from "../util/handler-action.js";
 import { concretesBelow } from "../util/inheritance.js";
-import { isDerivedGate } from "../util/op-gates.js";
 import { walkReachedExprs } from "../util/reached-exprs.js";
 import { listReadFind } from "../util/read-gates.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
-import { handlerFor } from "./command-bus.js";
+import { handlerFor, sentRecord } from "./command-bus.js";
+import { type CallInputs, type GateFacts, gatesDecide, hasOwnGate } from "./gate-inputs.js";
 import { lookupOp } from "./operation-lookup.js";
 import { declaredHandler } from "./route-handler.js";
 
@@ -65,6 +68,8 @@ export interface Unprotected {
     | "nothing"
     | "other";
   readonly name: string;
+  /** Its `requires` reads this input, which the handler fills in itself. */
+  readonly filled?: string;
 }
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
@@ -77,25 +82,18 @@ export interface ProtectionScope {
   readonly guarded: ReadonlySet<string>;
 }
 
-interface GateFacts {
-  kind: string;
-  readGateOf?: string;
-  maskWriteOf?: string;
-  maskLookup?: true;
-  calledOp?: string;
-}
-
-/** Whether a body holds a `requires` its author wrote for it, or a policy's write gate:
- *  a read gate enrichment puts on a handler authorizes the read, and a gate a mask or a
- *  called operation puts on it is not its own either (`isDerivedGate`). */
-export const hasOwnGate = (statements: readonly GateFacts[]): boolean =>
-  statements.some((s) => s.kind === "requires" && s.readGateOf === undefined && !isDerivedGate(s));
-
 const widens = (b: Bypassing | undefined): boolean =>
   b !== undefined && (b.bypassAll === true || (b.bypassCaps?.length ?? 0) > 0);
 
 const pastSoftDeleteAlone = (b: Bypassing | undefined): boolean =>
   b?.bypassAll !== true && b?.bypassCaps?.length === 1 && b.bypassCaps[0] === "softDeletable";
+
+/** How a handler is reached by a `send`; a routed one is reached by the caller. */
+interface Sent {
+  readonly from: readonly Handler[];
+  /** The fields of its record that hold what the caller sent. */
+  readonly fromCaller?: ReadonlySet<string>;
+}
 
 /** The first thing `handler` of `ctx` calls or reads that is not protected, or undefined
  *  when all of it is. */
@@ -103,10 +101,11 @@ export function firstUnprotected(
   handler: Handler,
   ctx: Context,
   scope: ProtectionScope,
-  sentFrom: readonly Handler[] = [],
+  sent: Sent = { from: [] },
 ): Unprotected | undefined {
   if (handler.extern) return { kind: "extern", name: handler.name };
-  return new HandlerWalk(handler, ctx, scope, [...sentFrom, handler]).first();
+  const path = [...sent.from, handler];
+  return new HandlerWalk(handler, ctx, scope, path, sent.fromCaller).first();
 }
 
 class HandlerWalk {
@@ -121,6 +120,7 @@ class HandlerWalk {
     private readonly ctx: Context,
     private readonly scope: ProtectionScope,
     private readonly path: readonly Handler[],
+    private readonly fromCaller: ReadonlySet<string> | undefined,
   ) {}
 
   first(): Unprotected | undefined {
@@ -151,6 +151,35 @@ class HandlerWalk {
   private need(holds: boolean, kind: Unprotected["kind"], name: string): void {
     if (holds) this.guarded = true;
     else this.miss(kind, name);
+  }
+
+  /** The gates of a called `body` decide about the caller. */
+  private gated(
+    body: readonly GateFacts[] | undefined,
+    inputs: CallInputs,
+    kind: Unprotected["kind"],
+    name: string,
+  ): void {
+    const answer = body ? gatesDecide(body, inputs) : undefined;
+    if (answer?.kind === "filled") this.found ??= { kind, name, filled: answer.input };
+    else this.need(answer?.kind === "holds", kind, name);
+  }
+
+  /** `value` is a field of the handler's record as the caller sent it. */
+  private handsOn(value: ExprIR | undefined): boolean {
+    if (value?.kind !== "member" || value.receiver.kind !== "ref") return false;
+    const on = value.receiver;
+    return (
+      on.refKind === "param" &&
+      this.handler.params.some((p) => p.name === on.name) &&
+      (this.fromCaller === undefined || this.fromCaller.has(value.member))
+    );
+  }
+
+  private handedOn(
+    fields: readonly { name: string; value: ExprIR | undefined }[],
+  ): ReadonlySet<string> {
+    return new Set(fields.filter((f) => this.handsOn(f.value)).map((f) => f.name));
   }
 
   /** `gate` runs before anything else the body does. */
@@ -210,21 +239,24 @@ class HandlerWalk {
       case "factory-let": {
         this.narrow(s.aggName, s);
         const create = factoryCreate(this.ctx.aggregates.find((a) => a.name === s.aggName));
-        this.need(create !== undefined && hasOwnGate(create.statements), "create", s.aggName);
+        const takes = create?.params.map((p) => p.name) ?? [];
+        const fromCaller = this.handedOn(s.fields);
+        const inputs: CallInputs = { takes, fromCaller };
+        this.gated(create?.statements, inputs, "create", s.aggName);
         break;
       }
       case "op-call": {
         const op = lookupOp(this.ctx, s.aggName, s.op);
-        this.need(
-          op !== undefined && hasOwnGate(op.statements),
-          "operation",
-          `${s.aggName}.${s.op}`,
-        );
+        const takes = op?.params.map((p) => p.name) ?? [];
+        const fromCaller = this.handedOn(takes.map((name, i) => ({ name, value: s.args[i] })));
+        this.gated(op?.statements, { takes, fromCaller }, "operation", `${s.aggName}.${s.op}`);
         break;
       }
       case "repo-delete": {
         const destroy = canonicalDestroy(this.ctx.aggregates.find((a) => a.name === s.aggName));
-        this.need(destroy !== null && hasOwnGate(destroy.statements), "destroy", s.aggName);
+        const takes = destroy?.params.map((p) => p.name) ?? [];
+        const inputs: CallInputs = { takes, fromCaller: new Set() };
+        this.gated(destroy?.statements, inputs, "destroy", s.aggName);
         break;
       }
       case "repo-let":
@@ -274,7 +306,7 @@ class HandlerWalk {
         if (s.over === "tenants") this.miss("every-tenant", s.varAggName);
         break;
       case "send":
-        this.send(s.context, s.record);
+        this.send(s);
         break;
       // The gates in the block are judged for another principal, or in another tenant
       // than the one the caller was admitted in.
@@ -305,7 +337,7 @@ class HandlerWalk {
   }
 
   /** A sent record runs its handler for the same caller. */
-  private send(context: string, record: string): void {
+  private send({ context, record, fields }: Extract<WorkflowStmtIR, { kind: "send" }>): void {
     const home = this.scope.contexts.find((c) => c.name === context);
     const caught = home && handlerFor(home, record)?.handler;
     if (!home || !caught || !this.scope.guarded.has(context)) {
@@ -316,20 +348,27 @@ class HandlerWalk {
       const create = home.workflows
         .find((w) => w.name === caught.workflow)
         ?.creates.find((c) => c.triggerKind === "command" && (c.name ?? "create") === caught.name);
-      const gated = create !== undefined && hasOwnGate(create.statements);
-      this.need(gated, "workflow-start", `${context}.${caught.workflow}`);
+      const takes = create?.params.map((p) => p.name) ?? [];
+      const inputs: CallInputs = { takes, fromCaller: this.handedOn(fields) };
+      this.gated(create?.statements, inputs, "workflow-start", `${context}.${caught.workflow}`);
       return;
     }
     const target = declaredHandler(caught.name, home)?.handler;
+    const fromCaller = this.handedOn(fields);
+    const inputs: CallInputs = {
+      takes: (sentRecord(home, record)?.fields ?? fields).map((f) => f.name),
+      fromCaller,
+      record: new Set(target?.params.map((p) => p.name)),
+    };
     if (target && hasOwnGate(target.statements)) {
-      this.guarded = true;
+      this.gated(target.statements, inputs, "handler", `${context}.${caught.name}`);
       return;
     }
     if (!target || this.path.includes(target)) {
       this.miss("handler", `${context}.${caught.name}`);
       return;
     }
-    const inner = firstUnprotected(target, home, this.scope, this.path);
+    const inner = firstUnprotected(target, home, this.scope, { from: this.path, fromCaller });
     if (!inner) this.guarded = true;
     else if (inner.kind === "nothing" || inner.kind === "extern")
       this.miss("handler", `${context}.${caught.name}`);

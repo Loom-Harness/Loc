@@ -37,10 +37,15 @@ system S {
       aggregate Note is softDeletable, optimisticallyConcurrent {
         text: string
         owner: string
+        open: bool = false
         unique (text)
         create(text: string, owner: string) ${GATE} { }
         operation mark(t: string) ${GATE} { text := t }
         operation loose(t: string) { text := t }
+        operation claim(by: string, t: string) requires by == this.owner { text := t }
+        operation keyed(by: string) requires true requires by == this.owner { text := by }
+        operation both(by: string) ${GATE} requires by == this.owner { text := by }
+        operation unopened() requires not this.open { open := true }
         destroy ${GATE} { }
       }
       aggregate Draft is optimisticallyConcurrent {
@@ -54,6 +59,11 @@ system S {
         text: string
         note: Note id
         create(text: string, note: Note id) ${GATE} { }
+      }
+      aggregate Gift is optimisticallyConcurrent {
+        text: string
+        by: string
+        create(text: string, by: string) requires by == "root" { }
       }
       criterion Texted(t: string) of Note = text == t
       criterion Drafted() of Note = exists Draft as d where d.note == this.id
@@ -80,6 +90,10 @@ system S {
       queryHandler GatedCount(q: GatedCount): int ${GATE} { let ns = Note.all(Texted(q.a))  return ns.count }
       query OpenCount { a: string }
       queryHandler OpenCount(q: OpenCount): int { let ss = Shut.all(Every)  return ss.count }
+      query Named { by: string  q: string }
+      queryHandler Named(q: Named): int requires q.by == "system" { return 1 }
+      query Relay { by: string }
+      queryHandler Relay(q: Relay): int { let n = send Named { by: q.by, q: "x" }  return n }
       query NoteCount { a: string }
       queryHandler NoteCount(q: NoteCount): int { let ns = Note.all(Texted(q.a))  return ns.count }
       command Ping { a: string  note: Note id  draft: Draft id }
@@ -145,6 +159,16 @@ const ACCEPTED: Readonly<Record<string, string>> = {
   "a gated projection": query(`let r = Closed.get()  return r.total`),
   "gated workflow instances": query(`let r = Flow.instance(q.note)  return 1`),
   "a domain service that reads what is gated": query(`return Reads.notes(q.a)`),
+  "the caller's own input, for a gate that reads it": command(
+    `let n = Note.get(cmd.note)  n.claim(cmd.a, "x")`,
+  ),
+  "a filled input, where another gate asks who is calling": command(
+    `let n = Note.get(cmd.note)  n.both("x")`,
+  ),
+  "a gate on the row's own state": command(`let n = Note.get(cmd.note)  n.unopened()`),
+  "the caller's own input for a create": command(`let g = Gift.create(text: "x", by: cmd.a)`),
+  "the caller's own input in a send": query(`let n = send Named { by: q.a, q: "x" }  return n`),
+  "the caller's own input in two sends": query(`let n = send Relay { by: q.a }  return n`),
   "a send to a gated handler": query(`let n = send GatedCount { a: q.a }  return n`),
   "a send to a handler that is itself protected": query(
     `let n = send NoteCount { a: q.a }  return n`,
@@ -182,6 +206,34 @@ const REFUSED: Readonly<Record<string, readonly [handler: string, names: string]
   "a send to an open handler": [
     query(`let n = send OpenCount { a: q.a }  return n`),
     "reads 'Shut'",
+  ],
+  "a literal the operation's gate reads": [
+    command(`let n = Note.get(cmd.note)  n.claim("root", cmd.a)`),
+    "calls 'Note.claim', whose `requires` reads 'by'",
+  ],
+  "a row's field the operation's gate reads": [
+    command(`let n = Note.get(cmd.note)  n.claim(n.owner, cmd.a)`),
+    "calls 'Note.claim', whose `requires` reads 'by'",
+  ],
+  "a `let` the operation's gate reads": [
+    command(`let n = Note.get(cmd.note)  let by = cmd.a  n.claim(by, cmd.a)`),
+    "calls 'Note.claim', whose `requires` reads 'by'",
+  ],
+  "a literal beside `requires true`": [
+    command(`let n = Note.get(cmd.note)  n.keyed("root")`),
+    "calls 'Note.keyed', whose `requires` reads 'by'",
+  ],
+  "a literal the create's gate reads": [
+    command(`let g = Gift.create(text: cmd.a, by: "root")`),
+    "creates 'Gift', whose `create` has a `requires` that reads 'by'",
+  ],
+  "a literal in a send to a gated handler": [
+    query(`let n = send Named { by: "system", q: q.a }  return n`),
+    "sends to 'Desk.Named', whose `requires` reads 'by'",
+  ],
+  "a literal one send further": [
+    query(`let n = send Relay { by: "system" }  return n`),
+    "sends to 'Desk.Named', whose `requires` reads 'by'",
   ],
   "an emit": [
     command(`let n = Note.get(cmd.note)  n.mark("x")  emit Pinged { note: cmd.a }`),

@@ -34,8 +34,19 @@ const OPEN_HANDLER: Readonly<Record<string, (name: string) => string>> = {
   nothing: () => "calls and reads nothing that has a gate of its own",
   other: (n) => `does something no gate guards ('${n}')`,
 };
-const openHandler = (open: { kind: string; name: string } | undefined): string => {
-  const why = open && OPEN_HANDLER[open.kind]?.(open.name);
+/** The same for a thing whose `requires` reads an input the handler fills in. */
+const FILLED_GATE: Readonly<Record<string, (name: string) => string>> = {
+  operation: (n) => `calls '${n}', whose \`requires\``,
+  create: (n) => `creates '${n}', whose \`create\` has a \`requires\` that`,
+  destroy: (n) => `removes '${n}', whose \`destroy\` has a \`requires\` that`,
+  handler: (n) => `sends to '${n}', whose \`requires\``,
+  "workflow-start": (n) => `starts workflow '${n}', whose \`create\` has a \`requires\` that`,
+};
+const openHandler = (open: { kind: string; name: string; filled?: string } | undefined): string => {
+  const filled = open?.filled && FILLED_GATE[open.kind]?.(open.name);
+  const why = filled
+    ? `${filled} reads '${open?.filled}', which the handler does not hand on from its caller unchanged`
+    : open && OPEN_HANDLER[open.kind]?.(open.name);
   return why ? `, and it ${why}` : "";
 };
 

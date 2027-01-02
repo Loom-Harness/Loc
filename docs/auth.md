@@ -204,6 +204,25 @@ export async function dispatchCountNotes(work: Work<StoreCaller>, q: CountNotes)
 | a read of a resource (`files.get`, `files.list`) | a `policy { read files requires … }` line names it |
 | a `send` | the handler it reaches declares a `requires`, or is itself protected by this rule |
 
+A called thing's `requires` may read what the call hands it (`requires code == this.code`).
+It then decides only where the handler hands on the caller's own input unchanged,
+`d.unlock(cmd.code)`.  A handler that fills the value in itself, with a literal, a row's
+field or a `let`, answers the gate in the caller's place:
+
+```ddd
+aggregate Door {
+  code: string
+  operation unlock(code: string) requires code == this.code { … }
+}
+commandHandler Open(cmd: Open) {       // refused: the caller never shows the code
+  let d = Door.get(cmd.door)
+  d.unlock(d.code)
+}
+```
+
+A second `requires` that asks who is calling (`currentUser.role == agent`) and reads no
+such value is enough on its own.
+
 If one thing is not, `loom.default-deny-ungated` stays and names it.  It also stays
 where no gate stands before what the body does: an `emit`, a change of a resource, a
 call of a port or another system's api, an `extern` handler, a read or create with
