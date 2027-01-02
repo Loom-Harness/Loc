@@ -1,0 +1,494 @@
+{
+  "format": 2,
+  "version": "20270104080151",
+  "parent": "20270103080151_initial",
+  "chain": "context",
+  "module": "Blog",
+  "name": "SummaryMinutes",
+  "storageName": "pg",
+  "host": "api",
+  "steps": [
+    {
+      "op": "renameColumn",
+      "table": "articles",
+      "schema": "blog",
+      "from": "description",
+      "to": "summary",
+      "type": {
+        "kind": "text"
+      }
+    },
+    {
+      "op": "addColumn",
+      "table": "articles",
+      "schema": "blog",
+      "column": {
+        "name": "minutes",
+        "type": {
+          "kind": "int"
+        },
+        "nullable": false,
+        "default": "1"
+      }
+    },
+    {
+      "op": "alterColumnDefault",
+      "table": "articles",
+      "schema": "blog",
+      "name": "minutes",
+      "from": "1"
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "articles",
+        "ownerModule": "Blog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "slug",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "''"
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "summary",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "body",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tag_list",
+            "type": {
+              "kind": "array",
+              "inner": {
+                "kind": "text"
+              }
+            },
+            "nullable": false
+          },
+          {
+            "name": "minutes",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tag_index",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "''"
+          },
+          {
+            "name": "author_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "author_id",
+            "refTable": "profiles",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "articles_slug_uq",
+            "table": "articles",
+            "columns": [
+              "slug"
+            ],
+            "unique": true
+          },
+          {
+            "name": "articles_author_id_idx",
+            "table": "articles",
+            "columns": [
+              "author_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "blog",
+        "savingShape": "relational",
+        "declaration": "Article"
+      },
+      {
+        "name": "comments",
+        "ownerModule": "Blog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "article_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "author_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "body",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "article_id",
+            "refTable": "articles",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "author_id",
+            "refTable": "profiles",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "comments_article_id_idx",
+            "table": "comments",
+            "columns": [
+              "article_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "comments_author_id_idx",
+            "table": "comments",
+            "columns": [
+              "author_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "blog",
+        "savingShape": "relational",
+        "declaration": "Comment"
+      },
+      {
+        "name": "favorites",
+        "ownerModule": "Blog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reader_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "article_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "reader_id",
+            "refTable": "profiles",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "article_id",
+            "refTable": "articles",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "favorites_reader_id_article_id_uq",
+            "table": "favorites",
+            "columns": [
+              "reader_id",
+              "article_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "favorites_reader_id_idx",
+            "table": "favorites",
+            "columns": [
+              "reader_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "favorites_article_id_idx",
+            "table": "favorites",
+            "columns": [
+              "article_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "blog",
+        "savingShape": "relational",
+        "declaration": "Favorite"
+      },
+      {
+        "name": "follows",
+        "ownerModule": "Blog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "follower_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "author_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "follower_id",
+            "refTable": "profiles",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "author_id",
+            "refTable": "profiles",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "follows_follower_id_author_id_uq",
+            "table": "follows",
+            "columns": [
+              "follower_id",
+              "author_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "follows_follower_id_idx",
+            "table": "follows",
+            "columns": [
+              "follower_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "follows_author_id_idx",
+            "table": "follows",
+            "columns": [
+              "author_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "blog",
+        "savingShape": "relational",
+        "declaration": "Follow"
+      },
+      {
+        "name": "profiles",
+        "ownerModule": "Blog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "account",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "''"
+          },
+          {
+            "name": "username",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "bio",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "image",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "profiles_account_uq",
+            "table": "profiles",
+            "columns": [
+              "account"
+            ],
+            "unique": true
+          },
+          {
+            "name": "profiles_username_uq",
+            "table": "profiles",
+            "columns": [
+              "username"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "blog",
+        "savingShape": "relational",
+        "declaration": "Profile"
+      }
+    ],
+    "appliedDataMigrations": [
+      "summary-and-minutes#rename:Article.description->summary"
+    ]
+  }
+}
