@@ -32,7 +32,7 @@ export async function publicPagesProbe(browser, origin) {
   const signOut = page.getByTestId("sign-out");
   const closedAt = async (path, body) => {
     // The sign-in screen stands alone: no frame around it, nothing of the page.
-    await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+    await page.getByTestId("sign-in-page").waitFor();
     if ((await page.getByRole("banner").count()) !== 0) throw new Error("the frame is up");
     await gone(page, body);
     const at = new URL(page.url()).pathname;

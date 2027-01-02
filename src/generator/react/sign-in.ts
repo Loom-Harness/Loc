@@ -65,7 +65,7 @@ export function SignIn({ failed }: { failed: boolean }) {
   }, [label]);
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
-      <Card className="w-full max-w-sm" data-testid="sign-in">
+      <Card className="w-full max-w-sm" data-testid="sign-in-page">
         <CardContent className="flex flex-col gap-6 p-8 text-center">
           <div className="flex flex-col gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{${app}}</h1>
