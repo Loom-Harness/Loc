@@ -1,0 +1,524 @@
+{
+  "format": 2,
+  "version": "20270105073250",
+  "parent": null,
+  "chain": "context",
+  "module": "Offers",
+  "name": "Initial",
+  "storageName": "shopDb",
+  "host": "shop",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "offers",
+        "ownerModule": "Offers",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "seller",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "model_year",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "frame_size",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "asking",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "photo",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Sent'",
+            "default": "'Sent'",
+            "enumOf": "OfferState",
+            "enumMembers": [
+              "Sent",
+              "Accepted",
+              "Declined"
+            ]
+          },
+          {
+            "name": "answer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "agreed",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          },
+          {
+            "name": "agreed_provenance",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true,
+            "lineageOf": "agreed"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "offers_photo_file_idx",
+            "table": "offers",
+            "columns": [
+              "photo"
+            ],
+            "unique": false,
+            "using": "gin"
+          }
+        ],
+        "checks": [
+          {
+            "name": "offers_state_enum",
+            "table": "offers",
+            "expression": "\"state\" IN ('Sent', 'Accepted', 'Declined')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "offers",
+        "savingShape": "relational",
+        "declaration": "Offer"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "provenance_records",
+        "ownerModule": "Offers",
+        "columns": [
+          {
+            "name": "trace_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "snapshot_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "target_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "field",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "inputs",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          },
+          {
+            "name": "computed_value",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "correlation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "scope_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "actor_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "parent_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "trace_id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "provenance_records_target_idx",
+            "table": "provenance_records",
+            "columns": [
+              "target_type",
+              "field"
+            ],
+            "unique": false
+          },
+          {
+            "name": "provenance_records_correlation_idx",
+            "table": "provenance_records",
+            "columns": [
+              "correlation_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "offers"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "offers",
+        "ownerModule": "Offers",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "seller",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "model_year",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "frame_size",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "asking",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "photo",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Sent'",
+            "enumMembers": [
+              "Sent",
+              "Accepted",
+              "Declined"
+            ]
+          },
+          {
+            "name": "answer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "agreed",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "agreed_provenance",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "offers_photo_file_idx",
+            "table": "offers",
+            "columns": [
+              "photo"
+            ],
+            "unique": false,
+            "using": "gin"
+          }
+        ],
+        "checks": [
+          {
+            "name": "offers_state_enum",
+            "table": "offers",
+            "expression": "\"state\" IN ('Sent', 'Accepted', 'Declined')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "offers",
+        "savingShape": "relational",
+        "declaration": "Offer"
+      },
+      {
+        "name": "provenance_records",
+        "ownerModule": "Offers",
+        "columns": [
+          {
+            "name": "trace_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "snapshot_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "target_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "field",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "inputs",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          },
+          {
+            "name": "computed_value",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "correlation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "scope_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "actor_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "parent_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "trace_id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "provenance_records_target_idx",
+            "table": "provenance_records",
+            "columns": [
+              "target_type",
+              "field"
+            ],
+            "unique": false
+          },
+          {
+            "name": "provenance_records_correlation_idx",
+            "table": "provenance_records",
+            "columns": [
+              "correlation_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "offers"
+      }
+    ]
+  }
+}

@@ -1,0 +1,426 @@
+{
+  "format": 2,
+  "version": "20270108073250",
+  "parent": "20270103073250_initial",
+  "chain": "context",
+  "module": "Catalogue",
+  "name": "GearsAndFamily",
+  "storageName": "shopDb",
+  "host": "shop",
+  "steps": [
+    {
+      "op": "dropCheck",
+      "table": "articles",
+      "schema": "catalogue",
+      "name": "articles_sort_enum",
+      "kind": "enumValues"
+    },
+    {
+      "op": "renameColumn",
+      "table": "articles",
+      "schema": "catalogue",
+      "from": "sort",
+      "to": "family",
+      "type": {
+        "kind": "text"
+      }
+    },
+    {
+      "op": "addColumn",
+      "table": "articles",
+      "schema": "catalogue",
+      "column": {
+        "name": "gears",
+        "type": {
+          "kind": "int"
+        },
+        "nullable": true,
+        "default": "7"
+      }
+    },
+    {
+      "op": "alterColumnDefault",
+      "table": "articles",
+      "schema": "catalogue",
+      "name": "gears",
+      "from": "7"
+    },
+    {
+      "op": "addCheck",
+      "check": {
+        "name": "articles_family_enum",
+        "table": "articles",
+        "expression": "\"family\" IS NULL OR \"family\" IN ('Lock', 'Light', 'Helmet', 'Bag')",
+        "kind": "enumValues"
+      },
+      "schema": "catalogue"
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "articles",
+        "ownerModule": "Catalogue",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "description",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "photo",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'ForSale'",
+            "enumMembers": [
+              "ForSale",
+              "Reserved",
+              "Sold"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "family",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "enumMembers": [
+              "Lock",
+              "Light",
+              "Helmet",
+              "Bag"
+            ]
+          },
+          {
+            "name": "category",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "enumMembers": [
+              "City",
+              "Road",
+              "Mountain",
+              "Cargo",
+              "Kids"
+            ]
+          },
+          {
+            "name": "condition",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "enumMembers": [
+              "LikeNew",
+              "Good",
+              "Worn"
+            ]
+          },
+          {
+            "name": "frame_size",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true,
+            "voGroup": "frame"
+          },
+          {
+            "name": "frame_colour",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "voGroup": "frame"
+          },
+          {
+            "name": "model_year",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          },
+          {
+            "name": "gears",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "articles_price_idx",
+            "table": "articles",
+            "columns": [
+              "price"
+            ],
+            "unique": false
+          },
+          {
+            "name": "articles_state_idx",
+            "table": "articles",
+            "columns": [
+              "state"
+            ],
+            "unique": false
+          },
+          {
+            "name": "articles_category_idx",
+            "table": "articles",
+            "columns": [
+              "category"
+            ],
+            "unique": false
+          },
+          {
+            "name": "articles_photo_file_idx",
+            "table": "articles",
+            "columns": [
+              "photo"
+            ],
+            "unique": false,
+            "using": "gin"
+          }
+        ],
+        "checks": [
+          {
+            "name": "articles_state_enum",
+            "table": "articles",
+            "expression": "\"state\" IN ('ForSale', 'Reserved', 'Sold')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "articles_family_enum",
+            "table": "articles",
+            "expression": "\"family\" IS NULL OR \"family\" IN ('Lock', 'Light', 'Helmet', 'Bag')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "articles_category_enum",
+            "table": "articles",
+            "expression": "\"category\" IS NULL OR \"category\" IN ('City', 'Road', 'Mountain', 'Cargo', 'Kids')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "articles_condition_enum",
+            "table": "articles",
+            "expression": "\"condition\" IS NULL OR \"condition\" IN ('LikeNew', 'Good', 'Worn')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "catalogue",
+        "inheritance": {
+          "strategy": "sharedTable",
+          "base": "Article",
+          "concretes": [
+            {
+              "name": "Accessory",
+              "required": [
+                "family"
+              ]
+            },
+            {
+              "name": "Bike",
+              "required": [
+                "category",
+                "condition",
+                "frame_size",
+                "frame_colour",
+                "model_year",
+                "gears"
+              ]
+            }
+          ]
+        },
+        "declaration": "Article"
+      },
+      {
+        "name": "audit_entries",
+        "ownerModule": "Catalogue",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "change",
+              "read",
+              "disclosure",
+              "override"
+            ]
+          },
+          {
+            "name": "target_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "target_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "action",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "command_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "before",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "after",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "fields",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "actor",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "operating_tenant",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "correlation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "audit_entries_target_type_target_id_idx",
+            "table": "audit_entries",
+            "columns": [
+              "target_type",
+              "target_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "audit_entries_kind_enum",
+            "table": "audit_entries",
+            "expression": "\"kind\" IN ('change', 'read', 'disclosure', 'override')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "catalogue",
+        "savingShape": "relational",
+        "declaration": "AuditEntry"
+      }
+    ],
+    "appliedDataMigrations": [
+      "gears-and-family#rename:Accessory.sort->family"
+    ]
+  }
+}

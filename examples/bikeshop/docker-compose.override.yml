@@ -1,0 +1,10 @@
+# Local stand-in for the card provider.
+services:
+  payfake:
+    image: node:24-alpine
+    command: ["node", "/srv/server.mjs"]
+    volumes: ["./payfake/server.mjs:/srv/server.mjs:ro"]
+    ports: ["8090:8090"]
+  shop:
+    environment:
+      CARDS_URL: "http://payfake:8090"

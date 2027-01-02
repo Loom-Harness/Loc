@@ -1,0 +1,54 @@
+subdomain Workshop {
+  permissions { jobsSee, jobsWork }
+
+  context Service has handlers {
+    enum JobKind { Handover, Intake }
+    enum JobState { Waiting, Busy, Done }
+
+    published event HandoverReady { ref: string }
+    published event BikeChecked { passed: bool title: string price: money frameSize: int modelYear: int }
+    channel WorkshopEvents { carries: [HandoverReady, BikeChecked] delivery: queue retention: work }
+
+    aggregate Job is optimisticallyConcurrent {
+      kind: JobKind
+      title: string
+      orderRef: string?
+      price: money?
+      frameSize: int?
+      modelYear: int?
+      protected state: JobState = Waiting
+      protected mechanic: string?
+      protected notes: string[]
+      derived display: string = title
+      create(kind: JobKind, title: string, orderRef: string?, price: money?, frameSize: int?, modelYear: int?) requires currentUser.isSystem or currentUser.permissions.contains(permissions.jobsWork) { }
+      operation start() requires currentUser.permissions.contains(permissions.jobsWork) when state == Waiting { state := Busy mechanic := currentUser.name }
+      operation addNote(text: string) requires currentUser.permissions.contains(permissions.jobsWork) when state == Busy { precondition text.length > 0 notes += text }
+      operation finish(passed: bool) requires currentUser.permissions.contains(permissions.jobsWork) when state == Busy {
+        state := Done
+        if orderRef != null { emit HandoverReady { ref: orderRef } }
+        if kind == Intake and price != null and frameSize != null and modelYear != null {
+          emit BikeChecked { passed: passed, title: title, price: price, frameSize: frameSize, modelYear: modelYear }
+        }
+      }
+    }
+    policy {
+      read Job requires currentUser.permissions.contains(permissions.jobsSee)
+      read DeadLetter requires currentUser.permissions.contains(permissions.jobsWork)
+      write DeadLetter requires currentUser.permissions.contains(permissions.jobsWork)
+    }
+
+    criterion InState(state: JobState) of Job = this.state == state
+    query JobBoard { state: JobState }
+    queryHandler JobBoard(q: JobBoard): Job paged requires currentUser.permissions.contains(permissions.jobsSee) {
+      let r = Job.all(InState(q.state))
+      return r
+    }
+
+    workflow PlanHandover {
+      on(e: Sales.BikeSold) { send CreateJob { kind: JobKind.Handover, title: e.title, orderRef: e.ref, price: null, frameSize: null, modelYear: null } }
+    }
+    workflow PlanIntake {
+      on(e: Offers.OfferAccepted) { send CreateJob { kind: Intake, title: e.title, orderRef: null, price: e.price, frameSize: e.frameSize, modelYear: e.modelYear } }
+    }
+  }
+}

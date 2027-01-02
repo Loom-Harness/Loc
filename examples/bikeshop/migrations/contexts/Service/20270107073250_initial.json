@@ -1,0 +1,267 @@
+{
+  "format": 2,
+  "version": "20270107073250",
+  "parent": null,
+  "chain": "context",
+  "module": "Service",
+  "name": "Initial",
+  "storageName": "workshopDb",
+  "host": "workshop",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "jobs",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "JobKind",
+            "enumMembers": [
+              "Handover",
+              "Intake"
+            ]
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order_ref",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": true
+          },
+          {
+            "name": "frame_size",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          },
+          {
+            "name": "model_year",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Waiting'",
+            "default": "'Waiting'",
+            "enumOf": "JobState",
+            "enumMembers": [
+              "Waiting",
+              "Busy",
+              "Done"
+            ]
+          },
+          {
+            "name": "mechanic",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "notes",
+            "type": {
+              "kind": "array",
+              "inner": {
+                "kind": "text"
+              }
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "checks": [
+          {
+            "name": "jobs_kind_enum",
+            "table": "jobs",
+            "expression": "\"kind\" IN ('Handover', 'Intake')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "jobs_state_enum",
+            "table": "jobs",
+            "expression": "\"state\" IN ('Waiting', 'Busy', 'Done')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Job"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "jobs",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "Handover",
+              "Intake"
+            ]
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order_ref",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": true
+          },
+          {
+            "name": "frame_size",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          },
+          {
+            "name": "model_year",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Waiting'",
+            "enumMembers": [
+              "Waiting",
+              "Busy",
+              "Done"
+            ]
+          },
+          {
+            "name": "mechanic",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "notes",
+            "type": {
+              "kind": "array",
+              "inner": {
+                "kind": "text"
+              }
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "checks": [
+          {
+            "name": "jobs_kind_enum",
+            "table": "jobs",
+            "expression": "\"kind\" IN ('Handover', 'Intake')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "jobs_state_enum",
+            "table": "jobs",
+            "expression": "\"state\" IN ('Waiting', 'Busy', 'Done')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Job"
+      }
+    ]
+  }
+}

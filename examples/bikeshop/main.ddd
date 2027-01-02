@@ -1,0 +1,546 @@
+version 0
+
+// A second-hand bike shop without tenancy: a public catalogue, reservations,
+// orders, offers from customers and a workshop, on two backends and one web app.
+
+import "./shop.ddd"
+import "./workshop.ddd"
+
+migration "gears-and-family" {
+  Catalogue.Accessory.sort -> family
+  Catalogue.Bike.gears := 7
+}
+
+migration "well-used" {
+  Catalogue.Condition.Worn -> WellUsed
+}
+
+system BikeShop {
+  roles {
+    customer
+    staff grants [Shop.permissions.stockManage, Shop.permissions.ordersSee, Shop.permissions.offersJudge, Workshop.permissions.jobsSee]
+    mechanic grants [Workshop.permissions.jobsSee, Workshop.permissions.jobsWork]
+    till grants [Shop.permissions.stockMove, Shop.permissions.ordersSettle]
+  }
+  user { id: guid name: string email: string? role: string permissions: string[] }
+  user Till { role: till }
+
+  auth {
+    provider: keycloak
+    oidc { issuer: env("OIDC_ISSUER") clientId: "bikeshop-web" clientSecret: env("OIDC_CLIENT_SECRET") scopes: ["openid", "profile", "email"] }
+  }
+
+  theme { primary: "#0f766e" neutral: "#57534e" radius: "lg" }
+
+  api ShopApi has routes(of: Shop) {
+    httpStatus PaymentDeclined -> 402
+    httpStatus NotForSale -> 409
+    route GET "/shop/search" send Catalogue.SearchBikes
+    route GET "/shop/accessories" send Catalogue.BrowseAccessories
+    route GET "/shop/stock.csv" send Catalogue.ExportStock reply { content: raw body "text/csv", name: attachment }
+    route POST "/shop/reserve" send Sales.StartReserve
+    route POST "/shop/checkout" send Sales.StartCheckout
+    route GET "/shop/my_orders" send Sales.MyOrders
+    route GET "/shop/my_offers" send Offers.MyOffers
+  }
+  api WorkshopApi has routes(of: Workshop) {
+    route GET "/board/jobs" send Service.JobBoard
+  }
+
+  // The public shop is written by hand; the back office behind it is generated.
+  ui Web has pages(of: [ShopApi]) {
+    frame: Frame {
+      banner: { start: Anchor { "Second Spin", to: Home() }, end: Account {} },
+      nav: MainNav {},
+      notFound: Empty { "We cannot find that page." }
+    }
+
+    store Basket persist: local {
+      state { code: Reservation id? bike: Bike id? title: string = "" saved: string[] = [] }
+      action hold(newCode: Reservation id, newBike: Bike id, newTitle: string) { code := newCode bike := newBike title := newTitle }
+      action save(name: string) { saved += name }
+      action unsave(name: string) { saved -= name }
+      action clear() { code := null bike := null title := "" }
+    }
+
+    component Account() {
+      action enter() { signIn() }
+      action leave() { signOut() }
+      body: currentUser == null
+        ? Button { "Sign in", onClick: enter, variant: "secondary" }
+        : Group { Text { currentUser.name }, Button { "Sign out", onClick: leave, variant: "ghost" } }
+    }
+    component MainNav() {
+      body: Nav {
+        NavSection { "Shop", NavLink { Home(), label: "Home" }, NavLink { BikeCatalogue() }, NavLink { BasketPage() }, NavLink { HowItWorks() } },
+        NavSection { "My pages", NavLink { MyOrdersPage() }, NavLink { SellBikePage() }, NavLink { MyOffersPage() } },
+        NavSection { "Back office", NavLink { StockFigures() }, NavLink { Bikes.List(), label: "Bikes" }, NavLink { Accessories.List(), label: "Accessories" }, NavLink { Orders.List(), label: "Orders" }, NavLink { Reservations.List(), label: "Reservations" }, NavLink { Offers.List(), label: "Offers" } }
+      }
+    }
+
+    component Photo(file: File?, name: string) {
+      body: file != null ? Image { file.url, alt: name } : Paper { Text { "No photo yet" }, padding: "lg" }
+    }
+    component StateBadge(of: StockState) {
+      body: match { of == ForSale => Badge { "For sale" }, of == Reserved => Badge { "Reserved" }, else => Badge { "Sold" } }
+    }
+    component BikeTile(bike: Bike) {
+      body: Card {
+        Stack {
+          Photo { file: bike.photo, name: bike.title },
+          Heading { bike.title, level: 3 },
+          Group { EnumBadge { bike.category }, StateBadge { of: bike.state } },
+          Money { bike.price, currency: "EUR", decimals: 2 },
+          Anchor { `See {bike.title}`, to: BikePage(bike.id) }
+        }
+      }
+    }
+    component StepBar(step: int, total: int, label: string) {
+      body: Text { `Step {step} of {total}: {label}` }
+    }
+
+    page Home {
+      route: "/"
+      title: "Second Spin: used bikes, checked by us"
+      requires true
+      body: Stack {
+        Section {
+          Heading { "Used bikes, checked by our workshop", level: 1 },
+          Text { "Every bike is tested before you ride it home. Hold one for a day without an account." },
+          Toolbar { Button { "See all bikes", to: BikeCatalogue() }, Button { "Sell your bike", to: SellBikePage(), variant: "secondary" }, label: "Start here" },
+          id: "welcome"
+        },
+        Section {
+          Heading { "In the shop now", level: 2 },
+          QueryView {
+            of: ShopApi.listStockByState(),
+            loading: Skeleton { count: 2 },
+            error: Alert { "We cannot count the stock right now." },
+            empty: Empty { "The shop is empty today." },
+            data: rows => Grid { For { rows, r => Stat { r.state == ForSale ? "For sale" : r.state == Reserved ? "On hold" : "Sold this season", r.bikes } }, cols: 3 }
+          },
+          id: "stock"
+        },
+        Section {
+          Heading { "Ready to ride", level: 2 },
+          QueryView {
+            of: ShopApi.searchBikes(onlyFree: true, page: 1, pageSize: 3),
+            paged: true,
+            loading: Skeleton { count: 3 },
+            error: Alert { "We cannot show the bikes right now. Try again in a minute." },
+            empty: Empty { "No bike is free at the moment." },
+            data: rows => Grid { For { rows.items, b => BikeTile { bike: b } } }
+          },
+          id: "fresh"
+        }
+      }
+    }
+
+    page BikeCatalogue {
+      route: "/shop"
+      title: "All bikes"
+      requires true
+      state { text: string = "" category: string = "All" highest: int = 2000 onlyFree: bool = true pageNum: int = 1 order: string = "Cheapest first" }
+      derived sortKey: string = order == "Newest model first" ? "modelYear" : order == "Name" ? "title" : "price"
+      derived sortDir: string = order == "Newest model first" or order == "Dearest first" ? "desc" : "asc"
+      derived searched: string? = text == "" ? null : text.toLower()
+      action nextPage() { pageNum += 1 }
+      action previousPage() { pageNum -= 1 }
+      body: Stack {
+        Heading { "All bikes", level: 1 },
+        Card {
+          Grid {
+            Field { "Search by name", bind: text },
+            SelectField { "Kind", bind: category, options: ["All", "City", "Road", "Mountain", "Cargo", "Kids"] },
+            NumberField { "Highest price", bind: highest },
+            SelectField { "Order", bind: order, options: ["Cheapest first", "Dearest first", "Newest model first", "Name"] },
+            Toggle { "Only bikes for sale", bind: onlyFree },
+            cols: 3
+          }
+        },
+        QueryView {
+          of: ShopApi.searchBikes(text: searched, category: match { category == "City" => Category.City, category == "Road" => Category.Road, category == "Mountain" => Category.Mountain, category == "Cargo" => Category.Cargo, category == "Kids" => Category.Kids, else => null }, maxPrice: money(highest), onlyFree: onlyFree, page: pageNum, pageSize: 6, sortKey: sortKey, sortDir: sortDir),
+          paged: true,
+          loading: Skeleton { count: 6 },
+          error: Alert { "We cannot show the bikes right now." },
+          empty: Empty { "No bike matches. Try fewer filters." },
+          data: rows => Stack {
+            Text { `{rows.total} bikes found` },
+            Grid { For { rows.items, b => BikeTile { bike: b } } },
+            Toolbar {
+              Button { "Previous", onClick: previousPage, disabled: rows.page <= 1 },
+              Text { `Page {rows.page} of {rows.totalPages}` },
+              Button { "Next", onClick: nextPage, disabled: rows.page >= rows.totalPages },
+              label: "Pages"
+            }
+          }
+        }
+      }
+    }
+
+    page BikePage(id: Bike id) {
+      route: "/shop/bikes/:id"
+      title: "Bike"
+      requires true
+      body: QueryView {
+        of: ShopApi.getBikeById(id: id),
+        single: true,
+        loading: Loader {},
+        error: Alert { "We cannot find this bike." },
+        empty: Empty { "We cannot find this bike." },
+        data: b => Stack {
+          Breadcrumbs { Anchor { "All bikes", to: BikeCatalogue() }, Text { b.title } },
+          Heading { b.title, level: 1 },
+          Grid {
+            Photo { file: b.photo, name: b.title },
+            Card { Stack {
+              StateBadge { of: b.state },
+              Money { b.price, currency: "EUR", decimals: 2 },
+              Text { b.description },
+              KeyValueRow { "Kind", EnumBadge { b.category } },
+              KeyValueRow { "Condition", EnumBadge { b.condition } },
+              KeyValueRow { "Frame size", Text { `{b.frame.size} cm` } },
+              KeyValueRow { "Colour", Text { b.frame.colour } },
+              KeyValueRow { "Model year", Text { `{b.modelYear}` } },
+              BuyButtons { bike: b }
+            } }
+          }
+        }
+      }
+    }
+    component BuyHeld(bike: Bike id, code: Reservation id?) {
+      body: code != null ? Button { "Buy the bike you hold", to: BuyHeldPage(bike, code) } : Text { "Somebody else has this bike." }
+    }
+    component BuyButtons(bike: Bike) {
+      action keep() { Basket.save(bike.title) toast("Saved on this device") }
+      body: match {
+        bike.state == ForSale => Toolbar {
+          Button { "Hold it for a day", to: ReservePage(bike.id) },
+          Button { "Buy now", to: BuyPage(bike.id), variant: "secondary" },
+          Button { "Remember", onClick: keep, variant: "ghost" },
+          label: "Get this bike"
+        }
+        bike.state == Reserved and Basket.bike == bike.id => BuyHeld { bike: bike.id, code: Basket.code }
+        else => Text { "Somebody else has this bike." }
+      }
+    }
+
+    page ReservePage(id: Bike id) {
+      route: "/shop/bikes/:id/hold"
+      title: "Hold a bike"
+      requires true
+      use bike = ShopApi.getBikeById(id: id)
+      state { step: int = 1 name: string = "" email: string = "" phone: string = "" agreed: bool = false problem: string = "" done: Reservation id? }
+      derived nameOk: bool = name.trim().length > 0
+      derived emailOk: bool = email.contains("@")
+      action toContact() { step := 2 }
+      action toCheck() { step := 3 }
+      action back() { step -= 1 }
+      action send() {
+        problem := ""
+        match await ShopApi.startReserve(bike: id, contact: Contact { name: name, email: email, phone: phone == "" ? null : phone }) {
+          ReservationMadeCard r => { done := r.code Basket.hold(r.code, id, bike.data.title) step := 4 }
+          NotForSale n => { problem := `Somebody was faster: {n.title} is gone.` }
+          else => { problem := "We could not hold the bike. Try again." }
+        }
+      }
+      body: Container { Stack {
+        Heading { `Hold {bike.data.title}`, level: 1 },
+        match {
+          step == 1 => Card { Stack {
+            StepBar { step: 1, total: 3, label: "how it works" },
+            Text { "We keep the bike for 24 hours. It costs nothing and you need no account." },
+            Toggle { "I will come or buy within a day", bind: agreed },
+            Button { "Continue", onClick: toContact, disabled: not agreed }
+          } }
+          step == 2 => Card { Stack {
+            StepBar { step: 2, total: 3, label: "who you are" },
+            Field { "Your name", bind: name, error: nameOk ? "" : "We need a name" },
+            Field { "E-mail", bind: email, error: emailOk ? "" : "An e-mail address has an @" },
+            Field { "Phone (optional)", bind: phone },
+            Toolbar { Button { "Back", onClick: back, variant: "ghost" }, Button { "Continue", onClick: toCheck, disabled: not (nameOk and emailOk) }, label: "Steps" }
+          } }
+          step == 3 => Card { Stack {
+            StepBar { step: 3, total: 3, label: "check" },
+            KeyValueRow { "Name", Text { name } },
+            KeyValueRow { "E-mail", Text { email } },
+            problem != "" ? Alert { problem, title: "Not held", color: "red" } : Text { "We send your code to this address." },
+            Toolbar { Button { "Back", onClick: back, variant: "ghost" }, Button { "Hold the bike", onClick: send }, label: "Steps" }
+          } }
+          else => Card { Stack {
+            Alert { "The bike is yours for 24 hours.", title: "Held", color: "green" },
+            KeyValueRow { "Your code", InlineCode { done } },
+            done != null ? Button { "Buy it now", to: BuyHeldPage(id, done) } : Text { "" }
+          } }
+        }
+      } }
+    }
+
+    page BuyPage(id: Bike id) { route: "/shop/bikes/:id/buy" title: "Buy a bike" body: QueryView { of: ShopApi.getBikeById(id: id), single: true, loading: Loader {}, error: Alert { "We cannot find this bike." }, empty: Empty { "We cannot find this bike." }, data: b => CheckoutForm { bike: b, held: null } } }
+    // The code travels in the address: a store of a visitor is emptied at sign-in.
+    page BuyHeldPage(id: Bike id, code: Reservation id) { route: "/shop/bikes/:id/buy/:code" title: "Buy the bike you hold" body: QueryView { of: ShopApi.getBikeById(id: id), single: true, loading: Loader {}, error: Alert { "We cannot find this bike." }, empty: Empty { "We cannot find this bike." }, data: b => CheckoutForm { bike: b, held: code } } }
+    component CheckoutForm(bike: Bike, held: Reservation id?) {
+      state { name: string = "" email: string = "" how: string = "Pay by card" card: string = "" problem: string = "" }
+      derived byCard: bool = how == "Pay by card"
+      derived ready: bool = name != "" and email.contains("@") and (not byCard or card != "")
+      action payCard() {
+        match await ShopApi.startCheckout(bike: bike.id, reservation: held, contact: Contact { name: name, email: email, phone: null }, payment: { type: "CardPayment", token: card }) {
+          Receipt r => { Basket.clear() toast("Bought") navigate(MyOrdersPage) }
+          PaymentDeclined d => { problem := d.reason }
+          NotForSale n => { problem := `{n.title} is no longer for sale.` }
+        }
+      }
+      action payShop() {
+        match await ShopApi.startCheckout(bike: bike.id, reservation: held, contact: Contact { name: name, email: email, phone: null }, payment: { type: "PayInShop", note: null }) {
+          Receipt r => { Basket.clear() toast("Bought") navigate(MyOrdersPage) }
+          PaymentDeclined d => { problem := d.reason }
+          NotForSale n => { problem := `{n.title} is no longer for sale.` }
+        }
+      }
+      body: Container { Stack {
+        Heading { `Buy {bike.title}`, level: 1 },
+        Money { bike.price, currency: "EUR", decimals: 2 },
+        problem != "" ? Alert { problem, title: "Not bought", color: "red" } : Text { "Pick your bike up when the workshop has checked it once more." },
+        Card { Stack {
+          Field { "Your name", bind: name },
+          Field { "E-mail", bind: email },
+          SelectField { "Payment", bind: how, options: ["Pay by card", "Pay in the shop"] },
+          match {
+            byCard => Stack { Field { "Card token", bind: card }, Button { "Pay and buy", onClick: payCard, disabled: not ready } }
+            else => Button { "Buy, pay in the shop", onClick: payShop, disabled: not ready }
+          }
+        } }
+      } }
+    }
+
+    page BasketPage {
+      route: "/basket"
+      title: "My basket"
+      requires true
+      body: Stack {
+        Heading { "My basket", level: 1 },
+        match {
+          Basket.code == null => Empty { "You hold no bike." }
+          else => Card { Stack {
+            Text { `You hold {Basket.title}` },
+            KeyValueRow { "Code", InlineCode { Basket.code } },
+            Button { "Forget it on this device", onClick: Basket.clear, variant: "ghost" }
+          } }
+        },
+        Heading { "Remembered bikes", level: 2 },
+        For { each: Basket.saved, empty: Empty { "Nothing remembered." }, s => Group { Text { s }, Button { `Forget {s}`, onClick: Basket.unsave(s), variant: "ghost" } } }
+      }
+    }
+
+    page HowItWorks {
+      route: "/how"
+      title: "How it works"
+      requires true
+      body: Stack {
+        Heading { "How it works", level: 1 },
+        Tabs {
+          Tab { "Buying", Text { "Hold a bike for a day, try it, and pay by card or in the shop." } },
+          Tab { "Selling", Text { "Send us a photo and your price. We answer, check the bike and pay." } }
+        },
+        Divider { label: "Extras" },
+        Heading { "Accessories", level: 2 },
+        QueryView {
+          of: ShopApi.browseAccessories(page: 1, pageSize: 10), paged: true,
+          loading: Loader {}, error: Alert { "Not available now." }, empty: Empty { "None today." },
+          data: rows => Table { rows: rows.items, Column { "Article", a => Text { a.title } }, Column { "Price", a => Money { a.price, currency: "EUR", decimals: 2 } } }
+        }
+      }
+    }
+
+    page MyOrdersPage {
+      route: "/my/orders"
+      title: "My orders"
+      body: Stack {
+        Heading { "My orders", level: 1 },
+        QueryView {
+          of: ShopApi.myOrders(page: 1, pageSize: 20), paged: true,
+          loading: Loader {}, error: Alert { "We cannot show your orders right now." }, empty: Empty { "You bought nothing yet." },
+          data: rows => For { rows.items, o => Card { Stack {
+            Heading { o.title, level: 2 },
+            Money { o.total, currency: "EUR", decimals: 2 },
+            DateDisplay { o.placedAt },
+            match { o.state == Ready => Alert { "Ready. Come and get it.", color: "green" }, o.state == Collected => Badge { "Collected" }, else => Text { "The workshop checks your bike." } }
+          } } }
+        }
+      }
+    }
+
+    page SellBikePage {
+      route: "/sell"
+      title: "Sell your bike"
+      body: Container { Stack {
+        Heading { "Sell your bike", level: 1 },
+        Text { "Tell us what you have. We answer within a day." },
+        Card { CreateForm { ShopApi.createOffer, testid: "offer" } }
+      } }
+    }
+
+    page MyOffersPage {
+      route: "/my/offers"
+      title: "My offers"
+      body: Stack {
+        Heading { "My offers", level: 1 },
+        QueryView {
+          of: ShopApi.myOffers(page: 1, pageSize: 20), paged: true,
+          loading: Loader {}, error: Alert { "We cannot show your offers right now." }, empty: Empty { "You offered nothing yet." },
+          data: rows => Table { rows: rows.items,
+            Column { "Bike", o => Text { o.title } },
+            Column { "You asked", o => Money { o.asking, currency: "EUR", decimals: 2 } },
+            Column { "State", o => EnumBadge { o.state } },
+            Column { "Our answer", o => Text { o.answer ?? "Not yet" } } }
+        }
+      }
+    }
+
+    page StockFigures {
+      route: "/office/figures"
+      title: "Stock figures"
+      requires currentUser.permissions.contains(permissions.stockManage)
+      body: Stack {
+        Heading { "Stock figures", level: 1 },
+        Chart { kind: "bar", of: ShopApi.listStockByState(), x: r => r.state, y: r => r.value, label: "Value per state" },
+        Anchor { "Download the stock list", href: ShopApi.exportStock() }
+      }
+    }
+  }
+
+  ui Bench has pages(of: [WorkshopApi]) {
+    component JobCard(job: Job) {
+      body: Card { Stack {
+        Heading { job.title, level: 3 },
+        EnumBadge { job.kind },
+        Text { job.mechanic ?? "Nobody yet" },
+        Toolbar { Action { job.start }, Modal { trigger: Button { "Finish…" }, title: "Finish the job", OperationForm { job.finish } }, label: "Work" }
+      } }
+    }
+    component JobColumn(state: JobState, name: string) {
+      body: Section {
+        Heading { name, level: 2 },
+        QueryView { of: WorkshopApi.jobBoard(state: state, page: 1, pageSize: 50), paged: true,
+          loading: Skeleton { count: 2 }, error: Alert { "The board does not answer." }, empty: Empty { "Nothing here." },
+          data: rows => Stack { For { rows.items, j => JobCard { job: j } } } }
+      }
+    }
+    page WorkshopBoard {
+      route: "/"
+      title: "Workshop board"
+      requires currentUser.permissions.contains(Workshop.permissions.jobsSee)
+      body: Stack {
+        Heading { "Workshop board", level: 1 },
+        Grid { JobColumn { state: Waiting, name: "Waiting" }, JobColumn { state: Busy, name: "On the stand" }, JobColumn { state: Done, name: "Done" }, cols: 3 }
+      }
+    }
+  }
+
+  storage shopDb { type: postgres }
+  storage workshopDb { type: postgres }
+  storage photos { type: s3, config: { bucket: "bike-photos" } }
+  storage bus { type: rabbitmq }
+  storage mailServer { type: smtp, config: { from: "shop@bikes.example" } }
+  storage payProvider { type: restApi, config: { baseUrl: "https://pay.example.com" } }
+
+  resource catalogueState { for: Catalogue, kind: state, use: shopDb, inheritanceUsing: { Article: sharedTable }, index: [Bike.price, Bike.state, Bike.category] }
+  resource salesState { for: Sales, kind: state, use: shopDb }
+  resource offersState { for: Offers, kind: state, use: shopDb }
+  resource serviceState { for: Service, kind: state, use: workshopDb }
+  resource bikePhotos { for: Catalogue, kind: objectStore, use: photos }
+  resource offerPhotos { for: Offers, kind: objectStore, use: photos }
+  resource cards { for: Sales, kind: api, use: payProvider }
+  resource mail { for: Sales, kind: mailer, use: mailServer }
+
+  channelSource shopBus { for: ShopEvents, use: bus }
+  channelSource offerBus { for: OfferEvents, use: bus }
+  channelSource workshopBus { for: WorkshopEvents, use: bus }
+
+  timerSource reservationClock { for: ReservationTick, cron: "* * * * *" }
+
+  deployable shop {
+    platform: node
+    contexts: [Catalogue, Sales, Offers]
+    resources: [catalogueState, salesState, offersState, bikePhotos, offerPhotos, mail, cards]
+    channels: [shopBus, offerBus, workshopBus]
+    serves: ShopApi
+    port: 3000
+    auth: required
+  }
+  deployable workshop {
+    platform: node
+    contexts: [Service]
+    resources: [serviceState]
+    channels: [shopBus, offerBus, workshopBus]
+    serves: WorkshopApi
+    port: 3002
+    auth: required
+  }
+  deployable web {
+    platform: web
+    targets: shop
+    ui: Web { ShopApi: shop }
+    design: shadcn
+    port: 3001
+    auth: ui
+  }
+  // A web app talks to one backend, so the mechanics have an app of their own.
+  deployable workshopWeb {
+    platform: web
+    targets: workshop
+    ui: Bench { WorkshopApi: workshop }
+    design: shadcn
+    port: 3003
+    auth: ui
+  }
+
+  test e2e "a visitor finds and holds a bike, a second visitor is refused" against shop {
+    let found = ShopApi.searchBikes(text: "gazelle", onlyFree: true)
+    expect(found.total).toBe(1)
+    let bike = found.items.first()
+    ShopApi.startReserve(bike: bike.id, contact: { name: "Ann", email: "ann@example.com" })
+    expect(ShopApi.getBikeById(id: bike.id).state).toBe(Reserved)
+    expect(ShopApi.startReserve(bike: bike.id, contact: { name: "Bob", email: "bob@example.com" })).toThrow(409)
+  }
+  test e2e "a customer buys, pays in the shop and sees the order" against shop as { role: customer } {
+    let found = ShopApi.searchBikes(text: "trek", onlyFree: true)
+    let bike = found.items.first()
+    let receipt = ShopApi.startCheckout(bike: bike.id, contact: { name: "Cas", email: "cas@example.com" }, payment: { type: "PayInShop" })
+    expect(receipt.total).toBe("620.0000")
+    expect(ShopApi.myOrders().total).toBe(1)
+    expect(ShopApi.startCheckout(bike: bike.id, contact: { name: "Cas", email: "cas@example.com" }, payment: { type: "PayInShop" })).toThrow(409)
+  }
+  test e2e "a customer may not change the stock" against shop as { role: customer } {
+    let found = ShopApi.searchBikes(text: "cube", onlyFree: false)
+    expect(ShopApi.repriceBike(id: found.items.first().id, condition: WellUsed, listPrice: "1.00")).toThrow(403)
+  }
+  test e2e "staff reprices and the offer price keeps its source" against shop as { role: staff } {
+    let found = ShopApi.searchBikes(text: "cube", onlyFree: true)
+    let bike = found.items.first()
+    ShopApi.repriceBike(id: bike.id, condition: WellUsed, listPrice: "500.00")
+    expect(ShopApi.getBikeById(id: bike.id).price).toBe("300.0000")
+    let offer = ShopApi.createOffer(title: "Koga Miyata", modelYear: 2015, frameSize: 58, asking: "250.00", phone: "0612345678")
+    ShopApi.acceptOffer(id: offer.id, price: "200.00")
+    expect(ShopApi.getOfferById(id: offer.id).state).toBe(Accepted)
+  }
+  test e2e "a mechanic starts and finishes a job" against workshop as { role: mechanic } {
+    let job = WorkshopApi.createJob(kind: Intake, title: "Test bike", price: "100.00", frameSize: 55, modelYear: 2010)
+    WorkshopApi.startJob(id: job.id)
+    WorkshopApi.finishJob(id: job.id, passed: false)
+    expect(WorkshopApi.getJobById(id: job.id).state).toBe(Done)
+  }
+  test e2e "a signed-in person offers a bike through the pages" against web {
+    let offer = ui.offers.create({ title: "Union Flandria", modelYear: 1999, frameSize: 56, asking: "75.00", phone: "0612345678" })
+  }
+}
+
+language Domain {
+  term Article { plural: Articles }
+  term Bike { plural: Bikes }
+  term Accessory { plural: Accessories }
+  term Reservation { plural: Reservations }
+  term Order { plural: Orders }
+  term Offer { plural: Offers }
+  term Job { plural: Jobs }
+}

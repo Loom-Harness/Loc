@@ -1,0 +1,544 @@
+{
+  "format": 2,
+  "version": "20270104073250",
+  "parent": null,
+  "chain": "context",
+  "module": "Sales",
+  "name": "Initial",
+  "storageName": "shopDb",
+  "host": "shop",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "orders",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "ref",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "bike_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "buyer",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "contact_name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "contact"
+          },
+          {
+            "name": "contact_email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "contact"
+          },
+          {
+            "name": "contact_phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "voGroup": "contact"
+          },
+          {
+            "name": "total",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "pay_kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "PayKind",
+            "enumMembers": [
+              "ByCard",
+              "AtShop"
+            ]
+          },
+          {
+            "name": "pay_ref",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "placed_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Placed'",
+            "default": "'Placed'",
+            "enumOf": "OrderState",
+            "enumMembers": [
+              "Placed",
+              "Ready",
+              "Collected"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "orders_ref_uq",
+            "table": "orders",
+            "columns": [
+              "ref"
+            ],
+            "unique": true
+          },
+          {
+            "name": "orders_bike_id_idx",
+            "table": "orders",
+            "columns": [
+              "bike_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "orders_pay_kind_enum",
+            "table": "orders",
+            "expression": "\"pay_kind\" IN ('ByCard', 'AtShop')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "orders_state_enum",
+            "table": "orders",
+            "expression": "\"state\" IN ('Placed', 'Ready', 'Collected')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "sales",
+        "savingShape": "relational",
+        "declaration": "Order"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "reservations",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "bike_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "contact_name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "contact"
+          },
+          {
+            "name": "contact_email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "contact"
+          },
+          {
+            "name": "contact_phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "voGroup": "contact"
+          },
+          {
+            "name": "ends_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Open'",
+            "default": "'Open'",
+            "enumOf": "ReservationState",
+            "enumMembers": [
+              "Open",
+              "Used",
+              "Ended"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "reservations_bike_id_idx",
+            "table": "reservations",
+            "columns": [
+              "bike_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "reservations_state_enum",
+            "table": "reservations",
+            "expression": "\"state\" IN ('Open', 'Used', 'Ended')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "sales",
+        "savingShape": "relational",
+        "declaration": "Reservation"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "orders",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "ref",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "bike_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "title",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "buyer",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "contact_name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "contact"
+          },
+          {
+            "name": "contact_email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "contact"
+          },
+          {
+            "name": "contact_phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "voGroup": "contact"
+          },
+          {
+            "name": "total",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "pay_kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "ByCard",
+              "AtShop"
+            ]
+          },
+          {
+            "name": "pay_ref",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "placed_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Placed'",
+            "enumMembers": [
+              "Placed",
+              "Ready",
+              "Collected"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "orders_ref_uq",
+            "table": "orders",
+            "columns": [
+              "ref"
+            ],
+            "unique": true
+          },
+          {
+            "name": "orders_bike_id_idx",
+            "table": "orders",
+            "columns": [
+              "bike_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "orders_pay_kind_enum",
+            "table": "orders",
+            "expression": "\"pay_kind\" IN ('ByCard', 'AtShop')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "orders_state_enum",
+            "table": "orders",
+            "expression": "\"state\" IN ('Placed', 'Ready', 'Collected')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "sales",
+        "savingShape": "relational",
+        "declaration": "Order"
+      },
+      {
+        "name": "reservations",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "bike_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "contact_name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "contact"
+          },
+          {
+            "name": "contact_email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "contact"
+          },
+          {
+            "name": "contact_phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "voGroup": "contact"
+          },
+          {
+            "name": "ends_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Open'",
+            "enumMembers": [
+              "Open",
+              "Used",
+              "Ended"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "reservations_bike_id_idx",
+            "table": "reservations",
+            "columns": [
+              "bike_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "reservations_state_enum",
+            "table": "reservations",
+            "expression": "\"state\" IN ('Open', 'Used', 'Ended')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "sales",
+        "savingShape": "relational",
+        "declaration": "Reservation"
+      }
+    ]
+  }
+}

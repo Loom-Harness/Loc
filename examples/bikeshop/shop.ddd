@@ -1,0 +1,356 @@
+// The shop: what is for sale, who bought it, and what people offer us.
+subdomain Shop {
+  permissions { stockManage, stockMove, ordersSee, ordersSettle, offersJudge }
+  sensitivity { pii }
+
+  context Catalogue has handlers {
+    enum Category { City, Road, Mountain, Cargo, Kids }
+    enum Condition { LikeNew, Good, WellUsed }
+    published enum StockState { ForSale, Reserved, Sold }
+    enum AccessoryKind { Lock, Light, Helmet, Bag }
+
+    valueObject FrameSpec {
+      size: int
+      colour: string
+      invariant sizeMakesSense: size >= 30 and size <= 70
+      invariant colour.length > 0
+      test "a frame of 10 cm is refused" {
+        expect(FrameSpec { size: 10, colour: "red" }).toThrow(invariant)
+      }
+    }
+
+    // One table for everything on the shop floor.
+    abstract aggregate Article is optimisticallyConcurrent {
+      title: string
+      description: string
+      price: money
+      photo: File?
+      protected state: StockState = ForSale
+      derived display: string = title
+      invariant titled: title.length >= 3
+      invariant priced: price > money("0.00")
+    }
+
+    aggregate Bike extends Article is optimisticallyConcurrent, changeAudited {
+      category: Category
+      condition: Condition
+      frame: FrameSpec
+      modelYear: int
+      gears: int
+      invariant modelYear >= 1950
+      invariant gears > 0
+
+      create(title: string, description: string, price: money, photo: File?, category: Category, condition: Condition, frame: FrameSpec, modelYear: int, gears: int)
+        requires currentUser.permissions.contains(permissions.stockManage) or currentUser.isSystem { }
+
+      operation reprice(condition: Condition, listPrice: money) requires currentUser.permissions.contains(permissions.stockManage) when state == ForSale {
+        precondition listPrice > money("0.00")
+        condition := condition
+        price := Pricing.asking(listPrice, condition)
+      }
+      operation addPhoto(photo: File) requires currentUser.permissions.contains(permissions.stockManage) { photo := photo }
+      operation reserve() requires currentUser.permissions.contains(permissions.stockMove) when state == ForSale { state := Reserved }
+      operation release() requires currentUser.permissions.contains(permissions.stockMove) or currentUser.isSystem when state == Reserved { state := ForSale }
+      operation sell() requires currentUser.permissions.contains(permissions.stockMove) when state != Sold { state := Sold }
+      destroy requires currentUser.permissions.contains(permissions.stockManage) { }
+
+      test "a worn bike is priced lower" {
+        let b = Bike.create(title: "Gazelle", description: "", price: 400.00, category: City, condition: Good, frame: FrameSpec { size: 55, colour: "black" }, modelYear: 2018, gears: 7)
+        b.reprice(WellUsed, 400.00)
+        expect(b.price).toBe(240.00)
+      }
+      test "a sold bike cannot be reserved" {
+        let b = Bike.create(title: "Gazelle", description: "", price: 400.00, category: City, condition: Good, frame: FrameSpec { size: 55, colour: "black" }, modelYear: 2018, gears: 7)
+        b.sell()
+        expect(b.reserve()).toThrow()
+      }
+    }
+
+    aggregate Accessory extends Article is optimisticallyConcurrent, changeAudited {
+      family: AccessoryKind
+      create(title: string, description: string, price: money, photo: File?, family: AccessoryKind)
+        requires currentUser.isSystem or currentUser.permissions.contains(permissions.stockManage) { }
+      operation sell() requires currentUser.permissions.contains(permissions.stockMove) when state != Sold { state := Sold }
+    }
+
+    policy {
+      read Bike requires true
+      read DeadLetter requires currentUser.permissions.contains(permissions.stockManage)
+      write DeadLetter requires currentUser.permissions.contains(permissions.stockManage)
+      read Accessory requires true
+      read AuditEntry requires currentUser.permissions.contains(permissions.stockManage)
+    }
+
+    domainService Pricing {
+      operation asking(listPrice: money, condition: Condition): money {
+        return match condition { LikeNew => listPrice, Good => listPrice * 0.8, WellUsed => listPrice * 0.6 }
+      }
+      test "a good bike keeps 80 percent" { expect(Pricing.asking(100.00, Good)).toBe(80.00) }
+    }
+
+    // `text` comes in lower case.
+    criterion Matches(text: string?, category: Category?, maxPrice: money?, onlyFree: bool) of Bike =
+      (text == null or this.title.toLower().contains(text))
+      and (category == null or this.category == category)
+      and (maxPrice == null or this.price <= maxPrice)
+      and (not onlyFree or this.state == ForSale)
+    // What the other contexts of the shop may ask of the stock.
+    published response BikeCard { title: string price: money state: StockState }
+    published query PeekBike { bike: Bike id }
+    queryHandler PeekBike(q: PeekBike): BikeCard { let b = Bike.get(q.bike) return BikeCard { title: b.title, price: b.price, state: b.state } }
+    published command HoldBike { bike: Bike id }
+    commandHandler HoldBike(c: HoldBike) { let b = Bike.get(c.bike) b.reserve() }
+    published command FreeBike { bike: Bike id }
+    commandHandler FreeBike(c: FreeBike) { let b = Bike.get(c.bike) b.release() }
+    published command SellBikeNow { bike: Bike id }
+    commandHandler SellBikeNow(c: SellBikeNow) { let b = Bike.get(c.bike) b.sell() }
+
+    criterion Unsold of Bike = this.state != Sold
+
+    query SearchBikes { text: string? category: Category? maxPrice: money? onlyFree: bool }
+    queryHandler SearchBikes(q: SearchBikes): Bike paged requires true {
+      let r = Bike.all(Matches(q.text, q.category, q.maxPrice, q.onlyFree))
+      return r
+    }
+    query BrowseAccessories { }
+    queryHandler BrowseAccessories(q: BrowseAccessories): Accessory paged requires true {
+      let r = Accessory.all()
+      return r
+    }
+
+    projection StockByState requires true {
+      state: StockState
+      bikes: int
+      value: money
+      from Bike as b
+      group by b.state
+      select state = b.state, bikes = count(), value = sum(b.price)
+    }
+
+    response StockFile { content: string name: string }
+    query ExportStock { }
+    queryHandler ExportStock(q: ExportStock): StockFile requires currentUser.permissions.contains(permissions.stockManage) {
+      let rows = Bike.all(Unsold, page: { limit: 100 })
+      let body = rows.map(b => `{b.title};{b.category};{b.price.format(2)}`).join("\n")
+      return StockFile { content: "title;category;price\n" + body, name: "stock.csv" }
+    }
+
+    // An accepted offer that passed the workshop becomes a bike for sale.
+    workflow TakeIn {
+      on(e: Service.BikeChecked) {
+        if e.passed {
+          send CreateBike { title: e.title, description: "Bought from a customer and checked in our workshop.", price: e.price, photo: null, category: City, condition: Good, frame: FrameSpec { size: e.frameSize, colour: "see photo" }, modelYear: e.modelYear, gears: 7 }
+        }
+      }
+    }
+
+    seed default {
+      Bike { title: "Gazelle Orange C7", description: "A quiet city bike with a hub gear.", price: money("449.00"), category: City, condition: Good, frame: FrameSpec { size: 57, colour: "black" }, modelYear: 2019, gears: 7 }
+      Bike { title: "Trek Domane AL 2", description: "An aluminium road bike for long days.", price: money("620.00"), category: Road, condition: LikeNew, frame: FrameSpec { size: 54, colour: "red" }, modelYear: 2022, gears: 7 }
+      Bike { title: "Cube Aim Pro", description: "A hardtail with new tyres.", price: money("389.00"), category: Mountain, condition: Good, frame: FrameSpec { size: 48, colour: "grey" }, modelYear: 2020, gears: 7 }
+      Bike { title: "Babboe Curve", description: "Carries two children or a week of food.", price: money("1250.00"), category: Cargo, condition: WellUsed, frame: FrameSpec { size: 50, colour: "blue" }, modelYear: 2017, gears: 7 }
+      Bike { title: "Puky 16", description: "With a bell.", price: money("79.00"), category: Kids, condition: WellUsed, frame: FrameSpec { size: 30, colour: "yellow" }, modelYear: 2018, gears: 7 }
+      Accessory { title: "Abus Bordo", description: "Folding lock.", price: money("45.00"), family: Lock }
+    }
+  }
+
+  context Sales has handlers {
+    enum ReservationState { Open, Used, Ended }
+    enum OrderState { Placed, Ready, Collected }
+    enum PayKind { ByCard, AtShop }
+
+    valueObject Contact {
+      name: string
+      email: string sensitive(pii)
+      phone: string? sensitive(pii)
+      invariant name.length > 0
+      invariant email.matches("^[^@ ]+@[^@ ]+$")
+    }
+
+    payload CardPayment { token: string }
+    payload PayInShop { note: string? }
+    payload Payment = CardPayment or PayInShop
+    payload ChargeRef { ref: string }
+    error PaymentDeclined { reason: string }
+    error NotForSale { title: string }
+
+    // The talk with the card provider is written by hand (shop/…/extern).
+    command ChargeCard { token: string amount: money }
+    commandHandler ChargeCard(c: ChargeCard): ChargeRef or PaymentDeclined extern requires currentUser.id != null;
+
+    event ReservationMade { reservation: Reservation id }
+    event ReservationDue { reservation: Reservation id }
+    event ReservationTick { at: datetime }
+    published event BikeSold { ref: string title: string }
+    channel ShopEvents { carries: [BikeSold] delivery: queue retention: work }
+    channel OwnEvents { carries: [ReservationMade, ReservationDue] delivery: queue retention: work }
+
+    aggregate Reservation is optimisticallyConcurrent {
+      bike: Catalogue.Bike id
+      contact: Contact mask unless currentUser.permissions.contains(permissions.ordersSee)
+      endsAt: datetime
+      protected state: ReservationState = Open
+      internal create(bike: Catalogue.Bike id, contact: Contact, endsAt: datetime) requires true {
+        emit ReservationMade { reservation: id }
+      }
+      operation consume() requires currentUser.permissions.contains(permissions.stockMove) when state == Open { state := Used }
+      operation end() requires currentUser.isSystem or currentUser.permissions.contains(permissions.ordersSee) when state == Open { state := Ended }
+    }
+
+    aggregate Order is optimisticallyConcurrent {
+      immutable ref: string        // the bike's id as text: a bike is sold once
+      immutable bike: Catalogue.Bike id
+      title: string
+      buyer: guid
+      contact: Contact mask unless currentUser.permissions.contains(permissions.ordersSee)
+      total: money
+      payKind: PayKind
+      internal payRef: string?
+      placedAt: datetime
+      giftNote: string?
+      protected state: OrderState = Placed
+      derived display: string = title
+      unique (ref)
+      internal create(ref: string, bike: Catalogue.Bike id, title: string, buyer: guid, contact: Contact, total: money, payKind: PayKind, placedAt: datetime) requires currentUser.id != null {
+        emit BikeSold { ref: ref, title: title }
+      }
+      internal operation recordPayment(ref: string) requires currentUser.permissions.contains(permissions.ordersSettle) { payRef := ref }
+      operation markReady() requires currentUser.isSystem when state == Placed { state := Ready }
+      operation collect() requires currentUser.permissions.contains(permissions.ordersSee) when state == Ready { state := Collected }
+    }
+
+    policy {
+      read DeadLetter requires currentUser.permissions.contains(permissions.ordersSee)
+      write DeadLetter requires currentUser.permissions.contains(permissions.ordersSee)
+      read Reservation requires currentUser.isSystem or currentUser.role == till or currentUser.permissions.contains(permissions.ordersSee)
+      read Order requires currentUser.isSystem or currentUser.role == till or currentUser.name != ""
+      allow local on Order when currentUser.role == staff or currentUser.role == till
+      allow local on Order as o where o.buyer == currentUser.id
+    }
+
+    payload ReservationMadeCard { code: Reservation id endsAt: datetime }
+    workflow Reserve transactional: default {
+      create(bike: Catalogue.Bike id, contact: Contact): ReservationMadeCard or NotForSale requires true rateLimited(60, per: minutes(1), by: contact.email) {
+        let b = send Catalogue.PeekBike { bike: bike }
+        if b.state != ForSale { fail NotForSale { title: b.title } }
+        let ends = now() + hours(24)
+        with currentUser = Till { send Catalogue.HoldBike { bike: bike } }
+        let r: Reservation id = send CreateReservation { bike: bike, contact: contact, endsAt: ends }
+        return ReservationMadeCard { code: r, endsAt: ends }
+      }
+    }
+
+    payload Receipt { order: Order id total: money }
+    workflow Checkout transactional: default {
+      create(bike: Catalogue.Bike id, reservation: Reservation id?, contact: Contact, payment: Payment): Receipt or PaymentDeclined or NotForSale requires currentUser.id != null {
+        let b = send Catalogue.PeekBike { bike: bike }
+        if b.state == Sold { fail NotForSale { title: b.title } }
+        with currentUser = Till {
+          let held = Reservation.find(HeldBy(bike, reservation))
+          if b.state == Reserved and held == null { fail NotForSale { title: b.title } }
+          if let h = held { send ConsumeReservation { id: h.id } }
+          send Catalogue.SellBikeNow { bike: bike }
+        }
+        let kind = match payment { CardPayment c => PayKind.ByCard, PayInShop p => PayKind.AtShop }
+        let order: Order id = send PlaceOrder { bike: bike, title: b.title, buyer: currentUser.id, contact: contact, total: b.price, payKind: kind }
+        match payment {
+          CardPayment card => {
+            let paid = send ChargeCard { token: card.token, amount: b.price }
+            match paid {
+              ChargeRef c => { with currentUser = Till { send RecordPayment { id: order, ref: c.ref } } }
+              PaymentDeclined d => { fail d }
+            }
+          }
+          PayInShop p => { }
+        }
+        return Receipt { order: order, total: b.price }
+      }
+    }
+    command PlaceOrder { bike: Catalogue.Bike id title: string buyer: guid contact: Contact total: money payKind: PayKind }
+    commandHandler PlaceOrder(c: PlaceOrder): Order id {
+      let o = Order.create(ref: string(c.bike), bike: c.bike, title: c.title, buyer: c.buyer, contact: c.contact, total: c.total, payKind: c.payKind, placedAt: now())
+      return o.id
+    }
+
+    criterion HeldBy(bike: Catalogue.Bike id, code: Reservation id?) of Reservation = this.bike == bike and this.id == code and this.state == Open
+    criterion Due of Reservation = this.state == Open and this.endsAt < now()
+    criterion MineOnly of Order = this.buyer == currentUser.id
+
+    query MyOrders { }
+    queryHandler MyOrders(q: MyOrders): Order paged requires currentUser.id != null {
+      let r = Order.all(MineOnly)
+      return r
+    }
+
+    workflow TellVisitor {
+      on(e: ReservationMade) {
+        let r = Reservation.get(e.reservation)
+        mail.send(exposed(r.contact.email), "Your reservation", "We hold your bike until " + r.endsAt.format("yyyy-MM-dd HH:mm") + " UTC. Your code: " + string(r.id))
+      }
+    }
+    workflow EndReservations {
+      on(t: ReservationTick) { for r in Reservation.all(Due) { emit ReservationDue { reservation: r.id } } }
+    }
+    workflow EndOne {
+      on(d: ReservationDue) {
+        let r = Reservation.get(d.reservation)
+        send EndReservation { id: r.id }
+        send Catalogue.FreeBike { bike: r.bike }
+      }
+    }
+    workflow Handover {
+      on(e: Service.HandoverReady) {
+        let o = Order.getBy(ref: e.ref)
+        send MarkReady { id: o.id }
+      }
+    }
+  }
+
+  context Offers has handlers {
+    enum OfferState { Sent, Accepted, Declined }
+    published event OfferAccepted { offer: Offer id title: string price: money frameSize: int modelYear: int }
+    channel OfferEvents { carries: [OfferAccepted] delivery: queue retention: work }
+
+    aggregate Offer is optimisticallyConcurrent {
+      immutable seller: guid
+      title: string
+      modelYear: int
+      frameSize: int
+      asking: money
+      phone: string sensitive(pii) mask unless currentUser.permissions.contains(permissions.offersJudge)
+      photo: File?
+      protected state: OfferState = Sent
+      protected answer: string?
+      protected agreed: money? provenanced
+      derived display: string = title
+      invariant asking > money("0.00")
+      invariant title.length >= 3
+      create(title: string, modelYear: int, frameSize: int, asking: money, phone: string, photo: File?) requires currentUser.id != null { seller := currentUser.id }
+      operation accept(price: money) requires currentUser.permissions.contains(permissions.offersJudge) when state == Sent {
+        precondition notAboveAsking: price <= asking
+        state := Accepted
+        agreed := price
+        answer := `We pay {price.format(2)}`
+        emit OfferAccepted { offer: id, title: title, price: price, frameSize: frameSize, modelYear: modelYear }
+      }
+      operation decline(reason: string) requires currentUser.permissions.contains(permissions.offersJudge) when state == Sent {
+        precondition reason.length > 0
+        state := Declined
+        answer := reason
+      }
+    }
+    policy {
+      read DeadLetter requires currentUser.permissions.contains(permissions.offersJudge)
+      write DeadLetter requires currentUser.permissions.contains(permissions.offersJudge)
+      read Offer requires currentUser.isSystem or currentUser.name != ""
+      allow local on Offer when currentUser.role == staff
+      allow local on Offer as o where o.seller == currentUser.id
+    }
+    criterion OwnOffers of Offer = this.seller == currentUser.id
+    query MyOffers { }
+    queryHandler MyOffers(q: MyOffers): Offer paged requires currentUser.id != null {
+      let r = Offer.all(OwnOffers)
+      return r
+    }
+  }
+}
