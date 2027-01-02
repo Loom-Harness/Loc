@@ -37,7 +37,7 @@ import {
   type ValueObject,
 } from "../generated/ast.js";
 import { backendOf, uiHosts } from "../ui-hosts.js";
-import { contextValueObjects, inFrontendDecl } from "../ui-value-object.js";
+import { contextRecords, inFrontendDecl } from "../ui-value-object.js";
 import { isRenamed } from "./foreign-names.js";
 import { modelContents } from "./model-contents.js";
 
@@ -159,7 +159,7 @@ function typeUse(node: AstNode) {
     return { node, property: "target", target, bare: !node.target.$refText.includes(".") };
   }
   if (!isBuilderCall(node)) return undefined;
-  const [target, other] = contextValueObjects(node);
+  const [target, other] = contextRecords(node);
   return target && !other ? { node, property: "type", target, bare: false } : undefined;
 }
 

@@ -49,7 +49,6 @@ import type {
   ExprIR,
   MessageIR,
   PageApiForm,
-  PageApiOpIR,
   PageApiSent,
   PayloadIR,
   RouteBindingIR,
@@ -66,7 +65,13 @@ import {
   type ApiOperationParamIR,
   operationCallName,
 } from "../util/api-surface.js";
-import { awaitedCallsOf, awaitingHosts, awaitingStoreActions } from "../util/awaited-calls.js";
+import { asVariant } from "../util/as-variant.js";
+import {
+  awaitedCallsOf,
+  awaitingHosts,
+  awaitingStoreActions,
+  type PageApiCallExpr,
+} from "../util/awaited-calls.js";
 import { allUiBodies } from "../util/bodies.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
@@ -79,7 +84,12 @@ import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { nullableSelectFields } from "../util/join-read.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
-import { clientActionGates, maskedPatchParams, maskedWrites } from "../util/op-gates.js";
+import {
+  clientActionGates,
+  maskedPatchParams,
+  maskedWrites,
+  personActionGates,
+} from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
@@ -310,6 +320,9 @@ interface OperationFacts extends StoredParamFacts {
    *  `currentUser` and constants (`clientActionGates`) — a frontend with a
    *  verified session hides the trigger of a caller they refuse. */
   clientGates?: ExprIR[];
+  /** In place of `clientGates`, where a gate reads `currentUser.isSystem`: what a
+   *  person meets of the gates (`personActionGates`). */
+  personGates?: ExprIR[];
   /** On an `operation`: the masked fields it always writes (`maskedWrites`).  A
    *  record that answers one of them `null` was loaded by a caller who always
    *  gets 403 for it, so a frontend hides the trigger. */
@@ -363,7 +376,12 @@ function sentOf(write: E2eOperation, form?: PageApiForm): PageApiSent {
   };
 }
 
-const markSent = (sys: EnrichedSystemIR, op: PageApiOpIR, sent: PageApiSent): void => {
+const markSent = (sys: EnrichedSystemIR, call: PageApiCallExpr, sent: PageApiSent): void => {
+  const op = call.pageApiOp;
+  call.args = call.args.map((arg, i) => {
+    const name = call.argNames?.[i];
+    return asVariant(arg, sent.params.find((p) => p.name === name)?.type);
+  });
   op.sent = as<PageApiSent>(pageApiSentRule, sent, `${sys.name}.${op.apiName}.${op.operationId}`);
 };
 
@@ -373,9 +391,9 @@ function markAwaitedWrites(
   sys: EnrichedSystemIR,
   hosts: readonly Pick<ComponentIR, "actions">[],
 ): void {
-  for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
-    const write = awaitedWriteOf(sys, op);
-    if (write) markSent(sys, op, sentOf(write));
+  for (const call of awaitedCallsOf(hosts)) {
+    const write = awaitedWriteOf(sys, call.pageApiOp);
+    if (write) markSent(sys, call, sentOf(write));
   }
 }
 
@@ -391,7 +409,7 @@ function markFormWrites(sys: EnrichedSystemIR, hosts: readonly { readonly body?:
       if (!form) return;
       markSent(
         sys,
-        call.pageApiOp,
+        call,
         sentOf(form.write, {
           ...(form.record ? { record: form.record } : {}),
           subjects: form.subjects,
@@ -490,6 +508,7 @@ const operationRule = record<ApiOperationIR & OperationFacts>("ContractOperation
   keptParams: keep,
   request: keep,
   clientGates: list(exprRule),
+  personGates: list(exprRule),
   maskedWrites: keep,
   paramDefaults: list(
     record<{ name: string; value: ExprIR }>("ContractParamDefault", {
@@ -1187,12 +1206,9 @@ function operationFacts(
         : op.kind === "destroy"
           ? canonicalDestroy(agg)
           : null;
-    const gates = member ? clientActionGates(member, serverOnlyRole) : undefined;
-    return gates ? { clientGates: gates } : {};
+    return member ? sessionGates(member, serverOnlyRole) : {};
   }
   const optional = [...maskedPatchParams(domain)];
-  const clientGates =
-    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
   const masked = op.kind === "operation" && agg ? maskedWrites(agg, domain) : [];
   const paramDefaults =
     op.kind === "operation"
@@ -1207,10 +1223,21 @@ function operationFacts(
     ...(optional.length > 0 ? { optionalParams: optional } : {}),
     ...(op.kind === "operation" && agg ? storedParamFacts(agg, domain, payloads) : {}),
     ...(invariants.length > 0 ? { invariants } : {}),
-    ...(clientGates ? { clientGates } : {}),
+    ...(op.kind === "operation" ? sessionGates(domain, serverOnlyRole) : {}),
     ...(masked.length > 0 ? { maskedWrites: masked } : {}),
     ...(paramDefaults.length > 0 ? { paramDefaults } : {}),
   };
+}
+
+/** The action gates of `member` the session decides in a browser. */
+function sessionGates(
+  member: Parameters<typeof clientActionGates>[0],
+  serverOnlyRole: boolean,
+): Pick<OperationFacts, "clientGates" | "personGates"> {
+  const clientGates = clientActionGates(member, serverOnlyRole);
+  if (clientGates) return { clientGates };
+  const personGates = personActionGates(member, serverOnlyRole);
+  return personGates ? { personGates } : {};
 }
 
 /** What a client needs about a `create`: the declared command record its body

@@ -316,7 +316,12 @@ function createLinkGate(call: ExprIR & { kind: "call" }, ctx: WalkContext): stri
   const agg = [...ctx.aggregatesByName.values()].find(
     (a) => testid === `${routeSegmentFor(a.name)}-list-create`,
   );
-  return agg ? opRequiresClientGate({ clientGates: agg.createGates }, ctx) : null;
+  return agg
+    ? opRequiresClientGate(
+        { clientGates: agg.createGates, personGates: agg.personCreateGates },
+        ctx,
+      )
+    : null;
 }
 
 /** `Action(<instance>.<operation>, then?: <effect>)` — a button bound

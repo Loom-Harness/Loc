@@ -71,7 +71,7 @@ import { pageMacroSites, writtenNodes } from "../page-macro-sites.js";
 import { envForNode } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
 import { changeableDecl } from "../typing/ty.js";
-import { contextValueObjects } from "../ui-value-object.js";
+import { contextRecords } from "../ui-value-object.js";
 import { collectApiCallSites, valueSites } from "./api-call-refs.js";
 import { lvalueDecl } from "./member-refs.js";
 
@@ -341,7 +341,7 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
         projectDecl(node, node.type, "EntityPart") ??
         projectDecl(node, node.type, "ValueObject") ??
         projectDecl(node, node.type, "PayloadDecl") ??
-        contextValueObjects(node).at(0);
+        contextRecords(node).at(0);
       if (built === target)
         push(
           at(node, "type"),

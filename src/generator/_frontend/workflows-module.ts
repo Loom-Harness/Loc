@@ -1,10 +1,12 @@
 import type { ContractWorkflow, FrontendContract } from "../../ir/contract/frontend-contract.js";
+import { isScalarVariant, variantTag } from "../../ir/stdlib/unions.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import {
   enumPool,
   findValueObjectInScope,
   type ScopeEnum,
   type TypeScope,
+  unionVariantsOf,
 } from "../../ir/util/reachable-types.js";
 import type { FrontendRequestNames } from "../../ir/util/request-names.js";
 import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
@@ -84,8 +86,10 @@ export interface WorkflowsModuleScope {
 export function workflowFormStateAliases(
   wf: { name: string; context: string; params?: readonly { type: TypeIR }[] },
   scope: WorkflowsModuleScope,
+  live = false,
 ): string[] {
-  if (!wf.params?.some((p) => formStateDiffers(p.type, scope.typeScope(wf.context)))) return [];
+  const at = scope.typeScope(wf.context);
+  if (!wf.params?.some((p) => formStateDiffers(p.type, at, live))) return [];
   return dualTypeAliases(scope.names.workflow(wf.name));
 }
 
@@ -146,7 +150,7 @@ export function buildWorkflowsApiModule(
     ...formTextSlots(),
   ];
   lines.push(tsImportSlot(queryPackage), writeSlot(), clientSlot(), schemaSlot("moneySchema"));
-  const deps = collectSchemaDeps(workflows, scope);
+  const deps = collectSchemaDeps(workflows, scope, options.drafts);
   lines.push(...deps.slots, "", tsDeclSlot(deps.decls, [""]));
 
   for (const wf of workflows) {
@@ -165,7 +169,7 @@ export function buildWorkflowsApiModule(
     }
     lines.push(`});`);
     lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);
-    lines.push(...workflowFormStateAliases(wf, scope));
+    lines.push(...workflowFormStateAliases(wf, scope, options.drafts));
     lines.push("");
     // A start route that answers the created record's id hands it back, so
     // the form can open that record.
@@ -276,6 +280,8 @@ interface SchemaDeps {
 export function collectSchemaDeps(
   workflows: readonly ContractWorkflow[],
   scope: WorkflowsModuleScope,
+  /** The reference frontend, whose start form chooses a union's variant. */
+  live = false,
 ): SchemaDeps {
   // Enums are kept ahead of value objects in both buckets: a `<Vo>Schema` body
   // names its field schemas, so every `<Enum>Schema` it can reference has to be
@@ -301,6 +307,19 @@ export function collectSchemaDeps(
       const fields = scope.payloadFields(context, record);
       if (!fields || resolved.has(record)) return;
       resolved.add(record);
+      const variants = live ? unionVariantsOf(t, ctx) : undefined;
+      if (variants) {
+        for (const v of variants) if (v.kind !== "none") ensure(context, v);
+        voDecls.push({
+          name: `${record}Schema`,
+          lines: [
+            `export const ${record}Schema = z.discriminatedUnion("type", [`,
+            ...variants.map((v) => `  ${variantRequestZod(v)},`),
+            "]);",
+          ],
+        });
+        return;
+      }
       // Declared here, after the schemas its field schemas name.
       for (const f of fields) ensure(context, f.type);
       voDecls.push({
@@ -358,6 +377,14 @@ export { buildWorkflowPageObject } from "./workflow-page-object.js";
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
+
+/** One variant as a start request sends it: its `type` tag beside its fields. */
+function variantRequestZod(v: TypeIR): string {
+  const tag = `type: z.literal(${JSON.stringify(variantTag(v))})`;
+  if (isScalarVariant(v))
+    return `z.object({ ${tag}, value: ${zodForFormRequest(v, () => false)} })`;
+  return "name" in v ? `${schemaRef(v.name)}.extend({ ${tag} })` : `z.object({ ${tag} })`;
+}
 
 /** A reference to the schema of a payload record the module declares, if `t` is
  *  one. */

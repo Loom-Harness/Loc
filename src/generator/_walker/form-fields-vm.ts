@@ -103,7 +103,7 @@ function prepareFormFieldVMInner(
   // "Amount" / "Currency" rather than "price.amount" / etc.
   const leaf = path.split(".").pop()!;
   const spec = formFieldSpec({ name: leaf, type: t }, model.formSpecEnv(ctx), path);
-  return renderFormField(spec, JSX_FORM_FIELD_ARMS, {
+  const arm: JsxArmCtx = {
     path,
     label: humanize(leaf),
     testId,
@@ -112,7 +112,9 @@ function prepareFormFieldVMInner(
     aggregatesByName,
     model,
     live,
-  });
+  };
+  if (live && spec.variants) return variantVM(spec, arm);
+  return renderFormField(spec, JSX_FORM_FIELD_ARMS, arm);
 }
 
 interface JsxArmCtx {
@@ -185,6 +187,37 @@ function valueObjectVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
   return { ...base(c), template: "field-input-valueobject", children };
 }
 
+/** A union on the reference frontend and pack: a select of its variants, and the
+ *  inputs of the chosen one. */
+function variantVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
+  const { payloadFields } = c.model.formSpecEnv(c.ctx);
+  return {
+    ...base(c),
+    template: "field-input-variant",
+    ...clearableOf(f),
+    variants: f.variants!.map(({ tag, children }) => ({
+      tag,
+      label: humanize(tag),
+      zeroTs: `{ ${[
+        `type: ${JSON.stringify(tag)}`,
+        ...children.map((cf) => `${cf.name}: ${memberSeedTs(cf, c.ctx, payloadFields, true)}`),
+      ].join(", ")} }`,
+      children: children.map((cf) =>
+        prepareFormFieldVM(
+          `${c.path}.${cf.name}`,
+          cf.type,
+          c.ctx,
+          `${c.testId}-${cf.name}`,
+          c.aggregatesByName,
+          c.model,
+          undefined,
+          true,
+        ),
+      ),
+    })),
+  };
+}
+
 /** The model type a group's fields are labelled under: a value object is a
  *  model type; a payload record carries no field text. */
 function groupLabelOwner(f: FormFieldSpec): string | undefined {
@@ -244,8 +277,12 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   }),
   scalarArray: (f, c) => ({
     ...base(c),
-    template: "field-input-array",
-    arrayInput: { kind: "scalar", element: f.elementKind ?? "string" },
+    ...(c.live && f.files
+      ? { template: "field-input-file" as const, many: true as const }
+      : {
+          template: "field-input-array" as const,
+          arrayInput: { kind: "scalar" as const, element: f.elementKind ?? "string" },
+        }),
   }),
   enumArray: (f, c) =>
     f.enumValues

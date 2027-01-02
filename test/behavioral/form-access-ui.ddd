@@ -1,0 +1,89 @@
+// What a page offers the caller in front of it, driven in a browser by
+// `form-access-ui.mjs`: gates that also admit the system principal, masked
+// fields on an update form, a list of files, and an enum and a date that a page
+// holds itself.
+
+system FormAccess {
+  roles { office, mechanic }
+  user { id: string  role: string }
+  auth { provider: keycloak }
+
+  subdomain Desk {
+    context Service has handlers {
+      enum Stage { open, closedNow }
+
+      aggregate Job is optimisticallyConcurrent has crud(requires: Staff) {
+        title: string
+        email: string mask unless currentUser.role == office
+        phone: string? mask unless currentUser.role == office
+        hours: int mask unless currentUser.role == office
+        photos: File[]
+        protected stage: Stage = open
+        derived display: string = title
+        operation finish() requires currentUser.isSystem or currentUser.role == office { stage := closedNow }
+        operation sweep() requires currentUser.isSystem { stage := closedNow }
+      }
+      aggregate Part is optimisticallyConcurrent has crud(requires: Office) { name: string }
+      aggregate Receipt is optimisticallyConcurrent {
+        text: string
+        create(text: string) requires currentUser.isSystem { }
+      }
+      workflow recount {
+        create(part: Part id) requires Office() { let p = Part.get(part) }
+      }
+
+      policy Staff(): bool = currentUser.role == office or currentUser.role == mechanic
+      policy Office(): bool = currentUser.isSystem or currentUser.role == office
+      policy {
+        read Job requires Staff()
+        read Part requires Staff()
+        read Receipt requires Staff()
+      }
+    }
+  }
+
+  api DeskApi has routes(of: Desk)
+  storage primary { type: postgres }
+  storage disk { type: localDisk }
+  resource deskState { for: Service, kind: state, use: primary }
+  resource files { for: Service, kind: objectStore, use: disk }
+
+  ui Web has pages(of: [DeskApi]), home {
+    component StageRow(stage: Stage) { body: Stack { EnumBadge { stage }, testid: "row-stage" } }
+    page Day {
+      route: "/day"
+      state { at: datetime = now()  stage: Stage = closedNow }
+      derived from: datetime = at.startOfDay()
+      body: Stack {
+        Stack { Text { from.format("yyyy-MM-dd HH:mm") }, testid: "day-start" },
+        Stack { Text { (from + hours(30)).startOfDay().format("yyyy-MM-dd HH:mm") }, testid: "day-next" },
+        from <= at ? Stack { Text { "started" }, testid: "day-started" } : Text { "" },
+        Stack { EnumBadge { stage }, testid: "own-stage" },
+        StageRow { stage: stage }
+      }
+    }
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Service]
+    resources: [deskState, files]
+    serves: DeskApi
+    port: 3000
+    auth: required
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Web { DeskApi: api }
+    port: 3001
+    auth: ui
+  }
+}
+
+language Domain {
+  term Job { plural: Jobs }
+  term Part { plural: Parts }
+  term Receipt { plural: Receipts }
+}

@@ -766,6 +766,16 @@ const TYPE_PREDICATE = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/ir/util/as-variant.ts#mapValues": {
+    standing:
+      "Reaches the values an expression may come to, through the wrappers one may stand in " +
+      "(parentheses, a ternary, a `match`, a list): every other kind is such a value itself.",
+  },
+  "src/ir/util/system-principal.ts#gateForPerson": {
+    standing:
+      "A fold of the boolean connectives of a gate over a known `isSystem`, not a traversal: " +
+      "every other kind is an opaque operand, kept as written.",
+  },
   "src/ir/util/reached-exprs.ts#look": {
     standing:
       "names the declarations an expression uses (a function, a derived field, a service's operation); " +

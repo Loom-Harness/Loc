@@ -1,0 +1,70 @@
+// A public page and a checkout behind sign-in, driven in a browser by
+// `visitor-checkout-ui.mjs`: a start form over a named union, a union built by a
+// page's own action, and a basket filled before the sign-in.  The ui stands in
+// its own file, `pages.ddd`.
+
+version 0
+
+import "./pages.ddd"
+
+system VisitorCheckout {
+  roles { buyer }
+  user { id: string  role: string }
+  auth { provider: keycloak }
+
+  subdomain Shop {
+    context Sales has handlers {
+      enum Slot { morning, lateEvening }
+
+      aggregate Sale is optimisticallyConcurrent has crud(requires: Signed) {
+        bike: string
+        paid: string
+        derived display: string = bike
+      }
+
+      payload Card { token: string  slot: Slot }
+      payload Cash { note: string?  amount: int }
+      payload Later { }
+      payload Pay = Card or Cash or Later
+
+      workflow checkout {
+        create(bike: string, pay: Pay) requires Signed() {
+          let how = match pay {
+            Card c => "card " + c.token,
+            Cash c => "cash " + (c.note ?? "-"),
+            Later l => "later"
+          }
+          send CreateSale { bike: bike, paid: how }
+        }
+      }
+
+      policy Signed(): bool = currentUser.role == buyer
+      policy { read Sale requires true }
+    }
+  }
+
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource shopState { for: Sales, kind: state, use: primary }
+
+  deployable api {
+    platform: node
+    contexts: [Sales]
+    resources: [shopState]
+    serves: ShopApi
+    port: 3000
+    auth: required
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Web { ShopApi: api }
+    port: 3001
+    auth: ui
+  }
+}
+
+language Shop {
+  term Sale { plural: Sales }
+}

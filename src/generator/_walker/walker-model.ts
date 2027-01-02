@@ -39,6 +39,8 @@ import {
   type ScopeField,
   type ScopeValueObject,
   type TypeScope,
+  unionVariantsOf,
+  variantFields,
 } from "../../ir/util/reachable-types.js";
 import { upperFirst } from "../../util/naming.js";
 import { type FormSpecEnv, formSpecEnvOf } from "../_frontend/form-spec.js";
@@ -85,6 +87,9 @@ export interface WalkerAggregate {
   readonly destroyGates?: readonly ExprIR[];
   /** The same for its canonical create. */
   readonly createGates?: readonly ExprIR[];
+  /** Theirs where one reads `currentUser.isSystem` (`personActionGates`). */
+  readonly personDestroyGates?: readonly ExprIR[];
+  readonly personCreateGates?: readonly ExprIR[];
 }
 
 /** An operation param a form renders: a declared default seeds its value. */
@@ -119,6 +124,12 @@ export interface WalkerOperation {
   /** Its action gates when every one reads only `currentUser` and constants
    *  (`clientActionGates`). */
   readonly clientGates?: readonly ExprIR[];
+  /** In place of them where one reads `currentUser.isSystem`
+   *  (`personActionGates`). */
+  readonly personGates?: readonly ExprIR[];
+  /** The masked merge-patch keys `formParams` leaves out
+   *  (`maskedPatchParams`). */
+  readonly maskedParams?: readonly string[];
   /** The masked fields it always writes: a record that answers one `null` was
    *  loaded by a caller who may not run it (`maskedWrites`). */
   readonly maskedWrites?: readonly string[];
@@ -293,6 +304,7 @@ export function contractHomes(
       name,
       enums,
       valueObjects: vos,
+      records: w.records.filter((r) => r.context === name),
       foreignTypes: [
         {
           enums: w.enums.filter((e) => !isSystemDecl(e) && !enumNames.has(e.name)),
@@ -446,6 +458,8 @@ export function walkerModelOfContract(
         w.records
           .find((r) => r.name === name && r.kind === "payload" && r.context === home.name)
           ?.fields.map(asField),
+      unionVariants: (type) => unionVariantsOf(type, home),
+      variantFields: (variant) => variantFields(variant, home),
       hasDisplay: (aggregate) => aggregates.get(aggregate)?.agg.display === true,
       isPaged: isPagedAll,
     }),
@@ -532,6 +546,8 @@ function contractAggregateOf(
             }),
           gated: gated.has(o.opName),
           ...(o.clientGates ? { clientGates: o.clientGates } : {}),
+          ...(o.personGates ? { personGates: o.personGates } : {}),
+          ...(o.optionalParams ? { maskedParams: o.optionalParams } : {}),
           ...(o.maskedWrites ? { maskedWrites: o.maskedWrites } : {}),
           ...(o.storedParams ? { storedParams: o.storedParams } : {}),
           ...(o.keptParams ? { keptParams: o.keptParams } : {}),
@@ -545,6 +561,12 @@ function contractAggregateOf(
     ),
     ...((gates) => (gates ? { createGates: gates } : {}))(
       ops.find((o) => o.kind === "create")?.clientGates,
+    ),
+    ...((gates) => (gates ? { personDestroyGates: gates } : {}))(
+      ops.find((o) => o.kind === "destroy")?.personGates,
+    ),
+    ...((gates) => (gates ? { personCreateGates: gates } : {}))(
+      ops.find((o) => o.kind === "create")?.personGates,
     ),
   };
 }
