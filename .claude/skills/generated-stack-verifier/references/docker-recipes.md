@@ -40,9 +40,9 @@ Cross-backend parity: `examples/showcase.ddd` (one backend per platform).
 The compose stack already encodes the healthy shape: `db` has a `pg_isready`
 healthcheck, every backend `depends_on: { db: { condition: service_healthy } }`,
 and each backend runs its migrations at boot. **Boot only your backend + db**
-(the compose service name is `<slug>_api`, e.g. `hono_api`, `java_api`):
+(the compose service name is `<slug>-api`, e.g. `hono-api`, `java-api`):
 ```bash
-docker compose up -d db <slug>_api
+docker compose up -d db <slug>-api
 docker compose ps                 # confirm db is healthy and the backend is up
 ```
 Tear down with `docker compose down -v` — the `-v` drops the `pgdata` volume so
@@ -90,7 +90,7 @@ Pure Node, lazy pg pool, fastest boot. Drizzle runtime migrator runs at startup
 (`await migrate(db, { migrationsFolder: "./db/migrations" })`).
 
 ```bash
-docker compose up -d db hono_api
+docker compose up -d db hono-api
 until curl -fsS http://localhost:3000/ready >/dev/null 2>&1; do sleep 2; done
 # round-trip on :3000 (REST at root). Then: docker compose down -v
 ```
@@ -111,13 +111,13 @@ target. EF Core `db.Database.Migrate()` runs synchronously at startup.
 
 ```bash
 # compose handles build+boot if dockerd is up:
-docker compose up -d db dotnet_api
+docker compose up -d db dotnet-api
 until curl -fsS http://localhost:8080/ready >/dev/null 2>&1; do sleep 2; done
 # round-trip on :8080. Then: docker compose down -v
 ```
 Spot-check the build by hand in the SDK image:
 ```bash
-docker run --rm -v /tmp/loom-verify/dotnet_api:/src -w /src \
+docker run --rm -v /tmp/loom-verify/dotnet-api:/src -w /src \
   mcr.microsoft.com/dotnet/sdk:10.0 sh -c 'dotnet restore && dotnet build /warnaserror'
 ```
 - DB URL: `ConnectionStrings__Default=Host=db;Port=5432;Database=<slug>;Username=postgres;Password=postgres` (Npgsql keywords).
@@ -133,9 +133,9 @@ silently skips migrations on Boot 4 — see landmine #1464).
 
 ```bash
 # host compile (no docker):
-( cd /tmp/loom-verify/java_api && gradle testClasses bootJar )
+( cd /tmp/loom-verify/java-api && gradle testClasses bootJar )
 # full boot + DB via compose:
-docker compose up -d db java_api
+docker compose up -d db java-api
 until curl -fsS http://localhost:8081/ready >/dev/null 2>&1; do sleep 2; done
 # round-trip on :8081. Then: docker compose down -v
 ```
@@ -153,9 +153,9 @@ runner runs in the FastAPI lifespan at startup (a custom runner, tracked in
 
 ```bash
 # host compile/lint:
-( cd /tmp/loom-verify/python_api && uv sync && uv run ruff check && uv run mypy --strict . )
+( cd /tmp/loom-verify/python-api && uv sync && uv run ruff check && uv run mypy --strict . )
 # full boot + DB via compose:
-docker compose up -d db python_api
+docker compose up -d db python-api
 until curl -fsS http://localhost:8000/ready >/dev/null 2>&1; do sleep 2; done
 # round-trip on :8000. Then: docker compose down -v
 ```
@@ -172,13 +172,13 @@ starts (`rel/overlays/bin/server`).
 
 ```bash
 # full boot + DB via compose (compile + release happen in the image build):
-docker compose up -d db phoenix_api
+docker compose up -d db phoenix-api
 until curl -fsS http://localhost:4000/ready >/dev/null 2>&1; do sleep 2; done
 # round-trip on :4000 — REST is under /api here: curl .../api/widgets. down -v after.
 ```
 Spot-check the build by hand:
 ```bash
-docker run --rm -v /tmp/loom-verify/phoenix_api:/src -w /src \
+docker run --rm -v /tmp/loom-verify/phoenix-api:/src -w /src \
   hexpm/elixir:1.18.4-erlang-27.3.4-debian-bookworm-20260610-slim \
   sh -c 'mix local.hex --force && mix deps.get && mix compile --warnings-as-errors'
 ```
@@ -214,11 +214,11 @@ Docker".
 
 | Backend | Compose service | Host port | DB URL env / format | Migration at boot | Surface |
 |---|---|---|---|---|---|
-| Hono (node) | `hono_api` | 3000 | `DATABASE_URL` = `postgres://…@db:5432/<slug>` | Drizzle `migrate()` at startup | `src/platform/hono/v5/index.ts` |
-| .NET | `dotnet_api` | 8080 | `ConnectionStrings__Default` = `Host=db;Port=5432;Database=<slug>;Username=postgres;Password=postgres` | EF Core `db.Database.Migrate()` | `src/platform/dotnet.ts` |
-| Java | `java_api` | 8081 (→ container 8080) | `SPRING_DATASOURCE_URL` = `jdbc:postgresql://db:5432/<slug>` | Flyway (starter) on boot | `src/platform/java.ts` |
-| Python | `python_api` | 8000 | `DATABASE_URL` = `postgresql+asyncpg://…@db:5432/<slug>` | runtime runner in FastAPI lifespan | `src/platform/python.ts` |
-| Elixir | `phoenix_api` | 4000 | `DATABASE_URL` = `ecto://…@db:5432/<slug>` (+ `SECRET_KEY_BASE`) | `Ecto.Migrator` in `release.ex` | `src/platform/elixir.ts` |
+| Hono (node) | `hono-api` | 3000 | `DATABASE_URL` = `postgres://…@db:5432/<slug>` | Drizzle `migrate()` at startup | `src/platform/hono/v5/index.ts` |
+| .NET | `dotnet-api` | 8080 | `ConnectionStrings__Default` = `Host=db;Port=5432;Database=<slug>;Username=postgres;Password=postgres` | EF Core `db.Database.Migrate()` | `src/platform/dotnet.ts` |
+| Java | `java-api` | 8081 (→ container 8080) | `SPRING_DATASOURCE_URL` = `jdbc:postgresql://db:5432/<slug>` | Flyway (starter) on boot | `src/platform/java.ts` |
+| Python | `python-api` | 8000 | `DATABASE_URL` = `postgresql+asyncpg://…@db:5432/<slug>` | runtime runner in FastAPI lifespan | `src/platform/python.ts` |
+| Elixir | `phoenix-api` | 4000 | `DATABASE_URL` = `ecto://…@db:5432/<slug>` (+ `SECRET_KEY_BASE`) | `Ecto.Migrator` in `release.ex` | `src/platform/elixir.ts` |
 
 All backends expose `/health` (liveness, no DB) and `/ready` (DB-aware). REST is at
 the root except the Elixir backend, which mounts it under `/api`. The slug is
