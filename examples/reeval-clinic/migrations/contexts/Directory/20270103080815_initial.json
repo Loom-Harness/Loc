@@ -1,0 +1,108 @@
+{
+  "format": 2,
+  "version": "20270103080815",
+  "parent": null,
+  "chain": "context",
+  "module": "Directory",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "api",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "clinics",
+        "ownerModule": "Directory",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "directory",
+        "savingShape": "relational",
+        "declaration": "Clinic"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "clinics",
+        "ownerModule": "Directory",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "directory",
+        "savingShape": "relational",
+        "declaration": "Clinic"
+      }
+    ]
+  }
+}

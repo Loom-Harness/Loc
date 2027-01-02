@@ -1,0 +1,10 @@
+{
+  "NotAvailable.message": "The practitioner does not work at that time",
+  "DaySheet.reserve.rule.slotFree": "This time is already taken",
+  "DaySheet.rule.noOverlap": "This time is already taken",
+  "booking.rule.notPast": "The day is in the past",
+  "rescheduling.rule.notPast": "The day is in the past",
+  "rescheduling.rule.withinHours": "The practitioner does not work at that time",
+  "Appointment.rule.reasonableLength": "An appointment takes 5 to 240 minutes",
+  "Appointment.markNoShow.rule.dayReached": "The day has not come yet"
+}

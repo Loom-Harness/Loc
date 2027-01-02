@@ -51,6 +51,11 @@ system Praxis {
         operation rename(name: string) requires currentUser.permissions.contains(permissions.clinicsFound) { this.name := name }
       }
       policy { read Clinic requires currentUser.id != "" }
+      // Two sample clinics, so a fresh stack and the tests have tenants the reminder round can enter.
+      seed default raw {
+        Clinic north { id: "00000000-0000-4000-8000-0000000000a1", name: "Praxis Nord", city: "Hamburg" }
+        Clinic south { id: "00000000-0000-4000-8000-0000000000b1", name: "Praxis Süd", city: "München" }
+      }
     }
 
     // The hourly tick has no clinic; it enters each one.
@@ -100,9 +105,12 @@ system Praxis {
 
         create(name: string, specialty: string, account: string) requires Admin() { }
         operation addHours(weekday: WeekDay, opens: ClockTime, closes: ClockTime) requires Admin() {
-          precondition forward: opens.minutes < closes.minutes
-          precondition free: hours.all(h => h.weekday != weekday or h.closes <= opens.minutes or h.opens >= closes.minutes)
-          hours += WorkingHours { weekday: weekday, opens: opens.minutes, closes: closes.minutes }
+          // Through `let`: a rule on `opens.minutes` itself is also checked on the raw request, where no derived value exists.
+          let from = opens.minutes
+          let until = closes.minutes
+          precondition forward: from < until
+          precondition free: hours.all(h => h.weekday != weekday or h.closes <= from or h.opens >= until)
+          hours += WorkingHours { weekday: weekday, opens: from, closes: until }
         }
         operation clearHours(weekday: WeekDay) requires Admin() {
           hours := hours.where(h => h.weekday != weekday)
@@ -316,7 +324,7 @@ system Praxis {
 
         allow local on Patient when currentUser.role != patientUser
         allow local on Patient as p when currentUser.role == patientUser where p.account == currentUser.id
-        allow local on Appointment when FrontDesk()
+        allow local on Appointment when FrontDesk() or Booking()
         allow local on Appointment as a when currentUser.role == clinician
           where exists Practitioner as d where d.id == a.practitioner and d.account == currentUser.id
         allow local on Appointment as a when currentUser.role == patientUser
@@ -329,16 +337,24 @@ system Praxis {
       policy ClinicStaff(): bool = currentUser.role == reception or currentUser.role == clinicAdmin or currentUser.role == clinician
 
       // The author is the treating practitioner; the row rule below keeps every other practitioner out.
-      aggregate ClinicalNote is optimisticallyConcurrent, changeAudited, timestamped {
+      aggregate ClinicalNote is optimisticallyConcurrent, timestamped {
         immutable patient: Scheduling.Patient id
         immutable appointment: Scheduling.Appointment id
         immutable author: string
         text: string sensitive(phi) mask unless currentUser.role == clinician
         diagnosis: string? sensitive(phi) mask unless currentUser.role == clinician
+        // Its own history: the audit trail has one gate for the whole context and would show every author's notes.
+        contains revisions: Revision[]
+        entity Revision {
+          text: string sensitive(phi) mask unless currentUser.role == clinician
+          diagnosis: string? sensitive(phi) mask unless currentUser.role == clinician
+          replacedAt: datetime
+        }
         create(patient: Scheduling.Patient id, appointment: Scheduling.Appointment id, author: string, text: string, diagnosis: string?)
           requires Doctor() and author == currentUser.id
             and exists Scheduling.Appointment as a where a.id == appointment and a.patient == patient { }
         operation amend(text: string, diagnosis: string?) requires Doctor() and author == currentUser.id {
+          revisions += Revision { text: this.text, diagnosis: this.diagnosis, replacedAt: now() }
           this.text := text
           this.diagnosis := diagnosis
         }
@@ -366,7 +382,6 @@ system Praxis {
       policy {
         read ClinicalNote requires ClinicStaff()
         read PatientDocument requires currentUser.id != ""
-        read AuditEntry requires Doctor()
         allow local on ClinicalNote when currentUser.role == reception or currentUser.role == clinicAdmin
         allow local on ClinicalNote as n when currentUser.role == clinician where n.author == currentUser.id
         allow local on PatientDocument when ClinicStaff()
@@ -564,6 +579,115 @@ system Praxis {
     ui: Web { CareApi: api }
     auth: ui
     port: 4001
+  }
+
+  test e2e "a practitioner is never booked twice, a cancelled slot is free again" against api {
+    as { id: "anna", role: clinicAdmin }
+    let doc = CareApi.createPractitioner(name: "Dr. Weber", specialty: "GP", account: "weber-1")
+    CareApi.addHours(id: doc.id, weekday: Monday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    let pat = CareApi.createPatient(name: "Ida", birthDate: "1990-02-03", email: "ida@example.com", phone: null, language: en, account: "ida-1")
+    expect(CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2099-01-06", at: { hour: 9, minute: 0 }, minutes: 30, reason: "Tuesday")).toThrow(409)
+    expect(CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2099-01-05", at: { hour: 11, minute: 45 }, minutes: 30, reason: "too late")).toThrow(409)
+    expect(CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2020-01-06", at: { hour: 9, minute: 0 }, minutes: 30, reason: "past")).toThrow(422)
+    let first = CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2099-01-05", at: { hour: 9, minute: 0 }, minutes: 30, reason: "Cough")
+    expect(CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2099-01-05", at: { hour: 9, minute: 15 }, minutes: 30, reason: "overlap")).toThrow(422)
+    CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2099-01-05", at: { hour: 9, minute: 30 }, minutes: 30, reason: "next")
+    expect(CareApi.dayView(practitioner: doc.id, day: "2099-01-05").count).toBe(2)
+    let mine = CareApi.listAppointments()
+    let early = CareApi.dayView(practitioner: doc.id, day: "2099-01-05").first()
+    expect(early.time).toBe("09:00–09:30")
+    CareApi.startCancelling(appointment: early.id)
+    CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2099-01-05", at: { hour: 9, minute: 0 }, minutes: 30, reason: "again")
+    expect(mine.total).toBe(2)
+  }
+
+  test e2e "reschedule, check-in, complete; wrong states are refused" against api {
+    as { id: "anna", role: clinicAdmin }
+    let doc = CareApi.createPractitioner(name: "Dr. Weber", specialty: "GP", account: "weber-2")
+    CareApi.addHours(id: doc.id, weekday: Monday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    let pat = CareApi.createPatient(name: "Ida", birthDate: "1990-02-03", email: "ida@example.com", phone: null, language: en, account: "ida-2")
+    CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2099-01-05", at: { hour: 9, minute: 0 }, minutes: 30, reason: "Cough")
+    let a = CareApi.dayView(practitioner: doc.id, day: "2099-01-05").first()
+    CareApi.startRescheduling(appointment: a.id, day: "2099-01-12", at: { hour: 10, minute: 0 }, minutes: 20)
+    expect(CareApi.dayView(practitioner: doc.id, day: "2099-01-05").count).toBe(0)
+    expect(CareApi.getAppointmentById(id: a.id).time).toBe("10:00–10:20")
+    CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2099-01-05", at: { hour: 9, minute: 0 }, minutes: 30, reason: "freed")
+    expect(CareApi.completeAppointment(id: a.id)).toThrow(409)
+    expect(CareApi.markNoShow(id: a.id)).toThrow(422)
+    CareApi.checkIn(id: a.id)
+    CareApi.completeAppointment(id: a.id)
+    expect(CareApi.getAppointmentById(id: a.id).status).toBe(Completed)
+    expect(CareApi.startCancelling(appointment: a.id)).toThrow(409)
+  }
+
+  test e2e "only the treating practitioner reads a note" against api {
+    as { id: "anna", role: clinicAdmin }
+    let doc = CareApi.createPractitioner(name: "Dr. Weber", specialty: "GP", account: "weber-3")
+    let other = CareApi.createPractitioner(name: "Dr. Blau", specialty: "GP", account: "blau-3")
+    CareApi.addHours(id: doc.id, weekday: Monday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    let pat = CareApi.createPatient(name: "Ida", birthDate: "1990-02-03", email: "ida@example.com", phone: null, language: en, account: "ida-3")
+    CareApi.startBooking(practitioner: doc.id, patient: pat.id, day: "2099-01-05", at: { hour: 9, minute: 0 }, minutes: 30, reason: "Cough")
+    let a = CareApi.dayView(practitioner: doc.id, day: "2099-01-05").first()
+    as { id: "blau-3", role: clinician }
+    expect(CareApi.createClinicalNote(patient: pat.id, appointment: a.id, author: "blau-3", text: "x", diagnosis: null)).toThrow(403)
+    as { id: "weber-3", role: clinician }
+    let n = CareApi.createClinicalNote(patient: pat.id, appointment: a.id, author: "weber-3", text: "Bronchitis", diagnosis: "J20")
+    CareApi.amendClinicalNote(id: n.id, text: "Pneumonia", diagnosis: "J18")
+    expect(CareApi.getClinicalNoteById(id: n.id).text).toBe("Pneumonia")
+    expect(CareApi.getClinicalNoteById(id: n.id).revisions.first().text).toBe("Bronchitis")
+    as { id: "rita", role: reception }
+    expect(CareApi.getClinicalNoteById(id: n.id).text).toBeNull()
+    expect(CareApi.notesOfPatient(patient: pat.id).first().diagnosis).toBeNull()
+    expect(CareApi.getClinicalNoteById(id: n.id).revisions.first().text).toBeNull()
+    as { id: "blau-3", role: clinician }
+    expect(CareApi.getClinicalNoteById(id: n.id)).toThrow(404)
+    expect(CareApi.listClinicalNotes().total).toBe(0)
+  }
+
+  test e2e "a patient sees their own appointments, another clinic sees nothing" against api {
+    as { id: "anna", role: clinicAdmin }
+    let doc = CareApi.createPractitioner(name: "Dr. Weber", specialty: "GP", account: "weber-4")
+    CareApi.addHours(id: doc.id, weekday: Monday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    let ida = CareApi.createPatient(name: "Ida", birthDate: "1990-02-03", email: "ida@example.com", phone: null, language: en, account: "ida-4")
+    let udo = CareApi.createPatient(name: "Udo", birthDate: "1980-02-03", email: "udo@example.com", phone: null, language: de, account: "udo-4")
+    CareApi.startBooking(practitioner: doc.id, patient: udo.id, day: "2099-01-05", at: { hour: 9, minute: 0 }, minutes: 30, reason: "Back")
+    let his = CareApi.dayView(practitioner: doc.id, day: "2099-01-05").first()
+    as { id: "ida-4", role: patientUser }
+    CareApi.startBooking(practitioner: doc.id, patient: ida.id, day: "2099-01-05", at: { hour: 10, minute: 0 }, minutes: 30, reason: "Cough")
+    expect(CareApi.startBooking(practitioner: doc.id, patient: udo.id, day: "2099-01-05", at: { hour: 11, minute: 0 }, minutes: 30, reason: "not me")).toThrow(404)
+    expect(CareApi.myAppointments().count).toBe(1)
+    expect(CareApi.listAppointments().total).toBe(1)
+    expect(CareApi.getAppointmentById(id: his.id)).toThrow(404)
+    expect(CareApi.startCancelling(appointment: his.id)).toThrow(404)
+    expect(CareApi.listPatients().total).toBe(1)
+    as { id: "ida-4", role: clinicAdmin, tenantId: "00000000-0000-4000-8000-0000000000b1" }
+    expect(CareApi.listAppointments().total).toBe(0)
+    expect(CareApi.getPatientById(id: udo.id)).toThrow(404)
+  }
+
+  test e2e "the reminder goes out once, the day before" against api {
+    as { id: "anna", role: clinicAdmin, tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    let doc = CareApi.createPractitioner(name: "Dr. Weber", specialty: "GP", account: "weber-5")
+    CareApi.addHours(id: doc.id, weekday: Monday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    CareApi.addHours(id: doc.id, weekday: Tuesday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    CareApi.addHours(id: doc.id, weekday: Wednesday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    CareApi.addHours(id: doc.id, weekday: Thursday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    CareApi.addHours(id: doc.id, weekday: Friday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    CareApi.addHours(id: doc.id, weekday: Saturday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    CareApi.addHours(id: doc.id, weekday: Sunday, opens: { hour: 9, minute: 0 }, closes: { hour: 12, minute: 0 })
+    let ida = CareApi.createPatient(name: "Ida", birthDate: "1990-02-03", email: "ida@example.com", phone: null, language: de, account: "ida-5")
+    CareApi.startBooking(practitioner: doc.id, patient: ida.id, day: today().addDays(3), at: { hour: 9, minute: 0 }, minutes: 30, reason: "Cough")
+    let a = CareApi.listAppointments().items.first()
+    advance 25h
+    settle
+    expect(CareApi.getAppointmentById(id: a.id).remindedAt).toBeNull()
+    advance 24h
+    settle
+    let once = CareApi.getAppointmentById(id: a.id).remindedAt
+    expect(once).not.toBeNull()
+    advance 2h
+    settle
+    expect(CareApi.getAppointmentById(id: a.id).remindedAt).toBe(once)
   }
 }
 

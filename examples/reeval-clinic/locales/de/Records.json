@@ -1,1 +1,21 @@
-{}
+{
+  "ClinicalNote.field.appointment": "Termin",
+  "ClinicalNote.field.author": "Autor",
+  "ClinicalNote.field.createdAt": "Angelegt am",
+  "ClinicalNote.field.diagnosis": "Diagnose",
+  "ClinicalNote.field.patient": "Patient",
+  "ClinicalNote.field.text": "Text",
+  "ClinicalNote.field.updatedAt": "Geändert am",
+  "ClinicalNote.name.other": "Klinische Notizen",
+  "ClinicalNote.op.amend": "Ergänzen",
+  "ClinicalNote.op.create": "Anlegen",
+  "PatientDocument.field.createdAt": "Angelegt am",
+  "PatientDocument.field.file": "Datei",
+  "PatientDocument.field.patient": "Patient",
+  "PatientDocument.field.title": "Titel",
+  "PatientDocument.field.updatedAt": "Geändert am",
+  "PatientDocument.name.other": "Dokumente",
+  "PatientDocument.op.create": "Anlegen",
+  "Revision.field.diagnosis": "Diagnose",
+  "Revision.field.text": "Text"
+}

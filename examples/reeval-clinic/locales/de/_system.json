@@ -1,1 +1,9 @@
-{}
+{
+  "WeekDay.value.Friday": "Freitag",
+  "WeekDay.value.Monday": "Montag",
+  "WeekDay.value.Saturday": "Samstag",
+  "WeekDay.value.Sunday": "Sonntag",
+  "WeekDay.value.Thursday": "Donnerstag",
+  "WeekDay.value.Tuesday": "Dienstag",
+  "WeekDay.value.Wednesday": "Mittwoch"
+}

@@ -1,1 +1,7 @@
-{}
+{
+  "Clinic.field.city": "Ort",
+  "Clinic.field.name": "Name",
+  "Clinic.name.other": "Praxen",
+  "Clinic.op.create": "Anlegen",
+  "Clinic.op.rename": "Umbenennen"
+}

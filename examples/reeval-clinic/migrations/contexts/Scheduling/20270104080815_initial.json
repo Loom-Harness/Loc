@@ -1,0 +1,1700 @@
+{
+  "format": 2,
+  "version": "20270104080815",
+  "parent": null,
+  "chain": "context",
+  "module": "Scheduling",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "api",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "audit_entries",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "AuditKind",
+            "enumMembers": [
+              "change",
+              "read",
+              "disclosure",
+              "override"
+            ]
+          },
+          {
+            "name": "target_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "target_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "action",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "command_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "before",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "after",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "fields",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "actor",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "operating_tenant",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "correlation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "audit_entries_tenant_id_id_idx",
+            "table": "audit_entries",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "audit_entries_target_type_target_id_idx",
+            "table": "audit_entries",
+            "columns": [
+              "target_type",
+              "target_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "audit_entries_kind_enum",
+            "table": "audit_entries",
+            "expression": "\"kind\" IN ('change', 'read', 'disclosure', 'override')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "AuditEntry"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "patients",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "birth_date",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "language",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'en'",
+            "default": "'en'",
+            "enumOf": "MailLanguage",
+            "enumMembers": [
+              "en",
+              "de"
+            ]
+          },
+          {
+            "name": "account",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "patients_tenant_id_account_uq",
+            "table": "patients",
+            "columns": [
+              "tenant_id",
+              "account"
+            ],
+            "unique": true
+          },
+          {
+            "name": "patients_tenant_id_id_idx",
+            "table": "patients",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "patients_language_enum",
+            "table": "patients",
+            "expression": "\"language\" IN ('en', 'de')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "Patient"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "practitioners",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "specialty",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "account",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "active",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "addColumnDefault": "TRUE",
+            "default": "TRUE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "practitioners_tenant_id_account_uq",
+            "table": "practitioners",
+            "columns": [
+              "tenant_id",
+              "account"
+            ],
+            "unique": true
+          },
+          {
+            "name": "practitioners_tenant_id_id_idx",
+            "table": "practitioners",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "Practitioner"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "appointments",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "practitioner_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "patient_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "day",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "start",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "minutes",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reason",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Booked'",
+            "default": "'Booked'",
+            "enumOf": "AppointmentStatus",
+            "enumMembers": [
+              "Booked",
+              "CheckedIn",
+              "Completed",
+              "Cancelled",
+              "NoShow"
+            ]
+          },
+          {
+            "name": "reminded_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "practitioner_id",
+            "refTable": "practitioners",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "patient_id",
+            "refTable": "patients",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "appointments_practitioner_id_idx",
+            "table": "appointments",
+            "columns": [
+              "practitioner_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "appointments_patient_id_idx",
+            "table": "appointments",
+            "columns": [
+              "patient_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "appointments_tenant_id_id_idx",
+            "table": "appointments",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "appointments_reminded_at_idx",
+            "table": "appointments",
+            "columns": [
+              "reminded_at"
+            ],
+            "unique": false
+          },
+          {
+            "name": "appointments_day_idx",
+            "table": "appointments",
+            "columns": [
+              "day"
+            ],
+            "unique": false
+          },
+          {
+            "name": "appointments_status_idx",
+            "table": "appointments",
+            "columns": [
+              "status"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "appointments_status_enum",
+            "table": "appointments",
+            "expression": "\"status\" IN ('Booked', 'CheckedIn', 'Completed', 'Cancelled', 'NoShow')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "Appointment"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "day_sheets",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "practitioner_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "day",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "practitioner_id",
+            "refTable": "practitioners",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "day_sheets_tenant_id_practitioner_id_day_uq",
+            "table": "day_sheets",
+            "columns": [
+              "tenant_id",
+              "practitioner_id",
+              "day"
+            ],
+            "unique": true
+          },
+          {
+            "name": "day_sheets_practitioner_id_idx",
+            "table": "day_sheets",
+            "columns": [
+              "practitioner_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "day_sheets_tenant_id_id_idx",
+            "table": "day_sheets",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "day_sheets_day_idx",
+            "table": "day_sheets",
+            "columns": [
+              "day"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "DaySheet"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "slots",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "day_sheet_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "appointment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "start",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "minutes",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "day_sheet_id",
+            "clauses": [
+              "slots"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "day_sheet_id",
+            "refTable": "day_sheets",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          },
+          {
+            "column": "appointment_id",
+            "refTable": "appointments",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "slots_day_sheet_id_idx",
+            "table": "slots",
+            "columns": [
+              "day_sheet_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "slots_appointment_id_idx",
+            "table": "slots",
+            "columns": [
+              "appointment_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "slots_tenant_id_id_idx",
+            "table": "slots",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "scheduling",
+        "declaration": "Slot"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "working_hours",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "practitioner_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "weekday",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "WeekDay",
+            "enumMembers": [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday",
+              "Sunday"
+            ]
+          },
+          {
+            "name": "opens",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "closes",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "practitioner_id",
+            "clauses": [
+              "hours"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "practitioner_id",
+            "refTable": "practitioners",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "working_hours_practitioner_id_idx",
+            "table": "working_hours",
+            "columns": [
+              "practitioner_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "working_hours_tenant_id_id_idx",
+            "table": "working_hours",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "working_hours_weekday_enum",
+            "table": "working_hours",
+            "expression": "\"weekday\" IN ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "scheduling",
+        "declaration": "WorkingHours"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "appointments",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "practitioner_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "patient_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "day",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "start",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "minutes",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reason",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Booked'",
+            "enumMembers": [
+              "Booked",
+              "CheckedIn",
+              "Completed",
+              "Cancelled",
+              "NoShow"
+            ]
+          },
+          {
+            "name": "reminded_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "practitioner_id",
+            "refTable": "practitioners",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "patient_id",
+            "refTable": "patients",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "appointments_practitioner_id_idx",
+            "table": "appointments",
+            "columns": [
+              "practitioner_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "appointments_patient_id_idx",
+            "table": "appointments",
+            "columns": [
+              "patient_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "appointments_tenant_id_id_idx",
+            "table": "appointments",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "appointments_reminded_at_idx",
+            "table": "appointments",
+            "columns": [
+              "reminded_at"
+            ],
+            "unique": false
+          },
+          {
+            "name": "appointments_day_idx",
+            "table": "appointments",
+            "columns": [
+              "day"
+            ],
+            "unique": false
+          },
+          {
+            "name": "appointments_status_idx",
+            "table": "appointments",
+            "columns": [
+              "status"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "appointments_status_enum",
+            "table": "appointments",
+            "expression": "\"status\" IN ('Booked', 'CheckedIn', 'Completed', 'Cancelled', 'NoShow')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "Appointment"
+      },
+      {
+        "name": "audit_entries",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "change",
+              "read",
+              "disclosure",
+              "override"
+            ]
+          },
+          {
+            "name": "target_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "target_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "action",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "command_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "before",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "after",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "fields",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "actor",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "operating_tenant",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "correlation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "audit_entries_tenant_id_id_idx",
+            "table": "audit_entries",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "audit_entries_target_type_target_id_idx",
+            "table": "audit_entries",
+            "columns": [
+              "target_type",
+              "target_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "audit_entries_kind_enum",
+            "table": "audit_entries",
+            "expression": "\"kind\" IN ('change', 'read', 'disclosure', 'override')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "AuditEntry"
+      },
+      {
+        "name": "day_sheets",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "practitioner_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "day",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "practitioner_id",
+            "refTable": "practitioners",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "day_sheets_tenant_id_practitioner_id_day_uq",
+            "table": "day_sheets",
+            "columns": [
+              "tenant_id",
+              "practitioner_id",
+              "day"
+            ],
+            "unique": true
+          },
+          {
+            "name": "day_sheets_practitioner_id_idx",
+            "table": "day_sheets",
+            "columns": [
+              "practitioner_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "day_sheets_tenant_id_id_idx",
+            "table": "day_sheets",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "day_sheets_day_idx",
+            "table": "day_sheets",
+            "columns": [
+              "day"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "DaySheet"
+      },
+      {
+        "name": "patients",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "birth_date",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "language",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'en'",
+            "enumMembers": [
+              "en",
+              "de"
+            ]
+          },
+          {
+            "name": "account",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "patients_tenant_id_account_uq",
+            "table": "patients",
+            "columns": [
+              "tenant_id",
+              "account"
+            ],
+            "unique": true
+          },
+          {
+            "name": "patients_tenant_id_id_idx",
+            "table": "patients",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "patients_language_enum",
+            "table": "patients",
+            "expression": "\"language\" IN ('en', 'de')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "Patient"
+      },
+      {
+        "name": "practitioners",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "specialty",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "account",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "active",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "default": "TRUE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "practitioners_tenant_id_account_uq",
+            "table": "practitioners",
+            "columns": [
+              "tenant_id",
+              "account"
+            ],
+            "unique": true
+          },
+          {
+            "name": "practitioners_tenant_id_id_idx",
+            "table": "practitioners",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "scheduling",
+        "savingShape": "relational",
+        "declaration": "Practitioner"
+      },
+      {
+        "name": "slots",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "day_sheet_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "appointment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "start",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "minutes",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "day_sheet_id",
+            "clauses": [
+              "slots"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "day_sheet_id",
+            "refTable": "day_sheets",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          },
+          {
+            "column": "appointment_id",
+            "refTable": "appointments",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "slots_day_sheet_id_idx",
+            "table": "slots",
+            "columns": [
+              "day_sheet_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "slots_appointment_id_idx",
+            "table": "slots",
+            "columns": [
+              "appointment_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "slots_tenant_id_id_idx",
+            "table": "slots",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "scheduling",
+        "declaration": "Slot"
+      },
+      {
+        "name": "working_hours",
+        "ownerModule": "Scheduling",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "practitioner_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "weekday",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday",
+              "Sunday"
+            ]
+          },
+          {
+            "name": "opens",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "closes",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "practitioner_id",
+            "clauses": [
+              "hours"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "practitioner_id",
+            "refTable": "practitioners",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "working_hours_practitioner_id_idx",
+            "table": "working_hours",
+            "columns": [
+              "practitioner_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "working_hours_tenant_id_id_idx",
+            "table": "working_hours",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "working_hours_weekday_enum",
+            "table": "working_hours",
+            "expression": "\"weekday\" IN ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "scheduling",
+        "declaration": "WorkingHours"
+      }
+    ]
+  }
+}

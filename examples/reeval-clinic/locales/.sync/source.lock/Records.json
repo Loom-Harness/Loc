@@ -1,13 +1,10 @@
 {
-  "AuditKind.value.change": "Change",
-  "AuditKind.value.disclosure": "Disclosure",
-  "AuditKind.value.override": "Override",
-  "AuditKind.value.read": "Read",
   "ClinicalNote.field.appointment": "Appointment",
   "ClinicalNote.field.author": "Author",
   "ClinicalNote.field.createdAt": "Created At",
   "ClinicalNote.field.diagnosis": "Diagnosis",
   "ClinicalNote.field.patient": "Patient",
+  "ClinicalNote.field.revisions": "Revisions",
   "ClinicalNote.field.text": "Text",
   "ClinicalNote.field.updatedAt": "Updated At",
   "ClinicalNote.name.other": "Clinical Notes",
@@ -19,5 +16,8 @@
   "PatientDocument.field.title": "Title",
   "PatientDocument.field.updatedAt": "Updated At",
   "PatientDocument.name.other": "Patient Documents",
-  "PatientDocument.op.create": "Create"
+  "PatientDocument.op.create": "Create",
+  "Revision.field.diagnosis": "Diagnosis",
+  "Revision.field.replacedAt": "Replaced At",
+  "Revision.field.text": "Text"
 }
