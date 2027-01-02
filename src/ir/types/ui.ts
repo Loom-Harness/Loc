@@ -172,9 +172,10 @@ export interface ApiIR {
    *  by hand or expanded from a `with` macro.  Every backend mounts them on each deployable that serves
    *  the api.  Empty when the api declares none. */
   routes: RouteIR[];
-  /** The slots of the written base reads an emission's view drops from
-   *  `routes` (`withoutBaseReadRoutes`): the base reader serves them. */
-  baseReadSlots?: readonly string[];
+  /** The written base reads an emission's view drops from `routes`
+   *  (`withoutBaseReadRoutes`), each slot with the name of its handler: the base
+   *  reader serves them under it. */
+  baseReads?: Readonly<Record<string, string>>;
 }
 
 /** A single explicit transport binding (unfoldable-api-derivation.md,

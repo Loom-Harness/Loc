@@ -118,10 +118,10 @@ system InheritanceBaseReads {
   test e2e "TPC: a base capability narrows every subtype" against d {
     let d1 = FleetApi.createDriver(name: "Ada", licence: "L-1")
     let disp = FleetApi.createDispatcher(name: "Bob", desk: 3)
-    expect(FleetApi.listDispatchers().length).toBe(1)
+    expect(FleetApi.listDispatchers().total).toBe(1)
     FleetApi.archiveDriver(id: d1.id)
     expect(FleetApi.getDriverById(id: d1.id)).toThrow(404)
-    expect(FleetApi.listDrivers().length).toBe(0)
+    expect(FleetApi.listDrivers().total).toBe(0)
     expect(FleetApi.getDispatcherById(id: disp.id).desk).toBe(3)
     // The TPC base's list read merges every concrete's own scoped read, so the
     // archived driver is gone from it too.

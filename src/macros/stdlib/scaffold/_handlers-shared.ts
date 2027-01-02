@@ -68,6 +68,7 @@ import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { startRecordName } from "../../../util/start-record.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
+import type { MacroFacts } from "../../api/define.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
 import {
   handlersCalls,
@@ -389,7 +390,7 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
       parts.add(part);
     }
   }
-  for (const { agg } of listReadTargets(ctx)) {
+  for (const { agg } of listReadTargets(ctx, undefined)) {
     if (!written(agg)) continue;
     claim(agg, listHandlerName(agg, ctx), `the list read of ${agg.name}`);
   }
@@ -461,8 +462,7 @@ function selectedTargets(ctx: BoundedContext, agg: Aggregate, repo: Repository):
 }
 
 /** True when `agg` `extends` an abstract base in an `ownTable` hierarchy: the
- *  AST twin of `isTpcConcrete` (`ir/util/inheritance.ts`), whose list read
- *  enrichment leaves unpaged. */
+ *  AST twin of `isTpcConcrete` (`ir/util/inheritance.ts`). */
 function isOwnTableSubtype(agg: Aggregate): boolean {
   if (!agg.superType || agg.isAbstract) return false;
   let root = agg;
@@ -477,26 +477,30 @@ function isOwnTableSubtype(agg: Aggregate): boolean {
 /** The served aggregates whose every row a `List<Aggs>` query handler pages
  *  through (`let result = <Repo>.all()  return result`): the relational ones, `sharedTable`
  *  subtypes included, whose list read orders and slices in SQL — the ones
- *  enrichment pages `all` for.  An event-log, a non-relational saving shape, an
- *  `ownTable` subtype or an abstract base is left out. */
+ *  enrichment pages `all` for.  An event-log, a non-relational saving shape or an
+ *  abstract base is left out, and an `ownTable` subtype where a frozen backend
+ *  serves the context. */
 export function listReadTargets(
   ctx: BoundedContext,
+  facts: MacroFacts | undefined,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
   return partitionAggregates(ctx).served.filter(
     ({ agg }) =>
       agg.persistedAs !== "eventLog" &&
       (declaredShapeOf(agg) ?? "relational") === "relational" &&
-      !isOwnTableSubtype(agg),
+      (!isOwnTableSubtype(agg) || (facts?.servedLive?.(ctx.name) ?? true)),
   );
 }
 
 /** The served concrete aggregates whose list read is not paged in SQL — an
- *  event-log, document-shape or `ownTable` subtype one: its `List<Aggs>`
+ *  event-log or document-shape one, or an `ownTable` subtype a frozen backend
+ *  serves: its `List<Aggs>`
  *  handler answers every row unpaged (`let result = <Repo>.all()  return result`, returning `<Agg>[]`). */
 export function unpagedListTargets(
   ctx: BoundedContext,
+  facts: MacroFacts | undefined,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
-  const paged = new Set(listReadTargets(ctx).map(({ agg }) => agg));
+  const paged = new Set(listReadTargets(ctx, facts).map(({ agg }) => agg));
   return partitionAggregates(ctx).served.filter(({ agg }) => !paged.has(agg));
 }
 

@@ -2,7 +2,7 @@ import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { type ChainPass, chainPasses, passHistories } from "../../../ir/plan/migration-chains.js";
 import type { RowSecurityPlan } from "../../../ir/plan/row-security.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
+import type { MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
 import { columnNamed } from "../../../ir/util/column-name.js";
 import { entryIdentity } from "../../../ir/util/migration-identity.js";

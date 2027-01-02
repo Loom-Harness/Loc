@@ -124,7 +124,7 @@ export function unpagedTable(table: BuilderCall): UnpagedTable | undefined {
     element.kind === "record" && element.shape.of === "aggregate" ? element.shape.ref : undefined;
   const site = { table, rows, view, of, read, data };
   if (listed && (last.member === "all" || last.member === typing.index.listCall(listed.name)))
-    return last.args.length === 0 && implicitAllPaged(listed)
+    return last.args.length === 0 && implicitAllPaged(listed, typing.index)
       ? { ...site, aggregate: listed }
       : undefined;
   // `<Api>.<operation>(…)` of a paged handler, its own parameters passed or not.
@@ -152,7 +152,7 @@ export function unpagedDirectRead(table: BuilderCall): PostfixChain | undefined 
         ? type.element
         : undefined;
   if (row?.kind !== "record" || row.shape.of !== "aggregate") return undefined;
-  if (!implicitAllPaged(row.shape.ref)) return undefined;
+  if (!implicitAllPaged(row.shape.ref, typing.index)) return undefined;
   const lists = last.member === "all" || last.member === typing.index.listCall(row.shape.ref.name);
   return lists ? read : undefined;
 }
