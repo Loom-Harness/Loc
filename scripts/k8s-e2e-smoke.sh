@@ -20,7 +20,7 @@
 #
 # Everything else (chart name, values key, container/service ports, db name,
 # image, build dir, the workloads to disable) is DERIVED from the generated
-# chart + the `<workload>` → image / `<workload with _>` → dir|db convention,
+# chart: the workload's name is also the image, the folder and the compose service,
 # so adding a backend to the matrix needs only the three vars above.  Postgres
 # is a throwaway in-cluster Deployment because the chart targets an external DB.
 #
@@ -58,7 +58,7 @@ CHART="$(awk '/^name:/{print $2; exit}' "${OUT}/helm/Chart.yaml")"
 FULLNAME="${RELEASE}-${CHART}"                                   # <release>-<chart>
 VK="$(grep -oE '\.Values\.[A-Za-z0-9]+\.replicas' "$DEP" | head -1 | sed -E 's/\.Values\.([A-Za-z0-9]+)\.replicas/\1/')"
 SPORT="$(grep -oE 'port: [0-9]+' "$SVC" | grep -oE '[0-9]+' | head -1)"
-DIR="${TARGET//-/_}"         # build context dir: the deployable's service slug
+DIR="${TARGET}"              # build context dir: the deployable's service slug, the workload's name
 # The chart has no default for a secret, so this throwaway stack installs with
 # the dev values the compose file gives the same service.
 VALUES="${OUT}/smoke-values.yaml"
