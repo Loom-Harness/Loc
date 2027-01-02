@@ -57,37 +57,41 @@ system Conduit {
       aggregate Article is optimisticallyConcurrent, timestamped {
         protected slug: string = ""
         title: string
-        description: string
+        summary: string
         body: string
         tagList: string[] = []
+        protected minutes: int
         internal tagIndex: string = ""
         immutable author: Profile id
         derived display: string = title
         unique (slug)
         invariant titleNotBlank: title.trim() != ""
-        invariant descriptionNotBlank: description.trim() != ""
+        invariant descriptionNotBlank: summary.trim() != ""
         invariant bodyNotBlank: body.trim() != ""
 
         function slugOf(t: string): string =
           t.toLower().split("").map(c => "abcdefghijklmnopqrstuvwxyz0123456789".contains(c) ? c : "-").join("")
 
+        function minutesOf(text: string): int = text.split(" ").count.divTrunc(200) + 1
         // `contains` over a stored list is no query yet (#5246), so a text column carries the tags: |a|b|
         function indexOf(ts: string[]): string = `|{ts.join("|")}|`
         invariant tagsHaveNoBar: tagList.all(t => not t.contains("|"))
 
-        create(title: string, description: string, body: string, tagList: string[], author: Profile id) requires Owns(author) {
+        create(title: string, summary: string, body: string, tagList: string[], author: Profile id) requires Owns(author) {
           slug := `{slugOf(title)}-{id}`
+          minutes := minutesOf(body)
           tagIndex := indexOf(tagList)
         }
-        operation revise(title: string, description: string, body: string, tagList: string[]) requires Owns(author) {
+        operation revise(title: string, summary: string, body: string, tagList: string[]) requires Owns(author) {
           precondition titleGiven: title.trim() != ""
-          precondition descriptionGiven: description.trim() != ""
+          precondition descriptionGiven: summary.trim() != ""
           precondition bodyGiven: body.trim() != ""
           precondition tagsGivenWithoutBar: tagList.all(t => not t.contains("|"))
           this.title := title
-          this.description := description
+          this.summary := summary
           this.body := body
           this.tagList := tagList
+          minutes := minutesOf(body)
           tagIndex := indexOf(tagList)
         }
         destroy requires Owns(author) { }
@@ -130,7 +134,7 @@ system Conduit {
       valueObject AuthorCard { username: string  bio: string?  image: string?  following: bool }
       valueObject ArticleCard {
         slug: string  title: string  description: string  tagList: string[]
-        createdAt: datetime  updatedAt: datetime
+        createdAt: datetime  updatedAt: datetime  minutes: int
         favorited: bool  favoritesCount: int  author: AuthorCard
       }
       response ArticlePage { articles: ArticleCard[]  articlesCount: int }
@@ -163,8 +167,8 @@ system Conduit {
           let likes = Favorite.all(FavoritesOn(rows.map(a => a.id)))
           let follows = Follow.all(FollowsOf(me == null ? null : me.id))
           return rows.map(a => ArticleCard {
-            slug: a.slug, title: a.title, description: a.description, tagList: a.tagList,
-            createdAt: a.createdAt, updatedAt: a.updatedAt,
+            slug: a.slug, title: a.title, description: a.summary, tagList: a.tagList,
+            createdAt: a.createdAt, updatedAt: a.updatedAt, minutes: a.minutes,
             favorited: me != null and likes.any(l => l.article == a.id and l.reader == me.id),
             favoritesCount: likes.where(l => l.article == a.id).count,
             author: author(people.where(p => p.id == a.author).first, follows)
@@ -257,7 +261,7 @@ system Conduit {
       command Publish { title: string  description: string  body: string  tagList: string[] = [] }
       commandHandler Publish(cmd: Publish): ArticleView requires currentUser.id != "" {
         let me = Profile.getBy(account: currentUser.id)
-        let a = Article.create(title: cmd.title, description: cmd.description, body: cmd.body, tagList: cmd.tagList, author: me.id)
+        let a = Article.create(title: cmd.title, summary: cmd.description, body: cmd.body, tagList: cmd.tagList, author: me.id)
         return ArticleView { article: Cards.one(a, me), body: a.body }
       }
       // `patch(cmd)` takes the row by id only, and this route names it by slug: merged by hand.
@@ -266,7 +270,7 @@ system Conduit {
         let me = Profile.getBy(account: currentUser.id)
         let a = Article.getBy(slug: cmd.slug)
         requires a.author == me.id
-        a.revise(cmd.title ?? a.title, cmd.description ?? a.description, cmd.body ?? a.body, cmd.tagList ?? a.tagList)
+        a.revise(cmd.title ?? a.title, cmd.description ?? a.summary, cmd.body ?? a.body, cmd.tagList ?? a.tagList)
         return ArticleView { article: Cards.one(a, me), body: a.body }
       }
 
@@ -332,14 +336,14 @@ system Conduit {
       }
 
       test "an article needs a title" for Article {
-        expect(Article.create(title: " ", description: "d", body: "b", tagList: [], author: "00000000-0000-4000-8000-000000000001")).toThrow()
+        expect(Article.create(title: " ", summary: "d", body: "b", tagList: [], author: "00000000-0000-4000-8000-000000000001")).toThrow()
       }
       test "the slug keeps letters and digits only" for Article {
-        let a = Article.create(title: "Hello, World 2", description: "d", body: "b", tagList: ["x"], author: "00000000-0000-4000-8000-000000000001")
+        let a = Article.create(title: "Hello, World 2", summary: "d", body: "b", tagList: ["x"], author: "00000000-0000-4000-8000-000000000001")
         expect(a.slug.startsWith("hello--world-2-")).toBe(true)
       }
       test "a tag may not hold the separator" for Article {
-        expect(Article.create(title: "t", description: "d", body: "b", tagList: ["a|b"], author: "00000000-0000-4000-8000-000000000001")).toThrow()
+        expect(Article.create(title: "t", summary: "d", body: "b", tagList: ["a|b"], author: "00000000-0000-4000-8000-000000000001")).toThrow()
       }
     }
   }
@@ -437,6 +441,7 @@ system Conduit {
           a.author.image != null ? Avatar { src: a.author.image, alt: a.author.username } : null,
           Anchor { a.author.username, to: Reader(a.author.username) },
           DateDisplay { a.createdAt },
+          Text { `{a.minutes} min` },
           a.favorited ? Button { `♥ {a.favoritesCount}`, onClick: unlike } : Button { `♡ {a.favoritesCount}`, onClick: like }
         },
         Anchor { a.title, to: Story(a.slug) },
@@ -638,4 +643,9 @@ language ConduitWords {
   term Favorite { plural: Favorites }
   term Article { plural: Articles }
   term Comment { plural: Comments }
+}
+
+migration "summary-and-minutes" {
+  Article.description -> summary
+  Article.minutes := 1
 }
