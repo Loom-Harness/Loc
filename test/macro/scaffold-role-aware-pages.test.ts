@@ -79,7 +79,7 @@ describe("scaffolded List columns (U1)", () => {
     const list = file(files, "web/src/pages/tickets/list.tsx");
     // The label cell is the Detail link.
     expect(list).toContain(
-      '<RouterLink to={("/tickets/" + String(row.id))} className="text-primary hover:underline">{row.display}</RouterLink>',
+      '<RouterLink to={("/tickets/" + String(row.id))} className="app-link">{row.display}</RouterLink>',
     );
     // No raw-id column.
     expect(list).not.toContain("<IdValue id={ row.id } />");
@@ -111,9 +111,9 @@ describe("Detail shows derived values (U2)", () => {
   it("renders each scalar derived read-only after the stored fields", async () => {
     const files = await generateSystemFiles(withPlurals(SOURCE));
     const detail = file(files, "web/src/pages/tickets/detail.tsx");
-    expect(detail).toContain(
-      'data-testid="tickets-detail-display"><p className="text-sm leading-relaxed">{ticket.data.display}</p>',
-    );
+    // `display` is the page's heading, and no line of its own.
+    expect(detail).toMatch(/<h1 [^>]*>\{ticket\.data\.display\}<\/h1>/);
+    expect(detail).not.toContain("tickets-detail-display");
     expect(detail).toMatch(
       /data-testid="tickets-detail-isOpen"><p [^>]*>\{\(ticket\.data\.isOpen \? t\("[\w.]+", "Yes"\) : t\("[\w.]+", "No"\)\)\}<\/p>/,
     );
