@@ -8,6 +8,52 @@
 
 import type { MessageEntry } from "./_shared.js";
 
+/** Why a handler without a `requires` is not let through: the first thing it does that
+ *  nothing guards (`Unprotected`, `src/ir/plan/handler-protection.ts`). */
+const OPEN_HANDLER: Readonly<Record<string, (name: string) => string>> = {
+  operation: (n) => `calls '${n}', which declares no \`requires\``,
+  create: (n) => `creates '${n}', whose \`create\` declares no \`requires\``,
+  destroy: (n) => `removes '${n}', whose \`destroy\` declares no \`requires\``,
+  handler: (n) => `sends to '${n}', which declares no \`requires\``,
+  "workflow-start": (n) => `starts workflow '${n}', whose \`create\` declares no \`requires\``,
+  "operation-in-expression": (n) =>
+    `calls '${n}' inside an expression, where its \`requires\` does not run`,
+  read: (n) =>
+    `reads '${n}', and no \`policy { read ${n} requires <expr> }\` gate runs before that read`,
+  projection: (n) => `reads projection '${n}', and no \`requires\` of it runs before that read`,
+  instances: (n) =>
+    `reads the instances of workflow '${n}', and no \`requires\` of it runs before that read`,
+  resource: (n) =>
+    `reads '${n}', and no \`policy { read ${n} requires <expr> }\` gate runs before that read`,
+  widened: (n) => `reads or writes '${n}' past its filters (\`ignoring\`)`,
+  emit: (n) => `emits '${n}', which no gate guards`,
+  "outside-call": (n) => `calls '${n}', which no gate guards`,
+  "other-principal": (n) => `runs a block as '${n}', whose gates say nothing about the caller`,
+  "other-tenant": () => "runs a block in another tenant (`with currentTenant`)",
+  "every-tenant": (n) => `goes through every tenant ('${n}')`,
+  nothing: () => "calls and reads nothing that has a gate of its own",
+  other: (n) => `does something no gate guards ('${n}')`,
+};
+/** The same for a thing whose `requires` does not decide about the caller. */
+const UNDECIDED_GATE: Readonly<Record<string, (name: string) => string>> = {
+  operation: (n) => `calls '${n}', whose \`requires\``,
+  create: (n) => `creates '${n}', whose \`create\` has a \`requires\` that`,
+  destroy: (n) => `removes '${n}', whose \`destroy\` has a \`requires\` that`,
+  handler: (n) => `sends to '${n}', whose \`requires\``,
+  "workflow-start": (n) => `starts workflow '${n}', whose \`create\` has a \`requires\` that`,
+};
+const openHandler = (
+  open: { kind: string; name: string; undecided?: true | string } | undefined,
+): string => {
+  const gate = open?.undecided && UNDECIDED_GATE[open.kind]?.(open.name);
+  const why = !gate
+    ? open && OPEN_HANDLER[open.kind]?.(open.name)
+    : open.undecided === true
+      ? `${gate} does not ask who is calling (\`currentUser\`)`
+      : `${gate} compares the caller with '${open.undecided}', which the handler does not hand on unchanged from its own record`;
+  return why ? `, and it ${why}` : "";
+};
+
 /** The code first-segments this family owns. */
 export const segments = ["default"] as const;
 
@@ -94,8 +140,9 @@ export const messages = {
     handler: unknown;
     method: unknown;
     path: unknown;
+    open?: { readonly kind: string; readonly name: string };
   }) =>
-    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to its header. For anonymous access write \`requires true\`, and run what its caller may not do themselves as a service principal: \`user Booker { role: booker }\` in the system, \`with currentUser = Booker { … }\` in the body. A gate in the block is checked for \`Booker\`, so the operations it calls stay closed to everyone else.`,
+    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate${openHandler(p.open)}. Add a \`requires <expr>\` to its header. For anonymous access write \`requires true\`, and run what its caller may not do themselves as a service principal: \`user Booker { role: booker }\` in the system, \`with currentUser = Booker { … }\` in the body. A gate in the block is checked for \`Booker\`, so the operations it calls stay closed to everyone else.`,
   "loom.default-deny-ungated#denybydefault-handler-extern": (p: {
     kind: unknown;
     ctx: unknown;

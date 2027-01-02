@@ -331,7 +331,14 @@ language Domain { term Order { plural: Orders } }
 
 describe("default-deny — route-bound explicit handlers", () => {
   it("flags an ungated route-bound commandHandler", async () => {
-    const errs = await denyErrors(handlerSys({ gate: "", extern: false }));
+    // The operation it calls declares no gate; with one the handler passes
+    // (`default-deny-handler-protection.test.ts`).
+    const errs = await denyErrors(
+      handlerSys({ gate: "", extern: false }).replace(
+        "operation cancel() requires currentUser.role == agent",
+        "operation cancel()",
+      ),
+    );
     expect(errs.join("\n")).toContain("commandHandler 'Ordering.CancelOrder'");
     expect(errs.join("\n")).toContain('route POST "/orders/cancel"');
   });

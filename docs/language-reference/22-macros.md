@@ -532,7 +532,7 @@ queryHandler ListProductByNamed(query: ListProductByNamed): Product paged {
 ```
 ::: end
 
-Over a `retrieval`, the retrieval's `where` filters the page and its `sort:` is the page's default order. `requires: <Policy>` names a parameterless function-form `policy` and becomes the handler's first statement (a handler has no header gate), the same rule as `crud(requires:)`. Under `denyByDefault` an ungated scaffolded route is refused like any other ungated handler (`loom.default-deny-ungated`):
+Over a `retrieval`, the retrieval's `where` filters the page and its `sort:` is the page's default order. `requires: <Policy>` names a parameterless function-form `policy` and becomes the handler's first statement (a handler has no header gate), the same rule as `crud(requires:)`. Under `denyByDefault` the route needs a `requires` unless a `policy { read X requires … }` line gates the aggregate it pages, like any other handler (`loom.default-deny-ungated`):
 
 ::: tabs macro
 == written
@@ -734,7 +734,7 @@ aggregate Product is optimisticallyConcurrent {
 
 > **It changes no meaning.** The unfolded source parses, validates and generates the same tree; only the order inside a file can differ, because unfold writes at the end of the body. `routes(of: …)` and the scaffolded pages reach a handler by its name, whoever wrote it. Unfold runs the macro on the project as it was when the macro first ran, so nothing written later changes the result. `attributed` writes the `user { id }` type for `createdBy`. `test/macro/unfold-same-meaning-*.test.ts` holds this for every macro.
 >
-> **Limits.** `routes(of: S)` offers no unfold: it also says that the api covers the subdomain `S`, and no list of routes says that. The other `api` macros (`getRoute`, `pagedRoute`, `disclosuresRoute`) unfold into their route. `multitenancy(<Registry>)` offers no unfold: its registry is one `is tenantOwned` cannot name. A capability Loom knows by name does not unfold either ([Capabilities](../capabilities.md#relationship-to-macros)). Under `enforcement: denyByDefault` a handler in the source states its own `requires`, so an unfolded `handlers` asks for one on each (`loom.default-deny-ungated`).
+> **Limits.** `routes(of: S)` offers no unfold: it also says that the api covers the subdomain `S`, and no list of routes says that. The other `api` macros (`getRoute`, `pagedRoute`, `disclosuresRoute`) unfold into their route. `multitenancy(<Registry>)` offers no unfold: its registry is one `is tenantOwned` cannot name. A capability Loom knows by name does not unfold either ([Capabilities](../capabilities.md#relationship-to-macros)).
 
 ## Cross-references
 

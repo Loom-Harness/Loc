@@ -9,13 +9,15 @@ import { descriptorFor } from "../../../platform/metadata.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { MACROS_WITH_REQUIRES_PARAM } from "../../../util/macro-gate-params.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
+import { hasOwnGate } from "../../plan/gate-inputs.js";
+import { firstUnprotected } from "../../plan/handler-protection.js";
 import { routeContext, routeHandler } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { loweredFind, loweredProjectionQuery, loweredWorkflow } from "../../types/lowered.js";
 import { isMacroEmitted, macroNameOf } from "../../types/origin.js";
 import { aggregateSegment } from "../../util/api-surface.js";
 import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
-import { esCreateGateUnsupportedOn, isDerivedGate } from "../../util/op-gates.js";
+import { esCreateGateUnsupportedOn } from "../../util/op-gates.js";
 import { byIdRouteFind } from "../../util/read-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-resource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -73,22 +75,6 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
   }
   if (guarded.size === 0) return;
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-  // A handler's enrichment-added read gate authorizes the read, not the
-  // exposure, so it is not the handler's own `requires`.
-  // A gate a mask or a called operation puts on it (`isDerivedGate`) is not its exposure gate
-  // either.
-  const isGated = (
-    statements: {
-      kind: string;
-      readGateOf?: string;
-      maskWriteOf?: string;
-      maskLookup?: true;
-      calledOp?: string;
-    }[],
-  ): boolean =>
-    statements.some(
-      (s) => s.kind === "requires" && s.readGateOf === undefined && !isDerivedGate(s),
-    );
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
       if (!guarded.has(c.name)) continue;
@@ -97,7 +83,7 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       for (const a of c.aggregates) {
         for (const op of [...a.operations, ...(a.creates ?? []), ...(a.destroys ?? [])]) {
           if (op.visibility !== "public") continue;
-          if (!isGated(op.statements)) {
+          if (!hasOwnGate(op.statements)) {
             // ── an EVENT-SOURCED create has no gate surface at all ──────────
             //
             // The generic arm below names a `requires` the author should write.
@@ -220,7 +206,7 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       // handlers.  Each is a POST route a client can reach.
       for (const wf of c.workflows) {
         for (const entry of workflowCommandEntries(wf)) {
-          if (!isGated(entry.statements)) {
+          if (!hasOwnGate(entry.statements)) {
             diags.push({
               severity: "error",
               code: "loom.default-deny-ungated",
@@ -415,6 +401,14 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
   // aggregate operation.
   const ctxByName = new Map<string, (typeof sys.subdomains)[number]["contexts"][number]>();
   for (const sd of sys.subdomains) for (const c of sd.contexts) ctxByName.set(c.name, c);
+  const routedHandlers = new Set(
+    sys.apis
+      .flatMap((api) => api.routes)
+      .flatMap((route) => {
+        const c = ctxByName.get(routeContext(route));
+        return (c && routeHandler(route, c)?.handler) ?? [];
+      }),
+  );
   for (const api of sys.apis) {
     for (const route of api.routes) {
       const c = ctxByName.get(routeContext(route));
@@ -423,18 +417,26 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       if (!routed) continue;
       const handler = routed.handler;
       const cmd = routed.kind === "command";
-      if (isGated(handler.statements)) continue;
+      if (hasOwnGate(handler.statements)) continue;
       // A `handlers` handler only dispatches into an aggregate action or
       // read, and the arms above already demand that action's `requires` or the
       // context's read policy: the one gate the author can write.  Reporting
       // the handler as well would name a body that exists only after `unfold`.
       if (macroNameOf(handler.origin) === "handlers") continue;
+      // A handler that does nothing but call and read what is protected where it is
+      // declared needs no second gate.  A workflow's start says itself who may start it.
+      const isStart = routed.kind === "command" && routed.start !== undefined;
+      const open = isStart
+        ? undefined
+        : firstUnprotected(handler, c, { contexts, guarded, routed: routedHandlers });
+      if (!isStart && !open) continue;
       const params = {
         kind: cmd ? "commandHandler" : "queryHandler",
         ctx: c.name,
         handler: handler.name,
         method: route.method,
         path: route.path,
+        open,
       };
       // An `extern` handler carries its gate in a gates-only body in place of
       // the bodyless `;`, so its message names that form.  The
