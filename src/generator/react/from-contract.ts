@@ -175,6 +175,7 @@ import {
 } from "./toast-runtime.js";
 import { withoutActiveMark } from "./unread.js";
 import { dropPackages, dropUnused } from "./unused.js";
+import { USE_URL_STATE_PATH, USE_URL_STATE_TS } from "./use-url-state.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 import { DRAFT_PARAMS_PATH, draftParamsTs, WRITE_PATH, WRITE_TS } from "./write-runtime.js";
 
@@ -445,6 +446,10 @@ function reactProject(
   for (const [path, content] of pages) out.set(path, content);
   if ([...pages.values()].some((c) => c.includes("lib/route-params"))) {
     out.set("src/lib/route-params.tsx", routeParamsModule(i18nEnabled));
+  }
+  if ([...pages.values()].some((c) => c.includes("platform/use-url-state"))) {
+    out.set(USE_URL_STATE_PATH, USE_URL_STATE_TS);
+    out.set("src/platform/url-state.ts", kitFile("react", "src/platform/url-state.ts"));
   }
   const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
     walkerTarget: tsxTarget,

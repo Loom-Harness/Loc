@@ -416,7 +416,9 @@ params / state / other deriveds — it is read-only, so it needs no action.
 A page's state belongs to its path: going from `/orders/1` to `/orders/2` opens
 the page anew, with its state at its initial values, its forms empty and its
 dialogs closed, so nothing typed for one record is saved on another. A changed
-query string (a `persist: url` store) keeps the state. State that must outlive a
+query string (a `persist: url` store) keeps the state; a page's own
+`state persist: url { … }` follows it
+([State in the address](language-reference/15-ui-pages-structure.md#state-in-the-address)). State that must outlive a
 change of path lives in a `store`. This holds for React with the `shadcn` pack.
 
 ### `store` — shared state across pages, and its lifetime

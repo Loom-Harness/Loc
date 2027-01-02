@@ -145,6 +145,7 @@ import { tenancySlot } from "../../util/row-scope.js";
 import { type SessionEffect, sessionEffectHosts } from "../../util/session-effects.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { registryOf } from "../../util/tenancy-registry.js";
+import { urlState } from "../../util/url-state.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { declaredEvent } from "../../util/view-names.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -1886,6 +1887,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "state:persistUrl@page": {
+    label: "a page's state in its address",
+    ui: (ui) =>
+      ui.pages.flatMap((p) =>
+        urlState(p.state).map((f) => ({
+          what: `page '${p.name}' field '${f.name}'`,
+          source: ui.name,
+          origin: p.origin,
+        })),
+      ),
   },
   "stmt:advance@e2e": {
     label: "`advance` in a test (the test clock)",
