@@ -54,6 +54,8 @@ export const messages = {
     `\`search:\` takes string fields, and '${p.aggregate}.${p.name}' is none.`,
   "loom.scaffold-list-field#kind": (p: ListField) =>
     `\`filters:\` takes enum, bool, date, datetime, number, money and reference fields, and '${p.aggregate}.${p.name}' is none. A string field goes in \`search:\`.`,
+  "loom.scaffold-list-field#untold": (p: ListField) =>
+    `The type of '${p.aggregate}.${p.name}' cannot be told: the project declares no type of that name, or an enum and another type that it could mean. So \`${p.arg}:\` cannot say how to filter by it. Declare the type, write it with its context (\`Sales.Priority\`), or leave the field out with \`except: [${p.name}]\`.`,
   "loom.scaffold-list-field#name": (p: ListField) =>
     `The filter on '${p.aggregate}.${p.name}' would take the request parameter '${p.given}', which the list has already. Write the query handler out, with a name of your own.`,
   "loom.scaffold-handlers-of": (p: { name: string; context: string }) =>
