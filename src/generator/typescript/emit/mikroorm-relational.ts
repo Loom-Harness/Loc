@@ -1005,7 +1005,7 @@ export function renderMikroRepository(
         ? partsBelowLines(agg, ctx, {
             indent: "    ",
             work: "this.#work",
-            version: loadedVersion(agg, "row"),
+            version: loadedVersion(agg, ctx, "row"),
             db: "em",
             lists: false,
           })

@@ -1953,8 +1953,8 @@ function coerceGroupKey(
   sel: GroupKeySelect,
   expr: string,
   key: GroupKey,
-  /** `persistence: mikroorm` — a transformed key needs DECODING, not a cast
-   *  (see below). */
+  /** `persistence: mikroorm` — a transformed key and an instant need DECODING, not a
+   *  cast (see below). */
   usingMikro = false,
 ): string {
   const optional = sel.type.kind === "optional";
@@ -1974,8 +1974,12 @@ function coerceGroupKey(
   //             `projection-groupby` behavioural case 500'd on the computed
   //             `startOfDay` key while every other shape passed).
   const tsType = key.transform ? GROUP_KEY_TRANSFORM_TS_TYPE[key.transform] : undefined;
+  // An untransformed instant arrives as that same string: the select is raw too.
+  const instant = inner.kind === "primitive" && inner.name === "datetime";
   const read = !key.transform
-    ? expr
+    ? usingMikro && instant
+      ? `new Date(${expr})`
+      : expr
     : usingMikro && tsType === "Date"
       ? `new Date(${expr} as string)`
       : `(${expr} as ${tsType})`;

@@ -6,36 +6,42 @@
 //     `derived`: a bare `5.00` in an inherited `money` field is money, a bare `3`
 //     in a `long` one a long, a bare enum value the field's own enum;
 //   - a projection grouped by the subtype's own field, whose column is NULL on the
-//     rows of the other subtype.
+//     rows of the other subtype, also by a `datetime`;
+//   - a record literal in a seed row's optional value-object field is a value object;
+//   - the version of a subtype with a list of values, which has rows of its own table.
 system InheritedFields {
   subdomain Shop {
     context Shop has handlers {
       enum Kind { Road, City }
       enum Other { City, Farm }
+      valueObject Size { high: int  wide: int }
       abstract aggregate Article {
         title: string
         price: money
         stock: long
         kind1: Kind
+        size: Size?
         derived dear: bool = price > 3.00
       }
       aggregate Bike extends Article is optimisticallyConcurrent {
         style: Kind
         gears: int
-        create(title: string, price: money, stock: long, kind1: Kind, style: Kind, gears: int) { }
+        bought: datetime
+        spots: Size[]
+        create(title: string, price: money, stock: long, kind1: Kind, size: Size?, style: Kind, gears: int, bought: datetime, spots: Size[]) { }
         operation tune() when dear { gears := gears + 1 }
       }
       aggregate Lamp extends Article is optimisticallyConcurrent {
         watt: int
-        create(title: string, price: money, stock: long, kind1: Kind, watt: int) { }
+        create(title: string, price: money, stock: long, kind1: Kind, size: Size?, watt: int) { }
       }
       seed default {
-        Bike { title: "Seeded", price: 5.00, stock: 3, kind1: City, style: Road, gears: 7 }
-        Lamp { title: "Lamp", price: -1.50, stock: 1, kind1: Road, watt: 5 }
+        Bike { title: "Seeded", price: 5.00, stock: 3, kind1: City, size: { high: 2, wide: 3 }, style: Road, gears: 7, bought: "2026-01-02T10:00:00Z", spots: [] }
+        Lamp { title: "Lamp", price: -1.50, stock: 1, kind1: Road, size: null, watt: 5 }
       }
-      command AddBike { title: string }
+      command AddBike { title: string  bought: datetime }
       commandHandler AddBike(cmd: AddBike): Bike id {
-        let b = Bike.create(title: cmd.title, price: 2.50, stock: 4, kind1: City, style: City, gears: 3)
+        let b = Bike.create(title: cmd.title, price: 2.50, stock: 4, kind1: City, size: null, style: City, gears: 3, bought: cmd.bought, spots: [Size { high: 1, wide: 1 }])
         return b.id
       }
       query CanTune { bike: Bike id }
@@ -50,6 +56,13 @@ system InheritedFields {
         from Bike as b
         group by b.style
         select style = b.style, bikes = count(), worth = sum(b.price)
+      }
+      projection ByTime {
+        bought: datetime
+        bikes: int
+        from Bike as b
+        group by b.bought
+        select bought = b.bought, bikes = count()
       }
     }
   }
@@ -68,20 +81,22 @@ system InheritedFields {
   }
 
   test e2e "a base's fields are typed and a subtype's are present" against d {
-    let added = ShopApi.addBike(title: "Cheap")
+    let added = ShopApi.addBike(title: "Cheap", bought: "2026-01-02T10:00:00Z")
     let cheap = ShopApi.getBikeById(id: added.id)
     expect(cheap.price).toBe("2.5000")
     expect(cheap.stock).toBe("4")
     expect(cheap.kind1).toBe(City)
+    expect(cheap.spots.length).toBe(1)
     expect(ShopApi.canTune(bike: added.id)).toBe(false)
-    let dear = ShopApi.createBike(title: "Dear", price: money("9.00"), stock: 1, kind1: Road, style: City, gears: 1)
+    let dear = ShopApi.createBike(title: "Dear", price: money("9.00"), stock: 1, kind1: Road, size: null, style: City, gears: 1, bought: "2026-01-02T10:00:00Z", spots: [])
     expect(ShopApi.canTune(bike: dear.id)).toBe(true)
     expect(ShopApi.canTuneBike(id: dear.id).allowed).toBe(true)
     ShopApi.tuneBike(id: dear.id)
     expect(ShopApi.getBikeById(id: dear.id).gears).toBe(2)
-    let lamp = ShopApi.createLamp(title: "L", price: money("1.00"), stock: 1, kind1: Road, watt: 5)
+    let lamp = ShopApi.createLamp(title: "L", price: money("1.00"), stock: 1, kind1: Road, size: null, watt: 5)
     let rows = ShopApi.listByStyle()
     expect(rows.total).toBe(2)
+    expect(ShopApi.listByTime().items.first().bikes).toBe(3)
     expect(ShopApi.getLampById(id: lamp.id).watt).toBe(5)
     expect(ShopApi.getArticleById(id: lamp.id).title).toBe("L")
     expect(ShopApi.listBikes().total).toBe(3)
@@ -95,4 +110,5 @@ language Domain {
   term Bike { plural: Bikes }
   term Lamp { plural: Lamps }
   term ByStyle { plural: ByStyles }
+  term ByTime { plural: ByTimes }
 }

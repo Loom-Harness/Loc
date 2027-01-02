@@ -46,6 +46,7 @@
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -56,6 +57,7 @@
             "tag": "new"
           },
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -64,6 +66,7 @@
             "tag": "used"
           },
           {
+            "at": "<timestamp>",
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
@@ -86,6 +89,7 @@
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -96,6 +100,7 @@
             "tag": "new"
           },
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -118,6 +123,7 @@
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -128,6 +134,7 @@
             "tag": "new"
           },
           {
+            "at": "<timestamp>",
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
@@ -150,6 +157,7 @@
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -185,6 +193,7 @@
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -195,6 +204,7 @@
             "tag": "new"
           },
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -203,6 +213,7 @@
             "tag": "used"
           },
           {
+            "at": "<timestamp>",
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
@@ -225,6 +236,7 @@
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -235,6 +247,7 @@
             "tag": "new"
           },
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -270,6 +283,7 @@
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
@@ -300,11 +314,61 @@
     {
       "seq": 14,
       "method": "GET",
+      "path": "/api/projections/by_time",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "items": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/projections/by_time?text=BOO",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "items": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/projections/by_time?text=cup",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
       "path": "/api/shelved",
       "status": 200,
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -315,6 +379,7 @@
             "tag": "new"
           },
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -323,6 +388,7 @@
             "tag": "used"
           },
           {
+            "at": "<timestamp>",
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
@@ -338,13 +404,14 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 18,
       "method": "GET",
       "path": "/api/shelved?shelf=<uuid>",
       "status": 200,
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
@@ -362,21 +429,21 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 19,
       "method": "POST",
       "path": "/api/items/{id}/claim",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 17,
+      "seq": 20,
       "method": "POST",
       "path": "/api/items/{id}/claim",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 18,
+      "seq": 21,
       "method": "POST",
       "path": "/api/items/{id}/claim",
       "status": 422,
@@ -390,11 +457,12 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 22,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 200,
       "body": {
+        "at": "<timestamp>",
         "category": "book",
         "claimed": true,
         "id": "<volatile:key>",
@@ -406,11 +474,12 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 23,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 200,
       "body": {
+        "at": "<timestamp>",
         "category": "book",
         "claimed": true,
         "id": "<volatile:key>",
@@ -420,11 +489,12 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 24,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 200,
       "body": {
+        "at": "<timestamp>",
         "category": "pen",
         "claimed": false,
         "id": "<volatile:key>",
@@ -434,20 +504,21 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 25,
       "method": "POST",
       "path": "/api/items/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 23,
+      "seq": 26,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": true,
             "id": "<volatile:key>",
@@ -456,6 +527,7 @@
             "tag": "old"
           },
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": true,
             "id": "<volatile:key>",
@@ -464,6 +536,7 @@
             "tag": "used"
           },
           {
+            "at": "<timestamp>",
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
@@ -479,20 +552,21 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 27,
       "method": "DELETE",
       "path": "/api/items/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 28,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
       "body": {
         "items": [
           {
+            "at": "<timestamp>",
             "category": "book",
             "claimed": true,
             "id": "<volatile:key>",
@@ -501,6 +575,7 @@
             "tag": "used"
           },
           {
+            "at": "<timestamp>",
             "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
@@ -516,14 +591,14 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 29,
       "method": "POST",
       "path": "/api/shelves/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 30,
       "method": "GET",
       "path": "/api/shelves/{id}",
       "status": 200,
@@ -534,14 +609,14 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 31,
       "method": "DELETE",
       "path": "/api/shelves/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 29,
+      "seq": 32,
       "method": "GET",
       "path": "/api/shelves",
       "status": 200,
@@ -554,7 +629,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 33,
       "method": "PATCH",
       "path": "/api/shelves",
       "status": 405,
@@ -568,7 +643,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 34,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -582,7 +657,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 35,
       "method": "POST",
       "path": "/api/shelves",
       "status": 400,
@@ -596,7 +671,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 36,
       "method": "POST",
       "path": "/api/items/{id}/claim",
       "status": 404,
@@ -613,7 +688,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 37,
       "method": "POST",
       "path": "/api/items/{id}/claim",
       "status": 404,
@@ -630,7 +705,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 38,
       "method": "POST",
       "path": "/api/items/{id}/claim",
       "status": 415,
@@ -644,7 +719,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 39,
       "method": "POST",
       "path": "/api/items/{id}/claim",
       "status": 404,

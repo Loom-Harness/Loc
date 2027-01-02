@@ -1790,18 +1790,20 @@ function lowerSeed(s: Seed, env: Env, context: string): SeedIR {
  *  value-object-typed position (`contact: { email: … }`) into a value-object
  *  ctor call.  The seed grammar allows the unprefixed object form, but the
  *  backends construct value objects as classes — a plain object literal isn't
- *  assignable to the VO type (missing its derived getters / methods).  Other
- *  values lower normally.  Nested value objects coerce recursively. */
+ *  assignable to the VO type (missing its derived getters / methods).  The same
+ *  in an optional slot.  Other values lower normally.  Nested value objects coerce
+ *  recursively. */
 function lowerSeedValue(value: Expression, expected: TypeRef | undefined, env: Env): ExprIR {
   if (!expected) return lowerExpr(value, env);
-  const t = lowerType(expected, env);
+  const slot = lowerType(expected, env);
+  const t = slot.kind === "optional" ? slot.inner : slot;
   if (isObjectLit(value) && t.kind === "valueobject") {
     const vo = findValueObjectByName(homeEnv(env, t), t.name);
     if (vo) return objectLitToVoCtor(value, vo, env);
   }
   // A bare numeric literal promotes against the declared slot (`amount:
   // 50000.00` in a `money` slot), as every other typed position does.
-  return lowerExprInContext(value, t, env);
+  return lowerExprInContext(value, slot, env);
 }
 
 /** Build a `value-object-ctor` call IR from a bare object literal and its

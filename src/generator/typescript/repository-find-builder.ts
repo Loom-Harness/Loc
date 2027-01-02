@@ -590,7 +590,7 @@ function txCallbackBody(
       ? partsBelowLines(agg, ctx, {
           indent: "      ",
           work: "work",
-          version: loadedVersion(agg, "root"),
+          version: loadedVersion(agg, ctx, "root"),
           db: "tx",
           lists: true,
         })
