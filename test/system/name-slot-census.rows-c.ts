@@ -288,6 +288,13 @@ system S {
   "SqlStep.sql": {
     free: "raw SQL text handed to the database verbatim; opaque to the compiler by design",
   },
+  "StateBlock.persist": {
+    resolves: "loom.state-persist-invalid",
+    fixture: slotFx(
+      uiSys(`page P { route: "/p" state persist: bogus { q: string = "" } body: Text { q } }`),
+      "bogus",
+    ),
+  },
   "Storage.instance": {
     resolves: "loom.reserved-not-emitted",
     fixture: slotFx(storageSys("type: postgres, instance: whateverNothing"), "whateverNothing"),
@@ -295,13 +302,6 @@ system S {
   "Storage.type": {
     resolves: "loom.storage-type-unknown",
     fixture: slotFx(storageSys("type: postgress"), "postgress"),
-  },
-  "StateBlock.persist": {
-    resolves: "loom.state-persist-invalid",
-    fixture: slotFx(
-      uiSys(`page P { route: "/p"  state persist: bogus { q: string = "" }  body: Text { q } }`),
-      "bogus",
-    ),
   },
   "Store.lifetime": {
     resolves: "loom.store-lifetime-invalid",

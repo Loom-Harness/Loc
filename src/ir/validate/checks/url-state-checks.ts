@@ -11,7 +11,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { LINK_TENANT_PARAM } from "../../../util/principal.js";
 import { RETURN_TO_PARAM, SIGN_IN_FAILED_PARAM } from "../../../util/return-to.js";
 import type { EnrichedLoomModel, PageIR, UiIR } from "../../types/loom-ir.js";
-import { eachBody } from "../../util/bodies.js";
+import { allHostBodies } from "../../util/bodies.js";
 import { storeInitNonConstant } from "../../util/store-init.js";
 import { urlFieldShape, urlState } from "../../util/url-state.js";
 import { walkExprDeep } from "../../util/walk.js";
@@ -25,20 +25,18 @@ const APP_PARAMS: ReadonlyMap<string, string> = new Map([
   [SIGN_IN_FAILED_PARAM, "a failed sign-in"],
 ]);
 
-/** The states each page binds a password input to. */
-function passwordFields(loom: EnrichedLoomModel): ReadonlyMap<PageIR, ReadonlySet<string>> {
-  const fields = new Map<PageIR, Set<string>>();
-  eachBody(loom, {}, (b) => {
-    if (b.kind !== "page-body" || b.form !== "expr") return;
-    const names = new Set<string>();
+/** The states `page` binds a password input to. */
+function passwordFields(page: PageIR): Set<string> {
+  const names = new Set<string>();
+  allHostBodies(page, (b) => {
+    if (b.form !== "expr") return;
     walkExprDeep(b.expr, (e) => {
       if (e.kind !== "call" || e.name !== "PasswordField") return;
       const bound = e.args[(e.argNames ?? []).indexOf("bind")];
       if (bound?.kind === "ref") names.add(bound.name);
     });
-    fields.set(b.decl, names);
   });
-  return fields;
+  return names;
 }
 
 function takenNames(ui: UiIR): ReadonlyMap<string, string> {
@@ -51,7 +49,6 @@ function takenNames(ui: UiIR): ReadonlyMap<string, string> {
 }
 
 export function validateUrlState(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
-  const passwords = passwordFields(loom);
   for (const sys of loom.systems)
     for (const ui of sys.uis) {
       const taken = takenNames(ui);
@@ -59,10 +56,11 @@ export function validateUrlState(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         const fields = urlState(page.state);
         if (fields.length === 0) continue;
         const source = `page '${page.name}'`;
+        const passwords = passwordFields(page);
         for (const f of fields) {
           const { name } = f;
-          const refuse = (code: LoomDiagnostic["code"], message: string): void => {
-            diags.push({ severity: "error", code, message, source });
+          const refuse = (as: LoomDiagnostic["code"], message: string): void => {
+            diags.push({ severity: "error", code: as, message, source });
           };
           if (!urlFieldShape(f.type))
             refuse(
@@ -81,7 +79,7 @@ export function validateUrlState(loom: EnrichedLoomModel, diags: LoomDiagnostic[
               "loom.state-url-name-taken",
               diagMessage("loom.state-url-name-taken", { name, by }),
             );
-          if (passwords.get(page)?.has(name))
+          if (passwords.has(name))
             refuse("loom.state-url-password", diagMessage("loom.state-url-password", { name }));
         }
       }

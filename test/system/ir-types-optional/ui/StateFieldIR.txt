@@ -1,2 +1,2 @@
 init
-persist — only a field of a `state persist: url` block has one
+persist — only a field a page keeps in its address

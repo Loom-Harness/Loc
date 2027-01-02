@@ -4,6 +4,6 @@ destroys — only a route at an aggregate's destroy has one
 paged
 responseType
 sent
-sortColumns — only a paged read whose sort key the address holds has them
+sortColumns — only a paged read whose sort key a page keeps in its address
 startsWorkflow
 tenantLink
