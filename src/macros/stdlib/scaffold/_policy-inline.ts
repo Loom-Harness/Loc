@@ -22,13 +22,16 @@
 // diagnostic still refuses it.
 
 import {
+  type Aggregate,
   type BoundedContext,
   type Expression,
   isBoundedContext,
   isPolicyDecl,
   type PolicyDecl,
 } from "../../../language/generated/ast.js";
+import { ancestorsOf, paren } from "../../api/factories.js";
 import { cloneExpr } from "../../api/index.js";
+import { binaryExpr } from "../../api/ui-factories.js";
 
 type Node = Record<string, unknown> & { $type: string };
 
@@ -165,10 +168,22 @@ function inlineCall(
   };
 }
 
-/** The gate of the context's `policy { read <aggName> requires … }` rule — the
- *  one place an author says who may read the aggregate.  First rule wins, as in
+/** The gate `policy { read … requires … }` puts on the reads of `agg`: the rule
+ *  that names it, joined with the rule of each base it extends (the AST twin of
+ *  `readGateLine`, `src/ir/util/policy-lines.ts`).  A node of its own when it
+ *  joins several, else the author's: `cloneExpr` it before attaching it. */
+export function policyReadGate(ctx: BoundedContext, agg: Aggregate): Expression | undefined {
+  const gates = [...ancestorsOf(agg).reverse(), agg].flatMap(
+    (a) => writtenReadGate(ctx, a.name) ?? [],
+  );
+  if (gates.length <= 1) return gates[0];
+  const [first, ...rest] = gates.map((g) => paren(cloneExpr(g)));
+  return rest.reduce<Expression>((left, right) => binaryExpr(left, "and", right), first!);
+}
+
+/** The gate of the rule that names `aggName`.  First rule wins, as in
  *  enrichment (a second is `loom.policy-duplicate-target`). */
-export function policyReadGate(ctx: BoundedContext, aggName: string): Expression | undefined {
+function writtenReadGate(ctx: BoundedContext, aggName: string): Expression | undefined {
   for (const m of ctx.members) {
     if (!isPolicyDecl(m)) continue;
     for (const r of m.rules) {

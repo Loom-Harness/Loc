@@ -106,6 +106,7 @@ import {
 } from "./_handlers-shared.js";
 import { crumb, pageLink, type SiteLinks } from "./_links.js";
 import { operationBaseName } from "./_operation-names.js";
+import { policyReadGate } from "./_policy-inline.js";
 import { destroyRecordName, ownCommands, type RoutedCommand } from "./_routed-commands.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
@@ -2088,13 +2089,7 @@ function columnKindForType(type: TypeRef): ColumnKind | null {
  *  without lowering.
  */
 export function listReadGateForAggregate(agg: Aggregate): Expression | undefined {
-  for (const m of agg.$container.members) {
-    if (m.$type !== "PolicyDecl") continue;
-    for (const r of m.rules) {
-      if (r.effect === "read" && r.target === agg.name && r.gate) return r.gate;
-    }
-  }
-  return undefined;
+  return policyReadGate(agg.$container as BoundedContext, agg);
 }
 
 /** What `columns(of: …)` writes: one `Column` per field of `of` that has a cell.  It

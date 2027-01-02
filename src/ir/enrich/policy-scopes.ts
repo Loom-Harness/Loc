@@ -47,6 +47,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
+import { denyLines } from "../util/policy-lines.js";
 import {
   composeRowScope,
   isPolicyShaped,
@@ -77,7 +78,7 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
     policyReadLevels: ctx.policyReadLevels ?? [],
     policyWriteLevels: ctx.policyWriteLevels ?? [],
     policyRowRules: ctx.policyRowRules ?? [],
-    policyDenies: ctx.policyDenies ?? [],
+    policyDenies: denyLines(ctx),
   };
   return {
     ...ctx,

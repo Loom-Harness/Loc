@@ -7,8 +7,15 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
+import { conjunctsOf, exprKey } from "../../enrich/mask-flow.js";
 import { carriesFieldMask, partDerivedNestedMaskReads } from "../../enrich/mask-members.js";
-import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  EnrichedLoomModel,
+  FieldIR,
+  SystemIR,
+} from "../../types/loom-ir.js";
+import { ancestorsOf } from "../../util/inheritance.js";
 import { fieldMask } from "../../util/mask-of.js";
 import { layoutOrigin } from "../../util/resolve-resource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -53,6 +60,50 @@ export function backendPlatformsHostingEachContext(
     }
   }
   return out;
+}
+
+/** What a base's field declares to protect it that `own`, the field of a subtype
+ *  that stands in its place, leaves out, as the author writes it. */
+function droppedProtection(base: FieldIR, own: FieldIR): string | undefined {
+  // `secret` is served to nobody and written by no update.
+  if (own.access === "secret") return undefined;
+  if (base.access !== undefined && base.access !== "editable" && own.access !== base.access)
+    return base.access;
+  const asked = (f: FieldIR): string[] => {
+    const mask = fieldMask(f);
+    return mask ? conjunctsOf(mask).map(exprKey) : [];
+  };
+  const held = asked(own);
+  if (own.access !== "internal" && asked(base).some((c) => !held.includes(c))) return "mask unless";
+  const tag = base.sensitivity?.find((t) => !own.sensitivity?.includes(t));
+  return tag && `sensitive(${tag})`;
+}
+
+/** `loom.inherited-field-unprotected`: a field a subtype declares again stands in
+ *  the place of its base's, so what the base says about who may see or write it
+ *  has to be said again.  A subtype may ask for more, never for less. */
+export function validateRedeclaredFields(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  for (const agg of ctx.aggregates)
+    for (const own of agg.fields) {
+      for (const base of ancestorsOf(agg, ctx.aggregates)) {
+        const field = base.fields.find((f) => f.name === own.name);
+        const dropped = field && droppedProtection(field, own);
+        if (!dropped) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.inherited-field-unprotected",
+          message: diagMessage("loom.inherited-field-unprotected", {
+            name: agg.name,
+            field: own.name,
+            base: base.name,
+            dropped,
+          }),
+          source: `${ctx.name}/${agg.name}.${own.name}`,
+          origin: own.origin ?? agg.origin,
+        });
+        break;
+      }
+    }
 }
 
 export function validateInheritanceStorage(

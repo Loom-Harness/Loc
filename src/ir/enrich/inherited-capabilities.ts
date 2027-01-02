@@ -30,6 +30,7 @@
 
 import type { AggregateIR, ContextStampIR, ExprIR, SavePreconditionIR } from "../types/loom-ir.js";
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
+import { mapExprChildren, mapStmtChildExprs } from "../util/walk.js";
 
 type FilterEntry = {
   predicate: ExprIR;
@@ -83,6 +84,12 @@ function mergeObservers<O extends { capabilityOrigin?: string }>(
   ];
 }
 
+/** `e` with `typeName(…)` of a `from` row naming `to`. */
+const naming = (e: ExprIR, from: string, to: string): ExprIR =>
+  e.kind === "literal" && e.typeNameOf && e.value === from
+    ? { ...e, value: to }
+    : mapExprChildren(e, (c) => naming(c, from, to));
+
 /** Copy every abstract ancestor's filters, stamps, save-time preconditions,
  *  capability tags and
  *  `crossTenant` stance onto each
@@ -108,7 +115,12 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
     const baseCaps = base.capabilities ?? [];
     const baseStamps = base.contextStamps ?? [];
     const basePreconditions = loweredAggregate(base).savePreconditions;
-    const baseObservers = loweredAggregate(base).observers ?? [];
+    // `typeName(this)` in a base's observer names the row's own type.
+    const baseObservers = (loweredAggregate(base).observers ?? []).map((o) => ({
+      ...o,
+      ...(o.guard ? { guard: naming(o.guard, base.name, a.name) } : {}),
+      body: o.body.map((s) => mapStmtChildExprs(s, (e) => naming(e, base.name, a.name))),
+    }));
     const baseReadObservers = base.readObservers ?? [];
     if (
       inherited.length === 0 &&
