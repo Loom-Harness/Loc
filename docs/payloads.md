@@ -266,32 +266,25 @@ type (EF, Ecto `limit`/`offset`, …) — each maps to this one DTO.
 | Python / FastAPI | `PagedResult[T]` |
 | Java / Spring | `Paged<T>` over Spring Data paging |
 
-### The implicit list read follows the binding's `shape:`
+### The implicit list read answers a page
 
-An aggregate's implicit `all` pages in SQL (`LIMIT`/`OFFSET` plus a count), so it
-answers the `paged` envelope only when its rows live in one relational table.
-The saving shape is declared on the context's `resource` binding
-(`shape: { Cart: document }`), so **editing the binding changes the list wire**:
+An aggregate's implicit `all` answers the `paged` envelope whatever its rows are
+stored as, so changing the binding's `shape:` leaves the list wire alone:
 
 ```ddd
 aggregate Cart is optimisticallyConcurrent, has crud { name: string }
 // resource … { for: Shopping, kind: state, use: pg }                              → GET /carts answers { items, page, pageSize, total, totalPages }
-// resource … { for: Shopping, kind: state, use: pg, shape: { Cart: document } }   → GET /carts answers [ { … }, … ]
+// resource … { for: Shopping, kind: state, use: pg, shape: { Cart: document } }   → the same
 ```
 
-| Aggregate | `GET /<plural>` answers |
+| Aggregate | The page is cut |
 |---|---|
-| relational (the default) | the `paged` envelope |
-| `shape: document` or `shape: embedded` on its binding | a bare `T[]` — the whole tree (or the jsonb part) is read as rows and cannot be sliced by `LIMIT`/`OFFSET` |
-| `persistedAs: eventLog` | a bare `T[]` — the stream is folded per aggregate |
-| a TPC (`inheritanceUsing: ownTable`) subtype | a bare `T[]` — the polymorphic base reader merges the tables before paging |
+| relational (the default), `shape: embedded`, a subtype under either layout | in SQL (`LIMIT`/`OFFSET` plus a count) |
+| `shape: document`, `persistedAs: eventLog` | in memory: the documents, or the folded streams, are read whole |
 
-A page that reads such a list through `QueryView` pages on the client; a
-`queryHandler … paged` over a document aggregate still answers the envelope,
-paged by the synthesised list read. Clients and generated pages are typed
-from the declared contract, so a change of `shape:` regenerates both sides
-together; a hand-written client that read `items` off the list must be updated
-when the binding flips an aggregate to `document` or `embedded`.
+Where a frozen backend hosts the context, every host answers a bare `T[]` for a
+`document`, `embedded` or event-sourced aggregate and for an `ownTable` subtype,
+as that backend was frozen with.
 
 The **frontend** side of that guarantee is `QueryView`'s `data:` binding: a page
 body reads the rows and the page metadata (`rows.total`, `rows.totalPages`) off
@@ -366,7 +359,7 @@ operation reject(): string or NotFound     # error NotFound { resource: string, 
 
 | response | schema |
 |---|---|
-| `200` | `stringOrNotFoundSuccess`, a tagged `oneOf` of the success arms only (`{ "type": "string", "value": … }`) |
+| `200` | `StringOrNotFoundSuccess`, a tagged `oneOf` of the success arms only (`{ "type": "string", "value": … }`) |
 | `404` (NotFound's status) | `anyOf: [ProblemDetails, NotFoundProblem]`, where `NotFoundProblem` = ProblemDetails + `resource`, `attemptedCode` (required) |
 
 Plain `ProblemDetails` stays in the `anyOf` because the status also has a

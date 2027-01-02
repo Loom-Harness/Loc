@@ -35,21 +35,27 @@
       "method": "GET",
       "path": "/api/tallies",
       "status": 200,
-      "body": [
-        {
-          "entries": 0,
-          "id": "<volatile:key>",
-          "lastSeenBy": null,
-          "late": 0,
-          "note": null,
-          "open": true,
-          "settled": false,
-          "state": "new",
-          "title": "June",
-          "total": "0.0000",
-          "weight": 0
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "entries": 0,
+            "id": "<volatile:key>",
+            "lastSeenBy": null,
+            "late": 0,
+            "note": null,
+            "open": true,
+            "settled": false,
+            "state": "new",
+            "title": "June",
+            "total": "0.0000",
+            "weight": 0
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 3,

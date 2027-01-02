@@ -16,7 +16,7 @@ export interface S3SidecarOptions {
 }
 
 export interface S3Sidecar {
-  /** `<RES>_URL_ENDPOINT`, `<RES>_URL_BUCKET` and the `AWS_*` trio. */
+  /** `<RES>_ENDPOINT`, `<RES>_BUCKET` and the `AWS_*` trio. */
   env: Record<string, string>;
   endpoint: string;
   /** Every object, sorted by bucket then key, read back over the S3 API. */

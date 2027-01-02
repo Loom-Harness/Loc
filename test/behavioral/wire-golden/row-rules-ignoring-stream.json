@@ -25,7 +25,13 @@
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 3,
@@ -56,12 +62,18 @@
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "text": "acme"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "text": "acme"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,
@@ -84,7 +96,13 @@
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 8,
@@ -163,7 +181,13 @@
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 15,
@@ -179,7 +203,13 @@
       "method": "GET",
       "path": "/api/secrets",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 17,

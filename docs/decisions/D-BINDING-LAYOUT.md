@@ -43,11 +43,10 @@ resource shop {
   `shape: document` on a binding. `scripts/codemod-binding-layout.mjs` rewrites a
   model; both messages name it.
 
-**Consequence for the API.** A binding's `shape:` can change what an aggregate's
-list read answers. A relational aggregate's `GET /<plural>` answers the `paged`
-envelope; a `document` or `embedded` one answers a bare array, because its rows are
-not sliced by `LIMIT`/`OFFSET`. The difference is documented in
-[`payloads.md`](../payloads.md#the-implicit-list-read-follows-the-bindings-shape)
+**Consequence for the API.** None: a binding's `shape:` leaves the wire alone.
+Every aggregate's `GET /<plural>` answers the `paged` envelope; only where a frozen
+backend hosts the context does a `document` or `embedded` one answer a bare array. See
+[`payloads.md`](../payloads.md#the-implicit-list-read-answers-a-page)
 and [`inheritance.md`](../inheritance.md).
 
 **Mechanism.** The lowerer folds the state binding's entry for each aggregate onto

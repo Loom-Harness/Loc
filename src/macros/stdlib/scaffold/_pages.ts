@@ -117,16 +117,16 @@ export function areaForAggregate(
  *     that fails `mix compile` (M-T6.40), with the same shape on the JSX
  *     frontends (`useAllOrders()` called with four arguments).
  *  2. No declared `all` — the read is the SYNTHESISED findAll, so mirror
- *     `ensureFindAll`'s own exclusions (src/ir/enrich/enrichments.ts): a
- *     relational aggregate pages; event-sourced, `shape: document` and
- *     `shape: embedded` ones keep the unbounded `T[]`, so their scaffold list
- *     stays CLIENT-paged.  So does a subtype's where a frozen backend serves
- *     the context. */
+ *     `ensureFindAll` (src/ir/enrich/enrichments.ts): every aggregate pages on
+ *     live hosts; where a frozen backend serves the context, an event-sourced,
+ *     `document` or `embedded` one and a subtype keep the unbounded `T[]`, so
+ *     their scaffold list stays CLIENT-paged. */
 function aggregateHasPagedFindAll(agg: Aggregate, facts: MacroFacts | undefined): boolean {
   return (
-    agg.persistedAs !== "eventLog" &&
-    (declaredShapeOf(agg) ?? "relational") === "relational" &&
-    (!agg.superType || (facts?.servedLive?.((agg.$container as BoundedContext).name) ?? true))
+    (facts?.servedLive?.((agg.$container as BoundedContext).name) ?? true) ||
+    (agg.persistedAs !== "eventLog" &&
+      (declaredShapeOf(agg) ?? "relational") === "relational" &&
+      !agg.superType)
   );
 }
 

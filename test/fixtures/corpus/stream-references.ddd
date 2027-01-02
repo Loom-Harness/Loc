@@ -130,7 +130,7 @@ system StreamReferences {
     let paper = CrmApi.createPaper(title: "Mine")
     expect(CrmApi.openDeal(party: theirs.id)).toThrow(422)
     expect(CrmApi.openDeal(party: "00000000-0000-4000-8000-000000000001")).toThrow(422)
-    expect(CrmApi.listDeals().length).toBe(0)
+    expect(CrmApi.listDeals().items.length).toBe(0)
     let first = CrmApi.openDeal(party: mine.id)
     let d = CrmApi.openDeal(party: mine.id)
     expect(CrmApi.assignDeal(id: d.id, lead: theirs.id)).toThrow(422)
@@ -173,7 +173,7 @@ system StreamReferences {
     let paper = CrmApi.createPaper(title: "Mine")
     expect(CrmApi.createTrip(rider: theirs.id)).toThrow(422)
     expect(CrmApi.createTrip(rider: "00000000-0000-4000-8000-000000000001")).toThrow(422)
-    expect(CrmApi.listTrips().length).toBe(0)
+    expect(CrmApi.listTrips().items.length).toBe(0)
     let t = CrmApi.createTrip(rider: mine.id)
     expect(CrmApi.joinTrip(id: t.id, rider: theirs.id)).toThrow(422)
     expect(CrmApi.payTrip(id: t.id, paper: theirPaper.id)).toThrow(422)
@@ -181,7 +181,7 @@ system StreamReferences {
     expect(CrmApi.getTripById(id: t.id).riders.count()).toBe(1)
     expect(CrmApi.getTripById(id: t.id).ticket).toBe(paper.id)
     expect(CrmApi.createClaim(trip: theirTrip.id)).toThrow(422)
-    expect(CrmApi.tripEvents(id: t.id).total).toBe(2)
+    expect(CrmApi.getTripEvents(id: t.id).total).toBe(2)
     let c = CrmApi.createClaim(trip: t.id)
     expect(CrmApi.getClaimById(id: c.id).trip).toBe(t.id)
     expect(CrmApi.listClaims().total).toBe(1)
@@ -190,10 +190,10 @@ system StreamReferences {
   test e2e "a reaction appends a reference whose read gate admits no reaction" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let mine = CrmApi.createParty(name: "Mine")
-    let before = CrmApi.listTrips().length
+    let before = CrmApi.listTrips().items.length
     CrmApi.travelParty(id: mine.id)
     settle
-    expect(CrmApi.listTrips().length).toBe(before + 1)
+    expect(CrmApi.listTrips().items.length).toBe(before + 1)
     expect(CrmApi.listDepartInstances().total).toBe(1)
     expect(CrmApi.getDepartInstance(id: mine.id).party).toBe(mine.id)
   }

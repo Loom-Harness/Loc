@@ -51,8 +51,8 @@ system StreamCreateCaller {
     expect(read.openedBy).toBe("sue")
     let other = ShopApi.openFor(heading: "second")
     expect(ShopApi.getEntryById(id: other.id).openedBy).toBe("sue")
-    expect(ShopApi.listEntries().length).toBe(2)
-    expect(ShopApi.entryEvents(id: e.id).total).toBe(1)
+    expect(ShopApi.listEntries().items.length).toBe(2)
+    expect(ShopApi.getEntryEvents(id: e.id).total).toBe(1)
   }
 }
 

@@ -129,33 +129,39 @@
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
-      "body": [
-        {
-          "charges": [
-            {
-              "amount": "4.0000",
-              "label": "duty {EU}",
-              "waived": true
-            }
-          ],
-          "customer": "acme",
-          "id": "<volatile:key>",
-          "lines": [
-            {
-              "id": "<volatile:key>",
-              "sku": "A1"
-            }
-          ],
-          "rowVersion": 3
-        },
-        {
-          "charges": [],
-          "customer": "beta",
-          "id": "<volatile:key>",
-          "lines": [],
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "charges": [
+              {
+                "amount": "4.0000",
+                "label": "duty {EU}",
+                "waived": true
+              }
+            ],
+            "customer": "acme",
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "sku": "A1"
+              }
+            ],
+            "rowVersion": 3
+          },
+          {
+            "charges": [],
+            "customer": "beta",
+            "id": "<volatile:key>",
+            "lines": [],
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,

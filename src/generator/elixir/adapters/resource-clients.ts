@@ -13,6 +13,7 @@ import { emissionSink } from "../../../util/emission-sink.js";
 import { elixirString, snake, upperFirst } from "../../../util/naming.js";
 import {
   RESOURCE_HOST_ENV,
+  resourceEnvBase,
   resourceEnvDirVar,
   resourceEnvEndpointVar,
   resourceEnvUrlVar,
@@ -81,7 +82,7 @@ const s3PhoenixAdapter: PhoenixResourceAdapter = {
         "  end",
         "",
         `  defp ${fn}_bucket do`,
-        `    System.get_env("${envVar(r.name)}_BUCKET") || ${elixirString(bucket)}`,
+        `    System.get_env("${resourceEnvBase(r.name)}_BUCKET") || ${elixirString(bucket)}`,
         "  end",
         "",
         `  def ${fn}_put(key, body) do`,

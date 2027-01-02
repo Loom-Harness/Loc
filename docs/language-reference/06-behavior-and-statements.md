@@ -1354,13 +1354,13 @@ if (o != null) {
 // <Context>/Domain/Orders/Order.cs — a switch STATEMENT over the carrier records
 switch (r)
 {
-    case stringOrRejected_string __sCarrier:
+    case StringOrRejected_string __sCarrier:
     {
         var s = __sCarrier.Value;
         Code = s;
         break;
     }
-    case stringOrRejected_Rejected e:
+    case StringOrRejected_Rejected e:
     {
         Code = e.Reason;
         break;
@@ -1373,11 +1373,11 @@ switch (r)
 ```java
 // orders/domain/Order.java — an arrow switch over the sealed union
 switch (r) {
-    case stringOrRejected_string sCarrier -> {
+    case StringOrRejected_string sCarrier -> {
         var s = sCarrier.value();
         this.code = s;
     }
-    case stringOrRejected_Rejected e -> {
+    case StringOrRejected_Rejected e -> {
         this.code = e.reason();
     }
 }

@@ -2201,11 +2201,8 @@ export function scaffoldList(
   },
 ): Expression {
   // Whether the aggregate's implicit `all` is the paged `Paged<T>` findAll
-  // (M-T2.6).  Mirrors the enrichment-side exclusion in
-  // `ensureFindAll` (src/ir/enrich/enrichments.ts) — a plain single-table
-  // relational aggregate pages; document/embedded/event-sourced/inheritance
-  // shapes keep the bare `T[]` and a CLIENT-paged list.  Defaults to paged so
-  // relational callers that don't classify stay server-paged.
+  // (`ensureFindAll`, src/ir/enrich/enrichments.ts): every one on live hosts.
+  // Without a caller's word it pages.
   const serverPagedAll = opts.paged ?? true;
   const slug = routeSegmentFor(aggName);
   const humanLower = humanize(plural(aggName)).toLowerCase();

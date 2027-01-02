@@ -141,7 +141,7 @@ system ProjectionDocumentAggregation {
     // `{ items, total }` envelope — nothing here declares `paged`, so the root
     // list read is the collection itself and `.count()` is how it is measured.
     let listed = CmsApi.listArticles()
-    expect(listed.count()).toBe(3)
+    expect(listed.items.count()).toBe(3)
 
     // …and a delete moves it back, on BOTH reads.
     CmsApi.destroyArticle(id: a.id)

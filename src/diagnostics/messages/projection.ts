@@ -518,7 +518,7 @@ export const messages = {
   "loom.paged-query-handler-shape": (p: { name: unknown; hint: unknown }) =>
     `queryHandler '${p.name}' returns a \`paged\` envelope, but its body is not a supported paged shape (\`let r = <Aggregate>.all(<Criterion | Retrieval>(args)); return r\`, \`let r = <Aggregate>.all(); return r\` for every row, or a \`<Projection>.all()\` or \`<Workflow>.instances()\` returned the same way), so no backend can generate it. ${p.hint}`,
   "loom.paged-list-unsupported": (p: { name: unknown; aggName: unknown }) =>
-    `queryHandler '${p.name}' pages every '${p.aggName}' with \`<Aggregate>.all()\`, but '${p.aggName}' is not a single-table relational aggregate, so its list read is not paged in SQL. Page a criterion or a named retrieval instead.`,
+    `queryHandler '${p.name}' pages every '${p.aggName}' with \`<Aggregate>.all()\`, but a frozen backend hosts the context and pages only the list of a single-table relational aggregate, which '${p.aggName}' is not. Page a criterion or a named retrieval instead.`,
   "loom.paged-query-handler-shape#sorted-retrieval-shape": (p: {
     name: unknown;
     retrieval: unknown;

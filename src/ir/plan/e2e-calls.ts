@@ -26,7 +26,6 @@ import type {
 } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
 import { handlerAction } from "../util/handler-action.js";
-import { isTpcConcrete } from "../util/inheritance.js";
 import { pagesInReadOrder, writtenPageControls } from "../util/paged-run.js";
 import { resolvedRouteOperations, workflowStartRoutes } from "../util/route-operations.js";
 import {
@@ -248,23 +247,17 @@ function readsWholeList(
   ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
 ): boolean {
   if (macroNameOf(h.origin) !== "handlers" || h.returnType?.kind !== "array") return false;
-  return pagesInReadOrder(h) || readsOwnTableSubtype(h, ctx);
+  return pagesInReadOrder(h) || readsAggregateList(h, ctx);
 }
 
-/** Whether `h` is the list read of a subtype with a table of its own, which a
- *  frozen backend answers whole. */
-function readsOwnTableSubtype(
+/** Whether `h` reads an aggregate's own list, which a frozen backend may answer
+ *  whole (`ensureFindAll`). */
+function readsAggregateList(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
 ): boolean {
   const action = handlerAction(h, ctx);
-  return (
-    action?.kind === "find" &&
-    action.find.name === "all" &&
-    isTpcConcrete(action.aggregate, ctx.aggregates) &&
-    action.aggregate.persistedAs !== "eventLog" &&
-    (action.aggregate.savingShape ?? "relational") === "relational"
-  );
+  return action?.kind === "find" && action.find.name === "all";
 }
 
 const testedType = (t: TypeIR, rowsOnly: boolean): TypeIR =>

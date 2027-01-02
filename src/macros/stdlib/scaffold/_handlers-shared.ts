@@ -474,28 +474,28 @@ function isOwnTableSubtype(agg: Aggregate): boolean {
   return (declaredInheritanceOf(agg) ?? declaredInheritanceOf(root)) === "ownTable";
 }
 
-/** The served aggregates whose every row a `List<Aggs>` query handler pages
- *  through (`let result = <Repo>.all()  return result`): the relational ones, `sharedTable`
- *  subtypes included, whose list read orders and slices in SQL — the ones
- *  enrichment pages `all` for.  An event-log, a non-relational saving shape or an
- *  abstract base is left out, and an `ownTable` subtype where a frozen backend
- *  serves the context. */
+/** The served aggregates whose `List<Aggs>` query handler answers a page
+ *  (`let result = <Repo>.all()  return result`), the ones enrichment pages `all`
+ *  for: every one on live hosts.  Where a frozen backend serves the context, an
+ *  event-log, `document` or `embedded` aggregate and an `ownTable` subtype are
+ *  left out.  An abstract base is no target. */
 export function listReadTargets(
   ctx: BoundedContext,
   facts: MacroFacts | undefined,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
-  return partitionAggregates(ctx).served.filter(
+  const { served } = partitionAggregates(ctx);
+  if (facts?.servedLive?.(ctx.name) ?? true) return served;
+  return served.filter(
     ({ agg }) =>
       agg.persistedAs !== "eventLog" &&
       (declaredShapeOf(agg) ?? "relational") === "relational" &&
-      (!isOwnTableSubtype(agg) || (facts?.servedLive?.(ctx.name) ?? true)),
+      !isOwnTableSubtype(agg),
   );
 }
 
-/** The served concrete aggregates whose list read is not paged in SQL — an
- *  event-log or document-shape one, or an `ownTable` subtype a frozen backend
- *  serves: its `List<Aggs>`
- *  handler answers every row unpaged (`let result = <Repo>.all()  return result`, returning `<Agg>[]`). */
+/** The served aggregates whose list a frozen backend keeps whole: the
+ *  `List<Aggs>` handler answers every row (`let result = <Repo>.all()  return
+ *  result`, returning `<Agg>[]`).  None on live hosts. */
 export function unpagedListTargets(
   ctx: BoundedContext,
   facts: MacroFacts | undefined,
@@ -521,10 +521,10 @@ export function permissionQueryTargets(
   );
 }
 
-/** `can<Base>` — a permission query's handler name, over the operation's base
- *  name (`operationBaseName`: `canShipOrder`, `canAddLine`). */
+/** `Can<Base>` — a permission query's handler name, over the operation's base
+ *  name (`operationBaseName`: `CanShipOrder`, `CanAddLine`). */
 export function canHandlerName(base: string): string {
-  return `can${base}`;
+  return `Can${base}`;
 }
 
 /** The record a permission query takes (`CanShipOrder`, `CanAddLine`),
@@ -823,9 +823,9 @@ export function eventStreamReadTargets(
   );
 }
 
-/** `<Agg>Events` — the event-stream read's handler name. */
+/** `Get<Agg>Events` — the event-stream read's handler name. */
 export function eventStreamHandlerName(aggName: string): string {
-  return `${upperFirst(aggName)}Events`;
+  return `Get${upperFirst(aggName)}Events`;
 }
 
 /** `/<coll>/{id}/events` — the event-stream read's route path. */

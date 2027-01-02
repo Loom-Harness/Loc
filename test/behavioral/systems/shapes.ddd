@@ -125,7 +125,7 @@ system Shapes {
     expect(customers.items.length).toBe(1)
     expect(customers.total).toBe(1)
     let carts = ShoppingApi.listCarts()
-    expect(carts.length).toBe(1)
+    expect(carts.items.length).toBe(1)
   }
 
   // RS-8 (embedded-shape contained WishItem folds into the jsonb column and
@@ -138,12 +138,10 @@ system Shapes {
     expect(read.label).toBe("Birthday")
     expect(read.items.length).toBe(1)
 
-    // The third `all` arm: `shape: embedded` keeps a queryable root row but
-    // still lists as a bare ARRAY (backends diverge on paging an embedded
-    // root, so the derivation keeps it uniform).  The bulk read has to fold
+    // `shape: embedded` lists from its root row, and the bulk read has to fold
     // each row's jsonb `items` column — the path `getById` does not take.
     let wishlists = ShoppingApi.listWishlists()
-    expect(wishlists.length).toBe(1)
+    expect(wishlists.items.length).toBe(1)
   }
 }
 

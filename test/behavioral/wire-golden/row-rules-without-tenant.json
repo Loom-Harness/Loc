@@ -397,15 +397,21 @@
       "method": "GET",
       "path": "/api/memos",
       "status": 200,
-      "body": [
-        {
-          "body": "bob",
-          "createdBy": "bob",
-          "id": "<volatile:key>",
-          "rowVersion": 1,
-          "updatedBy": "bob"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "body": "bob",
+            "createdBy": "bob",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "updatedBy": "bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 29,
@@ -446,22 +452,28 @@
       "method": "GET",
       "path": "/api/memos",
       "status": 200,
-      "body": [
-        {
-          "body": "ann",
-          "createdBy": "ann",
-          "id": "<volatile:key>",
-          "rowVersion": 1,
-          "updatedBy": "ann"
-        },
-        {
-          "body": "bob",
-          "createdBy": "bob",
-          "id": "<volatile:key>",
-          "rowVersion": 1,
-          "updatedBy": "bob"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "body": "ann",
+            "createdBy": "ann",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "updatedBy": "ann"
+          },
+          {
+            "body": "bob",
+            "createdBy": "bob",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "updatedBy": "bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 32,

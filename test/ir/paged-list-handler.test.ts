@@ -41,8 +41,14 @@ describe("Repo.all() in a paged query handler", () => {
     expect(out.some((c) => c.startsWith("loom.workflow-load-array-unsupported"))).toBe(true);
   });
 
-  it("is refused on an aggregate whose list read is not paged in SQL", async () => {
-    const out = await codes(SRC({ agg: "persistedAs: eventLog has crud" }));
+  it("is admitted on an event log where no frozen backend hosts the context", async () => {
+    expect(await codes(SRC({ agg: "persistedAs: eventLog has crud" }))).toEqual([]);
+  });
+
+  it("is refused on an event log a frozen backend hosts", async () => {
+    const out = await codes(
+      SRC({ agg: "persistedAs: eventLog has crud" }).replace("platform: node", "platform: python"),
+    );
     expect(out.some((c) => c.startsWith("loom.paged-list-unsupported"))).toBe(true);
   });
 });

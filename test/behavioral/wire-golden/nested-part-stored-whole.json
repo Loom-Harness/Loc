@@ -195,68 +195,80 @@
       "method": "GET",
       "path": "/api/plans",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "layers": [
-            {
-              "id": "<volatile:key>",
-              "name": "l1",
-              "notes": [
-                {
-                  "id": "<volatile:key>",
-                  "text": "a"
-                }
-              ]
-            },
-            {
-              "id": "<volatile:key>",
-              "name": "l2",
-              "notes": [
-                {
-                  "id": "<volatile:key>",
-                  "text": "b"
-                }
-              ]
-            }
-          ],
-          "title": "P2"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "layers": [
+              {
+                "id": "<volatile:key>",
+                "name": "l1",
+                "notes": [
+                  {
+                    "id": "<volatile:key>",
+                    "text": "a"
+                  }
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "name": "l2",
+                "notes": [
+                  {
+                    "id": "<volatile:key>",
+                    "text": "b"
+                  }
+                ]
+              }
+            ],
+            "title": "P2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 13,
       "method": "GET",
       "path": "/api/sheets",
       "status": 200,
-      "body": [
-        {
-          "cells": [
-            {
-              "id": "<volatile:key>",
-              "marks": [
-                {
-                  "id": "<volatile:key>",
-                  "text": "x"
-                }
-              ],
-              "name": "c1"
-            },
-            {
-              "id": "<volatile:key>",
-              "marks": [
-                {
-                  "id": "<volatile:key>",
-                  "text": "y"
-                }
-              ],
-              "name": "c2"
-            }
-          ],
-          "id": "<volatile:key>",
-          "title": "S2"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "cells": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "text": "x"
+                  }
+                ],
+                "name": "c1"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "text": "y"
+                  }
+                ],
+                "name": "c2"
+              }
+            ],
+            "id": "<volatile:key>",
+            "title": "S2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 14,

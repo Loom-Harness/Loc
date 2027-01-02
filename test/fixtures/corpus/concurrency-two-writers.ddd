@@ -78,7 +78,7 @@ system ConcurrencyTwoWritersSystem {
     DocsApi.updateMemo(id: m.id, body: "edited")
     DocsApi.destroyMemo(id: m.id)
     let memos = DocsApi.listMemos()
-    expect(memos.length).toBe(0)
+    expect(memos.items.length).toBe(0)
   }
 }
 

@@ -282,7 +282,7 @@ system SharedNames {
     let read = TradeApi.getTabById(id: tab.id)
     expect(read.state).toBe(offer)
     expect(read.sum.net).toBe(2)
-    let events = TradeApi.tabEvents(id: tab.id)
+    let events = TradeApi.getTabEvents(id: tab.id)
     expect(events.items.first().type).toBe("Opened")
   }
 }

@@ -2352,29 +2352,17 @@ function ensureFindAll(
       // emits the paged path (route page/pageSize/sort/dir + repo count +
       // limit/offset + ORDER BY); the scaffold list consumes it server-side.
       //
-      // EXCEPTION — the implicit `all` stays an unbounded `T[]` for the
-      // aggregate shapes whose read path can't be a plain SQL `LIMIT/OFFSET`
-      // page over one queryable table, so the paged route/repo emission doesn't
-      // apply.  DEBT-28 targets the unbounded *relational* findAll; bounding the
-      // exotic shapes is a separate projection concern (tracked as follow-up):
-      //   - `persistedAs: eventLog` — `all` folds every event stream, not a
-      //     `LIMIT/OFFSET` query.
-      //   - `shape: document` — the whole aggregate is one opaque JSONB blob
-      //     loaded by id and rehydrated in memory; there's no queryable column
-      //     to page/ORDER BY server-side.
-      //   - `shape: embedded` — parts fold into JSONB; backends' support for
-      //     paging its queryable root diverges, so keep it uniform (bare) across
-      //     every backend rather than paged on some and not others.
-      //   - a TPC (`ownTable`) subtype in a context a frozen backend hosts:
-      //     its base reader merges each subtype's whole `all()`.  The live one
-      //     reads each subtype's table itself (`buildTpcBaseReaderFile`).
-      // Keeping these an unbounded `T[]` keeps the IR honest against what the
-      // emitters actually produce (a paged flag no controller honoured would be
-      // a lie — e.g. an unused `page_param/3` that fails `--warnings-as-errors`).
+      // A carrier with no queryable columns (an event log, a document) cuts the
+      // page in memory; what it is stored as changes nothing on the wire.
+      //
+      // EXCEPTION — where a frozen backend hosts the context, the list of an
+      // event log, a `document` or `embedded` aggregate or an `ownTable` subtype
+      // stays the `T[]` that backend was frozen with, for every host.
       const paged =
-        agg.persistedAs !== "eventLog" &&
-        (agg.savingShape ?? "relational") === "relational" &&
-        (live || !isTpcConcrete(agg, aggregates));
+        live ||
+        (agg.persistedAs !== "eventLog" &&
+          (agg.savingShape ?? "relational") === "relational" &&
+          !isTpcConcrete(agg, aggregates));
       const all: FindIR = {
         ...PLAIN_FIND_FLAGS,
         name: "all",

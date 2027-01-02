@@ -16,26 +16,44 @@
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": [
-        {
-          "desk": "east",
-          "id": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "desk": "east",
+            "id": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 2,
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 3,
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 4,

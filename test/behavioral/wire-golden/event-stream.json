@@ -259,30 +259,42 @@
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
-      "body": [
-        {
-          "balance": 75,
-          "id": "<volatile:key>",
-          "owner": "alice"
-        },
-        {
-          "balance": 0,
-          "id": "<volatile:key>",
-          "owner": "bob"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "balance": 75,
+            "id": "<volatile:key>",
+            "owner": "alice"
+          },
+          {
+            "balance": 0,
+            "id": "<volatile:key>",
+            "owner": "bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 15,
       "method": "GET",
       "path": "/api/cards",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "label": "gold"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "gold"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 16,
@@ -532,23 +544,29 @@
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
-      "body": [
-        {
-          "balance": 75,
-          "id": "<volatile:key>",
-          "owner": "alice"
-        },
-        {
-          "balance": 0,
-          "id": "<volatile:key>",
-          "owner": "bob"
-        },
-        {
-          "balance": 10,
-          "id": "<volatile:key>",
-          "owner": "ladder"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "balance": 75,
+            "id": "<volatile:key>",
+            "owner": "alice"
+          },
+          {
+            "balance": 0,
+            "id": "<volatile:key>",
+            "owner": "bob"
+          },
+          {
+            "balance": 10,
+            "id": "<volatile:key>",
+            "owner": "ladder"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 34,

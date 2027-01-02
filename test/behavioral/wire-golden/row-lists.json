@@ -449,31 +449,37 @@
       "method": "GET",
       "path": "/api/foldeds",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "lines": [
-            {
-              "id": "<volatile:key>",
-              "labels": {
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "labels": {
+                  "more": [],
+                  "name": "f",
+                  "tags": [
+                    "n"
+                  ]
+                },
                 "more": [],
-                "name": "f",
+                "sku": "s",
                 "tags": [
                   "n"
                 ]
-              },
-              "more": [],
-              "sku": "s",
-              "tags": [
-                "n"
-              ]
-            }
-          ],
-          "notes": [
-            "u"
-          ]
-        }
-      ]
+              }
+            ],
+            "notes": [
+              "u"
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 27,
@@ -551,40 +557,46 @@
       "method": "GET",
       "path": "/api/wholes",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "labels": {
-            "more": [],
-            "name": "l",
-            "tags": [
-              "c"
-            ]
-          },
-          "lines": [
-            {
-              "id": "<volatile:key>",
-              "labels": {
-                "more": [
-                  "m"
-                ],
-                "name": "l",
-                "tags": [
-                  "a"
-                ]
-              },
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "labels": {
               "more": [],
-              "sku": "s",
+              "name": "l",
               "tags": [
-                "n"
+                "c"
               ]
-            }
-          ],
-          "notes": [
-            "u"
-          ]
-        }
-      ]
+            },
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "labels": {
+                  "more": [
+                    "m"
+                  ],
+                  "name": "l",
+                  "tags": [
+                    "a"
+                  ]
+                },
+                "more": [],
+                "sku": "s",
+                "tags": [
+                  "n"
+                ]
+              }
+            ],
+            "notes": [
+              "u"
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 33,

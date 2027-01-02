@@ -60,8 +60,8 @@ system PartValueCollectionDocument {
 
     // The list read rehydrates every document.
     let listed = MatchingApi.listRuleSets()
-    expect(listed.length).toBe(1)
-    expect(listed.first().rules.first().conditions.length).toBe(2)
+    expect(listed.items.length).toBe(1)
+    expect(listed.items.first().rules.first().conditions.length).toBe(2)
 
     // The canonical update leaves the rules and their conditions in place.
     MatchingApi.updateRuleSet(id: s.id, name: "s2")
@@ -71,7 +71,7 @@ system PartValueCollectionDocument {
 
     MatchingApi.destroyRuleSet(id: s.id)
     let empty = MatchingApi.listRuleSets()
-    expect(empty.length).toBe(0)
+    expect(empty.items.length).toBe(0)
   }
 }
 

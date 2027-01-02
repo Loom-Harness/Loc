@@ -97,7 +97,7 @@ import { handlersCalls, hasWrittenHandlers, operationBaseName } from "./_operati
  *     order.cancel()
  *   }
  *   queryHandler   ListOrders(query: ListOrders): Order paged { let result = Orders.all()  return result }
- *   queryHandler   canShipOrder(query: CanShipOrder): CanResult {   // `ship` has a `when`
+ *   queryHandler   CanShipOrder(query: CanShipOrder): CanResult {   // `ship` has a `when`
  *     let order = Orders.get(query.id)
  *     return CanResult { allowed: can order.ship() }
  *   }
@@ -268,7 +268,7 @@ export default defineMacro({
         ],
       ),
     );
-    // The event-stream read: `AccountEvents(query): AccountEvent paged`.
+    // The event-stream read: `GetAccountEvents(query): AccountEvent paged`.
     const streams = eventStreamReadTargets(ctx).filter(
       ({ agg }) => mine(agg) && !taken.has(eventStreamHandlerName(agg.name)),
     );

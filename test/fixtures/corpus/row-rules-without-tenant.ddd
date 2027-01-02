@@ -169,11 +169,11 @@ system RowRulesWithoutTenant {
     let m = ShopApi.createMemo(body: "ann")
     as { id: "bob", role: "buyer" }
     ShopApi.createMemo(body: "bob")
-    expect(ShopApi.listMemos().length).toBe(1)
+    expect(ShopApi.listMemos().items.length).toBe(1)
     expect(ShopApi.getMemoById(id: m.id)).toThrow(404)
     expect(ShopApi.updateMemo(id: m.id, body: "mine")).toThrow(404)
     as { id: "ada", role: "admin" }
-    expect(ShopApi.listMemos().length).toBe(2)
+    expect(ShopApi.listMemos().items.length).toBe(2)
   }
 
   test e2e "a reference resolves among the rows its writer may read" against d {

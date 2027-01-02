@@ -130,13 +130,13 @@ system StoredNumberRange {
     let sheet = PayApi.getSheetById(id: s.id)
     expect(sheet.rate).toBe(3)
     expect(sheet.pay).toBe("2.5000")
-    expect(PayApi.listSheets().length).toBe(1)
+    expect(PayApi.listSheets().items.length).toBe(1)
     let m = PayApi.openMeter(rate: 6)
     expect(PayApi.splitMeter(id: m.id, by: 0)).toThrow(422)
     expect(PayApi.getMeterById(id: m.id).rate).toBe(6)
     PayApi.splitMeter(id: m.id, by: 2)
     expect(PayApi.getMeterById(id: m.id).rate).toBe(3)
-    expect(PayApi.listMeters().length).toBe(1)
+    expect(PayApi.listMeters().items.length).toBe(1)
   }
 
   test e2e "a command handler's and a workflow's number is refused the same" against d {

@@ -802,15 +802,21 @@
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "name": "y",
-          "rank": null,
-          "rowVersion": 2,
-          "status": "Closed"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "y",
+            "rank": null,
+            "rowVersion": 2,
+            "status": "Closed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 33,

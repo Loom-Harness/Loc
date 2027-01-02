@@ -141,7 +141,7 @@ export const s3ResourceAdapter: ResourceAdapter = {
       const bucket = cfg(store, "bucket") ?? "";
       out.push(`// objectStore '${r.name}' → bucket ${JSON.stringify(bucket)}`);
       out.push(
-        `export const ${r.name}Bucket = process.env.${envVar(r.name)}_BUCKET || ${JSON.stringify(bucket)};`,
+        `export const ${r.name}Bucket = process.env.${envBase(r.name)}_BUCKET || ${JSON.stringify(bucket)};`,
       );
       // An S3-compatible endpoint (the dev MinIO sidecar, or the storage's
       // declared one) is addressed path-style; none set means AWS proper.
@@ -153,7 +153,7 @@ export const s3ResourceAdapter: ResourceAdapter = {
       );
       out.push(`export const ${r.name} = giveUpOnSilence(new S3Client({`);
       out.push(`  requestHandler: ${SILENCE_LIMIT},`);
-      out.push(`  region: process.env.${envVar(r.name)}_REGION || ${JSON.stringify(region)},`);
+      out.push(`  region: process.env.${envBase(r.name)}_REGION || ${JSON.stringify(region)},`);
       out.push(`  endpoint: ${r.name}Endpoint,`);
       out.push(`  forcePathStyle: ${r.name}Endpoint !== undefined,`);
       out.push(`}));`);

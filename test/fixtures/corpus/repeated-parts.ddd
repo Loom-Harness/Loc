@@ -190,16 +190,16 @@ system RepeatedParts {
     as { id: "a", role: "agent" }
     expect(A.getJobById(id: j.id).quote.cost).toBe(5)
     A.updateJob(id: j.id, name: "H")
-    expect(A.listJobs().count()).toBe(2)
+    expect(A.listJobs().items.count()).toBe(2)
     A.destroyJob(id: j.id)
     let m = A.createMemo(name: "N")
     A.updateMemo(id: m.id, name: "O")
-    expect(A.listMemos().count()).toBe(2)
+    expect(A.listMemos().items.count()).toBe(2)
     A.destroyMemo(id: m.id)
-    expect(A.listLogs().count()).toBe(1)
+    expect(A.listLogs().items.count()).toBe(1)
     let g = A.openLog()
     A.fillLog(id: g.id)
-    expect(A.logEvents(id: g.id).total).toBe(2)
+    expect(A.getLogEvents(id: g.id).total).toBe(2)
   }
 }
 

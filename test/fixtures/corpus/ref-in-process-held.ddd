@@ -83,8 +83,8 @@ system RefInProcessHeld {
     expect(ShopApi.getAcctById(id: acct.id)).toThrow(404)
     expect(ShopApi.getLocById(id: loc.id)).toThrow(404)
     expect(ShopApi.listOrders().items.length).toBe(0)
-    expect(ShopApi.listAccts().length).toBe(0)
-    expect(ShopApi.listLocs().length).toBe(0)
+    expect(ShopApi.listAccts().items.length).toBe(0)
+    expect(ShopApi.listLocs().items.length).toBe(0)
     expect(ShopApi.listOrgs().items.length).toBe(1)
     expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
 

@@ -8,7 +8,6 @@ import {
   resourceEnvBase,
   resourceEnvDirVar,
   resourceEnvEndpointVar,
-  resourceEnvUrlVar,
   resourceSidecarUrl,
   SENDGRID_API_BASE,
   SENDGRID_SEND_PATH,
@@ -70,7 +69,7 @@ const s3Adapter: PyResourceAdapter = {
       const bucket = cfg(storeOf(r, stores), "bucket") ?? "";
       const endpoint = cfg(storeOf(r, stores), "endpoint");
       body.push(
-        `_${fn}_bucket = os.environ.get("${resourceEnvUrlVar(r.name)}_BUCKET", ${JSON.stringify(bucket)})`,
+        `_${fn}_bucket = os.environ.get("${envVar(r.name)}_BUCKET", ${JSON.stringify(bucket)})`,
         // An S3-compatible endpoint (the dev MinIO sidecar, or the storage's
         // declared one) is addressed path-style; none set means AWS proper.
         `_${fn}_endpoint = os.environ.get("${resourceEnvEndpointVar(r.name)}")${endpoint ? ` or ${JSON.stringify(endpoint)}` : ""} or None`,

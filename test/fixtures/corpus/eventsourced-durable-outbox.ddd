@@ -48,7 +48,7 @@ system EsDurableOutbox {
     expect(LedgerApi.depositAccount(id: a.id, amount: 0)).toThrow(422)
     expect(LedgerApi.getAccountById(id: a.id).balance).toBe(42)
     let listed = LedgerApi.listAccounts()
-    expect(listed.length).toBe(1)
+    expect(listed.items.length).toBe(1)
   }
 }
 

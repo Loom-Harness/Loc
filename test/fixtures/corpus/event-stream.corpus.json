@@ -13,7 +13,7 @@
   "authzLadder": {
     "//": [
       "The half of each guard the e2e cannot pose (one principal, passing every gate and mask).",
-      "1. THE READ GATE.  `AccountEvents` inherits `policy { read Account requires role == agent }`: visitor 403, agent 200.  The paged window (`page=2&pageSize=2` over three events) pins the second page's body.",
+      "1. THE READ GATE.  `GetAccountEvents` inherits `policy { read Account requires role == agent }`: visitor 403, agent 200.  The paged window (`page=2&pageSize=2` over three events) pins the second page's body.",
       "2. ORDER.  An ABSENT id: the gate runs before the row lookup, so the visitor gets 403 (never a 404 that would confirm absence) and the agent the by-id 404.",
       "3. THE EVENT-FIELD MASK.  `Card`'s stream is ungated; `Issued.pin` is `mask unless manage`, so both principals read 200 and the recorded bodies differ: pin in clear for `ops.manage`, null for `ops.none`."
     ],

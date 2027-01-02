@@ -359,14 +359,20 @@
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
-      "body": [
-        {
-          "balance": 310,
-          "bigDeposits": 1,
-          "id": "<volatile:key>",
-          "owner": "ann"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "balance": 310,
+            "bigDeposits": 1,
+            "id": "<volatile:key>",
+            "owner": "ann"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 28,

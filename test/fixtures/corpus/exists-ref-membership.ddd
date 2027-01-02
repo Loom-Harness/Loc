@@ -136,7 +136,7 @@ system Favourites {
     expect(BlogApi.shelvesOf(p: ann.id).total).toBe(0)
     expect(BlogApi.getShelfById(id: low.id).label).toBe("Low")
     BlogApi.destroyShelf(id: top.id)
-    expect(BlogApi.listShelves().length).toBe(1)
+    expect(BlogApi.listShelves().items.length).toBe(1)
 
     // The aggregates the quantifiers read are unfiltered.
     BlogApi.updateProfile(id: eve.id, username: "eve", hidden: true)

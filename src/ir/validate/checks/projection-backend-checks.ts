@@ -330,24 +330,19 @@ export function validatePagedQueryHandlerShape(
           continue;
         }
         if (pagedRunReadsList(run)) {
-          // The whole collection pages through the aggregate's own list read,
-          // which is paged by `sort`/`dir` only on a single-table relational
-          // aggregate; an event-log, document, embedded, inheritance or
-          // abstract one lists in memory or through its base.
+          // The whole collection pages through the aggregate's own list read.
+          // Every one pages where no frozen backend hosts the context (an
+          // abstract base through its reader, which merges the subtypes); a
+          // frozen one pages a single-table relational aggregate only.  What
+          // `handlers` wrote for an abstract base it drops there.
           const agg = c.aggregates.find((a) => a.name === run.aggName);
-          if (!agg || pagedListIsSingleTable(agg)) continue;
-          // A `sharedTable` subtype pages too (enrichment pages its `all`), as does
-          // an abstract base (its reader merges the subtypes and pages),
-          // where no frozen backend would newly render it: a frozen one drops
-          // the handler `handlers` wrote.
-          const dropsOnFrozen = macroNameOf(h.origin) === "handlers";
+          if (!agg || pagedListIsSingleTable(agg) || !frozenHosts(sys, c.name)) continue;
           const listRead = c.repositories
             .find((r) => r.aggregateName === agg.name)
             ?.finds.find((f) => f.name === "all");
-          const pagedSubtype =
-            !!agg.extendsAggregate && !!listRead?.returnType && !!pagedReturn(listRead.returnType);
-          if ((pagedSubtype || agg.isAbstract) && (dropsOnFrozen || !frozenHosts(sys, c.name)))
-            continue;
+          const pages =
+            agg.isAbstract || (!!listRead?.returnType && !!pagedReturn(listRead.returnType));
+          if (pages && macroNameOf(h.origin) === "handlers") continue;
           diags.push({
             severity: "error",
             code: "loom.paged-list-unsupported",

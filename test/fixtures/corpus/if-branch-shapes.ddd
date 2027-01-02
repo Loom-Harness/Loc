@@ -209,7 +209,7 @@ system IfBranches {
 
     // The remaining generated routes.
     let accounts = ShopApi.listAccounts()
-    expect(accounts.length).toBe(1)
+    expect(accounts.items.length).toBe(1)
     ShopApi.updateOrder(id: o.id, code: "O2", status: Shipped, stock: 206)
     expect(ShopApi.getOrderById(id: o.id).code).toBe("O2")
     let orders = ShopApi.listOrders()

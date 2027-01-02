@@ -32,31 +32,43 @@
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": [
-        {
-          "hidden": false,
-          "id": "<volatile:key>",
-          "text": "open"
-        },
-        {
-          "hidden": true,
-          "id": "<volatile:key>",
-          "text": "still shut"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "hidden": false,
+            "id": "<volatile:key>",
+            "text": "open"
+          },
+          {
+            "hidden": true,
+            "id": "<volatile:key>",
+            "text": "still shut"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 4,
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": [
-        {
-          "hidden": false,
-          "id": "<volatile:key>",
-          "text": "open"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "hidden": false,
+            "id": "<volatile:key>",
+            "text": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 5,
@@ -121,7 +133,13 @@
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 10,
@@ -198,7 +216,13 @@
       "method": "GET",
       "path": "/api/secrets",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 17,

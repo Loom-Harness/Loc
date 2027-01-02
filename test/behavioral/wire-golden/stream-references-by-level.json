@@ -109,12 +109,18 @@
       "method": "GET",
       "path": "/api/deals",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "n": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,

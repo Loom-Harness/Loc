@@ -225,7 +225,7 @@ system RowRulesIgnoring {
     ShopApi.createMemo(body: "bob in globex")
     expect(ShopApi.memosAnywhere().total).toBe(1)
     as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
-    expect(ShopApi.listMemos().length).toBe(1)
+    expect(ShopApi.listMemos().items.length).toBe(1)
     expect(ShopApi.memosAnywhere().total).toBe(2)
   }
 

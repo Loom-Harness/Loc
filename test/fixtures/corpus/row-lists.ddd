@@ -117,7 +117,7 @@ system RowLists {
     expect(folded.notes.join("|")).toBe("n|lined")
     expect(folded.lines.first().labels.tags.join("|")).toBe("n")
     A.updateFolded(id: e.id, notes: ["u"])
-    let foldedNow = A.listFoldeds().first()
+    let foldedNow = A.listFoldeds().items.first()
     expect(foldedNow.notes.join("|")).toBe("u")
     A.destroyFolded(id: e.id)
     expect(folded.lines.first().tags.join("|")).toBe("n")
@@ -129,7 +129,7 @@ system RowLists {
     expect(whole.labels.tags.join("|")).toBe("a")
     expect(whole.lines.first().tags.join("|")).toBe("n")
     A.updateWhole(id: w.id, notes: ["u"], labels: { name: "l", tags: ["c"], more: null })
-    let wholeNow = A.listWholes().first()
+    let wholeNow = A.listWholes().items.first()
     expect(wholeNow.labels.tags.join("|")).toBe("c")
     A.destroyWhole(id: w.id)
   }

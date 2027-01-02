@@ -393,14 +393,20 @@
       "method": "GET",
       "path": "/api/dossiers",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "rowVersion": 1,
-          "sealed": false,
-          "title": "open"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "sealed": false,
+            "title": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 29,

@@ -36,9 +36,11 @@ describe("handlers — the event-stream read", () => {
     const { model } = await parseString(withPlurals(SRC()), { validate: false });
     const h = [...AstUtils.streamAllContents(model)]
       .filter(isQueryHandler)
-      .find((q) => q.name === "AccountEvents")!;
+      .find((q) => q.name === "GetAccountEvents")!;
     const src = printStructural(h);
-    expect(src).toContain("queryHandler AccountEvents(query: AccountEvents): AccountEvent paged");
+    expect(src).toContain(
+      "queryHandler GetAccountEvents(query: GetAccountEvents): AccountEvent paged",
+    );
     expect(src).toContain("let events = Account.events(query.id)");
     expect(src).toContain("return e");
   });
@@ -46,13 +48,13 @@ describe("handlers — the event-stream read", () => {
   it("is routed by routes at GET /<aggs>/{id}/events", async () => {
     const { model } = await parseString(withPlurals(SRC()), { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
-    const r = api.routes.filter((x) => x.sends.record === "AccountEvents");
+    const r = api.routes.filter((x) => x.sends.record === "GetAccountEvents");
     expect(r.map((x) => `${x.method} ${x.path}`)).toEqual(["GET /accounts/{id}/events"]);
   });
 
   it("refuses an authored declaration of the handler's name", async () => {
     const { errors } = await parseString(
-      withPlurals(SRC("channel AccountEvents { carries: [Opened]  retention: ephemeral }")),
+      withPlurals(SRC("channel GetAccountEvents { carries: [Opened]  retention: ephemeral }")),
     );
     expect(errors.join("\n")).toContain("already declared there (channel");
   });

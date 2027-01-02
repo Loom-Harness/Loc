@@ -16,7 +16,13 @@
       "method": "GET",
       "path": "/api/orgs",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 2,
@@ -201,31 +207,43 @@
       "method": "GET",
       "path": "/api/memos",
       "status": 200,
-      "body": [
-        {
-          "createdBy": "sam",
-          "id": "<volatile:key>",
-          "pages": [],
-          "title": "m2",
-          "updatedBy": "sam"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "createdBy": "sam",
+            "id": "<volatile:key>",
+            "pages": [],
+            "title": "m2",
+            "updatedBy": "sam"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 18,
       "method": "GET",
       "path": "/api/slips",
       "status": 200,
-      "body": [
-        {
-          "createdBy": "sam",
-          "id": "<volatile:key>",
-          "pages": [],
-          "rowVersion": 2,
-          "title": "s2",
-          "updatedBy": "sam"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "createdBy": "sam",
+            "id": "<volatile:key>",
+            "pages": [],
+            "rowVersion": 2,
+            "title": "s2",
+            "updatedBy": "sam"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 19,

@@ -59,13 +59,19 @@
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
-      "body": [
-        {
-          "balance": 42,
-          "id": "<volatile:key>",
-          "owner": "alice"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "balance": 42,
+            "id": "<volatile:key>",
+            "owner": "alice"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,

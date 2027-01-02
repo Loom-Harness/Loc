@@ -120,32 +120,38 @@
       "method": "GET",
       "path": "/api/invoices",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "region": "NA",
-          "rowVersion": 2,
-          "total": 31
-        },
-        {
-          "id": "<volatile:key>",
-          "region": "EU",
-          "rowVersion": 1,
-          "total": 10
-        },
-        {
-          "id": "<volatile:key>",
-          "region": "EU",
-          "rowVersion": 1,
-          "total": 20
-        },
-        {
-          "id": "<volatile:key>",
-          "region": "NA",
-          "rowVersion": 1,
-          "total": 5
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "region": "NA",
+            "rowVersion": 2,
+            "total": 31
+          },
+          {
+            "id": "<volatile:key>",
+            "region": "EU",
+            "rowVersion": 1,
+            "total": 10
+          },
+          {
+            "id": "<volatile:key>",
+            "region": "EU",
+            "rowVersion": 1,
+            "total": 20
+          },
+          {
+            "id": "<volatile:key>",
+            "region": "NA",
+            "rowVersion": 1,
+            "total": 5
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,
@@ -237,18 +243,24 @@
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
-      "body": [
-        {
-          "balance": 0,
-          "id": "<volatile:key>",
-          "owner": "Ada"
-        },
-        {
-          "balance": 0,
-          "id": "<volatile:key>",
-          "owner": "Bob"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "balance": 0,
+            "id": "<volatile:key>",
+            "owner": "Ada"
+          },
+          {
+            "balance": 0,
+            "id": "<volatile:key>",
+            "owner": "Bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 17,

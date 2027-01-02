@@ -49,7 +49,7 @@ export function resourceSidecarUrl(storageType: string, storageName: string): st
 /** The dev compose's S3-compatible object-store sidecar (MinIO), one per `s3`
  *  storage that declares no `endpoint`.  Compose runs it, creates the
  *  storage's bucket before it reports healthy, and hands each object-store
- *  resource on it the endpoint (`<RESOURCE>_URL_ENDPOINT`) and the standard
+ *  resource on it the endpoint (`<RESOURCE>_ENDPOINT`) and the standard
  *  `AWS_*` credentials every S3 SDK reads on its own.  A client with no
  *  endpoint set talks to AWS proper, with the ambient credentials. */
 export const S3_DEV_SIDECAR = {
@@ -64,10 +64,10 @@ export function s3SidecarEndpoint(storageName: string): string {
   return `http://${storageServiceHost(storageName)}:${S3_DEV_SIDECAR.port}`;
 }
 
-/** `SALES_FILES_URL_ENDPOINT` — the S3-compatible endpoint an object-store
+/** `SALES_FILES_ENDPOINT` — the S3-compatible endpoint an object-store
  *  client dials instead of AWS (path-style addressing) when it is set. */
 export function resourceEnvEndpointVar(resourceName: string): string {
-  return `${resourceEnvUrlVar(resourceName)}_ENDPOINT`;
+  return `${resourceEnvBase(resourceName)}_ENDPOINT`;
 }
 
 /** `SALES_FILES_DIR` — the directory a `localDisk` object store keeps its
@@ -88,7 +88,7 @@ export const SENDGRID_SEND_PATH = "/v3/mail/send";
  *  at a fake, a sidecar or a regional endpoint; unset (or empty), the client
  *  dials the real provider.
  *
- *  - `s3`, `ses`, `sendgrid`: `<RES>_URL_ENDPOINT`, overriding the SDK's or the
+ *  - `s3`, `ses`, `sendgrid`: `<RES>_ENDPOINT`, overriding the SDK's or the
  *    API's default host (S3 switches to path-style addressing).
  *  - `restApi`, `smtp`, `rabbitmq`: the connection URL `<RES>_URL` is already
  *    the host, so it is the override.

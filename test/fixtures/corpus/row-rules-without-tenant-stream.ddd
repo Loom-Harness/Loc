@@ -60,15 +60,15 @@ system RowRulesWithoutTenantStream {
     let open = ShopApi.createEntry(text: "open", hidden: false)
     let shut = ShopApi.createEntry(text: "shut", hidden: true)
     ShopApi.amendEntry(id: shut.id, text: "still shut")
-    expect(ShopApi.listEntries().length).toBe(2)
+    expect(ShopApi.listEntries().items.length).toBe(2)
     as { id: "bob", role: "buyer" }
-    expect(ShopApi.listEntries().length).toBe(1)
+    expect(ShopApi.listEntries().items.length).toBe(1)
     expect(ShopApi.entriesUnfiltered().length).toBe(1)
     expect(ShopApi.getEntryById(id: open.id).text).toBe("open")
     expect(ShopApi.getEntryById(id: shut.id)).toThrow(404)
     expect(ShopApi.amendEntry(id: open.id, text: "mine")).toThrow(404)
     as { id: "eve", role: "stranger" }
-    expect(ShopApi.listEntries().length).toBe(0)
+    expect(ShopApi.listEntries().items.length).toBe(0)
   }
 
   test e2e "a `filter` and a `deny` hide a stream from every caller" against d {
@@ -79,7 +79,7 @@ system RowRulesWithoutTenantStream {
     expect(ShopApi.getEntryById(id: e.id)).toThrow(404)
     expect(ShopApi.amendEntry(id: e.id, text: "back")).toThrow(404)
     let s = ShopApi.createSecret(text: "sealed")
-    expect(ShopApi.listSecrets().length).toBe(0)
+    expect(ShopApi.listSecrets().items.length).toBe(0)
     expect(ShopApi.getSecretById(id: s.id)).toThrow(404)
   }
 }

@@ -429,7 +429,13 @@
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 35,
@@ -1117,47 +1123,65 @@
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
-      "body": [
-        {
-          "body": "LADDER-N1",
-          "deletedAt": null,
-          "id": "<volatile:key>",
-          "rowVersion": 1
-        },
-        {
-          "body": "LADDER-N2",
-          "deletedAt": null,
-          "id": "<volatile:key>",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "body": "LADDER-N1",
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          },
+          {
+            "body": "LADDER-N2",
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 81,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 82,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
-      "body": [
-        {
-          "body": "LADDER-N1",
-          "deletedAt": null,
-          "id": "<volatile:key>",
-          "rowVersion": 1
-        },
-        {
-          "body": "LADDER-N2",
-          "deletedAt": null,
-          "id": "<volatile:key>",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "body": "LADDER-N1",
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          },
+          {
+            "body": "LADDER-N2",
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     }
   ]
 }

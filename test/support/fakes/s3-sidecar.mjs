@@ -8,8 +8,8 @@
 // its compose sidecar would hand it.
 //
 // The env it hands the backend is the generated object-store contract,
-// spelled by `src/util/resource-env.ts`: `<RES>_URL_ENDPOINT`,
-// `<RES>_URL_BUCKET`, and the `AWS_*` trio from `S3_DEV_SIDECAR`.
+// spelled by `src/util/resource-env.ts`: `<RES>_ENDPOINT`,
+// `<RES>_BUCKET`, and the `AWS_*` trio from `S3_DEV_SIDECAR`.
 //
 // `observe()` reads the objects back over the S3 API itself — ListObjectsV2
 // per bucket, then HEAD per object for its content type — and returns them

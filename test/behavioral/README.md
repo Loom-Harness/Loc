@@ -623,7 +623,7 @@ server: `adobe/s3mock`, pinned by digest as `S3_IMAGE`. The kit starts it with
   passes a streamed (`aws-chunked`) upload, ListObjectsV2 and a presigned GET
   from the generated node client's SDK, and it is ready in about 6 s.
 - **Env.** Each object-store resource gets the generated contract from
-  `src/util/resource-env.ts`: `<RES>_URL_ENDPOINT`, `<RES>_URL_BUCKET`, and the
+  `src/util/resource-env.ts`: `<RES>_ENDPOINT`, `<RES>_BUCKET`, and the
   `AWS_*` trio from `S3_DEV_SIDECAR`.
 - **Observation.** `await observe()` reads the objects back over the S3 API:
   ListObjectsV2 per bucket, then HEAD per object. It returns them sorted, as

@@ -125,21 +125,21 @@ system TenantCompare {
     let entry = OfficeApi.createEntry(title: "own", org: acme)
     let looseEntry = OfficeApi.createEntry(title: "loose")
     expect(OfficeApi.listPapers().total).toBe(1)
-    expect(OfficeApi.listDeeds().count()).toBe(1)
-    expect(OfficeApi.listEntries().count()).toBe(1)
+    expect(OfficeApi.listDeeds().items.count()).toBe(1)
+    expect(OfficeApi.listEntries().items.count()).toBe(1)
     expect(OfficeApi.getPaperById(id: paper.id).title).toBe("own")
     expect(OfficeApi.getPaperById(id: loosePaper.id)).toThrow(404)
 
     as { id: "zed", role: "clerk" }
     expect(OfficeApi.listPapers().total).toBe(0)
-    expect(OfficeApi.listDeeds().count()).toBe(0)
-    expect(OfficeApi.listEntries().count()).toBe(0)
+    expect(OfficeApi.listDeeds().items.count()).toBe(0)
+    expect(OfficeApi.listEntries().items.count()).toBe(0)
     expect(OfficeApi.getPaperById(id: loosePaper.id)).toThrow(404)
     expect(OfficeApi.destroyPaper(id: loosePaper.id)).toThrow(404)
     expect(OfficeApi.getDeedById(id: looseDeed.id)).toThrow(404)
     expect(OfficeApi.destroyDeed(id: looseDeed.id)).toThrow(404)
     expect(OfficeApi.getEntryById(id: looseEntry.id)).toThrow(404)
-    expect(OfficeApi.entryEvents(id: looseEntry.id)).toThrow(404)
+    expect(OfficeApi.getEntryEvents(id: looseEntry.id)).toThrow(404)
     expect(OfficeApi.listOfficeDeadLetters().total).toBe(0)
   }
 

@@ -463,20 +463,32 @@
       "method": "GET",
       "path": "/api/trips",
       "status": 200,
-      "body": [
-        {
-          "desk": "east",
-          "id": "<volatile:key>",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "desk": "east",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 41,
       "method": "GET",
       "path": "/api/trips",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 42,

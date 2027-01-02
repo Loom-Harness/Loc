@@ -3515,7 +3515,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] resources: [st] port: 8080   serves: none
+  deployable api { platform: python contexts: [C] resources: [st] port: 8080   serves: none
 }
 }`,
   // A `paged` queryHandler over a named RETRIEVAL — no backend emits it (item 7

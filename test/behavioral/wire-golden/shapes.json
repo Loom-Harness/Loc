@@ -85,25 +85,31 @@
       "method": "GET",
       "path": "/api/carts",
       "status": 200,
-      "body": [
-        {
-          "customerId": "<volatile:key>",
-          "id": "<volatile:key>",
-          "items": [
-            {
-              "id": "<volatile:key>",
-              "quantity": 2,
-              "sku": "WIDGET-1",
-              "unitPrice": {
-                "amount": "9.9900",
-                "currency": "USD"
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "items": [
+              {
+                "id": "<volatile:key>",
+                "quantity": 2,
+                "sku": "WIDGET-1",
+                "unitPrice": {
+                  "amount": "9.9900",
+                  "currency": "USD"
+                }
               }
-            }
-          ],
-          "rowVersion": 2,
-          "status": "Open"
-        }
-      ]
+            ],
+            "rowVersion": 2,
+            "status": "Open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -153,20 +159,26 @@
       "method": "GET",
       "path": "/api/wishlists",
       "status": 200,
-      "body": [
-        {
-          "customerId": "<volatile:key>",
-          "id": "<volatile:key>",
-          "items": [
-            {
-              "id": "<volatile:key>",
-              "sku": "GADGET-9"
-            }
-          ],
-          "label": "Birthday",
-          "rowVersion": 2
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "items": [
+              {
+                "id": "<volatile:key>",
+                "sku": "GADGET-9"
+              }
+            ],
+            "label": "Birthday",
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,

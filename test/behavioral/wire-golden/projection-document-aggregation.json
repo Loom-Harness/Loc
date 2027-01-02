@@ -145,26 +145,32 @@
       "method": "GET",
       "path": "/api/articles",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "rowVersion": 2,
-          "title": "First Revised",
-          "viewCount": 4
-        },
-        {
-          "id": "<volatile:key>",
-          "rowVersion": 1,
-          "title": "Second",
-          "viewCount": 7
-        },
-        {
-          "id": "<volatile:key>",
-          "rowVersion": 1,
-          "title": "Third",
-          "viewCount": 11
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "title": "First Revised",
+            "viewCount": 4
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "title": "Second",
+            "viewCount": 7
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "title": "Third",
+            "viewCount": 11
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
