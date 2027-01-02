@@ -1,0 +1,193 @@
+{
+  "format": 2,
+  "version": "20270106083518",
+  "parent": null,
+  "chain": "context",
+  "module": "Webhooks",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "api",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "webhook_subscriptions",
+        "ownerModule": "Webhooks",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "owner",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "WebhookType",
+            "enumMembers": [
+              "CatalogItemPriceChange",
+              "OrderShipped",
+              "OrderPaid"
+            ]
+          },
+          {
+            "name": "dest_url",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "token",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "webhook_subscriptions_type_idx",
+            "table": "webhook_subscriptions",
+            "columns": [
+              "type"
+            ],
+            "unique": false
+          },
+          {
+            "name": "webhook_subscriptions_owner_idx",
+            "table": "webhook_subscriptions",
+            "columns": [
+              "owner"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "webhook_subscriptions_type_enum",
+            "table": "webhook_subscriptions",
+            "expression": "\"type\" IN ('CatalogItemPriceChange', 'OrderShipped', 'OrderPaid')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "webhooks",
+        "savingShape": "relational",
+        "declaration": "WebhookSubscription"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "webhook_subscriptions",
+        "ownerModule": "Webhooks",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "owner",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "CatalogItemPriceChange",
+              "OrderShipped",
+              "OrderPaid"
+            ]
+          },
+          {
+            "name": "dest_url",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "token",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "webhook_subscriptions_type_idx",
+            "table": "webhook_subscriptions",
+            "columns": [
+              "type"
+            ],
+            "unique": false
+          },
+          {
+            "name": "webhook_subscriptions_owner_idx",
+            "table": "webhook_subscriptions",
+            "columns": [
+              "owner"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "webhook_subscriptions_type_enum",
+            "table": "webhook_subscriptions",
+            "expression": "\"type\" IN ('CatalogItemPriceChange', 'OrderShipped', 'OrderPaid')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "webhooks",
+        "savingShape": "relational",
+        "declaration": "WebhookSubscription"
+      }
+    ]
+  }
+}

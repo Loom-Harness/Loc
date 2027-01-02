@@ -544,7 +544,7 @@ system EShop {
             Grid { For { each: rows.items, i => Card {
               i.picture != null ? Image { i.picture.url, alt: i.name } : Text { "No picture" },
               Anchor { i.name, to: ItemPage(i.id) },
-              Money { i.price, currency: "USD" },
+              Money { i.price, currency: "USD", decimals: 2 },
               i.availableStock > 0 ? Badge { "In stock" } : Badge { "Sold out" }
             } } },
             Group {
@@ -567,7 +567,7 @@ system EShop {
           Heading { i.name, level: 1 },
           i.picture != null ? Image { i.picture.url, alt: i.name } : Text { "No picture" },
           Text { i.description ?? "" },
-          Money { i.price, currency: "USD" },
+          Money { i.price, currency: "USD", decimals: 2 },
           Text { `{i.availableStock} in stock` },
           currentUser != null
             ? Card { OperationForm { ShopApi.addToMyBasket(product: i.id), then: navigate(MyBasketPage()) } }
@@ -585,9 +585,9 @@ system EShop {
       }
       body: Group {
         Anchor { line.name, to: ItemPage(line.product) },
-        Money { line.unitPrice, currency: "USD" },
+        Money { line.unitPrice, currency: "USD", decimals: 2 },
         Text { `x {line.quantity}` },
-        Money { line.cost, currency: "USD" },
+        Money { line.cost, currency: "USD", decimals: 2 },
         Modal { trigger: Button { "Change quantity", variant: "secondary" }, title: "Change quantity",
                 OperationForm { ShopApi.changeMyBasket(product: line.product) } },
         Button { "Remove", onClick: remove, variant: "ghost" }
@@ -603,7 +603,7 @@ system EShop {
             ? Empty { "Your basket is empty." }
             : Stack {
                 For { each: v.lines, l => BasketRow { line: l } },
-                Stat { "Total", Money { v.total, currency: "USD" } },
+                Stat { "Total", Money { v.total, currency: "USD", decimals: 2 } },
                 Button { "Check out", to: CheckoutPage() }
               } }
       }
@@ -613,7 +613,7 @@ system EShop {
       title: "Checkout"
       body: Stack {
         Heading { "Checkout", level: 1 },
-        QueryView { of: ShopApi.myBasket(), single: true, data: v => Stat { "To pay", Money { v.total, currency: "USD" } } },
+        QueryView { of: ShopApi.myBasket(), single: true, data: v => Stat { "To pay", Money { v.total, currency: "USD", decimals: 2 } } },
         Card { OperationForm { ShopApi.placeOrder, then: navigate(MyOrdersPage()) } }
       }
     }
@@ -630,7 +630,7 @@ system EShop {
             Column { "Order", o => Anchor { "Open", to: OrderPage(o.id) } },
             Column { "Date", o => DateDisplay { o.orderDate } },
             Column { "Products", o => Text { o.lines.map(l => `{l.units} x {l.productName}`).join(", ") } },
-            Column { "Total", o => Money { o.total, currency: "USD" } },
+            Column { "Total", o => Money { o.total, currency: "USD", decimals: 2 } },
             Column { "Status", o => EnumBadge { o.status } } } }
       }
     }

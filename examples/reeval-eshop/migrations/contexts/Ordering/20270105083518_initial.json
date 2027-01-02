@@ -1,0 +1,862 @@
+{
+  "format": 2,
+  "version": "20270105083518",
+  "parent": null,
+  "chain": "context",
+  "module": "Ordering",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "api",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "buyers",
+        "ownerModule": "Ordering",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "identity",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "buyers_identity_uq",
+            "table": "buyers",
+            "columns": [
+              "identity"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "ordering",
+        "savingShape": "relational",
+        "declaration": "Buyer"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "orders",
+        "ownerModule": "Ordering",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order_date",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "address_street",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_country",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_zip_code",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "buyer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Submitted'",
+            "default": "'Submitted'",
+            "enumOf": "OrderStatus",
+            "enumMembers": [
+              "Submitted",
+              "AwaitingValidation",
+              "StockConfirmed",
+              "Paid",
+              "Shipped",
+              "Cancelled"
+            ]
+          },
+          {
+            "name": "description",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "card_token",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "buyer_id",
+            "refTable": "buyers",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "orders_buyer_id_idx",
+            "table": "orders",
+            "columns": [
+              "buyer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "orders_customer_idx",
+            "table": "orders",
+            "columns": [
+              "customer"
+            ],
+            "unique": false
+          },
+          {
+            "name": "orders_status_idx",
+            "table": "orders",
+            "columns": [
+              "status"
+            ],
+            "unique": false
+          },
+          {
+            "name": "orders_order_date_idx",
+            "table": "orders",
+            "columns": [
+              "order_date"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "orders_status_enum",
+            "table": "orders",
+            "expression": "\"status\" IN ('Submitted', 'AwaitingValidation', 'StockConfirmed', 'Paid', 'Shipped', 'Cancelled')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "ordering",
+        "savingShape": "relational",
+        "declaration": "Order"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "order_lines",
+        "ownerModule": "Ordering",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product_name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "unit_price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "discount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "units",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "order_id",
+            "clauses": [
+              "lines"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "order_id",
+            "refTable": "orders",
+            "onDelete": "cascade"
+          },
+          {
+            "column": "product_id",
+            "refTable": "catalog_items",
+            "onDelete": "restrict",
+            "refSchema": "catalog"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "order_lines_order_id_idx",
+            "table": "order_lines",
+            "columns": [
+              "order_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "order_lines_product_id_idx",
+            "table": "order_lines",
+            "columns": [
+              "product_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "ordering",
+        "declaration": "OrderLine"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "payment_methods",
+        "ownerModule": "Ordering",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "buyer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "alias",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "card_token",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "card_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "CardType",
+            "enumMembers": [
+              "Amex",
+              "Visa",
+              "MasterCard"
+            ]
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "buyer_id",
+            "clauses": [
+              "paymentMethods"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "buyer_id",
+            "refTable": "buyers",
+            "onDelete": "cascade"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "payment_methods_buyer_id_idx",
+            "table": "payment_methods",
+            "columns": [
+              "buyer_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "payment_methods_card_type_enum",
+            "table": "payment_methods",
+            "expression": "\"card_type\" IN ('Amex', 'Visa', 'MasterCard')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "ordering",
+        "declaration": "PaymentMethod"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "buyers",
+        "ownerModule": "Ordering",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "identity",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "buyers_identity_uq",
+            "table": "buyers",
+            "columns": [
+              "identity"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "ordering",
+        "savingShape": "relational",
+        "declaration": "Buyer"
+      },
+      {
+        "name": "order_lines",
+        "ownerModule": "Ordering",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product_name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "unit_price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "discount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "units",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "order_id",
+            "clauses": [
+              "lines"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "order_id",
+            "refTable": "orders",
+            "onDelete": "cascade"
+          },
+          {
+            "column": "product_id",
+            "refTable": "catalog_items",
+            "onDelete": "restrict",
+            "refSchema": "catalog"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "order_lines_order_id_idx",
+            "table": "order_lines",
+            "columns": [
+              "order_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "order_lines_product_id_idx",
+            "table": "order_lines",
+            "columns": [
+              "product_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "ordering",
+        "declaration": "OrderLine"
+      },
+      {
+        "name": "orders",
+        "ownerModule": "Ordering",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order_date",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "address_street",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_state",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_country",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_zip_code",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "buyer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Submitted'",
+            "enumMembers": [
+              "Submitted",
+              "AwaitingValidation",
+              "StockConfirmed",
+              "Paid",
+              "Shipped",
+              "Cancelled"
+            ]
+          },
+          {
+            "name": "description",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "card_token",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "buyer_id",
+            "refTable": "buyers",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "orders_buyer_id_idx",
+            "table": "orders",
+            "columns": [
+              "buyer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "orders_customer_idx",
+            "table": "orders",
+            "columns": [
+              "customer"
+            ],
+            "unique": false
+          },
+          {
+            "name": "orders_status_idx",
+            "table": "orders",
+            "columns": [
+              "status"
+            ],
+            "unique": false
+          },
+          {
+            "name": "orders_order_date_idx",
+            "table": "orders",
+            "columns": [
+              "order_date"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "orders_status_enum",
+            "table": "orders",
+            "expression": "\"status\" IN ('Submitted', 'AwaitingValidation', 'StockConfirmed', 'Paid', 'Shipped', 'Cancelled')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "ordering",
+        "savingShape": "relational",
+        "declaration": "Order"
+      },
+      {
+        "name": "payment_methods",
+        "ownerModule": "Ordering",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "buyer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "alias",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "card_token",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "card_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "Amex",
+              "Visa",
+              "MasterCard"
+            ]
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "buyer_id",
+            "clauses": [
+              "paymentMethods"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "buyer_id",
+            "refTable": "buyers",
+            "onDelete": "cascade"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "payment_methods_buyer_id_idx",
+            "table": "payment_methods",
+            "columns": [
+              "buyer_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "payment_methods_card_type_enum",
+            "table": "payment_methods",
+            "expression": "\"card_type\" IN ('Amex', 'Visa', 'MasterCard')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "ordering",
+        "declaration": "PaymentMethod"
+      }
+    ]
+  }
+}
