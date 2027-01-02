@@ -67,7 +67,16 @@ export function backendPlatformsHostingEachContext(
 function droppedProtection(base: FieldIR, own: FieldIR): string | undefined {
   // `secret` is served to nobody and written by no update.
   if (own.access === "secret") return undefined;
-  if (base.access !== undefined && base.access !== "editable" && own.access !== base.access)
+  // `internal` keeps a client from writing the field, as `protected` and `stamped` do,
+  // and from reading it.
+  const stricter =
+    own.access === "internal" && (base.access === "protected" || base.access === "stamped");
+  if (
+    base.access !== undefined &&
+    base.access !== "editable" &&
+    own.access !== base.access &&
+    !stricter
+  )
     return base.access;
   const asked = (f: FieldIR): string[] => {
     const mask = fieldMask(f);

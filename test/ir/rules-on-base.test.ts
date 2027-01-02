@@ -86,6 +86,11 @@ describe("a subtype's field that stands in the place of its base's", () => {
       `plate: string mask unless ${AGENT}`,
       `plate: string mask unless ${AGENT} and currentUser.id != "x"`,
     ],
+    [
+      "is internal where the base is protected",
+      'protected plate: string = "x"',
+      'internal plate: string = "x"',
+    ],
     ["is secret", `plate: string mask unless ${AGENT}`, "secret plate: string"],
     ["protects what the base does not", "plate: string", `plate: string mask unless ${AGENT}`],
   ])("is accepted when it %s", async (_name, base, van) => {
@@ -155,6 +160,40 @@ describe("a projection over an abstract base", () => {
     );
     const masks = projectionReadMasks(ctx.projections[0]!, ctx, [ctx]);
     expect(masks.rowMasks.map((m) => m.field)).toEqual(["tag"]);
+  });
+});
+
+describe("a tenant's role in a line on a base no tenant owns", () => {
+  const parties = (firm: string) => `
+system Sys {
+  roles { clerk }
+  user { id: string  tenantId: Org id  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain S {
+    tenancy using Org
+    context Dir has handlers { aggregate Org { name: string  create(name: string) requires false { name := name } } }
+    context Crm has handlers {
+      abstract aggregate Party { name: string }
+      aggregate Person extends Party is tenantOwned has crud { nick: string }
+      aggregate Firm extends Party${firm} has crud { vat: string }
+      policy { read Party requires currentUser.role == clerk }
+    }
+  }
+  storage pg { type: postgres }
+  resource ds { for: Dir, kind: state, use: pg }
+  resource cs { for: Crm, kind: state, use: pg }
+  api Api has routes(of: S)
+  deployable d { platform: node contexts: [Dir, Crm] serves: Api resources: [ds, cs] port: 8080 auth: required tenant: user.tenantId }
+}
+`;
+  it.each([
+    ["is accepted where a tenant owns every subtype", " is tenantOwned", []],
+    ["is refused where one is shared", "", ["Crm/Party"]],
+  ])("%s", async (_name, firm, sources) => {
+    const found = validateLoomModel(await enriched(parties(firm))).filter(
+      (d) => d.code === "loom.tenancy-tenantless-gate",
+    );
+    expect(found.map((d) => d.source)).toEqual(sources);
   });
 });
 

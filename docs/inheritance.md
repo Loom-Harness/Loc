@@ -475,7 +475,7 @@ base in the same way. A level or row rule (`allow … on`), `has sharing` and
 |---|---|
 | `policy { read \| write … requires }`, `deny`, `filter`, a capability | holds; the subtype's own is added |
 | `is changeAudited` | each subtype is audited under its own name and has its own history |
-| `mask unless`, `secret`, `internal`, `sensitive(…)` on a field | holds; a subtype that declares the field again repeats it, or is `loom.inherited-field-unprotected` |
+| `mask unless`, `secret`, `internal`, `sensitive(…)` on a field | holds; a subtype that declares the field again repeats it (or says `internal` for the base's `protected` or `stamped`, `secret` for any), or is `loom.inherited-field-unprotected` |
 | a getter or a function | a subtype may declare it again. A projection over the base masks it under what the base's version and every subtype's version read |
 | the tenancy registry | `loom.tenancy-registry-abstract`: name a concrete aggregate |
 
