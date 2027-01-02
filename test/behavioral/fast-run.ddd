@@ -27,6 +27,20 @@ system FastRun {
           expect(order.total).toBe(4)
         }
       }
+
+      // Context-level tests: each runs on the database the migrations left.
+      test "an order is stored" {
+        let order = Order.create(total: 1)
+        order.raise(2)
+        let all = Order.all()
+        expect(all.count).toBe(1)
+        expect(all.first().total).toBe(3)
+      }
+      test "an order is stored wrong" {
+        let order = Order.create(total: 1)
+        let all = Order.all()
+        expect(all.count).toBe(2)
+      }
     }
   }
 

@@ -3,6 +3,7 @@
 // field via `bind:` and renders the per-pack input. The label/bind
 // helpers are private to this module.
 
+import { boundState } from "../../../ir/plan/filter-controls.js";
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
 import { isLong } from "../../_expr/js-long.js";
 import {
@@ -17,7 +18,7 @@ import { selectOptionLabelExpr } from "../model-text-sites.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderPrimitive } from "../render-primitive.js";
 import { namedArgValue, positionalArgs } from "../shared/args.js";
-import type { InputControl } from "../target.js";
+import type { InputControl, LiveWalkerSeams } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import { emitExpr, testidAttr } from "../walker-core.js";
 
@@ -81,6 +82,14 @@ function inputErrorId(
   };
 }
 
+/** The setter a text input writes through.  One that is typed into says so where the
+ *  page's address holds the state: the address follows once the typing pauses. */
+function typingSetter(bind: string | undefined, ctx: WalkContext): string | undefined {
+  if (bind === undefined) return undefined;
+  const setter = stateSetter(ctx.target, bind);
+  return ctx.stateNow?.inAddress.has(bind) ? `${setter}.typed` : setter;
+}
+
 /** The write-back a target whose handler bodies live outside the view binds
  *  for a `bind:` input — the event the input names — or `undefined`. */
 function inputChangeHandler(
@@ -93,6 +102,41 @@ function inputChangeHandler(
       ? undefined
       : ctx.target.bindEventHandler?.({ kind: "input", stateName: bind, control }, ctx);
   return onChange === undefined ? { hasOnChange: false } : { onChange, hasOnChange: true };
+}
+
+/** What a live target renders in place of the input every frontend has. */
+function liveControl(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  depth: number,
+): string | undefined {
+  if (!isReferencePair(ctx)) return undefined;
+  const bind = stateBindArg(call, "bind", ctx);
+  const error = inputErrorExpr(call, ctx);
+  return (ctx.target as Partial<LiveWalkerSeams>).renderFilterControl?.(call, ctx, depth, {
+    labelText: inputLabelForms(call, ctx).labelText,
+    error,
+    errorId: inputErrorId(bind, error, ctx).errorId,
+  });
+}
+
+/** `FilterBar`, `DateField` and `DateRangeField`, which validation refuses on a
+ *  frozen target. */
+export function emitFilterControl(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  depth: number,
+): string {
+  const markup = liveControl(call, ctx, depth);
+  if (markup === undefined)
+    throw new Error(`internal: \`${call.name}\` reached a target that validation refuses it on`);
+  return markup;
+}
+
+/** Whether a live page's input binds a state that may hold no value. */
+function bindsOptional(call: ExprIR & { kind: "call" }, ctx: WalkContext): { optional?: true } {
+  const type = boundState(call, "bind")?.type;
+  return isReferencePair(ctx) && type?.kind === "optional" ? { optional: true } : {};
 }
 
 /** Read a `bind:` named arg as a state-field name.
@@ -124,10 +168,11 @@ export function emitField(
   // Field("Label", bind: <state-field>) — controlled text input
   // bound to a state field.  `bind:` required; without it the
   // input falls back to a label-only stub.
-  void depth;
+  const live = liveControl(call, ctx, depth);
+  if (live !== undefined) return live;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
+  const setter = typingSetter(bind, ctx);
   const error = inputErrorExpr(call, ctx);
   // A11y ids (M-T1.12).  The packs that render a RAW `<input>` plus a sibling
   // error element — flowbite, shadcnSvelte, primeng, spartanNg,
@@ -144,6 +189,7 @@ export function emitField(
   // with no error slot is not the case this contract is about.
   const fieldId = bind !== undefined ? `app-field-${bind}` : undefined;
   return renderPrimitive(ctx, "primitive-field", {
+    ...bindsOptional(call, ctx),
     ...inputChangeHandler(bind, "text", ctx),
     fieldId,
     // Read by the packs guarded on `hasA11yIds`; `inputErrorId` below narrows it
@@ -178,6 +224,8 @@ export function emitToggle(
   const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
   const error = inputErrorExpr(call, ctx);
   return renderPrimitive(ctx, "primitive-toggle", {
+    // A switch in a `FilterBar` also puts the list back on its first page.
+    first: ctx.filterBar?.page && stateSetter(ctx.target, ctx.filterBar.page),
     ...inputChangeHandler(bind, "checkbox", ctx),
     labelAttr,
     labelText,
@@ -202,13 +250,15 @@ export function emitNumberField(
   // ? v : 0` so binding stays type-safe across the
   // string-or-number onChange union.  A `long` cell holds a `bigint`, which a
   // number input would round, so its pack writes a text input of digits.
-  void depth;
+  const live = liveControl(call, ctx, depth);
+  if (live !== undefined) return live;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
+  const setter = typingSetter(bind, ctx);
   const error = inputErrorExpr(call, ctx);
   const cell = call.args[(call.argNames ?? []).indexOf("bind")];
   return renderPrimitive(ctx, "primitive-number-field", {
+    ...bindsOptional(call, ctx),
     ...(bind !== undefined && cell?.kind === "ref" && isLong(cell.type) ? { holdsLong: true } : {}),
     ...inputChangeHandler(bind, "number", ctx),
     money:
@@ -236,7 +286,7 @@ export function emitMultilineField(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
+  const setter = typingSetter(bind, ctx);
   const error = inputErrorExpr(call, ctx);
   return renderPrimitive(ctx, "primitive-multiline-field", {
     ...inputChangeHandler(bind, "textarea", ctx),
@@ -262,7 +312,8 @@ export function emitSelectField(
   // controlled single-select over a string-array `options:`
   // expression (a list literal, a state field, or any expression
   // rendering to `string[]`).  Same bind-shape as Field.
-  void depth;
+  const live = liveControl(call, ctx, depth);
+  if (live !== undefined) return live;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
   const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;

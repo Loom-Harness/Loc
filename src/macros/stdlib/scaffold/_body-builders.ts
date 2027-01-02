@@ -49,7 +49,7 @@ import {
   isWorkflow,
 } from "../../../language/generated/ast.js";
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
-import { isServedOperation } from "../../../language/served-operation.js";
+import { isServedOperation, restCreateOpName } from "../../../language/served-operation.js";
 import { serverSortable } from "../../../language/server-sortable.js";
 import { SOFT_DELETE_FLAG } from "../../../language/soft-delete-flag.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
@@ -93,6 +93,7 @@ import {
 } from "../../api/index.js";
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
+import { formGate } from "./_form-gate.js";
 import {
   canRecordName,
   destroySlotOf,
@@ -134,7 +135,7 @@ function labelOf(type: string, member?: string): Expression {
 /** `scaffoldNewForm` — scaffolds the create page body:
  *  `Stack(Breadcrumbs, Heading "Create <agg>", Card(CreateForm(of:)))`. */
 export function scaffoldNewForm(
-  aggName: string,
+  agg: Aggregate,
   links: SiteLinks,
   opts: {
     /** The api the page writes through: the form names its create operation
@@ -149,6 +150,7 @@ export function scaffoldNewForm(
     registry?: boolean;
   },
 ): Expression {
+  const aggName = agg.name;
   const slug = routeSegmentFor(aggName);
   const humanAgg = humanize(aggName);
   return callExpr("Stack", [
@@ -186,7 +188,10 @@ export function scaffoldNewForm(
             {
               value: opts.command
                 ? memberAccess(nameRefExpr(opts.command.api.name), commandCall(opts.command))
-                : memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))),
+                : memberAccess(
+                    nameRefExpr(opts.api),
+                    camelId(opCreate(aggName, restCreateOpName(agg))),
+                  ),
             },
             { name: "testid", value: stringLit(`${slug}-new`) },
             ...(opts.registry
@@ -304,6 +309,8 @@ export function offeredActions(agg: Aggregate, host: ActionsHost): OfferedAction
   const operations = agg.members
     .filter(isOperation)
     .filter((op) => isServedOperation(op) && !replaced.has(op))
+    // No page offers what only the system principal may do.
+    .filter((op) => !formGate(op, agg).systemOnly)
     .flatMap((op): OfferedAction[] => {
       const api = routedBy(operationBaseName(op.name, agg));
       if (api === undefined) return [];

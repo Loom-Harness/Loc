@@ -155,16 +155,15 @@ export const messages = {
     `a DECLARED \`operation\`, so the effect cannot be emitted. Declare an \`operation\` that ` +
     `does the work and await that, or drive the standard op through a form primitive ` +
     `(\`DestroyForm\` / \`CreateForm\`).`,
-  // An EVENT-SOURCED `create` gate.  Not a "not yet" gap: the create body
-  // renders into the domain `_init`, which has no principal in scope, so the
-  // guard cannot be evaluated there at all.  Phoenix hoists the gate to its
-  // context function and binds a principal, so only the other four refuse.
+  // An EVENT-SOURCED `create` gate, on a backend whose create body renders into the
+  // domain `_init`, which has no principal in scope.  Node judges the gate in
+  // `new<Agg>` and Phoenix in its context function.
   "loom.target-unsupported#lifecycle-guard-event-sourced": (p: {
     what: unknown;
     dName: unknown;
     target: unknown;
   }) =>
-    `${p.what}: a \`requires\` in an event-sourced \`create\` cannot be enforced on deployable '${p.dName}' (backend '${p.target}'). The create body renders into the domain \`_init\`, which has no principal in scope — \`currentUser\` is a free identifier there, so the guard does not compile rather than deny. Drop it and create the aggregate in a \`commandHandler\` whose header carries the \`requires\`, where the request principal is bound. (Phoenix/\`elixir\` hoists the gate to its context function and binds a principal, so it enforces this one.)`,
+    `${p.what}: a \`requires\` in an event-sourced \`create\` cannot be enforced on deployable '${p.dName}' (backend '${p.target}'). The create body runs in the domain factory there, which knows no caller. Host the aggregate on node, which judges the gate before the factory runs.`,
   // A tenant-scoped event stream on a backend whose event store does not yet
   // carry the stream tenant: it would serve every tenant every stream.
   // A workflow `send` on a backend whose workflow emitter does not render the

@@ -975,8 +975,11 @@ ComponentDecl:
 // (Loom's `Property` rule does not allow defaults; carrying the
 // init inline avoids touching aggregate/entity/VO/event field
 // parses).
+//
+// `persist: url` keeps the fields of a PAGE in its address (query string);
+// the value is a validated identifier, as on a `store`.
 StateBlock:
-    'state' '{'
+    'state' ('persist' ':' persist=LooseName)? '{'
         (fields+=StateField ','?)*
     '}';
 

@@ -62,7 +62,7 @@ import type {
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
 import { type ApiOperationIR, aggregateSegment } from "../util/api-surface.js";
-import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { letterEvents } from "../util/letter-events.js";
@@ -1185,7 +1185,7 @@ function operationEntryGates(
   const read = addressedWriteReadGate(op, agg, ctx);
   const readGates = read ? [read.expr] : [];
   if (op.operation) return [...readGates, ...operationGates(op.operation).map((g) => g.expr)];
-  if (op.kind === "create" && agg) return lifecycleGates(canonicalCreate(agg)).map((g) => g.expr);
+  if (op.kind === "create" && agg) return lifecycleGates(factoryCreate(agg)).map((g) => g.expr);
   if (op.kind === "destroy" && agg) {
     return [...readGates, ...lifecycleGates(canonicalDestroy(agg)).map((g) => g.expr)];
   }
@@ -1279,7 +1279,7 @@ function operationEntryLadder(
   const readGate = addressedWriteReadGate(op, agg, ctx);
   switch (op.kind) {
     case "create":
-      return createLadder(canonicalCreate(agg));
+      return createLadder(factoryCreate(agg));
     case "destroy":
       return destroyLadder(canonicalDestroy(agg), {
         readsIfMatch: readsIfMatch(destroyVersionCheck(agg)),

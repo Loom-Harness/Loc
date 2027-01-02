@@ -721,7 +721,7 @@ function printStoreDecl(d: import("../generated/ast.js").StoreDecl): string {
 }
 
 function printStateBlock(node: StateBlock): string {
-  return block("state", () =>
+  return block(node.persist ? `state persist: ${node.persist}` : "state", () =>
     node.fields.map((f) => {
       const init = f.init ? ` = ${printExpr(f.init)}` : "";
       return `${f.name}: ${printTypeRef(f.type)}${init}`;

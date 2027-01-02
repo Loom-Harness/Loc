@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import type { Backend } from "../fixtures/corpus/backends.js";
 import { LEAK_SHAPES_ID, sastCorpusFeatures, sourceFor } from "./harness.js";
 import { FORBIDDEN_RULES, OIDC_FEATURES, REQUIRED_RULES, SEEDS, TRIAGE } from "./registers.js";
 
@@ -75,6 +76,28 @@ describe("the SAST ruleset's registers", () => {
       expect(why.length, key).toBeGreaterThan(30);
     }
   });
+
+  // A row is keyed by the emitted line, so a fixture or emitter that changes the
+  // line leaves the row stale and the new line untriaged.  Only the nightly scan
+  // sees the second half; this sees the first, in the change that causes it.
+  it("every triage row names a line its fixture still emits", async () => {
+    const byTree = new Map<string, string[]>();
+    for (const key of Object.keys(TRIAGE)) {
+      const tree = /^[\w-]+ @ ([^/]+\/[^/]+)\//.exec(key)![1]!;
+      byTree.set(tree, [...(byTree.get(tree) ?? []), key]);
+    }
+    const stale: string[] = [];
+    for (const [tree, keys] of byTree) {
+      const [fixture, backend] = tree.split("/") as [string, Backend];
+      const files = await generateSystemFiles(sourceFor(fixture.replace("~", "/"), backend));
+      for (const key of keys) {
+        const [, file, line] = /^[\w-]+ @ [^/]+\/[^/]+\/(.+?) :: (.+)$/.exec(key)!;
+        const lines = (files.get(file!) ?? "").split("\n").map((l) => l.trim());
+        if (!lines.includes(line!)) stale.push(key);
+      }
+    }
+    expect(stale, "read the line again and re-triage it").toEqual([]);
+  }, 60_000);
 
   it("the sweep is the authorization/tenancy corpus, and it contains the leak fixtures", () => {
     const ids = sastCorpusFeatures().map((f) => f.id);

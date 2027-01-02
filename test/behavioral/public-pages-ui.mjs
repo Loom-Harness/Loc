@@ -147,8 +147,11 @@ export async function publicPagesProbe(browser, origin) {
     await page.getByRole("link", { name: "Desk", exact: true }).click();
     await closedAt("/desk", "desk of");
   });
-  await check("signing in comes back to that page", async () => {
+  await check("signing in comes back to that page, with the state its address holds", async () => {
+    await page.goto(`${origin}/desk?shelf=low`);
+    await closedAt("/desk", "desk of");
     await login();
+    await shown(page, "shelf low").waitFor();
     await page.getByText(/^desk of ./).waitFor();
     const at = new URL(page.url()).pathname;
     if (at !== "/desk") throw new Error(`the address is ${at}`);

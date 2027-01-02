@@ -3,7 +3,7 @@ import { SOURCE_MAP_PATH } from "../../../src/util/source-map-path.js";
 import { EmptyFileSystem, URI } from "langium";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
-import { lowerModel, lowerProject, mergeLoomModels } from "../../../src/ir/lower/lower.js";
+import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { allContexts } from "../../../src/ir/types/loom-ir.js";
 import type { EnrichedLoomModel, LoomModel } from "../../../src/ir/types/loom-ir.js";
@@ -43,7 +43,8 @@ import { readChainFiles } from "./chain-files.js";
 // backend and supplies that package's pins to the shared emitter.
 import { fnv1a32 } from "../util/hash.js";
 import { MemoryVfs } from "../vfs/memory-vfs.js";
-import { loadProjectFromVfs, retainOnlyDocuments } from "./project-loader.js";
+import { currentProject, type LoadedProject } from "./loaded-project.js";
+import { retainOnlyDocuments } from "./project-loader.js";
 import { seedBuiltinPacks } from "./template-bundled.js";
 import { setWorkerVfs } from "./worker-vfs.js";
 import type {
@@ -76,18 +77,21 @@ seedBuiltinPacks(workerVfs);
 setWorkerVfs(workerVfs);
 
 const DOC_URI = URI.parse("inmemory:///main.ddd");
-const services = createDddServices(EmptyFileSystem);
-const documents = services.shared.workspace.LangiumDocuments;
-const builder = services.shared.workspace.DocumentBuilder;
+/** The services of the inline-text path, made at its first call: a workspace
+ *  generate reads `currentProject`, which has its own. */
+let inlineServices: ReturnType<typeof createDddServices> | undefined;
 
 async function parse(
   text: string,
 ): Promise<{ model?: Model; diagnostics: BuildDiagnostic[]; sourceTexts: Map<string, string> }> {
+  inlineServices ??= createDddServices(EmptyFileSystem);
+  const { shared } = inlineServices;
+  const documents = shared.workspace.LangiumDocuments;
   const existing = documents.all.find((d) => d.uri.toString() === DOC_URI.toString());
   if (existing) documents.deleteDocument(existing.uri);
   const doc = documents.createDocument(DOC_URI, text);
-  retainOnlyDocuments(services.shared, [doc]);
-  await builder.build([doc], { validation: true });
+  retainOnlyDocuments(shared, [doc]);
+  await shared.workspace.DocumentBuilder.build([doc], { validation: true });
   const diagnostics = collectDiagnostics([doc]);
   // Keyed the same way the CLI keys it (`doc.uri.path`) — this is what
   // `GenerateSystemOptions.sourceTexts` matches an `OriginRef`'s
@@ -102,19 +106,19 @@ async function parse(
 
 /** Project-loader path — used when generate is called with an
  *  `entryPath` instead of inline text.  Walks transitive `import`s
- *  through the worker's VFS, registers every reachable document, and
- *  returns a single merged `LoomModel` ready for the rest of the
- *  pipeline.  Lowering happens here (per-document then
- *  `mergeLoomModels`) so we don't double-lower in `handleGenerate`. */
+ *  through the worker's VFS and returns the loaded project, lowered as
+ *  one model; `currentProject` keeps it for the next request that reads
+ *  the same files. */
 async function parseProject(
   entryPath: string,
 ): Promise<{
-  loom?: LoomModel;
+  project?: LoadedProject;
   diagnostics: BuildDiagnostic[];
   sourceTexts: Map<string, string>;
 }> {
   try {
-    const { all } = await loadProjectFromVfs(entryPath, services.shared, workerVfs);
+    const project = await currentProject(entryPath, workerVfs);
+    const { all } = project;
     const diagnostics = collectDiagnostics(all);
     // Every reachable document, keyed by `doc.uri.path` — the multi-file
     // sibling of `parse()`'s single-entry map (mirrors the CLI's
@@ -126,8 +130,8 @@ async function parseProject(
     }
     // Compose the whole import graph as one project (top-level subdomains
     // fold into the lone system) — see implicit-system-composition.md.
-    const merged = lowerProject(all.map((d) => d.parseResult?.value as Model));
-    return { loom: merged, diagnostics, sourceTexts };
+    project.lowered();
+    return { project, diagnostics, sourceTexts };
   } catch (err) {
     return {
       diagnostics: [
@@ -142,7 +146,7 @@ async function parseProject(
   }
 }
 
-function collectDiagnostics(docs: { uri: { toString(): string }; diagnostics?: { severity?: number; message: string | { value: string }; range?: { start: { line: number; character: number } }; source?: string; code?: string | number }[] }[]): BuildDiagnostic[] {
+function collectDiagnostics(docs: readonly { uri: { toString(): string }; diagnostics?: { severity?: number; message: string | { value: string }; range?: { start: { line: number; character: number } }; source?: string; code?: string | number }[] }[]): BuildDiagnostic[] {
   const out: BuildDiagnostic[] = [];
   for (const doc of docs) {
     for (const d of doc.diagnostics ?? []) {
@@ -198,7 +202,7 @@ async function handleGenerateFromPath(
   sourcemap?: boolean,
 ): Promise<GenerateResult> {
   const parsed = await parseProject(entryPath);
-  if (!parsed.loom) return { ok: false, diagnostics: parsed.diagnostics };
+  if (!parsed.project) return { ok: false, diagnostics: parsed.diagnostics };
   // The chain beside the entry, read the way `ddd generate system` reads
   // `migrations/`: rendered whole.  A model that moved past its head still
   // generates — the recorded chain is rendered and the unrecorded change is a
@@ -214,8 +218,8 @@ async function handleGenerateFromPath(
       return { ok: false, diagnostics: [...parsed.diagnostics, migrationRefusal(err)] };
     }
   }
-  return generateFromLoom({
-    loom: parsed.loom,
+  return generateFromProject({
+    project: parsed.project,
     diagnostics: parsed.diagnostics,
     sourcemap,
     sourceTexts: parsed.sourceTexts,
@@ -271,7 +275,7 @@ async function generateFromAst(input: {
   } catch (err) {
     return loweringError(input.diagnostics, err);
   }
-  const irDiags = irValidate(loom);
+  const irDiags = irBuildDiagnostics(validateLoomModel(loom));
   if (hasError(irDiags)) return { ok: false, diagnostics: [...input.diagnostics, ...irDiags] };
 
   if (loom.systems.length > 0) {
@@ -382,11 +386,11 @@ function deriveApiSurface(loom: EnrichedLoomModel): ApiSurfaceView {
   return { operations, channels };
 }
 
-/** Multi-file generation path.  The merged `LoomModel` is already
- *  built by `parseProject`; we only need enrichment + the
- *  system-mode generator. */
-async function generateFromLoom(input: {
-  loom: LoomModel;
+/** Multi-file generation path.  The project is already loaded by
+ *  `parseProject`; we only need its enriched model + the system-mode
+ *  generator. */
+async function generateFromProject(input: {
+  project: LoadedProject;
   diagnostics: BuildDiagnostic[];
   sourcemap?: boolean;
   sourceTexts?: Map<string, string>;
@@ -394,11 +398,11 @@ async function generateFromLoom(input: {
 }): Promise<GenerateResult> {
   let loom: EnrichedLoomModel;
   try {
-    loom = enrichLoomModel(input.loom);
+    loom = input.project.enriched();
   } catch (err) {
     return loweringError(input.diagnostics, err);
   }
-  const irDiags = irValidate(loom);
+  const irDiags = irBuildDiagnostics(input.project.irDiagnostics());
   if (hasError(irDiags)) return { ok: false, diagnostics: [...input.diagnostics, ...irDiags] };
   const unrecorded = input.migrationChain ? unrecordedWarning(loom, input.migrationChain) : null;
   if (unrecorded) irDiags.push(unrecorded);
@@ -437,8 +441,8 @@ function loweringError(prior: BuildDiagnostic[], err: unknown): GenerateResult {
   };
 }
 
-function irValidate(loom: EnrichedLoomModel): BuildDiagnostic[] {
-  return validateLoomModel(loom).map((d) => ({
+function irBuildDiagnostics(found: ReturnType<typeof validateLoomModel>): BuildDiagnostic[] {
+  return found.map((d) => ({
     severity: d.severity === "error" ? ("error" as const) : ("warning" as const),
     message: d.message,
     source: typeof d.source === "string" ? d.source : "loom-ir",
@@ -526,8 +530,8 @@ async function handleSnapshotFromText(text: string): Promise<SnapshotResult> {
 
 async function handleSnapshotFromPath(entryPath: string): Promise<SnapshotResult> {
   const parsed = await parseProject(entryPath);
-  if (!parsed.loom) return { ok: false, diagnostics: parsed.diagnostics };
-  return snapshotFromLoom(parsed.loom, parsed.diagnostics);
+  if (!parsed.project) return { ok: false, diagnostics: parsed.diagnostics };
+  return snapshotFromLoom(parsed.project.lowered(), parsed.diagnostics);
 }
 
 function snapshotFromLoom(

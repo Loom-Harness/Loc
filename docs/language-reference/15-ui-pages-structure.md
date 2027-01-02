@@ -2,7 +2,7 @@
 
 The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, page-grouping `area`s, and the `has pages(of: …)` macro that synthesises CRUD pages from the apis the ui calls. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
 
-> **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.page-navigate-unknown` · `loom.api-answer-out-of-place` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
+> **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.page-navigate-unknown` · `loom.api-answer-out-of-place` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.state-persist-invalid` · `loom.state-url-field-invalid` · `loom.state-url-init-not-constant` · `loom.state-url-name-taken` · `loom.state-url-password` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
 The page metamodel is **framework-neutral**: one `ui { … }` source lowers onto **six** frontends — React (`react`), Vue 3 (`vue`), SvelteKit (`svelte`), Angular (`angular`), Feliz F#/Fable/Elmish (`feliz`) and Flutter/Dart+Riverpod (`flutter`) — plus the server-rendered `phoenixLiveView` framework hosted by a `platform: elixir` deployable. You switch target by the bound deployable's `platform:` (or the ui's `framework:`). Every `frontend` tab below is **real generated output** from the same `.ddd` — only the host framework's idiom differs.
 
@@ -327,6 +327,50 @@ export default function Counter() {
 | `loom.unresolved-action-ref` | a bare call in a page, component **or store** action that names no sibling action, ui function or view effect |
 
 A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` refuses them where they don't, from one table (`UI_BODY_FEATURE_RENDERERS` in `src/ir/validate/checks/ui-body-vocabulary-checks.ts`). Feliz does not render a block lambda or an action named as a value inside an action, a `match await` nested in an arm or beside other statements. Flutter does not render a nested `match await`. No frontend renders a `match await` in a store action: await the operation in the page action and call the store action from its arm. The string regex `.matches(…)` renders on Phoenix LiveView only.
+
+### State in the address
+
+`state persist: url { … }` on a page keeps its fields in the page's address, so a list with its filters, sort and page number can be linked, and Back undoes a change. A page may have a plain `state { … }` beside it for what belongs to this visit only. It renders on React with the `shadcn` pack; a frozen frontend or pack refuses it (`loom.target-frozen-unsupported`).
+
+```ddd
+page Tasks {
+  route: "/tasks"
+  state persist: url { q: string = ""  status: Status[] = []  pageNum: int = 1 }
+  action open() { status := [Status.Open]  pageNum := 1 }
+  body: Stack { Field { "Title", bind: q }, Button { "Open", onClick: open } }
+}
+```
+
+```tsx
+// src/pages/tasks.tsx (excerpt)
+const pageAddress = {
+  q: urlValue<string>(anyText, ""),
+  status: urlList<string>((text) => enumParam(text, ["Open", "Done"] as const), []),
+  pageNum: urlValue<number>(intParam, 1),
+};
+
+export default function Tasks() {
+  const address = useUrlState(pageAddress);
+  const [q, setQ] = address.q;
+  const [status, setStatus] = address.status;
+  const [, setPageNum] = address.pageNum;
+  const open = () => { setStatus(["Open"]); setPageNum(1); };
+```
+
+- **The address decides.** `/tasks?q=door&status=Open&status=Done` opens the page with those values: the parameter has the field's name, and a list repeats it. A link, a reload, Back, Forward and coming back from sign-in all read it.
+- **A field at its start value is left out**, so `/tasks` is the page as it starts. Start values are therefore constants.
+- **A wrong value counts as none.** Text that is not of the field's type (`?pageNum=x`), or a page number or sort key the called list does not take, gives the start value.
+- **One change is one step of the history**, however many fields an action sets. Typing into a `Field`, `NumberField` or `MultilineField` is one step per pause of 300 ms, or when the input is left.
+
+A field holds text, a number, `money`, `bool`, `date`, `datetime`, an enum value or an `X id`: one, an optional one or a list.
+
+| Code | Rejects |
+|---|---|
+| `loom.state-persist-invalid` | `persist:` with another value than `url`, or on the `state` of a component or a store |
+| `loom.state-url-field-invalid` | a field of another type: a record, a value object, a `File`, `json` |
+| `loom.state-url-init-not-constant` | a start value that is not a constant (`currentUser.id`, a route parameter) |
+| `loom.state-url-name-taken` | a name the address already uses: `lang`, `tenant`, `returnTo`, `signInFailed`, or a field of a `persist: url` store of the ui |
+| `loom.state-url-password` | a field a `PasswordField` binds |
 
 ### Effect markers and `match await`
 

@@ -441,11 +441,9 @@ export function lowerToDrizzle(
     const listed = listMembership(e);
     if (listed) {
       const col = renderColumnRef(listed.value);
-      const type = columnTypeOf(listed.value);
       const list = renderValue(listed.list);
       if (col === null || list === null) return null;
-      const values = type ? filterListOperand(type, list) : list;
-      return `${op("inArray")}(${col}, ${values})`;
+      return `${op("inArray")}(${col}, ${filterListOperand(listed, list)})`;
     }
     // `this.<refColl>.contains(x)` — membership over a reference
     // collection.  Lowers to a subquery over the field's join table:

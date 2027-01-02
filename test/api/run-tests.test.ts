@@ -16,6 +16,7 @@ import {
 } from "../../src/api/run-tests.js";
 import { migrationStatements } from "../../src/cli/fast/host.js";
 import { dependencySet, fastCacheDir } from "../../src/cli/fast/modules.js";
+import { integrationShim, isIntegrationSuite } from "../../src/cli/fast/suite-shims.js";
 import { createServer } from "../../src/mcp/server.js";
 import { runTestsTool, TOOLS } from "../../src/tools/index.js";
 import { PLATFORM_ROLE_SQL } from "../../src/util/platform-role-sql.js";
@@ -107,6 +108,34 @@ describe("planTestRun", () => {
     expect(plan.api).toBeUndefined();
     expect(plan.apiSkipped).toMatch(/2 node deployables \(d, e\)/);
     expect(plan.units.map((u) => u.root)).toEqual(["d"]);
+    // A context's suite gets a database of its own, so a second app does not stop it.
+    expect(plan.integration.map((u) => u.root)).toEqual(["d"]);
+  });
+
+  it("plans a context's suite apart from the unit suites, and says why one cannot run", async () => {
+    const { plan } = await planned(FAST_RUN);
+    expect(plan.integration).toEqual([
+      { root: "d", suites: ["d/test/ordering.integration.test.ts"] },
+    ]);
+    expect(plan.units[0]!.suites).not.toContain("d/test/ordering.integration.test.ts");
+    const mikro = await planned(
+      FAST_RUN.replace("platform: node", "platform: node { persistence: mikroorm }"),
+    );
+    expect(mikro.plan.integration).toEqual([]);
+    const { results } = buildRunReport(mikro.loom, mikro.plan, [], { durationMs: 1 });
+    const stored = results.find((r) => r.name === "an order is stored");
+    expect(stored).toMatchObject({ status: "skip", reason: expect.stringMatching(/MikroORM/) });
+  });
+
+  it("gives an integration suite the run's database, and no other module", () => {
+    expect(isIntegrationSuite("d/test/c.integration.test.ts")).toBe(true);
+    expect(isIntegrationSuite("d/c/note.test.ts")).toBe(false);
+    for (const given of ["pg", "drizzle-orm/node-postgres", "../platform/migrate"]) {
+      expect(integrationShim(given), given).toBeDefined();
+    }
+    for (const kept of ["drizzle-orm", "vitest", "./work", "../platform/work"]) {
+      expect(integrationShim(kept), kept).toBeUndefined();
+    }
   });
 
   it("names the extern implementations it was not given, and takes the ones it was", async () => {
@@ -129,7 +158,7 @@ describe("buildRunReport", () => {
       durationMs: 1,
       error: "boot failed\n  at x",
     });
-    expect(report.summary).toEqual({ passed: 1, failed: 0, skipped: 3 });
+    expect(report.summary).toEqual({ passed: 1, failed: 0, skipped: 5 });
     expect(report.ok).toBe(false);
     for (const r of report.results.slice(1)) {
       expect(r.status).toBe("skip");
@@ -199,7 +228,7 @@ describe("loom_run_tests", () => {
       arguments: { source: FAST_RUN },
     });
     const report = JSON.parse((answer.content as { text: string }[])[0]!.text) as RunTestsReport;
-    expect(report.summary).toEqual({ passed: 2, failed: 0, skipped: 2 });
+    expect(report.summary).toEqual({ passed: 4, failed: 0, skipped: 2 });
   });
 
   it.each([

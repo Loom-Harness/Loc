@@ -63,24 +63,13 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   See [Migration: the synthesised reads fail closed](#migration-the-synthesised-reads-fail-closed)
   for what changes for an existing model.
   <!-- tracked: #6018 — a ladder arm reading a MISSING id through the gated by-id read and expecting 403 (read-gates.ddd denies existing rows only) -->
-- **an event-sourced `create` is the one remaining exception — on the four backends that
-  cannot gate it.**  A `persistedAs: eventLog` aggregate's create body renders
-  into the domain `_init`, which has no principal in scope, so a `requires` there
-  is refused (`loom.target-unsupported#lifecycle-guard-event-sourced`, below) on `node` / `dotnet` /
-  `python` / `java`.  **`elixir` is not affected** — Phoenix hoists the gate to
-  its context function and binds a principal, so there the gate is accepted and
-  the missing-gate case stays a hard error.  Demanding one
-  under `denyByDefault` was therefore an instruction with no satisfying answer —
-  gate present, one error; gate absent, one error — which made
-  `enforcement: denyByDefault` and `persistedAs: eventLog` **mutually exclusive**
-  for any event-sourced aggregate with a creation endpoint.  It now raises
-  `loom.default-deny-es-create-ungateable` (a **warning**: there is nothing the
-  author can write to satisfy it), and
-  the model builds.  To close the hole today, issue the create from a gated
-  `operation` / `workflow` and keep the canonical `create` off the client, or
-  host the aggregate on a deployable whose whole api is restricted.  Gating the
-  event-sourced create route *in place* means hoisting the gate out of `_init`
-  to each backend's own chokepoint.
+- **an event-sourced `create`** — `create open(…) requires <expr> { … }` on a
+  `persistedAs: eventLog` aggregate is gated like any other create on `node` and
+  `elixir`.  `dotnet`, `python` and `java` run the create body in the domain
+  factory, which knows no caller, and refuse the gate
+  (`loom.target-unsupported#lifecycle-guard-event-sourced`, below).  Under
+  `denyByDefault` an ungated one is an error on every backend: there, host the
+  aggregate on `node` or set `enforcement: opt`.
 - **`projection`s — both kinds** — the same optional `requires` gate, declared
   on the projection HEADER (`projection X key: k requires <expr> { … }`,
   after `key:`, like every other gate in the language), evaluated against
@@ -1080,30 +1069,31 @@ The frozen backends run no lifecycle gate in a sent handler, so a workflow that
 sends a command whose handler creates or removes a row behind a `requires` is
 refused there (`loom.target-frozen-unsupported`, `gate:lifecycle@sentHandler`).
 
-**An event-sourced lifecycle guard: supported on `elixir`, refused on the other
-four.**  Placement decides it, so this is a per-backend fact rather than a
-property of event sourcing.  Phoenix hoists a lifecycle gate to the **context
-function** — `create_<agg>(attrs, current_user \\ nil)`, with the controller
-passing the real principal — so an `eventLog` aggregate's `create ... { requires
-... }` binds and enforces there like any other gate.  The other four render the
-ES create body into the domain `_init`, which has no principal in scope:
-`currentUser` is a free identifier, so the guard does not deny, it does not
-compile.  `loom.target-unsupported#lifecycle-guard-event-sourced` refuses it **naming the hosting
-backends that cannot enforce it**, and points at the caller (the named
-`operation` / `workflow` that issues the create) instead.
+**An event-sourced lifecycle guard: supported on `node` and `elixir`, refused on
+`dotnet`, `python` and `java`.**  The gate is the caller's.  Node judges it in the
+aggregate's gated create (`new<Agg>` in `<agg>.gates.ts`), Phoenix in the context
+function, so it holds on every way to the row: the route, a handler's own create, a
+`send`, a workflow.
 
-Two details worth knowing:
+```ddd
+aggregate Entry persistedAs: eventLog {
+  title: string
+  create open(title: string) requires currentUser.role == admin { emit Opened { entry: id, title: title } }
+  apply(e: Opened) { title := e.title }
+}
+```
 
-- The refusal covers **every** create on an event-sourced aggregate, not just
-  the canonical one.  The create the backends render is `creates[0]` *by index*,
-  so a named `create open(...)` on an event stream is the emitted one — and while
-  the refusal read `canonicalCreate` alone, its guard reached `_init` untouched:
-  `ddd parse` said `0 error(s)` and the generated project then failed to compile
-  on a free `currentUser`.
-- Under `denyByDefault` the absence of a gate is an **error on `elixir`** (the
-  gate is both required and accepted there) and a **warning** on a host that
-  cannot enforce one (`loom.default-deny-es-create-ungateable` — see the
-  exception list above).  The rule is recourse, not persistence shape.
+```ts
+// node — sales/entry.gates.ts
+export async function newEntry(work: HandedWork<Actor<User>>, input: CreateInput<typeof Entry>): Promise<NewEntry> {
+  if (!(work.caller.user.role === "admin")) throw new ForbiddenError("Forbidden: currentUser.role == \"admin\"");
+  return pass<NewEntry>(work, Entry.create(input), "new");
+}
+```
+
+The other three run the create body in the domain factory, which knows no caller.
+`loom.target-unsupported#lifecycle-guard-event-sourced` refuses the gate there and names
+the hosting backend, whether the create is named or not.
 
 Beside its gate, a state-based `create` runs its whole body on the new row
 ([`06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md)).
@@ -2026,6 +2016,12 @@ The gate is a hoisted `requires`, so it runs wherever the operation's gates run
 (the route, a workflow block, and on Phoenix the context seam the LiveView edit
 form also calls).  A client that echoes a whole read body back sends the masked
 key as `null`, so it is refused: send only the keys you mean to change.
+
+The update form does that (React on `shadcn`): it shows a masked field to a
+caller who reads it, and leaves the input and the key out for everyone else, so
+their save keeps the stored value.  The mask itself is never sent to a browser, so
+the form goes by the record: a field it answers `null` for is not shown, and an
+empty optional one is filled in through an operation of its own.
 
 The write side inherits the mask as a hoisted gate (above); a gate of your own
 on another field has the same shape:

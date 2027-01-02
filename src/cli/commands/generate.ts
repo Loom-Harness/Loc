@@ -398,6 +398,12 @@ const TOOL_DIRS = new Set([
 const USER_FILE =
   /\/certs\/[^/]+\.crt$|\/(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|packages\.lock\.json|mix\.lock|uv\.lock|poetry\.lock|gradle\.lockfile|pubspec\.lock)$/;
 
+/** A file that a generated project's build compiles wherever it lies in the project. */
+const SOURCE_FILE = /\.(tsx?|vue|svelte|cs|fs|java|exs?|dart)$/;
+
+/** How many leftover source files the closing lines name. */
+const LEFTOVERS_NAMED = 10;
+
 /** Files under the output's generated folders that this run did not produce.
  *  Only the top-level folders the run writes into are walked, so a project
  *  generated into its own root (`-o .`) never lists the model, `migrations/`
@@ -615,6 +621,17 @@ async function runGenerate(
     console.log(
       `${unproduced.length} file(s) not produced by the model (${kb} KB), left untouched; \`--prune\` deletes them.`,
     );
+    const compiled = unproduced.filter((f) => SOURCE_FILE.test(f.path)).map((f) => f.path);
+    if (compiled.length > 0) {
+      const named = compiled.slice(0, LEFTOVERS_NAMED);
+      const more = compiled.length - named.length;
+      console.log(
+        `The image build compiles ${compiled.length} of these source file(s) with the rest. ` +
+          "One that an earlier generation wrote can fail it, so delete those:\n" +
+          named.map((p) => `  ${p}`).join("\n") +
+          (more > 0 ? `\n  … and ${more} more (\`--prune --dry-run\` lists all)` : ""),
+      );
+    }
   }
   return {
     hadError: false,

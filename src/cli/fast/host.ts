@@ -128,7 +128,14 @@ export function createFastHost(options: FastHostOptions = {}): FastHost {
       model.emission ?? generateSystemsFromLoom(loom, { unrecordedChanges: "render-chain" });
     const plan = planTestRun(loom, emission, input);
     const { api } = plan;
-    const roots = [...new Set([...plan.units.map((u) => u.root), ...(api ? [api.root] : [])])];
+    const withDatabase = api !== undefined || plan.integration.length > 0;
+    const roots = [
+      ...new Set([
+        ...plan.units.map((u) => u.root),
+        ...plan.integration.map((u) => u.root),
+        ...(api ? [api.root] : []),
+      ]),
+    ];
     if (roots.length === 0 || plan.missing.length > 0) return report(plan, []);
 
     const ran: TestRunResult[] = [];
@@ -136,8 +143,8 @@ export function createFastHost(options: FastHostOptions = {}): FastHost {
     let used: Waiting | undefined;
     try {
       const ws = await workspaceFor(plan, roots);
-      const key = `${ws.modulesDir}|${api !== undefined}`;
-      used = waiting.get(key) ?? start(ws, api !== undefined);
+      const key = `${ws.modulesDir}|${withDatabase}`;
+      used = waiting.get(key) ?? start(ws, withDatabase);
       waiting.delete(key);
       runDir = path.join(ws.dir, String(++runs));
       const bundle = await bundleRun(plan, ws.modulesDir, runDir);
@@ -146,9 +153,14 @@ export function createFastHost(options: FastHostOptions = {}): FastHost {
         used,
         {
           units: bundle.units,
+          integration: bundle.integration.map((s) => ({
+            ...s,
+            migrations: migrationStatements(plan.files, s),
+          })),
           ...(api
             ? {
                 api: {
+                  root: api.root,
                   app: bundle.app!,
                   suites: bundle.suites,
                   base: BASE,
@@ -164,7 +176,7 @@ export function createFastHost(options: FastHostOptions = {}): FastHost {
         ran,
         options.timeoutMs ?? 60_000,
       );
-      if (options.keepWarm) waiting.set(key, start(ws, api !== undefined));
+      if (options.keepWarm) waiting.set(key, start(ws, withDatabase));
       return report(plan, ran, error);
     } catch (err) {
       return report(plan, ran, err instanceof Error ? err.message : String(err));
@@ -249,8 +261,11 @@ function drive(
 /** Every statement of the deployable's migrations, in the order its own
  *  migrator applies them: the chains in manifest order, each by its journal.  Under
  *  row-level security also the role that platform work takes. */
-export function migrationStatements(files: ReadonlyMap<string, string>, api: ApiPlan): string[] {
-  const dir = `${api.root}/migrations`;
+export function migrationStatements(
+  files: ReadonlyMap<string, string>,
+  { root }: { root: string },
+): string[] {
+  const dir = `${root}/migrations`;
   const manifest = files.get(`${dir}/chains.json`);
   if (manifest === undefined) return [];
   const { chains } = JSON.parse(manifest) as { chains: { folder: string; through?: string }[] };
@@ -272,7 +287,7 @@ export function migrationStatements(files: ReadonlyMap<string, string>, api: Api
         .filter((q) => q.trim() !== ""),
     );
   });
-  return files.has(`${api.root}/${NODE_FILES.rowSeat}`)
+  return files.has(`${root}/${NODE_FILES.rowSeat}`)
     ? [...statements, PLATFORM_ROLE_SQL]
     : statements;
 }

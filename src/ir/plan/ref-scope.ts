@@ -787,7 +787,16 @@ export function unprobedInStream<R extends Pick<ScopedReference, "target" | "tar
   );
   for (const { id, context } of events.flatMap((e) => namedIds(e.fields, ctx)))
     if (id.unchecked) probed.delete(`${context ?? ctx.name}.${id.targetName}`);
-  return refs.filter((r) => !probed.has(`${r.targetContext ?? ctx.name}.${r.target}`));
+  // A shared row belongs to no tenant: a stream stores a reference to one as given, in
+  // another context as in its own.
+  const shared = (r: R): boolean => {
+    if (agg.persistedAs !== "eventLog") return false;
+    const found = aggregateAt({ name: r.target, context: r.targetContext }, ctx, contexts);
+    return found !== undefined && !isScoped(found.agg, found.home);
+  };
+  return refs.filter(
+    (r) => !probed.has(`${r.targetContext ?? ctx.name}.${r.target}`) && !shared(r),
+  );
 }
 
 /** Whether a supplied value is certainly there: a value that can be absent

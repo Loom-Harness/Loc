@@ -43,17 +43,18 @@ export function opGateFor(
  *  not see the button at all.  An op with no `requires`, or one whose gate
  *  reads `this.<field>` or a param (`tryRenderGate` returns null — not
  *  client-evaluable), keeps its trigger; the backend still enforces every gate.
+ *  A gate that reads `currentUser.isSystem` is decided on the reference pair only.
  *  Sets `ctx.usesCurrentUser` so the page shell binds `currentUser`.
  *
  *  Shared by `Action` and the `Modal { OperationForm }` trigger on the JS
  *  targets; Feliz, Flutter and HEEx spell the same predicate in their own
  *  language (`opActionGate` / `gateActionButton`). */
 export function opRequiresClientGate(
-  op: Pick<WalkerOperation, "clientGates">,
+  op: Pick<WalkerOperation, "clientGates" | "personGates">,
   ctx: WalkContext,
 ): string | null {
   if (!ctx.authUi) return null;
-  const gates = op.clientGates ?? [];
+  const gates = op.clientGates ?? (isReferencePair(ctx) ? op.personGates : undefined) ?? [];
   if (gates.length === 0) return null;
   const parts = gates.map((g) =>
     tryRenderGate(ctx.visitors ? gateForVisitors(g) : g, "currentUser"),
@@ -69,7 +70,7 @@ export function opRequiresClientGate(
  *  writes.  A field answered `null` is one this caller may not read, so every
  *  submit would be a 403. */
 export function opTriggerShown(
-  op: Pick<WalkerOperation, "clientGates" | "maskedWrites">,
+  op: Pick<WalkerOperation, "clientGates" | "personGates" | "maskedWrites">,
   record: string | undefined,
   ctx: WalkContext,
 ): string | null {

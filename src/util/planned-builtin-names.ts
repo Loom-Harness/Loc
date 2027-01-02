@@ -19,8 +19,6 @@
 export const PLANNED_UI_PRIMITIVES: ReadonlySet<string> = new Set([
   "DropZone",
   "Draggable",
-  "DateField",
-  "DateRangeField",
   "Tooltip",
   "Popover",
   "DropdownMenu",
@@ -31,7 +29,6 @@ export const PLANNED_UI_PRIMITIVES: ReadonlySet<string> = new Set([
   "StateTrack",
   "Step",
   "Steps",
-  "FilterBar",
   "DetailView",
   "MasterDetail",
   "RelatedSection",

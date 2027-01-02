@@ -6,6 +6,7 @@
 import { moneyDisplayOptional, moneyDisplayValue } from "../../../ir/plan/money-ops.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { isMoneyLocaleFormatCall } from "../../../ir/util/money-locale-format.js";
+import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { rowShapeByKey } from "../../_frontend/optional-member.js";
 import { giveUp } from "../give-up.js";
@@ -213,9 +214,14 @@ export function emitEnumBadge(
  *  table/grid row binding, whose member types are not resolved — the field's
  *  declared type on the row aggregate. */
 export function enumTypeOf(value: ExprIR | undefined, ctx: WalkContext): string | undefined {
-  if (value?.kind !== "member") return undefined;
   const unwrap = (t: TypeIR | undefined): TypeIR | undefined =>
     t?.kind === "optional" ? unwrap(t.inner) : t;
+  if (value?.kind !== "member") {
+    // A parameter, a state cell, a derived value, a choice of two: on the
+    // reference pair the value's own type decides.
+    const own = isReferencePair(ctx) && value ? unwrap(bodyTypeOf(value)) : undefined;
+    return own?.kind === "enum" ? own.name : undefined;
+  }
   const typed = unwrap(value.memberType);
   if (typed?.kind === "enum") return typed.name;
   if (value.receiver.kind !== "ref") return undefined;
