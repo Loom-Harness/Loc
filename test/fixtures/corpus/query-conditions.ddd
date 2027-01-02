@@ -88,6 +88,22 @@ system QueryConditions {
         let r = Order.all(DayIn(q.days))
         return r.map(o => o.code)
       }
+      // A list the caller may leave out: the guard decides for every row.
+      criterion Narrowed(kinds: Kind[]?, totals: money[]?, skus: string[]?) of Order =
+        (kinds == null or kinds.contains(this.kind))
+        and (totals == null or totals.contains(this.total))
+        and (skus == null or (exists Line as l where l.order == this.id and skus.contains(l.sku)))
+      criterion KindNotIn(kinds: Kind[]?) of Order = kinds == null or not kinds.contains(this.kind)
+      query OrdersNarrowed { kinds: Kind[]?  totals: money[]?  skus: string[]? }
+      queryHandler OrdersNarrowed(q: OrdersNarrowed): string[] {
+        let r = Order.all(Narrowed(q.kinds, q.totals, q.skus))
+        return r.map(o => o.code)
+      }
+      query OrdersKindNotIn { kinds: Kind[]? }
+      queryHandler OrdersKindNotIn(q: OrdersKindNotIn): string[] {
+        let r = Order.all(KindNotIn(q.kinds))
+        return r.map(o => o.code)
+      }
       query OrdersHasSku { skus: string[] }
       queryHandler OrdersHasSku(q: OrdersHasSku): string[] {
         let r = Order.all(HasSku(q.skus))
@@ -126,6 +142,8 @@ system QueryConditions {
     route POST "/orders/total-in" send Shop.OrdersTotalIn
     route POST "/orders/kind-in" send Shop.OrdersKindIn
     route POST "/orders/day-in" send Shop.OrdersDayIn
+    route GET "/orders/narrowed" send Shop.OrdersNarrowed
+    route GET "/orders/kind-not-in" send Shop.OrdersKindNotIn
     route POST "/orders/has-sku" send Shop.OrdersHasSku
     route POST "/orders/nick-has" send Shop.OrdersNickHas
     route POST "/orders/nick-lacks" send Shop.OrdersNickLacks
@@ -172,6 +190,14 @@ system QueryConditions {
     // Inside an `exists`, the empty list included.
     expect(ShopApi.ordersHasSku(skus: ["s2", "s9"]).first()).toBe("C")
     expect(ShopApi.ordersHasSku(skus: []).length).toBe(0)
+
+    // A list left out filters nothing; one that is given does.
+    expect(ShopApi.ordersNarrowed().length).toBe(3)
+    expect(ShopApi.ordersNarrowed(kinds: [Trade]).first()).toBe("B")
+    expect(ShopApi.ordersNarrowed(kinds: [Retail], totals: ["10.50"], skus: ["s2"]).first()).toBe("C")
+    expect(ShopApi.ordersNarrowed(totals: ["10.50"]).length).toBe(2)
+    expect(ShopApi.ordersKindNotIn().length).toBe(3)
+    expect(ShopApi.ordersKindNotIn(kinds: [Retail]).first()).toBe("B")
 
     // An unguarded text test: the empty nick does not match, and matches the
     // negation.

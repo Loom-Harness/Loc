@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type { ListMembership } from "../../ir/util/list-membership.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { isLong, jsLongLiteral } from "../_expr/js-long.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
@@ -158,9 +159,13 @@ export function columnOperand(
   return given === "int" && isLong(column) ? jsLongLiteral(value.value) : rendered;
 }
 
-/** `list`, each value as a column of type `column` holds it (an optional
- *  column holds the same values as a required one). */
-export function filterListOperand(column: TypeIR, list: string): string {
+/** The list of the membership `m`, spelled `rendered`, each value as the tested
+ *  column holds it (an optional column holds the same values as a required
+ *  one).  A list that is absent holds nothing, so it reads as the empty one. */
+export function filterListOperand(m: ListMembership, rendered: string): string {
+  const list = mayBeNull(m.list) ? `(${rendered} ?? [])` : rendered;
+  const column = columnTypeOf(m.value);
+  if (!column) return list;
   const element = column.kind === "optional" ? column.inner : column;
   return filterOperand({ kind: "array", element }, list, false);
 }
