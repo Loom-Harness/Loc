@@ -142,6 +142,7 @@ import {
   checkStampedFields,
   checkStampFields,
   checkStatementPlacement,
+  checkStatePersist,
   checkStorageType,
   checkStoreActionCallArgs,
   checkStringPlaceholders,
@@ -558,6 +559,7 @@ export class DddValidator {
     guard("gateway-apps", model, () => checkAppsPrimitive(model, accept));
     guard("page-elements", model, () => checkPageElements(model, accept));
     guard("page-routes", model, () => checkPageRoutes(model, accept));
+    guard("state-persist", model, () => checkStatePersist(model, accept));
     // A `Table` over a paged read that shows no pager (loom.table-paged-read).
     guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));
     guard("table-keys", model, () => checkTableKeys(model, accept));

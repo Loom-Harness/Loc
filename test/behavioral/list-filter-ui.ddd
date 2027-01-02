@@ -35,6 +35,49 @@ system ListFilter {
         }
       }
     }
+    // The address holds the page's state.
+    page Kept {
+      route: "/kept"
+      state persist: url {
+        q: string = ""
+        status: Status[] = [Status.Open, Status.Blocked, Status.Done]
+        only: Status?
+        sure: bool = false
+        least: money?
+        from: datetime?
+        who: Task id?
+        serial: long = 7
+        share: decimal = 0.5
+        day: date?
+        marks: Status[]?
+        size: int = 2
+        sortKey: string = ""
+        sortDir: string = ""
+        pageNum: int = 1
+      }
+      state { note: string = "" }
+      action open() { status := [Status.Open]  pageNum := 1 }
+      action sorted() { sortKey := "title"  sortDir := "desc" }
+      action more() { pageNum := pageNum + 1 }
+      action away() { sure := true  navigate(Several()) }
+      body: Stack {
+        Text { q, testid: "kept-q" },
+        Text { sure ? "sure" : "not sure", testid: "kept-answer" },
+        Text { least == null ? "any" : "least", testid: "kept-least" },
+        Field { "Title", bind: q, testid: "kept-title" },
+        Field { "Note", bind: note, testid: "kept-note" },
+        Toggle { "Sure", bind: sure, testid: "kept-sure" },
+        Button { "Open", onClick: open, testid: "kept-open" },
+        Button { "Sort", onClick: sorted, testid: "kept-sort" },
+        Button { "More", onClick: more, testid: "kept-more" },
+        Button { "Away", onClick: away, testid: "kept-away" },
+        Anchor { "Afresh", to: Kept(), testid: "kept-afresh" },
+        QueryView {
+          of: CoreApi.searchTask(status: status, costs: [money("1.50"), money("2.00"), money("3.00")], page: pageNum, pageSize: size, sortKey: sortKey, sortDir: sortDir),
+          data: rows => For { each: rows, row => Text { row.title, testid: "kept-row" } }
+        }
+      }
+    }
   }
   storage primary { type: postgres }
   resource workState { for: Tasks, kind: state, use: primary }

@@ -1,4 +1,5 @@
 import { R } from "./react-symbols.js";
+import { isUrlStateCell } from "./url-state.js";
 
 // ---------------------------------------------------------------------------
 // The locals of a page or component that nothing in it reads.
@@ -51,7 +52,8 @@ export function withoutUnread(code: string): string {
       if (name === "result" && value.startsWith("await ") && unread(name))
         return [`${indent}${value}`];
       const [, state, setter, rest] = STATE.exec(line) ?? [];
-      if (setter && rest!.includes(R.useState) && unread(setter)) return [`${state}${rest}`];
+      if (setter && (rest!.includes(R.useState) || isUrlStateCell(rest!)) && unread(setter))
+        return [`${state}${rest}`];
       return [line];
     })
     .join("\n");

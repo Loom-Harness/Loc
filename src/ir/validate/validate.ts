@@ -268,6 +268,7 @@ import { validateUnionReturnMatch } from "./checks/union-return-match-checks.js"
 import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-checks.js";
 import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
+import { validateUrlState } from "./checks/url-state-checks.js";
 import { validateValueObjectAccess } from "./checks/value-object-access-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWalkedLists } from "./checks/walked-list-checks.js";
@@ -805,6 +806,7 @@ function validateLoomModelIn(
   // archetype slot.  IR-level so it covers every frontend at once.
   validateUiPageIdentity(loom, diags);
   validateStores(loom, diags);
+  validateUrlState(loom, diags);
   validateAbsentStateWrites(loom, diags);
   // `if` STATEMENT placement (M-FT.11): the four spine backends render it; an
   // elixir-hosted context and every ui body are refused here rather than

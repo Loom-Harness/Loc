@@ -4029,11 +4029,13 @@ export interface StateBlock extends langium.AstNode {
     readonly $container: Component | Page | Store;
     readonly $type: 'StateBlock';
     fields: Array<StateField>;
+    persist?: LooseName;
 }
 
 export const StateBlock = {
     $type: 'StateBlock',
-    fields: 'fields'
+    fields: 'fields',
+    persist: 'persist'
 } as const;
 
 export function isStateBlock(item: unknown): item is StateBlock {
@@ -8761,6 +8763,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 fields: {
                     name: StateBlock.fields,
                     defaultValue: [],
+                    optional: true
+                },
+                persist: {
+                    name: StateBlock.persist,
                     optional: true
                 }
             },

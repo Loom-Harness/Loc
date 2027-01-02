@@ -81,6 +81,14 @@ function inputErrorId(
   };
 }
 
+/** The setter a text input writes through.  One that is typed into says so where the
+ *  page's address holds the state: the address follows once the typing pauses. */
+function typingSetter(bind: string | undefined, ctx: WalkContext): string | undefined {
+  if (bind === undefined) return undefined;
+  const setter = stateSetter(ctx.target, bind);
+  return ctx.stateNow?.inAddress.has(bind) ? `${setter}.typed` : setter;
+}
+
 /** The write-back a target whose handler bodies live outside the view binds
  *  for a `bind:` input — the event the input names — or `undefined`. */
 function inputChangeHandler(
@@ -127,7 +135,7 @@ export function emitField(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
+  const setter = typingSetter(bind, ctx);
   const error = inputErrorExpr(call, ctx);
   // A11y ids (M-T1.12).  The packs that render a RAW `<input>` plus a sibling
   // error element — flowbite, shadcnSvelte, primeng, spartanNg,
@@ -205,7 +213,7 @@ export function emitNumberField(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
+  const setter = typingSetter(bind, ctx);
   const error = inputErrorExpr(call, ctx);
   const cell = call.args[(call.argNames ?? []).indexOf("bind")];
   return renderPrimitive(ctx, "primitive-number-field", {
@@ -236,7 +244,7 @@ export function emitMultilineField(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
+  const setter = typingSetter(bind, ctx);
   const error = inputErrorExpr(call, ctx);
   return renderPrimitive(ctx, "primitive-multiline-field", {
     ...inputChangeHandler(bind, "textarea", ctx),

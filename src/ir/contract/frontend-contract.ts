@@ -89,6 +89,8 @@ import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
+import { sortableFields } from "../util/sortable-fields.js";
+import { urlState } from "../util/url-state.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
@@ -351,6 +353,26 @@ function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
         if (linkOnly.has(`${op.apiName}.${op.operationId}`)) op.tenantLink = true;
       }),
     );
+  }
+}
+
+/** Put the columns a paged read sorts by on the contract's copy of a call whose
+ *  `sortKey:` is a state the page's address holds: an address may name any. */
+function markSortColumns(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
+  const aggregates = sys.subdomains.flatMap((sd) => sd.contexts).flatMap((c) => c.aggregates);
+  for (const page of uis.flatMap((ui) => ui.pages)) {
+    const held = new Set(urlState(page.state).map((f) => f.name));
+    if (held.size === 0) continue;
+    walkExprDeep(page.body, (e) => {
+      if (e.kind !== "call" || e.callKind !== "page-api-op") return;
+      const key = e.args[(e.argNames ?? []).indexOf("sortKey")];
+      if (key?.kind !== "ref" || !held.has(key.name)) return;
+      const op = e.pageApiOp;
+      const rows = op.responseType && pagedReturn(op.responseType)?.arg;
+      const name = rows && "name" in rows ? rows.name : op.aggregate;
+      const columns = aggregates.filter((a) => a.name === name).flatMap(sortableFields);
+      if (columns.length > 0) op.sortColumns = [...new Set(columns)];
+    });
   }
 }
 
@@ -893,6 +915,7 @@ function buildFrontendContractIn(
 
   const uis = sys.uis.map((u) => as<UiIR>(uiRule, u, `${at}.ui ${u.name}`));
   markTenantLinks(sys, uis);
+  markSortColumns(sys, uis);
   const rootComponents = model.components.map((c) =>
     as<ComponentIR>(componentRule, c, `${at}.component ${c.name}`),
   );
