@@ -439,3 +439,58 @@ describe("rename of a parameter read off the command a workflow starts on", () =
     expect(await rename(model("carrier", "§"), "via")).toBe(model("via"));
   });
 });
+
+describe("rename of what a resource says of its tables", () => {
+  const model = (n: { agg?: string; field?: string; part?: string; base?: string }): string => {
+    const { agg = "Task", field = "title", part = "Line", base = "code" } = n;
+    const [a, f, p, b] = [agg, field, part, base].map((x) => x.replace("§", ""));
+    return `system S {
+  subdomain D {
+    context O has handlers {
+      abstract aggregate Base { ${base}: string }
+      aggregate ${agg} extends Base has crud { ${field}: string  contains ls: ${p}[]  entity ${part} { ${f}: string } }
+    }
+    context P has handlers { aggregate Task has crud { title: string } }
+  }
+  storage p { type: postgres }
+  resource o { for: O, kind: state, use: p, shape: { ${a}: relational }, inheritanceUsing: { ${a}: ownTable }, index: [${a}.${f}, ${a}.(${f}, ${b}), ${p}.title] }
+  resource q { for: P, kind: state, use: p, shape: { Task: relational }, index: [Task.title] }
+}`;
+  };
+
+  it.each([
+    ["an aggregate", { agg: "§Task" }, "Job", { agg: "Job" }],
+    ["an entity part", { part: "§Line" }, "Row", { part: "Row" }],
+    ["an inherited field", { base: "§code" }, "label", { base: "label" }],
+  ])("rewrites %s, and leaves the namesake of another context", async (_, from, to, want) => {
+    expect(await rename(model(from), to)).toBe(model(want));
+  });
+
+  it("rewrites a field, and not the field of that name of a part", async () => {
+    const out = await rename(model({ field: "§title" }), "label");
+    expect(out).toContain("index: [Task.label, Task.(label, code), Line.title]");
+    expect(out).toContain("index: [Task.title] }");
+  });
+});
+
+describe("rename of a field an operation patches", () => {
+  const model = (field: string, param: string, body: string): string => `system S {
+  subdomain D { context O has handlers {
+    aggregate Task has crud { ${field}: string  operation update(${param}: string) { ${body} } }
+    workflow W { create(x: Task id, y: string) { send UpdateTask { id: x, ${param.replace("§", "")}: y } } }
+  } }
+}`;
+
+  it.each([
+    ["the field", model("§title", "title", "patch(title)")],
+    ["the parameter", model("title", "§title", "patch(title)")],
+  ])("takes both, from %s", async (_, source) => {
+    expect(await rename(source, "label")).toBe(model("label", "label", "patch(label)"));
+  });
+
+  it("takes the one where the body assigns the field", async () => {
+    expect(await rename(model("title", "§title", "title := title"), "label")).toBe(
+      model("title", "label", "title := label"),
+    );
+  });
+});

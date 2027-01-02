@@ -16,7 +16,7 @@ import { termKey } from "../../util/naming.js";
 import { startRecordName } from "../../util/start-record.js";
 import { catalogueEntry, grantedPermission } from "../catalogue.js";
 import { projectNodes } from "../composed-roots.js";
-import { declaredCreateParams } from "../factory-call.js";
+import { chainProperties, declaredCreateParams } from "../factory-call.js";
 import {
   isAggregate,
   isApi,
@@ -28,6 +28,7 @@ import {
   isCriterion,
   isDomainServiceOperation,
   isEmitStmt,
+  isEntityPart,
   isLanguageTerm,
   isLoadPath,
   isLValue,
@@ -44,6 +45,7 @@ import {
   isProjection,
   isProjectionSelect,
   isRecordRef,
+  isResource,
   isRetrieval,
   isRoleDecl,
   isRoute,
@@ -302,6 +304,27 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
     } else if (isApiStatus(node)) {
       // `httpStatus OutOfStock -> 409`, `httpStatus CreateItem -> 201`
       if (node.error === name && isPayloadDecl(target)) push(at(node, "error"));
+    } else if (isResource(node)) {
+      // `shape: { Cart: document }`, `inheritanceUsing: { Base: sharedTable }`,
+      // `index: [Cart.(code, label)]`
+      const stored = (node.context?.ref?.members ?? [])
+        .filter(isAggregate)
+        .flatMap((a) => [a, ...a.members.filter(isEntityPart)]);
+      for (const entry of [...node.shapes, ...node.layouts])
+        if (entry.aggregate === name && stored.some((e) => e === target))
+          push(at(entry, "aggregate"));
+      for (const spec of node.indexes) {
+        const entity = stored.find((e) => e.name === spec.entity);
+        if (!entity) continue;
+        if (entity === target) push(at(spec, "entity"));
+        const column = isAggregate(entity)
+          ? chainProperties(entity).find((f) => f.name === name)
+          : memberNamed(entity, name);
+        if (column !== target) continue;
+        spec.columns.forEach((c, i) => {
+          if (c === name) push(at(spec, "columns", i));
+        });
+      }
     } else if (isSeedRow(node)) {
       // `seed raw` writes columns; any other row is what the aggregate's create takes
       const built = node.aggregate?.ref;

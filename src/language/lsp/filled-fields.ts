@@ -1,5 +1,6 @@
 // A parameter of a `create` fills the field of its name: the input of an aggregate's create
 // does, and the one that gives a workflow its id, unless the body assigns the field itself.
+// So does one that an operation names in `patch(…)`.
 // The name is all that joins the two, so they are renamed together.
 
 import { type AstNode, AstUtils } from "langium";
@@ -12,15 +13,19 @@ import {
   isCreate,
   isIdType,
   isLValue,
+  isNameRef,
+  isOperation,
   isParameter,
   isProperty,
   isWorkflow,
   isWorkflowCreateDecl,
+  type Operation,
   type Parameter,
   type Property,
   type Statement,
   type Workflow,
 } from "../generated/ast.js";
+import { isPatchStmt } from "../patch-stmt.js";
 
 /** `target`, and the field it fills or the parameters that fill it. */
 export function renamedTogether(target: AstNode): readonly AstNode[] {
@@ -28,7 +33,7 @@ export function renamedTogether(target: AstNode): readonly AstNode[] {
   if (!field || !isProperty(field)) return [target];
   const filling = hostsOf(field)
     .flatMap((host): readonly AstNode[] => host.members)
-    .filter((m) => isCreate(m) || isWorkflowCreateDecl(m))
+    .filter((m) => isCreate(m) || isWorkflowCreateDecl(m) || isOperation(m))
     .flatMap((c) => c.params)
     .filter((p) => p.$cstNode && p.name === field.name && filledBy(p) === field);
   return [...new Set<AstNode>([target, field, ...filling])];
@@ -48,6 +53,10 @@ function hostsOf(field: Property): readonly (Aggregate | Workflow)[] {
 /** The field that `param` fills by its name alone. */
 function filledBy(param: Parameter): AstNode | undefined {
   const create = param.$container;
+  if (isOperation(create))
+    return patches(create, param.name)
+      ? chainProperties(create.$container).find((f) => f.name === param.name)
+      : undefined;
   const fields = isCreate(create)
     ? aggregateFields(create.$container)
     : isWorkflowCreateDecl(create) && !create.correlation
@@ -68,6 +77,12 @@ function idFields(workflow: Workflow): readonly Property[] {
   const ids = workflow.members.filter(isProperty).filter((f) => isIdType(f.type?.base));
   return ids.length === 1 ? ids : [];
 }
+
+/** Whether the body of `operation` has a `patch(…)` that names `param`. */
+const patches = (operation: Operation, param: string): boolean =>
+  operation.body
+    .filter(isPatchStmt)
+    .some((s) => s.target.args.some((a) => isNameRef(a.value) && a.value.name === param));
 
 const assigns = (s: Statement, field: string): boolean =>
   isAssignOrCallStmt(s) &&
