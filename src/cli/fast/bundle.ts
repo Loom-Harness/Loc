@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { TestRunPlan } from "../../api/run-tests.js";
+import { integrationShim, isIntegrationSuite } from "./suite-shims.js";
 
 /** What the bundler uses of esbuild, which is installed with the run's
  *  packages and is not a dependency of the toolchain. */
@@ -42,7 +43,8 @@ const COMMON = {
 } as const;
 
 /** `vitest` as the emitted suites import it: the names the runner provides. */
-const VITEST_SHIM = "export const { describe, it, test, expect } = globalThis.__loomSuite;";
+const VITEST_SHIM =
+  "export const { describe, it, test, expect, beforeAll } = globalThis.__loomSuite;";
 
 /** Bundle the runner process's own code; returns the script to fork. */
 export async function bundleRunner(modulesDir: string, outDir: string): Promise<string> {
@@ -59,6 +61,8 @@ export async function bundleRunner(modulesDir: string, outDir: string): Promise<
 
 export interface RunBundle {
   units: string[];
+  /** The context integration suites, by the root of their project. */
+  integration: { root: string; suites: string[] }[];
   app?: string;
   suites: string[];
 }
@@ -72,17 +76,20 @@ export async function bundleRun(
   const { files } = plan;
   const entries = new Map<string, string>();
   const rel = (file: string): string => JSON.stringify(`./${file}`);
-  const units: string[] = [];
-  for (const { root, suites } of plan.units) {
-    // The project's vitest config loads this before every suite.
-    const setup = `${root}/platform/lib/decimal-setup.ts`;
-    for (const suite of suites) {
-      const id = `unit${units.length}`;
-      units.push(id);
+  const projectSuites = (kind: string, of: TestRunPlan["units"]) =>
+    of.map(({ root, suites }, n) => {
+      // The project's vitest config loads this before every suite.
+      const setup = `${root}/platform/lib/decimal-setup.ts`;
       const setupLine = files.has(setup) ? `import ${rel(setup)};\n` : "";
-      entries.set(id, `${setupLine}import ${rel(suite)};\n`);
-    }
-  }
+      const ids = suites.map((suite, i) => {
+        const id = `${kind}${n}_${i}`;
+        entries.set(id, `${setupLine}import ${rel(suite)};\n`);
+        return id;
+      });
+      return { root, ids };
+    });
+  const units = projectSuites("unit", plan.units);
+  const integration = projectSuites("integration", plan.integration);
   const suites: string[] = [];
   if (plan.api) {
     const { root } = plan.api;
@@ -110,7 +117,8 @@ export async function bundleRun(
   }
   const url = (id: string): string => pathToFileURL(path.join(outDir, `${id}.mjs`)).href;
   return {
-    units: units.map(url),
+    units: units.flatMap((u) => u.ids.map(url)),
+    integration: integration.map(({ root, ids }) => ({ root, suites: ids.map(url) })),
     suites: suites.map(url),
     ...(plan.api ? { app: url("app") } : {}),
   };
@@ -127,7 +135,14 @@ function serve(
     loader: "ts",
   }));
   build.onResolve({ filter: /^vitest$/ }, () => ({ path: "vitest", namespace: "shim" }));
-  build.onLoad({ filter: /.*/, namespace: "shim" }, () => ({ contents: VITEST_SHIM }));
+  build.onLoad({ filter: /.*/, namespace: "shim" }, (a) => ({
+    contents: a.path === "vitest" ? VITEST_SHIM : integrationShim(a.path)!,
+  }));
+  build.onResolve({ filter: /./ }, (a) =>
+    isIntegrationSuite(a.importer) && integrationShim(a.path) !== undefined
+      ? { path: a.path, namespace: "shim" }
+      : undefined,
+  );
   build.onResolve({ filter: /^\.\.?(\/|$)/ }, (a) => {
     const from = entries.has(a.importer) ? "." : path.posix.dirname(a.importer);
     const base = path.posix.join(from, a.path);

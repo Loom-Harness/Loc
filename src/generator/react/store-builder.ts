@@ -189,7 +189,7 @@ function liveStoreTarget(own: string, i18nPrefix: string | undefined) {
   };
 }
 
-const NO_CELLS: StateNow = { cells: new Set(), derived: new Map() };
+const NO_CELLS: StateNow = { cells: new Set(), derived: new Map(), inAddress: new Set() };
 
 /** Build the minimal `WalkContext` an action-body `emitStmt` needs, with the
  *  store's own fields registered as `stateNames` (so a bare `lines := …`

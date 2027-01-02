@@ -1,7 +1,8 @@
 import { apiContexts, apiCoveredSubdomain } from "../../../language/api-subdomain.js";
-import type { Api, UiMember } from "../../../language/generated/ast.js";
+import { type Api, isWorkflowCreateDecl, type UiMember } from "../../../language/generated/ast.js";
 import type { Aggregate, BoundedContext, MacroFacts, Page, Ui, Workflow } from "../../api/index.js";
 import { aggregatesIn, defineMacro, workflowsIn } from "../../api/index.js";
+import { formGate } from "./_form-gate.js";
 import { defaultFrame } from "./_frame.js";
 import {
   instanceGetHandlerName,
@@ -83,9 +84,16 @@ function routedWorkflowPages(
       .map((ref) => ref?.record),
   );
   const routes = (...names: string[]): boolean => whole || names.every((n) => listed.has(n));
-  const start = workflowStartTargets(ctx).find((t) => t.workflow === wf && t.primary)?.record;
+  const target = workflowStartTargets(ctx).find((t) => t.workflow === wf && t.primary);
+  const start = target?.record;
+  const gate = formGate(
+    wf.members.filter(isWorkflowCreateDecl).find((c) => c.name === target?.createName),
+    wf,
+  );
   return [
-    ...(start !== undefined && routes(start) ? [pageForWorkflow(wf, ui, api.name, start)] : []),
+    ...(start !== undefined && routes(start) && !gate.systemOnly
+      ? [pageForWorkflow(wf, ui, api.name, start, gate.requires)]
+      : []),
     ...(workflowIsObservable(wf) &&
     routes(
       queryRecordName(instanceListHandlerName(wf.name)),

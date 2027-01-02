@@ -527,7 +527,7 @@
     "field-input-file": [
       {
         "from": "@/components/ui/file-input",
-        "named": ["FileInput"]
+        "named": ["FileInput", "FileListInput"]
       },
       {
         "from": "../api/client",

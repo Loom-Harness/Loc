@@ -1,0 +1,46 @@
+{
+  "title": "the `create` of an event-sourced aggregate carries a `requires`, judged on every way to it: route, handler, loop, sent command, workflow and listener",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the gate with `loom.target-unsupported` (`lifecycle-guard-event-sourced`), except Phoenix, which refuses the sent create",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzGate": {
+    "//": "Only the create of the event-sourced `Entry` is the subject, and its e2e refuses an agent on every way to it. The other gates admit every signed-in caller.",
+    "create POST /api/asks": "admitsEveryCaller",
+    "explicitHandler GET /api/asks/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/asks": "admitsEveryCaller",
+    "explicitHandler GET /api/dead_letters/sales/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/dead_letters/sales": "admitsEveryCaller",
+    "explicitHandler GET /api/entries/{id}/events": "admitsEveryCaller",
+    "explicitHandler GET /api/entries/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/entries": "admitsEveryCaller",
+    "explicitHandler GET /api/workflows/answering/instances/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/workflows/answering/instances": "admitsEveryCaller",
+    "explicitHandler POST /api/make-all": "admitsEveryCaller",
+    "explicitHandler POST /api/make": "admitsEveryCaller",
+    "find GET /api/asks": "admitsEveryCaller",
+    "find GET /api/entries": "admitsEveryCaller",
+    "getById GET /api/asks/{id}": "admitsEveryCaller",
+    "getById GET /api/entries/{id}": "admitsEveryCaller",
+    "workflow POST /api/workflows/filing": "admitsEveryCaller",
+    "workflowInstances GET /api/workflows/answering/instances/{id}": "admitsEveryCaller",
+    "workflowInstances GET /api/workflows/answering/instances": "admitsEveryCaller"
+  },
+  "apiCaller": {
+    "//": "The subject is who may create an entry; these reads are other fixtures'.",
+    "uncalled": {
+      "route:GET /api/asks/{id}": "getById",
+      "route:GET /api/asks": "autoFindAll",
+      "route:GET /api/entries/{id}/events": "eventStream",
+      "route:GET /api/workflows/answering/instances/{id}": "getById",
+      "route:GET /api/workflows/answering/instances": "autoFindAll"
+    }
+  }
+}

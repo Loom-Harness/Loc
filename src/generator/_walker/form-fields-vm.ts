@@ -244,8 +244,12 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   }),
   scalarArray: (f, c) => ({
     ...base(c),
-    template: "field-input-array",
-    arrayInput: { kind: "scalar", element: f.elementKind ?? "string" },
+    ...(c.live && f.files
+      ? { template: "field-input-file" as const, many: true as const }
+      : {
+          template: "field-input-array" as const,
+          arrayInput: { kind: "scalar" as const, element: f.elementKind ?? "string" },
+        }),
   }),
   enumArray: (f, c) =>
     f.enumValues

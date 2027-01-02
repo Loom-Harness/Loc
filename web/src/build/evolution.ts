@@ -24,15 +24,9 @@
 // can't pollute each other either.  Regression-gated by `evolution-diff.test.ts`.
 // ---------------------------------------------------------------------------
 
-import { EmptyFileSystem } from "langium";
-import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
-import { lowerProject } from "../../../src/ir/lower/lower.js";
 import type { EnrichedLoomModel } from "../../../src/ir/types/loom-ir.js";
 import type { MigrationStep, TableShape } from "../../../src/ir/types/migrations-ir.js";
 import { chainKey, migrationChains } from "../../../src/ir/plan/migration-chains.js";
-import { createDddServices } from "../../../src/language/ddd-module.js";
-import type { Model } from "../../../src/language/generated/ast.js";
-import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { diagMessage } from "../../../src/diagnostics/messages.js";
 import { NO_TRANSACTION_MARKER, renderPgStep } from "../../../src/generator/sql-pg.js";
 import {
@@ -65,7 +59,7 @@ import { identifierSlug, serviceSlug } from "../../../src/util/service-slug.js";
 import type { SnapshotStore } from "../../../src/system/snapshot.js";
 import { MemoryVfs } from "../vfs/memory-vfs.js";
 import { chainDir, readChainFiles } from "./chain-files.js";
-import { loadProjectFromVfs } from "./project-loader.js";
+import { currentProject, loadProject, type LoadedProject } from "./loaded-project.js";
 import { restSpecsOf } from "./rest-specs.js";
 import type { MigrationUnitPlan, UnrecordedChanges } from "../runtime/protocol.js";
 import type {
@@ -88,7 +82,7 @@ import type {
 /** Minimal Langium-diagnostic → `BuildDiagnostic` projection (the slice the
  *  evolution flow needs; the worker's generate path has its own copy). */
 function collectDiagnostics(
-  docs: {
+  docs: readonly {
     diagnostics?: { severity?: number; message: string | { value: string }; source?: string }[];
   }[],
 ): BuildDiagnostic[] {
@@ -105,8 +99,8 @@ function collectDiagnostics(
   return out;
 }
 
-function irDiagnostics(loom: EnrichedLoomModel): BuildDiagnostic[] {
-  return validateLoomModel(loom).map((d) => ({
+function irDiagnostics(project: LoadedProject): BuildDiagnostic[] {
+  return project.irDiagnostics().map((d) => ({
     severity: d.severity === "error" ? ("error" as const) : ("warning" as const),
     message: d.message,
     source: "loom-ir",
@@ -140,7 +134,8 @@ function chainDiag(err: MigrationChainError): BuildDiagnostic {
 }
 
 /** Load one diff side on its OWN isolated Langium services + VFS and lower it
- *  to an enriched IR.  Returns either the lowered model or the parse/import/
+ *  to an enriched IR.  The current side (`validate`) is the project a generate
+ *  reads too, so it is the worker's one loaded project; a baseline is not.  Returns either the lowered model or the parse/import/
  *  lowering diagnostics that stopped it — never throws.  Isolation is the
  *  whole point (see the module header): the fresh services' workspace holds
  *  only this tree's docs, so name resolution can't reach a resident
@@ -158,19 +153,18 @@ async function loadEvolutionTree(
     }
   | { error: BuildDiagnostic[] }
 > {
-  const svc = createDddServices(EmptyFileSystem);
   const vfs = new MemoryVfs();
   vfs.hydrate(tree.files);
   try {
-    const { all } = await loadProjectFromVfs(tree.entryPath, svc.shared, vfs);
-    const diagnostics = collectDiagnostics(all);
+    const project = await (validate ? currentProject : loadProject)(tree.entryPath, vfs);
+    const diagnostics = collectDiagnostics(project.all);
     if (diagnostics.some((d) => d.severity === "error")) return { error: diagnostics };
-    const loom = enrichLoomModel(lowerProject(all.map((d) => d.parseResult?.value as Model)));
+    const loom = project.enriched();
     if (validate) {
       // The IR checks `ddd migrate add` runs before recording: a model they
       // refuse (an `index:` on a removed field, a dangling reference) derives
       // migrations that cannot apply.
-      const ir = irDiagnostics(loom);
+      const ir = irDiagnostics(project);
       diagnostics.push(...ir);
       if (ir.some((d) => d.severity === "error")) return { error: diagnostics };
     }

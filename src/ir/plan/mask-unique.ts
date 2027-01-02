@@ -16,7 +16,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
-import { canonicalCreate } from "../util/canonical-lifecycle.js";
+import { factoryCreate } from "../util/canonical-lifecycle.js";
 import { fieldMask } from "../util/mask-of.js";
 import { lifecycleGates } from "../util/op-gates.js";
 import type { ClaimReading } from "../util/row-scope.js";
@@ -71,7 +71,7 @@ export function uniqueOracles(
     if (masked.length === 0) continue;
     const scope = maskScope(ctx, contexts, { claims });
     const createHolds = heldBy(
-      lifecycleGates(canonicalCreate(agg)).map((g) => g.expr),
+      lifecycleGates(factoryCreate(agg)).map((g) => g.expr),
       claims,
     );
     const writes = agg.operations.map((op) => ({ op, saves: heldSaves(agg, op, scope) }));

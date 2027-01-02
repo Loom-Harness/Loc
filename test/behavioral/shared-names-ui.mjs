@@ -63,8 +63,8 @@ export async function sharedNamesProbe(page, origin) {
   });
   await check("a page holds both types, and a match takes the answered one", async () => {
     await page.goto(`${origin}/kinds/${deal}`);
-    await reads("mine", "offer");
-    await reads("theirs", "paid");
+    await reads("mine", "Offer");
+    await reads("theirs", "Paid");
     await reads("sum", "8 EUR");
     await at("ask").click();
     await reads("said", "net 8");

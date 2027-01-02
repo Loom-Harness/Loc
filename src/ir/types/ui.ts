@@ -342,6 +342,8 @@ export interface StateFieldIR {
    *  for optional types and the type's zero value otherwise (per
    *  spec §6). */
   init?: ExprIR;
+  /** The page's address holds the value (`state persist: url { … }`). */
+  persist?: "url";
 }
 
 /** Per-page sidebar metadata the scaffold macros set, read by the generated

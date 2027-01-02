@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { OperationIR } from "../../src/ir/types/loom-ir.js";
-import { clientActionGates, maskedWrites } from "../../src/ir/util/op-gates.js";
+import { clientActionGates, maskedWrites, personActionGates } from "../../src/ir/util/op-gates.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -25,6 +25,8 @@ system S {
         operation sweep() requires currentUser.isSystem or currentUser.permissions.contains(close) {
           open := false
         }
+        operation nightly() requires currentUser.isSystem { open := false }
+        operation byHand() requires not currentUser.isSystem { open := false }
       }
     }
   }
@@ -46,6 +48,23 @@ describe("clientActionGates", () => {
 
   it("does not ship a gate that reads currentUser.isSystem", async () => {
     expect(clientActionGates((await ops()).get("sweep")!)).toBeUndefined();
+  });
+});
+
+describe("personActionGates", () => {
+  const met = async (name: string) =>
+    personActionGates((await ops()).get(name)!)?.map((g) =>
+      g.kind === "literal" ? g.value : g.kind,
+    );
+
+  it("leaves what a person is asked once `isSystem` is false", async () => {
+    expect(await met("sweep")).toEqual(["method-call"]);
+    expect(await met("nightly")).toEqual(["false"]);
+    expect(await met("byHand")).toEqual(["true"]);
+  });
+
+  it("answers nothing for a gate that does not read `isSystem`", async () => {
+    expect(await met("shut")).toBeUndefined();
   });
 });
 

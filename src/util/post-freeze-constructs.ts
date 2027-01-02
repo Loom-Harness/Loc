@@ -366,6 +366,9 @@ const SORTED = [
    *  `create`: the send starts that workflow (`workflowStartFor`,
    *  `src/ir/plan/workflow-start.ts`). */
   "send:workflowStart@workflow",
+  /** `state persist: url { … }` on a page: the address holds the fields
+   *  (`src/ir/util/url-state.ts`). */
+  "state:persistUrl@page",
   /** `advance <duration>` in a `test e2e` body: the generated runtime carries
    *  the test clock, moved through a hook the reference renders
    *  (`src/ir/plan/test-clock.ts`). */

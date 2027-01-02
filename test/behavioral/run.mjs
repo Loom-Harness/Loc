@@ -263,6 +263,21 @@ import { PGlite } from "@electric-sql/pglite";
 import { build as esbuildBuild, transform as esbuildTransform } from "esbuild";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { integrationShim, isIntegrationSuite } from ${J(join(REPO, "src/cli/fast/suite-shims.ts"))};
+
+const integrationShims = {
+  name: "integration-shims",
+  setup(b) {
+    b.onResolve({ filter: /./ }, (a) =>
+      isIntegrationSuite(a.importer) && integrationShim(a.path) !== undefined
+        ? { path: a.path, namespace: "integration-shim" }
+        : undefined,
+    );
+    // What a shim imports is a package: it has no directory to be looked up from.
+    b.onResolve({ filter: /./, namespace: "integration-shim" }, (a) => ({ path: a.path, external: true }));
+    b.onLoad({ filter: /./, namespace: "integration-shim" }, (a) => ({ contents: integrationShim(a.path) }));
+  },
+};
 
 const E2E_FILE = ${J(e2eFile)};
 const RUNNER_BEARER = ${J(caller.bearer)};
@@ -331,15 +346,24 @@ export async function run() {
   for (const uf of UNIT_FILES) {
     // The project's vitest config loads the decimal setup before every suite.
     const contents = ${J(unitSetup)} + "import " + JSON.stringify(uf) + ";";
-    const built = await esbuildBuild({ stdin: { contents, resolveDir: ${J(deplDir)}, loader: "ts" }, bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, write: false, logLevel: "silent" });
+    // A context's integration suite starts from the database the migrations left.
+    const __own = isIntegrationSuite(uf) ? new PGlite() : undefined;
+    if (__own) {
+      ${applyMigrationsStmt(deplDir, "__own", dbNames[0])}
+      globalThis.__loomDatabase = __own;
+    }
+    const built = await esbuildBuild({ stdin: { contents, resolveDir: ${J(deplDir)}, loader: "ts" }, bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, plugins: [integrationShims], write: false, logLevel: "silent" });
     const harness = createHarness();
     globalThis.__loomUnit = harness;
+    globalThis.__loomUnitBefore = [];
     const mod = { exports: {} };
     new Function("module", "exports", "require", built.outputFiles[0].text)(mod, mod.exports, req);
     // Keep __loomUnit set THROUGH runTests — the shim reads expect at
     // body-run time, not registration time.
+    for (const fn of globalThis.__loomUnitBefore) await fn();
     for (const r of await runTests(harness.tests)) out.push({ tier: "unit", ...r });
     delete globalThis.__loomUnit;
+    await __own?.close();
   }
   // And it must FAIL once the database is missing what the app expects: a
   // required column the app does not write, added after everything else ran.
