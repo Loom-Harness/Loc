@@ -303,28 +303,40 @@
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "licence": null,
-          "name": "Ada",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "licence": null,
+            "name": "Ada",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 23,
       "method": "GET",
       "path": "/api/dispatchers",
       "status": 200,
-      "body": [
-        {
-          "desk": 3,
-          "id": "<volatile:key>",
-          "name": "Bob",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "desk": 3,
+            "id": "<volatile:key>",
+            "name": "Bob",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 24,
@@ -810,20 +822,26 @@
       "method": "GET",
       "path": "/api/dispatchers",
       "status": 200,
-      "body": [
-        {
-          "desk": 1,
-          "id": "<volatile:key>",
-          "name": "LADDER-D",
-          "rowVersion": 1
-        },
-        {
-          "desk": 2,
-          "id": "<volatile:key>",
-          "name": "LADDER-D2",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "desk": 1,
+            "id": "<volatile:key>",
+            "name": "LADDER-D",
+            "rowVersion": 1
+          },
+          {
+            "desk": 2,
+            "id": "<volatile:key>",
+            "name": "LADDER-D2",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 61,

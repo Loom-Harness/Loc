@@ -432,7 +432,7 @@ export interface RecordDivergence {
 const LIST_READ_PATH = /\/(workflows\/[^/]+\/instances|projections\/[^/?]+)(\?.*)?$/;
 
 /** The list reads of the corpus's subtypes with a table of their own. */
-const OWN_TABLE_LIST_PATH = /\/api\/(drivers|dispatchers)(\?.*)?$/;
+const OWN_TABLE_LIST_PATH = /\/api\/(drivers|dispatchers|machines|vehicles)(\?.*)?$/;
 
 /** The read of one row's audit history, oldest first on every backend. */
 const HISTORY_PATH = /\/history(\?.*)?$/;
