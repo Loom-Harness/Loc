@@ -646,7 +646,7 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
     // payload — `checkConstructionArgTypes` owns those) and walker primitives.
     if (node.$type === "BuilderCall") {
       const bc = node as BuilderCall;
-      if (isWalkerPrimitive(bc.type) || resolveRecordDecl(bc, model)) continue;
+      if (resolveRecordDecl(bc, model) || isWalkerPrimitive(bc.type)) continue;
       const comp = resolveComponent(bc.type, bc, model);
       if (!comp) continue;
       checkProps(

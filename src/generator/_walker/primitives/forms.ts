@@ -29,6 +29,7 @@ import {
   initialValuesTs,
   needsController,
   unanswered,
+  withVariantFields,
 } from "../../_frontend/form-helpers.js";
 import { optionalGroupRendererFor } from "../../_frontend/form-optional-group.js";
 import { rowBinderFor } from "../../_frontend/form-row-binding.js";
@@ -140,7 +141,7 @@ function formStateTypeFor(
   fields: readonly { type: TypeIR }[],
   home: WalkerHome,
 ): string | undefined {
-  return fields.some((f) => formStateDiffers(f.type, home))
+  return fields.some((f) => formStateDiffers(f.type, home, isReferencePair(ctx)))
     ? typeFrom(ctx, apiModule, `${action}FormState`)
     : undefined;
 }
@@ -1139,7 +1140,7 @@ function prepareFormFields(
   const payloadFields = ctx.model.formSpecEnv(home).payloadFields;
   // React declares an option query only for a field that reads it.
   const idTargets = idTargetsInFields(
-    fieldsForHelpers,
+    isReferencePair(ctx) ? withVariantFields(fieldsForHelpers, home) : fieldsForHelpers,
     home,
     aggregatesByNameMut,
     payloadFields,

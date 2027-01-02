@@ -1,4 +1,5 @@
 import { type FormTextKind, formTextKindOf } from "../../ir/plan/form-text.js";
+import { variantTag } from "../../ir/stdlib/unions.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -11,6 +12,7 @@ import {
   type AnyTypeScope,
   enumPool,
   findValueObjectInScope,
+  type ScopeField,
 } from "../../ir/util/reachable-types.js";
 import { sameValueType } from "../../ir/util/same-value-type.js";
 import { clientPrefillDefault } from "./client-prefill.js";
@@ -143,6 +145,9 @@ export interface FormFieldSpec {
   valueObject?: string;
   record?: "valueobject" | "payload";
   children?: FormFieldSpec[];
+  /** A union: what the user chooses between, each with the inputs it asks for.
+   *  Set beside whatever `kind` a target without that choice falls back to. */
+  variants?: readonly FormVariant[];
   /** `scalarArray`: the element's scalar kind. */
   elementKind?: FormScalarKind;
   /** `scalarArray`: its items are files, each uploaded as a lone `File` is. */
@@ -164,6 +169,12 @@ export interface FormFieldSpec {
   /** A field of an operation form that changes a stored one whose value the page
    *  does not hold.  `kept`: left out of the request, the stored value stays. */
   unseen?: "hidden" | "kept";
+}
+
+/** One variant of a union: its `type` tag on the wire, and its fields. */
+export interface FormVariant {
+  tag: string;
+  children: FormFieldSpec[];
 }
 
 export type FormSpecKind = "update" | "operation";
@@ -224,6 +235,10 @@ export interface FormSpecEnv {
   payloadFields(
     name: string,
   ): readonly { name: string; type: TypeIR; optional?: boolean; default?: ExprIR }[] | undefined;
+  /** The variants of the union a type is, and the fields each carries beside its
+   *  tag.  Only the reference frontend renders a choice of them. */
+  unionVariants?(type: TypeIR): readonly TypeIR[] | undefined;
+  variantFields?(variant: TypeIR): readonly ScopeField[];
   /** The referenced aggregate declares `derived display`. */
   hasDisplay(aggregate: string): boolean;
   /** The aggregate's list read is a paged envelope. */
@@ -405,6 +420,15 @@ export function formFieldSpec(
     ...(inner.kind === "primitive" && inner.name === "json" ? { json: true as const } : {}),
     ...(f.writeOnly ? { writeOnly: true as const } : {}),
   };
+  const variants = env.unionVariants?.(inner);
+  if (variants) {
+    spec.variants = variants.map((v) => ({
+      tag: variantTag(v),
+      children: (env.variantFields?.(v) ?? []).map((vf) =>
+        formFieldSpec(vf, env, `${path}.${vf.name}`),
+      ),
+    }));
+  }
   switch (kind) {
     case "enum":
     case "enumArray": {

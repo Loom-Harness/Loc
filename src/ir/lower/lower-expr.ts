@@ -105,7 +105,7 @@ import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/ind
 import { typingFor } from "../../language/typing/shared.js";
 import { changeableDecl } from "../../language/typing/ty.js";
 import { headsApiMember } from "../../language/ui-apis.js";
-import { contextValueObjects } from "../../language/ui-value-object.js";
+import { contextRecords } from "../../language/ui-value-object.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
 import {
@@ -2198,15 +2198,15 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
 function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
   // `Orders.Place { … }` in a ui names one context's value object; the IR knows
   // it by its own name, as it does in a type.
-  const inContexts = env.ui ? contextValueObjects(expr) : [];
+  const inContexts = env.ui ? contextRecords(expr) : [];
   const name = inContexts.length === 1 ? inContexts[0]!.name : expr.type;
   // Inside a `ui` body the walker stdlib owns the name (see `Env.ui`): a
   // domain `valueObject Money` must not capture the `Money` page primitive.
+  const inUi = inContexts.length === 1 ? inContexts[0] : undefined;
   const vo =
-    env.ui && isWalkerPrimitive(expr.type)
+    env.ui && !inUi && isWalkerPrimitive(expr.type)
       ? undefined
-      : (findValueObjectByName(env, expr.type) ??
-        (inContexts.length === 1 ? inContexts[0] : undefined));
+      : (findValueObjectByName(env, expr.type) ?? (isValueObject(inUi) ? inUi : undefined));
   if (vo) {
     // Carry the value object's declared field order so backends that need
     // named construction (Phoenix `%Mod.VO{field: …}` structs) always have
@@ -2280,7 +2280,7 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
   // A payload construction (`NotFound { resource: … }`, exception-less.md) is a
   // structural record, not a class — lower it to an object literal so a
   // `return <Error> { … }` renders as a plain object the route can tag.
-  const payload = findPayloadByName(env, name);
+  const payload = findPayloadByName(env, name) ?? (isPayloadDecl(inUi) ? inUi : undefined);
   if (payload) {
     // A slot takes the same contextual promotion as a value object's or a part's.
     const slots = new Map(payload.fields.map((f) => [f.name, lowerType(f.type, env)]));
@@ -2306,7 +2306,12 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
       else if (payload.kind === "command") absent.push({ name: f.name, type });
       else fields.push({ name: f.name, value: lit("null", "null") });
     }
-    return { kind: "object", fields, ...(absent.length > 0 ? { absent } : {}) };
+    return {
+      kind: "object",
+      fields,
+      ...(absent.length > 0 ? { absent } : {}),
+      ...(env.ui ? { record: payload.name } : {}),
+    };
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");
   return env.ui ? withNavLinkLabel(expr, call) : call;

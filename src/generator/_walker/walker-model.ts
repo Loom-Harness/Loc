@@ -39,6 +39,8 @@ import {
   type ScopeField,
   type ScopeValueObject,
   type TypeScope,
+  unionVariantsOf,
+  variantFields,
 } from "../../ir/util/reachable-types.js";
 import { upperFirst } from "../../util/naming.js";
 import { type FormSpecEnv, formSpecEnvOf } from "../_frontend/form-spec.js";
@@ -305,6 +307,7 @@ export function contractHomes(
       name,
       enums,
       valueObjects: vos,
+      records: w.records.filter((r) => r.context === name),
       foreignTypes: [
         {
           enums: w.enums.filter((e) => !isSystemDecl(e) && !enumNames.has(e.name)),
@@ -464,6 +467,8 @@ export function walkerModelOfContract(
         w.records
           .find((r) => r.name === name && r.kind === "payload" && r.context === home.name)
           ?.fields.map(asField),
+      unionVariants: (type) => unionVariantsOf(type, home),
+      variantFields: (variant) => variantFields(variant, home),
       hasDisplay: (aggregate) => aggregates.get(aggregate)?.agg.display === true,
       isPaged: isPagedAll,
     }),

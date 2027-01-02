@@ -5,6 +5,9 @@
 // dialog, a form, the page's `state`, each written to the record the path names
 // now.  Every page is keyed by the parameters of its path instead.  The same
 // instance is the user's visit: a page's own `navigate` ends with it.
+//
+// The file also holds the one rule for a computed target (`appPath`): a route
+// parameter, url state or a stored text names a place inside the app or nothing.
 
 export const PAGE_PER_PATH_PATH = "src/lib/page-per-path.tsx";
 
@@ -19,6 +22,8 @@ import {
   useState,
 } from "react";
 import {
+  Link,
+  type LinkProps,
   type NavigateOptions,
   type To,
   useNavigate as useRouterNavigate,
@@ -56,13 +61,44 @@ export function pagePerPath(Page: LazyExoticComponent<ComponentType>): Component
   };
 }
 
+/** \`to\` when it is an address inside the app, else \`undefined\`: a computed text may
+ *  name another site (\`https:\`, \`//host\`) or a script.  It is read as the browser
+ *  reads it, which drops tabs and line breaks and, before the query, takes
+ *  \`\\\\\` for \`/\`. */
+function appPath(to: unknown): string | undefined {
+  if (typeof to !== "string") return undefined;
+  const text = to
+    .trim()
+    .replace(/[\\t\\r\\n]/g, "")
+    .replace(/^[^?#]*/, (path) => path.replaceAll("\\\\", "/"));
+  const { origin, href } = window.location;
+  if (!URL.canParse(text, href)) return undefined;
+  const url = new URL(text, href);
+  if (url.origin !== origin || url.pathname.startsWith("//")) return undefined;
+  return text.startsWith("/") || text.includes("://") ? url.pathname + url.search + url.hash : text;
+}
+
+/** A link to a computed address: one outside the app is no link, only its text. */
+export function AppLink({ to, children, ...rest }: Omit<LinkProps, "to"> & { to: unknown }) {
+  const inside = appPath(to);
+  return inside === undefined ? (
+    <span data-testid={(rest as { "data-testid"?: string })["data-testid"]}>{children}</span>
+  ) : (
+    <Link to={inside} {...rest}>
+      {children}
+    </Link>
+  );
+}
+
 /** The router's \`navigate\` for as long as the page is open.  A slow write that
- *  goes on to another page does not pull the user off the one they have moved to. */
+ *  goes on to another page does not pull the user off the one they have moved to.
+ *  An address outside the app is not followed. */
 export function useNavigate(): (to: To, options?: NavigateOptions) => void {
   const navigate = useRouterNavigate();
   const visit = useContext(VisitContext);
   return (to, options) => {
-    if (!visit.over) void navigate(to, options);
+    const inside = typeof to === "string" ? appPath(to) : to;
+    if (!visit.over && inside !== undefined) void navigate(inside, options);
   };
 }
 `;
