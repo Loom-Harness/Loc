@@ -2,14 +2,27 @@
 
 For the session that conducts the trains. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 2 Jan, 05:50Z
+## State, 2 Jan, 14:00Z
 
 | Train | State |
 |---|---|
-| 15 (#9407) | on `main` since 1 Jan, 21:40Z (`89900c4c`) |
-| 16 (#9418) | on `main` since 2 Jan, 02:43Z (`f5e6ac5c`) |
-| 17 (#9420) | on `main` since 05:29Z (`241a896f`). Members #9414 #9415 #9417 #9419 and their eight issues closed by themselves |
-| 18 | nothing built. Another session conducts it; the coordinator names the members |
+| 17 (#9420) | on `main` since 05:29Z (`241a896f`) |
+| 18 (#9552) | open, `50af5069`; its own conductor lands it |
+| 19 | branch `claude/train-7877-19`, no PR yet. Built on train 18 at `50af5069` |
+
+**Train 19.** All twelve members are merged: #9531 #9534 #9535 #9536 #9538 #9539 #9540 #9541 (`93232ca8`, confirmed) #9542 #9543 #9544 #9545. The PR text is `handover-scripts/train-19-pr.md` (replace `GATES`). #9556 joins only if the coordinator says so.
+
+Green on it (`8e8b6f80`):
+- both typechecks, lint, the grammar regenerated
+- the 66 changed test files and the frozen locks (two red, fixed: `pack-render-reachability`, `showcase-completeness`)
+- the eleven queue-only suites and `auth-oidc-compose-e2e`
+- 25 behavioural cases with changed goldens or fixtures, `masked-readers`, `file-access`, `history-store`, `ops-jobs`
+- 39 browser cases of `test/behavioral/*-ui.mjs` (`handover-scripts/ui.sh`)
+- the model scan: nothing refused that train 18 accepts
+
+Still to run: the censuses (running), the rest of the fast suite, `rule-flow`, MikroORM, `web/e2e`, `run-ui.mjs`.
+
+Left out of train 19 on purpose: the workflow steps of #9544 and the `.claude/skills` paths of #9536. The coordinator adds them.
 
 Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`, `claude/train-7877-17-fixes`, `claude/resource-names-script`. The coordinator switches on auto-merge; do not try it yourself.
 
