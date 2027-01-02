@@ -80,6 +80,10 @@ system Conduit {
           tagIndex := indexOf(tagList)
         }
         operation revise(title: string, description: string, body: string, tagList: string[]) requires Owns(author) {
+          precondition titleGiven: title.trim() != ""
+          precondition descriptionGiven: description.trim() != ""
+          precondition bodyGiven: body.trim() != ""
+          precondition tagsGivenWithoutBar: tagList.all(t => not t.contains("|"))
           this.title := title
           this.description := description
           this.body := body
@@ -129,7 +133,7 @@ system Conduit {
         createdAt: datetime  updatedAt: datetime
         favorited: bool  favoritesCount: int  author: AuthorCard
       }
-      response ArticleList { articles: ArticleCard[]  articlesCount: int }
+      response ArticlePage { articles: ArticleCard[]  articlesCount: int }
       response ArticleView { article: ArticleCard  body: string }
 
       domainService Cards {
@@ -170,22 +174,22 @@ system Conduit {
 
       // `account` is never empty, so a visitor matches no profile.
       query SearchArticles { author: string?  tag: string?  favorited: string?  limit: int?  offset: int? }
-      queryHandler SearchArticles(q: SearchArticles): ArticleList requires true {
+      queryHandler SearchArticles(q: SearchArticles): ArticlePage requires true {
         let me = Profile.findBy(account: currentUser != null ? currentUser.id : "")
         let tagKey = q.tag == null ? null : `|{q.tag}|`
         let rows = Article.all(Matching(q.author, tagKey, q.favorited), sort: [createdAt desc],
                                page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
         let all = Article.all(Matching(q.author, tagKey, q.favorited))
-        return ArticleList { articles: Cards.list(rows, me), articlesCount: all.count }
+        return ArticlePage { articles: Cards.list(rows, me), articlesCount: all.count }
       }
 
       query Feed { limit: int?  offset: int? }
-      queryHandler Feed(q: Feed): ArticleList requires currentUser.id != "" {
+      queryHandler Feed(q: Feed): ArticlePage requires currentUser.id != "" {
         let me = Profile.getBy(account: currentUser.id)
         let rows = Article.all(FollowedBy(me.id), sort: [createdAt desc],
                                page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
         let all = Article.all(FollowedBy(me.id))
-        return ArticleList { articles: Cards.list(rows, me), articlesCount: all.count }
+        return ArticlePage { articles: Cards.list(rows, me), articlesCount: all.count }
       }
 
       query ReadArticle { slug: string }
@@ -213,13 +217,13 @@ system Conduit {
       response ProfileView { profile: AuthorCard }
 
       valueObject CommentCard { comment: Comment id  body: string  createdAt: datetime  updatedAt: datetime  author: AuthorCard }
-      response CommentList { comments: CommentCard[] }
+      response CommentThread { comments: CommentCard[] }
       query CommentsOfArticle { slug: string }
-      queryHandler CommentsOfArticle(q: CommentsOfArticle): CommentList requires true {
+      queryHandler CommentsOfArticle(q: CommentsOfArticle): CommentThread requires true {
         let me = Profile.findBy(account: currentUser != null ? currentUser.id : "")
         let a = Article.getBy(slug: q.slug)
         let rows = Comment.all(CommentsOn(a.id), sort: [createdAt desc])
-        return CommentList { comments: Cards.comments(rows, me) }
+        return CommentThread { comments: Cards.comments(rows, me) }
       }
 
       response UserView { username: string  email: string  bio: string?  image: string? }
@@ -324,6 +328,17 @@ system Conduit {
           send DestroyArticle { id: a.id }
         }
       }
+
+      test "an article needs a title" for Article {
+        expect(Article.create(title: " ", description: "d", body: "b", tagList: [], author: "00000000-0000-4000-8000-000000000001")).toThrow()
+      }
+      test "the slug keeps letters and digits only" for Article {
+        let a = Article.create(title: "Hello, World 2", description: "d", body: "b", tagList: ["x"], author: "00000000-0000-4000-8000-000000000001")
+        expect(a.slug.startsWith("hello--world-2-")).toBe(true)
+      }
+      test "a tag may not hold the separator" for Article {
+        expect(Article.create(title: "t", description: "d", body: "b", tagList: ["a|b"], author: "00000000-0000-4000-8000-000000000001")).toThrow()
+      }
     }
   }
 
@@ -359,6 +374,36 @@ system Conduit {
     serves: ConduitApi
     auth: required
     port: 4000
+  }
+
+  test e2e "publish, find, favorite and comment" against api {
+    ConduitApi.join()
+    let a = ConduitApi.publish(title: "First post", description: "d", body: "b", tagList: ["loom", "ddd"])
+    let slug = a.article.slug
+    expect(a.article.tagList.first()).toBe("loom")
+    expect(ConduitApi.searchArticles(tag: "loom").articlesCount).toBe(1)
+    expect(ConduitApi.searchArticles(tag: "loo").articlesCount).toBe(0)
+    expect(ConduitApi.searchArticles(author: "username", tag: "ddd").articlesCount).toBe(1)
+    expect(ConduitApi.searchArticles(author: "nobody").articlesCount).toBe(0)
+    ConduitApi.addFavorite(slug: slug)
+    expect(ConduitApi.addFavorite(slug: slug).article.favoritesCount).toBe(1)
+    expect(ConduitApi.searchArticles(favorited: "username").articlesCount).toBe(1)
+    expect(ConduitApi.dropFavorite(slug: slug).article.favorited).toBe(false)
+    let c = ConduitApi.addComment(slug: slug, body: "nice")
+    expect(c.comment.body).toBe("nice")
+    expect(ConduitApi.edit(slug: slug, body: "changed").article.title).toBe("First post")
+    expect(ConduitApi.edit(slug: slug, title: "")).toThrow(422)
+    ConduitApi.addFavorite(slug: slug)
+    ConduitApi.removeArticle(slug: slug)
+    expect(ConduitApi.readArticle(slug: slug)).toThrow(404)
+  }
+  test e2e "a reader cannot follow themselves and an unknown author is not found" against api {
+    ConduitApi.join()
+    expect(ConduitApi.followReader(username: "username")).toThrow(422)
+    expect(ConduitApi.followReader(username: "nobody")).toThrow(404)
+    expect(ConduitApi.feed().articlesCount).toBe(0)
+    expect(ConduitApi.editProfile(bio: "hi").bio).toBe("hi")
+    expect(ConduitApi.editProfile(bio: "").bio).toBe(null)
   }
 
   ui Web {
