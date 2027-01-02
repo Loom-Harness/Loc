@@ -2,6 +2,7 @@
 // project ships.  What the address then does is the browser case `list-filter-ui`.
 import { describe, expect, it } from "vitest";
 import {
+  AddressedStates,
   anyText,
   countUpTo,
   type UrlField,
@@ -32,6 +33,21 @@ describe("the spelling of a state in the address", () => {
     const maybe = urlOptionalList(anyText, null);
     expect(maybe.write(null)).toEqual([]);
     expect(back(maybe, ["a"])).toEqual(["a"]);
+  });
+
+  it("tells no value from an empty one where the page starts with none", () => {
+    const text = urlOptional(anyText, null);
+    expect([back(text, null), back(text, ""), back(text, "a")]).toEqual([null, "", "a"]);
+    const marks = urlOptionalList(anyText, null);
+    expect([back(marks, null), back(marks, [])]).toEqual([null, []]);
+  });
+
+  it("opens a page with the value taken away from a field that starts with one", () => {
+    const fields = { text: urlOptional(anyText, "start"), size: urlValue(countUpTo(9), 1) };
+    const at = (search: string) =>
+      new AddressedStates(fields, { key: "k", pathname: "/", search, state: null }).now;
+    expect(at("?text=")).toEqual({ text: null, size: 1 });
+    expect(at("?size=0")).toEqual({ text: "start", size: 1 });
   });
 
   it("takes a wrong text, one too many or one wrong among several as none", () => {

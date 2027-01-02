@@ -25,6 +25,12 @@ function field<T>(
   return { start, read, write: (value) => (same(texts(value), texts(start)) ? [] : texts(value)) };
 }
 
+const absent = (value: unknown): value is null | undefined =>
+  value === null || value === undefined;
+
+/** The texts of no value, beside what the page starts with. */
+const noneBeside = (start: unknown): readonly string[] => (absent(start) ? [] : [""]);
+
 /** A value that is always there. */
 export const urlValue = <T>(read: Read<T>, start: T, spell: Spell<T> = String): UrlField<T> =>
   field(
@@ -33,7 +39,8 @@ export const urlValue = <T>(read: Read<T>, start: T, spell: Spell<T> = String): 
     (value) => [spell(value)],
   );
 
-/** A value that may be absent: an empty text says so where the page starts with one. */
+/** A value that may be absent.  Where the page starts with none, the address says nothing
+ *  of it and an empty text is a value like any other; else an empty text stands for none. */
 export const urlOptional = <T>(
   read: Read<T>,
   start: T | null | undefined,
@@ -43,9 +50,9 @@ export const urlOptional = <T>(
     start,
     (texts) => {
       if (texts.length !== 1) return undefined;
-      return texts[0] === "" ? null : read(texts[0] ?? "");
+      return texts[0] === "" && !absent(start) ? null : read(texts[0] ?? "");
     },
-    (value) => [value === null || value === undefined ? "" : spell(value)],
+    (value) => (absent(value) ? noneBeside(start) : [spell(value)]),
   );
 
 const listField = <T, L extends readonly T[] | null | undefined>(
@@ -60,7 +67,8 @@ const listField = <T, L extends readonly T[] | null | undefined>(
       const values = texts.map(read);
       return values.some((value) => value === undefined) ? undefined : (values as T[]);
     },
-    (values) => (values && values.length > 0 ? values.map(spell) : [""]),
+    (values) =>
+      absent(values) ? noneBeside(start) : values.length > 0 ? values.map(spell) : [""],
   );
 
 /** Several values, each under the field's name; an empty text stands for none. */
@@ -108,10 +116,11 @@ const TYPING_PAUSE_MS = 300;
 function valuesAt<F extends Fields>(fields: F, search: string): Values<F> {
   const params = new URLSearchParams(search);
   return Object.fromEntries(
-    Object.entries(fields).map(([name, f]) => [
-      name,
-      params.has(name) ? (f.read(params.getAll(name)) ?? f.start) : f.start,
-    ]),
+    Object.entries(fields).map(([name, f]) => {
+      // `null` is a value: the one a user left the field at.
+      const named = params.has(name) ? f.read(params.getAll(name)) : undefined;
+      return [name, named === undefined ? f.start : named];
+    }),
   ) as Values<F>;
 }
 
