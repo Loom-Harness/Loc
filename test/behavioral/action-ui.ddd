@@ -8,13 +8,14 @@
 system ActionUi {
   subdomain Core {
     context Desk has handlers {
-      error Gone { why: string }
+      // A field named like a member of the problem body, which the page still reads.
+      error Gone { why: string  title: string }
       error Full { left: int }
       aggregate Seat has crud {
         name: string
         protected claims: int = 0
         operation claim(mode: string): Seat or Gone or Full {
-          if mode == "gone" { fail Gone { why: "seat withdrawn" } }
+          if mode == "gone" { fail Gone { why: "seat withdrawn", title: "Mr" } }
           if mode == "full" { fail Full { left: 2 } }
           claims := claims + 1
           return this
@@ -43,7 +44,7 @@ system ActionUi {
       }
       command Count { prefix: string }
       commandHandler Count(cmd: Count): int or Gone {
-        if cmd.prefix == "gone" { fail Gone { why: "no such prefix" } }
+        if cmd.prefix == "gone" { fail Gone { why: "no such prefix", title: "Ms" } }
         return 3
       }
       command Rename { seat: Seat id, name: string, loud: bool }
@@ -67,7 +68,7 @@ system ActionUi {
       action take(id: Seat id) {
         match await DeskApi.claimSeat(id: id, mode: word) {
           Seat t => { said := `seat {t.name}` }
-          Gone g => { said := `gone {g.why}` }
+          Gone g => { said := `gone {g.title} {g.why}` }
           else => { said := "something else" }
         }
         runs += 1
@@ -90,7 +91,7 @@ system ActionUi {
       action named() {
         match await DeskApi.claimSeat(id: id, mode: mode) {
           Seat s => { said := `seat {s.name}` }
-          Gone g => { said := `gone {g.why}` }
+          Gone g => { said := `gone {g.title} {g.why}` }
           Full f => { said := `full {f.left}` }
         }
         runs += 1
@@ -98,7 +99,7 @@ system ActionUi {
       action caught() {
         match await DeskApi.claimSeat(id: id, mode: mode) {
           Seat s => { said := `seat {s.name}` }
-          Gone g => { said := `gone {g.why}` }
+          Gone g => { said := `gone {g.title} {g.why}` }
           else => { said := "something else" }
         }
       }

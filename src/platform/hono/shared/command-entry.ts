@@ -3,8 +3,9 @@
 // `command(name)` middleware in its `createRoute`; the event dispatcher runs
 // each reactor and event-started workflow in `runCommand(name, …)`
 // (`platform/obs/command.ts`).  Both appear only
-// in a context whose observers read `command` (`contextReadsCommand`): with no
-// reader, a command would carry nothing anyone reads.
+// on a deployable that hosts an observer reading `command` (`contextReadsCommand`).
+// The reader may be another context's than the entry's: a body sends commands to
+// any context beside its own, and the rows those write are this entry's.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
@@ -18,20 +19,21 @@ type EntryKey = Pick<Entry, "kind" | "owner" | "trigger">;
 
 const HTTP: Entry["trigger"] = { via: "http", method: "post", path: "" };
 
-/** The command name `entry` runs in within `ctx`, or undefined when it runs in
- *  none. */
+/** The command name `entry` runs in on the deployable that hosts `contexts`, or
+ *  undefined when it runs in none. */
 export function commandNameIn(
-  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
   entry: Omit<EntryKey, "trigger"> & { trigger?: Entry["trigger"] },
 ): string | undefined {
-  if (!contextReadsCommand(ctx)) return undefined;
+  if (!contexts.some(contextReadsCommand)) return undefined;
   return entryCommand({ trigger: HTTP, ...entry })?.name;
 }
 
 /** The `middleware:` line of a write route's `createRoute`, at `indent`, or
  *  nothing when the route runs in no command. */
 export function commandMiddlewareLines(
-  ctx: BoundedContextIR,
+  /** Every context the deployable hosts. */
+  contexts: readonly BoundedContextIR[],
   entry: Omit<EntryKey, "trigger">,
   indent: string,
   /** The level the entry's transaction runs at, when it names one: the route
@@ -45,7 +47,7 @@ export function commandMiddlewareLines(
   /** The route waits for another service outside a transaction (`callsOutside`). */
   waits = false,
 ): string[] {
-  const name = commandNameIn(ctx, entry);
+  const name = commandNameIn(contexts, entry);
   const mounts: string[] = [];
   if (name !== undefined)
     mounts.push(`${ref(tsNamed(obsModule("command"), "command"))}(${JSON.stringify(name)})`);

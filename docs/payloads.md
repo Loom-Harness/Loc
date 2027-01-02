@@ -356,7 +356,10 @@ returns** — *not* aggregate reads (next):
 
 An operation's union return is not served whole at `200`. An `error`-kind arm is
 answered as an RFC 7807 problem at that arm's status (its `httpStatus` override,
-else the stdlib default), with the arm's fields as extension members. Only the
+else the stdlib default), with the arm's fields as extension members. A field named like
+a member of the problem body (`title`, `status`, `detail`, `instance`, `code`,
+`params`) is not one of them: the body's `params` holds every field of the error
+under its own name, and a page's `match await` arm reads such a field there. Only the
 success arms reach the `200`, still tagged. The published contract says the same
 thing on all five backends:
 
