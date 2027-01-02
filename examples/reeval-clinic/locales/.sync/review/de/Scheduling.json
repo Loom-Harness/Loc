@@ -1,42 +1,7 @@
 {
-  "Appointment.markNoShow.rule.dayReached": {
-    "translation": "Der Tag ist noch nicht erreicht",
-    "previousSource": "Not met: day reached",
-    "source": "The day has not come yet"
-  },
-  "Appointment.rule.reasonableLength": {
-    "translation": "Ein Termin dauert 5 bis 240 Minuten",
-    "previousSource": "Not met: reasonable length",
-    "source": "An appointment takes 5 to 240 minutes"
-  },
-  "DaySheet.reserve.rule.slotFree": {
-    "translation": "Dieser Zeitraum ist schon vergeben",
-    "previousSource": "Not met: slot free",
-    "source": "This time is already taken"
-  },
-  "DaySheet.rule.noOverlap": {
-    "translation": "Dieser Zeitraum ist schon vergeben",
-    "previousSource": "Not met: no overlap",
-    "source": "This time is already taken"
-  },
-  "NotAvailable.message": {
-    "translation": "Der Behandler arbeitet zu dieser Zeit nicht",
-    "previousSource": "Not Available",
-    "source": "The practitioner does not work at that time"
-  },
-  "booking.rule.notPast": {
-    "translation": "Der Tag liegt in der Vergangenheit",
-    "previousSource": "Not met: not past",
-    "source": "The day is in the past"
-  },
-  "rescheduling.rule.notPast": {
-    "translation": "Der Tag liegt in der Vergangenheit",
-    "previousSource": "Not met: not past",
-    "source": "The day is in the past"
-  },
-  "rescheduling.rule.withinHours": {
-    "translation": "Der Behandler arbeitet zu dieser Zeit nicht",
-    "previousSource": "Not met: within hours",
-    "source": "The practitioner does not work at that time"
+  "Patient.field.mobile": {
+    "translation": "Telefon",
+    "previousSource": "Phone",
+    "source": "Mobile"
   }
 }
