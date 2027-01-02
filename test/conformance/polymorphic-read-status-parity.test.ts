@@ -43,7 +43,7 @@ const DECLARED: Record<
 > = {
   node: (files, base, _seg, kind) => {
     const src = pick(files, new RegExp(`/${base.toLowerCase()}\\.routes\\.ts$`));
-    const at = src.indexOf(`operationId: "${kind === "find" ? `all${base}` : `get${base}ById`}"`);
+    const at = src.search(kind === "find" ? /operationId: "list\w+"/ : /operationId: "get\w+ById"/);
     expect(at, `node ${base} ${kind}`).toBeGreaterThan(-1);
     const block = src.slice(at, src.indexOf("async (c) =>", at));
     return [...block.matchAll(/^\s+(\d{3}): \{ description:/gm)]

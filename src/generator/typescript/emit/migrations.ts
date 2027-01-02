@@ -2,13 +2,13 @@ import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { type ChainPass, chainPasses, passHistories } from "../../../ir/plan/migration-chains.js";
 import type { RowSecurityPlan } from "../../../ir/plan/row-security.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
+import type { MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
 import { columnNamed } from "../../../ir/util/column-name.js";
+import { entryIdentities } from "../../../ir/util/migration-identity.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
 import { refusesAlways } from "../../../ir/util/save-preconditions.js";
 import { builtinDescriptor } from "../../../util/builtin-aggregates.js";
-import { contentHash } from "../../../util/content-hash.js";
 import { snake } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
@@ -84,20 +84,8 @@ export interface MigrationUnit {
   version: string;
   tag: string;
   sql: string;
-  /** The recorded entry the file renders ({@link entryIdentity}). */
-  entry: string;
-}
-
-/** What an entry changes, as one hash: its recorded steps, not the SQL they
- *  render to, so an upgraded renderer leaves it alone.  The runner keeps it per
- *  applied file, and stops when the chain holds another entry at that place. */
-function entryIdentity(steps: readonly MigrationStep[]): string {
-  // A step read back from the chain's file may list its keys in another order.
-  const ordered = (_key: string, value: unknown): unknown =>
-    value !== null && typeof value === "object" && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : value;
-  return contentHash(JSON.stringify(steps, ordered));
+  /** The recorded entry the file renders, under each formula ({@link entryIdentities}). */
+  identities: readonly string[];
 }
 
 /** The migration files `generations` render to, in their order — one chain's
@@ -109,11 +97,11 @@ export function migrationUnits(generations: readonly MigrationsIR[]): MigrationU
   for (const m of generations) {
     if (m.steps.length === 0) continue;
     const tag = migrationTag(m.version, m.module, m.name);
-    const entry = entryIdentity(m.steps);
+    const identities = entryIdentities(m.steps);
     const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
     if (transactional.length > 0) {
       const sql = transactional.map(renderPgStep).join(`\n${STATEMENT_BREAKPOINT}\n`);
-      units.push({ version: m.version, tag, sql: `${sql}\n`, entry });
+      units.push({ version: m.version, tag, sql: `${sql}\n`, identities });
     }
     if (nonTransactional.length > 0) {
       // One statement per breakpoint chunk: node-postgres sends a chunk as one
@@ -123,7 +111,7 @@ export function migrationUnits(generations: readonly MigrationsIR[]): MigrationU
         version: m.version,
         tag: `${tag}_concurrent`,
         sql: `${NO_TRANSACTION_MARKER}\n${statements.join(`\n${STATEMENT_BREAKPOINT}\n`)}\n`,
-        entry,
+        identities,
       });
     }
   }
@@ -249,7 +237,7 @@ function renderJournal(units: readonly MigrationUnit[]): string {
   // One row per emitted file of one chain, in chain order (ascending version,
   // then the transactional unit before its `_concurrent` companion).
   const ordered = units
-    .map((u) => ({ version: u.version, tag: u.tag, entry: u.entry }))
+    .map((u) => ({ version: u.version, tag: u.tag, identities: u.identities }))
     .sort((a, b) => {
       const d = BigInt(a.version) - BigInt(b.version);
       return d !== 0n ? (d < 0n ? -1 : 1) : a.tag < b.tag ? -1 : 1;
@@ -261,6 +249,7 @@ function renderJournal(units: readonly MigrationUnit[]): string {
     tag: string;
     breakpoints: boolean;
     entry: string;
+    older: readonly string[];
   }[] = ordered.map((row, idx) => ({
     idx,
     version: "7",
@@ -287,7 +276,8 @@ function renderJournal(units: readonly MigrationUnit[]): string {
     tag: row.tag,
     breakpoints: true,
     // Drizzle ignores it; the emitted runner compares it (`renderReplacedCheck`).
-    entry: row.entry,
+    entry: row.identities.at(-1)!,
+    older: row.identities.slice(0, -1),
   }));
   // Drizzle journal envelope.  Version "7" matches what drizzle-kit
   // 0.30.x emits for the postgresql dialect; if a future drizzle-kit
@@ -308,14 +298,14 @@ function renderJournal(units: readonly MigrationUnit[]): string {
 
 /** The runners' guard against a chain entry replaced after this database
  *  applied it: the watermark is a position, so the entry now at that position
- *  would be skipped in silence.  A ledger row without an identity (written
- *  before the ledger kept one) is not judged. */
+ *  would be skipped in silence.  A ledger row without an identity, or
+ *  with one of a formula this compiler does not know, is not judged. */
 const REPLACED_CHECK = `// The entry each journal position holds, by \`when\`.
-function journalEntries(folder: string): Map<number, { tag: string; entry?: string }> {
+function journalEntries(folder: string): Map<number, { tag: string; entry?: string; older?: string[] }> {
   const journal = JSON.parse(readFileSync(join(folder, "meta", "_journal.json"), "utf8")) as {
-    entries: { tag: string; when: number; entry?: string }[];
+    entries: { tag: string; when: number; entry?: string; older?: string[] }[];
   };
-  return new Map<number, { tag: string; entry?: string }>(
+  return new Map<number, { tag: string; entry?: string; older?: string[] }>(
     journal.entries.map((e) => [e.when, e]),
   );
 }
@@ -331,12 +321,16 @@ function passEnd(chain: string, entries: Map<number, { tag: string }>, through: 
 // database applied it would never run here.
 function refuseReplaced(
   chain: string,
-  entries: Map<number, { tag: string; entry?: string }>,
+  entries: Map<number, { tag: string; entry?: string; older?: string[] }>,
   applied: { created_at: string | number | null; entry: string | null }[],
 ): void {
+  const formula = (identity: string): string => identity.slice(0, identity.indexOf(":") + 1);
   for (const row of applied) {
     const now = entries.get(Number(row.created_at));
-    if (!now?.entry || row.entry === null || row.entry === now.entry) continue;
+    if (!now?.entry || row.entry === null) continue;
+    // The entry's identity under the formula that made the stored one.
+    const same = [now.entry, ...(now.older ?? [])].find((i) => formula(i) === formula(row.entry!));
+    if (same === undefined || same === row.entry) continue;
     throw new Error(
       \`migrations/\${chain}: this database has already applied another migration in the place of "\${now.tag}", \` +
         "so that one would never run here. The model's change was not recorded, or a recorded migration was replaced " +

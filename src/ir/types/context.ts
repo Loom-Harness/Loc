@@ -418,7 +418,12 @@ export interface BoundedContextIR extends Sourced {
    *  and workflow reads included).  Absent outside a deployable's view. */
   derivedSurface?:
     | "unmounted"
-    | { readonly api: string; readonly writtenRoutes?: readonly string[] };
+    | {
+        readonly api: string;
+        readonly writtenRoutes?: readonly string[];
+        /** The handler each written base read names, by slot (`ApiIR.baseReads`). */
+        readonly baseReads?: Readonly<Record<string, string>>;
+      };
   /** Set by a live deployable's view of the context (`contextForDeployable`):
    *  a write that addresses an existing row passes the row's read gate before
    *  its own gates (`docs/auth.md` -> "Gate order").  Absent on a frozen

@@ -218,6 +218,8 @@ const OPENS_A_SCOPE: Record<string, string> = {
   "src/system/tables.ts": "the list of a deployable's tables",
   "src/conformance/sweep-facts.ts": "the tables of the deployable the leak sweep reads",
   "src/ir/validate/checks/column-name-checks.ts": "a context's columns, as its host names them",
+  "src/ir/validate/checks/migration-checks.ts":
+    "the parts of a backfilled field, whose names it drops",
 };
 
 /** The code of `file`, without its comments and import lines. */

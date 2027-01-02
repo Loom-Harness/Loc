@@ -173,7 +173,7 @@ export default defineMacro({
     const handlers = handlerTargets(ctx)
       .filter(ofMine)
       .map((t) => buildHandler(t, errors));
-    const lists = listReadTargets(ctx)
+    const lists = listReadTargets(ctx, facts)
       .filter(({ agg }) => mine(agg) && !taken.has(listHandlerName(agg, ctx)))
       .map(({ agg, repo }) =>
         queryHandler(
@@ -194,7 +194,7 @@ export default defineMacro({
           ],
         ),
       );
-    const unpagedLists = unpagedListTargets(ctx)
+    const unpagedLists = unpagedListTargets(ctx, facts)
       .filter(({ agg }) => mine(agg) && !taken.has(listHandlerName(agg, ctx)))
       .map(({ agg, repo }) =>
         queryHandler(

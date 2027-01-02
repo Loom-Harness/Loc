@@ -701,7 +701,10 @@ function polymorphicRead(
       };
     }),
   });
-  const operation: Schema = { tags: [aggregateTag(op)], operationId: operationId(op, base, ctx) };
+  const operation: Schema = {
+    tags: [doc.used.live ? derivedRouteTag(base) : aggregateTag(op)],
+    operationId: operationId(op, base, ctx),
+  };
   const responses: Record<string, Schema> = {};
   if (op.kind === "find") {
     // The base read pages over every concrete's rows in one global order, so
@@ -739,6 +742,7 @@ function aggregateTag(op: ApiOperationIR): string {
 }
 
 function operationId(op: ApiOperationIR, agg: AggregateIR, ctx: EnrichedBoundedContextIR): string {
+  if (op.polymorphicBase) return op.id;
   switch (op.kind) {
     case "create":
       return camelId(opCreate(op.aggregate));

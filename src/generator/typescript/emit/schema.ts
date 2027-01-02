@@ -685,6 +685,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   traceId: ${T.text}("trace_id").primaryKey(),
   snapshotId: ${T.text}("snapshot_id").notNull(),
   targetType: ${T.text}("target_type").notNull(),
+  targetId: ${T.text}("target_id").notNull(),
   field: ${T.text}("field").notNull(),
   inputs: ${T.jsonb}("inputs").notNull(),
   computedValue: ${T.jsonb}("computed_value"),
@@ -695,7 +696,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   parentId: ${T.text}("parent_id"),
   ${RUNTIME_ROW_TENANT}: ${tenantColumn(TENANT_COLUMN)},
 }, (t) => [
-  ${T.index}("provenance_records_target_idx").on(t.targetType, t.field),
+  ${T.index}("provenance_records_target_idx").on(t.targetType, t.targetId, t.field),
   ${T.index}("provenance_records_correlation_idx").on(t.correlationId),
 ]);`;
 }

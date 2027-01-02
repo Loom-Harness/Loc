@@ -219,6 +219,8 @@ describe("provenanced — IR lowering", () => {
         (o) => o.name === "applyTotal",
       )!.statements.filter(stmtHasProv)[0]!.prov.snapshotId;
     expect(idOf(a)).toBe(idOf(b));
+    // Stored in users' rows and captures, which have to find each other for good.
+    expect(idOf(a)).toBe("32f901c1");
   });
 });
 

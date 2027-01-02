@@ -1,4 +1,5 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
+import { servedByLiveTargets } from "../../platform/reads-through-apis.js";
 import { storedEventField } from "../../util/builtin-aggregates.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
@@ -375,6 +376,7 @@ function enrichSystem(
         rootValueObjects,
         rootEnums,
         rootPayloads,
+        sys.deployables.filter((d) => d.contextNames.includes(c.name)).map((d) => d.platform),
       ),
       errorStatusOverrides: errorStatusesBySubdomain.get(m.name),
       ...(explicitRouteSlotsBySubdomain.has(m.name)
@@ -903,6 +905,8 @@ export function enrichContext(
   rootValueObjects: EnrichedValueObjectIR[] = [],
   rootEnums: EnumIR[] = [],
   rootPayloads: PayloadIR[] = [],
+  /** The platforms of the backends that host the context. */
+  hosts: readonly string[] = [],
 ): EnrichedBoundedContextIR {
   // Fold the ambient root-level VOs / enums into the context's
   // effective set so every per-context emitter sees them as if they
@@ -1082,6 +1086,7 @@ export function enrichContext(
               ctx.repositories.filter(
                 (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
               ),
+              servedByLiveTargets(hosts),
             ),
             ctx.policyReadGates,
           ),
@@ -2324,6 +2329,8 @@ function resolveFieldAccess(f: FieldIR): FieldIR {
 function ensureFindAll(
   aggregates: EnrichedAggregateIR[],
   existing: RepositoryIR[],
+  /** No frozen backend hosts the context (`servedByLiveTargets`). */
+  live: boolean,
 ): RepositoryIR[] {
   const out = existing.map((r) => ({ ...r, finds: [...r.finds] }));
   for (const agg of aggregates) {
@@ -2358,19 +2365,16 @@ function ensureFindAll(
       //   - `shape: embedded` — parts fold into JSONB; backends' support for
       //     paging its queryable root diverges, so keep it uniform (bare) across
       //     every backend rather than paged on some and not others.
-      //   - a TPC (`ownTable`) subtype — the polymorphic base reader merges
-      //     each subtype's whole `all()` in one global order and pages the
-      //     merge, so a subtype read already cut to a page would drop rows.
-      //     A TPH (`sharedTable`) subtype is one `kind`-scoped query over the
-      //     shared table, and pages like any relational aggregate; the TPH
-      //     base reader reads the shared table itself.
+      //   - a TPC (`ownTable`) subtype in a context a frozen backend hosts:
+      //     its base reader merges each subtype's whole `all()`.  The live one
+      //     reads each subtype's table itself (`buildTpcBaseReaderFile`).
       // Keeping these an unbounded `T[]` keeps the IR honest against what the
       // emitters actually produce (a paged flag no controller honoured would be
       // a lie — e.g. an unused `page_param/3` that fails `--warnings-as-errors`).
       const paged =
         agg.persistedAs !== "eventLog" &&
         (agg.savingShape ?? "relational") === "relational" &&
-        !isTpcConcrete(agg, aggregates);
+        (live || !isTpcConcrete(agg, aggregates));
       const all: FindIR = {
         ...PLAIN_FIND_FLAGS,
         name: "all",
