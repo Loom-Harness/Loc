@@ -63,8 +63,23 @@ import { isNeverRead, isWrittenBySave } from "./field-access.js";
 export function aggregateServesHistory(agg: Aggregate): boolean {
   if (agg.isAbstract) return false;
   if (!aggregateIsChangeAudited(agg)) return false;
-  if (!agg.members.some(isHistoryDiffProperty)) return false;
-  return true;
+  return withAncestors(agg).some((a) => a.members.some(isHistoryDiffProperty));
+}
+
+/** `agg` and its `extends` ancestors, nearest first, resolved by name among the
+ *  aggregates beside it: no reference is linked yet when a macro asks. */
+function withAncestors(agg: Aggregate): Aggregate[] {
+  const beside = (agg.$container as { members: readonly AstNode[] }).members.filter(
+    (m): m is Aggregate => m.$type === "Aggregate",
+  );
+  const out = [agg];
+  for (let name = agg.superType?.$refText; name !== undefined; ) {
+    const base = beside.find((a) => a.name === name);
+    if (!base || out.includes(base)) break;
+    out.push(base);
+    name = base.superType?.$refText;
+  }
+  return out;
 }
 
 /** AST mirror of `isChangeAudited` (`src/ir/plan/change-audit.ts`), by the
@@ -72,13 +87,17 @@ export function aggregateServesHistory(agg: Aggregate): boolean {
  *  an `observe` member whose body appends an `AuditEntry` of kind `change`
  *  naming the host (`typeName(this)` or the host's name as a literal).  A
  *  capability's observers are cloned into the host by the expander, so
- *  `is changeAudited` and hand-written observers read alike. */
+ *  `is changeAudited` and hand-written observers read alike.  A subtype inherits
+ *  its base's (`inheritBaseCapabilities`). */
 function aggregateIsChangeAudited(agg: Aggregate): boolean {
-  const observers = agg.members.filter((m) => m.$type === "ObserveDecl");
+  const observers = withAncestors(agg).flatMap((host) =>
+    host.members.flatMap((m) => (m.$type === "ObserveDecl" ? [{ host, decl: m }] : [])),
+  );
   const events: ObserveEvent[] = ["onCreate", "onUpdate", "onDelete"];
   return events.every((event) =>
     observers.some(
-      (o) => o.events.includes(event) && o.body.some((st) => recordsChangeOf(agg, st)),
+      ({ host, decl }) =>
+        decl.events.includes(event) && decl.body.some((st) => recordsChangeOf(host, st)),
     ),
   );
 }

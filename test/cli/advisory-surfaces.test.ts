@@ -1,6 +1,7 @@
 // Every surface that reports phase-⑦ diagnostics must agree on what an
-// ADVISORY diagnostic (`src/diagnostics/advisory.ts`) is: advice under a
-// `Suggestions (N):` heading, never part of the warning count.  The human
+// ADVISORY diagnostic (`src/diagnostics/advisory.ts`) is: advice `parse` lists
+// under a `Suggestions (N):` heading and every other command gives the number of,
+// never part of the warning count.  The human
 // `parse` printer did this; `parse --json` counted the advisory under
 // `summary.warnings` with no marker, and `verify` / `snapshot` printed it as a
 // counted `warning` without its file:line locator.  This spawns the real CLI on
@@ -50,7 +51,7 @@ const ONE_ADVISORY = `system S {
 /** The `(warnings, suggestions)` a human stderr stream reports. */
 function humanCounts(stderr: string): { warnings: number; suggestions: number } {
   const footer = /^(\d+) error\(s\), (\d+) warning\(s\)\.$/m.exec(stderr);
-  const sugg = /^Suggestions \((\d+)\):$/m.exec(stderr);
+  const sugg = /^Suggestions \((\d+)\):$/m.exec(stderr) ?? /^(\d+) suggestions?; /m.exec(stderr);
   return { warnings: footer ? Number(footer[2]) : -1, suggestions: sugg ? Number(sugg[1]) : 0 };
 }
 
@@ -71,6 +72,7 @@ describe("advisory diagnostics report identically on every surface", () => {
     const parse = run(["parse", model]);
     expect(parse.status).toBe(0);
     expect(humanCounts(parse.stderr)).toEqual(expected);
+    expect(parse.stderr).toContain(`${model}:4:5 C/Dep:`);
 
     for (const args of [
       ["parse", model, "--json"],
@@ -96,8 +98,8 @@ describe("advisory diagnostics report identically on every surface", () => {
     const snapshot = run(["snapshot", model, "-o", path.join(dir, "snap"), "--dry-run"]);
     for (const r of [verify, snapshot]) {
       expect(humanCounts(r.stderr)).toEqual(expected);
-      // Same printer as `parse` — the advisory line keeps its file:line locator.
-      expect(r.stderr).toContain(`${model}:4:5 C/Dep:`);
+      // `parse` alone lists them, each at its file:line.
+      expect(r.stderr).not.toContain("C/Dep:");
       expect(r.stderr).not.toMatch(/\bwarning: /);
     }
   });

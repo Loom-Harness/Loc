@@ -8,6 +8,8 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
+import { frameworkFacts } from "../../../platform/target-facts.js";
+import { isNeverRead } from "../../../util/field-access.js";
 import { isPrincipalIdTarget } from "../../../util/principal.js";
 import type { AggregateIR, DeclaredSystemIR, TypeIR } from "../../types/loom-ir.js";
 import { tenantField } from "../../util/tenant-field.js";
@@ -62,6 +64,8 @@ export function validateReactIdReferences(sys: DeclaredSystemIR, diags: LoomDiag
     // Aggregates mounted by this deployable's `contextNames` set —
     // UI generators only emit per-aggregate hooks/queries for
     // these; anything outside is unreachable.
+    const ui = sys.uis.find((u) => u.name === d.uiName);
+    const live = frameworkFacts(ui?.framework ?? d.uiFramework)?.frozen === false;
     const mounted = new Set<string>();
     const wantedContexts = new Set(d.contextNames);
     for (const sd of sys.subdomains) {
@@ -81,9 +85,18 @@ export function validateReactIdReferences(sys: DeclaredSystemIR, diags: LoomDiag
       // Aggregate root fields.
       const tenant = tenantField(agg);
       for (const f of agg.fields) {
-        // No form writes a row's own tenant, so it needs no picker.
-        if (f === tenant) continue;
-        checkIdReference(f.type, `${aggName}.${f.name}`, d.name, allAggregates, mounted, diags);
+        // No form writes a row's own tenant, so it needs no picker; a field no read
+        // serves reaches no page.
+        if (f === tenant || isNeverRead(f.access)) continue;
+        checkIdReference(
+          f.type,
+          `${aggName}.${f.name}`,
+          d.name,
+          allAggregates,
+          mounted,
+          diags,
+          live,
+        );
       }
       // Operation parameters.
       for (const op of agg.operations) {
@@ -95,6 +108,7 @@ export function validateReactIdReferences(sys: DeclaredSystemIR, diags: LoomDiag
             allAggregates,
             mounted,
             diags,
+            live,
           );
         }
       }
@@ -104,6 +118,7 @@ export function validateReactIdReferences(sys: DeclaredSystemIR, diags: LoomDiag
       // the same Select picker pattern.
       for (const part of agg.parts) {
         for (const f of part.fields) {
+          if (isNeverRead(f.access)) continue;
           checkIdReference(
             f.type,
             `${aggName}.${part.name}.${f.name}`,
@@ -111,6 +126,7 @@ export function validateReactIdReferences(sys: DeclaredSystemIR, diags: LoomDiag
             allAggregates,
             mounted,
             diags,
+            live,
           );
         }
       }
@@ -125,11 +141,12 @@ function checkIdReference(
   allAggregates: Map<string, AggregateIR>,
   mounted: Set<string>,
   diags: LoomDiagnostic[],
+  live: boolean,
 ): void {
   const inner = unwrap(t);
   if (inner.kind !== "id") {
     if (inner.kind === "array") {
-      checkIdReference(inner.element, source, deployableName, allAggregates, mounted, diags);
+      checkIdReference(inner.element, source, deployableName, allAggregates, mounted, diags, live);
     }
     return;
   }
@@ -161,8 +178,11 @@ function checkIdReference(
   }
   // 2. Target aggregate must be mounted by this deployable's modules
   //    so `use<Target>List()` is importable + the backend can serve
-  //    the list.
+  //    the list.  The reference frontend writes an api module's ids as text, so
+  //    there only a page that links or picks the row needs it
+  //    (`loom.ui-aggregate-unserved`).
   if (!mounted.has(target)) {
+    if (live) return;
     diags.push({
       severity: "error",
       code: "loom.ui-id-ref-unmounted",

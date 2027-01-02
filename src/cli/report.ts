@@ -95,7 +95,7 @@ function irDiagnosticLocator(
 }
 
 /** The phase-⑦ (IR) diagnostic report, printed IDENTICALLY by `parse` and by
- *  `generate system`.
+ *  `generate system`, but for the suggestions, which `parse` alone lists.
  *
  *  It was not: `generate` had its own copy that printed every non-error
  *  diagnostic under one `N warning(s).` footer — so the 12 advisory
@@ -116,7 +116,7 @@ function irDiagnosticLocator(
 export function printIrDiagnostics(
   diagnostics: readonly LoomDiagnostic[],
   sourceTexts?: ReadonlyMap<string, string>,
-  opts: { allWarnings?: boolean } = {},
+  opts: { allWarnings?: boolean; listSuggestions?: boolean } = {},
 ): {
   errors: LoomDiagnostic[];
   warnings: LoomDiagnostic[];
@@ -136,12 +136,18 @@ export function printIrDiagnostics(
   const warnings = diagnostics.filter((d) => d.severity === "warning" && !isAdvisoryCode(d.code));
   for (const line of warningLines(warnings, at, opts.allWarnings ?? false)) console.error(line);
 
-  // Advisory only — the codes in `ADVISORY_CODES` keep their own heading and
-  // never fail the command.  `loom.update-gate-suggestion` is deliberately NOT
+  // Advisory only — the codes in `ADVISORY_CODES` never fail the command, and
+  // say the same on every run.  `ddd parse` and the editor list them; every other
+  // command names their number.  `loom.update-gate-suggestion` is deliberately NOT
   // one of them: an operation that can rewrite a gated field is a security
   // finding, so it prints and counts as a warning above.
   const hints = diagnostics.filter((d) => isAdvisoryCode(d.code));
-  if (hints.length > 0) {
+  if (hints.length > 0 && !opts.listSuggestions) {
+    const n = hints.length;
+    console.error(
+      `${n} suggestion${n === 1 ? "" : "s"}; \`ddd parse\` lists ${n === 1 ? "it" : "them"}.`,
+    );
+  } else if (hints.length > 0) {
     console.error(`\nSuggestions (${hints.length}):`);
     for (const d of hints) console.error(`  ${at(d)}${d.source}: ${d.message}`);
   }
