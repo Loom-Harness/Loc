@@ -99,6 +99,30 @@ function Actor({ actor, me }: { actor: unknown; me: Record<string, unknown> | nu
   return UUID.test(id) ? <IdValue id={id} /> : id;
 }
 
+/** What a command changed; nothing where it changed nothing a reader sees. */
+function Changes({ changes, fields }: { changes: Entry["changes"]; fields: Record<string, HistoryField> }) {
+  const shown = changes.filter((change) => change.field !== "display");
+  if (shown.length === 0) return null;
+  return (
+    <dl className="app-timeline-changes flex flex-col gap-0.5">
+      {shown.map((change) => (
+        <div key={change.field} className="flex flex-wrap gap-x-2">
+          <dt className="w-36 shrink-0 text-muted-foreground">{fields[change.field]?.label ?? words(change.field)}</dt>
+          <dd className="min-w-0 flex-1 basis-36 break-words">
+            {isNothing(change.before) ? null : (
+              <>
+                <Value value={change.before} field={fields[change.field]} />
+                {" → "}
+              </>
+            )}
+            <Value value={change.after} field={fields[change.field]} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** The entries of a record's history, oldest first. */
 export function Timeline({
   entries,
@@ -134,26 +158,7 @@ export function Timeline({
               </>
             ) : null}
           </p>
-          <dl className="app-timeline-changes flex flex-col gap-0.5">
-            {entry.changes
-              .filter((change) => change.field !== "display")
-              .map((change) => (
-                <div key={change.field} className="flex flex-wrap gap-x-2">
-                  <dt className="w-36 shrink-0 text-muted-foreground">
-                    {fields[change.field]?.label ?? words(change.field)}
-                  </dt>
-                  <dd className="min-w-0 flex-1 basis-36 break-words">
-                    {isNothing(change.before) ? null : (
-                      <>
-                        <Value value={change.before} field={fields[change.field]} />
-                        {" → "}
-                      </>
-                    )}
-                    <Value value={change.after} field={fields[change.field]} />
-                  </dd>
-                </div>
-              ))}
-          </dl>
+          <Changes changes={entry.changes} fields={fields} />
         </li>
       ))}
     </ol>

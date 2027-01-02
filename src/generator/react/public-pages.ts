@@ -8,7 +8,7 @@
 // A ui without a public page has none of them: its gate stands around the app.
 
 import { SIGN_IN_FAILED_PARAM } from "../../util/return-to.js";
-import { FOLLOW_OTHER_TABS, sessionT, sessionTexts } from "../_frontend/auth-ui.js";
+import { FOLLOW_OTHER_TABS, sessionTexts } from "../_frontend/auth-ui.js";
 import {
   clientSlot,
   finalizeFrontendModule,
@@ -16,7 +16,6 @@ import {
   gateSlots,
 } from "../_frontend/ts-frontend-symbols.js";
 import { tsImportSlot } from "../_imports/ts.js";
-import { authGateMessage } from "../_walker/i18n-chrome.js";
 import { R } from "./react-symbols.js";
 
 /** The hook a file reads the session through, and its `currentUser` line: the

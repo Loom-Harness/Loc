@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
 } from "react";
 import {
@@ -18,25 +19,53 @@ import {
 /** One stay of the user on a page: over once they are on another path. */
 interface Visit {
   over: boolean;
+  /** The page gives its tab a title of its own. */
+  titled: boolean;
 }
 
 /** Outside a page (a frame), no visit ends. */
-const VisitContext = createContext<Visit>({ over: false });
+const VisitContext = createContext<Visit>({ over: false, titled: false });
 
-function OneVisit({ children }: { children: ReactNode }) {
-  const [visit] = useState<Visit>(() => ({ over: false }));
+/** The title of the app itself, as `index.html` has it. */
+let appTitle: string | undefined;
+
+/** What `children` show is one stay: a page, or the app's word for an address that
+ *  has none. */
+export function OneVisit({ children }: { children: ReactNode }) {
+  const [visit] = useState<Visit>(() => ({ over: false, titled: false }));
   useEffect(() => {
     visit.over = false;
     return () => {
       visit.over = true;
     };
   }, [visit]);
+  useLayoutEffect(() => {
+    appTitle ??= document.title;
+    const read = () => {
+      if (visit.titled) return;
+      const main = document.querySelector("main h1") ?? document.querySelector("main h2");
+      const heading = main?.textContent?.trim();
+      const title = heading || appTitle || "";
+      if (document.title !== title) document.title = title;
+    };
+    read();
+    // The heading of a record's page comes with the record.
+    const seen = new MutationObserver(read);
+    seen.observe(document.querySelector("main") ?? document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => seen.disconnect();
+  }, [visit]);
   return <VisitContext.Provider value={visit}>{children}</VisitContext.Provider>;
 }
 
 /** `Page`, started anew when a parameter of its path changes: what was typed
  *  for one record is not carried to the next.  A changed query string keeps it. */
-export function pagePerPath(Page: LazyExoticComponent<ComponentType>): ComponentType {
+export function pagePerPath(
+  Page: ComponentType | LazyExoticComponent<ComponentType>,
+): ComponentType {
   return function PagePerPath() {
     return (
       <OneVisit key={JSON.stringify(useParams())}>

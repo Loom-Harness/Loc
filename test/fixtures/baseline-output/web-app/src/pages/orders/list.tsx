@@ -22,12 +22,12 @@ export default function OrderList() {
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="orders-list">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
-        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.List.anchor.n0mxf2", "Home")}</RouterLink>
+        <RouterLink to="/" className="app-link">{t("WebApp.page.List.anchor.n0mxf2", "Home")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("Orders.Order.name.other", "Orders")}</p>
       </nav>
       <div className="flex flex-row flex-wrap items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
-        <h2 className="text-2xl font-semibold tracking-tight">{t("Orders.Order.name.other", "Orders")}</h2>
+        <h1 className="text-3xl font-bold tracking-tight">{t("Orders.Order.name.other", "Orders")}</h1>
         <Button onClick={() => navigate("/orders/new")} data-testid="orders-list-create">{t("WebApp.page.List.button.i38a1x", "New order")}</Button>
       </div>
       <>
@@ -58,7 +58,7 @@ export default function OrderList() {
               <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                 { orders.data.items.map((row) => (
                   <TableRow key={ row.id } data-testid={ ("orders-row-" + row.id) }>
-                    <TableCell><RouterLink to={`/orders/${ row.id }`}><IdValue id={ row.id } /></RouterLink></TableCell>
+                    <TableCell><RouterLink to={`/orders/${ row.id }`} className="app-link"><IdValue id={ row.id } /></RouterLink></TableCell>
                     <TableCell><p className="text-sm leading-relaxed">{row.customerId}</p></TableCell>
                     <TableCell><Badge>{ orderStatusLabel(row.status) }</Badge></TableCell>
                     <TableCell><DateTimeValue iso={ row.placedAt } /></TableCell>

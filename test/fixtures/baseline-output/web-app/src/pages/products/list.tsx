@@ -20,12 +20,12 @@ export default function ProductList() {
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="products-list">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
-        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.List.anchor.n0mxf2", "Home")}</RouterLink>
+        <RouterLink to="/" className="app-link">{t("WebApp.page.List.anchor.n0mxf2", "Home")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("Products.Product.name.other", "Products")}</p>
       </nav>
       <div className="flex flex-row flex-wrap items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
-        <h2 className="text-2xl font-semibold tracking-tight">{t("Products.Product.name.other", "Products")}</h2>
+        <h1 className="text-3xl font-bold tracking-tight">{t("Products.Product.name.other", "Products")}</h1>
         <Button onClick={() => navigate("/products/new")} data-testid="products-list-create">{t("WebApp.page.List.button.j7i5mi", "New product")}</Button>
       </div>
       <>
@@ -54,7 +54,7 @@ export default function ProductList() {
               <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                 { products.data.items.map((row) => (
                   <TableRow key={ row.id } data-testid={ ("products-row-" + row.id) }>
-                    <TableCell><RouterLink to={("/products/" + String(row.id))} className="text-primary hover:underline">{row.display}</RouterLink>
+                    <TableCell><RouterLink to={("/products/" + String(row.id))} className="app-link">{row.display}</RouterLink>
     </TableCell>
                     <TableCell><MoneyValue value={ row.price.amount } currency={ row.price.currency } /></TableCell>
                   </TableRow>

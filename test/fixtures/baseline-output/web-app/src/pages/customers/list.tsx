@@ -19,12 +19,12 @@ export default function CustomerList() {
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="customers-list">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
-        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.List.anchor.n0mxf2", "Home")}</RouterLink>
+        <RouterLink to="/" className="app-link">{t("WebApp.page.List.anchor.n0mxf2", "Home")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("Customers.Customer.name.other", "Customers")}</p>
       </nav>
       <div className="flex flex-row flex-wrap items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
-        <h2 className="text-2xl font-semibold tracking-tight">{t("Customers.Customer.name.other", "Customers")}</h2>
+        <h1 className="text-3xl font-bold tracking-tight">{t("Customers.Customer.name.other", "Customers")}</h1>
         <Button onClick={() => navigate("/customers/new")} data-testid="customers-list-create">{t("WebApp.page.List.button.cq54sn", "New customer")}</Button>
       </div>
       <>
@@ -54,7 +54,7 @@ export default function CustomerList() {
               <TableBody className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40">
                 { customers.data.items.map((row) => (
                   <TableRow key={ row.id } data-testid={ ("customers-row-" + row.id) }>
-                    <TableCell><RouterLink to={("/customers/" + String(row.id))} className="text-primary hover:underline">{row.display}</RouterLink>
+                    <TableCell><RouterLink to={("/customers/" + String(row.id))} className="app-link">{row.display}</RouterLink>
     </TableCell>
                     <TableCell><p className="text-sm leading-relaxed">{row.email}</p></TableCell>
                     <TableCell><p className="text-sm leading-relaxed">{row.age}</p></TableCell>

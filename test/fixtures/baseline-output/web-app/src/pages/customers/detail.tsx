@@ -125,13 +125,12 @@ export default function CustomerDetail() {
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="customers-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
-        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
+        <RouterLink to="/" className="app-link">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
     
-        <RouterLink to="/customers" className="text-primary hover:underline">{t("Customers.Customer.name.other", "Customers")}</RouterLink>
+        <RouterLink to="/customers" className="app-link">{t("Customers.Customer.name.other", "Customers")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("WebApp.page.Detail.text.ei31dg", "Detail")}</p>
       </nav>
-      <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.Detail.heading.hw9b7u", "Customer detail")}</h2>
       <>
         { customer.isLoading && (
           <div className="flex flex-col gap-2" aria-hidden="true">
@@ -148,19 +147,19 @@ export default function CustomerDetail() {
         ) }
         { customer.data && !(customer.error instanceof ApiError && customer.error.status === 404) && (
           <div className="flex flex-col gap-4 [&>button]:self-start">
+            <h1 className="text-3xl font-bold tracking-tight">{customer.data.display}</h1>
             <Card>
               <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <KeyValueRow label={t("Customers.Customer.field.username", "Username")} data-testid="customers-detail-username"><p className="text-sm leading-relaxed">{customer.data.username}</p></KeyValueRow>
                 <KeyValueRow label={t("Customers.Customer.field.email", "Email")} data-testid="customers-detail-email"><p className="text-sm leading-relaxed">{customer.data.email}</p></KeyValueRow>
                 <KeyValueRow label={t("Customers.Customer.field.age", "Age")} data-testid="customers-detail-age"><p className="text-sm leading-relaxed">{customer.data.age}</p></KeyValueRow>
-                <KeyValueRow label={t("Customers.Customer.field.display", "Display")} data-testid="customers-detail-display"><p className="text-sm leading-relaxed">{customer.data.display}</p></KeyValueRow>
               </div></CardContent>
             </Card>
-            <div className="flex flex-row items-center gap-2">
+            <div className="flex flex-row flex-wrap items-center gap-2">
               <UpdateCustomerDialog mutation={ updateWrite } id={ id ?? "" } record={ customer.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) deleteCustomer.click({ id: id ?? "" }, undefined, () => { navigate("/customers"); }); }} disabled={deleteCustomer.isPending} aria-busy={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
+            <Button variant="destructive" onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) deleteCustomer.click({ id: id ?? "" }, undefined, () => { navigate("/customers"); }); }} disabled={deleteCustomer.isPending} aria-busy={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
           </div>
         ) }
       </>

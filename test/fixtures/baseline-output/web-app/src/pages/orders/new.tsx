@@ -25,13 +25,13 @@ export default function OrderNew() {
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="orders-new-page">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
-        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.New.anchor.n0mxf2", "Home")}</RouterLink>
+        <RouterLink to="/" className="app-link">{t("WebApp.page.New.anchor.n0mxf2", "Home")}</RouterLink>
     
-        <RouterLink to="/orders" className="text-primary hover:underline">{t("Orders.Order.name.other", "Orders")}</RouterLink>
+        <RouterLink to="/orders" className="app-link">{t("Orders.Order.name.other", "Orders")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("WebApp.page.New.text.2ludo1", "New")}</p>
       </nav>
-      <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.New.heading.9g1249", "Create order")}</h2>
+      <h1 className="text-3xl font-bold tracking-tight">{t("WebApp.page.New.heading.9g1249", "Create order")}</h1>
       <Card>
         <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
