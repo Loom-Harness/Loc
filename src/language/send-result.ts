@@ -39,12 +39,14 @@ export function sendAnswer(ctx: BoundedContext, record: string): SendAnswer | un
     if ((isCommandHandler(m) || isQueryHandler(m)) && isRecordParam(m.params, record)) {
       out.push(m.returnType ? { kind: "declared", type: m.returnType } : undefined);
     } else if (isWorkflow(m)) {
-      // A positional primary create catches the implicit `Start<W>` record,
-      // unless the context declares a record of that name.
-      const implicit = record === startRecordName(m.name) && !declared;
+      // A positional create catches its implicit record (`Start<W>`, `<Name><W>` for a
+      // named one), unless the context declares a record of that name.
       for (const c of m.members) {
         if (c.$type !== "WorkflowCreateDecl" || c.correlation) continue;
-        const positional = implicit && !c.name && !isRecordParam(c.params, record);
+        const positional =
+          !declared &&
+          record === startRecordName(m.name, c.name ?? null) &&
+          !isRecordParam(c.params, record);
         if (!isRecordParam(c.params, record) && !positional) continue;
         out.push(
           c.returnType

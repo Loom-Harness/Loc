@@ -1547,6 +1547,11 @@ export class Elaborator {
         if (isCommandHandler(m) && opId === camelId(opHandler(m.name)))
           return m.returnType ? this.resolveType(m.returnType, scope) : Ty.never;
       }
+    // A workflow's named start is a write like a command; its own start is the
+    // `WorkflowForm`'s.
+    const start = this.index.routedOperation(api, opId);
+    if (start?.own && start.decl.name)
+      return start.decl.returnType ? this.resolveType(start.decl.returnType, scope) : Ty.never;
     return this.apiOperationType(api, opId, scope);
   }
 

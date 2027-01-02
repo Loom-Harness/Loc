@@ -118,7 +118,8 @@ export function routedStart(route: RouteIR, ctx: CommandBusContext): WorkflowSta
  *  implicit `Start<W>` of a positional create, or the declared `command`
  *  record of `create(c: Record)`.  The workflow's command route answers the
  *  slot, so the route claims no slot of its own; a route sending the start
- *  record anywhere else reaches the start (`routedStart`). */
+ *  record anywhere else reaches the start (`routedStart`).  Answers the workflow as that
+ *  start runs it (`CommandStart.wf`): a named one has its own parameters and result. */
 export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): WorkflowIR | undefined {
   const b = route.binding;
   if (b.kind !== "send" || b.context !== ctx.name || route.method.toUpperCase() !== "POST")
@@ -133,10 +134,8 @@ export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): Workflo
   const created = caught.name === "create" ? null : caught.name;
   // The workflow's own command route, or the one a further named create has
   // beside it (`/workflows/<w>/<name>`).
-  return route.path === workflowCommandPath(wf.name, created) &&
-    commandStarts(wf).some((start) => workflowRunPath(start.wf) === route.path)
-    ? wf
-    : undefined;
+  if (route.path !== workflowCommandPath(wf.name, created)) return undefined;
+  return commandStarts(wf).find((start) => workflowRunPath(start.wf) === route.path)?.wf;
 }
 
 /** The workflow starts a workflow `send` or one of `routes` reaches in
