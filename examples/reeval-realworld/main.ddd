@@ -88,6 +88,7 @@ system Conduit {
           precondition bodyGiven: body.trim() != ""
           precondition tagsGivenWithoutBar: tagList.all(t => not t.contains("|"))
           this.title := title
+          slug := `{slugOf(title)}-{id}`
           this.summary := summary
           this.body := body
           this.tagList := tagList
@@ -138,7 +139,7 @@ system Conduit {
         favorited: bool  favoritesCount: int  author: AuthorCard
       }
       response ArticlePage { articles: ArticleCard[]  articlesCount: int }
-      response ArticleView { article: ArticleCard  body: string }
+      response ArticleView { article: ArticleCard  body: string  version: int }
 
       domainService Cards {
         operation reader(p: Profile, me: Profile?): AuthorCard {
@@ -177,23 +178,23 @@ system Conduit {
       }
 
       // `account` is never empty, so a visitor matches no profile.
-      query SearchArticles { author: string?  tag: string?  favorited: string?  limit: int?  offset: int? }
+      query SearchArticles { author: string?  tag: string?  favorited: string?  limit: int = 20  offset: int = 0 }
       queryHandler SearchArticles(q: SearchArticles): ArticlePage requires true {
-        precondition pageInRange: (q.offset ?? 0) >= 0 and (q.limit ?? 20) >= 0 and (q.limit ?? 20) <= 100
+        precondition pageInRange: q.offset >= 0 and q.limit >= 0 and q.limit <= 100
         let me = Profile.findBy(account: currentUser != null ? currentUser.id : "")
         let tagKey = q.tag == null ? null : `|{q.tag}|`
         let rows = Article.all(Matching(q.author, tagKey, q.favorited), sort: [createdAt desc],
-                               page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
+                               page: { offset: q.offset, limit: q.limit })
         let all = Article.all(Matching(q.author, tagKey, q.favorited))
         return ArticlePage { articles: Cards.list(rows, me), articlesCount: all.count }
       }
 
-      query Feed { limit: int?  offset: int? }
+      query Feed { limit: int = 20  offset: int = 0 }
       queryHandler Feed(q: Feed): ArticlePage requires currentUser.id != "" {
-        precondition pageInRange: (q.offset ?? 0) >= 0 and (q.limit ?? 20) >= 0 and (q.limit ?? 20) <= 100
+        precondition pageInRange: q.offset >= 0 and q.limit >= 0 and q.limit <= 100
         let me = Profile.getBy(account: currentUser.id)
         let rows = Article.all(FollowedBy(me.id), sort: [createdAt desc],
-                               page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
+                               page: { offset: q.offset, limit: q.limit })
         let all = Article.all(FollowedBy(me.id))
         return ArticlePage { articles: Cards.list(rows, me), articlesCount: all.count }
       }
@@ -202,7 +203,7 @@ system Conduit {
       queryHandler ReadArticle(q: ReadArticle): ArticleView requires true {
         let me = Profile.findBy(account: currentUser != null ? currentUser.id : "")
         let a = Article.getBy(slug: q.slug)
-        return ArticleView { article: Cards.one(a, me), body: a.body }
+        return ArticleView { article: Cards.one(a, me), body: a.body, version: a.rowVersion }
       }
 
       // The tags of the 500 newest articles: a distinct over a stored list is no query.
@@ -262,16 +263,18 @@ system Conduit {
       commandHandler Publish(cmd: Publish): ArticleView requires currentUser.id != "" {
         let me = Profile.getBy(account: currentUser.id)
         let a = Article.create(title: cmd.title, summary: cmd.description, body: cmd.body, tagList: cmd.tagList, author: me.id)
-        return ArticleView { article: Cards.one(a, me), body: a.body }
+        return ArticleView { article: Cards.one(a, me), body: a.body, version: a.rowVersion }
       }
       // `patch(cmd)` takes the row by id only, and this route names it by slug: merged by hand.
-      command Edit { slug: string  title: string?  description: string?  body: string?  tagList: string[]? }
+      command Edit { slug: string  title: string?  description: string?  body: string?  tagList: string[]?  version: int? }
       commandHandler Edit(cmd: Edit): ArticleView requires currentUser.id != "" {
         let me = Profile.getBy(account: currentUser.id)
         let a = Article.getBy(slug: cmd.slug)
         requires a.author == me.id
+        // This handler's route reads no If-Match, so the version an editor opened travels as a field.
+        precondition notChangedMeanwhile: cmd.version == null or a.rowVersion == cmd.version
         a.revise(cmd.title ?? a.title, cmd.description ?? a.summary, cmd.body ?? a.body, cmd.tagList ?? a.tagList)
-        return ArticleView { article: Cards.one(a, me), body: a.body }
+        return ArticleView { article: Cards.one(a, me), body: a.body, version: a.rowVersion }
       }
 
       command RemoveComment { slug: string  comment: Comment id }
@@ -296,14 +299,14 @@ system Conduit {
         let a = Article.getBy(slug: cmd.slug)
         let old = Favorite.findBy(reader: me.id, article: a.id)
         if old == null { let f = Favorite.create(reader: me.id, article: a.id) }
-        return ArticleView { article: Cards.one(a, me), body: a.body }
+        return ArticleView { article: Cards.one(a, me), body: a.body, version: a.rowVersion }
       }
       command DropFavorite { slug: string }
       commandHandler DropFavorite(cmd: DropFavorite): ArticleView requires currentUser.id != "" {
         let me = Profile.getBy(account: currentUser.id)
         let a = Article.getBy(slug: cmd.slug)
         if let old = Favorite.findBy(reader: me.id, article: a.id) { Favorite.remove(old) }
-        return ArticleView { article: Cards.one(a, me), body: a.body }
+        return ArticleView { article: Cards.one(a, me), body: a.body, version: a.rowVersion }
       }
       command FollowReader { username: string }
       commandHandler FollowReader(cmd: FollowReader): ProfileView requires currentUser.id != "" {
@@ -397,7 +400,8 @@ system Conduit {
     expect(ConduitApi.dropFavorite(slug: slug).article.favorited).toBe(false)
     let c = ConduitApi.addComment(slug: slug, body: "nice")
     expect(c.comment.body).toBe("nice")
-    expect(ConduitApi.edit(slug: slug, body: "changed").article.title).toBe("First post")
+    expect(ConduitApi.edit(slug: slug, body: "changed", version: a.version).article.title).toBe("First post")
+    expect(ConduitApi.edit(slug: slug, body: "late", version: a.version)).toThrow(422)
     expect(ConduitApi.edit(slug: slug, title: "")).toThrow(422)
     ConduitApi.addFavorite(slug: slug)
     ConduitApi.removeArticle(slug: slug)
@@ -468,7 +472,7 @@ system Conduit {
         Text { note }
       }
     }
-    component ArticleForm(slug: string, title: string, about: string, text: string, tags: string) {
+    component ArticleForm(slug: string, title: string, about: string, text: string, tags: string, version: int?) {
       state { newTitle: string = title  newAbout: string = about  newText: string = text  newTags: string = tags  note: string = ""  busy: bool = false }
       action create() {
         busy := true
@@ -479,9 +483,9 @@ system Conduit {
       }
       action change() {
         busy := true
-        match await ConduitApi.edit(slug: slug, title: newTitle, description: newAbout, body: newText, tagList: newTags.split(",").map(t => t.trim()).where(t => t != "")) {
+        match await ConduitApi.edit(slug: slug, version: version, title: newTitle, description: newAbout, body: newText, tagList: newTags.split(",").map(t => t.trim()).where(t => t != "")) {
             ArticleView done => { navigate(Story(done.article.slug)) }
-            else => { busy := false  note := "Title, description and body are needed." }
+            else => { busy := false  note := "Not saved: a field is blank, or the article changed since you opened it." }
         }
       }
       body: Stack {
@@ -577,14 +581,14 @@ system Conduit {
     page Write {
       route: "/editor"
       title: "New article"
-      body: Stack { Heading { "New article", level: 1 }, ArticleForm { slug: "", title: "", about: "", text: "", tags: "" } }
+      body: Stack { Heading { "New article", level: 1 }, ArticleForm { slug: "", title: "", about: "", text: "", tags: "", version: null } }
     }
     page Rewrite(slug: string) {
       route: "/editor/:slug"
       body: Stack {
         Heading { "Edit article", level: 1 },
         QueryView { of: ConduitApi.readArticle(slug: slug), single: true,
-          data: r => ArticleForm { slug: slug, title: r.article.title, about: r.article.description, text: r.body, tags: r.article.tagList.join(", ") } }
+          data: r => ArticleForm { slug: slug, title: r.article.title, about: r.article.description, text: r.body, tags: r.article.tagList.join(", "), version: r.version } }
       }
     }
 
