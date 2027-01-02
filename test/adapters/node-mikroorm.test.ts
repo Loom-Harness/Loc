@@ -790,7 +790,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(entities).toContain("holderName!: string;");
     const reader = files.get("api/o/paymentMethod.repository.ts")!;
     expect(reader).toContain("new CreditCardRepository(work)");
-    expect(reader).toContain("this.creditCardRepo.all()");
+    expect(reader).toContain("this.creditCardRepo.findManyByIds(");
     expect(reader).toContain("results.flat()");
     // The merge is ordered by id and paged globally.
     expect(reader).toContain("findPage(");

@@ -53,7 +53,7 @@ export function withoutBaseReadHandlers<C extends BoundedContextIR>(ctx: C): C {
 
 /** Whether `route` is a written base read: its handler is a base read and it
  *  sits on the base's own slot. */
-export function isBaseReadRoute(route: RouteIR, ctx: BoundedContextIR): boolean {
+function isBaseReadRoute(route: RouteIR, ctx: BoundedContextIR): boolean {
   const name = routeHandlerName(route, ctx);
   const h = (ctx.queryHandlers ?? []).find((q) => q.name === name);
   return h !== undefined && baseReadSlot(h, ctx) === explicitRouteSlot(route);

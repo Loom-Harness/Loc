@@ -2687,7 +2687,7 @@ export class MigrationBackfillRequiredError extends MigrationDestructiveError {
       const field = fieldOf?.(s.schema, s.table, column);
       if (field)
         return [
-          `  migration "backfill-${snake(field.split(" ")[0]!.split(".").at(-1)!)}" { ${field} }`,
+          `  migration "backfill-${snake(field.split(".").at(-1)!)}" { ${field} := <value> }`,
         ];
       // No backfill can name the column: the author writes the statement.
       return s.op === "alterColumnNullable"
@@ -4620,10 +4620,7 @@ function buildMigrationsIn(
             const field = agg.fields.find((f) =>
               storedColumns(f, ctx, "tables").some((c) => c.column === column),
             );
-            if (!field) continue;
-            const value =
-              field.type.kind === "valueobject" ? `${field.type.name} { … }` : "<value>";
-            return `${stepOwner(sysContexts, ctx.name, agg.name)}.${field.name} := ${value}`;
+            if (field) return `${stepOwner(sysContexts, ctx.name, agg.name)}.${field.name}`;
           }
         }
         return undefined;

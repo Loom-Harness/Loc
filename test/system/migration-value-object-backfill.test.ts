@@ -126,7 +126,7 @@ describe("without a step", () => {
     const chain = await record(EMPTY_CHAIN, model(), "initial");
     await expect(
       record(chain, model({ values: ADDRESS, fields: "address: Address" }), "next"),
-    ).rejects.toThrow('migration "backfill-address" { Warehouse.address := Address { … } }');
+    ).rejects.toThrow('migration "backfill-address" { Warehouse.address := <value> }');
   });
 
   it("a part with a constant default needs none", async () => {

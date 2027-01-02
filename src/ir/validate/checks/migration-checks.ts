@@ -70,12 +70,17 @@ export function validateMigrationDataSteps(loom: EnrichedLoomModel, diags: LoomD
     // Unknown field is the AST-level `loom.backfill-unknown-field`.
     if (!field) continue;
     const inner = field.type.kind === "optional" ? field.type.inner : field.type;
-    const refuse = (message: string): void => {
-      diags.push({ severity: "error", code: "loom.backfill-target-invalid", message, source });
-    };
-    const named = { aggregate: intent.aggregate, field: intent.field };
+    const { aggregate, field: name } = intent;
     if (inner.kind === "valueobject" && inner !== field.type) {
-      refuse(diagMessage("loom.backfill-target-invalid#optional-value-object", named));
+      diags.push({
+        severity: "error",
+        code: "loom.backfill-target-invalid",
+        message: diagMessage("loom.backfill-target-invalid#optional-value-object", {
+          aggregate,
+          field: name,
+        }),
+        source,
+      });
       continue;
     }
     const valueObject = inner.kind === "valueobject" && liveContexts(loom, intent.context);
@@ -84,11 +89,20 @@ export function validateMigrationDataSteps(loom: EnrichedLoomModel, diags: LoomD
       // migration builder already fills it with the empty collection when it
       // is added NOT NULL to a populated table — so the step is unnecessary,
       // and the message says that rather than "cannot be backfilled".
-      refuse(
-        isInlineCollectionType(field.type)
-          ? diagMessage("loom.backfill-target-invalid#backfill-collection-needs-none", named)
-          : diagMessage("loom.backfill-target-invalid#backfill-the-field-is-not", named),
-      );
+      diags.push({
+        severity: "error",
+        code: "loom.backfill-target-invalid",
+        message: isInlineCollectionType(field.type)
+          ? diagMessage("loom.backfill-target-invalid#backfill-collection-needs-none", {
+              aggregate,
+              field: name,
+            })
+          : diagMessage("loom.backfill-target-invalid#backfill-the-field-is-not", {
+              aggregate,
+              field: name,
+            }),
+        source,
+      });
       continue;
     }
 
@@ -102,7 +116,8 @@ export function validateMigrationDataSteps(loom: EnrichedLoomModel, diags: LoomD
         severity: "error",
         code: "loom.migration-expr-invalid",
         message: diagMessage("loom.migration-expr-invalid#value-object-parts", {
-          ...named,
+          aggregate,
+          field: name,
           valueObject: inner.kind === "valueobject" ? inner.name : "",
         }),
         source,
@@ -130,23 +145,32 @@ function checkBackfillColumn(
   source: string,
   diags: LoomDiagnostic[],
 ): void {
-  const at = { aggregate: intent.aggregate, field: [intent.field, ...c.path].join(".") };
-  const refuse = (code: LoomDiagnostic["code"], message: string): void => {
-    diags.push({ severity: "error", code, message, source });
-  };
+  const { aggregate } = intent;
+  const field = [intent.field, ...c.path].join(".");
   const renderable = sqlRenderableExpr(c.value);
   if (renderable !== true) {
-    refuse(
-      "loom.migration-expr-invalid",
-      diagMessage("loom.migration-expr-invalid", { ...at, reason: renderable.reason }),
-    );
+    diags.push({
+      severity: "error",
+      code: "loom.migration-expr-invalid",
+      message: diagMessage("loom.migration-expr-invalid", {
+        aggregate,
+        field,
+        reason: renderable.reason,
+      }),
+      source,
+    });
     return;
   }
   if (c.together && readsSibling(c.value)) {
-    refuse(
-      "loom.migration-expr-invalid",
-      diagMessage("loom.migration-expr-invalid#optional-part-not-constant", at),
-    );
+    diags.push({
+      severity: "error",
+      code: "loom.migration-expr-invalid",
+      message: diagMessage("loom.migration-expr-invalid#optional-part-not-constant", {
+        aggregate,
+        field,
+      }),
+      source,
+    });
     return;
   }
   const type: TypeIR = c.nullable ? { kind: "optional", inner: c.type } : c.type;
@@ -160,24 +184,36 @@ function checkBackfillColumn(
       ? nullableSources(c.value, (name) => agg.fields.find((f) => f.name === name)?.type)
       : [];
   if (nullableFrom.length > 0) {
-    refuse(
-      "loom.backfill-type-mismatch",
-      diagMessage("loom.backfill-type-mismatch#optional-source", {
-        ...at,
+    diags.push({
+      severity: "error",
+      code: "loom.backfill-type-mismatch",
+      message: diagMessage("loom.backfill-type-mismatch#optional-source", {
+        aggregate,
+        field,
         sources: nullableFrom.map((n) => `'${n}'`).join(", "),
         example: nullableFrom[0],
       }),
-    );
+      source,
+    });
   } else if (fit !== true && fit.expected === "guid" && fit.got === "string") {
-    refuse(
-      "loom.backfill-type-mismatch",
-      diagMessage("loom.backfill-type-mismatch#guid-literal", at),
-    );
+    diags.push({
+      severity: "error",
+      code: "loom.backfill-type-mismatch",
+      message: diagMessage("loom.backfill-type-mismatch#guid-literal", { aggregate, field }),
+      source,
+    });
   } else if (fit !== true) {
-    refuse(
-      "loom.backfill-type-mismatch",
-      diagMessage("loom.backfill-type-mismatch", { ...at, got: fit.got, expected: fit.expected }),
-    );
+    diags.push({
+      severity: "error",
+      code: "loom.backfill-type-mismatch",
+      message: diagMessage("loom.backfill-type-mismatch", {
+        aggregate,
+        field,
+        got: fit.got,
+        expected: fit.expected,
+      }),
+      source,
+    });
   }
 }
 

@@ -50,7 +50,7 @@ import { lines } from "../../util/code-builder.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { ref } from "../_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
-import { DOMAIN_NAMES, SCHEMA_NAMES } from "../_symbols/plan.js";
+import { camelId, DOMAIN_NAMES, type OpIdTokens, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { mikroRows } from "./emit/mikroorm-rows.js";
@@ -577,7 +577,7 @@ export function buildBaseRoutesFile(
         ]
       : [];
   const tag = derivedRouteTag(base);
-  const idOf = (kind: "find" | "getById"): string => ops.find((o) => o.kind === kind)!.id;
+  const opOf = (kind: "find" | "getById") => ops.find((o) => o.kind === kind)!;
   const mounts = mountedReads(base, ctx);
   const members = read.variants.map(
     (v) =>
@@ -601,7 +601,7 @@ export function buildBaseRoutesFile(
           `      method: "get",`,
           `      path: "/",`,
           `      tags: ["${tag}"],`,
-          `      operationId: "${idOf("find")}",`,
+          `      operationId: "${camelId(opOf("find").idTokens)}",`,
           `      request: { query: ${SCHEMA_NAMES.pageQuery(B)} },`,
           `      responses: {`,
           `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.paged(base.name)} } } },`,
@@ -618,7 +618,7 @@ export function buildBaseRoutesFile(
         ]
       : []),
     ...(mounts("getById")
-      ? byIdRouteLines(B, tag, idOf("getById"), forbiddenResponse("getById"))
+      ? byIdRouteLines(B, tag, opOf("getById").idTokens, forbiddenResponse("getById"))
       : []),
     `  return app;`,
     `}`,
@@ -658,7 +658,7 @@ function baseReadHead(
 function byIdRouteLines(
   B: string,
   tag: string,
-  operationId: string,
+  id: OpIdTokens,
   forbiddenResponse: readonly string[],
 ): string[] {
   return [
@@ -667,7 +667,7 @@ function byIdRouteLines(
     `      method: "get",`,
     `      path: "/{id}",`,
     `      tags: ["${tag}"],`,
-    `      operationId: "${operationId}",`,
+    `      operationId: "${camelId(id)}",`,
     `      request: { params: z.object({ id: ${T.UuidString} }) },`,
     `      responses: {`,
     `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.response(B)} } } },`,
