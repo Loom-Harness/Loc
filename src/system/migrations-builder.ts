@@ -130,7 +130,7 @@ import {
   withColumnNaming,
 } from "../ir/util/column-name.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
-import { onStoringEntities } from "../ir/util/index-column.js";
+import { manualIndexName, onStoringEntities } from "../ir/util/index-column.js";
 import {
   isDiscriminatedTphBase,
   isTpcBase,
@@ -788,7 +788,8 @@ function withEnumMembers(t: TableShape, enumLookup: EnumLookup): TableShape {
 }
 
 function withoutIndexesImpliedByUnique(indexes: IndexShape[]): IndexShape[] {
-  const key = (i: IndexShape): string => JSON.stringify([i.columns, i.using ?? null]);
+  const key = (i: IndexShape): string =>
+    JSON.stringify([i.columns, i.using ?? null, i.words ?? null]);
   const uniqueKeys = new Set(indexes.filter((i) => i.unique && !i.predicate).map(key));
   if (uniqueKeys.size === 0) return indexes;
   return indexes.filter((i) => i.unique || !!i.predicate || !uniqueKeys.has(key(i)));
@@ -2012,7 +2013,7 @@ function indexRenamed(
   if (di.unique !== ai.unique) return false;
   if ((di.predicate ?? "") !== (ai.predicate ?? "")) return false;
   if (di.nullsNotDistinct !== ai.nullsNotDistinct) return false;
-  if (di.using !== ai.using) return false;
+  if (di.using !== ai.using || di.words !== ai.words) return false;
   const mapCol = (c: string): string => colRename.get(c) ?? c;
   const dCols = di.columns.map(mapCol);
   if (dCols.length !== ai.columns.length) return false;
@@ -6316,9 +6317,10 @@ function applyManualIndexes(
     // that is gone names no column, so its database never had it.
     if (!spec.columns.every((c) => c === "id" || fields.some((f) => f.name === c))) continue;
     const columns = spec.columns.map((c) => columnNamed(fields, c));
-    const name = `${table.name}_${columns.join("_")}_idx`;
+    const name = manualIndexName(table.name, columns, spec);
     if (table.indexes.some((i) => i.name === name)) continue;
-    table.indexes.push({ name, table: table.name, columns, unique: false });
+    const words = spec.search ? { words: true as const } : {};
+    table.indexes.push({ name, table: table.name, columns, unique: false, ...words });
   }
 }
 

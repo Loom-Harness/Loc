@@ -69,7 +69,19 @@ export type ParamType =
   | { kind: "bool"; default?: boolean }
   | { kind: "int"; default?: number }
   | { kind: "ref"; of: RefKinds; optional?: true }
-  | { kind: "refList"; of: RefKinds; default?: [] };
+  | { kind: "refList"; of: RefKinds; default?: [] }
+  /** Fields of the declaration another argument names: `[title, note]`, or the macro
+   *  that writes the list (`searchFields(of: Task, except: [note])`).  The names are the
+   *  macro's to look up. */
+  | { kind: "fields"; macro: string; optional: true };
+
+/** A list of fields left to a macro. */
+export interface FieldsCall {
+  readonly macro: string;
+  /** The declaration named; absent for each one the outer call is for. */
+  readonly of?: string;
+  readonly except: readonly string[];
+}
 
 /** The declaration kind(s) a ref argument resolves against — one kind, or a
  *  list for a POLYMORPHIC argument (`pagedHandler(of: <Criterion |
@@ -124,7 +136,9 @@ type ParamValue<T extends ParamType> = T extends { kind: "string" }
           ? unknown
           : T extends { kind: "refList" }
             ? readonly unknown[]
-            : never;
+            : T extends { kind: "fields" }
+              ? FieldsCall | readonly string[] | undefined
+              : never;
 
 /** Context passed to a macro's `expand` function.  `target` is the
  * host AST node (an `Aggregate` for trait macros, `Ui` for

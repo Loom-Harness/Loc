@@ -461,7 +461,8 @@ function lowerPage(
       body = lowerExpr(prop.expr, env);
       deriveApiFormOf(body);
     } else if (prop.$type === "StateBlock") {
-      for (const f of prop.fields) state.push(lowerStateField(f, env));
+      const kept = prop.persist === "url" ? ({ persist: "url" } as const) : {};
+      for (const f of prop.fields) state.push({ ...lowerStateField(f, env), ...kept });
     } else if (prop.$type === "PageMenuMeta") {
       // Only the scaffold macros synthesise it; no source spells it.
       menuMeta = {

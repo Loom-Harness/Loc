@@ -163,6 +163,10 @@ describe("generate system — files the model no longer produces", () => {
       );
     expect(summary, regen.stdout).not.toBeNull();
     const count = Number(summary![1]);
+    // What the image build still compiles is named, a note is not.
+    expect(regen.stdout).toContain(`\n  ${staleHandler}\n`);
+    expect(regen.stdout).toContain(`\n  ${stalePage}\n`);
+    expect(regen.stdout).toMatch(/The image build compiles \d+ of these source file\(s\)/);
     expect(fs.existsSync(path.join(out, staleHandler!))).toBe(true);
     expect(fs.existsSync(path.join(out, stalePage!))).toBe(true);
     // The renamed successors are there.

@@ -371,7 +371,8 @@ export function fillBlock(
   const inner = unwrapOpt(t);
   const lines: string[] = [];
   const accessor = `${inputVar}.${path}`;
-  if (live && inner.kind === "primitive" && inner.name === "File") return [];
+  const item = inner.kind === "array" ? unwrapOpt(inner.element) : inner;
+  if (live && item.kind === "primitive" && item.name === "File") return [];
 
   if (inner.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, inner.name);

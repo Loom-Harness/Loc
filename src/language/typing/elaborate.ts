@@ -70,6 +70,7 @@ import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
+import { MATCHES_FN } from "../../util/word-search.js";
 import { apiCoveredSubdomain } from "../api-subdomain.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
@@ -215,7 +216,7 @@ import { isAnyOperation } from "../operation-decl.js";
 import { resolvePageLink } from "../page-link.js";
 import { answeredEntity } from "../response-entity.js";
 import { sendAnswer } from "../send-result.js";
-import { isServedOperation } from "../served-operation.js";
+import { isServedOperation, restCreate, restCreateOpName } from "../served-operation.js";
 import { stateAround } from "../state-around.js";
 import { stdFunction } from "../stdlib.js";
 import { tenantIdTargetAt } from "../tenant-type.js";
@@ -354,19 +355,6 @@ const isE2eClient = (name: string): boolean => name === "ui";
 
 /** The handle `ui.workflows.<wf>(…)` reserves for the workflow forms. */
 const UI_WORKFLOWS_HANDLE = "workflows";
-
-/** The create `POST /<aggs>` serves: the canonical (unnamed) `create`, or an
- *  event-sourced aggregate's first (the backends' `emitsRestCreate`). */
-function restCreate(agg: Aggregate): Create | undefined {
-  const creates = agg.members.filter(isCreate);
-  return creates.find((c) => !c.name) ?? (agg.persistedAs === "eventLog" ? creates[0] : undefined);
-}
-
-/** The name the REST create is known by in the operationId (`create`, or an
- *  event-sourced aggregate's named factory). */
-function restCreateOpName(agg: Aggregate): string {
-  return restCreate(agg)?.name ?? "create";
-}
 
 /** The public operation `name` of `agg` or an ancestor: the verb the e2e
  *  clients call on a record. */
@@ -2409,6 +2397,7 @@ export class Elaborator {
       : undefined;
     if (uiFn) return this.resolveType(uiFn.returnType, scope);
     if (durationUnitOf(name)) return Ty.prim("duration");
+    if (name === MATCHES_FN) return Ty.prim("bool");
     // `snapshot(row)` — the snapshot record of an aggregate row (opaque: its
     // members are the wire's, carried by the IR plan, not the typing pass);
     // `changes(a, b)` — the list of field changes between two snapshots.

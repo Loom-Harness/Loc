@@ -1,0 +1,9 @@
+system Shop {
+  subdomain Core {
+    context Ordering has handlers {
+      aggregate Task has crud { title: string  rank: int }
+      criterion Found(q: string) of Task = matches(q, rank)
+    }
+  }
+}
+language Domain { term Task { plural: Tasks } }

@@ -36,6 +36,13 @@ function indexColumnObstacle(
   return null;
 }
 
+/** The name of the index a manual spec makes on `table`. */
+export const manualIndexName = (
+  table: string,
+  columns: readonly string[],
+  spec: Pick<ManualIndexIR, "search">,
+): string => `${table}_${columns.join("_")}${spec.search ? "_search" : ""}_idx`;
+
 /** Manual indexes moved to the entities whose tables hold their columns
  *  (`storingAggregates`); one naming a contained part stays on the part. */
 export function onStoringEntities(

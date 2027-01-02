@@ -142,6 +142,7 @@ import {
   checkStampedFields,
   checkStampFields,
   checkStatementPlacement,
+  checkStatePersist,
   checkStorageType,
   checkStoreActionCallArgs,
   checkStringPlaceholders,
@@ -177,6 +178,7 @@ import {
   checkValueObject,
   checkValueObjectCycles,
   checkValueSites,
+  checkWordSearch,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -538,6 +540,8 @@ export class DddValidator {
     guard("nullable-receivers", model, () => checkNullableReceivers(model, accept));
     // A5 duration constructors (days/hours/minutes): arity + int amount.
     guard("duration-constructors", model, () => checkDurationConstructors(model, accept));
+    // `matches(q, …fields)`: where it stands and what it takes.
+    guard("word-search", model, () => checkWordSearch(model, accept));
     // An integer literal the `INT` terminal could not hold exactly — the
     // written digits are already lost by the time any emitter runs
     // (loom.integer-literal-imprecise).
@@ -558,6 +562,7 @@ export class DddValidator {
     guard("gateway-apps", model, () => checkAppsPrimitive(model, accept));
     guard("page-elements", model, () => checkPageElements(model, accept));
     guard("page-routes", model, () => checkPageRoutes(model, accept));
+    guard("state-persist", model, () => checkStatePersist(model, accept));
     // A `Table` over a paged read that shows no pager (loom.table-paged-read).
     guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));
     guard("table-keys", model, () => checkTableKeys(model, accept));

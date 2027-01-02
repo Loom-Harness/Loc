@@ -40,8 +40,10 @@ export const UNLOCATED_READ_PINS: Readonly<Record<string, readonly string[]>> = 
 
 /** Reads the model declares and node emits, but nothing in the app calls: a
  *  retrieval no handler names, and one its handler serves through the paged twin.
+ *  So is the plain read of a list with filters, whose handler reads through them.
  *  No request reaches them, so they prove nothing about one.  Ratchets both ways. */
 export const UNCALLED_READ_PINS: Readonly<Record<string, readonly string[]>> = {
+  "corpus/list-filters": ["Org.all", "Person.all", "Task.all", "Sheet.all"],
   "corpus/principal-read-filter": ["WorkOrder.MyOpenWork"],
   "corpus/principal-read-routes": ["Job.OpenMine"],
 };

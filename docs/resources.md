@@ -146,6 +146,9 @@ resource ordersDb {
 }
 ```
 
+`Entity.search(a, b)` indexes the words of string fields, for `matches(q, a, b)`
+([word search](language-reference/10-repositories-and-queries.md#word-search--matches)).
+
 An entry names a field stored as a column of that name. A field with none is
 refused (`loom.resource-index-no-column`): a reference collection (`X id[]`, a
 join table already indexed on the referenced id), a value object (one column per

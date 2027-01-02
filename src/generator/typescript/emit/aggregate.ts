@@ -1453,7 +1453,8 @@ function renderEntity(
             ...(e.createUsesUser ? [`currentUser: ${TT.User}`] : []),
           ].join(", ")}): void {`,
           renderTsStatements(
-            esCreate.statements,
+            // The gates are the caller's: `new<Agg>` judges them (`gates-builder.ts`).
+            esCreate.statements.filter((s) => s.kind !== "requires"),
             emitProvenance && e.functions,
             {
               emitTrace,

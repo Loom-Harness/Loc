@@ -22,6 +22,45 @@ export function isPrincipalIsSystem(e: ExprIR): boolean {
   );
 }
 
+const truth = (value: boolean): ExprIR => ({ kind: "literal", lit: "bool", value: String(value) });
+const truthOf = (e: ExprIR): boolean | undefined =>
+  e.kind === "literal" && e.lit === "bool" ? e.value === "true" : undefined;
+
+/** `gate` as a person meets it: `currentUser.isSystem` is false, and what that
+ *  decides is gone.  A gate only the system principal passes is the literal
+ *  `false`. */
+export function gateForPerson(gate: ExprIR): ExprIR {
+  if (isPrincipalIsSystem(gate)) return truth(false);
+  switch (gate.kind) {
+    case "paren": {
+      const inner = gateForPerson(gate.inner);
+      return truthOf(inner) === undefined ? { ...gate, inner } : inner;
+    }
+    case "unary": {
+      const operand = gateForPerson(gate.operand);
+      const known = gate.op === "!" ? truthOf(operand) : undefined;
+      return known === undefined ? { ...gate, operand } : truth(!known);
+    }
+    case "binary": {
+      const left = gateForPerson(gate.left);
+      const right = gateForPerson(gate.right);
+      const l = truthOf(left);
+      const r = truthOf(right);
+      if (gate.op === "||" || gate.op === "&&") {
+        const decides = gate.op === "||";
+        if (l === decides || r === decides) return truth(decides);
+        if (l !== undefined) return right;
+        if (r !== undefined) return left;
+      }
+      if (l !== undefined && r !== undefined && (gate.op === "==" || gate.op === "!="))
+        return truth((l === r) === (gate.op === "=="));
+      return { ...gate, left, right };
+    }
+    default:
+      return gate;
+  }
+}
+
 /** Is this expression node `currentUser.role`? */
 export function isPrincipalRoleRead(e: ExprIR): boolean {
   return (

@@ -323,7 +323,7 @@ end
 
 ## The queryable subset
 
-A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `and` / `or` / `not`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), membership in a list parameter (`ids.contains(this.<column>)` — `<column> IN (…)`, node only), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). On an optional column these text tests need no null guard: a row with an empty value does not match `this.nick.contains(q)` and matches `not this.nick.contains(q)`. Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
+A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `and` / `or` / `not`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), membership in a list parameter (`ids.contains(this.<column>)` — `<column> IN (…)`, node only), a word search over the row's text fields ([`matches`](#word-search--matches), node only), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). On an optional column these text tests need no null guard: a row with an empty value does not match `this.nick.contains(q)` and matches `not this.nick.contains(q)`. Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
 
 ```ddd
 // rejected: `.count` on a list is a projection needing a subquery
@@ -343,6 +343,34 @@ Sibling codes: `loom.criterion-not-selectable`, the `loom.retrieval-where-*` twi
 The oracle comes in two halves, because a predicate and a value are different questions. `firstNonQueryableNode` asks "could this node reach SQL at all", which is right for a comparison OPERAND. `firstNonQueryablePredicate` (same file) asks the PREDICATE question: every leaf must TEST a column — a comparison with a column-rooted operand, a bare boolean column (`this.active`, `this.flags.active`), a `.contains(<value>)` membership, a bool-returning queryable intrinsic (`this.path.startsWith(p)`), or an authorization sentinel — combined with `and` / `or` / `not`. So `where true`, `where f` (a `bool` parameter), `where currentUser.isAdmin` and `where 1 == 1` are refused: every relational lowerer's output vocabulary is `<fn>(<column>, <value>)`, with no bare-value position for them to land in.
 
 A column the queries filter on with no covering index is listed under `Suggestions:` (`loom.index-suggestion`); it never affects the exit code.
+
+### Word search — `matches`
+
+`matches(q, title, author, note)` holds where every word of `q` starts a word in one of the fields. It stands in a `criterion`, or in the `where` of a `retrieval` or a `projection`, next to any other condition; row rules, tenancy, soft delete, paging and the total count apply to it as to every condition.
+
+```ddd
+criterion BookWords(q: string?) of Book = matches(q, title, author, note)
+
+resource shelf { for: Library, kind: state, use: primary, index: [Book.search(title, author, note)] }
+```
+
+```ts
+// library/book.repository.ts
+const bookWordsCriterion = (q: string | null) =>
+  wordMatch(q, schema.books.title, schema.books.author, schema.books.note);
+```
+
+- **Words.** Upper and lower case are equal. A word is a run of letters and digits, so `4711` and `inv-4711` both find `INV-4711`, and `ann example` finds `ann@example.com`. `inv` finds `Invoice`; `voice` does not.
+- **Every word, any field.** `tolk ring` finds a book whose title holds "Rings" and whose author is "Tolkien". The order of the words does not matter, and there is no stemming.
+- **Nothing asked.** An empty `q`, one without a letter or digit, and an absent one match every row. An empty field holds no words.
+- **Limits.** A word counts by its first 255 characters, and the fields of a row by their first 250,000 characters together.
+- **Storage.** The database searches columns. Rows kept as a JSON document or as an event stream are searched in the app, by the same rule, after they are read.
+- **Letters outside ASCII** are lowered by the database, so a database created with the locale `C` finds only those that are stored in lower case.
+
+The fields are string fields of the row, or of the row an `exists` binds, read directly. A field with a `mask unless`, its own or one a subtype declares, is refused (`loom.word-search-masked`): a hit would tell a caller who may not read it a word of its value. `loom.word-search-position` refuses `matches` outside a query condition, `loom.word-search-args` the wrong arguments.
+
+The index is optional, as every index: without it the query is right and slow, and `loom.index-suggestion` names the one to add. It serves a search over the same fields in the same order. Node only: a frozen target refuses both the search and its index (`loom.target-frozen-unsupported`).
+<!-- gate: `test/fixtures/corpus/word-search.ddd`, `test/ir/word-search.test.ts`, `test/kit/node-words.test.ts` -->
 
 ### Comparing against a nullable value
 

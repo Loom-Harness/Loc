@@ -507,6 +507,30 @@ export const messages = {
     `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
     `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
     `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
+  "loom.ui-control-binding#select-options": (p: { site: unknown; state: unknown }) =>
+    `${p.site}: this \`SelectField\` has nothing to offer.  Without \`options:\` it offers the ` +
+    `values of an enum, Yes and No, or the records of a reference, and '${p.state}' holds none ` +
+    `of them.  Write the options: \`options: ["Small", "Large"]\`.`,
+  "loom.ui-control-binding#select-several": (p: { site: unknown; state: unknown }) =>
+    `${p.site}: '${p.state}' holds a list, and this \`SelectField\` picks one value.  Add ` +
+    `\`multiple: true\`.`,
+  "loom.ui-control-binding#select-one": (p: { site: unknown; state: unknown }) =>
+    `${p.site}: \`multiple: true\` picks several values, and '${p.state}' holds one.  Make it a ` +
+    `list (\`Status[]?\`), or leave \`multiple:\` out.`,
+  "loom.ui-control-binding#date": (p: { site: unknown }) =>
+    `${p.site}: \`DateField\` binds a day, so \`bind:\` names a state field of type \`date\` or ` +
+    `\`date?\`.  The days of a \`datetime\` are a \`DateRangeField { from: …, before: … }\`.`,
+  "loom.ui-control-binding#range": (p: { site: unknown }) =>
+    `${p.site}: \`DateRangeField\` binds the two ends of a range, each a state field that may hold ` +
+    `no value: \`from:\` and \`to:\` of type \`date?\`, or \`from:\` and \`before:\` of type ` +
+    `\`datetime?\`, where \`before:\` is the moment after the last day.`,
+  "loom.ui-control-binding#page": (p: { site: unknown }) =>
+    `${p.site}: a change in a \`FilterBar\` puts the list back on its first page, so \`page:\` ` +
+    `names the \`int\` state field the list's page number is in.`,
+  "loom.ui-control-binding#form-input": (p: { site: unknown; input: unknown }) =>
+    `${p.site}: \`${p.input}\` is an input of a form and does not filter a list.  A \`FilterBar\` ` +
+    `holds \`Field\`, \`SelectField\`, \`NumberField\`, \`DateField\`, \`DateRangeField\` and ` +
+    `\`Toggle\`.`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown; form: unknown }) =>
     `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate, a workflow's instances or a ` +
     `projection by name, which this ui's target does not render.  A page there reads an api: ` +

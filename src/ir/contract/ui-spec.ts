@@ -179,6 +179,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     moneyZero: drop,
     withCopy: drop,
     stdlibSnapshot: drop,
+    stdlibMatches: drop,
     resultType: typeRule,
     callKind: oneOf(UI_CALL_KINDS, "a UI body calls no domain code"),
     wfScope: deny("a workflow helper never ships to a frontend"),
@@ -210,6 +211,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       ),
       errorStatuses: keep,
       tenantLink: keep,
+      sortColumns: keep,
       sent: pageApiSentRule,
       kind: keep,
       aggregate: keep,
@@ -384,7 +386,12 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
 });
 
 const param = record<ParamIR>("ParamIR", { name: keep, type: typeRule, default: expr });
-const state = record<StateFieldIR>("StateFieldIR", { name: keep, type: typeRule, init: expr });
+const state = record<StateFieldIR>("StateFieldIR", {
+  name: keep,
+  type: typeRule,
+  init: expr,
+  persist: keep,
+});
 const derived = record<DerivedIR>("DerivedIR", { name: keep, type: typeRule, expr });
 const action = record<ActionIR>("ActionIR", { name: keep, params: list(param), body: stmts });
 

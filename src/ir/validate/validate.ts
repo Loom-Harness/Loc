@@ -245,6 +245,7 @@ import { validateTenantScopes } from "./checks/tenant-scope-checks.js";
 import {
   validateAggregateTestBodies,
   validateContextIntegrationTests,
+  validateTestForeignAggregates,
   validateTestStatementVocabulary,
 } from "./checks/test-checks.js";
 import { validateTestClock } from "./checks/test-clock-checks.js";
@@ -267,10 +268,12 @@ import { validateUnionReturnMatch } from "./checks/union-return-match-checks.js"
 import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-checks.js";
 import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
+import { validateUrlState } from "./checks/url-state-checks.js";
 import { validateValueObjectAccess } from "./checks/value-object-access-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWalkedLists } from "./checks/walked-list-checks.js";
 import { validateWithOrg } from "./checks/with-tenant-checks.js";
+import { validateWordSearch } from "./checks/word-search-checks.js";
 import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
   validateBareListReads,
@@ -297,6 +300,7 @@ export { firstNonQueryableNode } from "./checks/shared.js";
 import { inLanguageOf } from "../../util/naming.js";
 import { contextView } from "../util/tenancy-view.js";
 import { validateCreatePosition } from "./checks/create-position-checks.js";
+import { validateFilterControls } from "./checks/filter-control-checks.js";
 import { validateInstanceViews } from "./checks/instance-view-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validateOrgSwitch } from "./checks/org-switch-checks.js";
@@ -470,6 +474,7 @@ function validateLoomModelIn(
     validatePageCalls(sys, diags);
     perTenancy(sys, diags, validateOrgSwitch);
     validateInstanceViews(sys, diags);
+    validateFilterControls(sys, diags);
     validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).
@@ -619,12 +624,14 @@ function validateLoomModelIn(
     validateEventStreamReads(c, diags);
     validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
+    validateWordSearch(c, diags);
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);
     validatePartListOrder(c, diags);
     validateResponseRecords(c, diags);
     validateAggregateTestBodies(c, diags);
+    validateTestForeignAggregates(c, diags, [...allContexts(loom)]);
     validateTestStatementVocabulary(c, diags);
     validateContextIntegrationTests(c, diags);
     // The cross-context-repository gate needs the sibling contexts, so this
@@ -803,6 +810,7 @@ function validateLoomModelIn(
   // archetype slot.  IR-level so it covers every frontend at once.
   validateUiPageIdentity(loom, diags);
   validateStores(loom, diags);
+  validateUrlState(loom, diags);
   validateAbsentStateWrites(loom, diags);
   // `if` STATEMENT placement (M-FT.11): the four spine backends render it; an
   // elixir-hosted context and every ui body are refused here rather than

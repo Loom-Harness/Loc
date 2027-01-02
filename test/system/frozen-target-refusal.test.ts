@@ -95,6 +95,10 @@ describe("loom.target-frozen-unsupported", () => {
       "primitive-nav",
       "primitive-nav-section",
       "primitive-nav-link",
+      "primitive-choice-field",
+      "primitive-date-range-field",
+      "primitive-draft-field",
+      "primitive-filter-bar",
     ]);
   });
 

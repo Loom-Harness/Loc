@@ -1,0 +1,7 @@
+{
+  "Status.value.Done": "Terminé",
+  "Task.field.assignee": "Responsable",
+  "Task.field.done": "Fait",
+  "Task.field.due": "Échéance",
+  "Task.field.status": "État"
+}

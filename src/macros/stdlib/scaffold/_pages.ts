@@ -8,6 +8,7 @@ import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectSystemMembers } from "../../../language/composed-roots.js";
 import {
   type Api,
+  type EnumDecl,
   isAggregate,
   isArea,
   isBoundedContext,
@@ -18,6 +19,7 @@ import {
   isRouteProp,
   type TypeRef,
 } from "../../../language/generated/ast.js";
+import { restCreate } from "../../../language/served-operation.js";
 import { boundDecl, isBoundDecl, tenancyDecls } from "../../../language/tenancy-scope.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
@@ -29,6 +31,7 @@ import type {
   BoundedContext,
   Expression,
   Page,
+  StateFieldSpec,
   Ui,
   Workflow,
 } from "../../api/index.js";
@@ -42,6 +45,7 @@ import {
   idRef,
   intLit,
   modelTextExpr,
+  namedType,
   nameRefExpr,
   originOf,
   page,
@@ -63,6 +67,7 @@ import {
   scaffoldWorkflowsIndex,
 } from "./_body-builders.js";
 import { dashboardFieldsFor } from "./_dashboard-shared.js";
+import { formGate } from "./_form-gate.js";
 import {
   hasScaffoldHandler,
   instanceGetHandlerName,
@@ -74,6 +79,7 @@ import {
   replacedWrites,
 } from "./_handlers-shared.js";
 import { siteLinks } from "./_links.js";
+import { fitsAddress, listControls } from "./_list-controls.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 import { ownCommands } from "./_routed-commands.js";
 
@@ -156,6 +162,16 @@ function pageKeyType(type: TypeRef, ctx: BoundedContext, facts: MacroFacts | und
     : cloneTypeRef(type);
 }
 
+/** `type`, of the enum `decl`, on a page: with the context that holds the enum, since a
+ *  page stands in none, and carried to it, since the clone stands nowhere near. */
+function enumType(type: TypeRef, decl: EnumDecl): TypeRef {
+  const home = decl.$container;
+  const name = isBoundedContext(home) ? `${home.name}.${decl.name}` : decl.name;
+  const out = namedType(name, { array: type.array, optional: type.optional });
+  (out.base as { target: unknown }).target = { $refText: name, ref: decl };
+  return out;
+}
+
 /** Whether the author wrote the New page of `agg`: a page at its address. */
 function writesNewPage(ui: Ui, agg: Aggregate): boolean {
   const route = `/${routeSegmentFor(agg.name)}/new`;
@@ -180,8 +196,12 @@ export function pagesForAggregate(
   const replaced = replacedWrites(from, agg);
   const commands = ownCommands(apis, agg, replaced);
   // The New page sends whatever stands at the create's route.
+  const create = commands.create
+    ? formGate(commands.create.handler, commands.create.handler)
+    : formGate(restCreate(agg), agg);
   const creates =
-    commands.create !== undefined || (!commands.taken.create && ![...replaced].some(isCreate));
+    !create.systemOnly &&
+    (commands.create !== undefined || (!commands.taken.create && ![...replaced].some(isCreate)));
   const written = !creates && writesNewPage(ui, agg);
   if (commands.noCreate && !written) {
     warn?.(
@@ -212,6 +232,15 @@ export function pagesForAggregate(
   // so it ports to the client unchanged.
   const listGate = listReadGateForAggregate(agg);
   const list = listShapeForAggregate(agg);
+  const ctx = agg.$container as BoundedContext;
+  const controls = listControls(agg, ctx);
+  const filters = (controls?.states ?? []).map(
+    (f): StateFieldSpec => ({
+      name: f.name,
+      type: "string",
+      typeRef: f.enum ? enumType(f.type, f.enum) : pageKeyType(f.type, ctx, facts),
+    }),
+  );
   return [
     page({
       name: "List",
@@ -226,6 +255,7 @@ export function pagesForAggregate(
         creates: creates || written,
         label: list.label,
         leftOut: list.leftOut,
+        ...(controls ? { controls } : {}),
       }),
       // The interactive-table sort/page state (M-T1.1):
       // `sortKey`/`sortDir` (string-init "", unsorted) drive column sort;
@@ -236,7 +266,15 @@ export function pagesForAggregate(
       // (M-T1.3 Defect B), so a `page` state field parses and round-trips
       // through `unfold`.  Left as `pageNum` because renaming it is emitted-
       // output churn across six frontends for no behavioural gain.
-      state: ["sortKey", "sortDir", { name: "pageNum", type: "int", init: 1 } as const],
+      // The address holds them, and the filters of the list: a link shows the same rows,
+      // and Back undoes a change.  One the app reads itself (`lang`) stays with the page.
+      urlState: [
+        ...filters.filter(fitsAddress),
+        "sortKey",
+        "sortDir",
+        { name: "pageNum", type: "int", init: 1 } as const,
+      ],
+      state: filters.filter((f) => !fitsAddress(f)),
       menu: {
         section: menuSection(agg),
         // The sidebar entry is the aggregate's plural NAME — a model fact, so
@@ -249,7 +287,8 @@ export function pagesForAggregate(
           page({
             name: "New",
             route: `/${pluralSnake}/new`,
-            body: scaffoldNewForm(aggName, links, {
+            requires: create.requires,
+            body: scaffoldNewForm(agg, links, {
               api,
               command: commands.create,
               registry: isTenantRegistry(agg),
@@ -352,7 +391,7 @@ export function pagesForWorkflowInstances(
       route: `/workflows/${slug}/instances`,
       requires: gate(),
       body: scaffoldInstanceList(wf, links, api, paged, outside(wf.name, ctx, facts)),
-      ...(paged ? { state: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
+      ...(paged ? { urlState: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
       menu: {
         section: menuSection(wf),
         label: stringLit(`${humanize(wfName)} Instances`),
@@ -371,11 +410,18 @@ export function pagesForWorkflowInstances(
 
 /** The page that starts `wf`, through the api's start route (`routes(of:)` writes
  *  one per workflow with a command create), named by the `record` it sends. */
-export function pageForWorkflow(wf: Workflow, ui: Ui, api: string, record: string): Page {
+export function pageForWorkflow(
+  wf: Workflow,
+  ui: Ui,
+  api: string,
+  record: string,
+  requires: Expression | undefined,
+): Page {
   const start = { api, call: camelId(opHandler(record)) };
   return page({
     name: `${upperFirst(wf.name)}Workflow`,
     route: `/workflows/${snake(wf.name)}`,
+    requires,
     body: scaffoldWorkflowForm(wf.name, siteLinks(ui), start),
     menu: {
       section: menuSection(wf),

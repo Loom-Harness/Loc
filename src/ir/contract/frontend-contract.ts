@@ -68,7 +68,7 @@ import {
 } from "../util/api-surface.js";
 import { awaitedCallsOf, awaitingHosts, awaitingStoreActions } from "../util/awaited-calls.js";
 import { allUiBodies } from "../util/bodies.js";
-import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
   type ContractResponseField,
@@ -79,11 +79,19 @@ import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { nullableSelectFields } from "../util/join-read.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
-import { clientActionGates, maskedPatchParams, maskedWrites } from "../util/op-gates.js";
+import {
+  clientActionGates,
+  maskedPatchParams,
+  maskedWrites,
+  personActionGates,
+} from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
+import { resolvedRouteOperations } from "../util/route-operations.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
+import { sortableFields } from "../util/sortable-fields.js";
+import { urlState } from "../util/url-state.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
@@ -310,6 +318,9 @@ interface OperationFacts extends StoredParamFacts {
    *  `currentUser` and constants (`clientActionGates`) — a frontend with a
    *  verified session hides the trigger of a caller they refuse. */
   clientGates?: ExprIR[];
+  /** In place of `clientGates`, where a gate reads `currentUser.isSystem`: what a
+   *  person meets of the gates (`personActionGates`). */
+  personGates?: ExprIR[];
   /** On an `operation`: the masked fields it always writes (`maskedWrites`).  A
    *  record that answers one of them `null` was loaded by a caller who always
    *  gets 403 for it, so a frontend hides the trigger. */
@@ -343,6 +354,38 @@ function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
         if (linkOnly.has(`${op.apiName}.${op.operationId}`)) op.tenantLink = true;
       }),
     );
+  }
+}
+
+/** Put the columns a paged read sorts by on the contract's copy of a call whose
+ *  `sortKey:` is a state the page's address holds: an address may name any. */
+function markSortColumns(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  /** The context that answers each route, by its api, method and path: another may hold an
+   *  aggregate of the same name, and another api may route the same path. */
+  const homes = new Map(
+    sys.apis.flatMap((api) =>
+      resolvedRouteOperations(api.routes, contexts).map(
+        (r) => [`${api.name} ${r.operation.method} ${r.operation.path}`, r.context] as const,
+      ),
+    ),
+  );
+  for (const page of uis.flatMap((ui) => ui.pages)) {
+    const held = new Set(urlState(page.state).map((f) => f.name));
+    if (held.size === 0) continue;
+    walkExprDeep(page.body, (e) => {
+      if (e.kind !== "call" || e.callKind !== "page-api-op") return;
+      const key = e.args[(e.argNames ?? []).indexOf("sortKey")];
+      if (key?.kind !== "ref" || !held.has(key.name)) return;
+      const op = e.pageApiOp;
+      const rows = op.responseType && pagedReturn(op.responseType)?.arg;
+      const name = rows && "name" in rows ? rows.name : op.aggregate;
+      const home = homes.get(`${op.apiName} ${op.method.toUpperCase()} ${op.path}`);
+      const columns = (home?.aggregates ?? [])
+        .filter((a) => a.name === name)
+        .flatMap(sortableFields);
+      if (columns.length > 0) op.sortColumns = [...new Set(columns)];
+    });
   }
 }
 
@@ -490,6 +533,7 @@ const operationRule = record<ApiOperationIR & OperationFacts>("ContractOperation
   keptParams: keep,
   request: keep,
   clientGates: list(exprRule),
+  personGates: list(exprRule),
   maskedWrites: keep,
   paramDefaults: list(
     record<{ name: string; value: ExprIR }>("ContractParamDefault", {
@@ -884,6 +928,7 @@ function buildFrontendContractIn(
 
   const uis = sys.uis.map((u) => as<UiIR>(uiRule, u, `${at}.ui ${u.name}`));
   markTenantLinks(sys, uis);
+  markSortColumns(sys, uis);
   const rootComponents = model.components.map((c) =>
     as<ComponentIR>(componentRule, c, `${at}.component ${c.name}`),
   );
@@ -1183,16 +1228,13 @@ function operationFacts(
     const member = !agg
       ? null
       : op.kind === "create"
-        ? canonicalCreate(agg)
+        ? factoryCreate(agg)
         : op.kind === "destroy"
           ? canonicalDestroy(agg)
           : null;
-    const gates = member ? clientActionGates(member, serverOnlyRole) : undefined;
-    return gates ? { clientGates: gates } : {};
+    return member ? sessionGates(member, serverOnlyRole) : {};
   }
   const optional = [...maskedPatchParams(domain)];
-  const clientGates =
-    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
   const masked = op.kind === "operation" && agg ? maskedWrites(agg, domain) : [];
   const paramDefaults =
     op.kind === "operation"
@@ -1207,10 +1249,21 @@ function operationFacts(
     ...(optional.length > 0 ? { optionalParams: optional } : {}),
     ...(op.kind === "operation" && agg ? storedParamFacts(agg, domain, payloads) : {}),
     ...(invariants.length > 0 ? { invariants } : {}),
-    ...(clientGates ? { clientGates } : {}),
+    ...(op.kind === "operation" ? sessionGates(domain, serverOnlyRole) : {}),
     ...(masked.length > 0 ? { maskedWrites: masked } : {}),
     ...(paramDefaults.length > 0 ? { paramDefaults } : {}),
   };
+}
+
+/** The action gates of `member` the session decides in a browser. */
+function sessionGates(
+  member: Parameters<typeof clientActionGates>[0],
+  serverOnlyRole: boolean,
+): Pick<OperationFacts, "clientGates" | "personGates"> {
+  const clientGates = clientActionGates(member, serverOnlyRole);
+  if (clientGates) return { clientGates };
+  const personGates = personActionGates(member, serverOnlyRole);
+  return personGates ? { personGates } : {};
 }
 
 /** What a client needs about a `create`: the declared command record its body

@@ -125,6 +125,15 @@ type WalkerFormat = (typeof WALKER_HBS_FORMATS)[number];
 // A fix DELETES its entry in the same PR: the ratchet test below fails on an
 // entry whose pair is no longer in the computed diff.
 // ---------------------------------------------------------------------------
+/** Rendered by React's own half of the walk (`react/walker/filter-controls.ts`),
+ *  so the shared walker reaches none of them on any format. */
+const REACT_ONLY: ReadonlySet<string> = new Set([
+  "primitive-choice-field",
+  "primitive-date-range-field",
+  "primitive-draft-field",
+  "primitive-filter-bar",
+]);
+
 const KNOWN_UNREACHABLE: ReadonlyArray<{
   format: WalkerFormat;
   template: string;
@@ -238,7 +247,7 @@ const KNOWN_UNREACHABLE: ReadonlyArray<{
   // templates; every other pack is frozen, and phase ⑦ refuses the construct on
   // it (`loom.target-frozen-unsupported`) before any body walks.
   ...(["tsx", "vue", "svelte", "angular"] as const).flatMap((format) =>
-    POST_FREEZE_PRIMITIVES.map((template) => ({
+    POST_FREEZE_PRIMITIVES.filter((t) => !REACT_ONLY.has(t)).map((template) => ({
       format,
       template,
       reason:

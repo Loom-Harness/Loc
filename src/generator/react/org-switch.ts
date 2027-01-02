@@ -160,7 +160,16 @@ ${authSlot()}
 
 const BUTTON = "block w-full rounded px-2 py-1 text-left hover:bg-accent";
 
-${visitors ? "/** Nobody signed in has no tenant to switch. */\nexport function OrgSwitch() {\n  return ${R.useOptionalSession}() ? <SignedInOrgSwitch /> : null;\n}\n\n" : ""}/** The tenant switcher.  "Your tenants" enters with no reason; "Support access"
+${
+  visitors
+    ? `/** Nobody signed in has no tenant to switch. */
+export function OrgSwitch() {
+  return ${R.useOptionalSession}() ? <SignedInOrgSwitch /> : null;
+}
+
+`
+    : ""
+}/** The tenant switcher.  "Your tenants" enters with no reason; "Support access"
  *  lists tenants the caller can read but holds no membership in, asks why, and
  *  the reason is sent with every request until the tab leaves that tenant.
  *  Renders nothing for a caller with one tenant and no other to enter. */

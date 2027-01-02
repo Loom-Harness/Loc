@@ -16,7 +16,7 @@
 // Every backend asks here; none re-derives which writes audit.
 
 import type { AggregateIR, BoundedContextIR, WorkflowStmtIR } from "../types/loom-ir.js";
-import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { commandAudited } from "../util/command-audited.js";
 import { aggregateHasProvSite, createHasProvSite, opHasProvSite } from "../util/prov-id.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
@@ -52,8 +52,7 @@ type Write<K extends WorkflowStmtIR["kind"]> = (
 
 const createWrite: Write<"factory-let"> = (st, ctx) => {
   const agg = aggregateOf(ctx, st.aggName);
-  const create =
-    agg?.persistedAs === "eventLog" ? (agg.creates?.[0] ?? null) : canonicalCreate(agg);
+  const create = factoryCreate(agg);
   return commandAudited(create)
     ? {
         action: "create",

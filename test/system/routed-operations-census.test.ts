@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import { createRequestFields } from "../../src/ir/plan/create-request.js";
 import { polymorphicReadOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { type RoutedOperation, routedOperations } from "../../src/ir/plan/routed-operations.js";
-import type { BoundedContextIR, TypeIR } from "../../src/ir/types/loom-ir.js";
+import type { BoundedContextIR, RouteIR, TypeIR } from "../../src/ir/types/loom-ir.js";
 import { apiSubdomains } from "../../src/ir/util/api-scope.js";
 import {
   type ApiOperationIR,
@@ -128,7 +128,16 @@ async function census(): Promise<Census> {
           .filter((s) => covered.includes(s.name))
           .flatMap((s) => s.contexts);
         const routed = routedOperations(api, contexts);
-        const authored = new Set(api.routes.filter((r) => !r.origin).map(explicitRouteSlot));
+        // A list with a search or filters (`handlers(search: …)`) is the author's own read:
+        // the derived one takes no parameters.
+        const filtered = new Set(
+          contexts.flatMap((c) => c.criteria.map((x) => `${c.name}.${x.name}`)),
+        );
+        const isOwn = (r: RouteIR): boolean =>
+          !r.origin ||
+          (r.binding.kind === "send" &&
+            filtered.has(`${r.binding.context}.${r.binding.record}Filter`));
+        const authored = new Set(api.routes.filter(isOwn).map(explicitRouteSlot));
         for (const ctx of contexts) {
           // The route-driven list states the same operations, in the same
           // order, as the derived one: every slot it shapes is the derived one.

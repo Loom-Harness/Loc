@@ -45,6 +45,7 @@ import { principalMembership, principalTerm } from "../../ir/util/principal-term
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { isEmbeddedShaped } from "../../ir/util/resolve-resource.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
+import { wordSearch } from "../../ir/util/word-search.js";
 import { runtimeTableStore, servedPerContext } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
 import { nestedKey } from "../../util/naming.js";
@@ -441,11 +442,17 @@ export function lowerToDrizzle(
     const listed = listMembership(e);
     if (listed) {
       const col = renderColumnRef(listed.value);
-      const type = columnTypeOf(listed.value);
       const list = renderValue(listed.list);
       if (col === null || list === null) return null;
-      const values = type ? filterListOperand(type, list) : list;
-      return `${op("inArray")}(${col}, ${values})`;
+      return `${op("inArray")}(${col}, ${filterListOperand(listed, list)})`;
+    }
+    // `matches(q, this.title, …)` — every word asked starts a word of a field.
+    const search = wordSearch(e);
+    if (search) {
+      const asked = renderValue(search.asked);
+      const columns = search.fields.map(renderColumnRef);
+      if (asked === null || columns.includes(null)) return null;
+      return `${T.wordMatch}(${[asked, ...columns].join(", ")})`;
     }
     // `this.<refColl>.contains(x)` — membership over a reference
     // collection.  Lowers to a subquery over the field's join table:

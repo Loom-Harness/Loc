@@ -21,7 +21,11 @@ import { type SignInPlan, signInEnv } from "../../util/sign-in-plan.js";
 export interface RunOrder {
   /** Bundled unit suites, by file URL. */
   units: string[];
+  /** The bundled context integration suites of each project, run on a database with
+   *  that project's migrations applied. */
+  integration: { root: string; suites: string[]; migrations: string[] }[];
   api?: {
+    root: string;
     /** Bundled app, by file URL. */
     app: string;
     suites: string[];
@@ -79,6 +83,12 @@ interface VitestExpect {
 }
 const load = async <T>(name: string): Promise<T> => (await import(name)) as T;
 
+/** What a suite file registers. */
+interface Taken {
+  before: (() => unknown)[];
+  tests: Registered[];
+}
+
 interface Registered {
   suite: string;
   name: string;
@@ -131,7 +141,7 @@ async function openDatabase(snapshot: string): Promise<Database> {
 }
 
 /** `describe` / `it` as the emitted suites use them, with vitest's `expect`. */
-async function installSuiteApi(): Promise<{ take(): Registered[] }> {
+async function installSuiteApi(): Promise<{ take(): Taken }> {
   const chai = await load<Chai>("chai");
   const v = await load<VitestExpect>("@vitest/expect");
   chai.use(v.JestExtend);
@@ -142,10 +152,14 @@ async function installSuiteApi(): Promise<{ take(): Registered[] }> {
     chai.expect,
   );
   Object.assign(globalThis, { [v.GLOBAL_EXPECT]: expect });
-  let tests: Registered[] = [];
+  let taken: Taken = { before: [], tests: [] };
   let suite = "";
   const it = (name: string, fn: () => unknown): void => {
-    tests.push({ suite, name, fn });
+    taken.tests.push({ suite, name, fn });
+  };
+  // Of the whole file: an emitted suite registers it outside every `describe`.
+  const beforeAll = (fn: () => unknown): void => {
+    taken.before.push(fn);
   };
   (globalThis as { __loomSuite?: unknown }).__loomSuite = {
     describe(name: string, fn: () => void) {
@@ -160,22 +174,29 @@ async function installSuiteApi(): Promise<{ take(): Registered[] }> {
     it,
     test: it,
     expect,
+    beforeAll,
   };
   return {
     take() {
-      const taken = tests;
-      tests = [];
-      return taken;
+      const out = taken;
+      taken = { before: [], tests: [] };
+      return out;
     },
   };
 }
 
-async function runAll(tests: Registered[], kind: "unit" | "api"): Promise<void> {
+async function runAll({ before, tests }: Taken, kind: "unit" | "api"): Promise<void> {
+  const setUp = (async () => {
+    for (const fn of before) await fn();
+  })();
+  // Each test reports it, by awaiting it below.
+  setUp.catch(() => {});
   for (const t of tests) {
     await send({ started: { suite: t.suite, name: t.name, kind } });
     const start = performance.now();
     let error: string | undefined;
     try {
+      await setUp;
       await t.fn();
     } catch (err) {
       error = errorText(err);
@@ -240,46 +261,76 @@ async function main(): Promise<void> {
   const suites = await installSuiteApi();
   const database = snapshot ? await openDatabase(snapshot) : undefined;
   await send({ ready: true });
-  const { units, api, env } = await order;
+  const { units, integration, api, env } = await order;
   Object.assign(process.env, env);
 
   for (const unit of units) {
     await import(unit);
     await runAll(suites.take(), "unit");
   }
-  if (api && database) {
-    for (const statement of api.migrations) await database.exec(statement);
-    // The app reads its settings when it loads.
-    const issuer = api.signIn ? await signIn(api.signIn) : undefined;
-    const mod = (await import(api.app)) as AppModule;
-    const db = mod.drizzle(database, { schema: mod.schema });
-    const booted = await mod.bootApp(db, { infra: "in-process" });
-    const app = api.appLogin ? await onAppLogin(database, api.appLogin, booted.app) : booted.app;
-    // The suites speak HTTP; the app is in this process, and so is the identity
-    // provider.  Nothing else is reachable, so a test never depends on the
-    // network.
-    const loopback = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
-      const request = new Request(input, init);
-      const { origin } = new URL(request.url);
-      if (origin === issuer) return loopback(request);
-      if (origin !== api.base) {
-        throw new TypeError(`the fast run has no network: ${request.method} ${request.url}`);
-      }
-      return app.fetch(request);
+  // The app reads its settings when it loads, and an integration suite loads its modules.
+  const issuer = api?.signIn ? await signIn(api.signIn) : undefined;
+  if (snapshot && database) {
+    // One database per project, each with its own migrations.  The api's own goes on
+    // with the one its project's integration suites used: each of their tests rolls back.
+    let spare: Database | undefined = database;
+    const opened = new Map<string, Database>();
+    const databaseOf = async (root: string, migrations: string[]): Promise<Database> => {
+      const known = opened.get(root);
+      if (known) return known;
+      const db = spare ?? (await openDatabase(snapshot));
+      spare = undefined;
+      for (const statement of migrations) await db.exec(statement);
+      opened.set(root, db);
+      return db;
     };
-    // An emitted title ends with the backend it is replayed against.
-    const here = ` against ${api.slug}`;
-    for (const suite of api.suites) {
-      await import(suite);
-      await runAll(
-        suites.take().filter((t) => t.name.endsWith(here)),
-        "api",
+    for (const { root, suites: files, migrations } of integration) {
+      (globalThis as { __loomDatabase?: unknown }).__loomDatabase = await databaseOf(
+        root,
+        migrations,
       );
+      for (const file of files) {
+        await import(file);
+        await runAll(suites.take(), "unit");
+      }
     }
-    await booted.stop();
+    if (api) await runApi(api, await databaseOf(api.root, api.migrations), issuer, suites.take);
   }
   await send({ done: true });
+}
+
+/** Boot the app on `database` and run its `test e2e` suites against it. */
+async function runApi(
+  api: NonNullable<RunOrder["api"]>,
+  database: Database,
+  issuer: string | undefined,
+  take: () => Taken,
+): Promise<void> {
+  const mod = (await import(api.app)) as AppModule;
+  const db = mod.drizzle(database, { schema: mod.schema });
+  const booted = await mod.bootApp(db, { infra: "in-process" });
+  const app = api.appLogin ? await onAppLogin(database, api.appLogin, booted.app) : booted.app;
+  // The suites speak HTTP; the app is in this process, and so is the identity
+  // provider.  Nothing else is reachable, so a test never depends on the
+  // network.
+  const loopback = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const { origin } = new URL(request.url);
+    if (origin === issuer) return loopback(request);
+    if (origin !== api.base) {
+      throw new TypeError(`the fast run has no network: ${request.method} ${request.url}`);
+    }
+    return app.fetch(request);
+  };
+  // An emitted title ends with the backend it is replayed against.
+  const here = ` against ${api.slug}`;
+  for (const suite of api.suites) {
+    await import(suite);
+    const { before, tests } = take();
+    await runAll({ before, tests: tests.filter((t) => t.name.endsWith(here)) }, "api");
+  }
+  await booted.stop();
 }
 
 main()

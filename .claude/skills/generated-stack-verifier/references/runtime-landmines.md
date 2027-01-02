@@ -42,7 +42,7 @@ is emitted exactly once.
 
 **How to catch it locally.** Generate a `.ddd` with a `timestamped` aggregate
 against the Elixir backend, boot the compose stack, and watch for the migrate
-abort in `docker compose logs phoenix_api`. The unit guard is
+abort in `docker compose logs phoenix-api`. The unit guard is
 `test/generator/elixir/elixir-stamping.test.ts` (asserts exactly one
 `:updated_at` per migration), but only a boot proves migrate actually runs.
 
@@ -171,7 +171,7 @@ unauthenticated — assert it returns 403, not 500. The parity harness
 (`test/e2e/e2e.test.ts`, the runtime-authorization-parity block) does exactly this
 across all five backends and dumps each backend's response body + container logs
 on any non-403, so the server-side stacktrace surfaces. Mirror that: on a 500,
-read `docker compose logs <backend>_api` for the real error.
+read `docker compose logs <backend>-api` for the real error.
 
 ---
 

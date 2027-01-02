@@ -20,6 +20,7 @@ import { type ListMembership, listMembership } from "../../../ir/util/list-membe
 import { isParamTerm } from "../../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
+import { wordSearch } from "../../../ir/util/word-search.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { nestedKey, snake } from "../../../util/naming.js";
 import { jsLongLiteral } from "../../_expr/js-long.js";
@@ -438,10 +439,10 @@ function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
 }
 
 /** The list of a membership test, each value in the form the column takes. */
+const unparen = (e: ExprIR): ExprIR => (e.kind === "paren" ? unparen(e.inner) : e);
+
 function listValues(m: ListMembership, acc: string): string {
-  const list = filterValue(m.list, acc);
-  const type = columnTypeOf(m.value);
-  return type ? filterListOperand(type, list) : list;
+  return filterListOperand(m, filterValue(m.list, acc));
 }
 
 function filterValue(e: ExprIR, acc: string): string {
@@ -605,6 +606,13 @@ function predicateEntry(
     const col = thisFieldColumn(listed.value);
     if (col === null) throw new Error("mikroorm: unsupported list membership in find");
     return `${col}: { $in: ${listValues(listed, acc)} }`;
+  }
+  // `matches(q, this.title, …)` — every word asked starts a word of a field.
+  const search = wordSearch(inner);
+  const columns = search?.fields.map((f) => thisColumnSql(unparen(f), root)) ?? [];
+  if (search && !columns.includes(null)) {
+    const args = [filterValue(search.asked, acc), ...columns.map((c) => JSON.stringify(c))];
+    return `[${T.raw}(...${T.wordCondition}(${args.join(", ")}))]: []`;
   }
   // A principal term (`currentUser.role == agent`) reads no column, so it
   // has no FilterQuery key: it is decided in JS against the principal and
@@ -1006,9 +1014,21 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         ? null
         : `exists (select 1 from ${assoc.joinTable} __j where __j.${assoc.ownerFk} = ${sc.outer}.id and __j.${assoc.targetFk} = ${target})`;
     }
+    case "call": {
+      const search = wordSearch(e);
+      if (!search) return null;
+      const columns = search.fields.map((f) => rawColumnSql(f, sc));
+      if (columns.includes(null)) return null;
+      // The outer row's alias is a parameter of the fragment's function.
+      const column = (c: string): string =>
+        c.startsWith("${a}") ? `a + ${JSON.stringify(c.slice("${a}".length))}` : JSON.stringify(c);
+      const args = [filterValue(search.asked, sc.acc), ...(columns as string[]).map(column)];
+      const condition = `${T.wordCondition}(${args.join(", ")})`;
+      sc.params.push(`...${condition}[1]`);
+      return `\${${condition}[0]}`;
+    }
     case "this":
     case "id":
-    case "call":
     case "new":
     case "object":
     case "list":
