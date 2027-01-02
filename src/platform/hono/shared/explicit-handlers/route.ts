@@ -104,6 +104,7 @@ function emitPagedRunHandler(
   route: RouteIR,
   h: Handler,
   ctx: EnrichedBoundedContextIR,
+  contexts: readonly EnrichedBoundedContextIR[],
 ): { readonly head: string[]; readonly body: string[]; readonly page: DispatchBlock } {
   const method = route.method.toLowerCase();
   // A row read (`let e = X.events(id)`, `let h = X.history(id)`) pages one row's
@@ -134,7 +135,7 @@ function emitPagedRunHandler(
   out.push(`    path: "${route.path}",`);
   out.push(`    tags: ["${apiName}"],`);
   out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
-  out.push(...commandMiddlewareLines(ctx, handlerEntryKey(h, ctx), "    "));
+  out.push(...commandMiddlewareLines(contexts, handlerEntryKey(h, ctx), "    "));
   const reqParts: string[] = [];
   if (pathParams.length > 0) {
     reqParts.push(
@@ -385,7 +386,7 @@ export function emitRouteHandler(
   // returns the `{items,page,pageSize,total,totalPages}` envelope, each
   // item serialized.
   if (!h.extern && h.returnType && pagedReturn(h.returnType)) {
-    const { head, body, page } = emitPagedRunHandler(api.name, route, h, ctx);
+    const { head, body, page } = emitPagedRunHandler(api.name, route, h, ctx, contexts);
     dispatchSink.push(page);
     return [...head, ...framed(h, true, body, undefined)];
   }
@@ -429,6 +430,7 @@ export function emitRouteHandler(
       route,
       h,
       ctx,
+      contexts,
       tenancyHost,
       request,
       answers,

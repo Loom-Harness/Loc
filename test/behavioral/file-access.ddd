@@ -60,6 +60,15 @@ system FileAccess {
         apply(e: Opened) { title := e.title  proof := e.proof }
         apply(e: Swapped) { second := e.other }
       }
+      // A row anybody reads, and what such a row can still hold back: a masked file,
+      // and a row its filter hides.
+      aggregate Pub is optimisticallyConcurrent, has crud {
+        title: string
+        photo: File?
+        sealed: File? mask unless currentUser.cleared
+        hidden: bool
+        filter not this.hidden
+      }
       // The second row takes a key the first one holds in the same transaction.
       workflow holdTwice transactional: default {
         create(f: File) {
@@ -90,6 +99,7 @@ system FileAccess {
         read Rel requires currentUser.role == hr
         read Doc requires currentUser.role == hr
         read Emb requires currentUser.cleared
+        read Pub requires true
         read Led requires currentUser.cleared or currentUser.standing == trusted
       }
     }
@@ -120,6 +130,7 @@ language Domain {
   term Doc { plural: Docs }
   term Emb { plural: Embs }
   term Led { plural: Leds }
+  term Pub { plural: Pubs }
   term LedProof { plural: LedProofs }
   term Page { plural: Pages }
   term Note { plural: Notes }

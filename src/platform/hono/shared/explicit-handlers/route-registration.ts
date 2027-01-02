@@ -219,6 +219,8 @@ export function routeRegistration(at: {
   readonly route: RouteIR;
   readonly h: Handler;
   readonly ctx: EnrichedBoundedContextIR;
+  /** Every context the deployable hosts. */
+  readonly contexts: readonly EnrichedBoundedContextIR[];
   readonly tenancyHost: HatchHost["sys"] | undefined;
   readonly request: RouteRequest;
   readonly answers: RouteAnswers;
@@ -229,7 +231,8 @@ export function routeRegistration(at: {
   /** It waits for another service outside a transaction (`callsOutside`). */
   readonly waits: boolean;
 }): string[] {
-  const { api, route, h, ctx, tenancyHost, request, answers, effects, counts, waits } = at;
+  const { api, route, h, ctx, contexts, tenancyHost, request, answers, effects, counts, waits } =
+    at;
   const { pathSlots, querySlots, bodySlots, headerSlots, formSlots, rawBodySlot, formBody } =
     request;
   const { patchedTypes, bodylessCommand } = request;
@@ -247,7 +250,7 @@ export function routeRegistration(at: {
   const routeRole = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
   out.push(
     ...commandMiddlewareLines(
-      ctx,
+      contexts,
       handlerEntryKey(h, ctx),
       "    ",
       bodyIsolation(handlerScope(h, routeRole), ctx, tenancyHost).level,

@@ -667,7 +667,13 @@ export interface VariantMatchSpec {
    *  caught `type` URI to the matching tag (the tag is clobbered to the URI on the
    *  wire, but the fields survive).  Empty/undefined ⇒ no error variant, nothing
    *  to reify (the try/catch is omitted). */
-  errorVariants?: readonly { tag: string; uri: string }[];
+  errorVariants?: readonly {
+    tag: string;
+    uri: string;
+    /** The error declares a field named like a member of the problem body
+     *  (`title`), which the body holds under `params` alone. */
+    hidesField?: true;
+  }[];
   /** Pre-rendered `else`-arm body statements (the `match … { … else => … }`
    *  fallthrough), or undefined when the source had no `else`. */
   elseBody?: readonly string[];

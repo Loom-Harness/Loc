@@ -543,7 +543,7 @@ function emitSubscriptionHandlers(
   const handlerOf = (s: EventSubscriptionIR): string =>
     handlerName(s.workflow, s.trigger, s.event, subscriptionOrdinal(s, subs));
   const commandOf = (s: EventSubscriptionIR): string | undefined =>
-    commandNameIn(ctx, {
+    commandNameIn([ctx], {
       kind: s.trigger === "on" ? "reactor" : "workflowEventStart",
       owner: { workflow: s.workflow },
       trigger: { via: "event", event: s.event },

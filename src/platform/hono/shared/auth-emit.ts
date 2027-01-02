@@ -66,7 +66,7 @@ import {
   wireCode,
   wireStatus,
 } from "../../../ir/util/wire-policy.js";
-import { AUTH_BASE_PATH } from "../../../util/api-base.js";
+import { AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { AUDIENCE_CLAIM } from "../../../util/auth-providers.js";
 import { lines } from "../../../util/code-builder.js";
 import {
@@ -588,6 +588,8 @@ function renderMiddleware(
   optionalSignIn: readonly string[] = [],
 ): string {
   const optional = optionalSignIn.length > 0;
+  // The file download answers a visitor itself where it refuses him.
+  const opensFiles = optionalSignIn.includes(`GET ${FILES_PATH}/{key}`);
   // On those a caller the token alone does not admit is nobody, not refused.
   const orVisitor = (pad: string): string[] =>
     optional ? [`${pad}if (open) return asVisitor(c, next);`] : [];
@@ -1065,7 +1067,7 @@ ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
  *  a client reading the OpenAPI document needs no token. */
 /** The 401 problem body.  \`WWW-Authenticate\` is required on every 401 (RFC 9110
  *  §15.5.2): it tells the client how to authenticate. */
-function unauthorized(c: Context, detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`) {
+${opensFiles ? "export " : ""}function unauthorized(c: Context, detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`) {
   return answerProblem(
     c,
     401,
