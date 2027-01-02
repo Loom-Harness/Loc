@@ -200,29 +200,35 @@
       "method": "GET",
       "path": "/api/sheets",
       "status": 200,
-      "body": [
-        {
-          "i": 2000000000,
-          "id": "<volatile:key>",
-          "l": "9000000000000000",
-          "m": "1.0000",
-          "p": 0.05,
-          "pieces": [
-            {
-              "id": "<volatile:key>",
-              "q": 0.02
-            }
-          ],
-          "rowVersion": 7,
-          "size": {
-            "price": "1.0000",
-            "width": 0.02
-          },
-          "sizes": [
-            0.02
-          ]
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "i": 2000000000,
+            "id": "<volatile:key>",
+            "l": "9000000000000000",
+            "m": "1.0000",
+            "p": 0.05,
+            "pieces": [
+              {
+                "id": "<volatile:key>",
+                "q": 0.02
+              }
+            ],
+            "rowVersion": 7,
+            "size": {
+              "price": "1.0000",
+              "width": 0.02
+            },
+            "sizes": [
+              0.02
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 17,
@@ -276,19 +282,25 @@
       "method": "GET",
       "path": "/api/crates",
       "status": 200,
-      "body": [
-        {
-          "boards": [
-            {
-              "id": "<volatile:key>",
-              "q": 750
-            }
-          ],
-          "id": "<volatile:key>",
-          "p": 500,
-          "rowVersion": 2
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "boards": [
+              {
+                "id": "<volatile:key>",
+                "q": 750
+              }
+            ],
+            "id": "<volatile:key>",
+            "p": 500,
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 22,
@@ -337,14 +349,20 @@
       "method": "GET",
       "path": "/api/reels",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "m": "0.0000",
-          "p": 750,
-          "turns": []
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "m": "0.0000",
+            "p": 750,
+            "turns": []
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 27,

@@ -110,7 +110,7 @@ system StoredMemberNames {
     expect(r.em.t).toBe("em")
     expect(r.schema.count()).toBe(2)
     expect(A.sheetRows(t: "a")).toBe(4)
-    expect(A.listSheets().count()).toBe(1)
+    expect(A.listSheets().items.count()).toBe(1)
     A.updateSheet(id: c.id, title: "b", loaded: [], tx: [])
     A.destroySheet(id: c.id)
     A.updateFriend(id: f.id, name: "Bo")

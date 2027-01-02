@@ -48,7 +48,7 @@ system TenancyRegistryDocument {
 
     // A clerk reads no tenant but the one the claim names, so enters no other.
     as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
-    expect(BooksApi.listOrgs().length).toBe(0)
+    expect(BooksApi.listOrgs().items.length).toBe(0)
     in { tenant: globex, reason: "curious" }
     expect(BooksApi.listNotes()).toThrow(403)
 
@@ -72,8 +72,8 @@ system TenancyRegistryDocument {
     expect(BooksApi.getSlipById(id: slip.id).title).toBe("s2")
     expect(BooksApi.getSlipById(id: slip.id).createdBy).toBe("sam")
     // …and the list reads them, under the same floor.
-    expect(BooksApi.listMemos().length).toBe(1)
-    expect(BooksApi.listSlips().length).toBe(1)
+    expect(BooksApi.listMemos().items.length).toBe(1)
+    expect(BooksApi.listSlips().items.length).toBe(1)
     BooksApi.destroyMemo(id: memo.id)
     BooksApi.destroySlip(id: slip.id)
     expect(BooksApi.getMemoById(id: memo.id)).toThrow(404)

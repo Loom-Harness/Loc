@@ -77,7 +77,7 @@ describe("`has handlers` opens one level at a time", () => {
     for (const written of [
       "command FinishTask",
       "command CloseNow {",
-      "queryHandler canFinishTask",
+      "queryHandler CanFinishTask",
       "LineResponse",
     ])
       expect(task).toContain(written);

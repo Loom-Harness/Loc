@@ -27,7 +27,7 @@ value computed from it, into a log line. Four axes:
 | `is readAudited`, `is disclosureAudited` | as `changeAudited` | no wire field | none | `observe onRead` and `onDisclose` append an `AuditEntry` (kind `read`, `disclosure`) per row an answer serves, before the answer is sent |
 | `is tenantOwned` | the root carries it; a part belongs to the root's tenant | the `tenant` field is `internal`: no request sends it and no answer shows it | none | every read is filtered by the operating tenant and every create stamps it |
 | `persistedAs: eventLog` | aggregate header; parts are folded with the root | none | none | the events are stored and the state is folded from them (`apply`) |
-| `shape: { Agg: relational \| embedded \| document }` | per aggregate, on the context's `kind: state` resource; parts follow the root | a list of an `embedded` or `document` aggregate is a bare array, not the `paged` envelope | none | the table layout |
+| `shape: { Agg: relational \| embedded \| document }` | per aggregate, on the context's `kind: state` resource; parts follow the root | none: every list answers the `paged` envelope. Where a frozen backend hosts the context, a list of an `embedded` or `document` aggregate is a bare array | none | the table layout |
 
 ## Binding rules
 

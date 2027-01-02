@@ -986,131 +986,137 @@
       "method": "GET",
       "path": "/api/jobs",
       "status": 200,
-      "body": [
-        {
-          "backup": {
-            "cost": 5,
-            "id": "<volatile:key>",
-            "note": "s"
-          },
-          "box": {
-            "id": "<volatile:key>",
-            "inner": {
-              "cost": 7,
+      "body": {
+        "items": [
+          {
+            "backup": {
+              "cost": 5,
               "id": "<volatile:key>",
-              "note": "i"
+              "note": "s"
             },
-            "label": "b"
-          },
-          "id": "<volatile:key>",
-          "lines": [
-            {
-              "cost": 1,
+            "box": {
               "id": "<volatile:key>",
-              "note": "l"
-            }
-          ],
-          "name": "J",
-          "named": [
-            {
-              "cost": 2,
-              "id": "<volatile:key>",
-              "note": "o"
-            }
-          ],
-          "others": [
-            {
-              "cost": 2,
-              "id": "<volatile:key>",
-              "note": "o"
+              "inner": {
+                "cost": 7,
+                "id": "<volatile:key>",
+                "note": "i"
+              },
+              "label": "b"
             },
-            {
-              "cost": 3,
-              "id": "<volatile:key>",
-              "note": "p"
-            }
-          ],
-          "quote": {
-            "cost": 100,
             "id": "<volatile:key>",
-            "note": "q"
-          },
-          "rowVersion": 2,
-          "shelf": {
-            "id": "<volatile:key>",
-            "inner": {
-              "cost": 8,
+            "lines": [
+              {
+                "cost": 1,
+                "id": "<volatile:key>",
+                "note": "l"
+              }
+            ],
+            "name": "J",
+            "named": [
+              {
+                "cost": 2,
+                "id": "<volatile:key>",
+                "note": "o"
+              }
+            ],
+            "others": [
+              {
+                "cost": 2,
+                "id": "<volatile:key>",
+                "note": "o"
+              },
+              {
+                "cost": 3,
+                "id": "<volatile:key>",
+                "note": "p"
+              }
+            ],
+            "quote": {
+              "cost": 100,
               "id": "<volatile:key>",
-              "note": "j"
+              "note": "q"
             },
-            "label": "c"
+            "rowVersion": 2,
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "cost": 8,
+                "id": "<volatile:key>",
+                "note": "j"
+              },
+              "label": "c"
+            },
+            "spare": {
+              "cost": 5,
+              "id": "<volatile:key>",
+              "note": "s"
+            }
           },
-          "spare": {
-            "cost": 5,
+          {
+            "backup": {
+              "cost": 5,
+              "id": "<volatile:key>",
+              "note": "s"
+            },
+            "box": {
+              "id": "<volatile:key>",
+              "inner": {
+                "cost": 8,
+                "id": "<volatile:key>",
+                "note": "j"
+              },
+              "label": "n"
+            },
             "id": "<volatile:key>",
-            "note": "s"
+            "lines": [
+              {
+                "cost": 2,
+                "id": "<volatile:key>",
+                "note": "o"
+              }
+            ],
+            "name": "H",
+            "named": [
+              {
+                "cost": 2,
+                "id": "<volatile:key>",
+                "note": "o"
+              }
+            ],
+            "others": [
+              {
+                "cost": 2,
+                "id": "<volatile:key>",
+                "note": "o"
+              }
+            ],
+            "quote": {
+              "cost": 5,
+              "id": "<volatile:key>",
+              "note": "s"
+            },
+            "rowVersion": 11,
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "cost": 8,
+                "id": "<volatile:key>",
+                "note": "j"
+              },
+              "label": "c"
+            },
+            "spare": {
+              "cost": 5,
+              "id": "<volatile:key>",
+              "note": "s"
+            }
           }
-        },
-        {
-          "backup": {
-            "cost": 5,
-            "id": "<volatile:key>",
-            "note": "s"
-          },
-          "box": {
-            "id": "<volatile:key>",
-            "inner": {
-              "cost": 8,
-              "id": "<volatile:key>",
-              "note": "j"
-            },
-            "label": "n"
-          },
-          "id": "<volatile:key>",
-          "lines": [
-            {
-              "cost": 2,
-              "id": "<volatile:key>",
-              "note": "o"
-            }
-          ],
-          "name": "H",
-          "named": [
-            {
-              "cost": 2,
-              "id": "<volatile:key>",
-              "note": "o"
-            }
-          ],
-          "others": [
-            {
-              "cost": 2,
-              "id": "<volatile:key>",
-              "note": "o"
-            }
-          ],
-          "quote": {
-            "cost": 5,
-            "id": "<volatile:key>",
-            "note": "s"
-          },
-          "rowVersion": 11,
-          "shelf": {
-            "id": "<volatile:key>",
-            "inner": {
-              "cost": 8,
-              "id": "<volatile:key>",
-              "note": "j"
-            },
-            "label": "c"
-          },
-          "spare": {
-            "cost": 5,
-            "id": "<volatile:key>",
-            "note": "s"
-          }
-        }
-      ]
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 36,
@@ -1140,69 +1146,75 @@
       "method": "GET",
       "path": "/api/memos",
       "status": 200,
-      "body": [
-        {
-          "box": {
-            "id": "<volatile:key>",
-            "inner": {
-              "cost": 7,
+      "body": {
+        "items": [
+          {
+            "box": {
               "id": "<volatile:key>",
-              "note": "i"
+              "inner": {
+                "cost": 7,
+                "id": "<volatile:key>",
+                "note": "i"
+              },
+              "label": "b"
             },
-            "label": "b"
-          },
-          "id": "<volatile:key>",
-          "lines": [
-            {
-              "cost": 1,
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "cost": 1,
+                "id": "<volatile:key>",
+                "note": "l"
+              }
+            ],
+            "name": "M",
+            "others": [
+              {
+                "cost": 2,
+                "id": "<volatile:key>",
+                "note": "o"
+              },
+              {
+                "cost": 3,
+                "id": "<volatile:key>",
+                "note": "p"
+              }
+            ],
+            "quote": {
+              "cost": 100,
               "id": "<volatile:key>",
-              "note": "l"
+              "note": "q"
+            },
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "cost": 8,
+                "id": "<volatile:key>",
+                "note": "j"
+              },
+              "label": "c"
+            },
+            "spare": {
+              "cost": 5,
+              "id": "<volatile:key>",
+              "note": "s"
             }
-          ],
-          "name": "M",
-          "others": [
-            {
-              "cost": 2,
-              "id": "<volatile:key>",
-              "note": "o"
-            },
-            {
-              "cost": 3,
-              "id": "<volatile:key>",
-              "note": "p"
-            }
-          ],
-          "quote": {
-            "cost": 100,
-            "id": "<volatile:key>",
-            "note": "q"
           },
-          "shelf": {
+          {
+            "box": null,
             "id": "<volatile:key>",
-            "inner": {
-              "cost": 8,
-              "id": "<volatile:key>",
-              "note": "j"
-            },
-            "label": "c"
-          },
-          "spare": {
-            "cost": 5,
-            "id": "<volatile:key>",
-            "note": "s"
+            "lines": [],
+            "name": "O",
+            "others": [],
+            "quote": null,
+            "shelf": null,
+            "spare": null
           }
-        },
-        {
-          "box": null,
-          "id": "<volatile:key>",
-          "lines": [],
-          "name": "O",
-          "others": [],
-          "quote": null,
-          "shelf": null,
-          "spare": null
-        }
-      ]
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 40,
@@ -1216,58 +1228,64 @@
       "method": "GET",
       "path": "/api/logs",
       "status": 200,
-      "body": [
-        {
-          "box": {
-            "id": "<volatile:key>",
-            "inner": {
-              "cost": 7,
+      "body": {
+        "items": [
+          {
+            "box": {
               "id": "<volatile:key>",
-              "note": "i"
+              "inner": {
+                "cost": 7,
+                "id": "<volatile:key>",
+                "note": "i"
+              },
+              "label": "b"
             },
-            "label": "b"
-          },
-          "id": "<volatile:key>",
-          "lines": [
-            {
-              "cost": 1,
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "cost": 1,
+                "id": "<volatile:key>",
+                "note": "l"
+              }
+            ],
+            "others": [
+              {
+                "cost": 2,
+                "id": "<volatile:key>",
+                "note": "o"
+              },
+              {
+                "cost": 3,
+                "id": "<volatile:key>",
+                "note": "p"
+              }
+            ],
+            "quote": {
+              "cost": 100,
               "id": "<volatile:key>",
-              "note": "l"
+              "note": "q"
+            },
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "cost": 8,
+                "id": "<volatile:key>",
+                "note": "j"
+              },
+              "label": "c"
+            },
+            "spare": {
+              "cost": 5,
+              "id": "<volatile:key>",
+              "note": "s"
             }
-          ],
-          "others": [
-            {
-              "cost": 2,
-              "id": "<volatile:key>",
-              "note": "o"
-            },
-            {
-              "cost": 3,
-              "id": "<volatile:key>",
-              "note": "p"
-            }
-          ],
-          "quote": {
-            "cost": 100,
-            "id": "<volatile:key>",
-            "note": "q"
-          },
-          "shelf": {
-            "id": "<volatile:key>",
-            "inner": {
-              "cost": 8,
-              "id": "<volatile:key>",
-              "note": "j"
-            },
-            "label": "c"
-          },
-          "spare": {
-            "cost": 5,
-            "id": "<volatile:key>",
-            "note": "s"
           }
-        }
-      ]
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 42,

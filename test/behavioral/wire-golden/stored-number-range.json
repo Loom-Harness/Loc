@@ -427,13 +427,19 @@
       "method": "GET",
       "path": "/api/sheets",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "pay": "2.5000",
-          "rate": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "pay": "2.5000",
+            "rate": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 33,
@@ -490,12 +496,18 @@
       "method": "GET",
       "path": "/api/meters",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "rate": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rate": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 39,

@@ -1,11 +1,21 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { onlyLiveHosted } from "../../enrich/builtin-hosting.js";
+import { type BackfillColumn, backfillColumns } from "../../plan/backfill-columns.js";
 import { contextHosts } from "../../plan/migration-chains.js";
 import { type ProjectionFillProblem, resolveProjectionFill } from "../../plan/projection-fill.js";
-import type { AggregateIR, EnrichedLoomModel, ExprIR, TypeIR } from "../../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BackfillIntentIR,
+  EnrichedLoomModel,
+  ExprIR,
+  TypeIR,
+} from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { columnNamingOf, withColumnNaming } from "../../util/column-name.js";
 import { contextDatabase } from "../../util/databases.js";
 import { sqlRenderableExpr, sqlTemporalArith } from "../../util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../../util/table-step-target.js";
+import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -18,7 +28,8 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //   - `loom.migration-expr-invalid`   — backfill expression outside the
 //     SQL-renderable subset (`sqlRenderableExpr`, ir/util).
 //   - `loom.backfill-target-invalid`  — the target field has no single
-//     scalar column: value-object / collection / entity fields, and
+//     scalar column: collection / entity fields, a value object where a
+//     frozen backend hosts the context, an optional value object, and
 //     `shape: document` / `persistedAs: eventLog` aggregates (no row columns
 //     to backfill — use a raw `sql` step over the document payload instead).
 //   - `loom.backfill-type-mismatch`       — the expression's inferred type
@@ -58,95 +69,160 @@ export function validateMigrationDataSteps(loom: EnrichedLoomModel, diags: LoomD
     const field = agg.fields.find((f) => f.name === intent.field);
     // Unknown field is the AST-level `loom.backfill-unknown-field`.
     if (!field) continue;
-    if (!isScalarColumnType(field.type)) {
+    const inner = field.type.kind === "optional" ? field.type.inner : field.type;
+    const { aggregate, field: name } = intent;
+    if (inner.kind === "valueobject" && inner !== field.type) {
+      diags.push({
+        severity: "error",
+        code: "loom.backfill-target-invalid",
+        message: diagMessage("loom.backfill-target-invalid#optional-value-object", {
+          aggregate,
+          field: name,
+        }),
+        source,
+      });
+      continue;
+    }
+    const valueObject =
+      inner.kind === "valueobject" &&
+      loom.systems.every((sys) => onlyLiveHosted(sys, intent.context));
+    if (!isScalarColumnType(field.type) && !valueObject) {
       // An inline value collection is one Postgres array column, and the
       // migration builder already fills it with the empty collection when it
       // is added NOT NULL to a populated table — so the step is unnecessary,
       // and the message says that rather than "cannot be backfilled".
-      const inlineCollection = isInlineCollectionType(field.type);
       diags.push({
         severity: "error",
         code: "loom.backfill-target-invalid",
-        message: inlineCollection
+        message: isInlineCollectionType(field.type)
           ? diagMessage("loom.backfill-target-invalid#backfill-collection-needs-none", {
-              aggregate: intent.aggregate,
-              field: intent.field,
+              aggregate,
+              field: name,
             })
           : diagMessage("loom.backfill-target-invalid#backfill-the-field-is-not", {
-              aggregate: intent.aggregate,
-              field: intent.field,
+              aggregate,
+              field: name,
             }),
         source,
       });
       continue;
     }
 
-    const renderable = sqlRenderableExpr(intent.value);
-    if (renderable !== true) {
+    const ctx = allContexts(loom).find((c) => c.name === intent.context)!;
+    // Only the parts are judged here; the builder names the columns.
+    const columns = withColumnNaming(columnNamingOf(undefined), () =>
+      backfillColumns(field, intent.value, ctx),
+    );
+    if (!columns) {
       diags.push({
         severity: "error",
         code: "loom.migration-expr-invalid",
-        message: diagMessage("loom.migration-expr-invalid", {
-          aggregate: intent.aggregate,
-          field: intent.field,
-          reason: renderable.reason,
+        message: diagMessage("loom.migration-expr-invalid#value-object-parts", {
+          aggregate,
+          field: name,
+          valueObject: inner.kind === "valueobject" ? inner.name : "",
         }),
         source,
       });
       continue;
     }
-
-    const fit = backfillTypeFits(field.type, intent.value);
-    // A required column cannot take a value that may be NULL: the UPDATE
-    // writes the NULL and the `SET NOT NULL` that follows it fails on that
-    // row at boot.  The family check above strips `?`, so this is its own
-    // test — over every optional sibling the expression can return as-is.
-    const nullableFrom =
-      fit === true && field.type.kind !== "optional"
-        ? nullableSources(intent.value, (name) => agg.fields.find((f) => f.name === name)?.type)
-        : [];
-    if (nullableFrom.length > 0) {
-      diags.push({
-        severity: "error",
-        code: "loom.backfill-type-mismatch",
-        message: diagMessage("loom.backfill-type-mismatch#optional-source", {
-          aggregate: intent.aggregate,
-          field: intent.field,
-          sources: nullableFrom.map((n) => `'${n}'`).join(", "),
-          example: nullableFrom[0],
-        }),
-        source,
-      });
-    } else if (fit !== true && fit.expected === "guid" && fit.got === "string") {
-      diags.push({
-        severity: "error",
-        code: "loom.backfill-type-mismatch",
-        message: diagMessage("loom.backfill-type-mismatch#guid-literal", {
-          aggregate: intent.aggregate,
-          field: intent.field,
-        }),
-        source,
-      });
-    } else if (fit !== true) {
-      diags.push({
-        severity: "error",
-        code: "loom.backfill-type-mismatch",
-        message: diagMessage("loom.backfill-type-mismatch", {
-          aggregate: intent.aggregate,
-          field: intent.field,
-          got: fit.got,
-          expected: fit.expected,
-        }),
-        source,
-      });
-    }
+    for (const c of columns) checkBackfillColumn(intent, agg, c, source, diags);
   }
+}
+
+/** What one column of a backfilled field takes, judged against its type. */
+function checkBackfillColumn(
+  intent: BackfillIntentIR,
+  agg: AggregateIR,
+  c: BackfillColumn,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  const { aggregate } = intent;
+  const field = [intent.field, ...c.path].join(".");
+  const renderable = sqlRenderableExpr(c.value);
+  if (renderable !== true) {
+    diags.push({
+      severity: "error",
+      code: "loom.migration-expr-invalid",
+      message: diagMessage("loom.migration-expr-invalid", {
+        aggregate,
+        field,
+        reason: renderable.reason,
+      }),
+      source,
+    });
+    return;
+  }
+  if (c.together && readsSibling(c.value)) {
+    diags.push({
+      severity: "error",
+      code: "loom.migration-expr-invalid",
+      message: diagMessage("loom.migration-expr-invalid#optional-part-not-constant", {
+        aggregate,
+        field,
+      }),
+      source,
+    });
+    return;
+  }
+  const type: TypeIR = c.nullable ? { kind: "optional", inner: c.type } : c.type;
+  const fit = backfillTypeFits(type, c.value);
+  // A required column cannot take a value that may be NULL: the UPDATE
+  // writes the NULL and the `SET NOT NULL` that follows it fails on that
+  // row at boot.  The family check above strips `?`, so this is its own
+  // test — over every optional sibling the expression can return as-is.
+  const nullableFrom =
+    fit === true && !c.nullable
+      ? nullableSources(c.value, (name) => agg.fields.find((f) => f.name === name)?.type)
+      : [];
+  if (nullableFrom.length > 0) {
+    diags.push({
+      severity: "error",
+      code: "loom.backfill-type-mismatch",
+      message: diagMessage("loom.backfill-type-mismatch#optional-source", {
+        aggregate,
+        field,
+        sources: nullableFrom.map((n) => `'${n}'`).join(", "),
+        example: nullableFrom[0],
+      }),
+      source,
+    });
+  } else if (fit !== true && fit.expected === "guid" && fit.got === "string") {
+    diags.push({
+      severity: "error",
+      code: "loom.backfill-type-mismatch",
+      message: diagMessage("loom.backfill-type-mismatch#guid-literal", { aggregate, field }),
+      source,
+    });
+  } else if (fit !== true) {
+    diags.push({
+      severity: "error",
+      code: "loom.backfill-type-mismatch",
+      message: diagMessage("loom.backfill-type-mismatch", {
+        aggregate,
+        field,
+        got: fit.got,
+        expected: fit.expected,
+      }),
+      source,
+    });
+  }
+}
+
+/** Whether `e` reads a field of the row it fills. */
+function readsSibling(e: ExprIR): boolean {
+  let reads = false;
+  walkExprDeep(e, (x) => {
+    if (x.kind === "ref" && x.refKind === "this-prop") reads = true;
+  });
+  return reads;
 }
 
 /** Does the field map to exactly one scalar column?  Mirrors the migration
  *  builder's column derivation: primitives, enums and `X id` refs are single
- *  columns; value objects flatten to several; arrays/entities are child
- *  tables. */
+ *  columns; value objects flatten to several (`backfillColumns`);
+ *  arrays/entities are child tables. */
 function isScalarColumnType(t: TypeIR): boolean {
   switch (t.kind) {
     case "primitive":

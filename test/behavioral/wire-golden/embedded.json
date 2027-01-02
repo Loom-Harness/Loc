@@ -121,21 +121,27 @@
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
-      "body": [
-        {
-          "customer": "beta",
-          "id": "<volatile:key>",
-          "lines": [
-            {
-              "id": "<volatile:key>",
-              "qty": 3,
-              "sku": "A1"
-            }
-          ],
-          "rowVersion": 4,
-          "total": "7.2500"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "customer": "beta",
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "qty": 3,
+                "sku": "A1"
+              }
+            ],
+            "rowVersion": 4,
+            "total": "7.2500"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,
@@ -166,7 +172,13 @@
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 12,

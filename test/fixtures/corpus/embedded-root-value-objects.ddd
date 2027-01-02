@@ -53,7 +53,7 @@ system EmbeddedRootValues {
     expect(moved.via.geo.lat).toBe(0)
     expect(moved.stops.length).toBe(1)
 
-    expect(ShopApi.listParcels().length).toBe(1)
+    expect(ShopApi.listParcels().items.length).toBe(1)
     ShopApi.destroyParcel(id: p.id)
     expect(ShopApi.getParcelById(id: p.id)).toThrow(404)
   }

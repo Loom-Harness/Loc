@@ -596,18 +596,18 @@ event, `handlers` writes the stream read and `routes` routes it at
 
 ```ddd
 // an event-sourced aggregate `Account`
-query AccountEvents { id: Account id }
-queryHandler AccountEvents(q: AccountEvents): AccountEvent paged {
+query GetAccountEvents { id: Account id }
+queryHandler GetAccountEvents(q: GetAccountEvents): AccountEvent paged {
   let e = Account.events(q.id)
   return e
 }
 
 // on the api
-route GET "/accounts/{id}/events" send Ledger.AccountEvents
+route GET "/accounts/{id}/events" send Ledger.GetAccountEvents
 ```
 
 The macros print the pair on every host; a frozen backend refuses the read with
-`loom.target-frozen-unsupported`.  A declaration already named `AccountEvents`
+`loom.target-frozen-unsupported`.  A declaration already named `GetAccountEvents`
 in the context (a `channel`, an `event`, a hand-written handler) is refused
 with `loom.scaffold-name-taken`; a route the api's author wrote on the path
 owns the slot.

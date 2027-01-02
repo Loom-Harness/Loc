@@ -105,12 +105,10 @@ system DocSys {
     let popular = CmsApi.listArticlesPopular(min: 6)
     expect(popular.items.length).toBe(1)
 
-    // The root LIST route.  On `shape: document` the auto-`findAll` is a BARE
-    // ARRAY, not the paged envelope (there is no queryable column to page over
-    // — the whole tree is one opaque jsonb blob), so this drives the array arm
-    // of a derivation every other fixture exercises paged.
+    // The root LIST route answers a page on `shape: document` too; it is cut in
+    // memory, since there is no column to page over.
     let listed = CmsApi.listArticles()
-    expect(listed.length).toBe(1)
+    expect(listed.items.length).toBe(1)
 
     // DELETE takes the whole document — root scalars AND the contained sections
     // that live inside the same jsonb column, with no child table to cascade
@@ -118,7 +116,7 @@ system DocSys {
     CmsApi.destroyArticle(id: a.id)
     expect(CmsApi.getArticleById(id: a.id)).toThrow(404)
     let empty = CmsApi.listArticles()
-    expect(empty.length).toBe(0)
+    expect(empty.items.length).toBe(0)
     let gone = CmsApi.listArticlesPopular(min: 0)
     expect(gone.items.length).toBe(0)
 
@@ -131,7 +129,7 @@ system DocSys {
     CmsApi.shelveDraft(id: shelved.id)
     expect(CmsApi.getDraftById(id: live.id).title).toBe("Plan")
     expect(CmsApi.getDraftById(id: shelved.id)).toThrow(404)
-    expect(CmsApi.listDrafts().length).toBe(1)
+    expect(CmsApi.listDrafts().items.length).toBe(1)
     let plans = CmsApi.listDraftsByTitle(t: "Plan")
     expect(plans.items.length).toBe(1)
     expect(plans.items.first().archived).toBe(false)
@@ -139,7 +137,7 @@ system DocSys {
     CmsApi.updateDraft(id: live.id, title: "Plan v2", archived: false)
     expect(CmsApi.getDraftById(id: live.id).title).toBe("Plan v2")
     CmsApi.destroyDraft(id: live.id)
-    expect(CmsApi.listDrafts().length).toBe(0)
+    expect(CmsApi.listDrafts().items.length).toBe(0)
 
     // ── a value-object collection nested inside a value object ─────────────
     let pol = CmsApi.createPolicy(name: "P1", rules: [{ ruleKey: "r1", thresholds: [{ minValue: 3 }, { minValue: 7 }] }], box: { label: "b", primary: { ruleKey: "r2", thresholds: [{ minValue: 11 }] } })
@@ -154,9 +152,9 @@ system DocSys {
     expect(updatedPol.rules.length).toBe(0)
     expect(updatedPol.box.primary.ruleKey).toBe("r3")
     expect(updatedPol.box.primary.thresholds.length).toBe(0)
-    expect(CmsApi.listPolicies().length).toBe(1)
+    expect(CmsApi.listPolicies().items.length).toBe(1)
     CmsApi.destroyPolicy(id: pol.id)
-    expect(CmsApi.listPolicies().length).toBe(0)
+    expect(CmsApi.listPolicies().items.length).toBe(0)
   }
 }
 

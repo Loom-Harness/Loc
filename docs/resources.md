@@ -388,7 +388,7 @@ storage that also carries a channel transport boots without the `guest` account
 
 An `s3` storage that declares no `endpoint` runs as a MinIO sidecar that
 creates the storage's `bucket` before it reports healthy. Every deployable
-wiring an `objectStore` on it gets `<RESOURCE>_URL_ENDPOINT` (the sidecar),
+wiring an `objectStore` on it gets `<RESOURCE>_ENDPOINT` (the sidecar),
 the standard `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_REGION` that
 every S3 SDK reads on its own, and a `depends_on: service_healthy`:
 
@@ -404,16 +404,16 @@ resource shippingFiles { for: Shipping, kind: objectStore, use: files }
       files:
         condition: service_healthy
     environment:
-      SHIPPING_FILES_URL_ENDPOINT: "http://files:9000"
+      SHIPPING_FILES_ENDPOINT: "http://files:9000"
       AWS_ACCESS_KEY_ID: "minioadmin"
       AWS_SECRET_ACCESS_KEY: "minioadmin"
       AWS_REGION: "us-east-1"
 ```
 
-Each backend's S3 client dials `<RESOURCE>_URL_ENDPOINT` path-style when it
+Each backend's S3 client dials `<RESOURCE>_ENDPOINT` path-style when it
 is set (falling back to the storage's declared `endpoint`). With neither, it
-talks to AWS with the ambient credentials. `<RESOURCE>_URL_BUCKET` and
-`<RESOURCE>_URL_REGION` override the declared bucket and region.
+talks to AWS with the ambient credentials. `<RESOURCE>_BUCKET` and
+`<RESOURCE>_REGION` override the declared bucket and region.
 
 ### Endpoint overrides
 
@@ -426,9 +426,9 @@ sender).
 
 | sourceType | host env var | unset |
 |---|---|---|
-| `s3` | `<RESOURCE>_URL_ENDPOINT` (path-style) | the storage's `endpoint`, else AWS |
-| `ses` | `<RESOURCE>_URL_ENDPOINT` (the SES API base) | AWS SES in `<RESOURCE>_REGION` |
-| `sendgrid` | `<RESOURCE>_URL_ENDPOINT` (the API root; the client posts to `<root>/v3/mail/send`) | `https://api.sendgrid.com` |
+| `s3` | `<RESOURCE>_ENDPOINT` (path-style) | the storage's `endpoint`, else AWS |
+| `ses` | `<RESOURCE>_ENDPOINT` (the SES API base) | AWS SES in `<RESOURCE>_REGION` |
+| `sendgrid` | `<RESOURCE>_ENDPOINT` (the API root; the client posts to `<root>/v3/mail/send`) | `https://api.sendgrid.com` |
 | `restApi` | `<RESOURCE>_URL` | the storage's `baseUrl` |
 | `smtp` | `<RESOURCE>_URL` | the storage's Mailpit sidecar |
 | `rabbitmq` | `<RESOURCE>_URL` | the storage's broker sidecar |

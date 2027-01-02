@@ -150,7 +150,7 @@ system PolicyDocument {
     let read = MainApi.getThingById(id: t.id)
     expect(read.label).toBe("T-1")
     let listed = MainApi.listThings()
-    expect(listed.length).toBe(1)
+    expect(listed.items.length).toBe(1)
     // The DECLARED find — the site where the floor term has to be AND-ed into
     // the author's own `where this.label == l` rather than replacing it.
     let found = MainApi.listThingsByLabel(l: "T-1")
@@ -172,7 +172,7 @@ system PolicyDocument {
     let n = MainApi.createNote(body: "N-1")
     expect(MainApi.getNoteById(id: n.id)).toThrow(404)
     let notes = MainApi.listNotes()
-    expect(notes.length).toBe(0)
+    expect(notes.items.length).toBe(0)
     expect(MainApi.updateNote(id: n.id, body: "N-2")).toThrow(404)
     expect(MainApi.destroyNote(id: n.id)).toThrow(404)
 

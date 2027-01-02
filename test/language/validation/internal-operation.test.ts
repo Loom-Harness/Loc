@@ -260,7 +260,7 @@ describe("an internal operation", () => {
       const asPublic = await secretive(body);
       expect(asPublic.map((e) => e.code)).toContain(code);
       // The permission query is a route's, so only a public one has it.
-      const ofQuery = (e: { message: string }) => e.message.startsWith("'canXOrder'");
+      const ofQuery = (e: { message: string }) => e.message.startsWith("'CanXOrder'");
       expect(await secretive(`internal ${body}`)).toEqual(asPublic.filter((e) => !ofQuery(e)));
     });
   });

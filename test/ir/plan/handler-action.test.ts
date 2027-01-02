@@ -77,7 +77,7 @@ describe("handlerAction", () => {
     expect(kind("CreateOrder")).toEqual({ kind: "create", op: undefined });
     expect(kind("GetOrderById")).toEqual({ kind: "getById", op: undefined });
     expect(kind("CloseOrder")).toEqual({ kind: "operation", op: "close" });
-    expect(kind("canCloseOrder")).toEqual({ kind: "gateProbe", op: "close" });
+    expect(kind("CanCloseOrder")).toEqual({ kind: "gateProbe", op: "close" });
     expect(kind("DestroyOrder")).toEqual({ kind: "destroy", op: undefined });
   });
 

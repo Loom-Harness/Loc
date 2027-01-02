@@ -569,15 +569,21 @@
       "method": "GET",
       "path": "/api/memos",
       "status": 200,
-      "body": [
-        {
-          "body": "ann in acme",
-          "createdBy": "ann",
-          "id": "<volatile:key>",
-          "rowVersion": 1,
-          "updatedBy": "ann"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "body": "ann in acme",
+            "createdBy": "ann",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "updatedBy": "ann"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 46,

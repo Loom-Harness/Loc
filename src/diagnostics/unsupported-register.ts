@@ -108,11 +108,10 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     kind: "scope",
     site: "src/ir/validate/checks/projection-backend-checks.ts#validatePagedQueryHandlerShape",
     what:
-      "`let r = Repo.all()  return r` in a paged queryHandler over an aggregate whose list read " +
-      "is not paged in SQL (event-log, document, embedded, an inheritance member, an abstract " +
-      "base): the handler pages through the derived list read, which Elixir does not page for " +
-      "those shapes.  Lifting it completes ruling 299." +
-      "  Elixir is frozen, so the limit stands with no owning work while it is.",
+      "`let r = Repo.all()  return r` in a paged queryHandler, in a context a frozen backend " +
+      "hosts, over an event-log, document or embedded aggregate, an inheritance member or an " +
+      "abstract base: those backends answer these lists whole.  They are frozen, so the limit " +
+      "stands with no owning work while they are.",
   },
   {
     code: "loom.observe-persistence-unsupported",

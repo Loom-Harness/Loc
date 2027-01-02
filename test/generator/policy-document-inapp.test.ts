@@ -121,8 +121,8 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
     const thing = await fileContaining("node", "thing.repository");
     const line = thing
       .split("\n")
-      .find((l) => l.includes("const result = all.filter((x) =>") && l.includes(".tenant "));
-    expect(line, "the findAll in-app filter should be emitted").toBeTruthy();
+      .find((l) => l.includes("const matched = all.filter((x) =>") && l.includes(".tenant "));
+    expect(line, "the list's in-app filter should be emitted").toBeTruthy();
     const body = line!.slice(line!.indexOf("all.filter((x) =>") + "all.filter((x) =>".length);
     // Take the predicate up to the closing paren of the `.filter(` call.
     const pred = body.slice(0, body.lastIndexOf(");"));

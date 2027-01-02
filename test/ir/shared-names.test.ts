@@ -102,7 +102,7 @@ describe("a union of namesakes", () => {
         (c) => c.name === "B",
       )!.aggregates[0]!.operations.find((o) => o.name === "theirs")!;
       const { name, variants } = unionReturn(theirs.returnType!)!;
-      expect(name).toBe("FarTotalOrstring");
+      expect(name).toBe("FarTotalOrString");
       expect(variants.map(variantTag)).toEqual(["Total", "string"]);
     }
   });
@@ -123,7 +123,7 @@ describe("a union of namesakes", () => {
     const names = b.aggregates[0]!.operations.flatMap(
       (o) => unionReturn(o.returnType!)?.name ?? [],
     );
-    expect(names).toEqual(["RowIdOrstring", "FarRowIdOrstring"]);
+    expect(names).toEqual(["RowIdOrString", "FarRowIdOrString"]);
   });
 
   it.each([

@@ -28,14 +28,20 @@
       "method": "GET",
       "path": "/api/things",
       "status": 200,
-      "body": [
-        {
-          "amount": 5,
-          "id": "<volatile:key>",
-          "label": "T-1",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "amount": 5,
+            "id": "<volatile:key>",
+            "label": "T-1",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 3,
@@ -144,7 +150,13 @@
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 12,

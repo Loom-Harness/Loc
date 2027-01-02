@@ -106,7 +106,7 @@ system PagedNonRelational {
     LedgerApi.updateInvoice(id: i1.id, region: "NA", total: 31)
     expect(LedgerApi.getInvoiceById(id: i1.id).total).toBe(31)
     expect(LedgerApi.listInvoicesInRegion(region: "EU").total).toBe(2)
-    expect(LedgerApi.listInvoices().length).toBe(4)
+    expect(LedgerApi.listInvoices().items.length).toBe(4)
     LedgerApi.destroyInvoice(id: i1.id)
     expect(LedgerApi.getInvoiceById(id: i1.id)).toThrow(404)
 
@@ -118,7 +118,7 @@ system PagedNonRelational {
     expect(mine.items.first().owner).toBe("Ada")
     expect(LedgerApi.getAccountById(id: ada.id).balance).toBe(0)
     expect(LedgerApi.listAccountsByOwner(owner: "Cy").total).toBe(0)
-    expect(LedgerApi.listAccounts().length).toBe(2)
+    expect(LedgerApi.listAccounts().items.length).toBe(2)
   }
 }
 

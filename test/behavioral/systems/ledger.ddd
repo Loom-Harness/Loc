@@ -90,7 +90,7 @@ system Ledger {
     // account, and a multi-stream fold has no declared order for the golden to
     // record.
     let listed = CoreApi.listAccounts()
-    expect(listed.length).toBe(1)
+    expect(listed.items.length).toBe(1)
   }
 }
 

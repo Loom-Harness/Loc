@@ -85,7 +85,7 @@ system RefInProcessTarget {
     expect(ShopApi.getOrderById(id: order.id).acct).toBe(acct.id)
     expect(ShopApi.getAcctById(id: acct.id).name).toBe("main")
     expect(ShopApi.getRateById(id: rate.id).label).toBe("std")
-    expect(ShopApi.rateEvents(id: rate.id).items.length).toBe(1)
+    expect(ShopApi.getRateEvents(id: rate.id).items.length).toBe(1)
     expect(ShopApi.getLocById(id: loc.id).name).toBe("north")
     let missing = "00000000-0000-4000-8000-00000000dead"
     expect(ShopApi.createOrder(acct: missing, rates: [], loc: null)).toThrow(422)
@@ -100,9 +100,9 @@ system RefInProcessTarget {
     expect(ShopApi.createOrder(acct: own.id, rates: [], loc: loc.id)).toThrow(422)
     ShopApi.createOrder(acct: own.id, rates: [rate.id], loc: null)
     expect(ShopApi.listOrders().items.length).toBe(1)
-    expect(ShopApi.listAccts().length).toBe(1)
-    expect(ShopApi.listLocs().length).toBe(0)
-    expect(ShopApi.listRates().length).toBe(1)
+    expect(ShopApi.listAccts().items.length).toBe(1)
+    expect(ShopApi.listLocs().items.length).toBe(0)
+    expect(ShopApi.listRates().items.length).toBe(1)
     expect(ShopApi.listOrgs().items.length).toBe(1)
     expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
   }

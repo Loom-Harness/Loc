@@ -789,8 +789,8 @@ const FEATURES: readonly Feature[] = [
     // emitted only the success arm would 200 on a domain error.
     marker: {
       node: 'if (handlerResult.type === "NotFound") {',
-      dotnet: "case D.Shop.Domain.Orders.stringOrNotFound_NotFound v:",
-      java: "case stringOrNotFound_NotFound v -> {",
+      dotnet: "case D.Shop.Domain.Orders.StringOrNotFound_NotFound v:",
+      java: "case StringOrNotFound_NotFound v -> {",
       python: 'if result["type"] == "NotFound":',
       elixir: 'def reject_order_result(conn, {:error, "NotFound", data})',
     },

@@ -3486,7 +3486,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] resources: [st] port: 8080   serves: none
+  deployable api { platform: python contexts: [C] resources: [st] port: 8080   serves: none
 }
 }`,
   // A `paged` queryHandler over a named RETRIEVAL — no backend emits it (item 7
@@ -7516,6 +7516,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   "loom.migration-enum-narrowed": "test/system/migration-enum-value-set.test.ts",
   "loom.migration-projection-column-start": "test/system/migration-projection-fill.test.ts",
   "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
+  "loom.migration-sql-scope": "test/system/migration-value-object-backfill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   "loom.migration-stored-json": "test/system/stored-json.test.ts",
   "loom.migration-row-security-on": "test/system/row-security-switch.test.ts",

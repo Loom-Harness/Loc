@@ -108,12 +108,18 @@
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
-      "body": [
-        {
-          "code": "DUP",
-          "id": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "DUP",
+            "id": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,

@@ -125,22 +125,28 @@
       "method": "GET",
       "path": "/api/articles",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "rowVersion": 4,
-          "sections": [
-            {
-              "body": "B",
-              "heading": "H",
-              "id": "<volatile:key>"
-            }
-          ],
-          "stage": "Published",
-          "title": "T2",
-          "viewCount": 6
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 4,
+            "sections": [
+              {
+                "body": "B",
+                "heading": "H",
+                "id": "<volatile:key>"
+              }
+            ],
+            "stage": "Published",
+            "title": "T2",
+            "viewCount": 6
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,
@@ -171,7 +177,13 @@
       "method": "GET",
       "path": "/api/articles",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 12,
@@ -245,14 +257,20 @@
       "method": "GET",
       "path": "/api/drafts",
       "status": 200,
-      "body": [
-        {
-          "archived": false,
-          "id": "<volatile:key>",
-          "rowVersion": 1,
-          "title": "Plan"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "archived": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "title": "Plan"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 19,
@@ -305,7 +323,13 @@
       "method": "GET",
       "path": "/api/drafts",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 24,
@@ -382,21 +406,27 @@
       "method": "GET",
       "path": "/api/policies",
       "status": 200,
-      "body": [
-        {
-          "box": {
-            "label": "c",
-            "primary": {
-              "ruleKey": "r3",
-              "thresholds": []
-            }
-          },
-          "id": "<volatile:key>",
-          "name": "P2",
-          "rowVersion": 2,
-          "rules": []
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "box": {
+              "label": "c",
+              "primary": {
+                "ruleKey": "r3",
+                "thresholds": []
+              }
+            },
+            "id": "<volatile:key>",
+            "name": "P2",
+            "rowVersion": 2,
+            "rules": []
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 29,
@@ -410,7 +440,13 @@
       "method": "GET",
       "path": "/api/policies",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 31,

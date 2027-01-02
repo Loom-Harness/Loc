@@ -630,13 +630,13 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   var r = a.Withdraw(command.Amt);
   switch (r)
   {
-      case intOrInsufficient_int __leftCarrier:
+      case IntOrInsufficient_int __leftCarrier:
       {
           var left = __leftCarrier.Value;
           await _accounts.SaveAsync(a, cancellationToken);
           break;
       }
-      case intOrInsufficient_Insufficient e:
+      case IntOrInsufficient_Insufficient e:
       {
           _accounts.Discard(a);
           throw new AggregateNotFoundException("Resource not found");

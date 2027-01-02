@@ -3,7 +3,7 @@
 //
 //   (`CanResult { allowed: bool }` is a built-in record)
 //   query CanCloseTicketQuery { id: Ticket id }
-//   queryHandler canCloseTicket(query: CanCloseTicketQuery): CanResult {
+//   queryHandler CanCloseTicket(query: CanCloseTicket): CanResult {
 //     let o = Tickets.get(query.id)
 //     return CanResult { allowed: can o.close() }
 //   }

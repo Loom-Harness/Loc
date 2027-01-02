@@ -13,6 +13,7 @@ import { emissionSink } from "../../../util/emission-sink.js";
 import { upperFirst } from "../../../util/naming.js";
 import {
   RESOURCE_HOST_ENV,
+  resourceEnvBase,
   resourceEnvDirVar,
   resourceEnvEndpointVar,
   resourceEnvUrlVar,
@@ -101,7 +102,7 @@ const s3DotnetAdapter: DotnetResourceAdapter = {
       const cls = upperFirst(r.name);
       lines.push(
         `    private static readonly string ${cls}Bucket =`,
-        `        Environment.GetEnvironmentVariable("${envVar(r.name)}_BUCKET") ?? ${JSON.stringify(bucket)};`,
+        `        Environment.GetEnvironmentVariable("${resourceEnvBase(r.name)}_BUCKET") ?? ${JSON.stringify(bucket)};`,
         `    private static readonly string? ${cls}Endpoint =`,
         `        Environment.GetEnvironmentVariable("${resourceEnvEndpointVar(r.name)}")${endpoint ? ` ?? ${JSON.stringify(endpoint)}` : ""};`,
         `    private static readonly AmazonS3Client ${cls}Client = S3ClientFor(${cls}Endpoint);`,

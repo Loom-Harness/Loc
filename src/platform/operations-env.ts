@@ -135,7 +135,7 @@ function resourceKnobs({ deployable, sys }: EnvContractArgs): EnvRequirement[] {
     const base = resourceEnvBase(r.name);
     const extra =
       type === "s3"
-        ? [`${base}_URL_BUCKET`, `${base}_URL_REGION`]
+        ? [`${base}_BUCKET`, `${base}_REGION`]
         : r.kind === "mailer"
           ? [`${base}_FROM`, ...(type === "ses" ? [`${base}_REGION`] : [])]
           : [];

@@ -168,13 +168,19 @@
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
-      "body": [
-        {
-          "balance": 63,
-          "id": "<volatile:key>",
-          "owner": "o"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "balance": 63,
+            "id": "<volatile:key>",
+            "owner": "o"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 18,
@@ -195,14 +201,20 @@
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
-      "body": [
-        {
-          "hits": 9,
-          "id": "<volatile:key>",
-          "rowVersion": 6,
-          "text": "renamed"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "hits": 9,
+            "id": "<volatile:key>",
+            "rowVersion": 6,
+            "text": "renamed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 21,
@@ -216,7 +228,13 @@
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 23,

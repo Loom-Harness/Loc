@@ -86,7 +86,13 @@
       "method": "GET",
       "path": "/api/deals",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 8,
@@ -442,7 +448,13 @@
       "method": "GET",
       "path": "/api/trips",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 41,
@@ -616,15 +628,21 @@
       "method": "GET",
       "path": "/api/trips",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "riders": [
-            "<uuid>"
-          ],
-          "ticket": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "riders": [
+              "<uuid>"
+            ],
+            "ticket": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 54,
@@ -638,22 +656,28 @@
       "method": "GET",
       "path": "/api/trips",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "riders": [
-            "<uuid>"
-          ],
-          "ticket": "<uuid>"
-        },
-        {
-          "id": "<volatile:key>",
-          "riders": [
-            "<uuid>"
-          ],
-          "ticket": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "riders": [
+              "<uuid>"
+            ],
+            "ticket": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "riders": [
+              "<uuid>"
+            ],
+            "ticket": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 56,

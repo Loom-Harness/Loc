@@ -25,6 +25,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
+import { handlerAction } from "../util/handler-action.js";
 import { pagesInReadOrder, writtenPageControls } from "../util/paged-run.js";
 import { resolvedRouteOperations, workflowStartRoutes } from "../util/route-operations.js";
 import {
@@ -192,7 +193,7 @@ export function e2eOperations(
     };
     for (const r of resolvedRouteOperations(api.routes, contexts)) {
       const { handler } = r.routed;
-      const rowsOnly = readsWholeList(handler);
+      const rowsOnly = readsWholeList(handler, r.context);
       add({
         api: api.name,
         id: r.operation.id,
@@ -241,10 +242,22 @@ export function e2eOperations(
 /** Whether `h` is a scaffolded read that answers the whole list where a live
  *  target's answers a page (`E2eOperation.rowsOnly`).  A list an author's own
  *  handler declares is read as declared. */
-function readsWholeList(h: CommandHandlerIR | QueryHandlerIR): boolean {
-  return (
-    macroNameOf(h.origin) === "handlers" && h.returnType?.kind === "array" && pagesInReadOrder(h)
-  );
+function readsWholeList(
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+): boolean {
+  if (macroNameOf(h.origin) !== "handlers" || h.returnType?.kind !== "array") return false;
+  return pagesInReadOrder(h) || readsAggregateList(h, ctx);
+}
+
+/** Whether `h` reads an aggregate's own list, which a frozen backend may answer
+ *  whole (`ensureFindAll`). */
+function readsAggregateList(
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+): boolean {
+  const action = handlerAction(h, ctx);
+  return action?.kind === "find" && action.find.name === "all";
 }
 
 const testedType = (t: TypeIR, rowsOnly: boolean): TypeIR =>

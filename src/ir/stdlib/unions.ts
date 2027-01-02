@@ -13,6 +13,7 @@
  * Pure and dependency-free.
  */
 
+import { upperFirst } from "../../util/naming.js";
 import type { TypeIR } from "../types/loom-ir.js";
 import { declaredEvent, declaredName, eventIdent, idTypeName } from "../util/view-names.js";
 
@@ -152,11 +153,11 @@ function absenceOf(flat: readonly TypeIR[]): TypeIR | undefined {
 
 /** Deterministic PascalCase name for an anonymous `A or B` union — the stem of
  *  the monomorphized union payload (the union analogue of
- *  `genericInstanceName`).  `Order or Cancel` → `OrderOrCancel`; `string
- *  or none` (= `union[string, none]`) → `StringOrNone`.  Named unions
+ *  `genericInstanceName`).  `Order or Cancel` → `OrderOrCancel`; `int
+ *  or string` → `IntOrString`.  Named unions
  *  (`payload Foo = A or B`) keep their author name instead. */
 export function unionInstanceName(variants: TypeIR[]): string {
-  return variants.map(variantIdent).join("Or");
+  return variants.map((v) => upperFirst(variantIdent(v))).join("Or");
 }
 
 /** Visit every `union` reachable from a type, descending array / optional /

@@ -43,14 +43,14 @@ system EsTenantMixedLog {
     A.noteLedger(id: l.id)
     settle
     expect(A.getLedgerById(id: l.id).notes).toBe(1)
-    expect(A.listLedgers().count()).toBe(1)
-    expect(A.ledgerEvents(id: l.id).items.count()).toBe(2)
+    expect(A.listLedgers().items.count()).toBe(1)
+    expect(A.getLedgerEvents(id: l.id).items.count()).toBe(2)
     expect(A.listTrackInstances().items.count()).toBe(1)
     expect(A.getTrackInstance(id: l.id).seen).toBe(2)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b1" }
     expect(A.listTrackInstances().items.count()).toBe(0)
     expect(A.getTrackInstance(id: l.id)).toThrow(404)
-    expect(A.listLedgers().count()).toBe(0)
+    expect(A.listLedgers().items.count()).toBe(0)
     expect(A.noteLedger(id: l.id)).toThrow(404)
     expect(A.getLedgerById(id: l.id)).toThrow(404)
   }

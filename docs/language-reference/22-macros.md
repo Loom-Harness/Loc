@@ -495,7 +495,7 @@ context Support has handlers {
 ```ddd
 query CanCloseTicket { id: Ticket id }
 
-queryHandler canCloseTicket(query: CanCloseTicket): CanResult {
+queryHandler CanCloseTicket(query: CanCloseTicket): CanResult {
   let ticket = Ticket.get(query.id)
   return CanResult { allowed: can ticket.close() }
 }

@@ -171,7 +171,7 @@ system SortOrder {
     let lone = ShopApi.createNote(name: "x", rank: 1, status: Open)
     ShopApi.updateNote(id: lone.id, name: "y", rank: null, status: Closed)
     expect(ShopApi.getNoteById(id: lone.id).name).toBe("y")
-    expect(ShopApi.listNotes().length).toBe(1)
+    expect(ShopApi.listNotes().items.length).toBe(1)
     ShopApi.destroyNote(id: lone.id)
 
     // In memory over whole documents — the same rules.

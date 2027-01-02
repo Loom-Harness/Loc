@@ -75,7 +75,7 @@ async function withSilentServer(limit, body) {
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const url = `http://127.0.0.1:${server.address().port}`;
-  const env = { PAY_API_URL: url, SHOP_FILES_URL_ENDPOINT: url, AWS_ACCESS_KEY_ID: "k", AWS_SECRET_ACCESS_KEY: "s" };
+  const env = { PAY_API_URL: url, SHOP_FILES_ENDPOINT: url, AWS_ACCESS_KEY_ID: "k", AWS_SECRET_ACCESS_KEY: "s" };
   const before = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
   Object.assign(process.env, env);
   try {

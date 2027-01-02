@@ -71,7 +71,7 @@ system Ledger {
     // second block opens another account, and a multi-stream fold has no
     // declared order to record.
     let listed = LedgerApi.listAccounts()
-    expect(listed.length).toBe(1)
+    expect(listed.items.length).toBe(1)
   }
 }
 

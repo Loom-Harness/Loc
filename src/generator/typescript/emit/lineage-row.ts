@@ -28,6 +28,7 @@ export function lineageRowMembers(
     `traceId: ${T.randomUUID}(),`,
     `snapshotId: ${entry}.snapshotId,`,
     `targetType: ${entry}.target.type,`,
+    `targetId: String(${row}.id),`,
     `field: ${entry}.target.field,`,
     `inputs: ${entry}.inputs,`,
     `computedValue: ${entry}.computedValue,`,

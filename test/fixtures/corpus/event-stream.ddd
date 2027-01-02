@@ -5,12 +5,12 @@
 // event's own fields, then `occurredAt` and `version` from the log row.
 //
 // The scaffold prints the stream read for every event-sourced aggregate:
-//   query AccountEvents { id: Account id }
-//   queryHandler AccountEvents(q: AccountEvents): AccountEvent paged {
+//   query GetAccountEvents { id: Account id }
+//   queryHandler GetAccountEvents(q: GetAccountEvents): AccountEvent paged {
 //     let e = Accounts.events(q.id)
 //     return e
 //   }
-//   route GET "/accounts/{id}/events" send Banking.AccountEvents
+//   route GET "/accounts/{id}/events" send Banking.GetAccountEvents
 //
 // The read is gated like every read of the row (`policy { read Account … }`,
 // the ladder's 403 arm) and resolves the row through the entity read first, so
@@ -73,7 +73,7 @@ system EventStream {
     BankingApi.withdrawAccount(id: a.id, amount: 30)
     BankingApi.depositAccount(id: a.id, amount: 5)
 
-    let stream = BankingApi.accountEvents(id: a.id)
+    let stream = BankingApi.getAccountEvents(id: a.id)
     expect(stream.total).toBe(4)
     expect(stream.page).toBe(1)
     expect(stream.totalPages).toBe(1)
@@ -96,26 +96,26 @@ system EventStream {
 
     // A command refused at the domain floor appends nothing.
     expect(BankingApi.withdrawAccount(id: a.id, amount: 1000)).toThrow(422)
-    expect(BankingApi.accountEvents(id: a.id).total).toBe(4)
+    expect(BankingApi.getAccountEvents(id: a.id).total).toBe(4)
 
     // Each row has its own stream, numbered from 1.
     let b = BankingApi.openAccount(owner: "bob")
-    let other = BankingApi.accountEvents(id: b.id)
+    let other = BankingApi.getAccountEvents(id: b.id)
     expect(other.total).toBe(1)
     expect(other.items.first().version).toBe(1)
-    expect(BankingApi.accountEvents(id: a.id).total).toBe(4)
+    expect(BankingApi.getAccountEvents(id: a.id).total).toBe(4)
 
     // A caller with `manage` reads a masked event field in clear.
     let c = BankingApi.issueCard(label: "gold", pin: "1234")
-    let issued = BankingApi.cardEvents(id: c.id).items.first()
+    let issued = BankingApi.getCardEvents(id: c.id).items.first()
     expect(issued.type).toBe("Issued")
     expect(issued.pin).toBe("1234")
     expect(BankingApi.getCardById(id: c.id).label).toBe("gold")
 
     // The derived reads the fold answers.
     expect(BankingApi.getAccountById(id: a.id).balance).toBe(75)
-    expect(BankingApi.listAccounts().length).toBe(2)
-    expect(BankingApi.listCards().length).toBe(1)
+    expect(BankingApi.listAccounts().items.length).toBe(2)
+    expect(BankingApi.listCards().items.length).toBe(1)
   }
 }
 

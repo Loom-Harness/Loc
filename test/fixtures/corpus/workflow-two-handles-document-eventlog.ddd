@@ -149,16 +149,16 @@ system WorkflowTwoHandlesDocumentEventlog {
     // The rest of the derived surface, so every route has a caller.
     LedgerApi.withdrawAccount(id: a.id, amount: 5)
     let accts = LedgerApi.listAccounts()
-    expect(accts.length).toBe(1)
-    expect(accts.first().balance).toBe(63)
+    expect(accts.items.length).toBe(1)
+    expect(accts.items.first().balance).toBe(63)
     LedgerApi.hitNote(id: n.id)
     LedgerApi.updateNote(id: n.id, text: "renamed", hits: 9)
     let notes = LedgerApi.listNotes()
-    expect(notes.length).toBe(1)
-    expect(notes.first().text).toBe("renamed")
+    expect(notes.items.length).toBe(1)
+    expect(notes.items.first().text).toBe("renamed")
     LedgerApi.destroyNote(id: n.id)
     let gone = LedgerApi.listNotes()
-    expect(gone.length).toBe(0)
+    expect(gone.items.length).toBe(0)
   }
 }
 

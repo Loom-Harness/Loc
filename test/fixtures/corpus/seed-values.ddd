@@ -172,9 +172,8 @@ system SeedValues {
     expect(CatalogApi.getRackById(id: made.id).label).toBe("Side 2")
     CatalogApi.destroyRack(id: made.id)
     expect(CatalogApi.getRackById(id: made.id)).toThrow(404)
-    // The root list is an unordered bare array on `shape: embedded`, so it is
-    // read once only the seeded row is left: a single-row body has no order.
-    expect(CatalogApi.listRacks().length).toBe(1)
+    // Read once only the seeded row is left: a single-row page has no order.
+    expect(CatalogApi.listRacks().items.length).toBe(1)
   }
 }
 

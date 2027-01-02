@@ -661,20 +661,26 @@
       "method": "GET",
       "path": "/api/archives",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "name": "seeded",
-          "ranges": [
-            {
-              "high": null,
-              "low": "9007199254740995"
-            }
-          ],
-          "rowVersion": 1,
-          "size": "9007199254740993"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "seeded",
+            "ranges": [
+              {
+                "high": null,
+                "low": "9007199254740995"
+              }
+            ],
+            "rowVersion": 1,
+            "size": "9007199254740993"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 27,
@@ -773,13 +779,19 @@
       "method": "GET",
       "path": "/api/meters",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "start": "9007199254740993",
-          "value": "9007199254740995"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "start": "9007199254740993",
+            "value": "9007199254740995"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 37,

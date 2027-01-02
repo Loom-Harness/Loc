@@ -53,7 +53,7 @@ export function withoutBaseReadHandlers<C extends BoundedContextIR>(ctx: C): C {
 
 /** Whether `route` is a written base read: its handler is a base read and it
  *  sits on the base's own slot. */
-export function isBaseReadRoute(route: RouteIR, ctx: BoundedContextIR): boolean {
+function isBaseReadRoute(route: RouteIR, ctx: BoundedContextIR): boolean {
   const name = routeHandlerName(route, ctx);
   const h = (ctx.queryHandlers ?? []).find((q) => q.name === name);
   return h !== undefined && baseReadSlot(h, ctx) === explicitRouteSlot(route);
@@ -68,16 +68,32 @@ export function middleBaseReadBy(route: RouteIR, ctx: BoundedContextIR): Aggrega
   return base && isMiddleTphBase(base, ctx.aggregates) ? base : undefined;
 }
 
-/** `api` without the routes the base reader serves, their slots kept on
- *  `baseReadSlots`: a live target mounts the base reader only where one is. */
+/** The written base reads among `routes`: the handler each names, by slot. */
+export function baseReadHandlers(
+  routes: readonly RouteIR[],
+  contexts: readonly BoundedContextIR[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of routes) {
+    const ctx = contexts.find((c) => c.name === routeContext(r));
+    const name = ctx && isBaseReadRoute(r, ctx) ? routeHandlerName(r, ctx) : undefined;
+    if (name !== undefined) out[explicitRouteSlot(r)] = name;
+  }
+  return out;
+}
+
+/** `api` without the routes the base reader serves, kept on `baseReads`: a live
+ *  target mounts the base reader only where one is. */
 export function withoutBaseReadRoutes(api: ApiIR, contexts: readonly BoundedContextIR[]): ApiIR {
-  const byName = new Map(contexts.map((c) => [c.name, c]));
-  const reaches = (r: RouteIR): boolean => {
-    const ctx = byName.get(routeContext(r));
+  const served = api.routes.filter((r) => {
+    const ctx = contexts.find((c) => c.name === routeContext(r));
     return ctx !== undefined && isBaseReadRoute(r, ctx);
-  };
-  const routes = api.routes.filter((r) => !reaches(r));
-  return routes.length === api.routes.length
+  });
+  return served.length === 0
     ? api
-    : { ...api, routes, baseReadSlots: api.routes.filter(reaches).map(explicitRouteSlot) };
+    : {
+        ...api,
+        routes: api.routes.filter((r) => !served.includes(r)),
+        baseReads: baseReadHandlers(served, contexts),
+      };
 }

@@ -612,7 +612,7 @@ system PartWrites {
     expect(A.getLogById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|9")
 
     // The stream holds the events; the changed part is their fold.
-    expect(A.logEvents(id: e.id).total).toBe(7)
+    expect(A.getLogEvents(id: e.id).total).toBe(7)
 
     // An id of no line of this row.
     expect(A.changeQtyLog(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)

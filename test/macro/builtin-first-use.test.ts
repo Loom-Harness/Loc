@@ -91,7 +91,7 @@ describe("a built-in first used by a macro", () => {
       `aggregate Order has crud { open: bool = true  operation close() when open { open := false } }`,
     );
     expect(errors).toEqual([]);
-    expect(names).toContain("canCloseOrder");
+    expect(names).toContain("CanCloseOrder");
     expect(names).toContain("CanResult");
   });
 

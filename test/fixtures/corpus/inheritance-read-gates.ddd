@@ -103,8 +103,8 @@ system InheritanceReadGates {
     expect(FleetApi.getDispatcherById(id: disp.id).desk).toBe(3)
     expect(FleetApi.listCrews().total).toBe(2)
 
-    expect(FleetApi.listDrivers().length).toBe(1)
-    expect(FleetApi.listDispatchers().length).toBe(1)
+    expect(FleetApi.listDrivers().total).toBe(1)
+    expect(FleetApi.listDispatchers().total).toBe(1)
     expect(FleetApi.getDriverById(id: d1.id).licence).toBe(null)
     expect(FleetApi.updateDriver(id: d1.id, licence: "L-2")).toThrow(403)
     FleetApi.updateDispatcher(id: disp.id, desk: 4)

@@ -179,9 +179,9 @@ system AbsentClaimRules {
   test e2e "nor does one that runs in memory" against d {
     as { id: "sue", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager", desk: "south" }
     ShopApi.createTrip(desk: "east")
-    expect(ShopApi.listTrips().length).toBe(1)
+    expect(ShopApi.listTrips().items.length).toBe(1)
     as { id: "una", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "stranger" }
-    expect(ShopApi.listTrips().length).toBe(0)
+    expect(ShopApi.listTrips().items.length).toBe(0)
   }
 
   test e2e "a bool claim stands by itself in a rule" against d {

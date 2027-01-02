@@ -47,7 +47,7 @@ system EventLogNamedCreate {
     LedgerApi.depositAccount(id: a.id, amount: 2)
     expect(LedgerApi.getAccountById(id: a.id).balance).toBe(42)
     expect(LedgerApi.openAccount(owner: "bob", opening: -1)).toThrow(422)
-    expect(LedgerApi.listAccounts().length).toBe(1)
+    expect(LedgerApi.listAccounts().items.length).toBe(1)
   }
 }
 

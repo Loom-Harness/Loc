@@ -140,7 +140,7 @@ system ForeignIdTwoDatabases {
     expect(SalesApi.listCustomers(sortKey: "name", sortDir: "asc").total).toBe(1)
     expect(SalesApi.listVaults().total).toBe(1)
     expect(SalesApi.getDossierById(id: open.id).title).toBe("open")
-    expect(SalesApi.listDossiers().count()).toBe(1)
+    expect(SalesApi.listDossiers().items.count()).toBe(1)
     expect(SalesApi.getRegionById(id: north.id).name).toBe("North")
     expect(SalesApi.listRegions(sortKey: "name", sortDir: "asc").total).toBe(1)
     expect(SalesApi.listOrders(sortKey: "item", sortDir: "asc").total).toBe(2)

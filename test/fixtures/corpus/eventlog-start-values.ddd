@@ -64,7 +64,7 @@ system Tallies {
     expect(fresh.state).toBe("new")
     expect(fresh.lastSeenBy).toBe(null)
     expect(fresh.note).toBe(null)
-    expect(TallyApi.listTallies().length).toBe(1)
+    expect(TallyApi.listTallies().items.length).toBe(1)
   }
 
   test e2e "arithmetic in an applier folds onto the start value" against d {

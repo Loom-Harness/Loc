@@ -68,14 +68,14 @@ system RowRulesStream {
     let a = ShopApi.createEntry(text: "acme")
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "buyer" }
     ShopApi.createEntry(text: "globex")
-    expect(ShopApi.listEntries().length).toBe(0)
+    expect(ShopApi.listEntries().items.length).toBe(0)
     expect(ShopApi.entriesAnywhere().length).toBe(0)
     expect(ShopApi.getEntryById(id: a.id)).toThrow(404)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
-    expect(ShopApi.listEntries().length).toBe(1)
+    expect(ShopApi.listEntries().items.length).toBe(1)
     expect(ShopApi.entriesAnywhere().length).toBe(2)
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
-    expect(ShopApi.listEntries().length).toBe(0)
+    expect(ShopApi.listEntries().items.length).toBe(0)
     expect(ShopApi.entriesAnywhere().length).toBe(1)
   }
 
@@ -86,9 +86,9 @@ system RowRulesStream {
     ShopApi.amendEntry(id: e.id, text: "withdrawn")
     expect(ShopApi.getEntryById(id: e.id)).toThrow(404)
     expect(ShopApi.amendEntry(id: e.id, text: "back")).toThrow(404)
-    expect(ShopApi.listEntries().length).toBe(0)
+    expect(ShopApi.listEntries().items.length).toBe(0)
     let s = ShopApi.createSecret(text: "sealed")
-    expect(ShopApi.listSecrets().length).toBe(0)
+    expect(ShopApi.listSecrets().items.length).toBe(0)
     expect(ShopApi.getSecretById(id: s.id)).toThrow(404)
   }
 }

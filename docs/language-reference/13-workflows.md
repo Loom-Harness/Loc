@@ -479,8 +479,8 @@ try
     …
     switch (r)
     {
-        case intOrInsufficient_int __leftCarrier: { var left = __leftCarrier.Value; workflowResult = new global::D.Application.EntryResults.ReceiptOrPaymentDeclined_Receipt(left); break; }
-        case intOrInsufficient_Insufficient e: { workflowResult = new global::D.Application.EntryResults.ReceiptOrPaymentDeclined_PaymentDeclined(command.Amt - e.Needed); break; }
+        case IntOrInsufficient_int __leftCarrier: { var left = __leftCarrier.Value; workflowResult = new global::D.Application.EntryResults.ReceiptOrPaymentDeclined_Receipt(left); break; }
+        case IntOrInsufficient_Insufficient e: { workflowResult = new global::D.Application.EntryResults.ReceiptOrPaymentDeclined_PaymentDeclined(command.Amt - e.Needed); break; }
     }
     if (workflowResult is global::D.Application.EntryResults.ReceiptOrPaymentDeclined_PaymentDeclined) await tx.RollbackAsync(cancellationToken);
     else await tx.CommitAsync(cancellationToken);
@@ -524,8 +524,8 @@ return workflow_result
 // <context>/application/LedgerWorkflows.java — the class is @Transactional
 ReceiptOrPaymentDeclinedResponse workflowResult = null;
 switch (r) {
-    case intOrInsufficient_int leftCarrier -> { var left = leftCarrier.value(); workflowResult = new ReceiptOrPaymentDeclinedResponse_Receipt(left); }
-    case intOrInsufficient_Insufficient e -> { workflowResult = new ReceiptOrPaymentDeclinedResponse_PaymentDeclined(amt - e.needed()); }
+    case IntOrInsufficient_int leftCarrier -> { var left = leftCarrier.value(); workflowResult = new ReceiptOrPaymentDeclinedResponse_Receipt(left); }
+    case IntOrInsufficient_Insufficient e -> { workflowResult = new ReceiptOrPaymentDeclinedResponse_PaymentDeclined(amt - e.needed()); }
     default -> { }
 }
 if (workflowResult instanceof ReceiptOrPaymentDeclinedResponse_PaymentDeclined) {
@@ -866,12 +866,12 @@ switch (r.type) {
 // PayHandler.java (java) — a JPA entity is flushed at commit whether or not
 // it was saved, so the error arm detaches it first
 switch (r) {
-    case intOrInsufficient_int leftCarrier -> {
+    case IntOrInsufficient_int leftCarrier -> {
         var left = leftCarrier.value();
         accountRepository.save(a);
         for (var e : a.pullEvents()) eventPublisher.publishEvent(e);
     }
-    case intOrInsufficient_Insufficient e -> {
+    case IntOrInsufficient_Insufficient e -> {
         accountRepository.discard(a);
         throw new AggregateNotFoundException("Resource not found");
     }

@@ -99,7 +99,7 @@ system DocCollectionRead {
     expect(bulked.tags).toContain("bulk")
 
     let listed = ShopApi.listOrders()
-    expect(listed.length).toBe(1)
+    expect(listed.items.length).toBe(1)
 
     // The canonical update rewrites root scalars only — the containment the
     // folds depend on must survive it (same trap `document.ddd` pins).

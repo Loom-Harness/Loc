@@ -46,7 +46,7 @@ system EmbOpt {
     // shape of `note`, and until now it pinned it only on the by-id read; the
     // golden now records what the BULK read makes of the same null cell.
     let listed = ShopApi.listOrders()
-    expect(listed.length).toBe(1)
+    expect(listed.items.length).toBe(1)
 
     // DELETE, then the by-id 404 and an empty list — with an unset optional
     // containment in the row being deleted (the shape a backend that walked
@@ -54,7 +54,7 @@ system EmbOpt {
     ShopApi.destroyOrder(id: o.id)
     expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
     let empty = ShopApi.listOrders()
-    expect(empty.length).toBe(0)
+    expect(empty.items.length).toBe(0)
   }
 }
 

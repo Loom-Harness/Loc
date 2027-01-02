@@ -84,9 +84,8 @@ system Parties {
     expect(PartiesApi.listParties().total).toBe(1)
     expect(PartiesApi.listAssets().total).toBe(0)
 
-    // The per-concrete LIST routes.  The two TPH subtypes answer a page; the
-    // two TPC subtypes answer a bare array (the TPC base reader merges their
-    // whole reads before paging).  Three of the four have no create route —
+    // The per-concrete LIST routes.  Each answers a
+    // page.  Three of the four have no create route —
     // `Vendor`/`Machine`/`Vehicle` are not `crud`.  Reading them empty is
     // still the assertion that matters here: the TPH sibling (`Vendor`, sharing
     // Customer's table) must NOT return Customer's row, and the two TPC
@@ -98,9 +97,9 @@ system Parties {
     let vendors = PartiesApi.listVendors()
     expect(vendors.total).toBe(0)
     let machines = PartiesApi.listMachines()
-    expect(machines.length).toBe(0)
+    expect(machines.total).toBe(0)
     let vehicles = PartiesApi.listVehicles()
-    expect(vehicles.length).toBe(0)
+    expect(vehicles.total).toBe(0)
 
     // The by-id reads of the same three uncreatable CONCRETES, probed with a
     // well-formed absent id: the RS-27 canonical-404 envelope on a TPH sibling

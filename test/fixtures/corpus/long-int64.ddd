@@ -230,7 +230,7 @@ system LongInt64 {
   }
 
   test e2e "a document and an event log keep the digits" against d {
-    let seeded = MediaApi.listArchives().where(x => x.name == "seeded").first()
+    let seeded = MediaApi.listArchives().items.where(x => x.name == "seeded").first()
     expect(seeded.size).toBe(9007199254740993)
     expect(seeded.ranges.first().low).toBe(9007199254740995)
     let doc = MediaApi.createArchive(name: "doc", size: 9223372036854775807, ranges: [{ low: 9007199254740993, high: 9007199254740995 }])
@@ -245,8 +245,8 @@ system LongInt64 {
     MediaApi.readMeter(id: m.id, delta: 2)
     expect(MediaApi.getMeterById(id: m.id).start).toBe(9007199254740993)
     expect(MediaApi.getMeterById(id: m.id).value).toBe(9007199254740995)
-    expect(MediaApi.listMeters().first().value).toBe(9007199254740995)
-    expect(MediaApi.meterEvents(id: m.id).total).toBe(2)
+    expect(MediaApi.listMeters().items.first().value).toBe(9007199254740995)
+    expect(MediaApi.getMeterEvents(id: m.id).total).toBe(2)
   }
 
   test e2e "a long outside int64 is refused, before the row and in the domain" against d {

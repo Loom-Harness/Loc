@@ -44,7 +44,7 @@ system StreamReferencesByLevel {
     expect(CrmApi.inviteDeal(id: d.id, guests: [held.id, next.id])).toThrow(422)
     CrmApi.inviteDeal(id: d.id, guests: [held.id])
     expect(CrmApi.getDealById(id: d.id).n).toBe(3)
-    expect(CrmApi.listDeals().length).toBe(1)
+    expect(CrmApi.listDeals().items.length).toBe(1)
   }
 }
 language Domain {

@@ -618,7 +618,7 @@ resource shopState {
 - An entry names an aggregate of the bound context (`loom.resource-layout-unknown-aggregate`), once (`loom.resource-layout-duplicate`), on a `kind: state` binding (`loom.resource-layout-not-state`).
 - An entry never names a `persistedAs: eventLog` aggregate: an event log is a stream with no table layout to choose, so the entry is `loom.resource-layout-on-event-sourced`.
 - A refusal a layout causes (`loom.saving-shape-unsupported`, `loom.tph-backend-unsupported`, `loom.es-tph-forced-own-table`) points at the binding's entry.
-- The layout can change the API. A `document` or `embedded` aggregate's list read answers a bare array, where a relational one answers the `paged` envelope ([payloads → the implicit list read](../payloads.md#the-implicit-list-read-follows-the-bindings-shape)).
+- The layout does not change the API: the list read answers the `paged` envelope whatever the aggregate is stored as ([payloads → the implicit list read](../payloads.md#the-implicit-list-read-answers-a-page)). Only where a frozen backend hosts the context does a `document` or `embedded` aggregate's list answer a bare array.
 - The old spellings — `aggregate Cart shape: document { … }`, `abstract aggregate Payment inheritanceUsing: ownTable { … }` and a bare `shape: document` on a binding — are refused (`loom.removed-aggregate-layout-header`, `loom.removed-binding-shape-scalar`). `node scripts/codemod-binding-layout.mjs <files…>` rewrites them: it removes each header clause and adds it to the context's `kind: state` binding (adding the binding when the source has none).
 
 ### Column names

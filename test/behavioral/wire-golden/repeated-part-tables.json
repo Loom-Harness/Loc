@@ -835,144 +835,150 @@
       "method": "GET",
       "path": "/api/emb",
       "status": 200,
-      "body": [
-        {
-          "box": {
-            "id": "<volatile:key>",
-            "inner": null,
-            "label": "b"
-          },
-          "id": "<volatile:key>",
-          "lines": [],
-          "loose": [
-            {
+      "body": {
+        "items": [
+          {
+            "box": {
               "id": "<volatile:key>",
-              "note": "r1"
+              "inner": null,
+              "label": "b"
             },
-            {
+            "id": "<volatile:key>",
+            "lines": [],
+            "loose": [
+              {
+                "id": "<volatile:key>",
+                "note": "r1"
+              },
+              {
+                "id": "<volatile:key>",
+                "note": "r2"
+              }
+            ],
+            "name": "L",
+            "others": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "label": "om"
+                  }
+                ],
+                "prices": [
+                  {
+                    "amount": 3
+                  }
+                ],
+                "sku": "o"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [],
+                "prices": [],
+                "sku": "o"
+              }
+            ],
+            "quote": {
               "id": "<volatile:key>",
-              "note": "r2"
+              "note": "q2"
+            },
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "id": "<volatile:key>",
+                "note": "ci"
+              },
+              "label": "c"
+            },
+            "spare": null
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "inner": {
+                "id": "<volatile:key>",
+                "note": "ci"
+              },
+              "label": "b"
+            },
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "label": "om"
+                  }
+                ],
+                "prices": [
+                  {
+                    "amount": 3
+                  }
+                ],
+                "sku": "o1"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [],
+                "prices": [],
+                "sku": "o2"
+              }
+            ],
+            "loose": [
+              {
+                "id": "<volatile:key>",
+                "note": "r1"
+              }
+            ],
+            "name": "K",
+            "others": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "label": "om"
+                  }
+                ],
+                "prices": [
+                  {
+                    "amount": 3
+                  }
+                ],
+                "sku": "o1"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [],
+                "prices": [],
+                "sku": "o2"
+              }
+            ],
+            "quote": {
+              "id": "<volatile:key>",
+              "note": "s"
+            },
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "id": "<volatile:key>",
+                "note": "ci"
+              },
+              "label": "c"
+            },
+            "spare": {
+              "id": "<volatile:key>",
+              "note": "q"
             }
-          ],
-          "name": "L",
-          "others": [
-            {
-              "id": "<volatile:key>",
-              "marks": [
-                {
-                  "id": "<volatile:key>",
-                  "label": "om"
-                }
-              ],
-              "prices": [
-                {
-                  "amount": 3
-                }
-              ],
-              "sku": "o"
-            },
-            {
-              "id": "<volatile:key>",
-              "marks": [],
-              "prices": [],
-              "sku": "o"
-            }
-          ],
-          "quote": {
-            "id": "<volatile:key>",
-            "note": "q2"
-          },
-          "shelf": {
-            "id": "<volatile:key>",
-            "inner": {
-              "id": "<volatile:key>",
-              "note": "ci"
-            },
-            "label": "c"
-          },
-          "spare": null
-        },
-        {
-          "box": {
-            "id": "<volatile:key>",
-            "inner": {
-              "id": "<volatile:key>",
-              "note": "ci"
-            },
-            "label": "b"
-          },
-          "id": "<volatile:key>",
-          "lines": [
-            {
-              "id": "<volatile:key>",
-              "marks": [
-                {
-                  "id": "<volatile:key>",
-                  "label": "om"
-                }
-              ],
-              "prices": [
-                {
-                  "amount": 3
-                }
-              ],
-              "sku": "o1"
-            },
-            {
-              "id": "<volatile:key>",
-              "marks": [],
-              "prices": [],
-              "sku": "o2"
-            }
-          ],
-          "loose": [
-            {
-              "id": "<volatile:key>",
-              "note": "r1"
-            }
-          ],
-          "name": "K",
-          "others": [
-            {
-              "id": "<volatile:key>",
-              "marks": [
-                {
-                  "id": "<volatile:key>",
-                  "label": "om"
-                }
-              ],
-              "prices": [
-                {
-                  "amount": 3
-                }
-              ],
-              "sku": "o1"
-            },
-            {
-              "id": "<volatile:key>",
-              "marks": [],
-              "prices": [],
-              "sku": "o2"
-            }
-          ],
-          "quote": {
-            "id": "<volatile:key>",
-            "note": "s"
-          },
-          "shelf": {
-            "id": "<volatile:key>",
-            "inner": {
-              "id": "<volatile:key>",
-              "note": "ci"
-            },
-            "label": "c"
-          },
-          "spare": {
-            "id": "<volatile:key>",
-            "note": "q"
           }
-        }
-      ]
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 25,
@@ -1373,144 +1379,150 @@
       "method": "GET",
       "path": "/api/doc",
       "status": 200,
-      "body": [
-        {
-          "box": {
-            "id": "<volatile:key>",
-            "inner": null,
-            "label": "b"
-          },
-          "id": "<volatile:key>",
-          "lines": [],
-          "loose": [
-            {
+      "body": {
+        "items": [
+          {
+            "box": {
               "id": "<volatile:key>",
-              "note": "r1"
+              "inner": null,
+              "label": "b"
             },
-            {
+            "id": "<volatile:key>",
+            "lines": [],
+            "loose": [
+              {
+                "id": "<volatile:key>",
+                "note": "r1"
+              },
+              {
+                "id": "<volatile:key>",
+                "note": "r2"
+              }
+            ],
+            "name": "L",
+            "others": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "label": "om"
+                  }
+                ],
+                "prices": [
+                  {
+                    "amount": 3
+                  }
+                ],
+                "sku": "o"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [],
+                "prices": [],
+                "sku": "o"
+              }
+            ],
+            "quote": {
               "id": "<volatile:key>",
-              "note": "r2"
+              "note": "q2"
+            },
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "id": "<volatile:key>",
+                "note": "ci"
+              },
+              "label": "c"
+            },
+            "spare": null
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "inner": {
+                "id": "<volatile:key>",
+                "note": "ci"
+              },
+              "label": "b"
+            },
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "label": "om"
+                  }
+                ],
+                "prices": [
+                  {
+                    "amount": 3
+                  }
+                ],
+                "sku": "o1"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [],
+                "prices": [],
+                "sku": "o2"
+              }
+            ],
+            "loose": [
+              {
+                "id": "<volatile:key>",
+                "note": "r1"
+              }
+            ],
+            "name": "K",
+            "others": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "label": "om"
+                  }
+                ],
+                "prices": [
+                  {
+                    "amount": 3
+                  }
+                ],
+                "sku": "o1"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [],
+                "prices": [],
+                "sku": "o2"
+              }
+            ],
+            "quote": {
+              "id": "<volatile:key>",
+              "note": "s"
+            },
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "id": "<volatile:key>",
+                "note": "ci"
+              },
+              "label": "c"
+            },
+            "spare": {
+              "id": "<volatile:key>",
+              "note": "q"
             }
-          ],
-          "name": "L",
-          "others": [
-            {
-              "id": "<volatile:key>",
-              "marks": [
-                {
-                  "id": "<volatile:key>",
-                  "label": "om"
-                }
-              ],
-              "prices": [
-                {
-                  "amount": 3
-                }
-              ],
-              "sku": "o"
-            },
-            {
-              "id": "<volatile:key>",
-              "marks": [],
-              "prices": [],
-              "sku": "o"
-            }
-          ],
-          "quote": {
-            "id": "<volatile:key>",
-            "note": "q2"
-          },
-          "shelf": {
-            "id": "<volatile:key>",
-            "inner": {
-              "id": "<volatile:key>",
-              "note": "ci"
-            },
-            "label": "c"
-          },
-          "spare": null
-        },
-        {
-          "box": {
-            "id": "<volatile:key>",
-            "inner": {
-              "id": "<volatile:key>",
-              "note": "ci"
-            },
-            "label": "b"
-          },
-          "id": "<volatile:key>",
-          "lines": [
-            {
-              "id": "<volatile:key>",
-              "marks": [
-                {
-                  "id": "<volatile:key>",
-                  "label": "om"
-                }
-              ],
-              "prices": [
-                {
-                  "amount": 3
-                }
-              ],
-              "sku": "o1"
-            },
-            {
-              "id": "<volatile:key>",
-              "marks": [],
-              "prices": [],
-              "sku": "o2"
-            }
-          ],
-          "loose": [
-            {
-              "id": "<volatile:key>",
-              "note": "r1"
-            }
-          ],
-          "name": "K",
-          "others": [
-            {
-              "id": "<volatile:key>",
-              "marks": [
-                {
-                  "id": "<volatile:key>",
-                  "label": "om"
-                }
-              ],
-              "prices": [
-                {
-                  "amount": 3
-                }
-              ],
-              "sku": "o1"
-            },
-            {
-              "id": "<volatile:key>",
-              "marks": [],
-              "prices": [],
-              "sku": "o2"
-            }
-          ],
-          "quote": {
-            "id": "<volatile:key>",
-            "note": "s"
-          },
-          "shelf": {
-            "id": "<volatile:key>",
-            "inner": {
-              "id": "<volatile:key>",
-              "note": "ci"
-            },
-            "label": "c"
-          },
-          "spare": {
-            "id": "<volatile:key>",
-            "note": "q"
           }
-        }
-      ]
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 39,
@@ -1697,26 +1709,32 @@
       "method": "GET",
       "path": "/api/log",
       "status": 200,
-      "body": [
-        {
-          "box": {
-            "id": "<volatile:key>",
-            "inner": null,
-            "label": "b"
-          },
-          "id": "<volatile:key>",
-          "loose": [
-            {
+      "body": {
+        "items": [
+          {
+            "box": {
               "id": "<volatile:key>",
-              "note": "r1"
+              "inner": null,
+              "label": "b"
             },
-            {
-              "id": "<volatile:key>",
-              "note": "r2"
-            }
-          ]
-        }
-      ]
+            "id": "<volatile:key>",
+            "loose": [
+              {
+                "id": "<volatile:key>",
+                "note": "r1"
+              },
+              {
+                "id": "<volatile:key>",
+                "note": "r2"
+              }
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 48,

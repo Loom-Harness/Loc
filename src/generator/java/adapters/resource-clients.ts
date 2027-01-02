@@ -4,6 +4,7 @@ import { emissionSink } from "../../../util/emission-sink.js";
 import { upperFirst } from "../../../util/naming.js";
 import {
   RESOURCE_HOST_ENV,
+  resourceEnvBase,
   resourceEnvDirVar,
   resourceEnvEndpointVar,
   resourceEnvUrlVar,
@@ -91,7 +92,7 @@ const s3JavaAdapter: JavaResourceAdapter = {
       const n = r.name;
       return [
         `    private static final String ${n}Bucket =`,
-        `        System.getenv().getOrDefault("${envVar(n)}_BUCKET", ${JSON.stringify(bucket)});`,
+        `        System.getenv().getOrDefault("${resourceEnvBase(n)}_BUCKET", ${JSON.stringify(bucket)});`,
         endpoint
           ? `    private static final String ${n}Endpoint = System.getenv().getOrDefault("${resourceEnvEndpointVar(n)}", ${JSON.stringify(endpoint)});`
           : `    private static final String ${n}Endpoint = System.getenv("${resourceEnvEndpointVar(n)}");`,

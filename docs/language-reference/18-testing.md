@@ -876,7 +876,7 @@ expect(o.checkOpen().type).toBe("Closed");
 expect(p.checkOpen().type).not.toBe("Closed");
 ```
 
-Python asserts `o.check_open()["type"] == "Closed"`, .NET `o.CheckOpen().Should().BeOfType<stringOrClosed_Closed>()`, Java `assertInstanceOf(stringOrClosed_Closed.class, o.checkOpen())`, elixir `assert match?({:error, "Closed", _}, D.Selling.Order.check_open(o, %{}))`. Over the wire, a `test e2e` block asserts the arm at its mapped status:
+Python asserts `o.check_open()["type"] == "Closed"`, .NET `o.CheckOpen().Should().BeOfType<StringOrClosed_Closed>()`, Java `assertInstanceOf(StringOrClosed_Closed.class, o.checkOpen())`, elixir `assert match?({:error, "Closed", _}, D.Selling.Order.check_open(o, %{}))`. Over the wire, a `test e2e` block asserts the arm at its mapped status:
 
 ```ddd
 api A has routes(of: S) { httpStatus Closed -> 409 }

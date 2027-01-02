@@ -72,7 +72,7 @@ system EmbSys {
     // `all` rehydrates every row's blob through a different loader, so a
     // containment dropped only in bulk shows here and nowhere above.
     let listed = ShopApi.listOrders()
-    expect(listed.length).toBe(1)
+    expect(listed.items.length).toBe(1)
 
     // DELETE — the root row and its folded `lines` go together (one row, no
     // child table), and the declared find over the root column must stop
@@ -80,7 +80,7 @@ system EmbSys {
     ShopApi.destroyOrder(id: o.id)
     expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
     let empty = ShopApi.listOrders()
-    expect(empty.length).toBe(0)
+    expect(empty.items.length).toBe(0)
     let gone = ShopApi.listOrdersByCustomer(name: "beta")
     expect(gone.items.length).toBe(0)
   }

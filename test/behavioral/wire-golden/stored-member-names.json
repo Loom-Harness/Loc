@@ -400,61 +400,67 @@
       "method": "GET",
       "path": "/api/sheets",
       "status": 200,
-      "body": [
-        {
-          "em": {
+      "body": {
+        "items": [
+          {
+            "em": {
+              "id": "<volatile:key>",
+              "t": "em"
+            },
             "id": "<volatile:key>",
-            "t": "em"
-          },
-          "id": "<volatile:key>",
-          "loaded": [
-            {
-              "t": "loaded"
+            "loaded": [
+              {
+                "t": "loaded"
+              },
+              {
+                "t": "loaded"
+              }
+            ],
+            "root": [
+              {
+                "id": "<volatile:key>",
+                "t": "root"
+              },
+              {
+                "id": "<volatile:key>",
+                "t": "root"
+              }
+            ],
+            "row": {
+              "id": "<volatile:key>",
+              "t": "row"
             },
-            {
-              "t": "loaded"
-            }
-          ],
-          "root": [
-            {
-              "id": "<volatile:key>",
-              "t": "root"
-            },
-            {
-              "id": "<volatile:key>",
-              "t": "root"
-            }
-          ],
-          "row": {
-            "id": "<volatile:key>",
-            "t": "row"
-          },
-          "rows": [
-            {
-              "id": "<volatile:key>",
-              "t": "rows"
-            },
-            {
-              "id": "<volatile:key>",
-              "t": "rows"
-            }
-          ],
-          "schema": [
-            {
-              "id": "<volatile:key>",
-              "t": "schema"
-            },
-            {
-              "id": "<volatile:key>",
-              "t": "schema"
-            }
-          ],
-          "title": "a",
-          "tx": [
-            "<uuid>"
-          ]
-        }
-      ]
+            "rows": [
+              {
+                "id": "<volatile:key>",
+                "t": "rows"
+              },
+              {
+                "id": "<volatile:key>",
+                "t": "rows"
+              }
+            ],
+            "schema": [
+              {
+                "id": "<volatile:key>",
+                "t": "schema"
+              },
+              {
+                "id": "<volatile:key>",
+                "t": "schema"
+              }
+            ],
+            "title": "a",
+            "tx": [
+              "<uuid>"
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 17,

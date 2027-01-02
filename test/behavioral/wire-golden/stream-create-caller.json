@@ -47,18 +47,24 @@
       "method": "GET",
       "path": "/api/entries",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "openedBy": "sue",
-          "title": "first"
-        },
-        {
-          "id": "<volatile:key>",
-          "openedBy": "sue",
-          "title": "second"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "openedBy": "sue",
+            "title": "first"
+          },
+          {
+            "id": "<volatile:key>",
+            "openedBy": "sue",
+            "title": "second"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 5,

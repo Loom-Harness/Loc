@@ -528,16 +528,22 @@
       "method": "GET",
       "path": "/api/shelves",
       "status": 200,
-      "body": [
-        {
-          "holders": [
-            "<uuid>"
-          ],
-          "id": "<volatile:key>",
-          "label": "Low",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "holders": [
+              "<uuid>"
+            ],
+            "id": "<volatile:key>",
+            "label": "Low",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 42,

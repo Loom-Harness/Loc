@@ -135,7 +135,7 @@ system HiddenRowFields {
     expect(DoorsApi.enterDoor(id: door.id, guess: "k-wrong")).toThrow(422)
 
     settle
-    let stream = DoorsApi.doorEvents(id: door.id)
+    let stream = DoorsApi.getDoorEvents(id: door.id)
     expect(stream.total).toBe(2)
     expect(stream.items.first().type).toBe("Coded")
     expect(stream.items.first().name).toBe("north")
@@ -157,7 +157,7 @@ system HiddenRowFields {
     expect(DoorsApi.watches().items.first().entries).toBe(7)
     expect(DoorsApi.oneWatch(door: door.id).entries).toBe(7)
     expect(DoorsApi.getDoorById(id: door.id).name).toBe("north")
-    expect(DoorsApi.listDoors().count()).toBe(1)
+    expect(DoorsApi.listDoors().items.count()).toBe(1)
   }
 
   test e2e "a converted workflow state answers no hidden field either" against d {

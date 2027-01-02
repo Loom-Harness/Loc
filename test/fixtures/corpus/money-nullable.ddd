@@ -287,7 +287,7 @@ system MoneyNullable {
     let none = BillingApi.listLedgersOver(min: money("100"))
     expect(none.items.length).toBe(0)
     let ledgers = BillingApi.listLedgers()
-    expect(ledgers.length).toBe(1)
+    expect(ledgers.items.length).toBe(1)
   }
 }
 

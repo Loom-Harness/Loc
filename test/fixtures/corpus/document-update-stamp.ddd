@@ -34,7 +34,7 @@ system DocumentUpdateStamp {
     A.updatePage(id: p.id, title: "c")
     expect(A.getPageById(id: p.id).edits).toBe(2)
     expect(A.getPageById(id: p.id).origin).toBe("creator")
-    expect(A.listPages().length).toBe(1)
+    expect(A.listPages().items.length).toBe(1)
     A.destroyPage(id: p.id)
   }
 }

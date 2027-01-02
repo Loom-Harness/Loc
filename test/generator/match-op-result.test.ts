@@ -80,7 +80,7 @@ describe("matched op result — dotnet", () => {
   it("the command handler detaches in the error arm and saves in the other", async () => {
     const src = await fileOf("dotnet", "/ChargeHandler.cs");
     expectBlock(src, ["var r = a.Withdraw(command.Amt);", "switch (r)", "{"]);
-    expectBlock(src, ["case intOrInsufficient_Insufficient e:", "{", "_accounts.Discard(a);"]);
+    expectBlock(src, ["case IntOrInsufficient_Insufficient e:", "{", "_accounts.Discard(a);"]);
     expectBlock(src, ["await _accounts.SaveAsync(a, cancellationToken);", "break;"]);
   });
 });
@@ -90,11 +90,11 @@ describe("matched op result — java", () => {
     const src = await fileOf("java", "/ChargeHandler.java");
     expectBlock(src, ["var r = a.withdraw(amt);", "switch (r) {"]);
     expectBlock(src, [
-      "case intOrInsufficient_Insufficient e -> {",
+      "case IntOrInsufficient_Insufficient e -> {",
       "accountRepository.discard(a);",
     ]);
     expectBlock(src, ["default -> {", "accountRepository.save(a);"]);
-    expect(src).toContain("import com.loom.d.ledger.domain.intOrInsufficient_Insufficient;");
+    expect(src).toContain("import com.loom.d.ledger.domain.IntOrInsufficient_Insufficient;");
   });
 });
 

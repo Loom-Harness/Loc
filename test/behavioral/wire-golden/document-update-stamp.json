@@ -95,15 +95,21 @@
       "method": "GET",
       "path": "/api/pages",
       "status": 200,
-      "body": [
-        {
-          "edits": 2,
-          "id": "<volatile:key>",
-          "origin": "creator",
-          "rowVersion": 3,
-          "title": "c"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "edits": 2,
+            "id": "<volatile:key>",
+            "origin": "creator",
+            "rowVersion": 3,
+            "title": "c"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,

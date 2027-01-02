@@ -282,7 +282,7 @@ describe("a field no read answers", () => {
       "deadLetter ListWorkDeadLetters Sealed": ["box", "label"],
       "deadLetter Raw Sealed": ["box", "label"],
       "deadLetter Stuck Sealed": ["box", "label"],
-      "eventStream BoxEvents Sealed": ["box", "label"],
+      "eventStream GetBoxEvents Sealed": ["box", "label"],
     });
   });
 

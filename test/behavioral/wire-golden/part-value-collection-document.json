@@ -98,43 +98,49 @@
       "method": "GET",
       "path": "/api/rule_sets",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "name": "s",
-          "rowVersion": 3,
-          "rules": [
-            {
-              "conditions": [
-                {
-                  "attr": "age",
-                  "min": 18
-                },
-                {
-                  "attr": "tail",
-                  "min": 19
-                }
-              ],
-              "id": "<volatile:key>",
-              "key": "k"
-            },
-            {
-              "conditions": [
-                {
-                  "attr": "income",
-                  "min": 0
-                },
-                {
-                  "attr": "tail",
-                  "min": 1
-                }
-              ],
-              "id": "<volatile:key>",
-              "key": "k2"
-            }
-          ]
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "s",
+            "rowVersion": 3,
+            "rules": [
+              {
+                "conditions": [
+                  {
+                    "attr": "age",
+                    "min": 18
+                  },
+                  {
+                    "attr": "tail",
+                    "min": 19
+                  }
+                ],
+                "id": "<volatile:key>",
+                "key": "k"
+              },
+              {
+                "conditions": [
+                  {
+                    "attr": "income",
+                    "min": 0
+                  },
+                  {
+                    "attr": "tail",
+                    "min": 1
+                  }
+                ],
+                "id": "<volatile:key>",
+                "key": "k2"
+              }
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,
@@ -196,7 +202,13 @@
       "method": "GET",
       "path": "/api/rule_sets",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 10,

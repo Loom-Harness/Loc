@@ -10,6 +10,7 @@
 // (`loom.target-frozen-unsupported`), so dropping it here never hides a use.
 
 import { factsFor } from "../../platform/metadata.js";
+import { servedByLiveTargets } from "../../platform/reads-through-apis.js";
 import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
 import type { ApiIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 import { hasSavePreconditions } from "../util/save-preconditions.js";
@@ -38,6 +39,15 @@ export function onlyFrozenHosted(
 ): boolean {
   const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx));
   return hosts.length > 0 && hosts.every((d) => factsFor(d.platform)?.frozen === true);
+}
+
+/** Whether the reads of `ctx` answer the live shapes: no frozen backend hosts it. */
+export function onlyLiveHosted(
+  sys: { readonly deployables: readonly { platform: string; contextNames: readonly string[] }[] },
+  ctx: string,
+): boolean {
+  const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx));
+  return servedByLiveTargets(hosts.map((d) => d.platform));
 }
 
 /** `ctx` without its built-in declarations unless `live`. */

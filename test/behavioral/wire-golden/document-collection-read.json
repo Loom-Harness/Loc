@@ -138,31 +138,37 @@
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "lineCount": 2,
-          "lines": [
-            {
-              "id": "<volatile:key>",
-              "qty": 4,
-              "sku": "A"
-            },
-            {
-              "id": "<volatile:key>",
-              "qty": 11,
-              "sku": "B"
-            }
-          ],
-          "reference": "R1",
-          "rowVersion": 6,
-          "tags": [
-            "bulk",
-            "rush"
-          ],
-          "total": 16
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "lineCount": 2,
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "qty": 4,
+                "sku": "A"
+              },
+              {
+                "id": "<volatile:key>",
+                "qty": 11,
+                "sku": "B"
+              }
+            ],
+            "reference": "R1",
+            "rowVersion": 6,
+            "tags": [
+              "bulk",
+              "rush"
+            ],
+            "total": 16
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,

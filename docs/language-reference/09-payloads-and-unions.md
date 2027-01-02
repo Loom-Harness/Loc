@@ -162,10 +162,10 @@ aggregate Order is optimisticallyConcurrent, has crud {
 == node
 ```ts
 // <api>/order.schemas.ts — z.discriminatedUnion keyed on "type"
-export const stringOrOutOfStock = z.discriminatedUnion("type", [
+export const StringOrOutOfStock = z.discriminatedUnion("type", [
   z.object({ type: z.literal("string"), value: z.string() }),
   z.object({ type: z.literal("OutOfStock"), sku: z.string() }),
-]).openapi("stringOrOutOfStock");
+]).openapi("StringOrOutOfStock");
 // <context>/order.ts — the body returns the tagged value
 public reserve(sku: string): ({ type: "string"; value: string } | { type: "OutOfStock"; sku: string }) {
   return { type: "OutOfStock", ...(({ sku: sku })) };
@@ -173,26 +173,26 @@ public reserve(sku: string): ({ type: "string"; value: string } | { type: "OutOf
 ```
 == dotnet
 ```csharp
-// <Context>/Application/Orders/Responses/stringOrOutOfStock.cs
+// <Context>/Application/Orders/Responses/StringOrOutOfStock.cs
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
-[JsonDerivedType(typeof(stringOrOutOfStock_string), "string")]
-[JsonDerivedType(typeof(stringOrOutOfStock_OutOfStock), "OutOfStock")]
-public abstract record stringOrOutOfStock;
+[JsonDerivedType(typeof(StringOrOutOfStock_string), "string")]
+[JsonDerivedType(typeof(StringOrOutOfStock_OutOfStock), "OutOfStock")]
+public abstract record StringOrOutOfStock;
 
-public sealed record stringOrOutOfStock_string([property: Required] string Value) : stringOrOutOfStock;
-public sealed record stringOrOutOfStock_OutOfStock([property: Required] string Sku) : stringOrOutOfStock;
+public sealed record StringOrOutOfStock_string([property: Required] string Value) : StringOrOutOfStock;
+public sealed record StringOrOutOfStock_OutOfStock([property: Required] string Sku) : StringOrOutOfStock;
 ```
 == java
 ```java
-// orders/application/responses/stringOrOutOfStockResponse.java — sealed interface + Jackson polymorphism
+// orders/application/responses/StringOrOutOfStockResponse.java — sealed interface + Jackson polymorphism
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonSubTypes({
-    @JsonSubTypes.Type(value = stringOrOutOfStockResponse_string.class, name = "string"),
-    @JsonSubTypes.Type(value = stringOrOutOfStockResponse_OutOfStock.class, name = "OutOfStock")
+    @JsonSubTypes.Type(value = StringOrOutOfStockResponse_string.class, name = "string"),
+    @JsonSubTypes.Type(value = StringOrOutOfStockResponse_OutOfStock.class, name = "OutOfStock")
 })
-public sealed interface stringOrOutOfStockResponse permits stringOrOutOfStockResponse_string, stringOrOutOfStockResponse_OutOfStock {}
-public record stringOrOutOfStockResponse_string(String value) implements stringOrOutOfStockResponse {}
-public record stringOrOutOfStockResponse_OutOfStock(String sku) implements stringOrOutOfStockResponse {}
+public sealed interface StringOrOutOfStockResponse permits StringOrOutOfStockResponse_string, StringOrOutOfStockResponse_OutOfStock {}
+public record StringOrOutOfStockResponse_string(String value) implements StringOrOutOfStockResponse {}
+public record StringOrOutOfStockResponse_OutOfStock(String sku) implements StringOrOutOfStockResponse {}
 ```
 == python
 ```python
@@ -311,9 +311,9 @@ return c.json(result, 200);
 // <Api>/Controllers/OrdersController.cs
 switch (result)
 {
-    case D.Domain.Orders.stringOrOutOfStock_string v:
-        return new ObjectResult((Responses.stringOrOutOfStock)new Responses.stringOrOutOfStock_string(v.Value)) { StatusCode = 200, … };
-    case D.Domain.Orders.stringOrOutOfStock_OutOfStock v:
+    case D.Domain.Orders.StringOrOutOfStock_string v:
+        return new ObjectResult((Responses.StringOrOutOfStock)new Responses.StringOrOutOfStock_string(v.Value)) { StatusCode = 200, … };
+    case D.Domain.Orders.StringOrOutOfStock_OutOfStock v:
         var problem = new ProblemDetails { Status = 409, Title = "Out Of Stock", Type = "/errors/out-of-stock", Detail = "Out Of Stock", Instance = HttpContext.Request.Path };
         // problem.Extensions["sku"] = v.Sku;
         return new ObjectResult(problem) { StatusCode = 409, ContentTypes = { "application/problem+json" } };
@@ -323,9 +323,9 @@ switch (result)
 ```java
 // <api>/OrdersController.java
 return switch (result) {
-    case stringOrOutOfStock_string v ->
-        ResponseEntity.ok((stringOrOutOfStockResponse) new stringOrOutOfStockResponse_string(v.value()));
-    case stringOrOutOfStock_OutOfStock v -> {
+    case StringOrOutOfStock_string v ->
+        ResponseEntity.ok((StringOrOutOfStockResponse) new StringOrOutOfStockResponse_string(v.value()));
+    case StringOrOutOfStock_OutOfStock v -> {
         var problem = ProblemDetail.forStatus(409);
         // title / type / detail / sku extension …
         yield ResponseEntity.status(409).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);

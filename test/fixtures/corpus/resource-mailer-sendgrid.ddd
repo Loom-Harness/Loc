@@ -1,7 +1,7 @@
 // The SendGrid mailer observed at runtime.  Every leg boots this against an
 // in-process SendGrid fake (test/support/fakes/sendgrid.mjs) over the
 // emulation core, reached through the endpoint override the client reads
-// (`<RESOURCE>_URL_ENDPOINT`, resources.md § Endpoint overrides).  What the
+// (`<RESOURCE>_ENDPOINT`, resources.md § Endpoint overrides).  What the
 // client sent lands in the golden's `effects.mail`, so a client that drops
 // the send, mis-addresses it or mangles the envelope fails the leg it runs on.
 // Two call sites: a workflow body and a commandHandler body.

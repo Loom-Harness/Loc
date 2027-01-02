@@ -228,7 +228,7 @@ system FindBypass {
     // `ignoring tenantOwned` keeps the not-deleted conjunct, `ignoring *` drops it.
     expect(OrdersApi.getNoteByAnyTenant(b: "N-2")).toThrow(404)
     expect(OrdersApi.getNoteByUnfiltered(b: "N-2").body).toBe("N-2")
-    expect(OrdersApi.listNotes().length).toBe(0)
+    expect(OrdersApi.listNotes().items.length).toBe(0)
     expect(OrdersApi.restoreNote(id: n.id)).toThrow(404)
 
     expect(OrdersApi.listOrganizations().total).toBe(0)

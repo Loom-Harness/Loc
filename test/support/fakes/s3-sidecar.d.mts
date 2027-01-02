@@ -16,7 +16,7 @@ export interface S3SidecarOptions {
 }
 
 export interface S3Sidecar {
-  /** `<RES>_URL_ENDPOINT`, `<RES>_URL_BUCKET` and the `AWS_*` trio. */
+  /** `<RES>_ENDPOINT`, `<RES>_BUCKET` and the `AWS_*` trio. */
   env: Record<string, string>;
   endpoint: string;
   /** Every object, sorted by bucket then key, read back over the S3 API. */
@@ -27,4 +27,8 @@ export interface S3Sidecar {
 }
 
 export const S3_IMAGE: string;
+export function envFor(
+  resources: Array<{ name: string; bucket?: string }>,
+  endpoint: string,
+): Record<string, string>;
 export function start(opts?: S3SidecarOptions): Promise<S3Sidecar>;
