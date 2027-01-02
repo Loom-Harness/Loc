@@ -5,6 +5,12 @@
     "node"
   ],
   "note": "The rule is the model check's alone: no target emits anything new for it. The reference backend shows that the accepted route refuses.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "authzLadder": {
     "//": "The gates are the aggregate's: its read line, its operation's `requires`, and a sent query's handler.",
     "seed": {

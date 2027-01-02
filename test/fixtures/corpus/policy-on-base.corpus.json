@@ -6,6 +6,12 @@
     "node"
   ],
   "note": "Node only: the read of a base in the middle of a shared table (`listLorries`) is refused on the frozen backends.  The lines reach the subtypes in enrichment, so every backend renders them.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "authzLadder": {
     "//": [
       "No concrete's read but the tanker's has a line of its own, and the tanker's admits the visitor: each 403 is the base's line."
