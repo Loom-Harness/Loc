@@ -38,6 +38,7 @@ import {
   listShapedProjectionNames,
   readableProjectionNames,
 } from "../../ir/util/projection-read.js";
+import { unionVariantsOf, variantFields } from "../../ir/util/reachable-types.js";
 import { requestNamesForContexts } from "../../ir/util/request-names.js";
 import { aggregateIsVersioned } from "../../ir/util/versioned-capability.js";
 import { emitsCommandRoute, workflowResultSegment } from "../../ir/util/workflow-command-route.js";
@@ -241,8 +242,15 @@ function buildModel(opts: {
       ctx: modelTextContextOf(typeName, home && bcOf(home), contexts),
       type: renamed.get(typeName) ?? typeName,
     }),
-    formSpecEnv: (home) =>
-      formSpecEnvOf(home, (name) => aggregates.get(name)?.agg.display === true, bcByAggregate),
+    formSpecEnv: (home) => {
+      const scope = { ...home, records: bcOf(home).payloads };
+      return {
+        ...formSpecEnvOf(home, (name) => aggregates.get(name)?.agg.display === true, bcByAggregate),
+        // The catalog names the variants the reference frontend renders a choice of.
+        unionVariants: (type) => unionVariantsOf(type, scope),
+        variantFields: (variant) => variantFields(variant, scope),
+      };
+    },
   };
 }
 

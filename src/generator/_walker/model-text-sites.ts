@@ -22,16 +22,10 @@
 
 import { instanceFieldKind } from "../../ir/plan/instance-view.js";
 import { variantTag } from "../../ir/stdlib/unions.js";
-import type { BoundedContextIR, ExprIR, TypeIR, UiIR } from "../../ir/types/loom-ir.js";
+import type { ExprIR, TypeIR, UiIR } from "../../ir/types/loom-ir.js";
 import { formOperandOf } from "../../ir/util/api-forms.js";
 import { routedProjectionName } from "../../ir/util/projection-read.js";
-import {
-  enumPool,
-  findValueObjectInScope,
-  type ScopeEnum,
-  unionVariantsOf,
-  variantFields,
-} from "../../ir/util/reachable-types.js";
+import { enumPool, findValueObjectInScope, type ScopeEnum } from "../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import {
   type ModelTextEntry,
@@ -489,12 +483,11 @@ function recordEntries(
     const next = new Set(seen).add(name);
     for (const f of fields) fieldEntries(owner, f, home, model, out, pickers, next);
   };
-  // A bounded context holds its records as `payloads`, a contract's home as `records`.
-  const scope =
-    "payloads" in home ? { ...home, records: (home as BoundedContextIR).payloads } : home;
-  const variants = unionVariantsOf(t, scope);
+  const env = model.formSpecEnv(home);
+  const fieldsOf = (of: TypeIR) => env.variantFields?.(of) ?? [];
+  const variants = env.unionVariants?.(t);
   if (!variants) {
-    if (recordKindOf(t)) held(variantFields(t, scope), t);
+    if (recordKindOf(t)) held(fieldsOf(t), t);
     return;
   }
   for (const v of variants) {
@@ -503,7 +496,7 @@ function recordEntries(
     const owner = labelOwnerRef(recordLabelOwner(kind, variantTag(v), home)!, home, model);
     const e = modelTextEntry({ ...owner, facet: "name.one" });
     out.push({ key: e.key, message: e.defaultText });
-    held(variantFields(v, scope), v);
+    held(fieldsOf(v), v);
   }
 }
 
