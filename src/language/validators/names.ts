@@ -71,6 +71,7 @@ import {
   type NameRef,
 } from "../generated/ast.js";
 import { originOf } from "../macro-origin.js";
+import { isNamedCase } from "../named-case.js";
 import { oncePerRun } from "../read-run.js";
 import { stdFunctions } from "../stdlib.js";
 import { typingFor } from "../typing/shared.js";
@@ -402,10 +403,11 @@ export function checkUnknownNameRefs(
   // be a value of an enum we simply can't see (e.g. a multi-file project
   // parsed standalone, before its kernel loads).  Reporting an unknown name
   // there would false-positive, so stay silent; the unresolved references
-  // are already reported.  A genuine typo is a `NameRef` (not a cross-
+  // are already reported.  A `match` arm over an enum value (`isNamedCase`) is no
+  // such reference: it links to no type and nothing reports it.  A genuine typo is a `NameRef` (not a cross-
   // reference), so a clean file with a typo still trips the check below.
   const doc = AstUtils.getDocument(model);
-  if ((doc.references ?? []).some((r) => r.error !== undefined)) return;
+  if ((doc.references ?? []).some((r) => r.error && !isNamedCase(r.error))) return;
 
   const universe = buildNameUniverse(model, services);
   for (const node of modelContents(model)) {

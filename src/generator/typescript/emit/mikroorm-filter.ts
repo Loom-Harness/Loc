@@ -17,7 +17,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { type OrientedComparison, orientComparison } from "../../../ir/util/comparison-operands.js";
 import { type ListMembership, listMembership } from "../../../ir/util/list-membership.js";
-import { isParamTerm } from "../../../ir/util/param-term.js";
+import { guardedChain, isParamTerm } from "../../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
@@ -760,6 +760,19 @@ export function whereToMikroFilter(
   aggs: readonly EnrichedAggregateIR[] = [],
 ): string {
   const inner = e.kind === "paren" ? e.inner : e;
+  const guarded = guardedChain(inner);
+  if (guarded) {
+    const rest = whereToMikroFilter(guarded.rest, acc, root, aggs);
+    const decided = (sql: string): string => `{ [${T.raw}("${sql}")]: [] }`;
+    const test = renderParamTerm(guarded.test);
+    const chosen =
+      guarded.op === "&&"
+        ? `(${test} ? ${rest} : ${decided("1 = 0")})`
+        : `(${test} ? ${decided("1 = 1")} : ${rest})`;
+    if (guarded.before.length === 0) return chosen;
+    const before = guarded.before.map((t) => whereToMikroFilter(t, acc, root, aggs));
+    return `{ ${guarded.op === "&&" ? "$and" : "$or"}: [${[...before, chosen].join(", ")}] }`;
+  }
   if (inner.kind === "binary" && inner.op === "&&") {
     const conjuncts = flattenAnd(inner);
     // One object literal holds a key once and would silently keep only the last
