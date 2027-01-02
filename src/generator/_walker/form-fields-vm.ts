@@ -244,7 +244,7 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   }),
   scalarArray: (f, c) => ({
     ...base(c),
-    ...(c.live && isFileList(f.type)
+    ...(c.live && f.files
       ? { template: "field-input-file" as const, many: true as const }
       : {
           template: "field-input-array" as const,
@@ -275,13 +275,6 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   },
   objectArray: (f, c) => objectArrayVM(f, c),
 };
-
-/** `File[]`: each item is uploaded, as a lone `File` is. */
-function isFileList(t: TypeIR): boolean {
-  const list = unwrapOpt(t);
-  const item = list.kind === "array" ? unwrapOpt(list.element) : undefined;
-  return item?.kind === "primitive" && item.name === "File";
-}
 
 /** An array of a value-object → a dynamic-row field-array: one repeatable
  *  group per element, each carrying the value-object's sub-fields.  The row

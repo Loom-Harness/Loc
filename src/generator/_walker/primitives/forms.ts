@@ -723,7 +723,7 @@ function maskedInputs(
   for (const { name, readable } of t.op.maskedParams ?? []) {
     const param = t.op.params.find((p) => p.name === name);
     if (!param || given.has(name) || !record.fields.some((f) => f.name === name)) continue;
-    const mayBeEmpty = param.type.kind === "optional";
+    const mayBeEmpty = formFieldSpec(param, ctx.model.formSpecEnv(t.home)).optional;
     const gate =
       mayBeEmpty && readable && ctx.authUi
         ? tryRenderGate(ctx.visitors ? gateForVisitors(readable) : readable, "currentUser")
