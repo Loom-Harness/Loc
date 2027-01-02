@@ -8,7 +8,6 @@ import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectSystemMembers } from "../../../language/composed-roots.js";
 import {
   type Api,
-  type Create,
   isAggregate,
   isArea,
   isBoundedContext,
@@ -19,6 +18,7 @@ import {
   isRouteProp,
   type TypeRef,
 } from "../../../language/generated/ast.js";
+import { restCreate } from "../../../language/served-operation.js";
 import { boundDecl, isBoundDecl, tenancyDecls } from "../../../language/tenancy-scope.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
@@ -173,10 +173,6 @@ function writesNewPage(ui: Ui, agg: Aggregate): boolean {
   return at(ui.members);
 }
 
-/** The create whose route the New page posts to. */
-const servedCreate = (agg: Aggregate): Create | undefined =>
-  agg.members.filter(isCreate).find((c) => !c.name);
-
 export function pagesForAggregate(
   agg: Aggregate,
   ui: Ui,
@@ -191,7 +187,7 @@ export function pagesForAggregate(
   // The New page sends whatever stands at the create's route.
   const create = commands.create
     ? formGate(commands.create.handler, commands.create.handler)
-    : formGate(servedCreate(agg), agg);
+    : formGate(restCreate(agg), agg);
   const creates =
     !create.systemOnly &&
     (commands.create !== undefined || (!commands.taken.create && ![...replaced].some(isCreate)));
@@ -281,7 +277,7 @@ export function pagesForAggregate(
             name: "New",
             route: `/${pluralSnake}/new`,
             requires: create.requires,
-            body: scaffoldNewForm(aggName, links, {
+            body: scaffoldNewForm(agg, links, {
               api,
               command: commands.create,
               registry: isTenantRegistry(agg),

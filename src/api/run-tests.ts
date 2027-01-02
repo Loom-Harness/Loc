@@ -17,7 +17,7 @@ import type { JsonDiagnostic } from "../diagnostics/contract.js";
 import type { EnrichedLoomModel, TestOutcome, VerificationIR } from "../ir/types/loom-ir.js";
 import { e2eBaseEnvVar } from "../system/e2e-render.js";
 import type { SystemEmission } from "../system/index.js";
-import { inLanguageOf } from "../util/naming.js";
+import { inLanguageOf, lowerFirst } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
 import type { SignInPlan } from "../util/sign-in-plan.js";
 import { attributeResults, computeVerification } from "../verify/verification.js";
@@ -82,6 +82,10 @@ export interface ApiPlan {
 export interface TestRunPlan {
   /** The projects whose unit suites run, each with its test files. */
   units: { root: string; suites: string[] }[];
+  /** The projects whose context integration suites run, each on its own database. */
+  integration: { root: string; suites: string[] }[];
+  /** Why a project's context integration suites do not run, by its root. */
+  integrationSkipped: ReadonlyMap<string, string>;
   api?: ApiPlan;
   /** Why no `test e2e` against a backend runs, when none does. */
   apiSkipped?: string;
@@ -124,15 +128,30 @@ function planOf(
     .filter((p) => p.endsWith(APP_ENTRY))
     .map((p) => p.slice(0, -APP_ENTRY.length))
     .sort();
-  const units = roots
-    .map((root) => ({
-      root,
-      suites: [...files.keys()]
-        .filter((p) => p.startsWith(`${root}/`) && p.endsWith(".test.ts"))
-        .sort(),
-    }))
-    .filter((u) => u.suites.length > 0);
-  const plan: TestRunPlan = { units, files, missing };
+  const suitesOf = (integration: boolean) =>
+    roots
+      .map((root) => ({
+        root,
+        suites: [...files.keys()]
+          .filter((p) => p.startsWith(`${root}/`) && p.endsWith(".test.ts"))
+          .filter((p) => p.endsWith(".integration.test.ts") === integration)
+          .sort(),
+      }))
+      .filter((u) => u.suites.length > 0);
+  const declared = suitesOf(true);
+  const integrationSkipped = new Map(
+    declared.flatMap(({ root }) => {
+      const reason = databaseRefusal(loom, files, root);
+      return reason === undefined ? [] : [[root, reason] as const];
+    }),
+  );
+  const plan: TestRunPlan = {
+    units: suitesOf(false),
+    integration: declared.filter(({ root }) => !integrationSkipped.has(root)),
+    integrationSkipped,
+    files,
+    missing,
+  };
 
   const suites = [...files.keys()].filter((p) => /(^|\/)e2e\/[^/]+\.e2e\.test\.ts$/.test(p)).sort();
   if (suites.length === 0) return plan;
@@ -161,12 +180,8 @@ function apiRefusal(
     return `the model has ${roots.length} node deployables (${roots.join(", ")}); the fast run boots one`;
   }
   const root = roots[0]!;
-  if (files.has(`${root}/platform/databases.ts`)) {
-    return `${root} keeps its state in several databases; the fast run has one`;
-  }
-  if (persistenceAt(loom, root) === "mikroorm") {
-    return `${root} stores through MikroORM, which opens a Postgres connection of its own; the fast run's database is in the process`;
-  }
+  const database = databaseRefusal(loom, files, root);
+  if (database !== undefined) return database;
   const outside = new Set<string>();
   for (const sys of loom.systems) {
     const deployable = sys.deployables.find((d) => serviceSlug(d.name) === root);
@@ -181,6 +196,21 @@ function apiRefusal(
   }
   if (outside.size === 0) return undefined;
   return `${root} uses services outside the process: ${[...outside].sort().join(", ")}`;
+}
+
+/** Why the project at `root` cannot store in the run's own database, or undefined. */
+function databaseRefusal(
+  loom: EnrichedLoomModel,
+  files: ReadonlyMap<string, string>,
+  root: string,
+): string | undefined {
+  if (files.has(`${root}/platform/databases.ts`)) {
+    return `${root} keeps its state in several databases; the fast run has one`;
+  }
+  if (persistenceAt(loom, root) === "mikroorm") {
+    return `${root} stores through MikroORM, which opens a Postgres connection of its own; the fast run's database is in the process`;
+  }
+  return undefined;
 }
 
 /** The persistence of the deployable whose project is at `root`. */
@@ -222,7 +252,7 @@ function reportOf(
       suite: ref.suite,
       kind: ref.kind,
       status: "skip",
-      reason: skipReason(ref.kind, plan, run.error),
+      reason: skipReason(ref, plan, run.error),
     });
   }
   const count = (s: TestOutcome["status"]): number => results.filter((r) => r.status === s).length;
@@ -252,7 +282,7 @@ function reportOf(
 }
 
 function skipReason(
-  kind: TestRunResult["kind"],
+  { kind, suite }: Pick<TestRunResult, "kind" | "suite">,
   plan: TestRunPlan | undefined,
   error: string | undefined,
 ): string {
@@ -262,6 +292,9 @@ function skipReason(
   }
   if (error !== undefined) return `the run stopped before this test: ${error.split("\n")[0]}`;
   if (kind === "api") return plan?.apiSkipped ?? "it is declared against another backend";
+  const own = `/test/${lowerFirst((suite ?? "").replace(/ \(integration\)$/, ""))}.integration.test.ts`;
+  const refused = [...(plan?.integrationSkipped ?? [])].find(([r]) => plan?.files.has(r + own));
+  if (refused) return refused[1];
   return "no node deployable hosts its context";
 }
 

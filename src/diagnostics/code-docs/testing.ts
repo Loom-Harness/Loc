@@ -39,5 +39,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.test-throw-not-a-call": "18-testing.md#tothrow--the-throw-assertion",
   "loom.test-throw-returned-error": "18-testing.md#tothrow--the-throw-assertion",
   "loom.test-throw-unsupported": "18-testing.md#tothrow--the-throw-assertion",
+  "loom.test-foreign-aggregate": "18-testing.md#context-integration-tests",
   "loom.unit-absent-invalid": "18-testing.md#absence--tobenull--tobeabsent",
 };

@@ -16,7 +16,8 @@
 // `src/ir/plan/internal-command.ts` answers the same question on the lowered
 // model (`test/ir/plan/internal-command.test.ts` holds the two together).
 
-import type { Create, Destroy, Operation } from "./generated/ast.js";
+import type { Aggregate, Create, Destroy, Operation } from "./generated/ast.js";
+import { isCreate } from "./generated/ast.js";
 
 /** A member of an aggregate that changes it. */
 type Action = Pick<Operation | Create | Destroy, "private" | "internal">;
@@ -36,4 +37,17 @@ export function isServedOperation(op: Action): boolean {
 /** Whether `has handlers` writes a command for `op`: any body may send it. */
 export function takesCommand(op: Action): boolean {
   return operationVisibility(op) !== "private";
+}
+
+/** The create `POST /<aggs>` serves: the canonical (unnamed) `create`, or an
+ *  event-sourced aggregate's first (the backends' `emitsRestCreate`). */
+export function restCreate(agg: Aggregate): Create | undefined {
+  const creates = agg.members.filter(isCreate);
+  return creates.find((c) => !c.name) ?? (agg.persistedAs === "eventLog" ? creates[0] : undefined);
+}
+
+/** The name the REST create is known by in the operationId (`create`, or an
+ *  event-sourced aggregate's named factory). */
+export function restCreateOpName(agg: Aggregate): string {
+  return restCreate(agg)?.name ?? "create";
 }

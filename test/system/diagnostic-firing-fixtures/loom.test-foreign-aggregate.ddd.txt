@@ -1,0 +1,13 @@
+system S {
+  subdomain M {
+    context P { aggregate Part has crud { sku: string } }
+    context C {
+      aggregate Note has crud { text: string }
+      test "t" { let p = Part.create(sku: "a")  expect(p.sku).toBe("a") }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  resource sp { for: P, kind: state, use: pg }
+  deployable d { platform: node contexts: [C, P] resources: [st, sp] port: 8080 }
+}

@@ -216,7 +216,7 @@ import { isAnyOperation } from "../operation-decl.js";
 import { resolvePageLink } from "../page-link.js";
 import { answeredEntity } from "../response-entity.js";
 import { sendAnswer } from "../send-result.js";
-import { isServedOperation } from "../served-operation.js";
+import { isServedOperation, restCreate, restCreateOpName } from "../served-operation.js";
 import { stateAround } from "../state-around.js";
 import { stdFunction } from "../stdlib.js";
 import { tenantIdTargetAt } from "../tenant-type.js";
@@ -355,19 +355,6 @@ const isE2eClient = (name: string): boolean => name === "ui";
 
 /** The handle `ui.workflows.<wf>(…)` reserves for the workflow forms. */
 const UI_WORKFLOWS_HANDLE = "workflows";
-
-/** The create `POST /<aggs>` serves: the canonical (unnamed) `create`, or an
- *  event-sourced aggregate's first (the backends' `emitsRestCreate`). */
-function restCreate(agg: Aggregate): Create | undefined {
-  const creates = agg.members.filter(isCreate);
-  return creates.find((c) => !c.name) ?? (agg.persistedAs === "eventLog" ? creates[0] : undefined);
-}
-
-/** The name the REST create is known by in the operationId (`create`, or an
- *  event-sourced aggregate's named factory). */
-function restCreateOpName(agg: Aggregate): string {
-  return restCreate(agg)?.name ?? "create";
-}
 
 /** The public operation `name` of `agg` or an ancestor: the verb the e2e
  *  clients call on a record. */

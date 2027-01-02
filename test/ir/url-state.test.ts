@@ -3,8 +3,10 @@
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
+import { buildFrontendContract } from "../../src/ir/contract/frontend-contract.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { isPage } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
@@ -100,5 +102,40 @@ describe("state persist: url", () => {
     const { model } = await parseString(system(page(`state persist: url { q: string = "" }`)));
     const block = AstUtils.streamAst(model).find(isPage);
     expect(block && printStructural(block)).toContain("state persist: url {");
+  });
+
+  it("sorts by the columns of the route's own context, where another has an aggregate of that name", async () => {
+    const source = bindUiApis(`
+system Demo {
+  subdomain S { context C has handlers { aggregate Order has crud { customer: string } } }
+  subdomain T { context D has handlers { aggregate Order has crud { weight: int } } }
+  api A has routes(of: S)
+  api B has routes(of: T)
+  ui Web {
+    page P {
+      route: "/p"
+      state persist: url { key: string = ""  dir: string = "" }
+      body: QueryView { of: A.listOrder(page: 1, pageSize: 10, sortKey: key, sortDir: dir), data: rows => Text { "x" } }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  resource su { for: D, kind: state, use: primary }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 3000 }
+  deployable other { platform: node, contexts: [D], resources: [su], serves: B, port: 3002 }
+  deployable web { platform: web design: shadcn, targets: api, ui: Web, port: 3001 }
+}`);
+    expect(await codesOf(source)).toEqual([]);
+    const { model } = await parseString(source, { validate: false });
+    const loom = enrichLoomModel(lowerModel(model));
+    const [sys] = loom.systems;
+    const web = sys!.deployables.find((d) => d.name === "web")!;
+    const contract = JSON.stringify(buildFrontendContract(loom, deployableView(sys!, web)));
+    const columns = [...contract.matchAll(/"sortColumns":(\[[^\]]*\])/g)].map((m) => m[1]!);
+    expect(columns.length).toBeGreaterThan(0);
+    for (const list of columns) {
+      expect(JSON.parse(list)).toContain("customer");
+      expect(JSON.parse(list)).not.toContain("weight");
+    }
   });
 });

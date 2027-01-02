@@ -6,3 +6,6 @@ export const describe = (...a) => globalThis.__loomUnit.describe(...a);
 export const it = (...a) => globalThis.__loomUnit.it(...a);
 export const test = (...a) => globalThis.__loomUnit.it(...a);
 export const expect = (...a) => globalThis.__loomUnit.expect(...a);
+// Registered by a context's integration suite outside every `describe`; run.mjs
+// awaits what was registered before the file's tests.
+export const beforeAll = (fn) => globalThis.__loomUnitBefore.push(fn);

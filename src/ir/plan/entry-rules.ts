@@ -33,7 +33,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
-import { canonicalCreate } from "../util/canonical-lifecycle.js";
+import { factoryCreate } from "../util/canonical-lifecycle.js";
 import { bodyEffects, type EffectBodyIR } from "../util/effects.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
 import { tenancySlot } from "../util/row-scope.js";
@@ -178,7 +178,7 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
     aggregateSave(
       c,
       a,
-      (entry.kind === "create" ? canonicalCreate(a) : a === agg ? op : undefined) ?? undefined,
+      (entry.kind === "create" ? factoryCreate(a) : a === agg ? op : undefined) ?? undefined,
       w,
       calledOperations(entry, contexts, a),
     ),

@@ -26,7 +26,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/loom-ir.js";
-import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import {
   leavesPrincipalPresent,
   namesPrincipal,
@@ -160,7 +160,7 @@ class RouteReads {
   }
 
   create(agg: AggregateIR): void {
-    const create = canonicalCreate(agg);
+    const create = factoryCreate(agg);
     for (const s of create?.statements ?? []) {
       this.statement(`the create of '${agg.name}'`, s, agg);
     }

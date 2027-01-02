@@ -68,7 +68,7 @@ import {
 } from "../util/api-surface.js";
 import { awaitedCallsOf, awaitingHosts, awaitingStoreActions } from "../util/awaited-calls.js";
 import { allUiBodies } from "../util/bodies.js";
-import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
   type ContractResponseField,
@@ -361,12 +361,12 @@ function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
  *  `sortKey:` is a state the page's address holds: an address may name any. */
 function markSortColumns(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-  /** The context that answers each route, by its method and path: another may hold an aggregate of the
-   *  same name. */
+  /** The context that answers each route, by its api, method and path: another may hold an
+   *  aggregate of the same name, and another api may route the same path. */
   const homes = new Map(
     sys.apis.flatMap((api) =>
       resolvedRouteOperations(api.routes, contexts).map(
-        (r) => [`${r.operation.method} ${r.operation.path}`, r.context] as const,
+        (r) => [`${api.name} ${r.operation.method} ${r.operation.path}`, r.context] as const,
       ),
     ),
   );
@@ -380,9 +380,8 @@ function markSortColumns(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
       const op = e.pageApiOp;
       const rows = op.responseType && pagedReturn(op.responseType)?.arg;
       const name = rows && "name" in rows ? rows.name : op.aggregate;
-      const home = homes.get(`${op.method.toUpperCase()} ${op.path}`);
-      const columns = (home ? [home] : contexts)
-        .flatMap((c) => c.aggregates)
+      const home = homes.get(`${op.apiName} ${op.method.toUpperCase()} ${op.path}`);
+      const columns = (home?.aggregates ?? [])
         .filter((a) => a.name === name)
         .flatMap(sortableFields);
       if (columns.length > 0) op.sortColumns = [...new Set(columns)];
@@ -1229,7 +1228,7 @@ function operationFacts(
     const member = !agg
       ? null
       : op.kind === "create"
-        ? canonicalCreate(agg)
+        ? factoryCreate(agg)
         : op.kind === "destroy"
           ? canonicalDestroy(agg)
           : null;
