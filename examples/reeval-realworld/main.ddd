@@ -175,6 +175,7 @@ system Conduit {
       // `account` is never empty, so a visitor matches no profile.
       query SearchArticles { author: string?  tag: string?  favorited: string?  limit: int?  offset: int? }
       queryHandler SearchArticles(q: SearchArticles): ArticlePage requires true {
+        precondition pageInRange: (q.offset ?? 0) >= 0 and (q.limit ?? 20) >= 0 and (q.limit ?? 20) <= 100
         let me = Profile.findBy(account: currentUser != null ? currentUser.id : "")
         let tagKey = q.tag == null ? null : `|{q.tag}|`
         let rows = Article.all(Matching(q.author, tagKey, q.favorited), sort: [createdAt desc],
@@ -185,6 +186,7 @@ system Conduit {
 
       query Feed { limit: int?  offset: int? }
       queryHandler Feed(q: Feed): ArticlePage requires currentUser.id != "" {
+        precondition pageInRange: (q.offset ?? 0) >= 0 and (q.limit ?? 20) >= 0 and (q.limit ?? 20) <= 100
         let me = Profile.getBy(account: currentUser.id)
         let rows = Article.all(FollowedBy(me.id), sort: [createdAt desc],
                                page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
@@ -432,7 +434,7 @@ system Conduit {
       }
       body: Card {
         Group {
-          Avatar { src: a.author.image ?? "", alt: a.author.username },
+          a.author.image != null ? Avatar { src: a.author.image, alt: a.author.username } : null,
           Anchor { a.author.username, to: Reader(a.author.username) },
           DateDisplay { a.createdAt },
           a.favorited ? Button { `♥ {a.favoritesCount}`, onClick: unlike } : Button { `♡ {a.favoritesCount}`, onClick: like }
@@ -440,6 +442,50 @@ system Conduit {
         Anchor { a.title, to: Story(a.slug) },
         Text { a.description },
         Group { For { a.tagList, t => Badge { t } } },
+        Text { note }
+      }
+    }
+    // The generated form of `editProfile` opens blank and sends null for a blank field,
+    // which clears what is stored, so both editors are written out.
+    component ProfileForm(username: string, bio: string, image: string) {
+      state { newName: string = username  newBio: string = bio  newImage: string = image  note: string = "" }
+      action save() {
+        match await ConduitApi.editProfile(username: newName, bio: newBio, image: newImage) {
+          UserView done => { note := "Saved. A new username counts from the next sign-in." }
+          else => { note := "Not saved: that username is blank or taken." }
+        }
+      }
+      body: Stack {
+        Field { "Username", bind: newName },
+        MultilineField { "Short bio", bind: newBio },
+        Field { "Picture URL", bind: newImage },
+        Button { "Update settings", onClick: save },
+        Text { note }
+      }
+    }
+    component ArticleForm(slug: string, title: string, about: string, text: string, tags: string) {
+      state { newTitle: string = title  newAbout: string = about  newText: string = text  newTags: string = tags  note: string = ""  busy: bool = false }
+      action create() {
+        busy := true
+        match await ConduitApi.publish(title: newTitle, description: newAbout, body: newText, tagList: newTags.split(",").map(t => t.trim()).where(t => t != "")) {
+            ArticleView done => { navigate(Story(done.article.slug)) }
+            else => { busy := false  note := "Title, description and body are needed." }
+        }
+      }
+      action change() {
+        busy := true
+        match await ConduitApi.edit(slug: slug, title: newTitle, description: newAbout, body: newText, tagList: newTags.split(",").map(t => t.trim()).where(t => t != "")) {
+            ArticleView done => { navigate(Story(done.article.slug)) }
+            else => { busy := false  note := "Title, description and body are needed." }
+        }
+      }
+      body: Stack {
+        Field { "Article title", bind: newTitle },
+        Field { "What is this article about?", bind: newAbout },
+        MultilineField { "Article text", bind: newText },
+        Field { "Tags, separated by commas", bind: newTags },
+        slug == "" ? Button { "Publish article", onClick: create, disabled: busy }
+                   : Button { "Save article", onClick: change, disabled: busy },
         Text { note }
       }
     }
@@ -526,14 +572,14 @@ system Conduit {
     page Write {
       route: "/editor"
       title: "New article"
-      body: Stack { Heading { "New article", level: 1 }, OperationForm { ConduitApi.publish(), then: navigate(Home()) } }
+      body: Stack { Heading { "New article", level: 1 }, ArticleForm { slug: "", title: "", about: "", text: "", tags: "" } }
     }
     page Rewrite(slug: string) {
       route: "/editor/:slug"
       body: Stack {
         Heading { "Edit article", level: 1 },
         QueryView { of: ConduitApi.readArticle(slug: slug), single: true,
-          data: r => OperationForm { ConduitApi.edit(slug: slug), then: navigate(Story(slug)) } }
+          data: r => ArticleForm { slug: slug, title: r.article.title, about: r.article.description, text: r.body, tags: r.article.tagList.join(", ") } }
       }
     }
 
@@ -554,7 +600,7 @@ system Conduit {
         QueryView { of: ConduitApi.readProfile(username: username), single: true,
           error: Empty { "No such reader." },
           data: r => Card {
-            Avatar { src: r.profile.image ?? "", alt: r.profile.username },
+            r.profile.image != null ? Avatar { src: r.profile.image, alt: r.profile.username } : null,
             Heading { r.profile.username, level: 1 },
             Text { r.profile.bio ?? "" },
             r.profile.following ? Button { "Unfollow", onClick: unfollow } : Button { "Follow", onClick: follow },
@@ -579,7 +625,7 @@ system Conduit {
         Heading { "Your settings", level: 1 },
         QueryView { of: ConduitApi.me(), single: true,
           error: Button { "Create my profile", onClick: join },
-          data: u => OperationForm { ConduitApi.editProfile() } }
+          data: u => ProfileForm { username: u.username, bio: u.bio ?? "", image: u.image ?? "" } }
       }
     }
   }
