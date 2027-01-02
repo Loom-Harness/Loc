@@ -6,6 +6,7 @@
 import { moneyDisplayOptional, moneyDisplayValue } from "../../../ir/plan/money-ops.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { isMoneyLocaleFormatCall } from "../../../ir/util/money-locale-format.js";
+import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { rowShapeByKey } from "../../_frontend/optional-member.js";
 import { giveUp } from "../give-up.js";
@@ -17,6 +18,7 @@ import {
   localizedText,
 } from "../i18n-emit.js";
 import { enumBadgeValueExpr } from "../model-text-sites.js";
+import { nameFrom } from "../name-from.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderPrimitive } from "../render-primitive.js";
 import {
@@ -213,9 +215,14 @@ export function emitEnumBadge(
  *  table/grid row binding, whose member types are not resolved — the field's
  *  declared type on the row aggregate. */
 export function enumTypeOf(value: ExprIR | undefined, ctx: WalkContext): string | undefined {
-  if (value?.kind !== "member") return undefined;
   const unwrap = (t: TypeIR | undefined): TypeIR | undefined =>
     t?.kind === "optional" ? unwrap(t.inner) : t;
+  if (value?.kind !== "member") {
+    // A parameter, a state cell, a derived value, a choice of two: on the
+    // reference pair the value's own type decides.
+    const own = isReferencePair(ctx) && value ? unwrap(bodyTypeOf(value)) : undefined;
+    return own?.kind === "enum" ? own.name : undefined;
+  }
   const typed = unwrap(value.memberType);
   if (typed?.kind === "enum") return typed.name;
   if (value.receiver.kind !== "ref") return undefined;
@@ -283,6 +290,14 @@ function recordLabel(call: ExprIR & { kind: "call" }, label: string, ctx: WalkCo
   return wrap ? `${wrap.open}${label}${wrap.close}` : label;
 }
 
+/** Whether the address `e` computes begins with a fixed place of the app
+ *  (`"/orders/" + id`), which no later part can turn into another site's. */
+function startsInside(e: ExprIR | undefined): boolean {
+  if (e?.kind === "literal") return e.lit === "string" && /^\/[\w-]/.test(e.value);
+  if (e?.kind === "paren") return startsInside(e.inner);
+  return e?.kind === "binary" && e.op === "+" && startsInside(e.left);
+}
+
 export function emitAnchor(
   call: ExprIR & { kind: "call" },
   ctx: WalkContext,
@@ -298,7 +313,11 @@ export function emitAnchor(
   // framework's bound attribute (A12).
   void depth;
   const nav = navArgValue(call, "to", ctx);
-  if (nav) ctx.usesRouterLink = true;
+  // A computed target names a place inside the app or is no link (`appPath`).
+  const guarded =
+    isReferencePair(ctx) && nav?.dynamic === true && !startsInside(namedArgValue(call, "to"));
+  const guardedLink = guarded ? nameFrom(ctx, "../lib/page-per-path", "AppLink") : undefined;
+  if (nav && !guarded) ctx.usesRouterLink = true;
   // `href:` is a plain link out of the app (an api route's download or redirect), never routed.
   const hrefArg = namedArgValue(call, "href");
   return renderPrimitive(ctx, "primitive-anchor", {
@@ -314,6 +333,7 @@ export function emitAnchor(
     // The destination's source text when it is a literal.
     toLiteral: nav?.literal,
     hasTo: nav !== undefined,
+    guardedLink,
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
   });

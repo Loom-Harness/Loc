@@ -29,6 +29,7 @@ import {
   initialValuesTs,
   needsController,
   unanswered,
+  withVariantFields,
 } from "../../_frontend/form-helpers.js";
 import { optionalGroupRendererFor } from "../../_frontend/form-optional-group.js";
 import { rowBinderFor } from "../../_frontend/form-row-binding.js";
@@ -37,6 +38,7 @@ import {
   type FormFieldSpec,
   formFieldSpec,
   operationFormSpec,
+  type RefusedBlank,
   refusedBlanks,
 } from "../../_frontend/form-spec.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
@@ -139,7 +141,7 @@ function formStateTypeFor(
   fields: readonly { type: TypeIR }[],
   home: WalkerHome,
 ): string | undefined {
-  return fields.some((f) => formStateDiffers(f.type, home))
+  return fields.some((f) => formStateDiffers(f.type, home, isReferencePair(ctx)))
     ? typeFrom(ctx, apiModule, `${action}FormState`)
     : undefined;
 }
@@ -322,7 +324,10 @@ export function emitDestroyForm(
   ctx.collectedTestids.add(testidNamespace);
   // A caller the destroy's `requires` refuses does not see the button, as with
   // the operation triggers.
-  const clientGate = opRequiresClientGate({ clientGates: agg.destroyGates }, ctx);
+  const clientGate = opRequiresClientGate(
+    { clientGates: agg.destroyGates, personGates: agg.personDestroyGates },
+    ctx,
+  );
   const button = renderPrimitive(ctx, "primitive-button", {
     label: localizedPageChromeText(ctx, sentenceChromeName("deleteEntity", agg.name)),
     onClick,
@@ -702,6 +707,36 @@ interface OpFormTarget {
   readonly autoGate?: boolean;
 }
 
+/** The masked inputs of the form `t`, each with the condition it shows under,
+ *  read off the dialog's own `record`: a value the record answers is one the
+ *  caller reads.  The mask itself stays on the server, so a field that may be
+ *  empty shows once it holds a value: answered `null`, it is empty or not the
+ *  caller's to read, and the save keeps it either way. */
+function maskedInputs(
+  ctx: WalkContext,
+  t: OpFormTarget,
+  given: ReadonlyMap<string, ExprIR>,
+): ReadonlyMap<string, string> {
+  const { record } = t;
+  if (!record || !isReferencePair(ctx)) return new Map();
+  const held = new Set(record.fields.map((f) => f.name));
+  return new Map(
+    (t.op.maskedParams ?? [])
+      .filter((name) => held.has(name) && !given.has(name))
+      .map((name) => [name, `record.${name} != null`]),
+  );
+}
+
+/** What the form of `t` asks for, its masked inputs at their declared place. */
+function withMaskedParams(
+  t: OpFormTarget,
+  shownWhen: ReadonlyMap<string, string>,
+): OpFormTarget["fields"] {
+  if (shownWhen.size === 0) return t.fields;
+  const own = new Map(t.fields.map((f) => [f.name, f]));
+  return t.op.params.flatMap((p) => own.get(p.name) ?? (shownWhen.has(p.name) ? [p] : []));
+}
+
 /** Record the state of an operation form for the page shell, and answer its
  *  trigger.  Field rendering is `CreateForm`'s (same preparer and
  *  `field-input-*` templates). */
@@ -722,12 +757,14 @@ function pushOperationForm(
       `OperationForm: \`onResult:\` renders on the shadcn design pack only`,
     );
   }
-  // A masked field a merge-patch update guards is left off the form: the
-  // caller may be unable to read it, and sending its key is refused (403);
-  // left out, the stored value stays (`maskedPatchParams`).
+  // A masked field a merge-patch update guards is on the form only for a caller
+  // who reads it: sending its key is refused to anyone else (403), and left out
+  // the stored value stays (`maskedPatchParams`).
+  const shownWhen = maskedInputs(ctx, t, given);
+  const all = withMaskedParams(t, shownWhen);
   // Op params carry no `optional` flag: form-helpers get one, as the
   // workflow-form variant does.
-  const fields = t.fields.filter((f) => !given.has(f.name));
+  const fields = all.filter((f) => !given.has(f.name));
   const fieldsForHelpers = fields.map((f) => ({ ...f, optional: false }));
   // A `this.<field>` param default can seed `defaultValues` from the loaded
   // record, but only when the active pack threads a `record` prop into the
@@ -747,7 +784,7 @@ function pushOperationForm(
       stored: op.storedParams ?? [],
       kept: op.keptParams ?? [],
     },
-    { name: op.name, formParams: t.fields },
+    { name: op.name, formParams: all },
     env,
   );
   const reads = new Set(fields.map((f) => f.name));
@@ -758,12 +795,17 @@ function pushOperationForm(
       fieldsForHelpers.some((f) => defaultUsesThis(f.default)));
   const seedRecordVar = wantsRecord ? "record" : undefined;
   const asked = isReferencePair(ctx) ? spec.fields.filter((f) => reads.has(f.name)) : [];
-  const refused = refusedBlanks(asked);
+  const refused = refusedBlanks(asked).flatMap((b): (RefusedBlank & { shown?: string })[] => {
+    const shown = shownWhen.get(b.path.split(".")[0]!);
+    if (shown === undefined) return [b];
+    // Hidden, it is not sent; shown, the user saw the stored value.
+    return b.unless || b.untouched ? [] : [{ ...b, shown }];
+  });
   const pathsOf = (all: typeof refused): string =>
     `[${all
       .map(
-        ({ path, unless }) =>
-          `${unless ? `${unanswered("record", unless)} && ` : ""}${JSON.stringify(path)}`,
+        ({ path, unless, shown }) =>
+          `${shown ? `(${shown}) && ` : unless ? `${unanswered("record", unless)} && ` : ""}${JSON.stringify(path)}`,
       )
       .join(", ")}]`;
   const kept = asked.filter((f) => f.unseen === "kept").map((f) => f.name);
@@ -803,6 +845,7 @@ function pushOperationForm(
           env.payloadFields,
           blanksEnums(ctx),
           new Set(given.keys()),
+          shownWhen,
         )
       : undefined,
     false,
@@ -875,7 +918,9 @@ function pushOperationForm(
         const flags = `${keeps ? " kept" : ""}${keeps && required.has(name) ? " required" : ""}`;
         return `<${note} form={form} path="${path}"${label} testid="${testidNamespace}-input-${input}-unseen"${flags} />`;
       });
-      return [html, ...notes].join("\n");
+      const input = [html, ...notes].join("\n");
+      const shown = shownWhen.get(name);
+      return shown === undefined ? input : `{${shown} ? (\n<>\n${input}\n</>\n) : null}`;
     }),
     fieldArrays: prepared.fieldArrays,
     onSubmitJs: null,
@@ -1095,7 +1140,7 @@ function prepareFormFields(
   const payloadFields = ctx.model.formSpecEnv(home).payloadFields;
   // React declares an option query only for a field that reads it.
   const idTargets = idTargetsInFields(
-    fieldsForHelpers,
+    isReferencePair(ctx) ? withVariantFields(fieldsForHelpers, home) : fieldsForHelpers,
     home,
     aggregatesByNameMut,
     payloadFields,

@@ -2,29 +2,31 @@
 // operation, `<Api>.<operation>(args)`, whose parts the page reads as
 // `<name>.data`, `<name>.isLoading` and `<name>.error`.
 
-import { AstUtils, type ValidationAcceptor } from "langium";
+import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
-  isApi,
   isMemberSuffix,
   isNameRef,
   isPostfixChain,
   isUseProp,
   type Model,
 } from "../generated/ast.js";
+import { typingFor } from "../typing/shared.js";
 import { modelContents } from "./model-contents.js";
 
+/** Whether an `api` of that name stands in the project, in whichever file. */
+const declaresApi = (name: string, from: AstNode): boolean =>
+  typingFor(from).index.apis.some((a) => a.name === name);
+
 export function checkUseHandles(model: Model, accept: ValidationAcceptor): void {
-  const contents = [...modelContents(model)];
-  const apis = new Set(contents.filter(isApi).map((a) => a.name));
-  for (const node of contents) {
+  for (const node of modelContents(model)) {
     if (!isUseProp(node)) continue;
     const v = node.value;
     const first = isPostfixChain(v) ? v.suffixes[0] : undefined;
     const ok =
       isPostfixChain(v) &&
       isNameRef(v.head) &&
-      apis.has(v.head.name) &&
+      declaresApi(v.head.name, node) &&
       v.suffixes.length === 1 &&
       isMemberSuffix(first) &&
       first.call === true;

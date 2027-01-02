@@ -61,7 +61,7 @@ import { type OutOfScopePolicy, policyInOtherContext } from "./typing/qualified-
 import { typeToString } from "./typing/relations.js";
 import { typingFor } from "./typing/shared.js";
 import { isPartTy, PAGED_META, type Ty } from "./typing/ty.js";
-import { contextValueObjects } from "./ui-value-object.js";
+import { contextRecords } from "./ui-value-object.js";
 
 // ---------------------------------------------------------------------------
 // Type representation
@@ -1148,11 +1148,14 @@ export function calleeSignature(
       const ctx = AstUtils.getContainerOfType(call, isBoundedContext);
       const vo =
         ctx?.members.find((m): m is ValueObject => isValueObject(m) && m.name === call.type) ??
-        contextValueObjects(call).at(0);
+        contextRecords(call).at(0);
       if (vo) {
         return {
           name: vo.name,
-          params: vo.members.filter(isProperty).map((p) => ({ name: p.name, type: p.type })),
+          params: (isValueObject(vo) ? vo.members.filter(isProperty) : vo.fields).map((p) => ({
+            name: p.name,
+            type: p.type,
+          })),
         };
       }
       return undefined;

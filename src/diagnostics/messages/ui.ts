@@ -306,8 +306,13 @@ export const messages = {
     `render (deployable '${p.dName}'): a page, component or store has no aggregate ` +
     `instance in scope. Bind the record through a page param, \`state\`, or a QueryView ` +
     `\`data:\` lambda, and read its fields off that name.`,
-  "loom.ui-gate-expr-unsupported": (p: { where: unknown; detail: unknown; fw: unknown }) =>
-    `${p.where} ${p.detail}. The app on '${p.fw}' evaluates a page gate itself, and it can evaluate \`currentUser\` and its claim chain, enum members, string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
+  "loom.ui-gate-expr-unsupported": (p: {
+    where: unknown;
+    detail: unknown;
+    fw: unknown;
+    literals: unknown;
+  }) =>
+    `${p.where} ${p.detail}. The app on '${p.fw}' evaluates a page gate itself, and it can evaluate \`currentUser\` and its claim chain, enum members, ${p.literals} literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
 
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
@@ -356,8 +361,9 @@ export const messages = {
     `an api module that is never written. Fix one of: add '${p.ctx}' to '${p.targetName}' ` +
     `(its 'contexts:' and a served api); drop '${p.subdomain}' from the ui's ` +
     `'pages(of: …)' or remove the pages reading it; or host those pages in a ` +
-    `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
-    `reading several backends is not supported yet.`,
+    `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. Where a page only ` +
+    `shows or asks for an id of ${p.aggregates}, leave that field out of the page, or declare it ` +
+    `'internal'. One frontend reading several backends is not supported yet.`,
   "loom.ui-aggregate-unserved#picker": (p: Record<string, unknown>) =>
     `ui '${p.uiName}' renders ${p.forms}, whose picker lists ${p.aggregate} with 'GET ${p.path}', ` +
     `but '${p.targetName}' serves no such route for frontend deployable '${p.dName}': the ` +

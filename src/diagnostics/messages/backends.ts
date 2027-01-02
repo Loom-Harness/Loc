@@ -228,7 +228,7 @@ export const messages = {
     dName: unknown;
     target: unknown;
   }) =>
-    `${p.what} — no behavioural test proves this combination on deployable '${p.dName}' (backend '${p.target}'), so the generated code may compile and still misbehave. Drop one of the two features on this aggregate until the pair is supported.`,
+    `${p.what} is not supported on deployable '${p.dName}' (backend '${p.target}'). Use one without the other.`,
   "loom.target-unsupported#reference-admission-unrealized": (p: {
     what: unknown;
     dName: unknown;

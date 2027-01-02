@@ -136,6 +136,7 @@ export function registerFormFieldImports(ctx: WalkContext, vm: FormFieldVM): voi
   if (vm.children) {
     for (const c of vm.children) registerFormFieldImports(ctx, c);
   }
+  for (const v of vm.variants ?? []) for (const c of v.children) registerFormFieldImports(ctx, c);
   for (const r of vm.rowFields ?? []) registerFormFieldImports(ctx, r);
 }
 

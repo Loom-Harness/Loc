@@ -92,9 +92,9 @@ export type BinOp =
 export type AuthzFilterKind = { kind: "deny" };
 
 export type ExprIR =
-  // `origin`: where an unknown-permission sentinel was written (reported per use).
+  // `origin`: where an unknown-permission sentinel was written; `hostName`: `typeName(this)`.
   (
-    | { kind: "literal"; lit: LiteralKind; value: string; origin?: OriginRef }
+    | { kind: "literal"; lit: LiteralKind; value: string; hostName?: true; origin?: OriginRef }
     | { kind: "this" }
     | { kind: "id" }
     | ({ kind: "ref"; name: string; type?: TypeIR } & RefTarget & Written)
@@ -205,10 +205,10 @@ export type ExprIR =
     | {
         kind: "object";
         fields: { name: string; value: ExprIR }[];
-        /** The optional fields a constructed `command` leaves out: they stay absent (a partial
-         *  update keeps their stored value), not `null`.  A typed record declares them. */
+        /** The optional fields a `command` leaves out: absent (the stored value stays), not `null`. */
         absent?: { name: string; type: TypeIR }[];
         withCopy?: true;
+        record?: string; // in a ui: the `payload` record it was written as
       }
     | {
         /** Bracketed list literal — `[expr, expr, ...]`.  Produced by

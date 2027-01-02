@@ -838,6 +838,22 @@ page Board {
 }
 ```
 
+An argument that is a record is built as in a handler, by its name: a `valueObject`, a `payload`, or a variant
+of the union the parameter takes. There the name is the record, also when a page primitive shares it: an
+argument is a value, and `Card` or `Stat` as an element stands in a body.
+
+```ddd
+payload Card { token: string }
+payload Cash { note: string? }
+payload Pay = Card or Cash
+// workflow checkout { create(pay: Pay) … }
+action pay() { match await ShopApi.startCheckout(pay: Card { token: "t-1" }) { Ok => toast("Paid") } }
+```
+
+```tsx
+await sendStartCheckout.press({}).send({ pay: { type: "Card", token: "t-1" } });
+```
+
 A read can be named once as a handle and read through its parts. The handle is the read it names, so
 `order.data`, `order.isLoading` and `order.error` are the read's own:
 
@@ -1446,7 +1462,7 @@ identical to one the user could hand-write. The contract per page:
 | Page | Body |
 |---|---|
 | `<Agg>List` | Breadcrumbs · Toolbar (heading + "New" button) · `QueryView { of: <Api>.list<Aggs>(page: …, pageSize: …, sortKey: …, sortDir: …), paged: true }` → server-paged `Table`.  The first column names the row and links to its Detail page — the aggregate's `derived display: string`, as `Anchor { row.display, to: <Aggs>.Detail(row.id) }` (an aggregate with no `display` keeps a raw-id `IdLink` column instead).  Then up to **six** non-collection scalar columns in declaration order (`IdLink` / `EnumBadge` / `DateDisplay` / text by type), leaving out the fields `display` already reads and `timestamped` / `attributed`'s `updatedAt` / `createdBy` / `updatedBy`; the rest are named in `columns(of: …, except: […])`, and Detail shows every field.  Per-row testid. |
-| `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { <Api>.create<Agg> } }` — RHF + Zod + `useCreate<Agg>`, one input per required field. A field's declared default (`field: T = <expr>`) seeds that input when it is client-evaluable (constant / enum member); a default the server would otherwise fill (`now()`, `currentUser.<claim>`) is computed when the form opens and sent as shown (D-FORM-PREFILL); otherwise the input starts at the type-zero placeholder. |
+| `<Agg>New` | `requires`: the create's own gate, when the session decides it (the `<Workflow>Workflow` page takes its start's the same way). A create only the system principal may run has no page and no "New" button. Breadcrumbs · heading · `Card { CreateForm { <Api>.create<Agg> } }` — RHF + Zod + `useCreate<Agg>`, one input per required field. A field's declared default (`field: T = <expr>`) seeds that input when it is client-evaluable (constant / enum member); a default the server would otherwise fill (`now()`, `currentUser.<claim>`) is computed when the form opens and sent as shown (D-FORM-PREFILL); otherwise the input starts at the type-zero placeholder. |
 | `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: <Api>.get<Agg>ById(id: id), single: true }` whose data card holds **three** sections: ① `KeyValueRow` per scalar field, then one read-only `KeyValueRow` per scalar `derived` value; ② `actions(…)`: one **operation control** per `public operation` and per routed command of your own on the record — a button that opens a `Modal` hosting an auto-generated `OperationForm { <Api>.<operation><Agg> }` bound to the `use<Op><Agg>` mutation hook (params dispatched by the same type rules as `CreateForm`).  A `when` gate disables the button while the state forbids the op; on an `auth: ui` frontend a `requires` that reads only `currentUser` hides it for a principal it refuses (an instance- or param-reading gate leaves it visible — the backend still answers 403). React with `shadcn` also hides an operation that writes a caller's value to a required `mask unless` field where the loaded record answers that field `null`: this caller may not read it, so every submit would be a 403; ③ one **related-entity list** per `contains` collection — a titled `Card { Table }` over `data.<containment>` with a `Column` per part field. |
 | `Home` | Welcome text, any dashboard KPI tiles, and one launcher card per aggregate whose List page is ungated — a gated List is reachable from the role-filtered sidebar, which Home (a static body) cannot mirror. |
 | `<Workflow>Workflow` | Breadcrumbs · heading · `Card { WorkflowForm { <Api>.start<Wf> } }`.  A sent form of a workflow that has instance pages opens that instance's page (`/workflows/<wf>/instances/<key>`, the key being the field the form sends). |

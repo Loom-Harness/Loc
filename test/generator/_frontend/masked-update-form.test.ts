@@ -1,11 +1,14 @@
-// A generated client update form leaves a `mask unless` field out.
+// A generated client update form shows a `mask unless` field only to a caller who
+// reads it, on the reference frontend; a frozen one leaves it out.
 //
 // The merge-patch `update` refuses a body that carries a masked key from a
 // caller who cannot read it (the visibility taint's write gate), and keeps the
 // stored value when the key is absent.  A form that asked for every field would
 // send the masked one blank on every submit and be refused with a 403, so the
-// form (and the e2e page object) takes `operationFormParams`, which drops the
-// masked keys, and every frontend's request type leaves the key optional.
+// React form shows the input where the record answers a value
+// (`test/behavioral/form-access-ui.mjs` drives it), the frozen forms and the e2e
+// page object take `operationFormParams`, which drops the masked keys, and every
+// frontend's request type leaves the key optional.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
@@ -46,10 +49,13 @@ async function webFiles(frontend: string): Promise<string> {
     .join("\n");
 }
 
-describe("generated update forms omit masked fields", () => {
-  it("react: no update input for the masked field", async () => {
+describe("masked fields of generated update forms", () => {
+  // String tier: wiring; who sees the input is the browser leg's to prove.
+  it("react: the masked field's input stands behind the record's answer", async () => {
     const web = await webFiles("react");
-    expect(web).not.toContain("op-update-input-insuranceNo");
+    expect(web).toMatch(
+      /\{record\.insuranceNo != null \? \((?:(?!\) : null\}).)*op-update-input-insuranceNo/s,
+    );
     // The unmasked field keeps its input.
     expect(web).toContain("op-update-input-fullName");
   });

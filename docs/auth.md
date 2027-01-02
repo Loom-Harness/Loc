@@ -2027,6 +2027,12 @@ The gate is a hoisted `requires`, so it runs wherever the operation's gates run
 form also calls).  A client that echoes a whole read body back sends the masked
 key as `null`, so it is refused: send only the keys you mean to change.
 
+The update form does that (React on `shadcn`): it shows a masked field to a
+caller who reads it, and leaves the input and the key out for everyone else, so
+their save keeps the stored value.  The mask itself is never sent to a browser, so
+the form goes by the record: a field it answers `null` for is not shown, and an
+empty optional one is filled in through an operation of its own.
+
 The write side inherits the mask as a hoisted gate (above); a gate of your own
 on another field has the same shape:
 `operation update(…) requires <field> == this.<field> or <caller-check>`.
@@ -2232,6 +2238,21 @@ signed-in user, so the page shows the error.
 shows without sign-in, as its read does. The new, edit and detail pages have no gate
 and need it. To keep the list behind sign-in, declare the page yourself without
 `requires`.
+
+**Any signed-in user** is `currentUser.id != null`, in a read's gate and on a page:
+
+```ddd
+policy { read Order requires currentUser.id != null }
+ui Web has pages(of: [ShopApi])      // the list page copies the gate
+```
+
+```tsx
+// src/pages/orders/list.tsx
+if (!(currentUser.id !== null)) { return ( … Forbidden … ); }
+```
+
+The page needs sign-in, as every page without `requires true` does. A frozen
+frontend refuses the `null` literal in a page gate (`loom.ui-gate-expr-unsupported`).
 
 The data is the api's to protect: a public page that reads a route behind sign-in
 gets a 401 there and shows the read's `error:` arm to a visitor. A `requires true`

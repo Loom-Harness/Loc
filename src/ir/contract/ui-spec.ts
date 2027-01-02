@@ -130,7 +130,7 @@ export const pageApiSentRule: Rule = record<PageApiSent>("PageApiSent", {
 });
 
 export const exprRule: Rule = union<ExprIR>("ExprIR", {
-  literal: { lit: keep, value: keep, origin: drop },
+  literal: { lit: keep, value: keep, hostName: drop, origin: drop },
   this: { origin: drop },
   id: { origin: drop },
   ref: {
@@ -237,7 +237,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   },
   lambda: { param: keep, body: expr, block: stmts, origin: drop },
   new: { partName: keep, fields: named, nested: keep, origin: drop },
-  object: { fields: named, absent: drop, withCopy: drop, origin: drop },
+  object: { fields: named, absent: drop, withCopy: drop, record: keep, origin: drop },
   list: { elements: exprs, elementType: typeRule, origin: drop },
   "authz-filter": { deny: "a capability filter never ships to a frontend" },
   exists: { deny: DOMAIN_READ },

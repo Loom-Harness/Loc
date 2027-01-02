@@ -4,6 +4,7 @@
 //   - `Account` is audited, tenant-owned, holds a `sensitive(…)` value and a
 //     provenanced one;
 //   - `Tariff` is audited and shared by every tenant;
+//   - `Van` is audited through its abstract base alone;
 //   - `Rating` writes its provenanced value inside `if` branches only.
 system HistoryStore {
   roles { admin }
@@ -30,6 +31,14 @@ system HistoryStore {
       aggregate Tariff is changeAudited, optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
+      }
+      abstract aggregate Vehicle is changeAudited, optimisticallyConcurrent { plate: string }
+      aggregate Van extends Vehicle {
+        load: int
+        create(plate: string, load: int) {
+          plate := plate
+          load := load
+        }
       }
       aggregate Rating is optimisticallyConcurrent {
         title: string
@@ -64,5 +73,6 @@ language Domain {
   term Org { plural: Orgs }
   term Account { plural: Accounts }
   term Tariff { plural: Tariffs }
+  term Van { plural: Vans }
   term Rating { plural: Ratings }
 }

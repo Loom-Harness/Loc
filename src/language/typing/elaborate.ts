@@ -220,6 +220,7 @@ import { stateAround } from "../state-around.js";
 import { stdFunction } from "../stdlib.js";
 import { tenantIdTargetAt } from "../tenant-type.js";
 import { headsApiMember } from "../ui-apis.js";
+import { contextRecords } from "../ui-value-object.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
 import { patchedFields, recordPassed } from "./patched-fields.js";
@@ -1398,8 +1399,12 @@ export class Elaborator {
 
   private synthBuilder(e: BuilderCall, scope: Scope): Ty {
     const name = e.type;
+    // In a ui, `Card { … }` is the element unless it stands where only a record can.
+    const [record] = scope.frame.ui ? contextRecords(e, this.index) : [];
     const isPrimitive =
-      isWalkerPrimitive(name) && !(this.index.find("valueobject", name, e) && !scope.frame.ui);
+      isWalkerPrimitive(name) &&
+      !record &&
+      !(this.index.find("valueobject", name, e) && !scope.frame.ui);
     if (isPrimitive) this.synthPrimitiveArgs(name, e.entries, scope, e);
     else {
       // A user component's lambda prop takes the parameter its declared
@@ -1414,7 +1419,7 @@ export class Elaborator {
         else this.synth(entry.value, scope);
       }
     }
-    if (scope.frame.ui && isWalkerPrimitive(name)) return { kind: "slot" };
+    if (scope.frame.ui && isPrimitive) return { kind: "slot" };
     const vo = this.index.find("valueobject", name, e);
     if (vo) return { kind: "valueobject", ref: vo, name };
     const agg = this.index.find("aggregate", name, e);
