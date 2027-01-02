@@ -177,16 +177,50 @@ function conditionsOf(f: Property, kind: FilterKind): Expression[] {
 
 /** Why a list cannot name a field. */
 const REFUSED = {
-  unknown: (p: Refused) => diagMessage("loom.scaffold-list-field#unknown", p),
-  twice: (p: Refused) => diagMessage("loom.scaffold-list-field#twice", p),
-  hidden: (p: Refused) => diagMessage("loom.scaffold-list-field#hidden", p),
-  classified: (p: Refused) => diagMessage("loom.scaffold-list-field#classified", p),
-  unserved: (p: Refused) => diagMessage("loom.scaffold-list-field#unserved", p),
-  token: (p: Refused) => diagMessage("loom.scaffold-list-field#token", p),
-  text: (p: Refused) => diagMessage("loom.scaffold-list-field#text", p),
-  kind: (p: Refused) => diagMessage("loom.scaffold-list-field#kind", p),
-  name: (p: Refused) => diagMessage("loom.scaffold-list-field#name", p),
-  untold: (p: Refused) => diagMessage("loom.scaffold-list-field#untold", p),
+  unknown: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#unknown", {
+      aggregate: p.aggregate,
+      name: p.name,
+      arg: p.arg,
+    }),
+  twice: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#twice", { name: p.name, arg: p.arg }),
+  hidden: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#hidden", {
+      aggregate: p.aggregate,
+      name: p.name,
+      arg: p.arg,
+    }),
+  classified: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#classified", {
+      aggregate: p.aggregate,
+      name: p.name,
+      arg: p.arg,
+    }),
+  unserved: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#unserved", {
+      aggregate: p.aggregate,
+      name: p.name,
+      arg: p.arg,
+    }),
+  token: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#token", { aggregate: p.aggregate, name: p.name }),
+  text: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#text", { aggregate: p.aggregate, name: p.name }),
+  kind: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#kind", { aggregate: p.aggregate, name: p.name }),
+  name: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#name", {
+      aggregate: p.aggregate,
+      name: p.name,
+      given: p.given,
+    }),
+  untold: (p: Refused) =>
+    diagMessage("loom.scaffold-list-field#untold", {
+      aggregate: p.aggregate,
+      name: p.name,
+      arg: p.arg,
+    }),
 };
 type Refused = { aggregate: string; name: string; arg: string; given?: string };
 

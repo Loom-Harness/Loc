@@ -50,6 +50,7 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
     n: "a request parameter, compared with a column",
     field: "the tenant claim, on a row that is no database row",
     hint: "a request parameter",
+    "t.segment": "a route segment, compared with a request parameter",
     'hint.replace(/_?id$/i, "")': "a request parameter",
     "t.owner.slice(t.owner.search(/[^. ]+$/))": "a declaration, compared with a request parameter",
   },

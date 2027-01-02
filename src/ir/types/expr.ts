@@ -92,17 +92,9 @@ export type BinOp =
 export type AuthzFilterKind = { kind: "deny" };
 
 export type ExprIR =
-  // `origin`: where an unknown-permission sentinel was written.
+  // `origin`: where an unknown-permission sentinel was written; `typeNameOf`: `typeName(row)`.
   (
-    | {
-        kind: "literal";
-        lit: LiteralKind;
-        value: string;
-        origin?: OriginRef;
-        /** `typeName(row)`: the name of the aggregate the row is.  In a body a
-         *  subtype inherits it names the subtype (`inheritBaseCapabilities`). */
-        typeNameOf?: true;
-      }
+    | { kind: "literal"; lit: LiteralKind; value: string; typeNameOf?: true; origin?: OriginRef }
     | { kind: "this" }
     | { kind: "id" }
     | ({ kind: "ref"; name: string; type?: TypeIR } & RefTarget & Written)

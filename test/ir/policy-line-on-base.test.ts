@@ -13,7 +13,7 @@ import { readGateLine } from "../../src/ir/util/policy-lines.js";
 import { listReadGate } from "../../src/ir/util/read-gates.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { parseString } from "../_helpers/parse.js";
+import { parseErrorsOf, parseString } from "../_helpers/parse.js";
 
 const src = (policy: string, more = "") => `
 system Sys {
@@ -43,8 +43,8 @@ system Sys {
 `;
 
 async function enriched(source: string) {
-  const { model, errors } = await parseString(source, { validate: false });
-  expect(errors ?? []).toEqual([]);
+  expect(parseErrorsOf(source)).toEqual([]);
+  const { model } = await parseString(source, { validate: false });
   return enrichLoomModel(lowerModel(model));
 }
 const contextOf = (loom: Awaited<ReturnType<typeof enriched>>) =>

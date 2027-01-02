@@ -11,7 +11,7 @@ import { isChangeAudited } from "../../src/ir/plan/index.js";
 import { loweredAggregate, loweredProjectionQuery } from "../../src/ir/types/lowered.js";
 import { isDenyFilter } from "../../src/ir/util/tenant-stance.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { parseString } from "../_helpers/parse.js";
+import { parseErrorsOf, parseString } from "../_helpers/parse.js";
 
 const AGENT = "currentUser.role == agent";
 
@@ -46,8 +46,8 @@ system Sys {
 `;
 
 async function enriched(source: string) {
-  const { model, errors } = await parseString(source, { validate: false });
-  expect(errors ?? []).toEqual([]);
+  expect(parseErrorsOf(source)).toEqual([]);
+  const { model } = await parseString(source, { validate: false });
   return enrichLoomModel(lowerModel(model));
 }
 const contextOf = async (source: string) =>

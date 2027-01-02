@@ -33,6 +33,7 @@ import { type Body, eachContextBody } from "../util/bodies.js";
 import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { handlerAction, pastSoftDeleteAlone } from "../util/handler-action.js";
 import { concretesBelow } from "../util/inheritance.js";
+import { readGateLine, readGateLines } from "../util/policy-lines.js";
 import { walkReachedExprs } from "../util/reached-exprs.js";
 import { listReadFind } from "../util/read-gates.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
@@ -295,7 +296,7 @@ class HandlerWalk {
       case "history-let": {
         // A row's trail is a read of the row and of the audit store.
         this.read(s.aggName);
-        const trail = auditTrailGate(this.ctx.aggregates, this.ctx.policyReadGates);
+        const trail = auditTrailGate(this.ctx.aggregates, readGateLines(this.ctx));
         if (trail) this.need(this.leads(trail), "read", AUDIT_ENTRY_AGGREGATE);
         break;
       }
@@ -492,7 +493,7 @@ class HandlerWalk {
       }
       case "resource-op": {
         const r = e.resourceOp;
-        const gate = this.ctx.policyReadGates?.find((g) => g.aggregate === r.resourceName)?.gate;
+        const gate = readGateLine(this.ctx, r.resourceName)?.gate;
         if (findVerb(r.resourceKind, r.verb)?.effect !== false)
           this.miss("outside-call", `${r.resourceName}.${r.verb}`);
         else this.need(this.leads(gate), "resource", r.resourceName);
