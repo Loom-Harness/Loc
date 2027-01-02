@@ -32,9 +32,12 @@ filters and bare `filter` declarations, its stamps and its capability tags
 - **Tenancy.** A subtype of a `tenantOwned` base is tenant data with no
   marker of its own; a subtype of a base without it is shared data unless it
   carries `tenantOwned` itself.
+- **Policy gates.** `policy { read Base requires … }` and `write Base requires …`
+  hold for every concrete below the base. A concrete's own line is added with
+  "and": a base's rule cannot be opened from below.
 
 Gate: `test/generator/inherited-capability-filter.test.ts` — one case per
 backend × TPH/TPC; a Truck read carries the base's `is_deleted` filter and
 `ignoring softDeletable` on Truck drops it.
 
-**Enforced by:** `test/fixtures/corpus/inheritance-base-reads.ddd`
+**Enforced by:** `test/fixtures/corpus/inheritance-base-reads.ddd`, `test/fixtures/corpus/policy-on-base.ddd`, `test/ir/policy-line-on-base.test.ts`, `test/system/policy-line-census.test.ts`

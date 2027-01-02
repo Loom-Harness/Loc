@@ -89,6 +89,7 @@ import { fieldMask } from "../util/mask-of.js";
 import { membershipActiveKey, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
+import { readGateLines, writeGateLines } from "../util/policy-lines.js";
 import { bareValueName, withDeclaredNames, withUniqueNames } from "../util/renamed-declarations.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
@@ -1047,6 +1048,8 @@ export function enrichContext(
       ...(inherited.length > 0 ? { uniqueKeys: [...inherited, ...own] } : {}),
     };
   });
+  // A line on a base holds for every subtype (`policy-lines.ts`).
+  const readGates = readGateLines(ctx);
   // A `mask unless` field's write sinks inherit its predicate as a hoisted
   // gate (`mask-gates.ts`).
   // `allow share on X` gates the lifecycle of X's share (`share-gates.ts`).
@@ -1056,7 +1059,7 @@ export function enrichContext(
       withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects), ctx)),
       ctx.policyShareGates,
     ),
-    ctx.policyWriteGates,
+    writeGateLines(ctx),
   );
   // paged-run (paged-queryHandler): a paged `queryHandler` over
   // `Repo.all(<Criterion>)` needs the #1904 paged FIND repo-method synthesized
@@ -1083,10 +1086,10 @@ export function enrichContext(
                 (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
               ),
             ),
-            ctx.policyReadGates,
+            readGates,
           ),
           ctx.payloads,
-          ctx.policyReadGates,
+          readGates,
         ),
         ctx.queryHandlers,
         ctx.criteria,
@@ -1151,7 +1154,7 @@ export function enrichContext(
   const projections = ctx.projections.map((p) => enrichProjection(p, aggregates, ctx.payloads));
   // The gates a hand-written body answers to: the author's `read` lines, and a
   // deny gate for each built-in none of them names.
-  const bodyReadGates = withBuiltinReadDenials(ctx.policyReadGates, aggregates);
+  const bodyReadGates = withBuiltinReadDenials(readGates, aggregates);
   const reads = {
     aggregates,
     repositories,

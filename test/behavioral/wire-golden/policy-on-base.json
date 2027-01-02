@@ -1,0 +1,1508 @@
+{
+  "case": "policy-on-base",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "plate": "V-1",
+            "seats": 3,
+            "type": "Van"
+          },
+          {
+            "axles": 4,
+            "id": "<volatile:key>",
+            "litres": 9000,
+            "plate": "T-1",
+            "type": "Tanker"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "plate": "V-1",
+        "seats": 3,
+        "type": "Van"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/tankers/{id}",
+      "status": 200,
+      "body": {
+        "axles": 4,
+        "id": "<volatile:key>",
+        "litres": 9000,
+        "plate": "T-1"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/vans",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vehicles/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vehicles",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/tankers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/tankers",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/lorries",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/lorries",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "plate": "V-1",
+        "seats": 3
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/tankers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/lorries",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/lorries",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vehicles",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/lorries/{id}",
+      "status": 200,
+      "body": {
+        "axles": 4,
+        "id": "<volatile:key>",
+        "litres": 9000,
+        "plate": "T-1",
+        "type": "Tanker"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "DELETE",
+      "path": "/api/vans/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/tankers/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "DELETE",
+      "path": "/api/tankers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "plate": "V-2",
+        "seats": 3
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "plate": "V-2",
+        "seats": 4
+      }
+    },
+    {
+      "seq": 28,
+      "method": "DELETE",
+      "path": "/api/vans/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Van {id} not found",
+        "instance": "/api/vans/{id}",
+        "params": {
+          "type": "Fleet.Van"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/tankers/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "DELETE",
+      "path": "/api/tankers/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/drivers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "licence": "L-1",
+        "name": "Ada"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/drivers",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "licence": "L-1",
+          "name": "Ada"
+        }
+      ]
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/crews",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "licence": "L-1",
+            "name": "Ada",
+            "type": "Driver"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/drivers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/drivers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/drivers",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/drivers",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/crews",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/crews",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/drivers/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/drivers/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "DELETE",
+      "path": "/api/drivers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/drivers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/drivers/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/drivers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "licence": "L-3",
+        "name": "Ada"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "DELETE",
+      "path": "/api/drivers/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 44,
+      "method": "PATCH",
+      "path": "/api/vans",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/vans",
+        "instance": "/api/vans",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/vans",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Van {id} not found",
+        "instance": "/api/vans/{id}/update",
+        "params": {
+          "type": "Fleet.Van"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vehicles",
+        "instance": "/api/vehicles",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vehicles",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "plate": "V-1",
+            "seats": 3,
+            "type": "Van"
+          },
+          {
+            "axles": 4,
+            "id": "<volatile:key>",
+            "litres": 9000,
+            "plate": "T-1",
+            "type": "Tanker"
+          },
+          {
+            "id": "<volatile:key>",
+            "plate": "LADDER-V",
+            "seats": 2,
+            "type": "Van"
+          },
+          {
+            "id": "<volatile:key>",
+            "plate": "LADDER-V",
+            "seats": 2,
+            "type": "Van"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vehicles/{id}",
+        "instance": "/api/vehicles/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vehicles/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "plate": "LADDER-V",
+        "seats": 2,
+        "type": "Van"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/lorries",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/lorries",
+        "instance": "/api/lorries",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/lorries",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/lorries",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/lorries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "axles": 4,
+            "id": "<volatile:key>",
+            "litres": 9000,
+            "plate": "T-1",
+            "type": "Tanker"
+          },
+          {
+            "axles": 2,
+            "id": "<volatile:key>",
+            "litres": 5,
+            "plate": "LADDER-T",
+            "type": "Tanker"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 64,
+      "method": "GET",
+      "path": "/api/crews",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/crews",
+        "instance": "/api/crews",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/crews",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/crews",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 66,
+      "method": "GET",
+      "path": "/api/crews",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "licence": "L-L",
+            "name": "LADDER-D",
+            "type": "Driver"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 67,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "GET",
+      "path": "/api/vans",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vans",
+        "instance": "/api/vans",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 69,
+      "method": "GET",
+      "path": "/api/vans",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "GET",
+      "path": "/api/vans",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "plate": "V-1",
+            "seats": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "plate": "LADDER-V",
+            "seats": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "plate": "LADDER-V",
+            "seats": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "plate": "LADDER-V",
+            "seats": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "plate": "LADDER-V",
+            "seats": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 71,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vans/{id}",
+        "instance": "/api/vans/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "GET",
+      "path": "/api/vans/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "plate": "LADDER-V",
+        "seats": 2
+      }
+    },
+    {
+      "seq": 75,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 76,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/vans",
+        "instance": "/api/vans",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 79,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 80,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/vans/{id}/update",
+        "instance": "/api/vans/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 81,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 82,
+      "method": "POST",
+      "path": "/api/vans/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 83,
+      "method": "POST",
+      "path": "/api/vans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 84,
+      "method": "DELETE",
+      "path": "/api/vans/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/vans/{id}",
+        "instance": "/api/vans/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 85,
+      "method": "DELETE",
+      "path": "/api/vans/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vans/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 86,
+      "method": "DELETE",
+      "path": "/api/vans/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 87,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 88,
+      "method": "GET",
+      "path": "/api/tankers",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/tankers",
+        "instance": "/api/tankers",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 89,
+      "method": "GET",
+      "path": "/api/tankers",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 90,
+      "method": "GET",
+      "path": "/api/tankers",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "axles": 4,
+            "id": "<volatile:key>",
+            "litres": 9000,
+            "plate": "T-1"
+          },
+          {
+            "axles": 2,
+            "id": "<volatile:key>",
+            "litres": 5,
+            "plate": "LADDER-T"
+          },
+          {
+            "axles": 2,
+            "id": "<volatile:key>",
+            "litres": 5,
+            "plate": "LADDER-T"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 91,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 92,
+      "method": "GET",
+      "path": "/api/tankers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/tankers/{id}",
+        "instance": "/api/tankers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 93,
+      "method": "GET",
+      "path": "/api/tankers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 94,
+      "method": "GET",
+      "path": "/api/tankers/{id}",
+      "status": 200,
+      "body": {
+        "axles": 2,
+        "id": "<volatile:key>",
+        "litres": 5,
+        "plate": "LADDER-T"
+      }
+    },
+    {
+      "seq": 95,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 96,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/tankers",
+        "instance": "/api/tankers",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 97,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 98,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 99,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 100,
+      "method": "POST",
+      "path": "/api/tankers/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/tankers/{id}/update",
+        "instance": "/api/tankers/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 101,
+      "method": "POST",
+      "path": "/api/tankers/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 102,
+      "method": "POST",
+      "path": "/api/tankers/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 103,
+      "method": "POST",
+      "path": "/api/tankers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 104,
+      "method": "DELETE",
+      "path": "/api/tankers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/tankers/{id}",
+        "instance": "/api/tankers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 105,
+      "method": "DELETE",
+      "path": "/api/tankers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tankers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 106,
+      "method": "DELETE",
+      "path": "/api/tankers/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 107,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 108,
+      "method": "GET",
+      "path": "/api/drivers",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/drivers",
+        "instance": "/api/drivers",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 109,
+      "method": "GET",
+      "path": "/api/drivers",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/drivers",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 110,
+      "method": "GET",
+      "path": "/api/drivers",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "licence": "L-L",
+          "name": "LADDER-D"
+        },
+        {
+          "id": "<volatile:key>",
+          "licence": "L-L",
+          "name": "LADDER-D"
+        }
+      ]
+    },
+    {
+      "seq": 111,
+      "method": "POST",
+      "path": "/api/drivers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 112,
+      "method": "GET",
+      "path": "/api/drivers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/drivers/{id}",
+        "instance": "/api/drivers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 113,
+      "method": "GET",
+      "path": "/api/drivers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/drivers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 114,
+      "method": "GET",
+      "path": "/api/drivers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "licence": "L-L",
+        "name": "LADDER-D"
+      }
+    }
+  ]
+}

@@ -85,6 +85,8 @@ end
 ```
 ::: end
 
+A `policy { read … }` or `{ write … }` line on the base holds for every subtype too, beside the subtype's own ([inheritance](../inheritance.md#a-policy-line-on-a-base)).
+
 A capability on the base (`is <Cap>`, its filters, stamps and `tenantOwned` included) applies to every subtype — [Capabilities § Propagation](11-capabilities-filters-stamps.md#propagation--context-vs-aggregate-scope).
 
 ## `extends` — a concrete subtype

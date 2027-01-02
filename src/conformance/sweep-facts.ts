@@ -299,9 +299,7 @@ function factsOf(
       const store = agg.builtin ? runtimeTableStore(agg.name) : undefined;
       if (store && ctx.events[0]) {
         parked.push({ table: store.table, event: eventKey(ctx.name, ctx.events[0].name) });
-        predicates.push(
-          ...ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate),
-        );
+        predicates.push(...gatesOn(agg, ctx.policyReadGates, ctx));
       }
       if (agg.isAbstract || agg.builtin) continue;
       const ownership = ownershipOf(sys, ctx.name, agg);
@@ -309,7 +307,7 @@ function factsOf(
       if (shares && agg.parts.length > 0) {
         notJudged.push(`${agg.name}: tenancy of its parts, because a share opens its rows`);
       }
-      const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
+      const read = gatesOn(agg, ctx.policyReadGates, ctx);
       const hidden = hiddenColumns(agg.fields, sys, valueObjectPool(ctx), tenantField(agg));
       const trail = trailOf(ctx, agg);
       const writes = writeGates(ctx, agg);
@@ -499,8 +497,19 @@ function enteringRoutes(sys: SystemIR, contexts: readonly BoundedContextIR[]): E
  *  or a row rule asks about decides whose rows a caller has, so its rows shape
  *  answers by declaration. */
 function asksOf(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): AskedRow[] {
+  // A question about a base is one about the rows of everything below it.
   const gated = new Set(
-    contexts.flatMap((c) => c.policyReadGates.map((g) => `${c.name}.${g.aggregate}`)),
+    contexts.flatMap((c) =>
+      c.aggregates
+        .filter((a) =>
+          c.aggregates.some(
+            (row) =>
+              (row === a || basesOf(row, c.aggregates).includes(a)) &&
+              gatesOn(row, c.policyReadGates, c).length > 0,
+          ),
+        )
+        .map((a) => `${c.name}.${a.name}`),
+    ),
   );
   for (const key of aggregatesAskedByScopes(contexts)) gated.delete(key);
   const out: AskedRow[] = [];
@@ -555,17 +564,35 @@ function comparedColumn(
   return [];
 }
 
+/** The bases `agg` extends, nearest first. */
+function basesOf(agg: AggregateIR, pool: readonly AggregateIR[]): AggregateIR[] {
+  const out: AggregateIR[] = [];
+  let at: AggregateIR | undefined = agg;
+  while (at && (at === agg || !out.includes(at))) {
+    if (at !== agg) out.push(at);
+    const base: string | undefined = at.extendsAggregate;
+    at = pool.find((a) => a.name === base);
+  }
+  return out;
+}
+
+/** The gates of the `policy` lines that hold for `agg`: a line on a base holds
+ *  for every aggregate below it, beside the aggregate's own.  Worked out from
+ *  the declarations here, not asked of the compiler's own answer
+ *  (`policy-lines.ts`), which is what the sweep has to be able to contradict. */
+function gatesOn(
+  agg: AggregateIR,
+  lines: readonly { aggregate: string; gate: ExprIR }[],
+  ctx: BoundedContextIR,
+): ExprIR[] {
+  const names = [agg, ...basesOf(agg, ctx.aggregates)].map((a) => a.name);
+  return lines.filter((g) => names.includes(g.aggregate)).map((g) => g.gate);
+}
+
 /** The table an aggregate's rows live in: its own, or the topmost base's when
  *  the hierarchy declares one shared table. */
 function tableOf(agg: AggregateIR, pool: readonly AggregateIR[]): string {
-  let root = agg;
-  const seen = new Set<string>();
-  while (root.extendsAggregate && !seen.has(root.name)) {
-    seen.add(root.name);
-    const base = pool.find((a) => a.name === root.extendsAggregate);
-    if (!base) break;
-    root = base;
-  }
+  const root = basesOf(agg, pool).at(-1) ?? agg;
   const layout = agg.inheritanceUsing ?? root.inheritanceUsing ?? DEFAULT_LAYOUT;
   const shared = root !== agg && root.isAbstract && layout === "sharedTable";
   return tableNameFor(shared ? root.name : agg.name);
@@ -748,8 +775,8 @@ function markerScalar(t: TypeIR): HiddenColumn["scalar"] {
 }
 
 function writeGates(ctx: BoundedContextIR, agg: AggregateIR): WriteGates {
-  const write = ctx.policyWriteGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
-  const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
+  const write = gatesOn(agg, ctx.policyWriteGates, ctx);
+  const read = gatesOn(agg, ctx.policyReadGates, ctx);
   const ways = (ops: readonly OperationIR[], also: readonly ExprIR[]) =>
     ops.map((o) => [...also, ...requiresOf(o.statements)]);
   return {

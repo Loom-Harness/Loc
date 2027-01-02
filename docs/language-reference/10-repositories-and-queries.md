@@ -546,6 +546,8 @@ policy { read Order requires currentUser.role == agent }
 if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: list orders");
 ```
 
+A line on an abstract base holds for every subtype, added to the subtype's own ([inheritance](../inheritance.md#a-policy-line-on-a-base)).
+
 A projection keeps its own header gate (`projection P requires <expr> { … }`).
 
 A read of another aggregate that asks whether a row of this one `exists` takes the gate too: see [What an `exists` tells](../auth.md#what-an-exists-tells).
