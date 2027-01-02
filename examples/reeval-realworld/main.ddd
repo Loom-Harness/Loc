@@ -1,0 +1,366 @@
+// Conduit (the RealWorld specification), written from `specs/api/openapi.yml`.
+// Registration, passwords and sessions belong to the identity provider. The app
+// keeps one Profile per account.
+system Conduit {
+  user { id: string  username: string  email: string }
+
+  auth {
+    enforcement: denyByDefault
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      audience: env("OIDC_AUDIENCE")
+    }
+  }
+
+  subdomain Publishing {
+    context Blog has handlers {
+      // ------------------------------------------------------------- readers
+      aggregate Profile is optimisticallyConcurrent, timestamped {
+        protected account: string = ""
+        username: string
+        bio: string?
+        image: string?
+        unique (account)
+        unique (username)
+        invariant usernameNotBlank: username.trim() != ""
+
+        create(username: string) requires currentUser.id != "" {
+          account := currentUser.id
+        }
+        // An emptied bio or image counts as none.
+        operation tidy() requires account == currentUser.id {
+          if bio == "" { bio := null }
+          if image == "" { image := null }
+        }
+      }
+
+      // One row per follow and per favorite: two readers never write the same row.
+      aggregate Follow {
+        immutable follower: Profile id
+        immutable author: Profile id
+        unique (follower, author)
+        create(follower: Profile id, author: Profile id) requires Owns(follower) { }
+        destroy requires Owns(follower) { }
+      }
+      aggregate Favorite {
+        immutable reader: Profile id
+        immutable article: Article id
+        unique (reader, article)
+        create(reader: Profile id, article: Article id) requires Owns(reader) { }
+        destroy requires Owns(reader) or OwnsArticle(article) { }
+      }
+      policy Owns(p: Profile id): bool = exists Profile as me where me.id == p and me.account == currentUser.id
+
+      // ------------------------------------------------------------ articles
+      aggregate Article is optimisticallyConcurrent, timestamped {
+        protected slug: string = ""
+        title: string
+        description: string
+        body: string
+        tagList: string[] = []
+        internal tagIndex: string = ""
+        immutable author: Profile id
+        unique (slug)
+        invariant titleNotBlank: title.trim() != ""
+        invariant descriptionNotBlank: description.trim() != ""
+        invariant bodyNotBlank: body.trim() != ""
+
+        function slugOf(t: string): string =
+          t.toLower().split("").map(c => "abcdefghijklmnopqrstuvwxyz0123456789".contains(c) ? c : "-").join("")
+
+        // `contains` over a stored list is no query yet (#5246), so a text column carries the tags: |a|b|
+        function indexOf(ts: string[]): string = `|{ts.join("|")}|`
+        invariant tagsHaveNoBar: tagList.all(t => not t.contains("|"))
+
+        create(title: string, description: string, body: string, tagList: string[], author: Profile id) requires Owns(author) {
+          slug := `{slugOf(title)}-{id}`
+          tagIndex := indexOf(tagList)
+        }
+        operation revise(title: string, description: string, body: string, tagList: string[]) requires Owns(author) {
+          this.title := title
+          this.description := description
+          this.body := body
+          this.tagList := tagList
+          tagIndex := indexOf(tagList)
+        }
+        destroy requires Owns(author) { }
+      }
+
+      aggregate Comment is timestamped {
+        immutable article: Article id
+        immutable author: Profile id
+        body: string
+        invariant bodyNotBlank: body.trim() != ""
+        create(article: Article id, author: Profile id, body: string) requires Owns(author) { }
+        destroy requires Owns(author) or OwnsArticle(article) { }
+      }
+      policy OwnsArticle(a: Article id): bool =
+        exists Article as x where x.id == a and exists Profile as me where me.id == x.author and me.account == currentUser.id
+
+      // No route answers a Follow or a Favorite row; cards carry what they mean.
+      policy {
+        read Profile requires true
+        read Follow requires true
+        read Favorite requires true
+        read Article requires true
+        read Comment requires true
+      }
+
+      // --------------------------------------------------------------- reads
+      criterion Matching(author: string?, tagKey: string?, favorited: string?) of Article =
+        (author == null or exists Profile as p where p.id == this.author and p.username == author)
+        and (tagKey == null or this.tagIndex.contains(tagKey))
+        and (favorited == null or exists Profile as r where r.username == favorited and
+          exists Favorite as f where f.article == this.id and f.reader == r.id)
+      criterion FollowedBy(me: Profile id) of Article =
+        exists Follow as f where f.author == this.author and f.follower == me
+      criterion ProfilesIn(ids: Profile id[]) of Profile = ids.contains(this.id)
+      criterion FollowsOf(me: Profile id?) of Follow = this.follower == me
+      criterion FavoritesOf(me: Profile id?) of Favorite = this.reader == me
+      criterion FavoritesOn(ids: Article id[]) of Favorite = ids.contains(this.article)
+      criterion CommentsOn(a: Article id) of Comment = this.article == a
+
+      valueObject AuthorCard { username: string  bio: string?  image: string?  following: bool }
+      valueObject ArticleCard {
+        slug: string  title: string  description: string  tagList: string[]
+        createdAt: datetime  updatedAt: datetime
+        favorited: bool  favoritesCount: int  author: AuthorCard
+      }
+      response ArticleList { articles: ArticleCard[]  articlesCount: int }
+      response ArticleView { article: ArticleCard  body: string }
+
+      domainService Cards {
+        operation reader(p: Profile, me: Profile?): AuthorCard {
+          return author(p, Follow.all(FollowsOf(me == null ? null : me.id)))
+        }
+        operation one(a: Article, me: Profile?): ArticleCard { return list([a], me).first }
+        operation comments(rows: Comment[], me: Profile?): CommentCard[] {
+          let people = Profile.all(ProfilesIn(rows.map(c => c.author)))
+          let follows = Follow.all(FollowsOf(me == null ? null : me.id))
+          return rows.map(c => CommentCard {
+            comment: c.id, body: c.body, createdAt: c.createdAt, updatedAt: c.updatedAt,
+            author: author(people.where(p => p.id == c.author).first, follows)
+          })
+        }
+        operation author(p: Profile, follows: Follow[]): AuthorCard {
+          return AuthorCard {
+            username: p.username, bio: p.bio, image: p.image,
+            following: follows.any(f => f.author == p.id)
+          }
+        }
+        operation list(rows: Article[], me: Profile?): ArticleCard[] {
+          let people = Profile.all(ProfilesIn(rows.map(a => a.author)))
+          let likes = Favorite.all(FavoritesOn(rows.map(a => a.id)))
+          let follows = Follow.all(FollowsOf(me == null ? null : me.id))
+          return rows.map(a => ArticleCard {
+            slug: a.slug, title: a.title, description: a.description, tagList: a.tagList,
+            createdAt: a.createdAt, updatedAt: a.updatedAt,
+            favorited: me != null and likes.any(l => l.article == a.id and l.reader == me.id),
+            favoritesCount: likes.where(l => l.article == a.id).count,
+            author: author(people.where(p => p.id == a.author).first, follows)
+          })
+        }
+      }
+
+      // `account` is never empty, so a visitor matches no profile.
+      query SearchArticles { author: string?  tag: string?  favorited: string?  limit: int?  offset: int? }
+      queryHandler SearchArticles(q: SearchArticles): ArticleList requires true {
+        let me = Profile.findBy(account: currentUser != null ? currentUser.id : "")
+        let tagKey = q.tag == null ? null : `|{q.tag}|`
+        let rows = Article.all(Matching(q.author, tagKey, q.favorited), sort: [createdAt desc],
+                               page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
+        let all = Article.all(Matching(q.author, tagKey, q.favorited))
+        return ArticleList { articles: Cards.list(rows, me), articlesCount: all.count }
+      }
+
+      query Feed { limit: int?  offset: int? }
+      queryHandler Feed(q: Feed): ArticleList requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        let rows = Article.all(FollowedBy(me.id), sort: [createdAt desc],
+                               page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
+        let all = Article.all(FollowedBy(me.id))
+        return ArticleList { articles: Cards.list(rows, me), articlesCount: all.count }
+      }
+
+      query ReadArticle { slug: string }
+      queryHandler ReadArticle(q: ReadArticle): ArticleView requires true {
+        let me = Profile.findBy(account: currentUser != null ? currentUser.id : "")
+        let a = Article.getBy(slug: q.slug)
+        return ArticleView { article: Cards.one(a, me), body: a.body }
+      }
+
+      // The tags of the 500 newest articles: a distinct over a stored list is no query.
+      criterion Everything() of Article = this.slug != ""
+      response TagList { tags: string[] }
+      query Tags { }
+      queryHandler Tags(q: Tags): TagList requires true {
+        let newest = Article.all(Everything(), sort: [createdAt desc], page: { offset: 0, limit: 500 })
+        return TagList { tags: newest.map(a => a.tagIndex).join("").split("|").where(t => t != "").distinct() }
+      }
+
+      query ReadProfile { username: string }
+      queryHandler ReadProfile(q: ReadProfile): ProfileView requires true {
+        let me = Profile.findBy(account: currentUser != null ? currentUser.id : "")
+        let p = Profile.getBy(username: q.username)
+        return ProfileView { profile: Cards.reader(p, me) }
+      }
+      response ProfileView { profile: AuthorCard }
+
+      valueObject CommentCard { comment: Comment id  body: string  createdAt: datetime  updatedAt: datetime  author: AuthorCard }
+      response CommentList { comments: CommentCard[] }
+      query CommentsOfArticle { slug: string }
+      queryHandler CommentsOfArticle(q: CommentsOfArticle): CommentList requires true {
+        let me = Profile.findBy(account: currentUser != null ? currentUser.id : "")
+        let a = Article.getBy(slug: q.slug)
+        let rows = Comment.all(CommentsOn(a.id), sort: [createdAt desc])
+        return CommentList { comments: Cards.comments(rows, me) }
+      }
+
+      response UserView { username: string  email: string  bio: string?  image: string? }
+      query Me { }
+      queryHandler Me(q: Me): UserView requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        return UserView { username: me.username, email: currentUser.email, bio: me.bio, image: me.image }
+      }
+
+      // ------------------------------------------------------------ commands
+      // Called after the first sign-in; a second call answers the same profile.
+      command Join { }
+      commandHandler Join(cmd: Join): UserView requires currentUser.id != "" {
+        if let me = Profile.findBy(account: currentUser.id) {
+          return UserView { username: me.username, email: currentUser.email, bio: me.bio, image: me.image }
+        } else {
+          let me = Profile.create(username: currentUser.username)
+          return UserView { username: me.username, email: currentUser.email, bio: me.bio, image: me.image }
+        }
+      }
+      command EditProfile { username: string?  bio: string?  image: string? }
+      commandHandler EditProfile(cmd: EditProfile): UserView requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        me.patch(cmd)
+        me.tidy()
+        return UserView { username: me.username, email: currentUser.email, bio: me.bio, image: me.image }
+      }
+
+      command Publish { title: string  description: string  body: string  tagList: string[] = [] }
+      commandHandler Publish(cmd: Publish): ArticleView requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        let a = Article.create(title: cmd.title, description: cmd.description, body: cmd.body, tagList: cmd.tagList, author: me.id)
+        return ArticleView { article: Cards.one(a, me), body: a.body }
+      }
+      // `patch(cmd)` takes the row by id only, and this route names it by slug: merged by hand.
+      command Edit { slug: string  title: string?  description: string?  body: string?  tagList: string[]? }
+      commandHandler Edit(cmd: Edit): ArticleView requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        let a = Article.getBy(slug: cmd.slug)
+        requires a.author == me.id
+        a.revise(cmd.title ?? a.title, cmd.description ?? a.description, cmd.body ?? a.body, cmd.tagList ?? a.tagList)
+        return ArticleView { article: Cards.one(a, me), body: a.body }
+      }
+
+      command RemoveComment { slug: string  comment: Comment id }
+      commandHandler RemoveComment(cmd: RemoveComment) requires currentUser.id != "" {
+        let a = Article.getBy(slug: cmd.slug)
+        let c = Comment.get(cmd.comment)
+        if c.article != a.id { notFound "no such comment on this article" }
+        Comment.remove(c)
+      }
+      command AddComment { slug: string  body: string }
+      response CommentView { comment: CommentCard }
+      commandHandler AddComment(cmd: AddComment): CommentView requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        let a = Article.getBy(slug: cmd.slug)
+        let c = Comment.create(article: a.id, author: me.id, body: cmd.body)
+        return CommentView { comment: Cards.comments([c], me).first }
+      }
+
+      command AddFavorite { slug: string }
+      commandHandler AddFavorite(cmd: AddFavorite): ArticleView requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        let a = Article.getBy(slug: cmd.slug)
+        let old = Favorite.findBy(reader: me.id, article: a.id)
+        if old == null { let f = Favorite.create(reader: me.id, article: a.id) }
+        return ArticleView { article: Cards.one(a, me), body: a.body }
+      }
+      command DropFavorite { slug: string }
+      commandHandler DropFavorite(cmd: DropFavorite): ArticleView requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        let a = Article.getBy(slug: cmd.slug)
+        if let old = Favorite.findBy(reader: me.id, article: a.id) { Favorite.remove(old) }
+        return ArticleView { article: Cards.one(a, me), body: a.body }
+      }
+      command FollowReader { username: string }
+      commandHandler FollowReader(cmd: FollowReader): ProfileView requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        let p = Profile.getBy(username: cmd.username)
+        precondition notYourself: p.id != me.id
+        let old = Follow.findBy(follower: me.id, author: p.id)
+        if old == null { let f = Follow.create(follower: me.id, author: p.id) }
+        return ProfileView { profile: Cards.reader(p, me) }
+      }
+      command UnfollowReader { username: string }
+      commandHandler UnfollowReader(cmd: UnfollowReader): ProfileView requires currentUser.id != "" {
+        let me = Profile.getBy(account: currentUser.id)
+        let p = Profile.getBy(username: cmd.username)
+        if let old = Follow.findBy(follower: me.id, author: p.id) { Follow.remove(old) }
+        return ProfileView { profile: Cards.reader(p, me) }
+      }
+
+      // An article goes with its comments and favorites, in one transaction.
+      command Unpublish { slug: string }
+      workflow RemoveArticle {
+        create(cmd: Unpublish) requires currentUser.id != "" {
+          let me = Profile.getBy(account: currentUser.id)
+          let a = Article.getBy(slug: cmd.slug)
+          requires a.author == me.id
+          for c in Comment.all(CommentsOn(a.id)) { send DestroyComment { id: c.id } }
+          for f in Favorite.all(FavoritesOn([a.id])) { send DestroyFavorite { id: f.id } }
+          send DestroyArticle { id: a.id }
+        }
+      }
+    }
+  }
+
+  storage pg { type: postgres }
+  resource blogState { for: Blog, kind: state, use: pg }
+  // Only the routes of the specification: no macro adds the raw aggregate routes.
+  api ConduitApi {
+    httpStatus Publish -> 201
+    httpStatus AddComment -> 201
+    route POST   "/user"                          send Blog.Join
+    route GET    "/user"                          send Blog.Me
+    route PUT    "/user"                          send Blog.EditProfile
+    route GET    "/profiles/{username}"           send Blog.ReadProfile
+    route POST   "/profiles/{username}/follow"    send Blog.FollowReader
+    route DELETE "/profiles/{username}/follow"    send Blog.UnfollowReader
+    route GET    "/articles"                      send Blog.SearchArticles
+    route GET    "/articles/feed"                 send Blog.Feed
+    route POST   "/articles"                      send Blog.Publish
+    route GET    "/articles/{slug}"               send Blog.ReadArticle
+    route PUT    "/articles/{slug}"               send Blog.Edit
+    route DELETE "/articles/{slug}"               send Blog.Unpublish
+    route GET    "/articles/{slug}/comments"      send Blog.CommentsOfArticle
+    route POST   "/articles/{slug}/comments"      send Blog.AddComment
+    route DELETE "/articles/{slug}/comments/{comment}" send Blog.RemoveComment
+    route POST   "/articles/{slug}/favorite"      send Blog.AddFavorite
+    route DELETE "/articles/{slug}/favorite"      send Blog.DropFavorite
+    route GET    "/tags"                          send Blog.Tags
+  }
+  deployable api {
+    platform: node
+    contexts: [Blog]
+    resources: [blogState]
+    serves: ConduitApi
+    auth: required
+    port: 4000
+  }
+}
+
+language ConduitWords {
+  term Profile { plural: Profiles }
+  term Follow { plural: Follows }
+  term Favorite { plural: Favorites }
+  term Article { plural: Articles }
+  term Comment { plural: Comments }
+}
