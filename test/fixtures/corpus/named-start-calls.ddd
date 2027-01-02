@@ -1,0 +1,40 @@
+// A named workflow start is an operation of the api like the unnamed one: a `test e2e`
+// calls it by the name of the record it catches (`fillRestock`, beside `startRestock`),
+// with its own parameters and its own declared answer.
+system NamedStartCalls {
+  subdomain Shop {
+    context Stock has handlers {
+      error TooMany { limit: int }
+      aggregate Item is optimisticallyConcurrent, has crud { name: string  qty: int
+        operation setQty(to: int) { qty := to }
+      }
+      workflow Restock {
+        create(itemId: Item id) { send SetQty { id: itemId, to: 1 } }
+        create fill(itemId: Item id, to: int): int or TooMany {
+          send SetQty { id: itemId, to: to }
+          if to > 100 { fail TooMany { limit: 100 } }
+          return to
+        }
+      }
+    }
+  }
+  test e2e "a named start is called by its own name, with its own parameters" against d {
+    let i = ShopApi.createItem(name: "bolt", qty: 0)
+    ShopApi.startRestock(itemId: i.id)
+    expect(ShopApi.getItemById(id: i.id).qty).toBe(1)
+    expect(ShopApi.fillRestock(itemId: i.id, to: 40).value).toBe(40)
+    expect(ShopApi.getItemById(id: i.id).qty).toBe(40)
+    expect(ShopApi.fillRestock(itemId: i.id, to: 500)).toThrow(409)
+    expect(ShopApi.getItemById(id: i.id).qty).toBe(40)
+    ShopApi.updateItem(id: i.id, name: "nut", qty: 3)
+    ShopApi.setQty(id: i.id, to: 4)
+    expect(ShopApi.listItems().total).toBe(1)
+    ShopApi.destroyItem(id: i.id)
+  }
+
+  api ShopApi has routes(of: Shop) { httpStatus TooMany -> 409 }
+  storage primary { type: postgres }
+  resource stockState { for: Stock, kind: state, use: primary }
+  deployable d { platform: __PLATFORM__ contexts: [Stock] resources: [stockState] serves: ShopApi port: 4000 }
+}
+language Domain { term Item { plural: Items }  term Restock { plural: Restocks } }
