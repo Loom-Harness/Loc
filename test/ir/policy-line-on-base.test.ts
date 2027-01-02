@@ -80,7 +80,7 @@ describe("a policy line on an abstract base", () => {
 
   it("is added once, however often the model is enriched", async () => {
     const once = await enriched(src(`${AGENT}  write Vehicle requires currentUser.role == agent`));
-    expect(text(enrichLoomModel(once))).toBe(text(once));
+    expect(text(enrichLoomModel(once as never))).toBe(text(once));
   });
 
   it("asks an `exists` over the base for the gate of every row it can find", async () => {
