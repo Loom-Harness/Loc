@@ -2,16 +2,16 @@
 
 For the session that conducts the trains. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 2 Jan, 02:45Z
+## State, 2 Jan, 05:50Z
 
 | Train | State |
 |---|---|
-| 14 (#9395) | on `main` since 1 Jan, 16:25Z (`3e3e453d`) |
-| 15 (#9407) | on `main` since 1 Jan, 21:40Z (`89900c4c`). Members #9396 #9399 #9400 #9401 |
-| 16 (#9418) | on `main` since 02:43Z (`f5e6ac5c`), green on its first push. Members #9408 #9409 #9412 and their eight issues closed by themselves |
-| 17 | nothing built, no members named |
+| 15 (#9407) | on `main` since 1 Jan, 21:40Z (`89900c4c`) |
+| 16 (#9418) | on `main` since 2 Jan, 02:43Z (`f5e6ac5c`) |
+| 17 (#9420) | on `main` since 05:29Z (`241a896f`). Members #9414 #9415 #9417 #9419 and their eight issues closed by themselves |
+| 18 | nothing built. Another session conducts it; the coordinator names the members |
 
-Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`. The coordinator switches on auto-merge; do not try it yourself.
+Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`, `claude/train-7877-17-fixes`, `claude/resource-names-script`. The coordinator switches on auto-merge; do not try it yourself.
 
 ## Building a train
 
@@ -150,3 +150,14 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - **Keep the scan of the last train** (`s0..s2.json`, `models-sel.json`): `scandiff.py` then names each model whose errors changed, for all codes at once.
 - `tenant-statement-census` counts an upsert as an overwrite unless it says `onConflictAction: "ignore"`. It does not check plain inserts for the tenant; the coordinator knows.
 - A guard that turns red: send the coordinator the statement, your reading and the mutation that will prove the change. The answer came in under a minute. Mutate in a second worktree while tests run in the first.
+
+## Added by train 17's conductor
+
+- **`queue.sh` does not hold every queue-only suite.** `auth-oidc-compose-e2e` runs in the queue only as well, and was red: #9419 renamed the Keycloak realm, and nobody had run that test. Its image does not build behind the sandbox proxy. Apply `handover-scripts/oidc-sandbox.patch` in a side worktree, never in the train, put `/root/.ccr/ca-bundle.crt` as `proxy.crt` in a directory, and run `LOOM_E2E_CA_DIR=<that directory> npm run test:auth-e2e-compose`: 100 seconds. Read the queue's list in `test/system/merge-queue-required-checks.ts`, not a script.
+- **A member that changes a generated spelling:** `stale.mjs` lists the old underscore names of deployables, storages and systems in tests, scripts and docs. Databases, roles, broker users, broker addresses and package paths keep the underscore, so read the list.
+- **The order that worked:** censuses and all changed tests first (709 files, 62 minutes in two lanes), then the queue-only suites, then the PR. CI runs the rest of the fast suite in under 25 minutes, so a local run of it gains nothing.
+- **Killed workers show as `passed` with pending cases:** four files in 709. `run.sh` names them as `BAD`; run them again. `generated-react-build` and `generated-vue-build` are named too, but they only wait for their switch.
+- **The push hook loads the machine.** Three channel suites hit the 60 s limit of their clean-up beside it.
+- **A red you find while CI runs:** commit, push it to a side branch without a PR, tell the coordinator not to arm, and push to the train when CI has finished.
+- **`web/e2e` runs here in 20 minutes:** `npm ci` and `npm run build` in `web/` (100 s), `npm run preview -- --port 4173 --strictPort`, then `npx playwright test --trace off --workers=3`. 177 passed. Do not set the label `run-e2e` while its nightly is red on `main`: `pr-gate` counts it.
+- The rename of #9417 is on `main`. A branch from before it can still bring the old names: run `0-grammar.mjs` and `1-identifiers.mjs` of `claude/resource-names-script` on the merged tree. The other two steps stop, since their work is done.

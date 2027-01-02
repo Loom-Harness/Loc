@@ -1,0 +1,20 @@
+diff --git a/test/e2e/auth-oidc-compose-e2e.test.ts b/test/e2e/auth-oidc-compose-e2e.test.ts
+index 3e0cff02..fc77e089 100644
+--- a/test/e2e/auth-oidc-compose-e2e.test.ts
++++ b/test/e2e/auth-oidc-compose-e2e.test.ts
+@@ -97,12 +97,14 @@ describe.skipIf(!RUN)(
+         { stdio: "inherit" },
+       );
+ 
++      fs.copyFileSync(path.join(process.env.LOOM_E2E_CA_DIR!, "proxy.crt"), path.join(outDir, "api/certs/proxy.crt"));
++      execSync(`docker build --network host --build-arg HTTPS_PROXY=${process.env.HTTPS_PROXY} --build-arg HTTP_PROXY=${process.env.HTTPS_PROXY} --build-arg NO_PROXY=localhost --build-arg no_proxy=localhost -t ${path.basename(outDir).toLowerCase()}-api ${outDir}/api`, { stdio: "inherit", timeout: 540_000 });
+       // Boot the WHOLE generated stack — db + keycloak + the containerized
+       // backend (built from ./api).  `--build` forces a fresh image so the
+       // emitted Dockerfile is exercised; `--wait` blocks on the compose
+       // healthchecks (db pg_isready + api /ready), so a return here means the
+       // backend is already up and the keycloak.localhost bridge resolved.
+-      execSync("docker compose up -d --build --wait", {
++      execSync("docker compose up -d --wait", {
+         cwd: outDir,
+         stdio: "inherit",
+         timeout: 540_000,
