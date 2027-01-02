@@ -35,9 +35,15 @@ filters and bare `filter` declarations, its stamps and its capability tags
 - **Policy gates.** `policy { read Base requires … }` and `write Base requires …`
   hold for every concrete below the base. A concrete's own line is added with
   "and": a base's rule cannot be opened from below.
+- **Every other rule.** `deny` on a base closes its subtypes, and `changeAudited`
+  on a base audits each subtype under its own name. A subtype that declares a
+  protected field again repeats the protection
+  (`loom.inherited-field-unprotected`), and a read through the base keeps what a
+  subtype's own version of a member hides. Where a rule cannot be composed on a
+  hierarchy, the model is refused.
 
 Gate: `test/generator/inherited-capability-filter.test.ts` — one case per
 backend × TPH/TPC; a Truck read carries the base's `is_deleted` filter and
 `ignoring softDeletable` on Truck drops it.
 
-**Enforced by:** `test/fixtures/corpus/inheritance-base-reads.ddd`, `test/fixtures/corpus/policy-on-base.ddd`, `test/ir/policy-line-on-base.test.ts`, `test/system/policy-line-census.test.ts`
+**Enforced by:** `test/fixtures/corpus/inheritance-base-reads.ddd`, `test/fixtures/corpus/policy-on-base.ddd`, `test/fixtures/corpus/audit-on-base.ddd`, `test/ir/policy-line-on-base.test.ts`, `test/ir/rules-on-base.test.ts`, `test/system/policy-line-census.test.ts`

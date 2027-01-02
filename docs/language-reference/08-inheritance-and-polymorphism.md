@@ -19,7 +19,7 @@ abstract aggregate Party is optimisticallyConcurrent {
 }
 ```
 
-**A subtype inherits the base's FIELDS and nothing else.** The enrichment pass merges the base's declared fields (and the root's id value type) into each concrete; a `derived`, an `invariant` or a `function` written on the base is **not** lowered onto the subtype — `Customer._assertInvariants()` is empty on every backend, and `display` reaches the subtype only where the host language has a real base class (.NET / Java inherit `Party.Display` / `display()`; node and Python emit no `display` on `Customer` at all). Declare invariants and derived fields on each concrete. Capabilities are the exception: a base's `is <Cap>` applies to every subtype — its column, filter, stamp and tenancy stance — so `ignoring <baseCap>` works on a subtype read ([`../inheritance.md`](../inheritance.md#capabilities-and-inheritance--a-bases-capabilities-apply-to-every-subtype)).
+**A subtype inherits what the base declares**: its fields, `derived` getters, functions, invariants and checks, its capabilities, and the `policy` lines that name it ([`../inheritance.md`](../inheritance.md#field-inheritance)). A base's rule cannot be taken back below: a subtype's own rule is added to it. A subtype may declare a field of the base again, and the field then stands in the place of the base's, so it says the base's protection (`mask unless`, `secret`, `internal`, `sensitive(…)`, or another access modifier) too, or `loom.inherited-field-unprotected` refuses it. It may ask for more.
 
 The base materialises as a host-language type carrying the shared fields — but no persistence of its own:
 

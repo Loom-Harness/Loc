@@ -157,3 +157,39 @@ describe("a projection over an abstract base", () => {
     expect(masks.rowMasks.map((m) => m.field)).toEqual(["tag"]);
   });
 });
+
+describe("an abstract aggregate as the tenancy registry", () => {
+  const registry = (using: string) => `
+system Sys {
+  user { id: string  tenantId: ${using} id }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain S {
+    tenancy using ${using}
+    context Dir has handlers {
+      abstract aggregate Party { name: string }
+      aggregate Firm extends Party has crud { vat: string }
+      policy { write Party requires currentUser.id == "root" }
+    }
+    context Work has handlers, multitenancy { aggregate Note has crud { text: string } }
+  }
+  storage pg { type: postgres }
+  resource ds { for: Dir, kind: state, use: pg }
+  resource ws { for: Work, kind: state, use: pg }
+  api Api has routes(of: S)
+  deployable d { platform: node contexts: [Dir, Work] serves: Api resources: [ds, ws] port: 8080 auth: required tenant: user.tenantId }
+}
+`;
+  it.each([
+    [
+      "is refused: no subtype's reads are the caller's own",
+      "Party",
+      ["loom.tenancy-registry-abstract"],
+    ],
+    ["is not meant by a registry that extends one", "Firm", []],
+  ])("%s", async (_name, using, codes) => {
+    const errors = validateLoomModel(await enriched(registry(using))).filter(
+      (d) => d.severity === "error",
+    );
+    expect(errors.map((d) => d.code)).toEqual(codes);
+  });
+});

@@ -29,6 +29,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenancy-source-frontend": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-tenant-missing": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-nobody-enters": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-registry-abstract": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-registry-event-sourced-unsupported":
     "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-registry-remote-unsupported": "02-systems-and-topology.md#tenancy-using-registry",

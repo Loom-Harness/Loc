@@ -521,6 +521,10 @@ export const messages = {
     `aggregate '${p.name}' implements 'tenantOwned' but system '${p.sysName}' ` +
     `declares no 'tenancy using <Registry>' block.  Add the tenancy ` +
     `declaration, or drop 'is tenantOwned'.`,
+  "loom.tenancy-registry-abstract": (p: { name: unknown }) =>
+    `abstract aggregate '${p.name}' is the tenancy registry: its rows are read and written as its ` +
+    `subtypes, which the registry's scope does not reach.  Name a concrete aggregate in ` +
+    `\`tenancy using …\`; it may extend '${p.name}'.`,
   "loom.tenancy-registry-event-sourced-unsupported": (p: { name: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry and is \`persistedAs: eventLog\`: an event-stream read is not scoped to the caller's tenant, so it would answer every tenant's registry entry to any signed-in caller.  Store the registry as state (drop \`persistedAs: eventLog\` and the \`apply\` blocks).`,
   "loom.tenant-owned-partial-hierarchy": (p: { base: unknown; owned: unknown; shared: unknown }) =>

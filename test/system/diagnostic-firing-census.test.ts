@@ -641,6 +641,41 @@ ${opts.e2e ?? ""}
 }`;
 
 const FIRING_FIXTURES: Record<string, string> = {
+  // A subtype's field takes the place of its base's, and drops what protected it.
+  "loom.inherited-field-unprotected": `
+system S {
+  roles { agent }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D {
+    context C has handlers {
+      abstract aggregate Vehicle { plate: string mask unless currentUser.role == agent }
+      aggregate Van extends Vehicle has crud { plate: string }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  api A has routes(of: D)
+  deployable d { platform: node contexts: [C] serves: A resources: [st] port: 8080 auth: required }
+}`,
+  "loom.tenancy-registry-abstract": `
+system S {
+  user { id: string  tenantId: Org id }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D {
+    tenancy using Org
+    context Dir has handlers {
+      abstract aggregate Org { name: string }
+      aggregate Firm extends Org has crud { vat: string }
+    }
+    context Work has handlers, multitenancy { aggregate Note has crud { text: string } }
+  }
+  storage pg { type: postgres }
+  resource ds { for: Dir, kind: state, use: pg }
+  resource ws { for: Work, kind: state, use: pg }
+  api A has routes(of: D)
+  deployable d { platform: node contexts: [Dir, Work] serves: A resources: [ds, ws] port: 8080 auth: required tenant: user.tenantId }
+}`,
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
   // a FIELD READ to name a key.  A bare let-bound name supplies none — and in
   // the e2e tier, which is the only one where the matcher is legal at all.
