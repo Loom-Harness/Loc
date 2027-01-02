@@ -22,11 +22,12 @@ export function derivedRenames(documents: readonly Edited[]): DerivedRename[] {
     const [oldName, newName] = [nameOf(was), nameOf(is)];
     if (!was.$cstNode && oldName && newName && oldName !== newName)
       out.push({ declaration: was, oldName, newName });
+    const now = new Map<string, unknown>(Object.entries(is));
     for (const [property, value] of Object.entries(was)) {
       // What a macro writes into a body is used in that body alone.
       if (property.startsWith("$") || property === "body") continue;
       const before = nodesIn(value);
-      const after = nodesIn((is as unknown as Record<string, unknown>)[property]);
+      const after = nodesIn(now.get(property));
       if (before.length !== after.length) continue;
       if (before.some((n, i) => n.$type !== after[i]!.$type)) continue;
       for (const [i, n] of before.entries()) pair(n, after[i]!);
