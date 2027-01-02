@@ -197,6 +197,65 @@
     },
     {
       "seq": 21,
+      "method": "GET",
+      "path": "/api/orders/narrowed",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/orders/narrowed?kinds=Trade",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/orders/narrowed?kinds=Retail&skus=s2&totals=10.50",
+      "status": 200,
+      "body": [
+        "C"
+      ]
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/orders/narrowed?totals=10.50",
+      "status": 200,
+      "body": [
+        "A",
+        "C"
+      ]
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/orders/kind-not-in",
+      "status": 200,
+      "body": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/orders/kind-not-in?kinds=Retail",
+      "status": 200,
+      "body": [
+        "B"
+      ]
+    },
+    {
+      "seq": 27,
       "method": "POST",
       "path": "/api/orders/nick-has",
       "status": 200,
@@ -205,7 +264,7 @@
       ]
     },
     {
-      "seq": 22,
+      "seq": 28,
       "method": "POST",
       "path": "/api/orders/nick-has",
       "status": 200,
@@ -215,7 +274,7 @@
       ]
     },
     {
-      "seq": 23,
+      "seq": 29,
       "method": "POST",
       "path": "/api/orders/nick-lacks",
       "status": 200,
@@ -225,7 +284,7 @@
       ]
     },
     {
-      "seq": 24,
+      "seq": 30,
       "method": "POST",
       "path": "/api/orders/nick-lacks",
       "status": 200,
@@ -234,7 +293,7 @@
       ]
     },
     {
-      "seq": 25,
+      "seq": 31,
       "method": "POST",
       "path": "/api/orders/nick-lacks-any-case",
       "status": 200,
@@ -244,7 +303,7 @@
       ]
     },
     {
-      "seq": 26,
+      "seq": 32,
       "method": "POST",
       "path": "/api/orders/nick-not-from",
       "status": 200,
@@ -254,14 +313,14 @@
       ]
     },
     {
-      "seq": 27,
+      "seq": 33,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 28,
+      "seq": 34,
       "method": "POST",
       "path": "/api/orders/nick-not-from",
       "status": 200,
@@ -270,7 +329,7 @@
       ]
     },
     {
-      "seq": 29,
+      "seq": 35,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -286,14 +345,14 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 36,
       "method": "POST",
       "path": "/api/lines/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 31,
+      "seq": 37,
       "method": "POST",
       "path": "/api/orders/has-sku",
       "status": 200,
@@ -303,7 +362,7 @@
       ]
     },
     {
-      "seq": 32,
+      "seq": 38,
       "method": "GET",
       "path": "/api/lines/{id}",
       "status": 200,
@@ -314,14 +373,14 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 39,
       "method": "DELETE",
       "path": "/api/lines/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 34,
+      "seq": 40,
       "method": "GET",
       "path": "/api/lines",
       "status": 200,
@@ -340,14 +399,14 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 41,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 36,
+      "seq": 42,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -381,7 +440,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 43,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -395,7 +454,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 44,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -409,7 +468,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 45,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
