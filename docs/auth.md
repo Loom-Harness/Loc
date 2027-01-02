@@ -204,24 +204,24 @@ export async function dispatchCountNotes(work: Work<StoreCaller>, q: CountNotes)
 | a read of a resource (`files.get`, `files.list`) | a `policy { read files requires … }` line names it |
 | a `send` | the handler it reaches declares a `requires`, or is itself protected by this rule |
 
-A called thing's `requires` may read what the call hands it (`requires code == this.code`).
-It then decides only where the handler hands on the caller's own input unchanged,
-`d.unlock(cmd.code)`.  A handler that fills the value in itself, with a literal, a row's
-field or a `let`, answers the gate in the caller's place:
+The `requires` of a called thing counts only where it **asks who is calling**
+(`currentUser`).  One that reads only the call's own values or the row's state does not:
+the handler picks both.  The error then says so, and the handler needs its own `requires`:
 
 ```ddd
 aggregate Door {
   code: string
   operation unlock(code: string) requires code == this.code { … }
 }
-commandHandler Open(cmd: Open) {       // refused: the caller never shows the code
+commandHandler Open(cmd: Open) {       // refused: `unlock` does not ask who is calling
   let d = Door.get(cmd.door)
   d.unlock(d.code)
 }
 ```
 
-A second `requires` that asks who is calling (`currentUser.role == agent`) and reads no
-such value is enough on its own.
+A gate that compares the caller with a value of the call (`requires by == currentUser.id`)
+counts where the handler hands on a field of its own record unchanged (`cmd.by`), and not
+where it fills the value in.
 
 If one thing is not, `loom.default-deny-ungated` stays and names it.  It also stays
 where no gate stands before what the body does: an `emit`, a change of a resource, a
@@ -230,7 +230,7 @@ call of a port or another system's api, an `extern` handler, a read or create wi
 a loop over every tenant, and a body that calls and reads nothing gated at all.  Write
 a `requires` on the handler there.
 
-An open gate counts: `policy { read Note requires true }` is the author's explicit word
+An open gate counts, `requires true` on what is called as well: `policy { read Note requires true }` is the author's explicit word
 that anyone may read `Note`, so a handler that only reads `Note` is open too, without
 sign-in.  A workflow's `create` always declares its own `requires`.
 <!-- gate: `test/ir/default-deny-handler-protection.test.ts`, `test/fixtures/corpus/handler-without-gate.ddd` -->

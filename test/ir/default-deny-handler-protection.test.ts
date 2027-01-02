@@ -44,6 +44,9 @@ system S {
         operation loose(t: string) { text := t }
         operation claim(by: string, t: string) requires by == this.owner { text := t }
         operation keyed(by: string) requires true requires by == this.owner { text := by }
+        operation mine(by: string) requires by == currentUser.id { text := by }
+        operation allowed(t: string) requires mayEdit() { text := t }
+        operation anyone(t: string) requires true { text := t }
         operation both(by: string) ${GATE} requires by == this.owner { text := by }
         operation unopened() requires not this.open { open := true }
         destroy ${GATE} { }
@@ -63,8 +66,9 @@ system S {
       aggregate Gift is optimisticallyConcurrent {
         text: string
         by: string
-        create(text: string, by: string) requires by == "root" { }
+        create(text: string, by: string) requires by == currentUser.id { }
       }
+      policy mayEdit(): bool = currentUser.role == agent
       criterion Texted(t: string) of Note = text == t
       criterion Drafted() of Note = exists Draft as d where d.note == this.id
       criterion ShutIn() of Note = exists Shut as s where s.note == this.id
@@ -91,7 +95,9 @@ system S {
       query OpenCount { a: string }
       queryHandler OpenCount(q: OpenCount): int { let ss = Shut.all(Every)  return ss.count }
       query Named { by: string  q: string }
-      queryHandler Named(q: Named): int requires q.by == "system" { return 1 }
+      queryHandler Named(q: Named): int requires q.by == currentUser.id { return 1 }
+      query Secret { word: string }
+      queryHandler Secret(q: Secret): int requires q.word == "sesame" { return 1 }
       query Relay { by: string }
       queryHandler Relay(q: Relay): int { let n = send Named { by: q.by, q: "x" }  return n }
       query NoteCount { a: string }
@@ -159,13 +165,16 @@ const ACCEPTED: Readonly<Record<string, string>> = {
   "a gated projection": query(`let r = Closed.get()  return r.total`),
   "gated workflow instances": query(`let r = Flow.instance(q.note)  return 1`),
   "a domain service that reads what is gated": query(`return Reads.notes(q.a)`),
-  "the caller's own input, for a gate that reads it": command(
-    `let n = Note.get(cmd.note)  n.claim(cmd.a, "x")`,
+  "the caller's own input, for a gate that compares it with the caller": command(
+    `let n = Note.get(cmd.note)  n.mine(cmd.a)`,
   ),
   "a filled input, where another gate asks who is calling": command(
     `let n = Note.get(cmd.note)  n.both("x")`,
   ),
-  "a gate on the row's own state": command(`let n = Note.get(cmd.note)  n.unopened()`),
+  "a gate behind a policy function": command(`let n = Note.get(cmd.note)  n.allowed("x")`),
+  "an operation open to everyone by `requires true`": command(
+    `let n = Note.get(cmd.note)  n.anyone("x")`,
+  ),
   "the caller's own input for a create": command(`let g = Gift.create(text: "x", by: cmd.a)`),
   "the caller's own input in a send": query(`let n = send Named { by: q.a, q: "x" }  return n`),
   "the caller's own input in two sends": query(`let n = send Relay { by: q.a }  return n`),
@@ -207,33 +216,45 @@ const REFUSED: Readonly<Record<string, readonly [handler: string, names: string]
     query(`let n = send OpenCount { a: q.a }  return n`),
     "reads 'Shut'",
   ],
-  "a literal the operation's gate reads": [
-    command(`let n = Note.get(cmd.note)  n.claim("root", cmd.a)`),
-    "calls 'Note.claim', whose `requires` reads 'by'",
-  ],
-  "a row's field the operation's gate reads": [
+  "a row's field for the secret the gate asks for": [
     command(`let n = Note.get(cmd.note)  n.claim(n.owner, cmd.a)`),
-    "calls 'Note.claim', whose `requires` reads 'by'",
+    "calls 'Note.claim', whose `requires` does not ask who is calling",
   ],
-  "a `let` the operation's gate reads": [
-    command(`let n = Note.get(cmd.note)  let by = cmd.a  n.claim(by, cmd.a)`),
-    "calls 'Note.claim', whose `requires` reads 'by'",
+  "the caller's input for a gate that never asks who is calling": [
+    command(`let n = Note.get(cmd.note)  n.claim(cmd.a, "x")`),
+    "calls 'Note.claim', whose `requires` does not ask who is calling",
   ],
-  "a literal beside `requires true`": [
+  "a gate on the row's own state": [
+    command(`let n = Note.get(cmd.note)  n.unopened()`),
+    "calls 'Note.unopened', whose `requires` does not ask who is calling",
+  ],
+  "`requires true` beside a gate that never asks": [
     command(`let n = Note.get(cmd.note)  n.keyed("root")`),
-    "calls 'Note.keyed', whose `requires` reads 'by'",
+    "calls 'Note.keyed', whose `requires` does not ask who is calling",
   ],
-  "a literal the create's gate reads": [
-    command(`let g = Gift.create(text: cmd.a, by: "root")`),
-    "creates 'Gift', whose `create` has a `requires` that reads 'by'",
+  "the caller filled in": [
+    command(`let n = Note.get(cmd.note)  n.mine(currentUser.id)`),
+    "calls 'Note.mine', whose `requires` compares the caller with 'by'",
   ],
-  "a literal in a send to a gated handler": [
-    query(`let n = send Named { by: "system", q: q.a }  return n`),
-    "sends to 'Desk.Named', whose `requires` reads 'by'",
+  "a `let` the gate compares with the caller": [
+    command(`let n = Note.get(cmd.note)  let by = cmd.a  n.mine(by)`),
+    "calls 'Note.mine', whose `requires` compares the caller with 'by'",
   ],
-  "a literal one send further": [
-    query(`let n = send Relay { by: "system" }  return n`),
-    "sends to 'Desk.Named', whose `requires` reads 'by'",
+  "the caller filled in for a create": [
+    command(`let g = Gift.create(text: cmd.a, by: currentUser.id)`),
+    "creates 'Gift', whose `create` has a `requires` that compares the caller with 'by'",
+  ],
+  "a send to a gate that never asks who is calling": [
+    query(`let n = send Secret { word: q.a }  return n`),
+    "sends to 'Desk.Secret', whose `requires` does not ask who is calling",
+  ],
+  "the caller filled in for a send": [
+    query(`let n = send Named { by: currentUser.id, q: q.a }  return n`),
+    "sends to 'Desk.Named', whose `requires` compares the caller with 'by'",
+  ],
+  "the caller filled in one send further": [
+    query(`let n = send Relay { by: currentUser.id }  return n`),
+    "sends to 'Desk.Named', whose `requires` compares the caller with 'by'",
   ],
   "an emit": [
     command(`let n = Note.get(cmd.note)  n.mark("x")  emit Pinged { note: cmd.a }`),

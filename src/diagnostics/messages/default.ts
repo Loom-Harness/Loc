@@ -34,19 +34,23 @@ const OPEN_HANDLER: Readonly<Record<string, (name: string) => string>> = {
   nothing: () => "calls and reads nothing that has a gate of its own",
   other: (n) => `does something no gate guards ('${n}')`,
 };
-/** The same for a thing whose `requires` reads an input the handler fills in. */
-const FILLED_GATE: Readonly<Record<string, (name: string) => string>> = {
+/** The same for a thing whose `requires` does not decide about the caller. */
+const UNDECIDED_GATE: Readonly<Record<string, (name: string) => string>> = {
   operation: (n) => `calls '${n}', whose \`requires\``,
   create: (n) => `creates '${n}', whose \`create\` has a \`requires\` that`,
   destroy: (n) => `removes '${n}', whose \`destroy\` has a \`requires\` that`,
   handler: (n) => `sends to '${n}', whose \`requires\``,
   "workflow-start": (n) => `starts workflow '${n}', whose \`create\` has a \`requires\` that`,
 };
-const openHandler = (open: { kind: string; name: string; filled?: string } | undefined): string => {
-  const filled = open?.filled && FILLED_GATE[open.kind]?.(open.name);
-  const why = filled
-    ? `${filled} reads '${open?.filled}', which the handler does not hand on from its caller unchanged`
-    : open && OPEN_HANDLER[open.kind]?.(open.name);
+const openHandler = (
+  open: { kind: string; name: string; undecided?: true | string } | undefined,
+): string => {
+  const gate = open?.undecided && UNDECIDED_GATE[open.kind]?.(open.name);
+  const why = !gate
+    ? open && OPEN_HANDLER[open.kind]?.(open.name)
+    : open.undecided === true
+      ? `${gate} does not ask who is calling (\`currentUser\`)`
+      : `${gate} compares the caller with '${open.undecided}', which the handler does not hand on unchanged from its own record`;
   return why ? `, and it ${why}` : "";
 };
 

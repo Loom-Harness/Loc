@@ -11,8 +11,8 @@
 // reader enrichment gates nowhere (a workflow's instances in a command handler, an
 // `exists`) is unprotected whatever its declaration says.
 //
-// A gate that reads what the handler hands it counts only for the caller's own input
-// (`gate-inputs.ts`).
+// The gate of a called thing counts only where it asks who is calling, and not through an
+// input the handler fills in (`gate-inputs.ts`).
 //
 // `requires true` is a gate: the author's explicit word that the thing is open.
 
@@ -68,8 +68,9 @@ export interface Unprotected {
     | "nothing"
     | "other";
   readonly name: string;
-  /** Its `requires` reads this input, which the handler fills in itself. */
-  readonly filled?: string;
+  /** It has a `requires`, which does not decide about the caller: none asks who is
+   *  calling (`true`), or the one that asks reads this input, which the handler fills in. */
+  readonly undecided?: true | string;
 }
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
@@ -161,7 +162,8 @@ class HandlerWalk {
     name: string,
   ): void {
     const answer = body ? gatesDecide(body, inputs) : undefined;
-    if (answer?.kind === "filled") this.found ??= { kind, name, filled: answer.input };
+    if (answer?.kind === "filled") this.found ??= { kind, name, undecided: answer.input };
+    else if (answer?.kind === "blind") this.found ??= { kind, name, undecided: true };
     else this.need(answer?.kind === "holds", kind, name);
   }
 

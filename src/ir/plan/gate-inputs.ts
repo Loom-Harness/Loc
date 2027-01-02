@@ -1,13 +1,16 @@
-// Whether the `requires` of a called thing still decides about the caller.
+// Whether the `requires` of a called thing decides about the caller of a handler.
 //
-// A gate may read what the call hands it (`requires code == this.code`).  On the thing's
-// own route the caller sends that value; a handler that fills it in itself
-// (`d.unlock(d.code)`) answers the gate in the caller's place, so the gate says nothing
-// about who is calling.  Such a gate counts only where every input it reads is the
-// caller's own, handed on unchanged.
+// A gate decides where it asks who is calling (`currentUser`).  One that reads only what
+// the call hands it (`requires code == this.code`) or the row's state does not: the
+// handler picks the row and the values.  The same holds for a gate that compares the
+// caller with an input the handler fills in itself (`n.claim(currentUser.id)`), so each
+// input such a gate reads has to be the caller's own, handed on unchanged.
+//
+// `requires true` alone is the author's explicit word that the thing is open.
 
 import { type ExprIR, exprUsesCurrentUser } from "../types/loom-ir.js";
 import { isDerivedGate } from "../util/op-gates.js";
+import { foldConst } from "../util/row-scope.js";
 import { walkExprDeep } from "../util/walk.js";
 
 export interface GateFacts {
@@ -40,27 +43,22 @@ export interface CallInputs {
 export type GateAnswer =
   | { readonly kind: "holds" }
   | { readonly kind: "none" }
-  /** A gate reads `input`, and the handler fills it in. */
+  /** No gate asks who is calling. */
+  | { readonly kind: "blind" }
+  /** The gate that asks also reads `input`, and the handler fills it in. */
   | { readonly kind: "filled"; readonly input: string };
 
-/** Whether the own gates of a called body decide about the caller.
- *
- *  One gate that asks who is calling is enough.  Without one (`requires true`, a gate on
- *  the row's state) every gate has to hold as it does on the thing's own route, so none
- *  may read a filled input. */
+/** Whether the own gates of a called body decide about the caller. */
 export function gatesDecide(statements: readonly GateFacts[], inputs: CallInputs): GateAnswer {
-  const gates: { filled: string | undefined; asksCaller: boolean }[] = [];
-  for (const s of statements) {
-    if (isOwnGate(s) && s.expr)
-      gates.push({
-        filled: filledInput(s.expr, inputs),
-        asksCaller: exprUsesCurrentUser(s.expr),
-      });
-  }
+  const gates = statements.flatMap((s) => (isOwnGate(s) && s.expr ? [s.expr] : []));
   if (gates.length === 0) return { kind: "none" };
-  if (gates.some((g) => g.asksCaller && g.filled === undefined)) return { kind: "holds" };
-  const filled = gates.find((g) => g.filled !== undefined)?.filled;
-  return filled === undefined ? { kind: "holds" } : { kind: "filled", input: filled };
+  if (gates.every((g) => foldConst(g) === true)) return { kind: "holds" };
+  const asking = gates.filter(exprUsesCurrentUser).map((g) => filledInput(g, inputs));
+  if (asking.length === 0) return { kind: "blind" };
+  const filled = asking.find((input) => input !== undefined);
+  return filled === undefined || asking.includes(undefined)
+    ? { kind: "holds" }
+    : { kind: "filled", input: filled };
 }
 
 /** The first input `gate` reads that is not the caller's own.  A `let` stands for every
