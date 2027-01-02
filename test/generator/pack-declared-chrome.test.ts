@@ -260,6 +260,10 @@ const NOT_USER_VISIBLE: ReadonlyArray<{ text: string; reason: string }> = [
     reason: "a TypeScript intersection type — the `>…<` match spans two generic argument lists",
   },
   { text: "= FieldPath", reason: "TypeScript default type argument" },
+  {
+    text: "| null, turn: number): Promise",
+    reason: "a TypeScript signature between two generic argument lists",
+  },
   { text: "`'s `", reason: "a backtick fragment inside a JS/TS comment" },
   { text: "`, not `", reason: "a backtick fragment inside a JS/TS comment" },
   { text: "child", reason: "a JSX example inside a code comment (chakra format-helpers)" },
