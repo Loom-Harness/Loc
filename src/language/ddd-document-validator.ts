@@ -43,7 +43,6 @@ import {
   GrammarUtils,
   type LangiumCoreServices,
   type LangiumDocument,
-  type LinkingError,
   type ParseResult,
   UriUtils,
   type ValidationOptions,
@@ -54,11 +53,10 @@ import { diagMessage } from "../diagnostics/messages.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 import { channelTenantClause } from "./channel-tenant-clause.js";
 import { diagnosticCode } from "./diagnostic-code.js";
-import { matchedEnum } from "./enum-match.js";
-import { isVariantArm, isVariantStmtArm } from "./generated/ast.js";
 import { mismatchedLanguageVersion, type ScannedVersion } from "./language-version.js";
 import { macroCallSiteOf } from "./macro-origin.js";
 import { misplacedDeclaration } from "./misplaced-declaration.js";
+import { isNamedCase } from "./named-case.js";
 import {
   bareConditionForm,
   declaredFind,
@@ -72,17 +70,6 @@ import {
 } from "./parse-errors.js";
 import { removedSpelling } from "./removed-spellings.js";
 import { storageConfigKey } from "./storage-config-key.js";
-
-/** An unresolved name written as a match arm that names no declaration: `Ok`,
- *  or a value of the enum the match is over.  A name that enum does not have is
- *  reported by `checkEnumMatches`. */
-function isNamedCase(error: LinkingError): boolean {
-  const { container, reference } = error.info;
-  const atom = container.$container;
-  const arm = atom?.$container;
-  if (!arm || !(isVariantArm(arm) || isVariantStmtArm(arm)) || arm.varType !== atom) return false;
-  return reference.$refText === "Ok" || matchedEnum(arm.$container) !== undefined;
-}
 
 export class DddDocumentValidator extends DefaultDocumentValidator {
   private readonly coreServices: LangiumCoreServices;

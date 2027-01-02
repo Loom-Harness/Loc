@@ -50,6 +50,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../../../../ir/types/loom-ir.js";
+import { dedupeByName } from "../../../../util/dedupe.js";
 import { emissionSink } from "../../../../util/emission-sink.js";
 import { hatchStub } from "../../../../util/hatch.js";
 import { escapeTsIdent, lowerFirst, snake, upperFirst } from "../../../../util/naming.js";
@@ -107,18 +108,19 @@ function portInterface(context: string, port: PortIR, ctx: BoundedContextIR): st
 }
 
 /** The plain object shapes of the payload records, for the port signatures that name
- *  one: a payload has no domain class on this backend. */
+ *  one: a payload has no domain class on this backend.  A built-in record
+ *  (`DeadLetterResponse`, `CanResult`) and a system-level one is each context's own
+ *  copy; two records a context declares never share a name on one deployable
+ *  (`loom.hosted-type-name-collision`). */
 const payloadDecls = (ctxs: readonly BoundedContextIR[]): TsDeclaration[] =>
-  ctxs.flatMap((ctx) =>
-    (ctx.payloads ?? [])
-      .filter((pl) => !pl.variants)
-      .map((pl) => ({
-        name: pl.name,
-        lines: [
-          `export interface ${pl.name} { ${pl.fields.map((f) => `${f.name}: ${signatureType(f.type)}`).join("; ")} }`,
-        ],
-      })),
-  );
+  dedupeByName(ctxs.flatMap((ctx) => ctx.payloads ?? []))
+    .filter((pl) => !pl.variants)
+    .map((pl) => ({
+      name: pl.name,
+      lines: [
+        `export interface ${pl.name} { ${pl.fields.map((f) => `${f.name}: ${signatureType(f.type)}`).join("; ")} }`,
+      ],
+    }));
 
 /** `platform/resources/port-kit.ts`: the time limit of an outside call, the failure
  *  it raises, and the calls type of a hand-written body's ports.  A module of its own that binds no

@@ -140,6 +140,10 @@ describe.skipIf(!ENABLED)(
       // literal against a branded/`Date` signature ran green everywhere and
       // failed only in the user's own `npm run typecheck`.
       "test/e2e/fixtures/ts-build/typed-test-literals.ddd",
+      // A subtype's seed row and `create` with fields of its base, and a projection
+      // grouped by a column only the subtype fills.  esbuild drops the types, so the
+      // behavioural run of the same model does not see these mistakes.
+      "test/e2e/fixtures/ts-build/inherited-fields.ddd",
     ])(
       "%s — the node deployable type-checks + tsup-bundles",
       (example) =>

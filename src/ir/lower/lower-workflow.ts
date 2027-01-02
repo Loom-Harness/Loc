@@ -2,7 +2,11 @@ import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../language/builtin-libraries.js";
 import { boundArgs } from "../../language/callee-params.js";
 import { matchedEnum, matchStmtHasElse } from "../../language/enum-match.js";
-import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
+import {
+  chainProperties,
+  factoryRecordFields,
+  isFactoryMember,
+} from "../../language/factory-call.js";
 import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
@@ -1522,9 +1526,7 @@ function lowerWorkflowStatementInner(
       const targetAgg = aggsByName.get(factory.aggName);
       const fieldTypeOf = new Map<string, TypeIR>();
       if (targetAgg) {
-        for (const m of targetAgg.members) {
-          if (isProperty(m)) fieldTypeOf.set(m.name, lowerType(m.type, env));
-        }
+        for (const p of chainProperties(targetAgg)) fieldTypeOf.set(p.name, lowerType(p.type, env));
       }
       const fields = factory.fields.map((f) => {
         const target = fieldTypeOf.get(f.name);

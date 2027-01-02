@@ -4,7 +4,11 @@ import { builtinsUsedIn, contextMembers } from "../../language/builtin-libraries
 import { bindCallArgs } from "../../language/call-args.js";
 import { type BoundArg, boundArgs } from "../../language/callee-params.js";
 import { composedFor } from "../../language/composed-roots.js";
-import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
+import {
+  chainProperties,
+  factoryRecordFields,
+  isFactoryMember,
+} from "../../language/factory-call.js";
 import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
@@ -96,6 +100,7 @@ import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { ruleClosure } from "../../language/rule-closure.js";
 import { tenantRegistryAt } from "../../language/tenant-type.js";
+import { aggregateChainProperty } from "../../language/type-system.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
 import { changeableDecl } from "../../language/typing/ty.js";
@@ -2863,7 +2868,9 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   ];
   const bool: TypeIR = { kind: "primitive", name: "bool" };
   const derived = new Map<string, ExprIR>();
-  for (const m of agg.members) {
+  for (const m of memberOwnerChain(agg)
+    .reverse()
+    .flatMap((o): AstNode[] => o.members)) {
     if (isDerivedProp(m)) derived.set(m.name, lowerExpr(m.expr, opEnv));
   }
   const parts = ordered.map((p) => rebindThis(p, receiver, receiverType, derived));
@@ -3200,8 +3207,8 @@ export function patchCallArgs(
     memberType: type,
   });
   const fieldType = (name: string): TypeIR => {
-    const p = agg.members.find((m) => isProperty(m) && m.name === name);
-    return p && isProperty(p) ? lowerType(p.type, env) : UNRESOLVED_PLACEHOLDER;
+    const p = aggregateChainProperty(agg, name);
+    return p ? lowerType(p.type, env) : UNRESOLVED_PLACEHOLDER;
   };
   const stored = (name: string): ExprIR =>
     member(structuredClone(receiver), t, name, fieldType(name));
@@ -3280,11 +3287,9 @@ function factoryInputRecord(
 function retargetCreateInput(aggName: string, args: ExprIR[], env: Env): ExprIR[] {
   if (!args.some(carriesEnumCandidates)) return args;
   const agg = findEntityByName(env, aggName);
-  if (!agg) return args;
+  if (!agg || !isAggregate(agg)) return args;
   const slots = new Map<string, TypeIR>();
-  for (const m of agg.members) {
-    if (isProperty(m)) slots.set(m.name, lowerType(m.type, env));
-  }
+  for (const p of chainProperties(agg)) slots.set(p.name, lowerType(p.type, env));
   return args.map((a) =>
     a.kind === "object"
       ? {

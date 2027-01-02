@@ -225,7 +225,7 @@ export function loadedRootLines(
   const read = "__read__0";
   return [
     `${indent}const ${read} = ${from.stored(row, "locals")};`,
-    keepLoadedLine(agg, ctx, { indent, work, version: loadedVersion(agg, row), read }),
+    keepLoadedLine(agg, ctx, { indent, work, version: loadedVersion(agg, ctx, row), read }),
     `${indent}const loaded = ${markLoaded(agg, ctx, read, undefined, ROWS_BELOW)};`,
   ];
 }

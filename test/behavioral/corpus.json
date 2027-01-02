@@ -7,6 +7,7 @@
     { "name": "surface-words", "ddd": "test/behavioral/surface-words.ddd", "api": true, "unit": false, "ui": false },
     { "name": "start-from-elsewhere", "ddd": "test/behavioral/start-from-elsewhere.ddd", "api": true, "unit": false, "ui": false },
     { "name": "node-field-defaults", "ddd": "test/behavioral/node-field-defaults.ddd", "api": true, "unit": false, "ui": false },
+    { "name": "inherited-fields", "ddd": "test/e2e/fixtures/ts-build/inherited-fields.ddd", "api": true, "unit": false, "ui": false },
     { "name": "guid-input", "ddd": "test/behavioral/guid-input.ddd", "api": true, "unit": false, "ui": false },
     {
       "name": "names-as-written",
