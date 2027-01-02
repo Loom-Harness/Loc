@@ -489,6 +489,7 @@ reason (`x-access-reason`) and a link can't send one.
 |---|---|
 | download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |
 | download a key no row holds | the caller uploaded it, in the same tenant |
+| download without a sign-in, on a deployable with `auth: required` | a row of shared data whose aggregate has `policy { read … requires true }` holds the key, and the row and the field are ones a visitor is shown. Any other key, an unknown one included, answers 401 |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422); an upload nothing holds is taken for one day ([below](#how-long-an-unused-upload-is-kept)) |
 
 Any other download answers 404, also where the row itself would answer 403: several

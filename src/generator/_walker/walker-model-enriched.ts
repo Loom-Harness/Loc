@@ -211,6 +211,11 @@ function buildModel(opts: {
       // A root-level `error` belongs to whichever context returns it.
       !aggregates.has(name) &&
       contexts.some((c) => c.payloads.some((p) => p.name === name && p.kind === "error")),
+    errorFields: (context, name) =>
+      contexts
+        .find((c) => c.name === context)
+        ?.payloads.find((p) => p.name === name && p.kind === "error")
+        ?.fields.map((f) => f.name) ?? [],
     errors: contexts.flatMap((c) =>
       c.payloads
         .filter((p) => p.kind === "error" && !p.builtin && !p.synthesized)

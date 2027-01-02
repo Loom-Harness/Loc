@@ -343,7 +343,7 @@ export function emitWorkflowRoute(input: WorkflowRouteInput, call: string): stri
     ...(result
       ? [
           `    const __result = await ${run};`,
-          ...(er ? refusalAnswers(er, ctx, "__result") : []),
+          ...(er ? refusalAnswers(er, ctx, "__result", r.home ?? ctx.name) : []),
           ...answerLines("__result", 200),
         ]
       : [`    await ${run};`, answerEmptyLine(204)]),
@@ -391,7 +391,7 @@ function routeHead(r: RouteFacts): string[] {
   out.push(`    operationId: "${camelId(workflowStartOperation(wf))}",`);
   out.push(
     ...commandMiddlewareLines(
-      ctx,
+      [ctx],
       { kind: "workflowStart", owner: { workflow: wf.name } },
       "    ",
       r.level,

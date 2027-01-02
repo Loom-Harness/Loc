@@ -57,7 +57,7 @@ export async function actionProbe(page, origin) {
     await at("mode").fill(mode);
   };
 
-  for (const [mode, text] of [["ok", "seat A1"], ["gone", "gone seat withdrawn"], ["full", "full 2"]]) {
+  for (const [mode, text] of [["ok", "seat A1"], ["gone", "gone Mr seat withdrawn"], ["full", "full 2"]]) {
     await check(`named arms, ${mode}`, async () => {
       await open(mode);
       await at("named").click();
@@ -152,7 +152,7 @@ export async function actionProbe(page, origin) {
     await page.goto(`${origin}/shared/${id}`);
     await at("take").waitFor();
   };
-  for (const [word, text] of [[undefined, "seat A1"], ["gone", "gone seat withdrawn"], ["full", "something else"]]) {
+  for (const [word, text] of [[undefined, "seat A1"], ["gone", "gone Mr seat withdrawn"], ["full", "something else"]]) {
     await check(`a store action's arm, ${word ?? "ok"}`, async () => {
       await shared();
       if (word) await at(word).click();
