@@ -121,6 +121,7 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
+import { macroNameOf } from "../../types/origin.js";
 import { awaitedCallsOf, awaitingHosts } from "../../util/awaited-calls.js";
 import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
@@ -652,6 +653,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         what: `${c.owner} (\`${c.call}\`)`,
         source: c.owner,
       })),
+  },
+  "clause:ignoring@load": {
+    label: "`get(…) ignoring …` (bind `find(…) ignoring …` with `if let` instead)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (body) => {
+        if (body.form !== "workflow") return;
+        if (body.kind === "command-handler" && macroNameOf(body.decl.origin) === "handlers") return;
+        for (const top of body.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "repo-let" && st.op === "load" && st.bypassRead)
+              uses.push({ what: `the load of '${st.name}'`, source: body.source });
+          });
+        }
+      });
+      return uses;
+    },
   },
   "clause:isolation@commandHandler": {
     label: "`isolationLevel: <level>`",

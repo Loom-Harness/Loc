@@ -1057,6 +1057,10 @@ context Sales {
 }
 ```
 
+The handler `has handlers` writes for `restore` loads the row past the filter
+(`Order.get(cmd.id) ignoring softDeletable`), and no generated page offers it: none
+shows a deleted row.
+
 `Public` is not `softDeletable` and therefore the
 capability-scoped filter doesn't apply — reads of `Public` are
 unfiltered.

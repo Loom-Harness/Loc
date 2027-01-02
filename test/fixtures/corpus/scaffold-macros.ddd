@@ -48,7 +48,7 @@ system MacroShop {
       // `test/macro/crudish.test.ts` ("updateOnly: true suppresses create +
       // destroy"), which is a stronger statement than any route-level
       // observation here.  What this fixture is now free to prove instead is
-      // the thing only a booted backend can: that softDelete/restore work.
+      // the thing only a booted backend can: that softDelete works.
       aggregate Item is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         label: string
         create(label: string) { label := label }
@@ -110,7 +110,7 @@ system MacroShop {
   // table.  A backend that emitted the `isDeleted` column and the two
   // operations but dropped the capability's filter passes every compile gate,
   // answers 204 to `softDelete()`, and then keeps serving the row.
-  test e2e "softDelete hides the row from every read, and restore cannot reach it" against d {
+  test e2e "softDelete hides the row from every read" against d {
     let it = CatalogApi.createItem(label: "L1")
     let read = CatalogApi.getItemById(id: it.id)
     expect(read.label).toBe("L1")
@@ -127,47 +127,13 @@ system MacroShop {
 
     // SOFT DELETE.  The row stays in the table; every read must stop seeing it,
     // including the count beside the page.
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    CatalogApi.restoreItem(id: it.id)
     CatalogApi.softDeleteItem(id: it.id)
     expect(CatalogApi.getItemById(id: it.id)).toThrow(404)
     let hidden = CatalogApi.listItems()
     expect(hidden.items.length).toBe(0)
     expect(hidden.total).toBe(0)
-
-    // ── RESTORE: a REPRODUCER, not a contract ────────────────────────────
-    //
-    // `restore()` cannot be invoked.  It has to address a row the capability's
-    // OWN read filter (`not this.isDeleted`) is currently hiding, and every
-    // backend narrows an operation's load-before-write by exactly that filter —
-    // uniformly and deliberately, because that is what makes a cross-tenant
-    // `update`/`destroy` 404 in the tenancy fixtures.  Applied to
-    // `softDeletable` the same rule means a soft-deleted row can never come
-    // back through the api: `POST /api/items/{id}/restore` answers the RS-27
-    // 404 envelope ("Item <id> not found") on every backend.
-    //
-    // So the `softDelete` macro emits an operation that is dead on arrival —
-    // invisible until this drain, because `Item` had no api-mintable row and
-    // `restore()` had no caller in the repo.
-    //
-    // The assertion below pins the DEFECT so it has a runtime reproducer on all
-    // five backends; it is not a statement of intent.  The intended behaviour
-    // is the two commented lines under it, and a fix must swap them in — which
-    // is the point of asserting the wrong answer out loud rather than leaving
-    // the operation uncalled: this line FAILS the moment someone repairs it.
-    //
-    // The repair is a language decision, not a backend bug — no backend is an
-    // outlier here — because it turns on whether a capability's read filter
-    // should scope an operation's load at all, and `softDeletable` and
-    // `tenantOwned` want opposite answers from the same mechanism.  Reported
-    // for disposition rather than fixed in a coverage change.
-    expect(CatalogApi.restoreItem(id: it.id)).toThrow(404)
-    // WANTED, once the filter/load interaction is decided:
-    //   CatalogApi.restoreItem(id: it.id)
-    //   let restored = CatalogApi.getItemById(id: it.id)
-    //   expect(restored.label).toBe("L2")
-    expect(CatalogApi.getItemById(id: it.id)).toThrow(404)
-    let stillHidden = CatalogApi.listItems()
-    expect(stillHidden.items.length).toBe(0)
-    expect(stillHidden.total).toBe(0)
   }
 }
 

@@ -10,6 +10,28 @@ Whitespace and comments are hidden terminals — ignored between tokens — so l
 
 Separators are regular.  In every **block** (a `{ }` that declares fields, settings, rules, enum values, arms or clauses) the comma between members, and a trailing one, is **optional and carries no meaning**, so `aggregate Order { qty: int, total: money }` and the newline-separated spelling parse identically; this holds for `user` fields, `valueobject` / `aggregate` / entity-part members, `event` and `payload` fields, `permissions`, `menu`, `migration`, `match` arms, and the property blocks (`page`, `state`, `theme`, `requirement`, `policy`, `seed`, `projection`, `solution`, `testCase`, `retrieval`, `api`, `resource`, `storage`, `channel`, `channelSource`, `timerSource`, `deployable`, `auth` `claims`, and `ui: X { … }` bindings).  One block that uses the comma after some members and not after others draws the warning `loom.block-comma-mixed`.  The property blocks take their clauses in any order; `loom.block-key-missing` reports an absent required clause.  A clause, a field modifier or a header item that holds one value is written once wherever it stands: a second one is `loom.block-key-duplicate`, also when it says the same (`persistedAs: state persistedAs: eventLog`, `is softDeletable, softDeletable`).  In a **value list** (`( )`, `[ ]`, parameters, call and macro arguments, `sensitive( )`, `unique( )`, `implies [ ]`) the comma is required between items and a trailing one is allowed.  A list setting with two or more items is bracketed — `serves: [A, B]`, `carries: [E, F]`, `contexts: [A, B]` — so a list comma never sits beside a block comma; with one item the brackets may be left off (`contexts: C`, `resources: ordersState`, `carries: E`). A call statement takes named arguments like a call expression (`this.bump(by: 1)`).  There is no `;` statement separator anywhere in the language.
 
+## `=`, `:=` and `:`
+
+`=` defines a name, `:=` changes a stored value, `:` gives a type or fills in a value inside something that is built.
+
+```ddd
+projection Totals {
+  orders: int                          // `:`: the field's type
+  from Order as o
+  select orders = count()              // `=`: the column `orders` is defined as this value
+}
+```
+
+```ddd
+operation ship(price: int) {
+  let total = price * 2                         // `=`: the name `total` stands for this value
+  status := Shipped                             // `:=`: the row's stored field changes
+  paid := Money { amount: total, currency: "EUR" }  // `:`: a value of the thing being built
+}
+```
+
+`==` compares. A `=` where `:=` or `==` belongs is a syntax error that names both.
+
 ## Number terminals
 
 Two number terminals are distinguished by the dot: `INT` is `/[0-9]+/`, `DECIMAL` is `/[0-9]+\.[0-9]+/`. A third, `DURATION` (`/[0-9]+(ms|s|m|h|d)/` — `15s`, `5m`), is declared before `INT` so `15s` lexes as one token; it is accepted only as a `timerSource`'s `every:` cadence — in expressions a span is spelled `days(n)` / `hours(n)` / `minutes(n)` (see [Expressions](05-expressions.md)).

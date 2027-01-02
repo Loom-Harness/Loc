@@ -184,7 +184,7 @@ export const REPOSITORY_CONTRACT: readonly RepoVerbContract[] = [
     result: "row",
     paged: false,
     sorted: false,
-    ignoring: false,
+    ignoring: true,
     positions: ["body", "integration-test"],
     method: "getById",
   },
@@ -426,6 +426,13 @@ export function widenedRetrievalName(retrieval: string, bypass?: ReadBypass): st
 export function retrievalBaseName(retrieval: string, bypass?: ReadBypass): string {
   const suffix = bypassSuffix(bypass);
   return suffix && retrieval.endsWith(suffix) ? retrieval.slice(0, -suffix.length) : retrieval;
+}
+
+/** The method behind `Orders.get(id) ignoring softDeletable`: the load every write goes
+ *  through, answering not-found for an absent row, past the named filters
+ *  (`getByIdIgnoringSoftDeletable`). */
+export function bypassLoadMethodName(bypass: ReadBypass): string {
+  return `getById${bypassSuffix(bypass)}`;
 }
 
 /** The repository method a single-row read that widens its capability filters

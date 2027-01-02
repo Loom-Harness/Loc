@@ -48,6 +48,7 @@ ddd snapshot <file.ddd> [-o <dir>]                # capture provenance rule snap
 ddd emit-frontend-contract <file.ddd> [--system <name>]  # the Frontend Contract (resolved UI + exposed wire surface) as JSON on stdout
 ddd patch <file.ddd> --patches <patches.json>     # apply node-addressed model patches
 ddd trace <logfile>                               # translate a runtime stack-trace back to .ddd source
+ddd unfold <file.ddd> [--macro <name>] [--on <name>]  # print what the macros stand for, as .ddd text; writes nothing
 ddd breakpoints <file.ddd> --line <n>             # resolve a .ddd source line to the generated file:line(s), or file:line:col when the construct maps to a fine expression region — the reverse of `trace`
 ```
 
@@ -93,6 +94,34 @@ message and still exits 0 — a future editor/DAP integration's primitive for
 translating "set a breakpoint on this `.ddd` line" into the real
 backend-native breakpoint(s) to arm. See
 [`docs/old/plans/dap-node-debug.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/dap-node-debug.md).
+
+### `unfold` — what a macro stands for
+
+`ddd unfold <file.ddd>` prints the file with every macro written out. `--macro <name>` and
+`--on <name>` (an aggregate, context, api, ui or page) pick calls, and then only the
+declaration they write into is printed:
+
+```bash
+$ ddd unfold shop.ddd --macro crud --on Item
+aggregate Item has softDelete {
+  title: string
+
+  operation update(title: string) {
+    patch(title)
+  }
+
+  create(title: string) {
+    title := title
+  }
+
+  destroy {}
+}
+```
+
+It is the editor's "Unfold macro", repeated until nothing of the chosen macros is left. The
+file is read and never written. A call that no text can replace (`routes(of: …)`) stays, and
+stderr says why. A file with a syntax or naming error is refused. In the agent-tool catalog
+the same expansion is `loom_unfold_macro`, which answers the edits of one level.
 
 ### `patch` — apply node-addressed model patches
 

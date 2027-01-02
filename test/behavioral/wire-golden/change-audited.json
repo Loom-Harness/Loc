@@ -1697,23 +1697,6 @@
     },
     {
       "seq": 25,
-      "method": "POST",
-      "path": "/api/notes/{id}/restore",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}/restore",
-        "params": {
-          "type": "Orders.Note"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 26,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -1726,14 +1709,14 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 26,
       "method": "POST",
       "path": "/api/notes/{id}/back",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 28,
+      "seq": 27,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 200,
@@ -2211,14 +2194,14 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 28,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 30,
+      "seq": 29,
       "method": "GET",
       "path": "/api/notes/{id}/history",
       "status": 200,
@@ -2332,21 +2315,21 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 30,
       "method": "POST",
       "path": "/api/notes/{id}/soft_delete",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 32,
+      "seq": 31,
       "method": "POST",
       "path": "/api/notes/{id}/purge",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 33,
+      "seq": 32,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 200,
@@ -2914,7 +2897,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 33,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -2923,14 +2906,117 @@
       }
     },
     {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/notes/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
       "seq": 35,
+      "method": "POST",
+      "path": "/api/notes/{id}/restore",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/notes/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "short",
+                "before": null,
+                "field": "text"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "softDelete",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "<timestamp>",
+                "before": null,
+                "field": "deletedAt"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "restore",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": null,
+                "before": "<timestamp>",
+                "field": "deletedAt"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 37,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 36,
+      "seq": 38,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -2947,7 +3033,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 39,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 403,
@@ -2961,7 +3047,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 40,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -2970,7 +3056,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 41,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 403,
@@ -2984,7 +3070,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 42,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -2993,7 +3079,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 43,
       "method": "GET",
       "path": "/api/notes/{id}/history",
       "status": 403,
@@ -3007,7 +3093,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 44,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -3021,7 +3107,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 45,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -3035,7 +3121,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 46,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -3049,7 +3135,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 47,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -3063,7 +3149,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 48,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -3072,40 +3158,6 @@
         "permissions": [
           "ops.manage"
         ]
-      }
-    },
-    {
-      "seq": 47,
-      "method": "POST",
-      "path": "/api/orders/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/bump",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 48,
-      "method": "POST",
-      "path": "/api/orders/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/bump",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -3128,6 +3180,40 @@
     {
       "seq": 50,
       "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,
       "body": {
@@ -3143,7 +3229,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 53,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -3152,7 +3238,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 54,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 401,
@@ -3166,7 +3252,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 55,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 403,
@@ -3180,7 +3266,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 56,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 200,
@@ -3743,12 +3829,12 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 25,
+        "total": 27,
         "totalPages": 2
       }
     },
     {
-      "seq": 55,
+      "seq": 57,
       "method": "GET",
       "path": "/api/audit/disclosures?row=probe",
       "status": 401,
@@ -3762,7 +3848,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 58,
       "method": "GET",
       "path": "/api/audit/disclosures?row=probe",
       "status": 403,
@@ -3776,7 +3862,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 59,
       "method": "GET",
       "path": "/api/audit/disclosures?row=probe",
       "status": 200,
@@ -3789,7 +3875,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 60,
       "method": "GET",
       "path": "/api/orders/disclosures?row=probe",
       "status": 401,
@@ -3803,7 +3889,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 61,
       "method": "GET",
       "path": "/api/orders/disclosures?row=probe",
       "status": 403,
@@ -3817,7 +3903,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 62,
       "method": "GET",
       "path": "/api/orders/disclosures?row=probe",
       "status": 200,
@@ -3830,7 +3916,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 63,
       "method": "GET",
       "path": "/api/audit_entries/orders",
       "status": 401,
@@ -3844,7 +3930,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 64,
       "method": "GET",
       "path": "/api/audit_entries/orders",
       "status": 403,
@@ -3858,7 +3944,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 65,
       "method": "GET",
       "path": "/api/audit_entries/orders",
       "status": 200,
@@ -4421,12 +4507,12 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 25,
+        "total": 27,
         "totalPages": 2
       }
     },
     {
-      "seq": 64,
+      "seq": 66,
       "method": "GET",
       "path": "/api/audit_entries/orders/{id}",
       "status": 401,
@@ -4440,7 +4526,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 67,
       "method": "GET",
       "path": "/api/audit_entries/orders/{id}",
       "status": 403,
@@ -4454,7 +4540,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 68,
       "method": "GET",
       "path": "/api/audit_entries/orders/{id}",
       "status": 404,
@@ -4471,7 +4557,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 69,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 401,
@@ -4485,7 +4571,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 70,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 403,
@@ -4499,7 +4585,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 71,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,
@@ -4543,7 +4629,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 72,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -4552,7 +4638,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 73,
       "method": "GET",
       "path": "/api/notes/{id}/history",
       "status": 403,
@@ -4566,7 +4652,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 74,
       "method": "GET",
       "path": "/api/notes/{id}/history",
       "status": 200,

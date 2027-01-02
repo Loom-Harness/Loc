@@ -37,6 +37,7 @@ import {
   mayBeNull,
   wideningCast,
 } from "../filter-operand.js";
+import { getByIdForms } from "../get-by-id.js";
 import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
@@ -1122,14 +1123,14 @@ export function mikroGetByIdLines(
         `    if (inScope === 0) ${tsNotFoundThrow(agg.name, "id")}`,
       ]
     : [];
-  return [
-    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
+  return getByIdForms(agg, ctx, ({ get, find }) => [
+    `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...guard,
-    `    const found = await this.findById(id);`,
+    `    const found = await this.${find}(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
     markAdmitted(agg, ctx),
     `  }`,
-  ];
+  ]);
 }
 
 /** The `getById` body lines for a BLOB shape (`shape: document`, event-sourced
@@ -1147,25 +1148,25 @@ export function mikroBlobGetByIdLines(
   // writable: answer not-found without loading (and without emitting the
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
-    return [
-      `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
+    return getByIdForms(agg, ctx, ({ get }) => [
+      `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
-    ];
+    ]);
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
     pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = ${WORK_USER};`]
       : [];
-  return [
-    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
+  return getByIdForms(agg, ctx, ({ get, find }) => [
+    `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...bind,
-    `    const found = await this.findById(id);`,
+    `    const found = await this.${find}(id);`,
     `    if (!found) ${notFound}`,
     ...(pred ? [`    if (!(${pred})) ${notFound}`] : []),
     markAdmitted(agg, ctx),
     `  }`,
-  ];
+  ]);
 }

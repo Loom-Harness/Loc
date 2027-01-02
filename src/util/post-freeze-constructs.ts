@@ -64,6 +64,10 @@ const SORTED = [
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   "call:guardedOp@body",
+  /** `let o = Order.get(id) ignoring …`: the load past a capability's filter, written by
+   *  the author.  The one `has handlers` writes for `restore` renders as the plain load
+   *  (`src/ir/enrich/widened-loads.ts`). */
+  "clause:ignoring@load",
   /** `isolationLevel: <level>` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   "clause:isolation@commandHandler",

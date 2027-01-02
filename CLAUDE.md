@@ -101,6 +101,7 @@ node bin/cli.js conform         <file.ddd> --config <harness.json> [--json <out>
 node bin/cli.js emit-frontend-contract <file.ddd> [--system <name>]  # the Frontend Contract (src/ir/contract/): resolved UI + exposed wire surface a frontend target emits from, built by allowlist; JSON on stdout
 node bin/cli.js trace           <logfile>                              # translate a runtime stack-trace back to .ddd source via debug/sourcemap.json
 node bin/cli.js breakpoints     <file.ddd> --line <n>                  # resolve a .ddd source line to the generated file:line(s) it produced, or file:line:col when it's a fine expression region — the reverse of `ddd trace`
+node bin/cli.js unfold          <file.ddd> [--macro <name>] [--on <name>]  # print what the macros of a file stand for, as .ddd text (the editor's unfold, level after level); writes nothing
 node bin/cli.js patch           <file.ddd> …                           # apply node-addressed model patches to a .ddd source (JSON in/out via --json; the AI-authoring-loop surface)
 node bin/cli.js i18n {extract|init|sync|status|check|prune} <file.ddd> # translator workflow over the extracted string catalog — `sync` is a three-way merge (BASE locales/.sync/source.lock.json, OURS locales/<locale>.json, THEIRS a fresh extraction); `check --strict` is the CI gate (src/cli/i18n/ over the pure merge core src/i18n/merge.ts)
 ```

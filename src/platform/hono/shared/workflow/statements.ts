@@ -55,7 +55,12 @@ import {
 } from "../../../../ir/types/loom-ir.js";
 import type { RequiresStmtIR } from "../../../../ir/util/op-gates.js";
 import { notFoundStmtDetail } from "../../../../ir/util/wire-policy.js";
-import { type RepoOp, repoOpVerb, repoVerbMethod } from "../../../../util/repository-contract.js";
+import {
+  bypassReadMethodName,
+  type RepoOp,
+  repoOpVerb,
+  repoVerbMethod,
+} from "../../../../util/repository-contract.js";
 import type { BodyActs, GateArgs } from "../body-acts.js";
 import { type BodyStores, currentUserLine, WORK } from "../body-frame.js";
 import { messageKeyBase } from "../effect-key-builder.js";
@@ -361,7 +366,7 @@ export function honoWorkflowStmtTarget(
       const load =
         st.op === "load" && loadScope(st.name) === "read"
           ? [
-              `${indent}const ${name} = await ${repo}.${repoVerbMethod(repoOpVerb("load-optional", "id"))}(${args});`,
+              `${indent}const ${name} = await ${repo}.${st.bypassRead ? bypassReadMethodName(st.bypassRead.source, st.bypassRead) : repoVerbMethod(repoOpVerb("load-optional", "id"))}(${args});`,
               `${indent}if (!${name}) ${tsNotFoundThrow(st.aggName, args)}`,
             ]
           : [`${indent}const ${name} = await ${repo}.${listReadMethod(ctx, st)}(${args});`];

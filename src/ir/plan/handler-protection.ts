@@ -31,7 +31,7 @@ import type {
 import { loweredFind, loweredProjectionQuery, loweredWorkflow } from "../types/lowered.js";
 import { type Body, eachContextBody } from "../util/bodies.js";
 import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
-import { handlerAction } from "../util/handler-action.js";
+import { handlerAction, pastSoftDeleteAlone } from "../util/handler-action.js";
 import { concretesBelow } from "../util/inheritance.js";
 import { walkReachedExprs } from "../util/reached-exprs.js";
 import { listReadFind } from "../util/read-gates.js";
@@ -90,9 +90,6 @@ const isPublic = (op: { visibility: string } | null | undefined): boolean =>
 
 const widens = (b: Bypassing | undefined): boolean =>
   b !== undefined && (b.bypassAll === true || (b.bypassCaps?.length ?? 0) > 0);
-
-const pastSoftDeleteAlone = (b: Bypassing | undefined): boolean =>
-  b?.bypassAll !== true && b?.bypassCaps?.length === 1 && b.bypassCaps[0] === "softDeletable";
 
 /** How a handler is reached by a `send`; a routed one is reached by the caller. */
 interface Sent {

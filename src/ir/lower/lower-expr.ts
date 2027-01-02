@@ -3,6 +3,7 @@ import { AstUtils } from "langium";
 import { builtinsUsedIn, contextMembers } from "../../language/builtin-libraries.js";
 import { bindCallArgs } from "../../language/call-args.js";
 import { type BoundArg, boundArgs } from "../../language/callee-params.js";
+import { composedFor } from "../../language/composed-roots.js";
 import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
@@ -1737,7 +1738,15 @@ export function isErrorVariantTag(tag: string, env: Env): boolean {
     }
     node = node.$container as { members?: readonly unknown[]; $container?: unknown } | undefined;
   }
-  return false;
+  // An `error` at the root of an imported file.
+  const root = env.ctx ? AstUtils.findRootNode(env.ctx) : undefined;
+  return (
+    root !== undefined &&
+    isModel(root) &&
+    composedFor(root)
+      .flatMap((r) => r.members)
+      .some((m) => isPayloadDecl(m) && m.name === tag && m.kind === "error")
+  );
 }
 
 /** `xs.sortBy(sort: [status, code desc])` orders by `status`, then by `code`

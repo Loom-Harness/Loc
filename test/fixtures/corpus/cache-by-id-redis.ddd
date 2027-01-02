@@ -86,11 +86,11 @@ system CacheByIdRedis {
     expect(CatalogApi.getItemById(id: lamp.id).name).toBe("Reading lamp")
     // …and a soft delete: nobody reads the row after it, cached or not.
     expect(CatalogApi.listItems().total).toBe(1)
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    CatalogApi.restoreItem(id: lamp.id)
     CatalogApi.softDeleteItem(id: lamp.id)
     expect(CatalogApi.getItemById(id: lamp.id)).toThrow(404)
     expect(CatalogApi.listItems().total).toBe(0)
-    // The by-id load of a deleted row answers 404 for its restore too.
-    expect(CatalogApi.restoreItem(id: lamp.id)).toThrow(404)
   }
 
   test e2e "one caller's cached answer is never served to another scope" against d {
