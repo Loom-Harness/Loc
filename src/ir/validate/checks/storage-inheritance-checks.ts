@@ -85,7 +85,7 @@ function droppedProtection(base: FieldIR, own: FieldIR): string | undefined {
 export function validateRedeclaredFields(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const agg of ctx.aggregates)
     for (const own of agg.fields) {
-      for (const base of ancestorsOf(agg, ctx.aggregates)) {
+      for (const base of ancestorsOf(agg, ctx.aggregates).reverse()) {
         const field = base.fields.find((f) => f.name === own.name);
         const dropped = field && droppedProtection(field, own);
         if (!dropped) continue;

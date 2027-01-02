@@ -28,6 +28,7 @@
 // Save-time preconditions travel the same way (a concrete's UPDATE / DELETE is
 // its base's), deduped by capability origin like the filters; so do observers.
 
+import { snapshotTypeName } from "../../util/snapshot-names.js";
 import type { AggregateIR, ContextStampIR, ExprIR, SavePreconditionIR } from "../types/loom-ir.js";
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import { mapExprChildren, mapStmtChildExprs } from "../util/walk.js";
@@ -84,11 +85,21 @@ function mergeObservers<O extends { capabilityOrigin?: string }>(
   ];
 }
 
-/** `e` with `typeName(…)` of a `from` row naming `to`. */
-const naming = (e: ExprIR, from: string, to: string): ExprIR =>
-  e.kind === "literal" && e.typeNameOf && e.value === from
-    ? { ...e, value: to }
-    : mapExprChildren(e, (c) => naming(c, from, to));
+/** `e` read on a row of `to`: `typeName(…)` and `snapshot(…)` of a `from` row are the
+ *  concrete's own. */
+function naming(e: ExprIR, from: string, to: string): ExprIR {
+  if (e.kind === "literal") return e.typeNameOf && e.value === from ? { ...e, value: to } : e;
+  const own = mapExprChildren(e, (c) => naming(c, from, to));
+  return own.kind === "call" && own.stdlibSnapshot?.aggregate === from
+    ? {
+        ...own,
+        stdlibSnapshot: { ...own.stdlibSnapshot, aggregate: to },
+        ...(own.resultType?.kind === "entity" && own.resultType.name === snapshotTypeName(from)
+          ? { resultType: { ...own.resultType, name: snapshotTypeName(to) } }
+          : {}),
+      }
+    : own;
+}
 
 /** Copy every abstract ancestor's filters, stamps, save-time preconditions,
  *  capability tags and
