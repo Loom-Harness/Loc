@@ -554,9 +554,10 @@ LayoutEntry:
 // entity it is on.  `Entity.col` is a single-column index; `Entity.(a, b)` a
 // composite.  The entity may be an aggregate OR one of its contained parts
 // (an inner entity's own table).  Always non-unique (uniqueness is the domain
-// `unique (...)` invariant).
+// `unique (...)` invariant).  `Entity.search(a, b)` indexes the words of its
+// text fields, for `matches(q, a, b)`.
 IndexSpec:
-    entity=ID '.' ('(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
+    entity=ID '.' (method=LooseName? '(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
 
 ResourceKind returns string:
     Word;

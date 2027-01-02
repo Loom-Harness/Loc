@@ -212,6 +212,10 @@ export const ROWS_A: Record<string, SlotRow> = {
     resolves: "loom.resource-index-unknown-entity",
     fixture: fx(deployed().replace("use: pg", "use: pg index: [Ghost.name]"), "Ghost"),
   },
+  "IndexSpec.method": {
+    resolves: "loom.value-unknown",
+    fixture: fx(deployed().replace("use: pg", "use: pg index: [Thing.ghost(name)]"), "ghost"),
+  },
   "LiteralAuthValue.value": {
     free: "a literal issuer URL or client id; compared with the IdP at runtime, not a declared name",
   },

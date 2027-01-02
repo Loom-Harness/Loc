@@ -178,6 +178,7 @@ import {
   checkValueObject,
   checkValueObjectCycles,
   checkValueSites,
+  checkWordSearch,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -539,6 +540,8 @@ export class DddValidator {
     guard("nullable-receivers", model, () => checkNullableReceivers(model, accept));
     // A5 duration constructors (days/hours/minutes): arity + int amount.
     guard("duration-constructors", model, () => checkDurationConstructors(model, accept));
+    // `matches(q, …fields)`: where it stands and what it takes.
+    guard("word-search", model, () => checkWordSearch(model, accept));
     // An integer literal the `INT` terminal could not hold exactly — the
     // written digits are already lost by the time any emitter runs
     // (loom.integer-literal-imprecise).

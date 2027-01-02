@@ -3282,6 +3282,8 @@ export function generateTypeScriptForContexts(
   for (const file of [
     NODE_FILES.writeOnly,
     NODE_FILES.jsonValue,
+    NODE_FILES.wordMatch,
+    NODE_FILES.words,
     NODE_FILES.reply,
     NODE_FILES.route,
     NODE_FILES.refusedCommit,

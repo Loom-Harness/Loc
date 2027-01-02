@@ -679,6 +679,8 @@ CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
 
+`Order.search(code, note)` indexes the words of string fields together, for a [word search](10-repositories-and-queries.md#word-search--matches) over the same fields in the same order; a field that is not a string is `loom.resource-index-not-text`.
+
 An entry goes on the table that holds the field. A subtype of a `sharedTable` hierarchy is indexed on the shared table, and a field of an `ownTable` abstract base on each concrete subtype's table. An entry no table column can carry is `loom.resource-index-no-column`: a field of an aggregate stored as an event stream or a JSON document, of a part folded into an `embedded` root, or a value object or collection that a relational table spreads over several columns or a child table.
 
 ### `use: <Api>` — the typed in-system client

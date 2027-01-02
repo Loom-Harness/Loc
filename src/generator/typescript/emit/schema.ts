@@ -56,7 +56,7 @@ import {
   valueColumn,
 } from "../../../ir/util/column-name.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
-import { onStoringEntities } from "../../../ir/util/index-column.js";
+import { manualIndexName, onStoringEntities } from "../../../ir/util/index-column.js";
 import {
   isDiscriminatedTphBase,
   isTphBase,
@@ -791,9 +791,17 @@ function extraIndexEntries(args: {
   if (tenantReads) push([TENANT_COLUMN, "id"], [tenantReads.field, "id"], true);
   for (const m of manual ?? []) {
     if (m.entity !== entity || !m.columns.every(isColumn)) continue;
-    push(
-      m.columns.map((c) => columnNamed(fields, c)),
-      m.columns,
+    const cols = m.columns.map((c) => columnNamed(fields, c));
+    if (!m.search) {
+      push(cols, m.columns);
+      continue;
+    }
+    const name = manualIndexName(tableName, cols, m);
+    if (declared.has(name)) continue;
+    declared.add(name);
+    const words = `${T.wordVector}(${m.columns.map((k) => `table.${k}`).join(", ")})`;
+    out.push(
+      `    ${lowerFirst(entity)}${m.columns.map((k) => pascalize(k)).join("")}SearchIdx: ${T.index}("${name}").using("gin", ${words}),`,
     );
   }
   return out;

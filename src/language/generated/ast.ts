@@ -1846,12 +1846,14 @@ export interface IndexSpec extends langium.AstNode {
     readonly $type: 'IndexSpec';
     columns: Array<LooseName>;
     entity: string;
+    method?: LooseName;
 }
 
 export const IndexSpec = {
     $type: 'IndexSpec',
     columns: 'columns',
-    entity: 'entity'
+    entity: 'entity',
+    method: 'method'
 } as const;
 
 export function isIndexSpec(item: unknown): item is IndexSpec {
@@ -6884,6 +6886,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 entity: {
                     name: IndexSpec.entity
+                },
+                method: {
+                    name: IndexSpec.method,
+                    optional: true
                 }
             },
             superTypes: []

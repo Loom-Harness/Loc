@@ -42,6 +42,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
 import { CHANGES_FN, SNAPSHOT_FN, TYPE_NAME_FN } from "../../util/snapshot-names.js";
 import { DURATION_UNITS } from "../../util/temporal.js";
+import { MATCHES_FN } from "../../util/word-search.js";
 import { builtinsUsedIn, contextMembers } from "../builtin-libraries.js";
 import type { DddServices } from "../ddd-module.js";
 import {
@@ -94,6 +95,7 @@ const MAGIC_NAMES: ReadonlySet<string> = new Set([
   SNAPSHOT_FN,
   CHANGES_FN,
   TYPE_NAME_FN,
+  MATCHES_FN,
   ...DURATION_UNITS,
 ]);
 

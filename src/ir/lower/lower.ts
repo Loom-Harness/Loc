@@ -125,6 +125,7 @@ import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
 import { inLanguageOf } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { parseDurationMs } from "../../util/timer.js";
+import { SEARCH_INDEX } from "../../util/word-search.js";
 import { enrichContext } from "../enrich/enrichments.js";
 import type {
   AggregateIR,
@@ -1024,6 +1025,7 @@ function lowerSystem(
         manualIndexes: d.indexes.map((spec) => ({
           entity: spec.entity,
           columns: [...spec.columns],
+          ...(spec.method === SEARCH_INDEX ? { search: true as const } : {}),
         })),
         config: d.config.map(lowerConfigEntry),
       };
