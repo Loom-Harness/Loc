@@ -15,7 +15,7 @@ const FIXTURE = join(
   "../../behavioral/visitor-checkout-ui/main.ddd",
 );
 
-const system = (pay: string, body = "") => `
+const system = (pay: string, body = "", before = "") => `
 version 0
 system S {
   subdomain Shop {
@@ -37,7 +37,7 @@ system S {
     page Go {
       route: "/go"
       state { n: int = 0 }
-      action go() { match await ShopApi.startCheckout(pay: ${pay}) { } }
+      action go() { ${before} match await ShopApi.startCheckout(pay: ${pay}) { } }
       body: Stack { Button { "Go", onClick: go }, ${body} }
     }
   }
@@ -58,6 +58,10 @@ describe("a record built in a page", () => {
       'n > 0 ? Card { token: "t" } : Card { token: "u" }',
       '((nNow.current > 0) ? { type: "Card", token: "t" } : { type: "Card", token: "u" })',
     ],
+    [
+      'match { n > 0 => Card { token: "t" }  else => Cash { } }',
+      '((nNow.current > 0) ? { type: "Card", token: "t" } : { type: "Cash", note: null })',
+    ],
   ])("%s is sent as its variant", async (written, sent) => {
     expect((await pageOf(written)).replaceAll(/\s+/g, " ")).toContain(`pay: ${sent}`);
   });
@@ -68,8 +72,21 @@ describe("a record built in a page", () => {
     expect(page).not.toContain('type: "Card"');
   });
 
-  it("refuses a record that is no variant of the union", async () => {
-    const diags = validateLoomModel(await buildLoomModel(system('Stray { x: "s" }')));
+  it.each([
+    ["a record", 'let c = Card { token: "t" }'],
+    ["a value object", 'let c = Stat { label: "s" }'],
+  ])("refuses %s the page holds, which does not say its variant", async (_what, held) => {
+    const diags = validateLoomModel(await buildLoomModel(system("c", "", held)));
+    expect(diags.filter((d) => d.code === "loom.api-call-argument").map((d) => d.message)).toEqual([
+      "page Go (/go): `ShopApi.startCheckout(…)` takes one of several records as 'pay', and is given a value the page holds. Build the record in the call: `pay: <Record> { … }`.",
+    ]);
+  });
+
+  it.each([
+    'Stray { x: "s" }',
+    'n > 0 ? Stray { x: "s" } : Stray { x: "u" }',
+  ])("refuses a record that is no variant of the union: %s", async (written) => {
+    const diags = validateLoomModel(await buildLoomModel(system(written)));
     expect(diags.filter((d) => d.code === "loom.api-call-argument").map((d) => d.message)).toEqual([
       "page Go (/go): `ShopApi.startCheckout(…)` takes 'Card or Cash or Stat' as 'pay', and is given 'Stray'.",
     ]);

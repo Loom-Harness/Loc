@@ -121,9 +121,14 @@ const CARRIED = `/** Hands the copy a visitor filled to \`user\`, in place of th
  *  at the store's defaults is dropped. */
 function carry(storage: Storage, name: string, user: string, defaults: unknown): void {
   const filled = storage.getItem(name);
-  if (filled !== null && filled !== JSON.stringify({ state: defaults, version: 0 }))
-    storage.setItem(\`\${name}:\${user}\`, filled);
+  // First: a move, which makes room for the copy it writes.
   storage.removeItem(name);
+  if (filled === null || filled === JSON.stringify({ state: defaults, version: 0 })) return;
+  try {
+    storage.setItem(\`\${name}:\${user}\`, filled);
+  } catch {
+    // The storage is full: the copy is dropped.
+  }
 }
 
 /** Open the copies of the kept stores that belong to \`user\`, with what they filled

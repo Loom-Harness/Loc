@@ -16,10 +16,13 @@ import {
   isComponent,
   isLetStmt,
   isListLit,
+  isMatchArm,
+  isMatchExpr,
   isParenExpr,
   isStateField,
   isTernaryExpr,
   isUi,
+  isVariantArm,
   type PayloadDecl,
   type ValueObject,
 } from "./generated/ast.js";
@@ -53,7 +56,14 @@ export function homeContextName(decl: ValueObject | PayloadDecl): string | undef
  *  (A bare call, `Stack(Card { … })`, may build an element out of its arguments.) */
 function standsAsValue(bc: BuilderCall, index: DeclIndex): boolean {
   let at: AstNode = bc;
-  while (isParenExpr(at.$container) || isListLit(at.$container) || isTernaryExpr(at.$container))
+  while (
+    isParenExpr(at.$container) ||
+    isListLit(at.$container) ||
+    isTernaryExpr(at.$container) ||
+    isMatchArm(at.$container) ||
+    isVariantArm(at.$container) ||
+    isMatchExpr(at.$container)
+  )
     at = at.$container;
   const holder = at.$container;
   if (isCallArg(holder)) return !isCallSuffix(holder.$container);

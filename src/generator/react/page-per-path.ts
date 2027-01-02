@@ -104,10 +104,14 @@ export function usePageTitle(title: string): void {
 
 /** \`to\` when it is an address inside the app, else \`undefined\`: a computed text may
  *  name another site (\`https:\`, \`//host\`) or a script.  It is read as the browser
- *  reads it, which drops tabs and line breaks and takes \`\\\\\` for \`/\`. */
+ *  reads it, which drops tabs and line breaks and, before the query, takes
+ *  \`\\\\\` for \`/\`. */
 function appPath(to: unknown): string | undefined {
   if (typeof to !== "string") return undefined;
-  const text = to.trim().replace(/[\\t\\r\\n]/g, "").replaceAll("\\\\", "/");
+  const text = to
+    .trim()
+    .replace(/[\\t\\r\\n]/g, "")
+    .replace(/^[^?#]*/, (path) => path.replaceAll("\\\\", "/"));
   const { origin, href } = window.location;
   if (!URL.canParse(text, href)) return undefined;
   const url = new URL(text, href);

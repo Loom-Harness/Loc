@@ -62,6 +62,35 @@ const CHECKS = {
     await page.getByTestId("pay-basket").getByText("Tourer").waitFor();
   },
 
+  "a full storage at the sign-in leaves no copy behind": async (t) => {
+    const { page, signIn, signOut } = t;
+    const basket = (id) => page.getByTestId(id).innerText();
+    await page.goto("/");
+    await page.getByTestId("window-take").click();
+    await page.getByTestId("window-basket").getByText("Tourer").waitFor();
+    await page.evaluate(() => {
+      for (let n = 1 << 22, fill = ""; n >= 1; )
+        try {
+          localStorage.setItem("fill", fill + "x".repeat(n));
+          fill += "x".repeat(n);
+        } catch {
+          n = Math.floor(n / 2);
+        }
+    });
+    await signIn(BUYER);
+    await page.goto("/pay");
+    await page.getByTestId("pay-card").waitFor();
+    await page.evaluate(() => localStorage.removeItem("fill"));
+    await signOut();
+    await page.goto("/");
+    await page.getByTestId("window-take").waitFor();
+    assert.equal(await basket("window-basket"), "");
+    await signIn(OTHER);
+    await page.goto("/pay");
+    await page.getByTestId("pay-card").waitFor();
+    assert.equal(await basket("pay-basket"), "");
+  },
+
   "a start form asks for the fields of the chosen variant": async ({ page, signIn, sales }) => {
     await signIn(BUYER);
     await page.goto("/form");
@@ -133,6 +162,9 @@ const CHECKS = {
       await page.getByTestId("links-go").click();
       assert.equal(await page.evaluate(() => window.location.href), at, name);
     }
+    // A backslash in a query is text.
+    await open("/form?x=a\\b");
+    assert.equal(await there.locator("a").getAttribute("href"), "/form?x=a\\b");
     await open("/form?x=1");
     assert.equal(await there.locator("a").getAttribute("href"), "/form?x=1");
     const under = await page.getByTestId("links-under").locator("a").getAttribute("href");

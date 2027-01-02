@@ -840,7 +840,8 @@ page Board {
 
 An argument that is a record is built as in a handler, by its name: a `valueObject`, a `payload`, or a variant
 of the union the parameter takes. There the name is the record, also when a page primitive shares it: an
-argument is a value, and `Card` or `Stat` as an element stands in a body.
+argument is a value, and `Card` or `Stat` as an element stands in a body. For a union the record is
+built in the call itself: a record the page already holds does not say which variant it is, and is refused.
 
 ```ddd
 payload Card { token: string }

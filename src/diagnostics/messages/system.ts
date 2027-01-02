@@ -95,16 +95,11 @@ export const messages = {
     suggestion?: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.${didYouMean(p.suggestion)}  Its parameters: ${p.params}.`,
-  "loom.api-call-argument#wrong-id": (p: {
-    site: unknown;
-    api: unknown;
-    operation: unknown;
-    arg: unknown;
-    expected: unknown;
-    got: unknown;
-  }) =>
+  "loom.api-call-argument#wrong-id": (p: Record<string, unknown>) =>
     `${p.site}: \`${p.api}.${p.operation}(…)\` takes the id of ${p.expected} as '${p.arg}', ` +
     `and is given a \`${p.got} id\`.`,
+  "loom.api-call-argument#held-variant": (p: Record<string, unknown>) =>
+    `${p.site}: \`${p.api}.${p.operation}(…)\` takes one of several records as '${p.arg}', and is given a value the page holds. Build the record in the call: \`${p.arg}: <Record> { … }\`.`,
   "loom.api-call-argument#wrong-type": (p: {
     site: unknown;
     api: unknown;
