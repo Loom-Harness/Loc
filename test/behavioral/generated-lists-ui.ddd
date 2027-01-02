@@ -1,0 +1,111 @@
+// The search box and the filters `has pages` writes over the lists of an api, and the
+// address that holds them.  Booted by `run-ui.mjs` (`textProbe: "generated-lists"`).
+//
+// `Task` leaves its lists to the macros, `Ticket` has a record of the author's own, and
+// `Person` is not filtered: its list still keeps its page and its order in the address.
+system GeneratedLists {
+  user { id: string  boss: bool }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Work {
+    context Tasks has
+      handlers(of: Person),
+      handlers(of: Task, search: searchFields(of: Task), filters: filterFields(of: Task, except: [note])) {
+      enum Status { Open, Blocked, Done }
+      enum Tongue { English, French }
+      aggregate Person has crud { name: string  derived display: string = name }
+      aggregate Task has crud {
+        title: string
+        note: bool = false
+        status: Status
+        urgent: bool
+        cost: money
+        due: datetime?
+        // A parameter of the app itself: the filter keeps its state with the page.
+        lang: Tongue
+        assignee: Person id?
+        pay: int mask unless currentUser.boss
+        derived display: string = title
+      }
+      aggregate Mark has crud { name: string  status: Status  weight: int  pay: int mask unless currentUser.boss }
+
+      response MarkResponse {
+        name: string,
+        status: Status,
+        weight: int,
+        pay: int
+      }
+
+      query GetMarkById {
+        id: Mark id
+      }
+
+      command CreateMark {
+        name: string,
+        status: Status,
+        weight: int,
+        pay: int
+      }
+
+      command UpdateMark {
+        id: Mark id,
+        name: string,
+        status: Status,
+        weight: int,
+        pay: int
+      }
+
+      command DestroyMark {
+        id: Mark id
+      }
+
+      // The page offers a control for each field it can show one for: none for `payFrom`,
+      // which asks about a value not every reader is shown, and none for `after`.
+      query ListMarks {
+        name: string?
+        status: Status?
+        least: int?
+        payFrom: int?
+        after: datetime?
+        page: int
+      }
+
+      criterion Listed(name: string?, status: Status?, least: int?) of Mark =
+        (name == null or this.name == name)
+        and (status == null or this.status == status)
+        and (least == null or this.weight >= least)
+
+      queryHandler GetMarkById(query: GetMarkById): MarkResponse {
+        let mark = Mark.get(query.id)
+        return mark
+      }
+
+      commandHandler CreateMark(cmd: CreateMark): Mark id {
+        let mark = Mark.create(name: cmd.name, status: cmd.status, weight: cmd.weight, pay: cmd.pay)
+        return mark.id
+      }
+
+      commandHandler UpdateMark(cmd: UpdateMark) {
+        let mark = Mark.get(cmd.id)
+        mark.update(cmd)
+      }
+
+      commandHandler DestroyMark(cmd: DestroyMark) {
+        let mark = Mark.get(cmd.id)
+        Mark.remove(mark)
+      }
+
+      queryHandler ListMarks(query: ListMarks): Mark paged {
+        let result = Mark.all(Listed(query.name, query.status, query.least))
+        return result
+      }
+    }
+  }
+  api CoreApi has routes(of: Work)
+  ui WebApp has pages(of: [CoreApi]), home { }
+  storage primary { type: postgres }
+  resource workState { for: Tasks, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Tasks], resources: [workState], serves: CoreApi, port: 3000, auth: required }
+  deployable web { platform: web, targets: api, ui: WebApp { CoreApi: api }, port: 3001, design: shadcn, auth: ui }
+}
+
+language Domain { term Task { plural: Tasks }  term Person { plural: People }  term Mark { plural: Marks } }

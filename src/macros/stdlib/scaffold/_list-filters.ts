@@ -12,7 +12,10 @@ import {
   type Aggregate,
   isAggregate,
   isEnumDecl,
+  isMacroArgCall,
+  isMacroArgRefList,
   isProperty,
+  type MacroCall,
   type Property,
   type TypeRef,
 } from "../../../language/generated/ast.js";
@@ -20,6 +23,7 @@ import { writtenFrom } from "../../../language/macro-origin.js";
 import { rangeParams, SEARCH_PARAM } from "../../../util/list-filters.js";
 import { PAGING_CONTROLS, PAGING_WIRE } from "../../../util/paging-controls.js";
 import { MATCHES_FN } from "../../../util/word-search.js";
+import { readArgRefs } from "../../api/_read.js";
 import type { FieldsCall } from "../../api/define.js";
 import {
   ancestorsOf,
@@ -39,6 +43,7 @@ import {
   query,
   thisRef,
 } from "../../api/index.js";
+import { handlersCallOf } from "./_operation-names.js";
 
 /** What `search:` / `filters:` says: some fields by name, the macro that lists those that
  *  qualify, or nothing. */
@@ -56,7 +61,7 @@ type FilterKind = "several" | "one" | "range";
 
 /** The fields of `agg` a list could name: its own and the ones it inherits, a nearer
  *  declaration of a name standing for the farther. */
-function fieldsOf(agg: Aggregate): Map<string, Property> {
+export function fieldsOf(agg: Aggregate): Map<string, Property> {
   const out = new Map<string, Property>();
   for (const a of [...ancestorsOf(agg).reverse(), agg])
     for (const m of a.members ?? []) if (isProperty(m)) out.set(String(m.name), m);
@@ -70,7 +75,7 @@ const primitiveOf = (t: TypeRef): string | undefined =>
 const isSingle = (t: TypeRef): boolean =>
   !t.array && t.ctors.length === 0 && t.alternatives.length === 0;
 
-function isEnumType(t: TypeRef, from: AstNode): boolean {
+export function isEnumType(t: TypeRef, from: AstNode): boolean {
   if (t.base.$type !== "NamedType") return false;
   const name = t.base.target.$refText.split(".").pop();
   // By name: cross-references are not linked while macros run.
@@ -91,7 +96,7 @@ function filterKind(f: Property): FilterKind | undefined {
 const isSearchable = (f: Property): boolean => isSingle(f.type) && primitiveOf(f.type) === "string";
 
 /** Why no condition of a list may read `f`, as the key of its message. */
-function withheld(f: Property): "hidden" | "classified" | "unserved" | "token" | undefined {
+export function withheld(f: Property): "hidden" | "classified" | "unserved" | "token" | undefined {
   if (f.access === "internal" || f.access === "secret") return "unserved";
   if (f.access === "token") return "token";
   if (f.maskUnless) return "hidden";
@@ -104,7 +109,7 @@ const neverVaries = (f: Property, fields: ReadonlyMap<string, Property>): boolea
   f.name === "deletedAt" && fields.has("isDeleted");
 
 /** The record fields a filtered field becomes. */
-function paramsOf(f: Property, kind: FilterKind): { name: string; type: TypeRef; of?: Property }[] {
+function paramsOf(f: Property, kind: FilterKind): ListParam[] {
   const name = String(f.name);
   const typed = (array: boolean): TypeRef => {
     const type = cloneTypeHead(f.type);
@@ -220,6 +225,46 @@ export function listFilters(
   return { search: searched, filter: filtered };
 }
 
+/** A field of the record a list is asked with. */
+export interface ListParam {
+  readonly name: string;
+  readonly type: TypeRef;
+  /** The aggregate's field it filters, where it has its type. */
+  readonly of?: Property;
+}
+
+/** The record's fields a list with `filters` is asked with. */
+function listParams(filters: ListFilters): ListParam[] {
+  return [
+    ...(filters.search.length > 0
+      ? [{ name: SEARCH_PARAM, type: primType("string", { optional: true }) }]
+      : []),
+    ...filters.filter.flatMap(({ field: f, kind }) => paramsOf(f, kind)),
+  ];
+}
+
+/** The value of `search:` / `filters:` as it is written: macros read the arguments of
+ *  their own call, and a page asks for another's. */
+function writtenFields(call: MacroCall, arg: "search" | "filters"): FieldsArg {
+  const value = call.args.find((a) => a.name === arg)?.value;
+  if (value && isMacroArgRefList(value)) return [...readArgRefs(value)];
+  if (!value || !isMacroArgCall(value)) return undefined;
+  const except = value.args.find((a) => a.name === "except")?.value;
+  return {
+    macro: value.name,
+    except: except && isMacroArgRefList(except) ? [...readArgRefs(except)] : [],
+  };
+}
+
+/** The fields the list of `agg` is asked with where `has handlers` writes its record,
+ *  which it does after the pages are written. */
+export function scaffoldedListParams(agg: Aggregate, ctx: BoundedContext): ListParam[] {
+  const call = handlersCallOf(ctx, agg.name);
+  return call
+    ? listParams(listFilters(agg, writtenFields(call, "search"), writtenFields(call, "filters")))
+    : [];
+}
+
 export const hasFilters = (f: ListFilters): boolean => f.search.length + f.filter.length > 0;
 
 /** `ListTasksFilter` — the criterion of the list `ListTasks`. */
@@ -238,12 +283,7 @@ export function listFilterDecls(
   criterion: ReturnType<typeof criterionDecl>;
   applied: Expression;
 } {
-  const params = (): { name: string; type: TypeRef; of?: Property }[] => [
-    ...(filters.search.length > 0
-      ? [{ name: SEARCH_PARAM, type: primType("string", { optional: true }) }]
-      : []),
-    ...filters.filter.flatMap(({ field: f, kind }) => paramsOf(f, kind)),
-  ];
+  const params = (): ListParam[] => listParams(filters);
   const conditions = [
     ...(filters.search.length > 0
       ? [

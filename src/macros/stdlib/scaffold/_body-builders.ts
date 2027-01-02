@@ -106,6 +106,7 @@ import {
   routeSlotOf,
 } from "./_handlers-shared.js";
 import { crumb, pageLink, type SiteLinks } from "./_links.js";
+import type { ListControls } from "./_list-controls.js";
 import { operationBaseName } from "./_operation-names.js";
 import { destroyRecordName, ownCommands, type RoutedCommand } from "./_routed-commands.js";
 
@@ -2201,6 +2202,8 @@ export function scaffoldList(
      *  of the raw-id column (`listShapeForAggregate`).  Absent ⇒ the id
      *  column is the row's link. */
     label?: ListLabel;
+    /** The search box and the filters above the table. */
+    controls?: ListControls;
   },
 ): Expression {
   // Whether the aggregate's implicit `all` is the paged `Paged<T>` findAll
@@ -2339,7 +2342,13 @@ export function scaffoldList(
         name: "error",
         value: callExpr("Alert", [{ value: stringLit(`Couldn't load ${humanLower}`) }]),
       },
-      { name: "empty", value: callExpr("Empty", [{ value: stringLit(`No ${humanLower} yet.`) }]) },
+      {
+        name: "empty",
+        value: callExpr("Empty", [
+          // A filter may be why there is none.
+          { value: stringLit(opts.controls ? `No ${humanLower} found.` : `No ${humanLower} yet.`) },
+        ]),
+      },
       {
         name: "data",
         value: lambda("rows", callExpr("Paper", [{ value: makeTable(serverPaged) }])),
@@ -2352,14 +2361,20 @@ export function scaffoldList(
   // A non-paged list answers a bare `T[]`, sliced and sorted in the browser.
   const listRead = memberAccess(nameRefExpr(opts.api), listCallName(aggName), {
     call: true,
-    namedArgs: serverPagedAll
+    namedArgs: [
+      ...(opts.controls?.states ?? []).map((f) => ({
+        name: f.name,
+        value: nameRefExpr(f.name),
+      })),
+      ...(serverPagedAll
       ? [
           { name: "page", value: nameRefExpr("pageNum") },
           { name: "pageSize", value: intLit(10) },
           { name: "sortKey", value: nameRefExpr("sortKey") },
           { name: "sortDir", value: nameRefExpr("sortDir") },
         ]
-      : [],
+      : []),
+    ],
   });
 
   return callExpr("Stack", [
@@ -2385,6 +2400,7 @@ export function scaffoldList(
           : []),
       ]),
     },
+    ...(opts.controls ? [{ value: opts.controls.bar("pageNum", slug) }] : []),
     { value: makeQueryView(listRead, serverPagedAll) },
     { name: "testid", value: stringLit(`${slug}-list`) },
   ]);
@@ -2435,7 +2451,7 @@ function variantName(t: TypeAtom): string {
  *  carried to its declaration (the operation's context, else the file root).  An
  *  enum or a value object of the context is spelled with it, since another context
  *  the page serves may declare the name too. */
-function withRecordTarget(t: TypeRef, home: Aggregate | CommandHandler): TypeRef {
+export function withRecordTarget(t: TypeRef, home: Aggregate | CommandHandler): TypeRef {
   const base = t.base as { $type: string; target?: { $refText: string; ref?: unknown } };
   if (base.$type !== "NamedType" || !base.target) return t;
   const name = base.target.$refText;

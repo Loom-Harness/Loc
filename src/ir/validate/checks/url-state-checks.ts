@@ -8,22 +8,13 @@
 //   loom.state-url-password           — a password typed into the address.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { LINK_TENANT_PARAM } from "../../../util/principal.js";
-import { RETURN_TO_PARAM, SIGN_IN_FAILED_PARAM } from "../../../util/return-to.js";
+import { APP_PARAMS } from "../../../util/app-params.js";
 import type { EnrichedLoomModel, PageIR, UiIR } from "../../types/loom-ir.js";
 import { allHostBodies } from "../../util/bodies.js";
 import { storeInitNonConstant } from "../../util/store-init.js";
 import { urlFieldShape, urlState } from "../../util/url-state.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-
-/** The query parameters of a generated app's own pages. */
-const APP_PARAMS: ReadonlyMap<string, string> = new Map([
-  ["lang", "the language of the app"],
-  [LINK_TENANT_PARAM, "the organization of a link"],
-  [RETURN_TO_PARAM, "the way back from sign-in"],
-  [SIGN_IN_FAILED_PARAM, "a failed sign-in"],
-]);
 
 /** The states `page` binds a password input to. */
 function passwordFields(page: PageIR): Set<string> {

@@ -30,6 +30,7 @@ import type {
   BoundedContext,
   Expression,
   Page,
+  StateFieldSpec,
   Ui,
   Workflow,
 } from "../../api/index.js";
@@ -62,6 +63,7 @@ import {
   scaffoldNewForm,
   scaffoldWorkflowForm,
   scaffoldWorkflowsIndex,
+  withRecordTarget,
 } from "./_body-builders.js";
 import { dashboardFieldsFor } from "./_dashboard-shared.js";
 import { formGate } from "./_form-gate.js";
@@ -76,6 +78,7 @@ import {
   replacedWrites,
 } from "./_handlers-shared.js";
 import { siteLinks } from "./_links.js";
+import { fitsAddress, listControls } from "./_list-controls.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 import { ownCommands } from "./_routed-commands.js";
 
@@ -222,6 +225,15 @@ export function pagesForAggregate(
   // so it ports to the client unchanged.
   const listGate = listReadGateForAggregate(agg);
   const list = listShapeForAggregate(agg);
+  const ctx = agg.$container as BoundedContext;
+  const controls = listControls(agg, ctx);
+  const filters = (controls?.states ?? []).map(
+    (f): StateFieldSpec => ({
+      name: f.name,
+      type: "string",
+      typeRef: withRecordTarget(pageKeyType(f.type, ctx, facts), agg),
+    }),
+  );
   return [
     page({
       name: "List",
@@ -236,6 +248,7 @@ export function pagesForAggregate(
         creates: creates || written,
         label: list.label,
         leftOut: list.leftOut,
+        ...(controls ? { controls } : {}),
       }),
       // The interactive-table sort/page state (M-T1.1):
       // `sortKey`/`sortDir` (string-init "", unsorted) drive column sort;
@@ -246,7 +259,15 @@ export function pagesForAggregate(
       // (M-T1.3 Defect B), so a `page` state field parses and round-trips
       // through `unfold`.  Left as `pageNum` because renaming it is emitted-
       // output churn across six frontends for no behavioural gain.
-      state: ["sortKey", "sortDir", { name: "pageNum", type: "int", init: 1 } as const],
+      // The address holds them, and the filters of the list: a link shows the same rows,
+      // and Back undoes a change.  One the app reads itself (`lang`) stays with the page.
+      urlState: [
+        ...filters.filter(fitsAddress),
+        "sortKey",
+        "sortDir",
+        { name: "pageNum", type: "int", init: 1 } as const,
+      ],
+      state: filters.filter((f) => !fitsAddress(f)),
       menu: {
         section: menuSection(agg),
         // The sidebar entry is the aggregate's plural NAME — a model fact, so
@@ -363,7 +384,7 @@ export function pagesForWorkflowInstances(
       route: `/workflows/${slug}/instances`,
       requires: gate(),
       body: scaffoldInstanceList(wf, links, api, paged, outside(wf.name, ctx, facts)),
-      ...(paged ? { state: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
+      ...(paged ? { urlState: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
       menu: {
         section: menuSection(wf),
         label: stringLit(`${humanize(wfName)} Instances`),
