@@ -1,0 +1,17 @@
+d: concurrency on GET /api/dead_letters/sales/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on GET /api/asks :: no claim values satisfy not (currentUser.id != "")
+d: requires on GET /api/asks/{id} :: no claim values satisfy not (currentUser.id != "")
+d: requires on GET /api/dead_letters/sales :: no claim values satisfy not (currentUser.id != "")
+d: requires on GET /api/dead_letters/sales/{id} :: no claim values satisfy not (currentUser.id != "")
+d: requires on GET /api/entries :: no claim values satisfy not (currentUser.id != "")
+d: requires on GET /api/entries/{id} :: no claim values satisfy not (currentUser.id != "")
+d: requires on GET /api/entries/{id}/events :: no claim values satisfy not (currentUser.id != "")
+d: requires on GET /api/workflows/answering/instances :: no claim values satisfy not (currentUser.id != "")
+d: requires on GET /api/workflows/answering/instances/{id} :: no claim values satisfy not (currentUser.id != "")
+d: requires on POST /api/asks :: no claim values satisfy not (currentUser.id != "")
+d: requires on POST /api/dead_letters/sales/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/sales/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/entries :: a gate is outside what the generator evaluates: (currentUser.isSystem or currentUser.role == "admin") and limit < 10
+d: requires on POST /api/make :: a gate is outside what the generator evaluates: (currentUser.isSystem or currentUser.role == "admin") and limit < 10 ; currentUser.id != ""
+d: requires on POST /api/make-all :: a gate is outside what the generator evaluates: (currentUser.isSystem or currentUser.role == "admin") and limit < 10 ; currentUser.id != ""
+d: requires on POST /api/workflows/filing :: a gate is outside what the generator evaluates: (currentUser.isSystem or currentUser.role == "admin") and limit < 10 ; currentUser.id != ""

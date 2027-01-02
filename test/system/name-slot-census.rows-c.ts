@@ -296,6 +296,13 @@ system S {
     resolves: "loom.storage-type-unknown",
     fixture: slotFx(storageSys("type: postgress"), "postgress"),
   },
+  "StateBlock.persist": {
+    resolves: "loom.state-persist-invalid",
+    fixture: slotFx(
+      uiSys(`page P { route: "/p"  state persist: bogus { q: string = "" }  body: Text { q } }`),
+      "bogus",
+    ),
+  },
   "Store.lifetime": {
     resolves: "loom.store-lifetime-invalid",
     fixture: slotFx(uiSys(`store S persist: bogus { state { q: string = "" } }`), "bogus"),

@@ -4,10 +4,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSystemsFromLoom, withHatchStubs } from "../../src/system/index.js";
 import { migrationPlan } from "../../web/src/build/evolution.js";
 import { currentProject, loadProject } from "../../web/src/build/loaded-project.js";
 import { MemoryVfs } from "../../web/src/vfs/memory-vfs.js";
+import { generateSystemFilesFromLoom } from "../_helpers/generate.js";
 
 const MAIN = "/workspace/main.ddd";
 const SHOP = "/workspace/shop.ddd";
@@ -109,15 +109,13 @@ describe("the build worker's loaded project", () => {
     await migrationPlan({ current: { entryPath: MAIN, files: entries(erp) } });
     const kept = await currentProject(MAIN, vfsOf(erp));
     const emit = (p: typeof kept) =>
-      withHatchStubs(
-        generateSystemsFromLoom(p.enriched(), {
-          sourcemap: true,
-          unrecordedChanges: "render-chain",
-        }),
-      );
-    emit(kept);
-    const second = emit(kept);
-    const fresh = emit(await loadProject(MAIN, vfsOf(erp)));
+      generateSystemFilesFromLoom(p.enriched(), {
+        sourcemap: true,
+        unrecordedChanges: "render-chain",
+      });
+    await emit(kept);
+    const second = await emit(kept);
+    const fresh = await emit(await loadProject(MAIN, vfsOf(erp)));
     expect(second.size).toBeGreaterThan(500);
     expect([...second.keys()]).toEqual([...fresh.keys()]);
     for (const [file, text] of fresh) expect(second.get(file), file).toBe(text);
