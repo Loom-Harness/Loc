@@ -3,8 +3,8 @@
   "doc": "auth",
   "backends": "ALL",
   "deployables": [
-    "orders_svc",
-    "shipping_svc"
+    "orders-svc",
+    "shipping-svc"
   ],
   "note": "Two deployables, both `auth: required`: each backend's client copies the inbound bearer token from its request-scoped carrier onto every call.  The runtime half is `api-call-e2e`, whose fixture requires auth on both sides.",
   "apiCaller": {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { renderAsyncApi } from "../../src/system/asyncapi.js";
-import { renderDataSourcesMd } from "../../src/system/resources.js";
+import { renderResourcesMd } from "../../src/system/resources.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
 const SRC = `
@@ -126,12 +126,12 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
     expect(renderAsyncApi(wired)).toContain(
       '      transport: "bus"\n      transportStatus: provisioned\n      wiredBy: ["salesApi", "shipApi"]',
     );
-    expect(renderDataSourcesMd(wired)).toContain(
+    expect(renderResourcesMd(wired)).toContain(
       "| bus | redis | salesApi → Orders.Lifecycle (channel); shipApi → Orders.Lifecycle (channel) |",
     );
     const unlisted = (await buildLoomModel(wiredSrc("", ""))).systems[0];
     expect(renderAsyncApi(unlisted)).toContain('transportStatus: "declared, not provisioned"');
-    expect(renderDataSourcesMd(unlisted)).toContain("| bus | redis | _unused_ |");
+    expect(renderResourcesMd(unlisted)).toContain("| bus | redis | _unused_ |");
   });
 
   it("gives an in-memory transport no provisioning status", async () => {

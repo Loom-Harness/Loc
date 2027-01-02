@@ -60,7 +60,7 @@ const gen = (backend?: string) => generateSystemFiles(SYS(backend));
 
 describe("flutter realtime — the subscription", () => {
   it("mounts one subscription for as long as the app runs", async () => {
-    const dart = (await gen()).get("web_app/lib/realtime.dart")!;
+    const dart = (await gen()).get("web-app/lib/realtime.dart")!;
     expect(dart).toContain("const List<String> realtimeEvents = <String>['OrderPlaced'];");
     expect(dart).toContain("class AppRealtime extends ConsumerStatefulWidget {");
     expect(dart).toContain(
@@ -70,7 +70,7 @@ describe("flutter realtime — the subscription", () => {
   });
 
   it("toasts the message subset, reading the payload defensively", async () => {
-    const dart = (await gen()).get("web_app/lib/realtime.dart")!;
+    const dart = (await gen()).get("web-app/lib/realtime.dart")!;
     expect(dart).toContain("case 'OrderPlaced':");
     // A chain needs the null-aware index (`?[]`), and the `?? ''` fallback stands at
     // every depth: bare interpolation of a missing key would print the literal
@@ -86,7 +86,7 @@ describe("flutter realtime — the subscription", () => {
   });
 
   it("rides MaterialApp.builder so a toast has a ScaffoldMessenger ancestor", async () => {
-    const main = (await gen()).get("web_app/lib/main.dart")!;
+    const main = (await gen()).get("web-app/lib/main.dart")!;
     expect(main).toContain("import 'realtime.dart';");
     expect(main).toContain("builder: (context, child) =>");
     expect(main).toContain("AppRealtime(child: child ?? const SizedBox.shrink()),");
@@ -96,15 +96,15 @@ describe("flutter realtime — the subscription", () => {
 describe("flutter realtime — the transport", () => {
   it("picks the implementation by compile-time conditional import", async () => {
     const out = await gen();
-    expect(out.get("web_app/lib/realtime_source.dart")!).toContain(
+    expect(out.get("web-app/lib/realtime_source.dart")!).toContain(
       "export 'realtime_source_io.dart'\n    if (dart.library.js_interop) 'realtime_source_web.dart';",
     );
     // One event record both halves produce.
-    expect(out.get("web_app/lib/realtime_event.dart")!).toContain("class ServerEvent {");
+    expect(out.get("web-app/lib/realtime_event.dart")!).toContain("class ServerEvent {");
   });
 
   it("web uses the browser's own EventSource", async () => {
-    const dart = (await gen()).get("web_app/lib/realtime_source_web.dart")!;
+    const dart = (await gen()).get("web-app/lib/realtime_source_web.dart")!;
     expect(dart).toContain("import 'package:web/web.dart' as web;");
     // Both arms of the credential branch (D-FLUTTER-BEARER): the bare
     // `EventSource` an `auth: none` app builds, and the credentialed one that
@@ -119,7 +119,7 @@ describe("flutter realtime — the transport", () => {
   });
 
   it("native parses SSE frames off a streamed package:http response", async () => {
-    const dart = (await gen()).get("web_app/lib/realtime_source_io.dart")!;
+    const dart = (await gen()).get("web-app/lib/realtime_source_io.dart")!;
     expect(dart).toContain("..headers['Accept'] = 'text/event-stream';");
     expect(dart).toContain(
       "response.stream.transform(utf8.decoder).transform(const LineSplitter())",
@@ -130,7 +130,7 @@ describe("flutter realtime — the transport", () => {
   });
 
   it("pulls package:web only when a handler exists", async () => {
-    expect((await gen()).get("web_app/pubspec.yaml")!).toContain("web: ^1.0.0");
+    expect((await gen()).get("web-app/pubspec.yaml")!).toContain("web: ^1.0.0");
   });
 });
 
@@ -144,9 +144,9 @@ describe("flutter realtime — the emission gate", () => {
   // frontend`).  So what is drivable from a valid model is the FIRST half.
   it("emits nothing for a ui with no live-event handler", async () => {
     const out = await generateSystemFiles(SYS().replace(/^\s*on \w+\.OrderPlaced.*$/m, ""));
-    expect(out.has("web_app/lib/realtime.dart")).toBe(false);
-    expect(out.has("web_app/lib/realtime_source.dart")).toBe(false);
-    expect(out.get("web_app/pubspec.yaml")!).not.toContain("web: ^1.0.0");
-    expect(out.get("web_app/lib/main.dart")!).not.toContain("AppRealtime");
+    expect(out.has("web-app/lib/realtime.dart")).toBe(false);
+    expect(out.has("web-app/lib/realtime_source.dart")).toBe(false);
+    expect(out.get("web-app/pubspec.yaml")!).not.toContain("web: ^1.0.0");
+    expect(out.get("web-app/lib/main.dart")!).not.toContain("AppRealtime");
   });
 });

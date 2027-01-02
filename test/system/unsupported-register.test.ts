@@ -345,7 +345,7 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *     no auth", which no backend can ever implement — there is no principal.
  *   - `loom.persistence-mode-unsupported` -> `loom.resource-binding-missing`.
  *     Its own `what` already said "NOT a backend gap": a hosted aggregate whose
- *     deployable lists no matching `dataSource`.  The name also outlived its
+ *     deployable lists no matching `resource`.  The name also outlived its
  *     subject twice (the persistence-ADAPTER axis, then the mode).
  *   - `loom.ui-realtime-unsupported`'s BACKEND arm (`#backend-serves-no-sse`) is
  *     DELETED, not renamed.  It is unreachable from valid source: every shipping

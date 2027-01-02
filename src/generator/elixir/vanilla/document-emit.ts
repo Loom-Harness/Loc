@@ -65,7 +65,7 @@ import { operationIdOf } from "../../../ir/util/declared-request.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
 import { aggregateHasMergePatchUpdate } from "../../../ir/util/merge-patch.js";
-import { isDocumentShaped, resolveDataSourceConfig } from "../../../ir/util/resolve-datasource.js";
+import { isDocumentShaped, resolveResourceConfig } from "../../../ir/util/resolve-resource.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
 import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import {
@@ -123,7 +123,7 @@ import { savesLockVersion } from "./version-check-ex.js";
  *  test paths — then the header alone decides (`agg.savingShape`). */
 export function isVanillaDocAgg(agg: AggregateIR, ctx: BoundedContextIR, sys?: SystemIR): boolean {
   const enriched = agg as EnrichedAggregateIR;
-  const resolved = sys ? resolveDataSourceConfig(enriched, ctx, sys) : undefined;
+  const resolved = sys ? resolveResourceConfig(enriched, ctx, sys) : undefined;
   return isDocumentShaped(enriched, resolved);
 }
 

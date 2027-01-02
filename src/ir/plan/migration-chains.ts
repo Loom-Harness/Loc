@@ -50,7 +50,7 @@ import type {
 import type { FKShape, MigrationStep, MigrationsIR } from "../types/migrations-ir.js";
 import type { DeclaredSystemIR, SystemIR } from "../types/system.js";
 import { contextDatabase, databaseOf, databasesOf } from "../util/databases.js";
-import { resolveContextSchema } from "../util/resolve-datasource.js";
+import { resolveContextSchema } from "../util/resolve-resource.js";
 import { FROZEN_SYSTEM_TABLES, systemTablesOfHost } from "./system-tables.js";
 
 /** Which tables a chain records: one context's, or its host's runtime
@@ -138,7 +138,7 @@ export const DEPLOYABLE_HISTORY_SCHEMA = FROZEN_SYSTEM_TABLES.historySchema;
  *  system-table schema. */
 function chainHistorySchema(
   unit: Pick<MigrationChainUnit, "kind" | "contexts" | "host">,
-  sys: Pick<SystemIR, "dataSources" | "deployables">,
+  sys: Pick<SystemIR, "resources" | "deployables">,
 ): string {
   if (unit.kind === "deployable") return systemTablesOfHost(sys, unit.host).historySchema;
   return resolveContextSchema(unit.contexts[0]!, sys as DeclaredSystemIR);
@@ -148,11 +148,11 @@ function chainHistorySchema(
  *  context chain's own database, every database for the deployable chain. */
 function chainDatabases(
   unit: Pick<MigrationChainUnit, "kind" | "contexts" | "host">,
-  sys: Pick<SystemIR, "dataSources" | "deployables">,
+  sys: Pick<SystemIR, "resources" | "deployables">,
 ): string[] | undefined {
   // A caller with the whole system carries its storages; one without them
   // sees a single database per deployable.
-  const bindings = sys as Pick<SystemIR, "dataSources" | "deployables"> &
+  const bindings = sys as Pick<SystemIR, "resources" | "deployables"> &
     Partial<Pick<SystemIR, "storages">>;
   const host = sys.deployables.find((d) => d.name === unit.host);
   if (!host) return undefined;
@@ -210,7 +210,7 @@ export class ChainOrderCycle extends Error {
  *  context chains are declared in the order of their first version and a
  *  context's history schema is the default one, `snake(<context>)`. */
 export function chainHistories(
-  sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+  sys: Pick<SystemIR, "subdomains" | "deployables" | "resources"> | undefined,
   migrations: readonly MigrationsIR[],
 ): ChainHistory[] {
   const declared = declaredHistories(sys, migrations);
@@ -242,7 +242,7 @@ export interface ChainPass {
  *  that one naming a table a later-numbered generation provides (two chains
  *  recorded by one `migrate add`) follows it. */
 export function chainPasses(
-  sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+  sys: Pick<SystemIR, "subdomains" | "deployables" | "resources"> | undefined,
   migrations: readonly MigrationsIR[],
 ): ChainPass[] {
   const declared = declaredHistories(sys, migrations);
@@ -267,7 +267,7 @@ export function passHistories(passes: readonly ChainPass[]): ChainHistory[] {
 /** Every chain with a step to apply, with its history: the deployable chain
  *  and the context chains in declaration order, not yet in apply order. */
 function declaredHistories(
-  sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+  sys: Pick<SystemIR, "subdomains" | "deployables" | "resources"> | undefined,
   migrations: readonly MigrationsIR[],
 ): ChainHistory[] {
   const withSteps = migrations.filter((m) => m.steps.length > 0);

@@ -43,7 +43,7 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { eachContextBody, entryName, type Body as ListedBody } from "../../util/bodies.js";
-import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { aggregateIsEventSourced } from "../../util/resolve-resource.js";
 import { declaredEvent } from "../../util/view-names.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";

@@ -1325,7 +1325,7 @@ export function renderJavaWorkflows(
     // later `on` reactor for the same key routes instead of dropping the event.
     const stateSave = corrParam ? [`            ${stateRepoField(wf)}.save(state);`] : [];
     // A workflow that pins an isolation level (`transactional: <level>`, or
-    // its state dataSource's `isolationLevel:`) carries it on its method's
+    // its state resource's `isolationLevel:`) carries it on its method's
     // `@Transactional` — parity with the .NET
     // BeginTransactionAsync(IsolationLevel.X) path.
     const isolation = bodyIsolation({ kind: "workflow", wf }, ctx, sys).level;

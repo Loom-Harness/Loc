@@ -1,7 +1,7 @@
 import { keepsHistory } from "../../../ir/plan/history-tables.js";
 import type { BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
-import { resolveContextSchema } from "../../../ir/util/resolve-datasource.js";
+import { resolveContextSchema } from "../../../ir/util/resolve-resource.js";
 import { upperFirst } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";

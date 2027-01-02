@@ -12,7 +12,7 @@ import { aggregateTableName } from "../../ir/enrich/storage-names.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
 import type { SystemIR } from "../../ir/types/loom-ir.js";
 import { columnNamed } from "../../ir/util/column-name.js";
-import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
+import { resolveContextSchema } from "../../ir/util/resolve-resource.js";
 
 /** The membership table, qualified as a statement names it. */
 export function membershipTable(sys: SystemIR, plan: MembershipRolePlan): string {

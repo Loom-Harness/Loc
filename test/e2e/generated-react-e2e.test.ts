@@ -28,7 +28,7 @@ import { startSessionStandIn } from "./support/session-stand-in.js";
 // the bundle, serve it with `vite preview`, and run the SPA's own emitted
 // Playwright smoke spec (every param-less page navigates and loads)
 // against it.  Pure client-side: the smoke checks routing + the SPA shell,
-// no backend needed.  `console_web` signs its users in, so a stand-in behind the
+// no backend needed.  `console-web` signs its users in, so a stand-in behind the
 // preview server's `/api` proxy answers the session probe with one, and every
 // other call with 404; the suite's own IdP login is off (E2E_SIGN_IN).
 //
@@ -43,18 +43,18 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 
 const ENABLED = process.env.LOOM_REACT_E2E === "1";
 const PACK = process.env.LOOM_REACT_E2E_PACK ?? "mantine@v9";
-// showcase.ddd's `console_web` is the richest React deployable (exercises
+// showcase.ddd's `console-web` is the richest React deployable (exercises
 // every walker primitive), so its smoke spec navigates the widest page set
 // — the same cell generated-react-build leans on.
 const EXAMPLE = "examples/showcase.ddd";
-const REACT_DIR = "console_web";
+const REACT_DIR = "console-web";
 
 function run(cmd: string, cwd: string): string {
   return execSync(cmd, { cwd, encoding: "utf-8", stdio: "pipe", timeout: 900_000 });
 }
 
 // Rewrite the FIRST `design:` slot to the qualified pack — showcase's
-// first slot belongs to `console_web`, the deployable we build.  Falls
+// first slot belongs to `console-web`, the deployable we build.  Falls
 // back to injecting into a `deployable <name> { … }` block when no slot
 // exists.  Mirrors the react-build / svelte-e2e helpers.
 function injectDesign(src: string, qualified: string): string {

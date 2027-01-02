@@ -9,7 +9,8 @@
 // record has no one handler, which phase ⑦ refuses.
 
 import type { Reference } from "langium";
-import { snake, upperFirst } from "../util/naming.js";
+import { snake } from "../util/naming.js";
+import { startRecordName } from "../util/start-record.js";
 import type {
   BoundedContext,
   CommandHandler,
@@ -74,8 +75,7 @@ function recordStarts(
         c.params.length === 1 &&
         isNamedType(c.params[0]?.type?.base) &&
         c.params[0]!.type.base.target.$refText === record;
-      const implicit =
-        !declared && !c.name && !takesRecord && record === `Start${upperFirst(wf.name)}`;
+      const implicit = !declared && !c.name && !takesRecord && record === startRecordName(wf.name);
       if (takesRecord || implicit) found.push({ workflow: wf, create: c });
     }
   }

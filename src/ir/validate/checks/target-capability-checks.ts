@@ -80,8 +80,8 @@ import { findValueObjectInScope } from "../../util/reachable-types.js";
 import {
   aggregateIsEventSourced,
   isDocumentShaped,
-  resolveDataSourceConfig,
-} from "../../util/resolve-datasource.js";
+  resolveResourceConfig,
+} from "../../util/resolve-resource.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { payloadArrayWorkflowForms } from "../../util/workflow-form-params.js";
@@ -92,10 +92,10 @@ import {
   unvalidatedInvariants,
 } from "./backend-syntax-checks.js";
 import { expectedFailureEntryPoints } from "./call-result-checks.js";
-import { documentResidue } from "./datasource-checks.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { matchArmShapeRefusals } from "./elixir-match-stmt-checks.js";
 import { documentStampSelfRead } from "./principal-guard-checks.js";
+import { documentResidue } from "./resource-coverage-checks.js";
 import { mountedUis, standardOpAwaitUses } from "./ui-framework-checks.js";
 
 /** One use of a construct: where it sits, and the message parameters its
@@ -203,14 +203,11 @@ function resourceUses(
   ctx: BoundedContextIR,
   sys: SystemIR,
   d: DeployableIR,
-  pick: (
-    ds: SystemIR["dataSources"][number],
-    storageType: string | undefined,
-  ) => string | undefined,
+  pick: (ds: SystemIR["resources"][number], storageType: string | undefined) => string | undefined,
 ): ConstructUse[] {
   const out: ConstructUse[] = [];
-  for (const ds of sys.dataSources) {
-    if (ds.contextName !== ctx.name || !d.dataSourceNames.includes(ds.name)) continue;
+  for (const ds of sys.resources) {
+    if (ds.contextName !== ctx.name || !d.resourceNames.includes(ds.name)) continue;
     const storageType = sys.storages.find((st) => st.name === ds.storageName)?.type;
     const detail = pick(ds, storageType);
     if (detail === undefined) continue;
@@ -426,7 +423,7 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
       })),
   "resource:cache@resource": (ctx, sys, d) =>
     resourceUses(ctx, sys, d, (ds) =>
-      cacheStoragesOf(sys, { dataSourceNames: [ds.name] }).length > 0
+      cacheStoragesOf(sys, { resourceNames: [ds.name] }).length > 0
         ? `kind: cache, storage '${ds.storageName}'`
         : undefined,
     ),
@@ -664,7 +661,7 @@ function preconditionUses(
     // (`loom.save-precondition-event-sourced`), not a target gap.
     if (aggregateIsEventSourced(agg)) return [];
     const enriched = agg as EnrichedAggregateIR;
-    const unguardable = isDocumentShaped(enriched, resolveDataSourceConfig(enriched, ctx, sys));
+    const unguardable = isDocumentShaped(enriched, resolveResourceConfig(enriched, ctx, sys));
     if (unguardable !== unrenderedShape) return [];
     const event = first.event === "update" ? "onUpdate" : "onDelete";
     return [

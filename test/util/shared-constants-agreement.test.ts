@@ -124,7 +124,7 @@ describe("(b) PLATFORM_SAVING_SHAPES keys and values are real vocabulary", () =>
     // Elixir's `document` shape lives in its row like every other backend's, so
     // the row alone is what the saving-shape check accepts.
     expect(PLATFORM_SAVING_SHAPES.elixir).toContain("document");
-    expect(read("src/ir/validate/checks/datasource-checks.ts")).not.toContain('"document"]');
+    expect(read("src/ir/validate/checks/resource-coverage-checks.ts")).not.toContain('"document"]');
   });
 
   it("the sole consumer reads the table through `platformSavingShapes`", () => {

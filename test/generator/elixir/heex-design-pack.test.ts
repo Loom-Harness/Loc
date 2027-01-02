@@ -81,11 +81,11 @@ describe("HEEx design-pack wiring", () => {
     const daisy = await generate(SYSTEM("design: daisyui"));
 
     for (const file of [
-      "phoenix_app/lib/phoenix_app_web/components/core_components.ex",
-      "phoenix_app/lib/phoenix_app_web/components/sidebar.ex",
-      "phoenix_app/lib/phoenix_app_web/components/layouts/root.html.heex",
-      "phoenix_app/assets/tailwind.config.js",
-      "phoenix_app/assets/package.json",
+      "phoenix-app/lib/phoenix_app_web/components/core_components.ex",
+      "phoenix-app/lib/phoenix_app_web/components/sidebar.ex",
+      "phoenix-app/lib/phoenix_app_web/components/layouts/root.html.heex",
+      "phoenix-app/assets/tailwind.config.js",
+      "phoenix-app/assets/package.json",
     ]) {
       expect(core.get(file), `${file} missing under coreComponents`).toBeDefined();
       expect(daisy.get(file), `${file} missing under daisyui`).toBeDefined();
@@ -99,10 +99,10 @@ describe("HEEx design-pack wiring", () => {
     // rather than a fixed `"btn btn-primary btn-sm"` literal — the pack owns
     // the rank mapping so a `Button { variant: … }` reaches Phoenix instead of
     // leaking as an undeclared attribute.)
-    expect(daisy.get("phoenix_app/lib/phoenix_app_web/components/core_components.ex")).toContain(
+    expect(daisy.get("phoenix-app/lib/phoenix_app_web/components/core_components.ex")).toContain(
       "btn-primary",
     );
-    expect(core.get("phoenix_app/lib/phoenix_app_web/components/core_components.ex")).toContain(
+    expect(core.get("phoenix-app/lib/phoenix_app_web/components/core_components.ex")).toContain(
       "bg-zinc-900",
     );
   });
@@ -117,7 +117,7 @@ describe("HEEx design-pack wiring", () => {
     // `<.table>`, `<.badge>` and `<.empty>` already have.
     const core = await generate(SYSTEM("design: coreComponents"));
     const daisy = await generate(SYSTEM("design: daisyui"));
-    const path = "phoenix_app/lib/phoenix_app_web/components/core_components.ex";
+    const path = "phoenix-app/lib/phoenix_app_web/components/core_components.ex";
 
     expect(core.get(path)).toContain("def card(assigns)");
     expect(daisy.get(path)).toContain("def card(assigns)");
@@ -132,48 +132,48 @@ describe("HEEx design-pack wiring", () => {
   it("bareword default is coreComponents — `design:` omitted ≡ design: coreComponents", async () => {
     const bare = await generate(SYSTEM(""));
     const core = await generate(SYSTEM("design: coreComponents"));
-    expect(bare.get("phoenix_app/lib/phoenix_app_web/components/core_components.ex")).toBe(
-      core.get("phoenix_app/lib/phoenix_app_web/components/core_components.ex"),
+    expect(bare.get("phoenix-app/lib/phoenix_app_web/components/core_components.ex")).toBe(
+      core.get("phoenix-app/lib/phoenix_app_web/components/core_components.ex"),
     );
   });
 
   it("emits the full assets pipeline and links only files that exist", async () => {
     const files = await generate(SYSTEM("design: coreComponents"));
 
-    expect(files.get("phoenix_app/assets/css/app.css")).toContain("@tailwind base;");
-    expect(files.get("phoenix_app/assets/js/app.js")).toContain("new LiveSocket(");
-    expect(files.get("phoenix_app/assets/tailwind.config.js")).toContain(
+    expect(files.get("phoenix-app/assets/css/app.css")).toContain("@tailwind base;");
+    expect(files.get("phoenix-app/assets/js/app.js")).toContain("new LiveSocket(");
+    expect(files.get("phoenix-app/assets/tailwind.config.js")).toContain(
       '"../lib/phoenix_app_web/**/*.*ex"',
     );
-    const pkg = JSON.parse(files.get("phoenix_app/assets/package.json")!);
+    const pkg = JSON.parse(files.get("phoenix-app/assets/package.json")!);
     expect(pkg.scripts["build:css"]).toContain("../priv/static/assets/app.css");
     expect(pkg.scripts["build:js"]).toContain("../priv/static/assets/app.js");
 
     // Every stylesheet/script the root layout links is either emitted
     // directly (theme.css) or produced by the assets build (app.css/app.js).
-    const root = files.get("phoenix_app/lib/phoenix_app_web/components/layouts/root.html.heex")!;
+    const root = files.get("phoenix-app/lib/phoenix_app_web/components/layouts/root.html.heex")!;
     expect(root).toContain('href={~p"/assets/theme.css"}');
     expect(root).toContain('href={~p"/assets/app.css"}');
     expect(root).toContain('src={~p"/assets/app.js"}');
-    expect(files.get("phoenix_app/priv/static/assets/theme.css")).toContain("--color-brand-6");
+    expect(files.get("phoenix-app/priv/static/assets/theme.css")).toContain("--color-brand-6");
 
     // Docker builds the assets; host dev gets the mix alias.
-    expect(files.get("phoenix_app/Dockerfile")).toContain("AS assets-build");
-    expect(files.get("phoenix_app/mix.exs")).toContain('"assets.build"');
+    expect(files.get("phoenix-app/Dockerfile")).toContain("AS assets-build");
+    expect(files.get("phoenix-app/mix.exs")).toContain('"assets.build"');
     // The host-dev install rides out a transient registry reset like the image build.
-    expect(files.get("phoenix_app/mix.exs")).toContain(
+    expect(files.get("phoenix-app/mix.exs")).toContain(
       '"cmd --cd assets npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000"',
     );
   });
 
   it("daisyui's tailwind config loads the daisyui plugin", async () => {
     const files = await generate(SYSTEM("design: daisyui"));
-    expect(files.get("phoenix_app/assets/tailwind.config.js")).toContain('require("daisyui")');
-    const pkg = JSON.parse(files.get("phoenix_app/assets/package.json")!);
+    expect(files.get("phoenix-app/assets/tailwind.config.js")).toContain('require("daisyui")');
+    const pkg = JSON.parse(files.get("phoenix-app/assets/package.json")!);
     expect(pkg.devDependencies.daisyui).toBeDefined();
     // The daisyui root layout pins a theme so component colors resolve.
     expect(
-      files.get("phoenix_app/lib/phoenix_app_web/components/layouts/root.html.heex"),
+      files.get("phoenix-app/lib/phoenix_app_web/components/layouts/root.html.heex"),
     ).toContain('data-theme="light"');
   });
 

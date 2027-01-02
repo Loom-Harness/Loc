@@ -302,7 +302,7 @@ async function main() {
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", DDD, "-o", genDir], {
       stdio: "pipe",
     });
-    const projDir = join(genDir, "phoenix_app");
+    const projDir = join(genDir, "phoenix-app");
     const e2eDir = join(projDir, "e2e");
     if (!existsSync(join(projDir, "mix.exs"))) throw new Error("no phoenix deployable generated");
     // Mutation-proof seam, as in run-ui.mjs: a module named by LOOM_UI_MUTATE

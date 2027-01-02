@@ -10,7 +10,7 @@ import type {
   ObserverIR,
   StmtIR,
 } from "../../types/loom-ir.js";
-import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { aggregateIsEventSourced } from "../../util/resolve-resource.js";
 import { refusesAlways } from "../../util/save-preconditions.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";

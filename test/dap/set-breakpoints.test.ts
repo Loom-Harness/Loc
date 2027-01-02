@@ -58,7 +58,7 @@ const NO_MATCH_LINE = 2; // "subdomain Sales {" — covered by no region
 
 const readSource = () => DDD_SOURCE;
 
-const GEN_FILE = "hono_api/domain/order.ts";
+const GEN_FILE = "hono-api/domain/order.ts";
 
 describe("resolveSetBreakpoints", () => {
   it("verified, line-only: a coarse (column-less) region resolves with no column key set", () => {
@@ -173,7 +173,7 @@ describe("resolveSetBreakpoints", () => {
   });
 
   it("multi-file fan-out -> exactly one DapBreakpoint, reporting the NARROWEST target", () => {
-    const OTHER_GEN_FILE = "hono_api/domain/order-wide.ts";
+    const OTHER_GEN_FILE = "hono-api/domain/order-wide.ts";
     const map: SourceMap = {
       version: 1,
       sources: ["main.ddd"],
@@ -217,7 +217,7 @@ describe("resolveSetBreakpoints", () => {
       version: 1,
       sources: ["main.ddd"],
       files: {
-        "hono_api/domain/order.test.ts": [
+        "hono-api/domain/order.test.ts": [
           {
             target: [1, 1],
             origin: { kind: "source", path: "main.ddd", span: AGGREGATE_SPAN },

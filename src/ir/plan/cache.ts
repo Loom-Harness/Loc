@@ -70,7 +70,6 @@ import type {
   AggregateIR,
   BoundedContextIR,
   CommandHandlerIR,
-  DataSourceIR,
   DeclaredSystemIR,
   DeployableIR,
   EntityPartIR,
@@ -79,15 +78,16 @@ import type {
   FunctionIR,
   PayloadIR,
   QueryHandlerIR,
+  ResourceIR,
   SystemIR,
   TypeIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
-import { loweredDataSource } from "../types/lowered.js";
+import { loweredResource } from "../types/lowered.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { fieldMask } from "../util/mask-of.js";
 import { foreignValueObjects } from "../util/reachable-types.js";
-import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
+import { aggregateIsEventSourced } from "../util/resolve-resource.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 import { recordedRow } from "./disclosures.js";
@@ -230,10 +230,7 @@ export interface UncachedRead {
 }
 
 /** The storage types a cache resource can use. */
-function cacheStorageType(
-  sys: DeclaredSystemIR,
-  ds: DataSourceIR,
-): "redis" | "inMemory" | undefined {
+function cacheStorageType(sys: DeclaredSystemIR, ds: ResourceIR): "redis" | "inMemory" | undefined {
   const type = sys.storages.find((s) => s.name === ds.storageName)?.type;
   return type === "redis" || type === "inMemory" ? type : undefined;
 }
@@ -242,12 +239,12 @@ function cacheStorageType(
  *  admits at most one per context. */
 function cacheResourcesOf(
   sys: DeclaredSystemIR,
-  deployable: Pick<DeployableIR, "dataSourceNames"> | undefined,
-): DataSourceIR[] {
-  return sys.dataSources.filter(
+  deployable: Pick<DeployableIR, "resourceNames"> | undefined,
+): ResourceIR[] {
+  return sys.resources.filter(
     (ds) =>
       ds.kind === "cache" &&
-      (deployable === undefined || deployable.dataSourceNames.includes(ds.name)),
+      (deployable === undefined || deployable.resourceNames.includes(ds.name)),
   );
 }
 
@@ -305,11 +302,11 @@ function stanceOf(stance: {
  *  build shares, the entries under the hash of the model. */
 function keyPrefixesFor(
   sys: SystemIR,
-  ds: DataSourceIR,
+  ds: ResourceIR,
   agg: AggregateIR,
   stance: string,
 ): Pick<CachedByIdRead, "entryPrefix" | "markPrefix"> {
-  const base = loweredDataSource(ds).keyPrefix ?? `${snake(sys.name)}:${snake(ds.contextName)}:`;
+  const base = loweredResource(ds).keyPrefix ?? `${snake(sys.name)}:${snake(ds.contextName)}:`;
   const sep = base.length === 0 || base.endsWith(":") ? "" : ":";
   const home = sys.subdomains.flatMap((sd) => sd.contexts).find((c) => c.name === ds.contextName);
   const shape = wireShapeOf(home?.payloads ?? [], agg);
@@ -427,7 +424,7 @@ function principalInputs(exprs: readonly ExprIR[]): CacheScopeInput[] {
 function decide(
   sys: SystemIR,
   ctx: BoundedContextIR,
-  ds: DataSourceIR,
+  ds: ResourceIR,
   agg: AggregateIR,
   opts: { split?: boolean } = {},
 ): CachedByIdRead | UncachedRead | undefined {
@@ -466,7 +463,7 @@ function decide(
     resource: ds.name,
     storage: ds.storageName,
     storageType,
-    ttlSeconds: loweredDataSource(ds).ttl ?? DEFAULT_CACHE_TTL_SECONDS,
+    ttlSeconds: loweredResource(ds).ttl ?? DEFAULT_CACHE_TTL_SECONDS,
     // Of the whole row scope, whether the backend renders it split or not: a write by
     // either then drops the one entry.
     ...keyPrefixesFor(sys, ds, agg, stanceOf({ restrictions: whole, masks, owners, functions })),
@@ -486,7 +483,7 @@ function hasSubtypes(agg: AggregateIR, ctx: BoundedContextIR): boolean {
 export function cachePlanFor(
   sys: SystemIR,
   ctx: BoundedContextIR,
-  deployable?: Pick<DeployableIR, "dataSourceNames">,
+  deployable?: Pick<DeployableIR, "resourceNames">,
   opts: { split?: boolean } = {},
 ): { cached: CachedByIdRead[]; uncached: UncachedRead[] } {
   const cached: CachedByIdRead[] = [];
@@ -508,7 +505,7 @@ export function cachedByIdRead(
   sys: SystemIR,
   ctx: BoundedContextIR,
   aggregate: string,
-  deployable?: Pick<DeployableIR, "dataSourceNames">,
+  deployable?: Pick<DeployableIR, "resourceNames">,
 ): CachedByIdRead | undefined {
   return cachePlanFor(sys, ctx, deployable).cached.find((c) => c.aggregate === aggregate);
 }
@@ -555,7 +552,7 @@ export function cachedHandlerRead(
   sys: SystemIR,
   ctx: BoundedContextIR,
   h: QueryHandlerIR | CommandHandlerIR,
-  deployable?: Pick<DeployableIR, "dataSourceNames">,
+  deployable?: Pick<DeployableIR, "resourceNames">,
 ): CachedHandlerRead | undefined {
   if (!(ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)) return undefined;
   const q = h as QueryHandlerIR;
@@ -586,7 +583,7 @@ export function cachedHandlerRead(
  *  clients the deployable opens. */
 export function cacheStoragesOf(
   sys: DeclaredSystemIR,
-  deployable: Pick<DeployableIR, "dataSourceNames">,
+  deployable: Pick<DeployableIR, "resourceNames">,
 ): { storage: string; storageType: "redis" | "inMemory"; resource: string }[] {
   const out: { storage: string; storageType: "redis" | "inMemory"; resource: string }[] = [];
   for (const ds of cacheResourcesOf(sys, deployable)) {
@@ -618,11 +615,9 @@ export interface SharedInMemoryCache {
 /** The state storage `deployable` reads `context` from ("" when it lists no
  *  state resource for it). */
 function stateStorageOf(sys: SystemIR, deployable: DeployableIR, context: string): string {
-  const ds = sys.dataSources.find(
+  const ds = sys.resources.find(
     (d) =>
-      d.kind === "state" &&
-      d.contextName === context &&
-      deployable.dataSourceNames.includes(d.name),
+      d.kind === "state" && d.contextName === context && deployable.resourceNames.includes(d.name),
   );
   return ds?.storageName ?? "";
 }
@@ -643,7 +638,7 @@ export function cacheTopologyGaps(sys: SystemIR): {
   const unevictedWriters: UnevictedWriter[] = [];
   const sharedInMemory: SharedInMemoryCache[] = [];
   for (const ds of cacheResourcesOf(sys, undefined)) {
-    const listers = sys.deployables.filter((d) => d.dataSourceNames.includes(ds.name));
+    const listers = sys.deployables.filter((d) => d.resourceNames.includes(ds.name));
     if (listers.length === 0) continue;
     if (cacheStorageType(sys, ds) === "inMemory" && listers.length > 1) {
       sharedInMemory.push({ resource: ds.name, deployables: listers.map((d) => d.name) });

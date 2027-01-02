@@ -190,7 +190,7 @@ describe("emitted Python never reads `current_user` in a def that never bound it
     // nothing, must NOT appear as bare readers: both go through
     // `require_current_user()`.
     expect(reading.some((u) => u.endsWith(":: find_first_mine_ignoring_all"))).toBe(false);
-    const repo = pyFile(files, "ops_svc/app/db/repositories/work_order_repository.py");
+    const repo = pyFile(files, "ops-svc/app/db/repositories/work_order_repository.py");
     expect(repo).toBeDefined();
     expect(repo!).toContain("require_current_user().id");
   }, 60_000);

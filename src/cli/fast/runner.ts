@@ -14,6 +14,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createOidcProvider } from "../../emulation/oidc.js";
+import { onAppLogin } from "../../util/app-login.js";
 import { OIDC_ENV_DEFAULTS } from "../../util/auth-providers.js";
 import { type SignInPlan, signInEnv } from "../../util/sign-in-plan.js";
 
@@ -32,6 +33,8 @@ export interface RunOrder {
     signIn?: SignInPlan;
     /** Every migration statement, in order. */
     migrations: string[];
+    /** Makes the login the app goes on as, where row-level security needs one. */
+    appLogin?: string;
   };
   env: Record<string, string>;
 }
@@ -251,6 +254,7 @@ async function main(): Promise<void> {
     const mod = (await import(api.app)) as AppModule;
     const db = mod.drizzle(database, { schema: mod.schema });
     const booted = await mod.bootApp(db, { infra: "in-process" });
+    const app = api.appLogin ? await onAppLogin(database, api.appLogin, booted.app) : booted.app;
     // The suites speak HTTP; the app is in this process, and so is the identity
     // provider.  Nothing else is reachable, so a test never depends on the
     // network.
@@ -262,7 +266,7 @@ async function main(): Promise<void> {
       if (origin !== api.base) {
         throw new TypeError(`the fast run has no network: ${request.method} ${request.url}`);
       }
-      return booted.app.fetch(request);
+      return app.fetch(request);
     };
     // An emitted title ends with the backend it is replayed against.
     const here = ` against ${api.slug}`;

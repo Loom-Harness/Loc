@@ -352,7 +352,7 @@ single-deployable CLI entry — react frontends only make sense in
 For a frontend `webApp` targeting `api` (which hosts Order + Product):
 
 ```
-web_app/
+web-app/
 ├── package.json                     # deps: react, react-router, @tanstack/react-query, zod,
 │                                    # @mantine/* (core, hooks, form, notifications, dates, modals),
 │                                    # mantine-form-zod-resolver
@@ -710,7 +710,7 @@ TanStack Query import specifier differs).  Design packs: `vuetify`
 ### File map (deltas vs the React project)
 
 ```
-web_app/
+web-app/
 ├── package.json            # vue, vue-router, @tanstack/vue-query, zod (+ vuetify/@mdi or
 │                           # reka-ui/tailwindcss/cva/clsx/tailwind-merge/lucide-vue-next)
 ├── vite.config.ts          # @vitejs/plugin-vue (+ @tailwindcss/vite and the @ alias on shadcnVue)
@@ -901,7 +901,7 @@ For a fullstack `phoenixApp` with `contexts: [Sales]` + matching
 `resources: [salesState]`, `serves: SalesApi`, `ui: SalesAdmin`:
 
 ```
-phoenix_app/
+phoenix-app/
 ├── mix.exs                                       # phoenix, phoenix_live_view, ecto, ecto_sql, postgrex
 ├── .formatter.exs
 ├── Dockerfile                                    # multi-stage hexpm/elixir → debian, mix release
@@ -1140,7 +1140,7 @@ Per deployable it emits:
 |---|---|
 | Project shell | `pyproject.toml` (uv, pinned deps, ruff/mypy/pytest config), `app/main.py` (lifespan: verifier/extern asserts → migrations → seeds; CORS; `/health` + `/ready`), `app/platform/settings.py`, `app/platform/db/engine.py`, uv-based Dockerfile |
 | Domain | `NewType`-branded str ids, `StrEnum`s, VO classes with invariant ctors, frozen-dataclass events + dispatcher protocol, aggregate/part classes (private state, `@property` accessors, `create` factory, `pull_events()`) |
-| Persistence | `app/<context>/models.py` SQLAlchemy models (`Mapped[...]`, dataSource-routed `__table_args__` schema, `Uuid(as_uuid=False)` ids, flattened VO columns, join tables), per-aggregate repositories (`find_by_id`/`get_by_id`/`all`/declared finds/`save` diff-sync/`to_wire` from `wireShape`), `where` clauses lowered to SQLAlchemy predicates incl. correlated-EXISTS `contains` |
+| Persistence | `app/<context>/models.py` SQLAlchemy models (`Mapped[...]`, resource-routed `__table_args__` schema, `Uuid(as_uuid=False)` ids, flattened VO columns, join tables), per-aggregate repositories (`find_by_id`/`get_by_id`/`all`/declared finds/`save` diff-sync/`to_wire` from `wireShape`), `where` clauses lowered to SQLAlchemy predicates incl. correlated-EXISTS `contains` |
 | Migrations | `MigrationsIR` → `migrations/*.sql` via the shared Postgres-SQL renderer + `app/platform/db/migrate.py`, a `_migrations`-tracked boot-time runner (also `python -m app.platform.db.migrate`) |
 | API | APIRouter per aggregate (`POST /` 201 `{id}`, `GET /`, `GET /{id}`, `POST /{id}/<op_snake>` 204, `GET /<find_snake>`, `DELETE /{id}` with 409), Pydantic wire DTOs in `wireShape` order, named `<Agg>ListResponse` array components, paged carriers, discriminated-union operation returns (union finds are untagged, optional-style), RFC 7807 handlers (+ §3.2 `errors[]` on 422), the shared per-route error matrix declared per route in `responses=` under `application/problem+json` (an op-return union names its tagged 200 body and its error arms' problem bodies as declared-schema Pydantic models) |
 | Inheritance / ES | TPC + TPH (`kind`-scoped shared table, base readers), `persistedAs: eventLog` append-only stream + applier folds |
@@ -1392,8 +1392,8 @@ writes everything to a flat tree:
 ```
 <outdir>/
 ├── api/                  # one folder per deployable
-├── catalog_web/
-├── web_app/
+├── catalog-web/
+├── web-app/
 ├── docker-compose.yml    # postgres + every deployable + healthchecks
 ├── docker-compose.obs.yml       # opt-in: prometheus + jaeger + the OTLP export env
 ├── monitoring/prometheus.yml    # the overlay's scrape config, one job per backend

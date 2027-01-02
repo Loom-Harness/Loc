@@ -93,18 +93,18 @@ the Run and Debug panel, set a breakpoint **in the `.ddd` file**, and run.
 
 ### What each config looks like
 
-A Node deployable named `honoApi` (slug `hono_api`):
+A Node deployable named `honoApi` (slug `hono-api`):
 
 ```jsonc
 {
   "type": "node",
   "request": "launch",
   "name": "Debug honoApi (node --enable-source-maps)",
-  "program": "${workspaceFolder}/hono_api/index.ts",
-  "cwd": "${workspaceFolder}/hono_api",
+  "program": "${workspaceFolder}/hono-api/index.ts",
+  "cwd": "${workspaceFolder}/hono-api",
   "runtimeArgs": ["--enable-source-maps"],
-  "outFiles": ["${workspaceFolder}/hono_api/**/*.ts"],
-  "resolveSourceMapLocations": ["${workspaceFolder}/hono_api/**", "!**/node_modules/**"],
+  "outFiles": ["${workspaceFolder}/hono-api/**/*.ts"],
+  "resolveSourceMapLocations": ["${workspaceFolder}/hono-api/**", "!**/node_modules/**"],
   "skipFiles": ["<node_internals>/**"]
 }
 ```
@@ -116,8 +116,8 @@ A .NET deployable named `dotnetApi`:
   "type": "coreclr",
   "request": "launch",
   "name": "Debug dotnetApi (.NET)",
-  "program": "${workspaceFolder}/dotnet_api/bin/Debug/net10.0/DotnetApi.dll",
-  "cwd": "${workspaceFolder}/dotnet_api",
+  "program": "${workspaceFolder}/dotnet-api/bin/Debug/net10.0/DotnetApi.dll",
+  "cwd": "${workspaceFolder}/dotnet-api",
   "console": "integratedTerminal",
   "stopAtEntry": false
 }
@@ -132,7 +132,7 @@ A Java deployable named `javaApi`:
   "name": "Debug javaApi (Java)",
   "mainClass": "com.loom.javaapi.Application",
   "projectName": "javaapi",
-  "cwd": "${workspaceFolder}/java_api"
+  "cwd": "${workspaceFolder}/java-api"
 }
 ```
 
@@ -241,7 +241,7 @@ four backends).
 
 ```bash
 node bin/cli.js breakpoints app.ddd --line 42 --map out/debug/sourcemap.json
-# hono_api/<context>/order.ts:55:12
+# hono-api/<context>/order.ts:55:12
 ```
 
 A `.ddd` line that fans out to several generated files lists them all,

@@ -227,7 +227,7 @@ const APP_MODULES: Record<string, string> = {
   "$app/paths": `export const base = ""; export const assets = ""; export const resolve = (p) => p;`,
 };
 
-/** The app's `src` folder an importer lives under (`/web_app/src`). */
+/** The app's `src` folder an importer lives under (`/web-app/src`). */
 function srcRootOf(importer: string): string | null {
   const at = importer.indexOf("/src/");
   return at === -1 ? null : importer.slice(0, at + 4);

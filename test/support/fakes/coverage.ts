@@ -17,13 +17,13 @@
 // the service observed — or PENDING on an open issue, with a date by which it
 // is re-read.  An `unbindable` row is a storage type no kind accepts.
 
-import type { DataSourceKind } from "../../../src/ir/types/loom-ir.js";
+import type { ResourceKind } from "../../../src/ir/types/loom-ir.js";
 import { LIVE_FENCES } from "../../_helpers/live-fences.js";
 
 export type FakeClass = "real-sidecar" | "emulated" | "in-process-fake" | "n/a";
 
 /** A storage kind, or a non-storage surface the kit also backs. */
-export type CoverageKind = DataSourceKind | "channel" | "auth";
+export type CoverageKind = ResourceKind | "channel" | "auth";
 
 export interface CoverageRow {
   sourceType: string;

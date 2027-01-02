@@ -100,25 +100,25 @@ async function emitted(suffix: string): Promise<string> {
 
 describe("a value object declared in another context is DECLARED where it is used", () => {
   it("react: the consuming aggregate's api module declares CostSchema", async () => {
-    const payment = await emitted("web_react/src/api/payment.ts");
+    const payment = await emitted("web-react/src/api/payment.ts");
     expect(payment).toContain("paid: CostSchema");
     expect(payment).toMatch(/export const CostSchema = z\.object\(/);
   });
 
   it("vue: the consuming aggregate's api module declares CostSchema", async () => {
-    const payment = await emitted("web_vue/src/api/payment.ts");
+    const payment = await emitted("web-vue/src/api/payment.ts");
     expect(payment).toContain("paid: CostSchema");
     expect(payment).toMatch(/export const CostSchema = z\.object\(/);
   });
 
   it("svelte: the consuming aggregate's api module declares CostSchema", async () => {
-    const payment = await emitted("web_svelte/src/lib/api/payment.ts");
+    const payment = await emitted("web-svelte/src/lib/api/payment.ts");
     expect(payment).toContain("paid: CostSchema");
     expect(payment).toMatch(/export const CostSchema = z\.object\(/);
   });
 
   it("angular: the consuming aggregate's api module declares CostResponse", async () => {
-    const payment = await emitted("web_ng/src/api/payment.ts");
+    const payment = await emitted("web-ng/src/api/payment.ts");
     expect(payment).toContain("paid: CostResponse");
     expect(payment).toMatch(/export interface CostResponse \{/);
   });
@@ -127,7 +127,7 @@ describe("a value object declared in another context is DECLARED where it is use
     // The `undefined` branch of the VO lookup is a DEGRADED fallback (one text
     // input for a whole object), not an error, so a miss is invisible until the
     // form is used.
-    const newPage = await emitted("web_react/src/pages/payments/new.tsx");
+    const newPage = await emitted("web-react/src/pages/payments/new.tsx");
     expect(newPage).toContain('name="paid.amount"');
     expect(newPage).toContain('name="paid.currency"');
     expect(newPage).toContain('defaultValues: { paid: { amount: 0, currency: "" } }');
@@ -137,7 +137,7 @@ describe("a value object declared in another context is DECLARED where it is use
     // `Invoice` references `Cost` itself, so the pool cannot be proven inert
     // there — assert instead that the pool is a LOOKUP, not an emission list:
     // no aggregate module gains a schema for a type its wire shape never names.
-    const invoice = await emitted("web_react/src/api/invoice.ts");
+    const invoice = await emitted("web-react/src/api/invoice.ts");
     expect(invoice).not.toContain("PaymentSchema");
   });
 });
@@ -148,13 +148,13 @@ describe("a value object declared in another context is DECLARED where it is use
 // are fine" held only for the module's CONTENT, not for reaching it.
 describe("the backends with a shared value-object module import it where it is used", () => {
   it("node: the consuming aggregate's domain module imports the VO class", async () => {
-    const payment = await emitted("api_node/beta/payment.ts");
+    const payment = await emitted("api-node/beta/payment.ts");
     expect(payment).toContain("paid: Cost");
     expect(payment).toMatch(/import .*\bCost\b.* from "\.\/value-objects"/);
   });
 
   it("node: the consuming aggregate's route module declares the VO schema", async () => {
-    const routes = await emitted("api_node/right-api/payment.schemas.ts");
+    const routes = await emitted("api-node/right-api/payment.schemas.ts");
     expect(routes).toContain("CostSchema");
     expect(routes).toMatch(/const CostSchema = z\.object\(/);
   });

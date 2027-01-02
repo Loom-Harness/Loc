@@ -3,7 +3,7 @@
   "doc": "channels",
   "backends": "ALL",
   "deployables": [
-    "sales_api"
+    "sales-api"
   ],
   "note": "the deployable's relay publishes to the broker and its own broker consumer folds the event, claiming each delivery in the consumer inbox, so the relay's retention purge prunes the inbox beside the outbox on the broker relay path.  The compile tier proves the purge is wired on every backend.",
   "apiCaller": {

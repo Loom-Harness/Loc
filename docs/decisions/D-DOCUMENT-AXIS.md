@@ -44,7 +44,7 @@ in #724 — `shape: relational` == old `normalised(true)`, `shape: document`
 == old `normalised(false)`, with `embedded` added as the queryable middle.)
 
 - `persistedAs` values align to the D-STORAGE-SPLIT `kind` set, so
-  `resolve-datasource.ts`'s `eventSourced→eventLog` /
+  `resolve-resource.ts`'s `eventSourced→eventLog` /
   `stateBased→state` mapping becomes an **identity**.
 - `persistedAs` **renames + relocates** the shipped body
   `persistenceStrategy: stateBased | eventSourced` → header
@@ -111,12 +111,12 @@ in #724 — `shape: relational` == old `normalised(true)`, `shape: document`
 2. **`json` shape-hint** — **RESOLVED: plain `json` for v1**; `json<T>`
    out of scope.
 3. **Snapshot cadence for `eventLog` + document** — **RESOLVED: reuse
-   the `snapshot` `dataSource`'s `every:` knob** (already in
+   the `snapshot` `resource`'s `every:` knob** (already in
    D-STORAGE-SPLIT). Cadence is binding/infra config; no aggregate-header
    arg.
 4. **Per-projection vs per-aggregate `shape`** — **RESOLVED:
    per-projection.** The shape is settable per read-model: the
-   per-binding `dataSource shape:` knob (on the `state` / `snapshot`
+   per-binding `resource shape:` knob (on the `state` / `snapshot`
    / `replica` binding) governs that projection's shape; the
    aggregate-header `shape: …` is the default. This stays within
    D-GRANULARITY (per `(context, kind)` binding, not per-aggregate). Richer
@@ -136,6 +136,6 @@ in #724 — `shape: relational` == old `normalised(true)`, `shape: document`
 - Shipped grammar — `persistenceStrategy:` (body) **removed** in favour
   of `persistedAs: …` (header); hard cutover, every source rewritten in the
   same change.
-- `resolve-datasource.ts` — mode→kind mapping collapses to identity.
+- `resolve-resource.ts` — mode→kind mapping collapses to identity.
 
 **Enforced by:** `test/language/parsing/aggregate-persistence-strategy.test.ts`, `test/ir/saving-shape-support.test.ts`

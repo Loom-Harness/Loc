@@ -754,11 +754,11 @@ frozen backend refuses it (`loom.target-frozen-unsupported`), and takes
 No URL is written anywhere in that source. `docker compose` gets the wiring:
 
 ```yaml
-  shipping_svc:
+  shipping-svc:
     environment:
-      ORDERS_URL: "http://orders_svc:3000"
+      ORDERS_URL: "http://orders-svc:3000"
     depends_on:
-      orders_svc:
+      orders-svc:
         condition: service_healthy
 ```
 
@@ -773,7 +773,7 @@ in a module of its own (`resources/api-clients.ts`, `app/platform/resources/api_
 `Resources/ApiClients.cs`, …):
 
 ```ts
-// shipping_svc/resources/api-clients.ts  (excerpt)
+// shipping-svc/resources/api-clients.ts  (excerpt)
 export const ordersBaseUrl = process.env.ORDERS_URL ?? "http://localhost:3000";
 
 export const OrderResponse = z.object({
@@ -910,10 +910,10 @@ workflow fulfil {
 ```
 
 ```ts
-// shipping_svc/http/workflows.ts (excerpt)
+// shipping-svc/http/workflows.ts (excerpt)
 beginEffectKeys(message.id);
 const first = (await orders$createOrder(({ code: e.code, status: "Draft" })));
-// shipping_svc/resources/api-clients.ts (excerpt)
+// shipping-svc/resources/api-clients.ts (excerpt)
 const key = nextEffectKey("orders.createOrder");
 const res = await upstreamCall("orders", "createOrder", (signal) => remoteFetch(url, {
   method: "POST",

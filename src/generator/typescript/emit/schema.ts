@@ -67,8 +67,8 @@ import {
 } from "../../../ir/util/inheritance.js";
 import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
-import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
-import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
+import type { ResolvedResource } from "../../../ir/util/resolve-resource.js";
+import { effectiveSavingShape } from "../../../ir/util/resolve-resource.js";
 import { tenantField } from "../../../ir/util/tenant-field.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import {
@@ -103,15 +103,15 @@ import {
   renderHistoryLookup,
 } from "./history-tables.js";
 import { type LetterHolder, storedEventReader } from "./stored-event.js";
-/** Per-aggregate dataSource lookup the orchestrator passes in.  Lets
+/** Per-aggregate resource lookup the orchestrator passes in.  Lets
  *  the schema emitter ask "what schema does THIS
  *  aggregate's storage binding say?" without coupling to the
  *  resolver internals.  Returns `undefined` when the system has no
- *  matching dataSource — the table emits as a plain `pgTable(...)`
- *  with no schema qualifier, byte-identical with pre-dataSource emit.
+ *  matching resource — the table emits as a plain `pgTable(...)`
+ *  with no schema qualifier, byte-identical with pre-resource emit.
  *  When defined, `.schema` is always populated (defaulted to
  *  `snake(context.name)` when the DSL omits `schema:`). */
-export type DataSourceLookup = (agg: AggregateIR) => ResolvedDataSource | undefined;
+export type ResourceLookup = (agg: AggregateIR) => ResolvedResource | undefined;
 
 /** The schema a drizzle table names itself in: none for `public`, which `pgSchema`
  *  refuses and which an unqualified `pgTable` is in. */
@@ -135,19 +135,19 @@ export function renderSchema(
   opts: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
-    /** Per-aggregate dataSource lookup — when present, the schema
+    /** Per-aggregate resource lookup — when present, the schema
      *  emitter routes each table through `pgSchema(...)` (when
      *  `schema` is set).  Absent / returns undefined → byte-identical with the
-     *  pre-dataSource single-`pgTable(...)` shape.  Join tables and
+     *  pre-resource single-`pgTable(...)` shape.  Join tables and
      *  the audit / provenance tables inherit the schema of the
      *  aggregate they belong to (or stay schemaless when there's no
      *  binding). */
-    resolveDataSource?: DataSourceLookup;
+    resolveResource?: ResourceLookup;
     /** Per-workflow schema lookup — the schema its saga table (correlation
      *  state / event-log stream) lands in, resolved from the workflow's
      *  OWNING context (this `ctx` may be a merged union of several, so a
      *  workflow's schema can't be derived from `ctx` alone).  Built by the
-     *  caller via `resolveContextSchema`, mirroring `resolveDataSource`'s
+     *  caller via `resolveContextSchema`, mirroring `resolveResource`'s
      *  agg→context map-back.  Absent / undefined → unqualified `pgTable`,
      *  byte-identical with the pre-fix output. */
     resolveWorkflowSchema?: (wf: WorkflowIR) => string | undefined;
@@ -163,7 +163,7 @@ export function renderSchema(
     enumModule: (name: string) => string;
   },
 ): string {
-  const lookup = opts.resolveDataSource;
+  const lookup = opts.resolveResource;
   const enumValues: EnumValues = (name) =>
     opts.ownEnum(name)
       ? enumValuesConst(name)
@@ -384,7 +384,7 @@ export function renderSchema(
   for (const wf of ctx.workflows) {
     // The saga table is context-owned — it lands in the workflow's context
     // schema (registered so its `pgSchema(...)` decl is emitted), matching the
-    // migration DDL.  Unqualified when the context has no dataSource binding.
+    // migration DDL.  Unqualified when the context has no resource binding.
     const wfSchema = registerSchema(opts.resolveWorkflowSchema?.(wf));
     // An `eventSourced` workflow's stream lives in the shared per-context
     // `<ctx>_events` log emitted above (folded on load, filtered by
@@ -1175,8 +1175,8 @@ function emitTable(
 ): string {
   const tableName = options.table;
   const lines: string[] = [];
-  // dataSource-driven schema routing: when the owning aggregate's
-  // dataSource declares `schema: "tenant_a"`, the table goes through
+  // resource-driven schema routing: when the owning aggregate's
+  // resource declares `schema: "tenant_a"`, the table goes through
   // the schema's `.table(...)` factory instead of the top-level
   // `pgTable(...)` — same shape on the database side, Drizzle
   // qualifies the SQL with the schema name.

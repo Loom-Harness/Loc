@@ -53,7 +53,7 @@ context Products has handlers {
 }
 ```
 
-What you get, on the Hono deployable (`catalog_web/`):
+What you get, on the Hono deployable (`catalog-web/`):
 
 | File | Role |
 | --- | --- |
@@ -262,7 +262,7 @@ test e2e "create then confirm an order via UI" against webApp {
 }
 ```
 
-It becomes `web_app/e2e/Acme.ui.spec.ts`: no selectors and no waits,
+It becomes `web-app/e2e/Acme.ui.spec.ts`: no selectors and no waits,
 because `ui.<aggregate>` resolves to a generated page object.
 
 Unit tests can sit on the aggregate itself (`test "confirming an order
@@ -310,10 +310,10 @@ acme-out/
 │   ├── Program.cs
 │   └── Api.csproj
 │
-├── catalog_api/                # .NET — Products + Customers
-├── catalog_web/                # Hono — Products + Customers (TS + Drizzle)
+├── catalog-api/                # .NET — Products + Customers
+├── catalog-web/                # Hono — Products + Customers (TS + Drizzle)
 │
-├── web_app/                    # React + Vite + React Query + Mantine
+├── web-app/                    # React + Vite + React Query + Mantine
 │   ├── src/api/                # generated hooks + schemas
 │   ├── src/pages/              # list / detail / form pages
 │   ├── e2e/pages/              # Playwright page objects
@@ -333,7 +333,7 @@ the next regeneration:
 
 ```
 api/Program.cs           # custom DI
-web_app/src/pages/       # bespoke page layouts
+web-app/src/pages/       # bespoke page layouts
 ```
 
 The regeneration summary reports those files as skipped.

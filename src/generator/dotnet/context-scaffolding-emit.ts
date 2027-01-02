@@ -6,7 +6,7 @@ import type {
   EnrichedBoundedContextIR,
 } from "../../ir/types/loom-ir.js";
 import { isTphBase, isTphConcrete, rootBaseOf, tphConcretesOf } from "../../ir/util/inheritance.js";
-import { effectiveSavingShape, resolveDataSourceConfig } from "../../ir/util/resolve-datasource.js";
+import { effectiveSavingShape, resolveResourceConfig } from "../../ir/util/resolve-resource.js";
 import { valueCollectionsFor } from "../../ir/util/value-collections.js";
 import { plural, upperFirst } from "../../util/naming.js";
 import type { EmitCtx } from "../_adapters/index.js";
@@ -182,7 +182,7 @@ function dapperHydratesFromRow(
   ctx: EnrichedBoundedContextIR,
   emitCtx: EmitCtx | undefined,
 ): boolean {
-  const ds = emitCtx ? resolveDataSourceConfig(a, ctx, emitCtx.sys) : undefined;
+  const ds = emitCtx ? resolveResourceConfig(a, ctx, emitCtx.sys) : undefined;
   return (
     a.persistedAs !== "eventLog" &&
     effectiveSavingShape(a, ds) === "relational" &&

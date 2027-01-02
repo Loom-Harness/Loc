@@ -5,8 +5,8 @@
 // plus a hand-maintained `extraReactDirs` list.  A hand-maintained list is a
 // silent-skip machine: `examples/showcase.ddd` declares THREE frontend
 // deployables (consoleWeb / opsWeb / adminWeb) and the case named two, so
-// `ops_web` — a whole generated React app — was never type-checked by anything.
-// The same failure already happened once with `admin_web`, whose own case
+// `ops-web` — a whole generated React app — was never type-checked by anything.
+// The same failure already happened once with `admin-web`, whose own case
 // comment records the off-wire-field bug that shipped "precisely because the
 // gate only ever compiled the FIRST deployable per example".
 //

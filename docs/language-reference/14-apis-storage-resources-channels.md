@@ -2,7 +2,7 @@
 
 The infrastructure surface that sits *between* the pure domain and the deployment topology: the `api` contract a subdomain exposes, the physical `storage` instances a system declares, the `resource` bindings that wire a context's data needs to that storage, and the `channel` / `channelSource` pair that realises event pub/sub. Reach for this chapter when you're deciding *what store backs which context*, *how a backend connects to it*, and *how carried events leave the process*.
 
-> **Grammar:** `Api`, `ApiStatus`, `Route`, `HttpMethod`, `RecordRef`, `CommandHandler` / `QueryHandler`, `Storage`, `StorageType`, `ConnectionSource`, `Resource`, `DataSourceKind`, `IndexSpec`, `Channel`, `ChannelSource` · **Validators:** `checkDataSource` / `checkChannels` (`src/language/validators/{datasource,channel}.ts`), `api-checks.ts` / `system-checks.ts` · **Codes:** `loom.removed-resource-kind`, `loom.removed-resource-knob`, `loom.route-send-record`, `loom.duplicate-handler`, `loom.command-handler-multi-aggregate`, `loom.query-handler-saves`, `loom.handler-*`, `loom.resource-index-*`, `loom.resource-api-*`, `loom.file-field-needs-object-storage`, `loom.channelsource-*`, `loom.channel-retention-missing`, `loom.channel-key-missing-field`, `loom.deployable-channel-unrelated`, `loom.channel-consumer-unwired`, `loom.relay-target-not-subscribed` · **Docs:** [`../resources.md`](../resources.md), [`../channels.md`](../channels.md), [`../architecture.md`](../architecture.md)
+> **Grammar:** `Api`, `ApiStatus`, `Route`, `HttpMethod`, `RecordRef`, `CommandHandler` / `QueryHandler`, `Storage`, `StorageType`, `ConnectionSource`, `Resource`, `ResourceKind`, `IndexSpec`, `Channel`, `ChannelSource` · **Validators:** `checkResource` / `checkChannels` (`src/language/validators/{resource,channel}.ts`), `api-checks.ts` / `system-checks.ts` · **Codes:** `loom.removed-resource-kind`, `loom.removed-resource-knob`, `loom.route-send-record`, `loom.duplicate-handler`, `loom.command-handler-multi-aggregate`, `loom.query-handler-saves`, `loom.handler-*`, `loom.resource-index-*`, `loom.resource-api-*`, `loom.file-field-needs-object-storage`, `loom.channelsource-*`, `loom.channel-retention-missing`, `loom.channel-key-missing-field`, `loom.deployable-channel-unrelated`, `loom.channel-consumer-unwired`, `loom.relay-target-not-subscribed` · **Docs:** [`../resources.md`](../resources.md), [`../channels.md`](../channels.md), [`../architecture.md`](../architecture.md)
 
 The model is a three-link chain — *storage* is the physical instance, *resource* is the configured binding, and the context's data *need* is derived from its aggregates, never authored:
 
@@ -524,9 +524,9 @@ The four forms lower to a `ConnectionSourceIR` (`kind: service | env | secret | 
 ## `resource`
 
 ```
-Resource:       'resource' name=LooseName '{' ('for' ':' [BoundedContext])? ('kind' ':' DataSourceKind)?
+Resource:       'resource' name=LooseName '{' ('for' ':' [BoundedContext])? ('kind' ':' ResourceKind)?
                     ('use' ':' [ResourceTarget])? … ('index' ':' '[' IndexSpec+ ']')? ('config' ':' '{' … '}')? '}'
-DataSourceKind: state | eventLog | cache | objectStore | queue | api | mailer
+ResourceKind: state | eventLog | cache | objectStore | queue | api | mailer
 IndexSpec:      entity=ID '.' ( columns+=LooseName | '(' columns+=LooseName (',' columns+=LooseName)* ')' )
 ```
 
@@ -546,7 +546,7 @@ resource ordersState {
 
 ### The kind ↔ storage matrix
 
-`checkDataSource` rejects a `kind` on a storage whose `type` can't serve it (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/resource.ts`; the text is in the `loom.*` catalog). The matrix (from the sourceType registry):
+`checkResource` rejects a `kind` on a storage whose `type` can't serve it (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/resource.ts`; the text is in the `loom.*` catalog). The matrix (from the sourceType registry):
 
 | kind | role | compatible storage types |
 |---|---|---|
@@ -571,7 +571,7 @@ Moving a context between two databases of one deployable is refused (`loom.migra
 
 ### The knobs and their guards
 
-Each optional knob is gated to the kinds / storage types where it's meaningful (all `checkDataSource`):
+Each optional knob is gated to the kinds / storage types where it's meaningful (all `checkResource`):
 
 | knob | meaning | guard |
 |---|---|---|
@@ -672,7 +672,7 @@ resource ordersState {
 ```
 
 ```sql
--- orders_svc/migrations/contexts/Orders/20260101000000_orders_initial.sql
+-- orders-svc/migrations/contexts/Orders/20260101000000_orders_initial.sql
 CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
@@ -688,7 +688,7 @@ resource orders { for: Shipping, kind: api, use: OrdersApi }
 ```
 
 ```python
-# ship_svc/app/resources/api_clients.py — generated typed client
+# ship-svc/app/resources/api_clients.py — generated typed client
 _orders_base_url = os.environ.get("ORDERS_URL", "http://localhost:3000")
 
 async def orders_create_order(body: object) -> OrderCreated:
@@ -698,11 +698,11 @@ async def orders_create_order(body: object) -> OrderCreated:
 
 ```yaml
 # docker-compose.yml — the address is derived, and startup ordered after the callee
-  ship_svc:
+  ship-svc:
     environment:
-      ORDERS_URL: "http://orders_svc:3000"
+      ORDERS_URL: "http://orders-svc:3000"
     depends_on:
-      orders_svc: { condition: service_healthy }
+      orders-svc: { condition: service_healthy }
 ```
 
 ### `File` fields need an object store
@@ -710,11 +710,11 @@ async def orders_create_order(body: object) -> OrderCreated:
 The `File` primitive is [chapter 4](04-type-system.md#file--a-stored-object-reference); the binding it needs is here. A deployable hosting a `File`-bearing aggregate must wire a `kind: objectStore` resource or it is `loom.file-field-needs-object-storage`. With one wired, the backend emits the store client plus the root-mounted upload/download routes:
 
 ```ts
-// orders_svc/host/app.ts
+// orders-svc/host/app.ts
 app.post("/api/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
 app.get("/api/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
 
-// orders_svc/resources/localDisk.ts — the `type: localDisk` client
+// orders-svc/resources/localDisk.ts — the `type: localDisk` client
 export const ordersFilesDir = process.env.ORDERS_FILES_URL_DIR ?? path.join(process.cwd(), "data", "ordersFiles");
 ```
 
@@ -832,7 +832,7 @@ deployable shipSvc   { platform: python contexts: [Shipping] channels: [lifecycl
 
 ```yaml
 # docker-compose.yml — the wired rabbitmq storage becomes a provisioned broker
-  ordersSvc:  # (service `orders_svc`)
+  ordersSvc:  # (service `orders-svc`)
     environment:
       CHANNEL_LIFECYCLE_BUS_URL: "amqp://orders_svc:dev-bus-orders_svc@bus:5672/loom"
   bus:

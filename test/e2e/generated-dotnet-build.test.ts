@@ -880,7 +880,7 @@ describe.skipIf(!ENABLED)(
             cwd: repoRoot,
           },
         );
-        const proj = path.join(outDir, "dotnet_api");
+        const proj = path.join(outDir, "dotnet-api");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1587,7 +1587,7 @@ describe.skipIf(!ENABLED)(
             cwd: repoRoot,
           },
         );
-        for (const svc of ["finance_api", "people_api"]) {
+        for (const svc of ["finance-api", "people-api"]) {
           const proj = path.join(outDir, svc);
           expect(fs.existsSync(proj), `erp: .NET project '${svc}' emitted`).toBe(true);
           execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 300_000 });

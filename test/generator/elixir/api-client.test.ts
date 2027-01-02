@@ -64,7 +64,7 @@ system Acme {
 `;
 }
 
-const CLIENT = "shipping_svc/lib/shipping_svc/resources/api_clients.ex";
+const CLIENT = "shipping-svc/lib/shipping_svc/resources/api_clients.ex";
 
 async function client(paramType = "string"): Promise<string> {
   return (await emit(system(paramType))).get(CLIENT) ?? "";
@@ -85,6 +85,6 @@ describe("Phoenix typed in-system api client", () => {
 
   it("emits no client module for a deployable that binds no api", async () => {
     const files = await emit(system("string"));
-    expect(files.has("orders_svc/lib/orders_svc/resources/api_clients.ex")).toBe(false);
+    expect(files.has("orders-svc/lib/orders_svc/resources/api_clients.ex")).toBe(false);
   });
 });

@@ -60,7 +60,7 @@ const CONFIRM_SPAN: [number, number] = [
 
 const NO_MATCH_LINE = 2; // "subdomain Sales {" — covered by no region
 
-const GEN_FILE = "hono_api/orders/order.ts";
+const GEN_FILE = "hono-api/orders/order.ts";
 const DDD_PATH = "main.ddd";
 
 const readSource = (p: string) => (p === DDD_PATH ? DDD_SOURCE : undefined);

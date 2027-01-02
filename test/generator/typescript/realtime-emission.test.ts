@@ -237,7 +237,7 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 describe("realtime SSE client — React", () => {
   it("emits src/api/realtime.ts when the targeted Hono backend has a broadcast channel", async () => {
     const files = await generateSystemFiles(REALTIME_SYSTEM);
-    const key = [...files.keys()].find((k) => k.endsWith("web_app/src/api/realtime.ts"));
+    const key = [...files.keys()].find((k) => k.endsWith("web-app/src/api/realtime.ts"));
     expect(key, "react realtime client emitted").toBeTruthy();
     const client = files.get(key ?? "") ?? "";
     expect(client).toContain(
@@ -285,7 +285,7 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
   it("emits RealtimeHandlers.tsx with the pack toast and mounts it in App", async () => {
     const files = await generateSystemFiles(HANDLERS_SYSTEM);
     const key = [...files.keys()].find((k) =>
-      k.endsWith("web_app/src/components/RealtimeHandlers.tsx"),
+      k.endsWith("web-app/src/components/RealtimeHandlers.tsx"),
     );
     expect(key, "RealtimeHandlers emitted").toBeTruthy();
     const rh = files.get(key ?? "") ?? "";
@@ -304,7 +304,7 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
   it("a ui without handlers gets no component and an unchanged App shell", async () => {
     const files = await generateSystemFiles(REALTIME_SYSTEM);
     expect([...files.keys()].some((k) => k.endsWith("/RealtimeHandlers.tsx"))).toBe(false);
-    const appKey = [...files.keys()].find((k) => k.endsWith("web_app/src/App.tsx"));
+    const appKey = [...files.keys()].find((k) => k.endsWith("web-app/src/App.tsx"));
     expect(files.get(appKey ?? "") ?? "").not.toContain("RealtimeHandlers");
   });
 
@@ -321,7 +321,7 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
     );
     const files = await generateSystemFiles(system);
     const key = [...files.keys()].find((k) =>
-      k.endsWith("web_app/src/components/RealtimeHandlers.tsx"),
+      k.endsWith("web-app/src/components/RealtimeHandlers.tsx"),
     );
     const rh = files.get(key ?? "") ?? "";
     expect(rh).toContain('import { useQueryClient } from "@tanstack/react-query";');

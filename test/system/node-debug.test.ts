@@ -73,8 +73,8 @@ system NodeDebugDemo {
 
 // Deployable names run through `serviceSlug` (camelCase -> snake_case) before
 // becoming the output path prefix — see src/system/index.ts.
-const HONO_SLUG = "hono_api";
-const HONO2_SLUG = "hono_api2";
+const HONO_SLUG = "hono-api";
+const HONO2_SLUG = "hono-api2";
 
 describe("Node debug wiring (--sourcemap only)", () => {
   it("flag-off: emits no debug script, no allowImportingTsExtensions, no launch.json, extensionless imports", async () => {

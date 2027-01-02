@@ -106,7 +106,7 @@ const CASES: Array<[fixture: string, project: string, flags?: string]> = [
   // model alone — it used to render `FileRef | None | None` with no import and
   // no `app/kernel/file_ref.py`, which ruff F821 + mypy name-defined both
   // reject.  No python-build fixture reached the typed api client before.
-  ["test/e2e/fixtures/python-build/api-client-file.ddd", "shipping_svc"],
+  ["test/e2e/fixtures/python-build/api-client-file.ddd", "shipping-svc"],
   // shape: document: one jsonb (id, data, version) blob + in-memory finds.
   ["test/e2e/fixtures/python-build/document.ddd", "api"],
   // shape: document + capability filter (DEBT-02 tail complete): non-principal

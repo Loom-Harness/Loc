@@ -24,7 +24,7 @@ const system = (opts: {
   uiMembers?: string;
   apiContexts?: string;
   apiServes?: string;
-  apiDataSources?: string;
+  apiResources?: string;
   /** A web framework (react by default), or `feliz` / `flutter`. */
   frontend?: string;
 }) =>
@@ -48,7 +48,7 @@ system S {
   deployable api {
     platform: node
     contexts: ${opts.apiContexts ?? "[NotesCtx]"}
-    resources: ${opts.apiDataSources ?? "[notesState]"}
+    resources: ${opts.apiResources ?? "[notesState]"}
     serves: ${opts.apiServes ?? "NotesApi"}
     port: 3000
   }
@@ -132,7 +132,7 @@ describe(CODE, () => {
           macros: "has pages(of: [NotesApi]), home",
           apiContexts: "[NotesCtx, TasksCtx]",
           apiServes: "[NotesApi, TasksApi]",
-          apiDataSources: "[notesState, tasksState]",
+          apiResources: "[notesState, tasksState]",
         }),
       ),
     ).toEqual([]);

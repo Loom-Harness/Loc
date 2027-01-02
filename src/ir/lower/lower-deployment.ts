@@ -68,7 +68,7 @@ export function lowerDeployable(d: Deployable): DeployableIR {
   // directly; `resources:` clause references the (context, kind)
   // bindings the deployable hosts.
   const contextNames = (d.contextRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
-  const dataSourceNames = (d.dataSourceRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
+  const resourceNames = (d.resourceRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
   const channelSourceNames = (d.channelRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
   const adapterNames = (d.adapters ?? []).map((r) => r.ref?.name ?? r.$refText).filter(Boolean);
   // D-REALIZATION-AXES: normalize the `persistence:` axis.  Backends get a
@@ -86,7 +86,7 @@ export function lowerDeployable(d: Deployable): DeployableIR {
     platformRef,
     contextNames,
     ...(adapterNames.length > 0 ? { adapterNames } : {}),
-    dataSourceNames,
+    resourceNames,
     channelSourceNames,
     origins: [...d.origins],
     port: d.port ?? defaultPortFor(platform, uiFramework),

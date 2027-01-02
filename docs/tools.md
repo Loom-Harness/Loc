@@ -119,7 +119,7 @@ directory). An importer outside that is not seen.
 `ddd new <name>` is the on-ramp: it writes a small, **already-valid**
 starter into `./<name>/` (or `--out <dir>`) so a newcomer goes from
 nothing to an editable model without hand-assembling `system` /
-`deployable` / `dataSource` wiring.
+`deployable` / `resource` wiring.
 
 ```bash
 ddd new acme                                   # hono backend + React (shadcn), crud template
@@ -193,7 +193,7 @@ A root-level `context` is re-parented into the system, so these lines go
 beside the existing source unchanged.
 
 Each deployable's folder name is a lowercase slug derived from the
-deployable's name (e.g. `orderService` → `order_service`); inside the
+deployable's name (e.g. `orderService` → `order-service`); inside the
 project the .NET namespace and `.csproj` keep the capitalised form.
 
 ### Common options

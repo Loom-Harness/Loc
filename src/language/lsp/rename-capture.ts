@@ -19,19 +19,23 @@ import {
   isPage,
   isPolicyDecl,
   isPostfixChain,
+  isRecordRef,
+  isSendTarget,
   isStore,
   isUi,
   isUiFunction,
   isValueObject,
   type LValue,
   type NameRef,
+  type RecordRef,
+  type SendTarget,
 } from "../generated/ast.js";
 import { declarationsOnPath, isLinkPosition, resolvePageLink } from "../page-link.js";
 import { writtenNodes } from "../page-macro-sites.js";
 import { envForNode } from "../type-system.js";
 import { apisInScope } from "../ui-apis.js";
 import { lvalueDecl, nameRefDecl } from "./member-refs.js";
-import { pageNavigatedTo, routesTaking } from "./name-refs.js";
+import { pageNavigatedTo, routesTaking, sentRecord } from "./name-refs.js";
 import type { Problem } from "./rename-check.js";
 
 /** The uses in `root` that change their meaning when `target` is called `newName`. */
@@ -124,6 +128,28 @@ export function renamedUses(documents: readonly Edited[], newName: string): Prob
     });
   });
 }
+
+/** The sends and routes whose record the edit left without a declaration: no check of the
+ *  language says so, since it is only the lowered model that looks for the record. */
+export const lostRecords = (documents: readonly Edited[]): Problem[] =>
+  documents.flatMap(([was, is]) => {
+    const old = sends(was);
+    const uses = sends(is);
+    if (uses.length !== old.length) return [];
+    return uses
+      .filter((use, i) => sentRecord(old[i]!) && !sentRecord(use))
+      .map((use) => ({
+        message: `'${use.$cstNode!.text}' would name no record`,
+        line: use.$cstNode!.range.start.line + 1,
+        uri: AstUtils.getDocument(is).uri.toString(),
+      }));
+  });
+
+const sends = (root: AstNode): (SendTarget | RecordRef)[] =>
+  AstUtils.streamAst(root)
+    .filter((n): n is SendTarget | RecordRef => isSendTarget(n) || isRecordRef(n))
+    .filter((n) => !!n.$cstNode)
+    .toArray();
 
 type BareName = NameRef | LValue;
 

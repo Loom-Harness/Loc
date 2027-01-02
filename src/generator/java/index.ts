@@ -84,8 +84,8 @@ import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,
-  resolveDataSourceConfig,
-} from "../../ir/util/resolve-datasource.js";
+  resolveResourceConfig,
+} from "../../ir/util/resolve-resource.js";
 import { hasValueObjectInvariants } from "../../ir/util/value-object-invariants.js";
 import { aggregateRouteTypes } from "../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
@@ -448,7 +448,7 @@ function emitProjectFromContexts(
   // resources, leaving build.gradle.kts byte-identical.
   const resourceEmission = emitJavaResourceFiles(
     system?.sys,
-    new Set(system?.deployable.dataSourceNames ?? []),
+    new Set(system?.deployable.resourceNames ?? []),
     pkgFor("resource-client"),
   );
   for (const [name, content] of resourceEmission.files) {
@@ -564,9 +564,9 @@ function emitProjectFromContexts(
   // binding.  File-free ⇒ nothing here fires (byte-identical).
   if (contexts.some((c) => c.aggregates.some((a) => aggregateHasFileField(a)))) {
     place("FileRef.java", "kernel", renderFileRefRecord(basePkg));
-    const wired = new Set(system?.deployable.dataSourceNames ?? []);
+    const wired = new Set(system?.deployable.resourceNames ?? []);
     const storeType = new Map((system?.sys.storages ?? []).map((s) => [s.name, s.type] as const));
-    const objStore = system?.sys.dataSources.find(
+    const objStore = system?.sys.resources.find(
       (r) => wired.has(r.name) && r.kind === "objectStore",
     );
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
@@ -838,7 +838,7 @@ function emitProjectFromContexts(
       // in `out`).
       const aggShape = effectiveSavingShape(
         agg,
-        system?.sys ? resolveDataSourceConfig(agg, ctx, system.sys) : undefined,
+        system?.sys ? resolveResourceConfig(agg, ctx, system.sys) : undefined,
       );
       if (aggShape === "embedded" && agg.persistedAs !== "eventLog") {
         for (const assoc of (agg as EnrichedAggregateIR).associations ?? []) {
@@ -1311,7 +1311,7 @@ function emitProjectFromContexts(
       documentTableOf: (aggName, home) => {
         const a = home.aggregates.find((x) => x.name === aggName);
         if (!a) return undefined;
-        const cfg = system?.sys ? resolveDataSourceConfig(a, home, system.sys) : undefined;
+        const cfg = system?.sys ? resolveResourceConfig(a, home, system.sys) : undefined;
         if (effectiveSavingShape(a, cfg) !== "document" || a.persistedAs === "eventLog") {
           return undefined;
         }
@@ -1378,7 +1378,7 @@ function emitProjectFromContexts(
         (a) =>
           effectiveSavingShape(
             a,
-            system?.sys ? resolveDataSourceConfig(a, ctx, system.sys) : undefined,
+            system?.sys ? resolveResourceConfig(a, ctx, system.sys) : undefined,
           ) === "embedded" && a.persistedAs !== "eventLog",
       )
     ) {
@@ -1396,9 +1396,7 @@ function emitProjectFromContexts(
       repoPkgOf: (a) => pkgFor("repository-interface", a),
       schemaOf: (a) => {
         const agg = ctx.aggregates.find((x) => x.name === a);
-        return agg && system?.sys
-          ? resolveDataSourceConfig(agg, ctx, system.sys)?.schema
-          : undefined;
+        return agg && system?.sys ? resolveResourceConfig(agg, ctx, system.sys)?.schema : undefined;
       },
     });
     if (seedRunner) {
@@ -1875,10 +1873,10 @@ function emitAggregate(
   // `<Enum>.Codec` converter rather than `@Enumerated(STRING)`, so the stored
   // value keeps the `.ddd` spelling.  Empty for every keyword-free model.
   const mangledEnums = mangledEnumNames(enumPool(ctx));
-  const schema = sys ? resolveDataSourceConfig(agg, ctx, sys)?.schema : undefined;
+  const schema = sys ? resolveResourceConfig(agg, ctx, sys)?.schema : undefined;
   // Effective saving shape (D-DOCUMENT-AXIS): document aggregates are
   // plain domain classes round-tripping one jsonb column.
-  const shape = effectiveSavingShape(agg, sys ? resolveDataSourceConfig(agg, ctx, sys) : undefined);
+  const shape = effectiveSavingShape(agg, sys ? resolveResourceConfig(agg, ctx, sys) : undefined);
   const isDocument = shape === "document" && agg.persistedAs !== "eventLog";
   const isEmbedded = shape === "embedded" && agg.persistedAs !== "eventLog";
   // §11.6 triage: the non-principal capabilities some read of `agg` `ignoring`s.

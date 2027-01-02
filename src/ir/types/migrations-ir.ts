@@ -220,7 +220,7 @@ export interface TableShape {
    *  without it. */
   declaration?: string;
   /** Postgres schema the table lives in — the owning bounded context's
-   *  schema (`snake(context.name)` by default, or the dataSource's
+   *  schema (`snake(context.name)` by default, or the resource's
    *  explicit `schema:` override).  `undefined` means the unqualified
    *  `public` schema (single-context legacy systems, or callers that
    *  build a schema without a system to resolve bindings against).

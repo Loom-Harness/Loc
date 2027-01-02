@@ -320,7 +320,7 @@ system Acme {
     // `ui.<aggregate>.<verb>(...)` calls route through the
     // auto-generated page objects in <react-deployable>/e2e/pages/
     // and the test lowers to a Playwright spec at
-    // web_app/e2e/Acme.ui.spec.ts.
+    // web-app/e2e/Acme.ui.spec.ts.
     // ------------------------------------------------------------------
 
     test e2e "create then confirm an order via UI" against webApp {

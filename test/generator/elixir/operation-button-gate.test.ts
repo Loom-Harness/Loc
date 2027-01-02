@@ -52,7 +52,7 @@ system Acme {
 describe("phoenix operation action-button gate", () => {
   it("wraps a gated operation's button and leaves an ungated one unwrapped", async () => {
     const files = await generateSystemFiles(SRC);
-    const src = files.get("phoenix_app/lib/phoenix_app_web/components/ui_components.ex");
+    const src = files.get("phoenix-app/lib/phoenix_app_web/components/ui_components.ex");
     if (src === undefined) throw new Error("ui_components.ex not emitted");
     expect(src).toMatch(
       /<%= if \(\(@current_user\.role == "manager"\)\) do %><\.button phx-click="confirm_customer"[^\n]*<% end %>/,

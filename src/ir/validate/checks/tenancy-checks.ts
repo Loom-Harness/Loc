@@ -19,7 +19,7 @@ import type {
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { contextReadsTenantContext, registryContextName } from "../../util/current-tenant.js";
 import { lifecycleGates } from "../../util/op-gates.js";
-import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { aggregateIsEventSourced } from "../../util/resolve-resource.js";
 import { isRegistry, registryDecl, registryOf } from "../../util/tenancy-registry.js";
 import {
   claimNamesRegistry,

@@ -212,7 +212,7 @@ export function isMockDeployable(mocks: readonly string[], deployableName: strin
 
 /** The files-only platform of the deployable a `.ddd` source names, or null
  *  when the browser runs it.  The analysis keys deployables by their
- *  generated folder (`catalog_api`); the source names them as declared
+ *  generated folder (`catalog-api`); the source names them as declared
  *  (`catalogApi`), so the lookup goes through the same `serviceSlug` the
  *  generator uses for the folder. */
 export function unsupportedPlatformOf(

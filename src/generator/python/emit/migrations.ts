@@ -53,7 +53,7 @@ function migrationTag(version: string, module: string, name: string): string {
 export function emitPythonMigrations(
   migrations: MigrationsIR[],
   out: Map<string, string>,
-  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "resources">,
 ): void {
   const render = (steps: readonly MigrationStep[]): string =>
     steps.flatMap((s) => splitPgStatements(renderPgStep(s))).join(`\n${STATEMENT_BREAKPOINT}\n`);

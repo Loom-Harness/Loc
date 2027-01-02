@@ -177,7 +177,7 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
 
   /** Run `body` as a script beside the producer's own broker clients. */
   const asClient = (name: string, body: string): string => {
-    const file = join(dir, "out", "sales_api", `${name}.mjs`);
+    const file = join(dir, "out", "sales-api", `${name}.mjs`);
     writeFileSync(file, body);
     return sh(`node ${file}`);
   };
@@ -216,8 +216,8 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
     // (cookie pre-seed: see channels-e2e-rabbit.test.ts)
     sh(
       `docker run -d --name ${NAME}-mq -p ${AMQP_PORT}:5672 ` +
-        `-v ${join(dir, "out", "broker-init", "bus_rabbit.conf")}:/etc/rabbitmq/conf.d/10-definitions.conf:ro ` +
-        `-v ${join(dir, "out", "broker-init", "bus_rabbit-definitions.json")}:/etc/rabbitmq/definitions.json:ro ` +
+        `-v ${join(dir, "out", "broker-init", "bus-rabbit.conf")}:/etc/rabbitmq/conf.d/10-definitions.conf:ro ` +
+        `-v ${join(dir, "out", "broker-init", "bus-rabbit-definitions.json")}:/etc/rabbitmq/definitions.json:ro ` +
         `--entrypoint sh rabbitmq:4-management-alpine ` +
         `-c 'mkdir -p /var/lib/rabbitmq && echo loomcookie > /var/lib/rabbitmq/.erlang.cookie && chown -R rabbitmq:rabbitmq /var/lib/rabbitmq && chmod 600 /var/lib/rabbitmq/.erlang.cookie && exec docker-entrypoint.sh rabbitmq-server'`,
     );
@@ -267,7 +267,7 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
     );
 
     // --- the generated apps, on the generated credentialed URLs ---
-    for (const app of ["sales_api", "ship_api"] as const) {
+    for (const app of ["sales-api", "ship-api"] as const) {
       installGeneratedProject(join(dir, "out", app), { flags: [], timeout: 420_000 });
     }
     // Compose injects per-service URLs; host-rewrite the broker address
@@ -279,7 +279,7 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
         CHANNEL_ARCHIVE_BUS_URL: KAFKA_PORT,
       }[env];
       const urls = composeEnv(compose, env);
-      const own = urls[app === "sales_api" ? 0 : 1] ?? urls[0];
+      const own = urls[app === "sales-api" ? 0 : 1] ?? urls[0];
       return own.replace(/@[^:@]+:\d+/, `@localhost:${port}`);
     };
     const boot = (app: string, port: number, db: string): void => {
@@ -302,8 +302,8 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
       child.stderr?.on("data", sink);
       apps.push(child);
     };
-    boot("sales_api", SALES_PORT, "sales_api");
-    boot("ship_api", SHIP_PORT, "ship_api");
+    boot("sales-api", SALES_PORT, "sales_api");
+    boot("ship-api", SHIP_PORT, "ship_api");
     await waitFor(ready(SALES_PORT), 120_000, "salesApi /ready");
     await waitFor(ready(SHIP_PORT), 120_000, "shipApi /ready");
 
@@ -368,7 +368,7 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
       body: JSON.stringify({ customerId: "c1", status: "Draft" }),
     });
     if (createRes.status !== 201) {
-      const tail = readFileSync(join(dir, "sales_api.log"), "utf8")
+      const tail = readFileSync(join(dir, "sales-api.log"), "utf8")
         .split("\n")
         .slice(-12)
         .join("\n");
@@ -413,7 +413,7 @@ describe.skipIf(!ENABLED)("broker auth e2e — all three brokers authed (M-T4.4 
         }
       ).total;
     const logged = (event: string): number =>
-      readFileSync(join(dir, "ship_api.log"), "utf8")
+      readFileSync(join(dir, "ship-api.log"), "utf8")
         .split("\n")
         .filter((l) => l.includes(event) && l.includes("stray-")).length;
     const before = await shipments();
@@ -430,15 +430,15 @@ const envelope = (n, type, address) => JSON.stringify({
   datacontenttype: "application/json", channeladdress: address,
   data: { order: randomUUID(), at: new Date().toISOString() },
 });
-const redis = new Redis(${JSON.stringify(urlFor("sales_api", "CHANNEL_LIFECYCLE_BUS_URL"))});
+const redis = new Redis(${JSON.stringify(urlFor("sales-api", "CHANNEL_LIFECYCLE_BUS_URL"))});
 await redis.publish("acme.Orders.Lifecycle", envelope(1, "Orders.OrderShipped", "acme.Orders.Lifecycle"));
 await redis.quit();
-const conn = await amqp.connect(${JSON.stringify(urlFor("sales_api", "CHANNEL_HANDOFF_BUS_URL"))});
+const conn = await amqp.connect(${JSON.stringify(urlFor("sales-api", "CHANNEL_HANDOFF_BUS_URL"))});
 const ch = await conn.createConfirmChannel();
 ch.publish("acme.Orders.Handoff", "", Buffer.from(envelope(2, "Orders.OrderPlaced", "acme.Orders.Handoff")));
 await ch.waitForConfirms();
 await conn.close();
-const at = new URL(${JSON.stringify(urlFor("sales_api", "CHANNEL_ARCHIVE_BUS_URL"))}.replace("kafka:", "http:"));
+const at = new URL(${JSON.stringify(urlFor("sales-api", "CHANNEL_ARCHIVE_BUS_URL"))}.replace("kafka:", "http:"));
 const kafka = new Kafka({ clientId: "stray", brokers: [at.host], logLevel: logLevel.NOTHING,
   sasl: { mechanism: "plain", username: at.username, password: at.password } });
 const producer = kafka.producer();
@@ -466,7 +466,7 @@ await producer.disconnect();
       `
 import amqp from "amqplib";
 const code = async (exchange) => {
-  const conn = await amqp.connect(${JSON.stringify(urlFor("sales_api", "CHANNEL_HANDOFF_BUS_URL"))});
+  const conn = await amqp.connect(${JSON.stringify(urlFor("sales-api", "CHANNEL_HANDOFF_BUS_URL"))});
   conn.on("error", () => {});
   const ch = await conn.createConfirmChannel();
   const closed = new Promise((resolve) => ch.on("error", (err) => resolve(err.code)));

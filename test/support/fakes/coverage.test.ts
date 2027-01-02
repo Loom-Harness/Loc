@@ -15,7 +15,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { DataSourceKind } from "../../../src/ir/types/loom-ir.js";
+import type { ResourceKind } from "../../../src/ir/types/loom-ir.js";
 import {
   _unregisterSourceTypeForTests,
   registeredSourceTypes,
@@ -32,7 +32,7 @@ const REPO = join(HERE, "..", "..", "..");
 const GOLDENS = join(REPO, "test/behavioral/wire-golden");
 const CORPUS = join(REPO, "test/fixtures/corpus");
 
-const KINDS = Object.keys(SURFACE_KIND_MAP) as DataSourceKind[];
+const KINDS = Object.keys(SURFACE_KIND_MAP) as ResourceKind[];
 const key = (sourceType: string, kind: string): string => `${sourceType} × ${kind}`;
 
 /** Every registered sourceType × the kinds it binds; a type binding none is

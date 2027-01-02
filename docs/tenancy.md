@@ -1105,9 +1105,10 @@ servers whose tenant filter was taken out, and must find nothing
 ([conformance.md](conformance.md#the-attack-sweep)). It is the second proof of
 [promise P-1](promises.md).
 
-**In `ddd test` and the playground** the app's database runs inside its process, where its
-login is a superuser and no policy holds it. The row filters are at work there, the policies
-are not.
+**In `ddd test`** the policies hold as well. The app's database runs inside its process, and
+once the app has started it goes on as a login that owns nothing. A read that forgot its tenant
+filter answers the rows of the caller's tenant alone there too. **In the playground** the login
+is a superuser, which no policy holds: the row filters are at work there, the policies are not.
 
 **Turning it off** is written, not deleted: `rowSecurity: off` takes the policies away. The
 migration chain records the switch, so `ddd migrate add` follows every change of it, and a

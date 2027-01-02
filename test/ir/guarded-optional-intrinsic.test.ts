@@ -139,7 +139,7 @@ describe("F2 — the recommended form compiles on all five backends", () => {
 
   it("node — `.toUpperCase()` / `.trim()`, never the raw `.toUpper()`", async () => {
     files ??= await generate();
-    const src = emitted("node_api/notes/note.ts");
+    const src = emitted("node-api/notes/note.ts");
     expect(src).toContain(
       'get safeUpper(): string { return this._note2 !== null ? this._note2.toUpperCase() : "none"; }',
     );
@@ -172,7 +172,7 @@ describe("F2 — the recommended form compiles on all five backends", () => {
 
   it("python — `.upper()` / `.strip()`, never `.to_upper()` / `.trim()`", async () => {
     files ??= await generate();
-    const src = emitted("py_api/app/domain/note.py");
+    const src = emitted("py-api/app/domain/note.py");
     expect(src).toContain('return (self._note2.upper() if self._note2 is not None else "none")');
     expect(src).toContain('return (self._note2.strip() if self._note2 is not None else "none")');
     expect(src).not.toContain(".to_upper()");

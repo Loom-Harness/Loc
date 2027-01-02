@@ -136,7 +136,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
   it("emits direct INSERTs via db.execute(sql.raw(...)) with explicit id + FK", async () => {
     const seed = find(await generateSystemFiles(RAW), /\/host\/seed\.ts$/);
     // Schema-qualified, because every accepted model qualifies: a backend
-    // deployable hosting a context MUST bind a dataSource for it
+    // deployable hosting a context MUST bind a resource for it
     // (`loom.resource-binding-missing`), and that binding puts the
     // context's tables in their own Postgres schema.  The bare
     // `INSERT INTO "customers"` this used to pin is a shape no user can
@@ -152,7 +152,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
 });
 
 describe("Hono seeding — the raw INSERT is schema-qualified", () => {
-  // A dataSource binding routes every table of the context into its own Postgres
+  // A resource binding routes every table of the context into its own Postgres
   // schema (`pgSchema("sales")`, and `"sales"."customers"` in the migration DDL).
   // The DOMAIN seed path goes through the drizzle table object and is qualified
   // by construction; the RAW path builds SQL by hand, and did NOT qualify it — so
@@ -176,7 +176,7 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
 language Domain { term Customer { plural: Customers } }
 `;
 
-  it("qualifies the raw INSERT with the aggregate's dataSource schema", async () => {
+  it("qualifies the raw INSERT with the aggregate's resource schema", async () => {
     const files = await generateSystemFiles(RAW_WITH_SCHEMA);
     const seed = find(files, /\/host\/seed\.ts$/);
     expect(seed).toContain('INSERT INTO \\"sales\\".\\"customers\\"');

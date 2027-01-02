@@ -3,7 +3,7 @@
 
 import { aggregateTableName } from "../../ir/enrich/storage-names.js";
 import type { SystemIR } from "../../ir/types/loom-ir.js";
-import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
+import { resolveContextSchema } from "../../ir/util/resolve-resource.js";
 import { registryOf } from "../../ir/util/tenancy-registry.js";
 
 /** The quoted, schema-qualified table the registry's rows live in, or

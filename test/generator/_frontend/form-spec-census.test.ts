@@ -113,7 +113,7 @@ describe("form-spec census", () => {
     // Non-vacuity: the forms rendered, one input per plain field at least.
     let inputs = 0;
     for (const [path, content] of await generateSystemFiles(FIXTURE)) {
-      if (!path.startsWith("web_app/src/pages/")) continue;
+      if (!path.startsWith("web-app/src/pages/")) continue;
       inputs += content.match(/-new-input-/g)?.length ?? 0;
       for (const field of stubbedFields(content)) {
         const kind = kindOf.get(field);

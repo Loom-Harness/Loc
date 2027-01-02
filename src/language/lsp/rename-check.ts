@@ -3,7 +3,7 @@
 
 import { EmptyFileSystem, type LangiumDocument, URI } from "langium";
 import { ResponseError } from "vscode-languageserver";
-import { renamedUses } from "./rename-capture.js";
+import { lostRecords, renamedUses } from "./rename-capture.js";
 
 export interface SourceFile {
   uri: string;
@@ -86,23 +86,36 @@ function errorsOf(docs: readonly LangiumDocument[]): Problem[] {
   );
 }
 
+/** A project after an edit, and the text it had before. */
+export interface EditedProject {
+  readonly before: readonly SourceFile[];
+  readonly documents: readonly LangiumDocument[];
+}
+
+/** Builds the project of `files` with the `text` each has after the edit. */
+export async function editedProject(
+  files: readonly (SourceFile & { before: string })[],
+): Promise<EditedProject> {
+  return {
+    before: files.map(({ uri, before }) => ({ uri, text: before })),
+    documents: await built(files),
+  };
+}
+
 /** What the edit breaks: the errors it introduces, as the language validators see them,
  *  and the uses that name something else after it. */
 export async function newErrors(
-  before: readonly SourceFile[],
-  after: readonly SourceFile[],
+  { before, documents }: EditedProject,
   oldName: string,
   newName: string,
 ): Promise<Problem[]> {
+  const errors = errorsOf(documents);
   // `before` is built last: a build installs its project's plurals process-wide,
   // and the editor's own project is the unedited one.
-  const edited = await built(after);
-  const errors = errorsOf(edited);
   const unedited = await built(before);
   const broken = introduced(errorsOf(unedited), errors, oldName, newName);
-  const captured = renamedUses(
-    unedited.map((doc, i) => [doc.parseResult.value, edited[i]!.parseResult.value] as const),
-    newName,
+  const pairs = unedited.map(
+    (doc, i) => [doc.parseResult.value, documents[i]!.parseResult.value] as const,
   );
-  return [...captured, ...broken];
+  return [...renamedUses(pairs, newName), ...lostRecords(pairs), ...broken];
 }

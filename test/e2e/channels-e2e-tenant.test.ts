@@ -187,11 +187,11 @@ describe.skipIf(!ENABLED)(
         120_000,
         "rabbitmq accepting ping",
       );
-      for (const app of ["sales_api", "ship_api"] as const) {
+      for (const app of ["sales-api", "ship-api"] as const) {
         installGeneratedProject(join(dir, "out", app), { flags: [], timeout: 420_000 });
       }
-      boot("sales_api", SALES_PORT, "sales_api");
-      boot("ship_api", SHIP_PORT, "ship_api");
+      boot("sales-api", SALES_PORT, "sales_api");
+      boot("ship-api", SHIP_PORT, "ship_api");
       await waitFor(ready(SALES_PORT), 60_000, "salesApi /ready");
       await waitFor(ready(SHIP_PORT), 60_000, "shipApi /ready");
     }, 600_000);

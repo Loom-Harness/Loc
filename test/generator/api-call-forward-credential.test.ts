@@ -49,7 +49,7 @@ system S {
 async function callerFiles(caller: Platform, calleeAuth: boolean): Promise<string> {
   const files = await generateSystemFiles(model({ caller, callerAuth: true, calleeAuth }));
   return [...files.entries()]
-    .filter(([path]) => path.startsWith("shop_svc/"))
+    .filter(([path]) => path.startsWith("shop-svc/"))
     .map(([, content]) => content)
     .join("\n\n");
 }

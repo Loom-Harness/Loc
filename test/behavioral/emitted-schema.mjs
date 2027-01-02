@@ -18,8 +18,11 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const { PLATFORM_ROLE_SQL } = await import(new URL("../../out/util/platform-role-sql.js", import.meta.url).href);
+const APP_LOGIN = fileURLToPath(new URL("../../out/util/app-login.js", import.meta.url));
+const { appLoginSql } = await import(new URL("../../out/generator/app-login-sql.js", import.meta.url).href);
 
 /** The deployable's emitted migrations folder; throws when there is none
  *  (a node deployable with a database always emits one — a missing folder is
@@ -63,11 +66,20 @@ export const MIGRATOR_IMPORT = 'import { readMigrationFiles as __readEmittedMigr
 export function applyMigrationsStmt(deplDir, pgliteVar = "pglite", database) {
   const folders = JSON.stringify(chainFoldersOf(deplDir, database));
   // The role platform work takes under `rowSecurity: on`, which the shipped runner makes.
-  // No policy holds here: the app's login is a superuser.
+  // No policy holds until `onAppLoginExpr`: the database signs in as a superuser.
   const platformRole = existsSync(join(deplDir, "platform/row-seat.ts"))
     ? ` await ${pgliteVar}.exec(${JSON.stringify(PLATFORM_ROLE_SQL)});`
     : "";
   return `for (const __f of ${folders}) for (const __m of __readEmittedMigrations({ migrationsFolder: __f })) for (const __q of __m.sql) if (__q.trim()) await ${pgliteVar}.exec(__q);${platformRole}`;
+}
+
+/** Expression: `appVar`, an app that has started on `pgliteVar`, on a login that the policies
+ *  of `rowSecurity: on` hold; the app itself where the model has none. */
+export function onAppLoginExpr(deplDir, pgliteVar = "pglite", appVar = "app") {
+  const security = join(deplDir, "migrations/row-security.json");
+  const sql = appLoginSql(existsSync(security) ? readFileSync(security, "utf8") : undefined);
+  if (sql === undefined) return appVar;
+  return `await (await import(${JSON.stringify(APP_LOGIN)})).onAppLogin(${pgliteVar}, ${JSON.stringify(sql)}, ${appVar})`;
 }
 
 /** Import line for `schemaAgreementStmt` (string-templated harness entry). */

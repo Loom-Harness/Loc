@@ -17,7 +17,7 @@
 // wrappers are emitted.
 // ---------------------------------------------------------------------------
 
-import type { DataSourceIR, StorageIR } from "../../ir/types/loom-ir.js";
+import type { ResourceIR, StorageIR } from "../../ir/types/loom-ir.js";
 import type { EmitCtx, Lines } from "./types.js";
 
 export interface ResourceAdapter {
@@ -45,7 +45,7 @@ export interface ResourceAdapter {
    *  instantiate at boot.  No call-sites are emitted (those are a
    * workflow-level concern — RFC §). */
   emitClientModule(
-    resources: readonly DataSourceIR[],
+    resources: readonly ResourceIR[],
     physicalStores: readonly StorageIR[],
     ctx: EmitCtx,
   ): Lines;

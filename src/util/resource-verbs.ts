@@ -11,7 +11,7 @@
 // `signedUrl` / `delete`, plus the `queue` / `api` verbs, land in 4b —
 // add a row here and an `emitOperation` arm in each adapter.
 
-import type { DataSourceKind, LoomInterface } from "../ir/types/loom-ir.js";
+import type { LoomInterface, ResourceKind } from "../ir/types/loom-ir.js";
 
 /** A primitive type name as it appears in a verb signature, plus the
  *  `?`-optional and `[]`-array shapes the vocabulary needs. */
@@ -24,7 +24,7 @@ export interface VerbParam {
 
 export interface ResourceVerbDef {
   /** Infra kind the verb belongs to (objectStore / queue / api). */
-  readonly kind: DataSourceKind;
+  readonly kind: ResourceKind;
   /** The method name written in source (`files.put(...)`). */
   readonly verb: string;
   /** Capability the bound sourceType must offer for this verb (RFC §5). */
@@ -157,12 +157,12 @@ export const RESOURCE_VERBS: readonly ResourceVerbDef[] = [
 ];
 
 /** Look up a verb definition by (kind, verb), or `undefined`. */
-export function findVerb(kind: DataSourceKind, verb: string): ResourceVerbDef | undefined {
+export function findVerb(kind: ResourceKind, verb: string): ResourceVerbDef | undefined {
   return RESOURCE_VERBS.find((v) => v.kind === kind && v.verb === verb);
 }
 
 /** The verb names admissible for a kind, sorted — for diagnostics. */
-export function verbsForKind(kind: DataSourceKind): string[] {
+export function verbsForKind(kind: ResourceKind): string[] {
   return RESOURCE_VERBS.filter((v) => v.kind === kind)
     .map((v) => v.verb)
     .sort();

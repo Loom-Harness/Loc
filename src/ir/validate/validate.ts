@@ -192,7 +192,6 @@ import {
   validateCrossContextRepositoryProjections,
   validateCurrentUserNeedsAuthUi,
   validateDapperSupport,
-  validateDataSourceCoverage,
   validateDefaultDeny,
   validateDocumentAggregationFilters,
   validateDotnetNameCollisions,
@@ -218,6 +217,7 @@ import {
   validateReactIdReferences,
   validateRelayTargetNotSubscribed,
   validateResourceConfig,
+  validateResourceCoverage,
   validateRowSecurity,
   validateSavingShapeSupport,
   validateSingleStoragePerType,
@@ -426,7 +426,7 @@ function validateLoomModelIn(
     validateComposeUniqueness(sys, diags);
     validateGatewayParts(sys, diags);
     perTenancy(sys, diags, validateDuplicateTables);
-    validateDataSourceCoverage(sys, diags);
+    validateResourceCoverage(sys, diags);
     validateRowSecurity(sys, diags);
     validateSingleStoragePerType(sys, diags);
     validateContextSingleHost(sys, diags);

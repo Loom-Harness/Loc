@@ -180,7 +180,7 @@ export function buildResourceClasses(sys: SystemIR | undefined): Map<string, str
   const out = emissionSink("generator/dotnet/workflow-emit");
   if (!sys) return out;
   const storeType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
-  for (const r of sys.dataSources) {
+  for (const r of sys.resources) {
     const sourceType = storeType.get(r.storageName);
     if (sourceType && dotnetResourceAdapterFor(sourceType)) {
       out.set(r.name, resourceClassName(sourceType));
@@ -1497,7 +1497,7 @@ function renderHandler(
   const corrParam = commandCreateCorrelationParam(wf);
   const wfThis = corrParam ? "state" : "this";
   // Effective isolation: workflow's `transactional: <level>` wins; else
-  // the state-kind dataSource for this context's `isolationLevel:`; else
+  // the state-kind resource for this context's `isolationLevel:`; else
   // undefined (connection default applies at runtime).
   const effectiveIsolation = bodyIsolation({ kind: "workflow", wf }, ctx, sys).level;
   // Workflow handler emits domain-logic statements via renderCsExpr and

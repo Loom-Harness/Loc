@@ -52,7 +52,7 @@ describe("react — scaffolded boolean cells render readable text", () => {
     // Display pages only — list/detail render values; new/edit forms use a
     // <Switch> control, which legitimately doesn't go through the cell ternary.
     const displayPages = [...files.entries()].filter(
-      ([p]) => p.startsWith("web_app/") && /\/pages\/.*\/(list|detail)\.tsx$/.test(p),
+      ([p]) => p.startsWith("web-app/") && /\/pages\/.*\/(list|detail)\.tsx$/.test(p),
     );
     const onCallPages = displayPages.filter(([, c]) => c.includes("onCall"));
     expect(onCallPages.length, "list + detail both render onCall").toBe(2);

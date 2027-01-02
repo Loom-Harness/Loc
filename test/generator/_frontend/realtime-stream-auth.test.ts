@@ -94,7 +94,7 @@ async function frontendFiles(src: string): Promise<Map<string, string>> {
   const all = await generateSystemFiles(src);
   const out = new Map<string, string>();
   for (const [p, c] of all) {
-    if (p.startsWith("web_app/")) out.set(p.slice("web_app/".length), c);
+    if (p.startsWith("web-app/")) out.set(p.slice("web-app/".length), c);
   }
   return out;
 }
@@ -144,7 +144,7 @@ describe("realtime SSE stream carries the api client's credential (M-T4.12)", ()
     // (`/api/...`), where a cookie flows either way.  It states the credential
     // anyway so the contract does not silently depend on that.
     const all = await generateSystemFiles(authedSystem("feliz"));
-    const app = all.get("web_app/src/App.fs") ?? "";
+    const app = all.get("web-app/src/App.fs") ?? "";
     expect(app).not.toBe("");
     expect(app).toContain('[<Fable.Core.Emit("new EventSource($0, { withCredentials: true })")>]');
   });

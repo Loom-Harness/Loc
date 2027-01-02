@@ -1,4 +1,4 @@
-// dataSource.schema → Drizzle pgSchema /
+// resource.schema → Drizzle pgSchema /
 // table factory routing.
 //
 // Mirrors test/generator/dotnet/dotnet-datasource-schema.test.ts on
@@ -18,7 +18,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
-const baseSystem = (dataSourceClauses: string, dataSourceNames: string) => `
+const baseSystem = (resourceClauses: string, resourceNames: string) => `
 system Sys {
   subdomain Sales {
     context Orders has handlers {
@@ -32,11 +32,11 @@ system Sys {
     }
   }
   storage primary { type: postgres }
-  ${dataSourceClauses}
+  ${resourceClauses}
   deployable api {
     platform: node
     contexts: [Orders]
-    resources: [${dataSourceNames}]
+    resources: [${resourceNames}]
     port: 3000
   serves: none
   }

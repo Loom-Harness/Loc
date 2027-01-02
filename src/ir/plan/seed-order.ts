@@ -15,8 +15,8 @@ import { foreignReferences } from "./ref-scope.js";
 function referencedContexts(
   contexts: readonly BoundedContextIR[],
   deployment: {
-    sys: Pick<SystemIR, "dataSources">;
-    dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">;
+    sys: Pick<SystemIR, "resources">;
+    dep: Pick<DeployableIR, "contextNames" | "resourceNames">;
   },
 ): Map<string, Set<string>> {
   return new Map(

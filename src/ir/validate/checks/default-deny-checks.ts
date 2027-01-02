@@ -17,7 +17,7 @@ import { aggregateSegment } from "../../util/api-surface.js";
 import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
 import { esCreateGateUnsupportedOn, isDerivedGate } from "../../util/op-gates.js";
 import { byIdRouteFind } from "../../util/read-gates.js";
-import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { aggregateIsEventSourced } from "../../util/resolve-resource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { skippedReadGate } from "./projection-read-gate-checks.js";
 // Page/component `derived name: T = expr` bindings are supported on every

@@ -5,7 +5,7 @@
 // rule (`src/ir/plan/command-bus.ts`), restated over the AST; a record with
 // none or several types as nothing (`loom.workflow-send-handler` names why).
 
-import { upperFirst } from "../util/naming.js";
+import { startRecordName } from "../util/start-record.js";
 import {
   type BoundedContext,
   isCommandHandler,
@@ -41,7 +41,7 @@ export function sendAnswer(ctx: BoundedContext, record: string): SendAnswer | un
     } else if (isWorkflow(m)) {
       // A positional primary create catches the implicit `Start<W>` record,
       // unless the context declares a record of that name.
-      const implicit = record === `Start${upperFirst(m.name)}` && !declared;
+      const implicit = record === startRecordName(m.name) && !declared;
       for (const c of m.members) {
         if (c.$type !== "WorkflowCreateDecl" || c.correlation) continue;
         const positional = implicit && !c.name && !isRecordParam(c.params, record);

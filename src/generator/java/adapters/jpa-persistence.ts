@@ -6,7 +6,7 @@
 //
 // The adapter carries NO capability answers (supports /
 // supportedStrategies / supportedShapes): nothing in src/ would read them, and
-// the dataSource validation runs off the sourceType registry.  See
+// the resource validation runs off the sourceType registry.  See
 // `_adapters/persistence-surface.ts`.
 // ---------------------------------------------------------------------------
 

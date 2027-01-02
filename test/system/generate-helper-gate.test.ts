@@ -56,8 +56,8 @@ describe("generateSystemFiles — the fixture gate", () => {
   });
 
   it("refuses an IR-validation error (phase ⑦), naming the phase AND the code", async () => {
-    // Drop the dataSource binding: the deployable hosts an aggregate with no
-    // matching dataSource.  This is the single largest class the M-T9.34 drain
+    // Drop the resource binding: the deployable hosts an aggregate with no
+    // matching resource.  This is the single largest class the M-T9.34 drain
     // cleared (636 generations), so it is the one worth freezing.
     const err = await generateSystemFiles(VALID.replace(" resources: [cState],", "")).catch(
       (e: Error) => e,

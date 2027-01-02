@@ -31,12 +31,12 @@
 import { descriptorFor } from "../../platform/metadata.js";
 import { snake } from "../../util/naming.js";
 import { databaseUrlEnvs } from "../../util/runtime-wire-names.js";
-import { serviceSlug } from "../../util/service-slug.js";
+import { identifierSlug } from "../../util/service-slug.js";
 import type { DeployableIR } from "../types/deployment.js";
 import type { SystemIR } from "../types/system.js";
 
 type Topology = Pick<SystemIR, "deployables">;
-type Bindings = Pick<SystemIR, "dataSources" | "storages">;
+type Bindings = Pick<SystemIR, "resources" | "storages">;
 
 /** The resource kinds whose rows live in a deployable's database. */
 export const DATABASE_RESOURCE_KINDS: ReadonlySet<string> = new Set(["state", "eventLog"]);
@@ -56,7 +56,7 @@ export interface DatabaseBinding {
  *  has no database. */
 export function databaseOf(_sys: Topology, d: DeployableIR): DatabaseBinding | undefined {
   if (!d.platform || !descriptorFor(d.platform).needsDb) return undefined;
-  return { name: serviceSlug(d.name), primary: true };
+  return { name: identifierSlug(d.name), primary: true };
 }
 
 /** The Postgres storages the deployable's database bindings use, in
@@ -64,8 +64,8 @@ export function databaseOf(_sys: Topology, d: DeployableIR): DatabaseBinding | u
 function databaseStorages(sys: Partial<Bindings>, d: DeployableIR): string[] {
   const typeOf = new Map((sys.storages ?? []).map((s) => [s.name, s.type]));
   const out: string[] = [];
-  for (const dsName of d.dataSourceNames ?? []) {
-    const ds = (sys.dataSources ?? []).find((x) => x.name === dsName);
+  for (const dsName of d.resourceNames ?? []) {
+    const ds = (sys.resources ?? []).find((x) => x.name === dsName);
     if (!ds || !DATABASE_RESOURCE_KINDS.has(ds.kind)) continue;
     if (typeOf.get(ds.storageName) !== "postgres") continue;
     if (!out.includes(ds.storageName)) out.push(ds.storageName);
@@ -83,7 +83,7 @@ export function databasesOf(sys: Partial<Bindings> & Topology, d: DeployableIR):
   return storages.map((storage, i) =>
     i === 0
       ? { ...first, storage }
-      : { name: `${first.name}_${serviceSlug(storage)}`, storage, primary: false },
+      : { name: `${first.name}_${identifierSlug(storage)}`, storage, primary: false },
   );
 }
 
@@ -95,9 +95,8 @@ export function contextDatabase(
   ctx: string,
 ): DatabaseBinding | undefined {
   const all = databasesOf(sys, d);
-  const state = (sys.dataSources ?? []).find(
-    (x) =>
-      x.contextName === ctx && x.kind === "state" && (d.dataSourceNames ?? []).includes(x.name),
+  const state = (sys.resources ?? []).find(
+    (x) => x.contextName === ctx && x.kind === "state" && (d.resourceNames ?? []).includes(x.name),
   );
   return all.find((db) => state !== undefined && db.storage === state.storageName) ?? all[0];
 }

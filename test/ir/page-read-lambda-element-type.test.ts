@@ -68,7 +68,7 @@ function system(pageBody: string, unpaged = false): string {
 
 async function detailTsx(pageBody: string, unpaged = false): Promise<string> {
   return (await generateSystemFiles(system(pageBody, unpaged))).get(
-    "web_app/src/pages/detail.tsx",
+    "web-app/src/pages/detail.tsx",
   )!;
 }
 

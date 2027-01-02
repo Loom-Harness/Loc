@@ -63,7 +63,6 @@ import {
   checkContext,
   checkCreateArgs,
   checkCriteria,
-  checkDataSource,
   checkDecimalSizes,
   checkDefaultCycles,
   checkDeployable,
@@ -133,6 +132,7 @@ import {
   checkReservedBuiltinNames,
   checkReservedMemberNames,
   checkReservedTypeNames,
+  checkResource,
   checkRoles,
   checkSavePreconditions,
   checkSeeds,
@@ -836,7 +836,7 @@ export class DddValidator {
       if (mine.has(s)) guard("storage", s, () => checkStorageType(s, accept));
     }
 
-    // DataSource declaration checks.
+    // Resource declaration checks.
     //   - Names unique within the system.
     //   - kind ↔ storage.type compatibility (e.g. kind: cache
     //     requires redis or inMemory).
@@ -845,10 +845,10 @@ export class DddValidator {
     //   - storage-shaped knobs (schema, keyPrefix)
     //     match the resolved storage's type.
     // See `src/language/validators/resource.ts`.
-    const dataSources = composed.filter((sm) => sm.$type === "Resource") as Resource[];
-    const dataSourceNamesSeen = new Map<string, Resource>();
-    for (const ds of dataSources) {
-      const prior = dataSourceNamesSeen.get(ds.name);
+    const resources = composed.filter((sm) => sm.$type === "Resource") as Resource[];
+    const resourceNamesSeen = new Map<string, Resource>();
+    for (const ds of resources) {
+      const prior = resourceNamesSeen.get(ds.name);
       if (prior) {
         localOnly("error", diagMessage("loom.duplicate-resource", { name: ds.name }), {
           node: ds,
@@ -856,9 +856,9 @@ export class DddValidator {
           code: "loom.duplicate-resource",
         });
       } else {
-        dataSourceNamesSeen.set(ds.name, ds);
+        resourceNamesSeen.set(ds.name, ds);
       }
-      if (mine.has(ds)) guard("datasource", ds, () => checkDataSource(ds, accept));
+      if (mine.has(ds)) guard("resource", ds, () => checkResource(ds, accept));
     }
 
     for (const sm of own) {

@@ -5,7 +5,7 @@
 //      lowercase field named `file` still parses (only capital `File` and
 //      `localDisk` are keywords).
 //   2. VALIDATE — a File-bearing aggregate on a deployable with no objectStore
-//      dataSource is `loom.file-field-needs-object-storage`.
+//      resource is `loom.file-field-needs-object-storage`.
 //   3. IR — a `File` property lands in `wireShape` as the primitive `File`.
 
 import { describe, expect, it } from "vitest";
@@ -80,7 +80,7 @@ describe("File primitive — object-storage validation", () => {
     expect(errs[0]).toContain("File");
   });
 
-  it("accepts a File-bearing aggregate when an objectStore dataSource is bound", async () => {
+  it("accepts a File-bearing aggregate when an objectStore resource is bound", async () => {
     const errs = await irErrors(
       fileSystem({ objectStore: true }),
       "loom.file-field-needs-object-storage",

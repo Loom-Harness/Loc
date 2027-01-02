@@ -117,10 +117,10 @@ function demoInviteId(i: number): string {
   return `00000000-0000-4000-8000-0000000de${String(i + 1).padStart(3, "0")}`;
 }
 
-/** The registry context's `state` dataSource is backed by Postgres — the raw
+/** The registry context's `state` resource is backed by Postgres — the raw
  *  seed path renders Postgres SQL. */
 function registryOnPostgres(contextName: string, sys: SystemIR): boolean {
-  const ds = sys.dataSources.find((d) => d.contextName === contextName && d.kind === "state");
+  const ds = sys.resources.find((d) => d.contextName === contextName && d.kind === "state");
   if (!ds) return false;
   return sys.storages.find((s) => s.name === ds.storageName)?.type === "postgres";
 }

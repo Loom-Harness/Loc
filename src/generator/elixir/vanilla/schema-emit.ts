@@ -28,10 +28,7 @@ import type {
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
-import {
-  effectiveSavingShape,
-  resolveDataSourceConfig,
-} from "../../../ir/util/resolve-datasource.js";
+import { effectiveSavingShape, resolveResourceConfig } from "../../../ir/util/resolve-resource.js";
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
 import { elixirString, snake, upperFirst } from "../../../util/naming.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
@@ -77,7 +74,7 @@ export function usesRelationalContainments(
   sys?: SystemIR,
 ): boolean {
   if (agg.contains.length === 0) return false;
-  const resolved = sys ? resolveDataSourceConfig(agg as EnrichedAggregateIR, ctx, sys) : undefined;
+  const resolved = sys ? resolveResourceConfig(agg as EnrichedAggregateIR, ctx, sys) : undefined;
   return effectiveSavingShape(agg as EnrichedAggregateIR, resolved) === "relational";
 }
 
@@ -107,12 +104,12 @@ export function emitVanillaSchemas(
     const ctxSnake = snake(ctx.name);
     const appSnake = appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
     // The Postgres schema the table lands in (the migration creates it with
-    // the SAME `resolveDataSourceConfig(...).schema` — owning context's schema
+    // the SAME `resolveResourceConfig(...).schema` — owning context's schema
     // by default).  Setting `@schema_prefix` makes every Repo query/insert
     // through this module schema-qualified; without it Ecto hits `public.<t>`
     // while the migration created `<schema>.<t>`, so every query 500s.
     const schemaPrefix = sys
-      ? resolveDataSourceConfig(agg as EnrichedAggregateIR, ctx, sys)?.schema
+      ? resolveResourceConfig(agg as EnrichedAggregateIR, ctx, sys)?.schema
       : undefined;
     const isDoc = isVanillaDocAgg(agg, ctx, sys);
     const schemaModule = isDoc

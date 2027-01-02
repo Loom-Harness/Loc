@@ -104,10 +104,6 @@ export function runContainer(image, ports, env = {}, cmd = [], kind = "broker") 
   return { id, hostPorts };
 }
 
-/** The compose service name of a storage (`src/util/resource-env.ts`'s
- *  `storageServiceHost`: snake_case, lower). */
-const serviceSlug = (storageName) => storageName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-
 /** A compose scalar as written by `generate system`: bare, or a JSON-style
  *  double-quoted string. */
 function composeScalar(raw) {
@@ -156,6 +152,7 @@ async function withGenerated(opts) {
   if (!existsSync(composePath)) return opts;
   const compose = readFileSync(composePath, "utf8");
   const names = await envNames();
+  const { serviceSlug } = await import(new URL("../../../out/util/service-slug.js", import.meta.url).href);
   const slug = serviceSlug(opts.storage.name);
   const out = { ...opts };
   const defsPath = [opts.storage.name, slug]

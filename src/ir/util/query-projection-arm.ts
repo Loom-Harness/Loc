@@ -59,7 +59,7 @@ import { loweredAggregate } from "../types/lowered.js";
 import { groupedAggregates, wholeTableAggregates } from "./projection-aggregate.js";
 import { resolveProjectionColumn, sourceMemberChain } from "./projection-column.js";
 import { projectionSourceAggregate } from "./projection-source.js";
-import { effectiveSavingShape, resolveDataSourceConfig } from "./resolve-datasource.js";
+import { effectiveSavingShape, resolveResourceConfig } from "./resolve-resource.js";
 import { TENANT_OWNED_CAPABILITY } from "./tenant-stance.js";
 import { walkExprDeep } from "./walk.js";
 
@@ -171,7 +171,7 @@ export function columnlessProjectionSource(
   }
   const shape = effectiveSavingShape(
     agg,
-    sys ? resolveDataSourceConfig(agg, srcCtx, sys) : undefined,
+    sys ? resolveResourceConfig(agg, srcCtx, sys) : undefined,
   );
   if (shape === "document") {
     // A document table is the `(id, data, version)` triple and nothing else
@@ -217,7 +217,7 @@ export function documentAggregationSource(
   const agg = home.agg as EnrichedAggregateIR;
   const shape = effectiveSavingShape(
     agg,
-    sys ? resolveDataSourceConfig(agg, home.ctx, sys) : undefined,
+    sys ? resolveResourceConfig(agg, home.ctx, sys) : undefined,
   );
   return shape === "document" ? agg : undefined;
 }

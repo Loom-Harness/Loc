@@ -7,7 +7,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { BoundedContextIR, EnrichedAggregateIR, SystemIR } from "../../types/loom-ir.js";
-import { effectiveSavingShape, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
+import { effectiveSavingShape, resolveResourceConfig } from "../../util/resolve-resource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -73,7 +73,7 @@ export function validateDapperSupport(sys: SystemIR, diags: LoomDiagnostic[]): v
         // `<agg>_events` stream + fold reuse the persistence-agnostic
         // domain/CQRS layer.  An event-sourced aggregate has no state table,
         // so the `shape: ...` axis is moot — skip that check for it.
-        const shape = effectiveSavingShape(a, resolveDataSourceConfig(a, ctx, sys));
+        const shape = effectiveSavingShape(a, resolveResourceConfig(a, ctx, sys));
         // shape: document IS supported (D-DOCUMENT-AXIS, Dapper edition): the
         // whole aggregate persists as one JSONB `data` blob (a `(id, data,
         // version)` table), reusing the persistence-agnostic ToSnapshot/

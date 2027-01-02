@@ -12,15 +12,15 @@
 import { descriptorFor } from "../../platform/metadata.js";
 import type {
   BoundedContextIR,
-  DataSourceIR,
   DeclaredSystemIR,
   DeployableIR,
+  ResourceIR,
 } from "../types/loom-ir.js";
 import { apiSubdomains } from "./api-scope.js";
 
 export interface ApiResourceBinding {
   /** The `resource` declaration doing the binding. */
-  readonly resource: DataSourceIR;
+  readonly resource: ResourceIR;
   /** The `api` it binds (`resource.apiName`). */
   readonly apiName: string;
   /** The backend deployable that `serves:` that api — the call's target. */
@@ -37,8 +37,8 @@ export function apiResourceBindings(
   sys: DeclaredSystemIR,
 ): ApiResourceBinding[] {
   const out: ApiResourceBinding[] = [];
-  for (const name of deployable.dataSourceNames) {
-    const resource = sys.dataSources.find((r) => r.name === name);
+  for (const name of deployable.resourceNames) {
+    const resource = sys.resources.find((r) => r.name === name);
     if (!resource?.apiName) continue;
     const servers = sys.deployables.filter(
       (d) => d.serves.includes(resource.apiName as string) && !descriptorFor(d.platform).isFrontend,

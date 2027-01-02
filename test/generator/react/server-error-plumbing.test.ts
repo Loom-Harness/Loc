@@ -49,7 +49,7 @@ system Acme {
 describe("react — server-error plumbing matches the API client", () => {
   it("ApiError carries the parsed body, and rawFetch passes it through", async () => {
     const files = await generateSystemFiles(SRC);
-    const client = files.get("web_app/src/api/client.ts");
+    const client = files.get("web-app/src/api/client.ts");
     expect(client, "api/client.ts").toBeDefined();
     // ApiError must retain the parsed response body (the ProblemDetails),
     // not just status + message.
@@ -60,7 +60,7 @@ describe("react — server-error plumbing matches the API client", () => {
 
   it("applyServerErrors reads the thrown error's status/body, not a .response envelope", async () => {
     const files = await generateSystemFiles(SRC);
-    const ase = files.get("web_app/src/lib/apply-server-errors.ts");
+    const ase = files.get("web-app/src/lib/apply-server-errors.ts");
     expect(ase, "lib/apply-server-errors.ts").toBeDefined();
     // The axios-style `.response` envelope was the bug — the client never sets it.
     expect(ase).not.toContain(".response");

@@ -41,7 +41,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { pyFile } from "../../_helpers/python-layout.js";
 
-const REPO = "ops_svc/app/db/repositories/work_order_repository.py";
+const REPO = "ops-svc/app/db/repositories/work_order_repository.py";
 
 function system(body: string): string {
   return `system Acme {

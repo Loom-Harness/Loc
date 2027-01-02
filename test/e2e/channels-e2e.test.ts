@@ -179,7 +179,7 @@ describe.skipIf(!ENABLED)(`cross-deployable broker delivery (channels-e2e, ${LEG
       redisUrl = `redis://localhost:${REDIS_PORT}`;
     }
 
-    for (const app of ["sales_api", "ship_api"] as const) {
+    for (const app of ["sales-api", "ship-api"] as const) {
       installGeneratedProject(join(dir, "out", app), { flags: [], timeout: 420_000 });
     }
     const boot = (app: string, port: number, db: string): void => {
@@ -207,8 +207,8 @@ describe.skipIf(!ENABLED)(`cross-deployable broker delivery (channels-e2e, ${LEG
       child.stderr?.on("data", sink);
       apps.push(child);
     };
-    boot("sales_api", SALES_PORT, "sales_api");
-    boot("ship_api", SHIP_PORT, "ship_api");
+    boot("sales-api", SALES_PORT, "sales_api");
+    boot("ship-api", SHIP_PORT, "ship_api");
     await waitFor(ready(SALES_PORT), 60_000, "salesApi /ready");
     await waitFor(ready(SHIP_PORT), 60_000, "shipApi /ready");
   }, 600_000);
@@ -245,12 +245,12 @@ describe.skipIf(!ENABLED)(`cross-deployable broker delivery (channels-e2e, ${LEG
       body: JSON.stringify({ customerId: "c1", status: "Draft" }),
     });
     if (createRes.status !== 201) {
-      const tail = readFileSync(join(dir, "sales_api.log"), "utf8")
+      const tail = readFileSync(join(dir, "sales-api.log"), "utf8")
         .split("\n")
         .slice(-12)
         .join("\n");
       throw new Error(
-        `create -> ${createRes.status}: ${await createRes.text()}\n--- sales_api log tail ---\n${tail}`,
+        `create -> ${createRes.status}: ${await createRes.text()}\n--- sales-api log tail ---\n${tail}`,
       );
     }
     const { id } = (await createRes.json()) as { id: string };
@@ -291,7 +291,7 @@ describe.skipIf(!ENABLED)(`cross-deployable broker delivery (channels-e2e, ${LEG
     producer: `http://localhost:${SALES_PORT}`,
     consumer: `http://localhost:${SHIP_PORT}`,
     postgres: PG_NAME,
-    logs: () => readFileSync(join(dir, "ship_api.log"), "utf8"),
+    logs: () => readFileSync(join(dir, "ship-api.log"), "utf8"),
   });
 
   it("carries a timer tick to a consumer on another deployable", async () => {

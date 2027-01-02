@@ -8,7 +8,7 @@
 // 4c-Phoenix parity: same closed verb vocabulary, vendor-neutral source
 // → Elixir emission.  S3 via :ex_aws_s3, queue via :amqp, api via :req.
 
-import type { DataSourceIR, StorageIR } from "../../../ir/types/loom-ir.js";
+import type { ResourceIR, StorageIR } from "../../../ir/types/loom-ir.js";
 import { emissionSink } from "../../../util/emission-sink.js";
 import { elixirString, snake, upperFirst } from "../../../util/naming.js";
 import {
@@ -27,7 +27,7 @@ export interface PhoenixResourceAdapter {
   hexDeps(): Record<string, string>;
   /** A full Elixir helper module for the resources of this kind. */
   emitClientModule(
-    resources: readonly DataSourceIR[],
+    resources: readonly ResourceIR[],
     stores: readonly StorageIR[],
     appModule: string,
   ): string;
@@ -42,7 +42,7 @@ function cfg(store: StorageIR | undefined, key: string): string | undefined {
  *  silently, so both sides read one helper. */
 const envVar = resourceEnvUrlVar;
 
-function storeOf(resource: DataSourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
+function storeOf(resource: ResourceIR, stores: readonly StorageIR[]): StorageIR | undefined {
   return stores.find((s) => s.name === resource.storageName);
 }
 
@@ -219,7 +219,7 @@ const restApiPhoenixAdapter: PhoenixResourceAdapter = {
   },
 };
 
-function mailFrom(r: DataSourceIR, stores: readonly StorageIR[]): string {
+function mailFrom(r: ResourceIR, stores: readonly StorageIR[]): string {
   return cfg(storeOf(r, stores), "from") ?? "no-reply@example.test";
 }
 
@@ -231,7 +231,7 @@ function envStem(resourceName: string): string {
 /** Shared prelude for a Swoosh mailer module: `import Swoosh.Email` and,
  *  per resource, the `@<fn>_from` attribute + a `<fn>_email/3` builder. */
 function mailerEmailBuilders(
-  resources: readonly DataSourceIR[],
+  resources: readonly ResourceIR[],
   stores: readonly StorageIR[],
 ): string[] {
   return resources.flatMap((r) => {
@@ -495,7 +495,7 @@ export function phoenixResourceAdapterFor(sourceType: string): PhoenixResourceAd
  *  Hex deps for every consumable resource in the system.  Empty when the
  *  deployable wires none. */
 export function emitPhoenixResourceFiles(
-  sys: { dataSources: readonly DataSourceIR[]; storages: readonly StorageIR[] } | undefined,
+  sys: { resources: readonly ResourceIR[]; storages: readonly StorageIR[] } | undefined,
   appName: string,
   appModule: string,
 ): { files: Map<string, string>; hexDeps: Record<string, string> } {
@@ -503,8 +503,8 @@ export function emitPhoenixResourceFiles(
   const hexDeps: Record<string, string> = {};
   if (!sys) return { files, hexDeps };
   const storeType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
-  const bySourceType = new Map<string, DataSourceIR[]>();
-  for (const r of sys.dataSources) {
+  const bySourceType = new Map<string, ResourceIR[]>();
+  for (const r of sys.resources) {
     if (r.kind !== "objectStore" && r.kind !== "queue" && r.kind !== "api" && r.kind !== "mailer")
       continue;
     const st = storeType.get(r.storageName);
@@ -527,13 +527,13 @@ export function emitPhoenixResourceFiles(
 /** resourceName → fully-qualified helper module, for routing resource-op
  *  call sites in workflow bodies. */
 export function buildPhoenixResourceModules(
-  sys: { dataSources: readonly DataSourceIR[]; storages: readonly StorageIR[] } | undefined,
+  sys: { resources: readonly ResourceIR[]; storages: readonly StorageIR[] } | undefined,
   appModule: string,
 ): Map<string, string> {
   const out = emissionSink("generator/elixir/adapters/resource-clients");
   if (!sys) return out;
   const storeType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
-  for (const r of sys.dataSources) {
+  for (const r of sys.resources) {
     const st = storeType.get(r.storageName);
     if (st && phoenixResourceAdapterFor(st)) {
       out.set(r.name, resourceModuleName(appModule, st));

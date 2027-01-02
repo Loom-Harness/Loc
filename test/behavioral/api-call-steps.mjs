@@ -214,7 +214,7 @@ export async function runApiCallStepChecks() {
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
     process.env.ORDERS_URL = ORDERS_URL;
-    writeFileSync(entry, entrySource(join(genDir, "orders_svc"), join(genDir, "shipping_svc")));
+    writeFileSync(entry, entrySource(join(genDir, "orders-svc"), join(genDir, "shipping-svc")));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const { run } = await import(pathToFileURL(bundle).href);
     return await run();

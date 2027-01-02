@@ -10,7 +10,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
-import { resolveContextSchema } from "../../../ir/util/resolve-datasource.js";
+import { resolveContextSchema } from "../../../ir/util/resolve-resource.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import type { ApiRoute } from "../api-emit.js";

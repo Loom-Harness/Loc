@@ -33,10 +33,7 @@ import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
 import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { aggregateHasFileField } from "../../../ir/util/file-field.js";
 import type { PageNameCtx } from "../../../ir/util/page-kind.js";
-import {
-  resolveContextSchema,
-  resolveDataSourceConfig,
-} from "../../../ir/util/resolve-datasource.js";
+import { resolveContextSchema, resolveResourceConfig } from "../../../ir/util/resolve-resource.js";
 import { emissionSink, rewrite } from "../../../util/emission-sink.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { embedSpaInto } from "../../_frontend/embedded-spa.js";
@@ -310,12 +307,12 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // Plain Elixir helper fns from the shared Phoenix adapter set.  Workflows'
   // `resource-call` lowering
   // resolves `<resource>.verb(args)` against the per-resource module map.
-  // Some legacy test paths construct a SystemIR without `dataSources`/`storages`
+  // Some legacy test paths construct a SystemIR without `resources`/`storages`
   // populated; guard the call so an under-shaped sys yields an empty resource
   // set rather than throwing.
   const sysWithSources =
-    sys?.dataSources && sys?.storages
-      ? { dataSources: sys.dataSources, storages: sys.storages }
+    sys?.resources && sys?.storages
+      ? { resources: sys.resources, storages: sys.storages }
       : undefined;
   const resourceEmission = emitPhoenixResourceFiles(sysWithSources, appName, appModule);
   for (const [path, content] of resourceEmission.files) out.set(path, content);
@@ -327,7 +324,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // hence no file, no dep — when this deployable binds no in-system api.
   // Gated on `sysWithSources`, not on `sys` alone, for the SAME reason the
   // resource emission two lines up is: legacy test paths construct a SystemIR
-  // with no `dataSources`, and `apiResourceBindings` reads it unconditionally.
+  // with no `resources`, and `apiResourceBindings` reads it unconditionally.
   // `sys ? …` looks like a guard and isn't one.
   const apiBindings = sysWithSources && sys ? apiResourceBindings(deployable, sys) : [];
   const apiClients =
@@ -422,13 +419,10 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // File upload/download (M-T1.2): a hosted File field + a bound objectStore ⇒
   // mount root POST /files / GET /files/:key over that store's raw-bytes adapter.
   // The IR validator guarantees the binding.  File-free ⇒ nothing (byte-identical).
-  if (
-    sys?.dataSources &&
-    contexts.some((c) => c.aggregates.some((a) => aggregateHasFileField(a)))
-  ) {
-    const wired = new Set(deployable.dataSourceNames ?? []);
+  if (sys?.resources && contexts.some((c) => c.aggregates.some((a) => aggregateHasFileField(a)))) {
+    const wired = new Set(deployable.resourceNames ?? []);
     const storeType = new Map((sys.storages ?? []).map((s) => [s.name, s.type] as const));
-    const objStore = sys.dataSources.find((r) => wired.has(r.name) && r.kind === "objectStore");
+    const objStore = sys.resources.find((r) => wired.has(r.name) && r.kind === "objectStore");
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
     if (objStore && st) {
       apiRoutes.push(
@@ -624,7 +618,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     // contexts emit nothing (byte-identical).
     const seedMod = emitVanillaSeeds(appName, appModule, ctx, out, (aggName) => {
       const agg = ctx.aggregates.find((a) => a.name === aggName);
-      return agg ? resolveDataSourceConfig(agg, ctx, sys)?.schema : undefined;
+      return agg ? resolveResourceConfig(agg, ctx, sys)?.schema : undefined;
     });
     if (seedMod) seedModules.push(seedMod.module);
     // Domain `test "..."` blocks → ExUnit (pure-subset; see tests-emit.ts).

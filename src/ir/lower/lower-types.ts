@@ -61,11 +61,11 @@ import { exactDecimalType } from "../../util/exact-decimal.js";
 import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../../util/principal.js";
 import { canonicalUnion } from "../stdlib/unions.js";
 import type {
-  DataSourceKind,
   EntityDeclKind,
   ExprIR,
   PayloadKind,
   PermissionDeclIR,
+  ResourceKind,
   TypeIR,
   UserIR,
 } from "../types/loom-ir.js";
@@ -212,7 +212,7 @@ export interface Env {
    *  kind.  Drives resolution of an ambient resource handle
    *  (`files.put(...)`) in workflow bodies.  Undefined / empty
    *  outside a context or when none are declared for it. */
-  resources?: Map<string, DataSourceKind>;
+  resources?: Map<string, ResourceKind>;
   /** For each in-system api-bound resource in scope, the `api` it binds
    *  (M-T4.8) — resource name → api name.  A `.op(...)` call on such a handle
    *  resolves against that api's operation set (the ambient `apiOperations`
@@ -296,7 +296,7 @@ export function newEnv(
   ctx: BoundedContext,
   user?: UserIR,
   modulePermissions?: PermissionDeclIR[],
-  resources?: Map<string, DataSourceKind>,
+  resources?: Map<string, ResourceKind>,
 ): Env {
   return { ctx, locals: new Map(), user, modulePermissions, resources };
 }

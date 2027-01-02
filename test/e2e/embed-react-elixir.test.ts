@@ -162,7 +162,7 @@ describe.skipIf(!ENABLED)("Phoenix embeds a SPA — runtime e2e (LOOM_EMBED_E2E_
           cwd: repoRoot,
         },
       );
-      const projDir = path.join(outDir, "out", "phoenix_app");
+      const projDir = path.join(outDir, "out", "phoenix-app");
       expect(fs.existsSync(path.join(projDir, "mix.exs"))).toBe(true);
       // The embed wiring must have emitted the SPA project + serve files.
       expect(fs.existsSync(path.join(projDir, "assets", "package.json"))).toBe(true);

@@ -45,8 +45,8 @@ const ok = (code: string): BundleOk =>
 describe("a mock deployable in the deployable analysis", () => {
   it("boots the mock example's backend and lists it as a mock", async () => {
     const out = analyzeDeployables(await tree(MOCK_EXAMPLE));
-    expect(out.backends).toEqual(["catalog_api/http/index.ts"]);
-    expect(out.mocks).toEqual(["catalog_api"]);
+    expect(out.backends).toEqual(["catalog-api/http/index.ts"]);
+    expect(out.mocks).toEqual(["catalog-api"]);
     expect(out.unsupported).toEqual([]);
     expect(isMockDeployable(out.mocks, "catalogApi")).toBe(true);
     expect(isMockDeployable(out.mocks, "backoffice")).toBe(false);
@@ -86,8 +86,8 @@ describe("the bundle a boot starts from", () => {
 
 describe("the API suite against a mock", () => {
   it("is refused when its target is a mock, with one line saying why", () => {
-    expect(apiSuiteRefusal("catalog_api", ["catalog_api"])).toBe(MOCK.apiRefusal("catalog_api"));
-    expect(MOCK.apiRefusal("catalog_api")).not.toContain("\n");
+    expect(apiSuiteRefusal("catalog-api", ["catalog-api"])).toBe(MOCK.apiRefusal("catalog-api"));
+    expect(MOCK.apiRefusal("catalog-api")).not.toContain("\n");
   });
 
   it("runs when its target is a real backend, even beside a mock", () => {

@@ -48,10 +48,10 @@ describe("a deployable of a two-tenancy system equals its one-tenancy project", 
     "Lab",
   ] as const)("%s: the backend, its React app, its contract and its briefs", async (tenancy) => {
     const own = OWN[tenancy];
-    const dirs = [`${own}/`, `${own}_web/`, `contracts/${own}.`, `docs/briefs/${own}/`];
+    const dirs = [`${own}/`, `${own}-web/`, `contracts/${own}.`, `docs/briefs/${own}/`];
     const both = under(await generated(["Clinic", "Lab"], { web: true }), dirs);
     const one = under(await generated([tenancy], { web: true }), dirs);
-    expect(Object.keys(both).filter((p) => p.startsWith(`${own}_web/`)).length).toBeGreaterThan(20);
+    expect(Object.keys(both).filter((p) => p.startsWith(`${own}-web/`)).length).toBeGreaterThan(20);
     expect(Object.keys(both).length).toBeGreaterThan(80);
     expect(both).toEqual(one);
   });

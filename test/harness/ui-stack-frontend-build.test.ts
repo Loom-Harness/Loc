@@ -139,7 +139,7 @@ describe("preserveArtifacts", () => {
   it("copies the trace out of the tree that is about to be deleted", () => {
     const genDir = mk();
     const workDir = mk();
-    const results = join(genDir, "web_app/e2e/test-results/SalesSystem-ui-chromium");
+    const results = join(genDir, "web-app/e2e/test-results/SalesSystem-ui-chromium");
     mkdirSync(results, { recursive: true });
     writeFileSync(join(results, "trace.zip"), "PK-not-really");
     writeFileSync(join(results, "error-context.md"), "# page snapshot");
@@ -155,7 +155,7 @@ describe("preserveArtifacts", () => {
 
   it("is a no-op on a green run, and never throws on a missing tree", () => {
     const genDir = mk();
-    mkdirSync(join(genDir, "web_app/dist"), { recursive: true });
+    mkdirSync(join(genDir, "web-app/dist"), { recursive: true });
     expect(preserveArtifacts(genDir, mk())).toEqual([]);
     expect(preserveArtifacts(join(genDir, "gone"), mk())).toEqual([]);
   });

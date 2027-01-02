@@ -3,8 +3,8 @@
   "doc": "channels",
   "backends": "ALL",
   "deployables": [
-    "sales_api",
-    "ship_api"
+    "sales-api",
+    "ship-api"
   ],
   "note": "the consumer deployable has a fold and no reactor.  The channel plan's `consumesFromBroker` counts the fold, so every backend emits and starts a broker consumer on `shipApi`; a backend that keys the consumer on a non-projection subscription emits none and the projection never folds.  The behavioural cell (place on salesApi → OrderBook row on shipApi) needs the broker sidecar.",
   "apiCaller": {

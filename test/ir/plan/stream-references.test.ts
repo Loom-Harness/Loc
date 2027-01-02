@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { sharesDatabase } from "../../../src/ir/plan/gathered-read.js";
 import { streamHolders } from "../../../src/ir/plan/ref-scope.js";
-import type { DataSourceIR } from "../../../src/ir/types/loom-ir.js";
+import type { ResourceIR } from "../../../src/ir/types/loom-ir.js";
 import { contextDatabase } from "../../../src/ir/util/databases.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
@@ -123,8 +123,8 @@ describe("references of an event-sourced aggregate", () => {
 
 describe("the database a context that keeps only an event log lives in", () => {
   const bind = (name: string, contextName: string, kind: string, storageName: string) =>
-    ({ name, contextName, kind, storageName }) as DataSourceIR;
-  const dataSources = [
+    ({ name, contextName, kind, storageName }) as ResourceIR;
+  const resources = [
     bind("a", "Near", "state", "pg"),
     bind("b", "Far", "state", "far"),
     bind("c", "Log", "eventLog", "pg"),
@@ -132,7 +132,7 @@ describe("the database a context that keeps only an event log lives in", () => {
     bind("e", "Files", "objectStore", "s3"),
   ];
   const shares = (x: string, y: string, names = ["a", "b", "c", "d", "e"]) =>
-    sharesDatabase({ dataSourceNames: names }, { dataSources }, x, y);
+    sharesDatabase({ resourceNames: names }, { resources }, x, y);
 
   it("is the deployable's first, whichever storage the log names", () => {
     expect(shares("Log", "Near")).toBe(true);
@@ -140,14 +140,14 @@ describe("the database a context that keeps only an event log lives in", () => {
     expect(shares("FarLog", "Near")).toBe(true);
     // As the generated app opens it.
     const sys = {
-      dataSources,
+      resources,
       storages: ["pg", "far"].map((name) => ({ name, type: "postgres" })),
       deployables: [],
     } as unknown as Parameters<typeof contextDatabase>[0];
     const dep = {
       name: "d",
       platform: "node",
-      dataSourceNames: ["a", "b", "c", "d", "e"],
+      resourceNames: ["a", "b", "c", "d", "e"],
     } as unknown as Parameters<typeof contextDatabase>[1];
     for (const ctx of ["Log", "FarLog"]) expect(contextDatabase(sys, dep, ctx)?.storage).toBe("pg");
   });

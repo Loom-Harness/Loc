@@ -49,7 +49,7 @@ import { platformFor } from "../platform/registry.js";
 import type { SkeletonShell } from "../platform/surface.js";
 import { emissionSink } from "../util/emission-sink.js";
 import { inLanguageOf } from "../util/naming.js";
-import { serviceSlug } from "../util/service-slug.js";
+import { identifierSlug, serviceSlug } from "../util/service-slug.js";
 import { TOOLCHAIN_VERSION } from "../util/toolchain-version.js";
 import { ARTIFACT_PATHS, openApiPath } from "./artifact-paths.js";
 import { systemBriefs } from "./briefs.js";
@@ -392,7 +392,7 @@ function renderHarnessReadme(): string {
 const ROW_SECURITY_SQL = "schema/row-security.sql";
 
 /** The login the policies name, as the generated compose stack spells it. */
-const runtimeLogin = (deployable: string): string => `${serviceSlug(deployable)}_runtime`;
+const runtimeLogin = (deployable: string): string => `${identifierSlug(deployable)}_runtime`;
 
 function rowSecurityOf({
   sys,

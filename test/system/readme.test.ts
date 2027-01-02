@@ -1,6 +1,6 @@
 // `README.md` at the generated system root (testability audit finding F12).
 //
-// The generated tree used to say nothing about itself: `api/`, `web_app/`,
+// The generated tree used to say nothing about itself: `api/`, `web-app/`,
 // `e2e/` and `.loom/` with no page explaining what they were, that the `e2e`
 // directories are standalone npm projects, or what state they assume.  These
 // pin the two properties that make the file worth having — it EXISTS, and it
@@ -145,15 +145,15 @@ describe("README.md — it names every deployable", () => {
   it("names both a backend and a frontend, each with its own port", async () => {
     const md = await readme(BACKEND_AND_UI);
     expect(md).toContain("| `api/` | node | 3000 |");
-    expect(md).toContain("| `web_app/` | web | 3001 |");
+    expect(md).toContain("| `web-app/` | web | 3001 |");
     // The frontend row says what it serves and who it talks to.
     expect(md).toContain("`WebApp` UI, calling `api`");
   });
 
   it("names BOTH backends of a two-backend system, each at its own port", async () => {
     const md = await readme(TWO_BACKENDS);
-    expect(md).toContain("| `orders_api/` | node | 3000 |");
-    expect(md).toContain("| `billing_api/` | node | 3100 |");
+    expect(md).toContain("| `orders-api/` | node | 3000 |");
+    expect(md).toContain("| `billing-api/` | node | 3100 |");
     expect(md).toContain("`Orders`");
     expect(md).toContain("`Billing`");
   });
@@ -254,7 +254,7 @@ describe("README.md — the test projects", () => {
 
   it("describes the frontend's Playwright project, browser install included", async () => {
     const md = await readme(BACKEND_AND_UI);
-    expect(md).toContain("### `web_app/e2e/` — browser tests");
+    expect(md).toContain("### `web-app/e2e/` — browser tests");
     expect(md).toContain("npx playwright install chromium");
     expect(md).toContain("npx playwright test");
     expect(md).toContain("E2E_BASE_URL");
@@ -312,7 +312,7 @@ describe("README.md — it is derived, not a static blob", () => {
   it("does not describe a frontend for a system that has none", async () => {
     const md = await readme(TWO_BACKENDS);
     expect(md).not.toContain("react");
-    expect(md).not.toContain("web_app");
+    expect(md).not.toContain("web-app");
     expect(md).not.toContain("browser tests");
   });
 

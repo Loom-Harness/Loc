@@ -5,12 +5,12 @@
 // Nothing it looks up may outlive the build: the finished document must have
 // the diagnostics a fresh one has.
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AstUtils, DocumentState, type LangiumDocument, URI } from "langium";
+import { AstUtils, Cancellation, DocumentState, type LangiumDocument, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { isResource, type Model, type Resource } from "../../../src/language/generated/ast.js";
 import { extractErrors } from "../../_helpers/parse.js";
@@ -80,5 +80,55 @@ describe("a request handled while its document is rebuilding", () => {
       void resourceOf(doc).context?.ref;
     });
     expect(errors).toEqual([]);
+  });
+
+  /** A project of two files: what reading every reference of `main.ddd` leaves behind, at
+   *  the moment an update of `types.ddd` has taken that file out of the index. */
+  async function readWhile(name: string, arrives: boolean): Promise<string[]> {
+    const types = join(dir, `${name}-types.ddd`);
+    const main = join(dir, `${name}.ddd`);
+    const TYPES = "enum Size { small, large }\n";
+    writeFileSync(
+      main,
+      asRoot(`import "./${name}-types.ddd"
+system Shop { subdomain Sales { context Orders { aggregate Order { size: Size  parent: Order id? } } } }
+`),
+    );
+    if (!arrives) writeFileSync(types, asRoot(TYPES));
+    const { shared } = createDddServices(NodeFileSystem);
+    const { LangiumDocuments, DocumentBuilder } = shared.workspace;
+    const doc = await LangiumDocuments.getOrCreateDocument(URI.file(main));
+    if (!arrives) await LangiumDocuments.getOrCreateDocument(URI.file(types));
+    DocumentBuilder.updateBuildOptions = { validation: true };
+    await DocumentBuilder.build(LangiumDocuments.all.toArray(), { validation: true });
+    if (arrives) {
+      // An edit of `main.ddd` whose build stops after the parse: nothing was read of it yet.
+      const source = new Cancellation.CancellationTokenSource();
+      const parsed = DocumentBuilder.onBuildPhase(DocumentState.Parsed, () => source.cancel());
+      writeFileSync(main, `${readFileSync(main, "utf8")}\n`);
+      await expect(DocumentBuilder.update([doc.uri], [], source.token)).rejects.toBeDefined();
+      parsed.dispose();
+    }
+    const hook = DocumentBuilder.onUpdate(() => {
+      for (const node of AstUtils.streamAst(doc.parseResult.value))
+        for (const { reference } of AstUtils.streamReferences(node))
+          if ("ref" in reference) void reference.ref;
+    });
+    writeFileSync(types, asRoot(`${TYPES}\n`));
+    await DocumentBuilder.update([URI.file(types)], []);
+    hook.dispose();
+    return extractErrors(doc.diagnostics);
+  }
+
+  it("a reference it reads into a file that is out of the index is linked again", async () => {
+    expect(await readWhile("edited", false)).toEqual([]);
+  });
+
+  it("a file that has just arrived is not read before it is parsed", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await readWhile("arrived", true)).toEqual([]);
+    const traces = logged.mock.calls.length;
+    logged.mockRestore();
+    expect(traces).toBe(0);
   });
 });

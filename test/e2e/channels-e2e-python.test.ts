@@ -136,8 +136,8 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, python c
       redisUrl = `redis://localhost:${REDIS_PORT}`;
     }
 
-    installGeneratedProject(join(dir, "out", "sales_api"), { flags: [], timeout: 420_000 });
-    sh("uv sync --quiet", join(dir, "out", "ship_api"));
+    installGeneratedProject(join(dir, "out", "sales-api"), { flags: [], timeout: 420_000 });
+    sh("uv sync --quiet", join(dir, "out", "ship-api"));
 
     const boot = (
       app: string,
@@ -159,12 +159,12 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, python c
       child.stderr?.on("data", sink);
       apps.push(child);
     };
-    boot("sales_api", join(dir, "out", "sales_api", "node_modules/.bin/tsx"), ["host/index.ts"], {
+    boot("sales-api", join(dir, "out", "sales-api", "node_modules/.bin/tsx"), ["host/index.ts"], {
       DATABASE_URL: pgUrl("sales_api"),
       CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
       PORT: String(SALES_PORT),
     });
-    boot("ship_api", "uv", ["run", "uvicorn", "app.main:app", "--port", String(SHIP_PORT)], {
+    boot("ship-api", "uv", ["run", "uvicorn", "app.main:app", "--port", String(SHIP_PORT)], {
       DATABASE_URL: pgUrl("ship_api", "asyncpg"),
       CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
       PORT: String(SHIP_PORT),
@@ -203,12 +203,12 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, python c
       body: JSON.stringify({ customerId: "c1", status: "Draft" }),
     });
     if (createRes.status !== 201) {
-      const tail = readFileSync(join(dir, "sales_api.log"), "utf8")
+      const tail = readFileSync(join(dir, "sales-api.log"), "utf8")
         .split("\n")
         .slice(-12)
         .join("\n");
       throw new Error(
-        `create -> ${createRes.status}: ${await createRes.text()}\n--- sales_api log tail ---\n${tail}`,
+        `create -> ${createRes.status}: ${await createRes.text()}\n--- sales-api log tail ---\n${tail}`,
       );
     }
     const { id } = (await createRes.json()) as { id: string };

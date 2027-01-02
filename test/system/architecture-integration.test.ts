@@ -129,7 +129,7 @@ describe("Architecture integration — full Acme example", () => {
 
   it("generates Home page with `useAllCustomers()` hook", async () => {
     const { files } = await build(ACME_EXPLICIT);
-    const home = files.get("web_app/src/pages/home.tsx")!;
+    const home = files.get("web-app/src/pages/home.tsx")!;
     expect(home).toBeDefined();
     expect(home).toMatch(/import \{ useCustomerList \} from "\.\.\/api\/customer";/);
     expect(home).toMatch(/const customers = useCustomerList\(\);/);
@@ -138,7 +138,7 @@ describe("Architecture integration — full Acme example", () => {
 
   it("generates CustomerNew page with `useCreateCustomer()` mutation", async () => {
     const { files } = await build(ACME_EXPLICIT);
-    const newPage = files.get("web_app/src/pages/customer-new.tsx")!;
+    const newPage = files.get("web-app/src/pages/customer-new.tsx")!;
     expect(newPage).toBeDefined();
     expect(newPage).toMatch(/import \{ useCreateCustomer \} from "\.\.\/api\/customer";/);
     expect(newPage).toMatch(/const createCustomer = useCreateCustomer\(\);/);
@@ -150,7 +150,7 @@ describe("Architecture integration — full Acme example", () => {
 
   it("generates Lookup page with parameterized `useFindAllByEmailCustomer({ email, … })`", async () => {
     const { files } = await build(ACME_EXPLICIT);
-    const lookup = files.get("web_app/src/pages/lookup.tsx")!;
+    const lookup = files.get("web-app/src/pages/lookup.tsx")!;
     expect(lookup).toBeDefined();
     expect(lookup).toMatch(/import \{ useFindAllByEmailCustomer \} from "\.\.\/api\/customer";/);
     // Object-shaped query arg — the emitted hook signature takes the
@@ -180,5 +180,5 @@ describe("Architecture integration — full Acme example", () => {
 
   // The legacy "primary storage missing" validation is gone — per
   // D-STORAGE-SPLIT, the equivalent check (a state-based aggregate's
-  // context needs a `kind: state` dataSource) lives at the IR layer.
+  // context needs a `kind: state` resource) lives at the IR layer.
 });

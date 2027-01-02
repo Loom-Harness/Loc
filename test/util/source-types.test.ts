@@ -5,7 +5,7 @@
 // Step 1.5 replaces), so the swap-in is provably behaviour-preserving.
 
 import { afterAll, describe, expect, it } from "vitest";
-import type { DataSourceKind } from "../../src/ir/types/loom-ir.js";
+import type { ResourceKind } from "../../src/ir/types/loom-ir.js";
 import {
   _unregisterSourceTypeForTests,
   configSchemaFor,
@@ -25,7 +25,7 @@ import {
  *  `objectStore` / `queue` / `api` / `mailer`, which the pre-registry validator
  *  never knew — naming the subset keeps the record EXHAUSTIVE over what this
  *  file claims to transcribe, instead of silently partial over what it does not. */
-type LegacyKind = Extract<DataSourceKind, "state" | "cache" | "eventLog">;
+type LegacyKind = Extract<ResourceKind, "state" | "cache" | "eventLog">;
 
 const LEGACY: Record<LegacyKind, string[]> = {
   state: ["postgres", "mysql", "sqlite", "inMemory"],

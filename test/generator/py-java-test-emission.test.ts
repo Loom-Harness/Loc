@@ -104,7 +104,7 @@ function line(src: string, marker: RegExp): string {
 describe("Python domain-test emitter (renderPyTestsFile)", () => {
   it("emits a pytest function with keyword-arg create + raises for toThrow", async () => {
     const files = await onPythonAndJava(CORE);
-    const src = findFile(files, /py_api\/tests\/test_project\.py$/);
+    const src = findFile(files, /py-api\/tests\/test_project\.py$/);
 
     expect(src).toContain("import pytest");
     expect(src).toContain(
@@ -127,7 +127,7 @@ describe("Python domain-test emitter (renderPyTestsFile)", () => {
 
   it("coerces typed create inputs and checks a hoisted gate against the test principal", async () => {
     const files = await onPythonAndJava(TYPED);
-    const src = findFile(files, /py_api\/tests\/test_order\.py$/);
+    const src = findFile(files, /py-api\/tests\/test_order\.py$/);
 
     const create = line(src, /Order\.create\(/);
     expect(create).toContain('customer_id=CustomerId("c1")'); // `X id` brand

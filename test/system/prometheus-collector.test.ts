@@ -45,7 +45,7 @@ describe("Prometheus collector wiring (M-T7.1)", () => {
     expect(cfg).toContain("metrics_path: /metrics");
     expect(cfg).toContain("job_name: api");
     expect(cfg).toContain('targets: ["api:3000"]');
-    expect(cfg).not.toContain("job_name: web_app");
+    expect(cfg).not.toContain("job_name: web-app");
   });
 
   it("stamps prometheus.io scrape annotations onto backend pods only (k8s + helm)", async () => {

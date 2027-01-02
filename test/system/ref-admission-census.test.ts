@@ -34,7 +34,7 @@ import {
   streamHolders,
   workflowHolders,
 } from "../../src/ir/plan/ref-scope.js";
-import { aggregateIsEventSourced } from "../../src/ir/util/resolve-datasource.js";
+import { aggregateIsEventSourced } from "../../src/ir/util/resolve-resource.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";

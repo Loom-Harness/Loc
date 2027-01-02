@@ -357,7 +357,7 @@ describe.skipIf(!ENABLED)(
 
     // File primitive (M-T1.2 / M-T4.6 §5.3) — a `File` field on a node
     // deployable bound to a `localDisk` object store.  System-mode only
-    // (storage / objectStore dataSource / endpoints are system-level).  Gates:
+    // (storage / objectStore resource / endpoints are system-level).  Gates:
     // the `File` field serialises as the fixed FileRef object in the aggregate
     // Request/Response zod, stores as a JSONB column, hydrates back through the
     // FileRef cast, and the app-level `POST /files` + `GET /files/:key` routes
@@ -438,7 +438,7 @@ describe.skipIf(!ENABLED)(
     );
 
     // The "tech showcase" system (`examples/showcase.ddd`) exercises the whole
-    // language surface; its `hono_api` deployable is the reference backend.
+    // language surface; its `hono-api` deployable is the reference backend.
     // Mirrors the dotnet gate's showcase cell — this is what catches a
     // lowering-/renderer-level break (e.g. the union-find variant-match) that
     // the narrower fixtures never exercise (S3 of
@@ -777,7 +777,7 @@ describe.skipIf(!ENABLED)(
             `node ${cli} generate system test/e2e/fixtures/ts-build/api-client-callee-types.ddd -o ${outDir}`,
             { cwd: repoRoot },
           );
-          const proj = path.join(outDir, "shipping_svc");
+          const proj = path.join(outDir, "shipping-svc");
           expect(fs.existsSync(path.join(proj, "platform", "resources", "api-clients.ts"))).toBe(
             true,
           );
@@ -937,7 +937,7 @@ describe.skipIf(!ENABLED)(
     );
 
     // Multi-context Acme ERP bundle (web/src/examples/erp): a single Hono
-    // deployable (`core_api`) hosts five bounded contexts that share an ambient
+    // deployable (`core-api`) hosts five bounded contexts that share an ambient
     // kernel (root-level value objects + enums in sibling files), a TPH
     // aggregate hierarchy, `money` events, server-managed datetimes, a
     // declarative seed and per-aggregate domain `test` blocks.  This is the
@@ -946,7 +946,7 @@ describe.skipIf(!ENABLED)(
     // a generator regression that breaks the emitted suite is caught here, not
     // only at hand-inspection time.
     compileCase(
-      "system Acme ERP (multi-context Hono) — generated core_api type-checks, bundles, and its domain tests pass",
+      "system Acme ERP (multi-context Hono) — generated core-api type-checks, bundles, and its domain tests pass",
       async () => {
         const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-erp-"));
         try {
@@ -954,9 +954,9 @@ describe.skipIf(!ENABLED)(
             `node ${cli} scaffold web/src/examples/erp/main.ddd -o ${outDir} && node ${cli} generate system web/src/examples/erp/main.ddd -o ${outDir}`,
             { cwd: repoRoot },
           );
-          // The lone Hono deployable in the bundle is `core_api`.
-          const proj = path.join(outDir, "core_api");
-          expect(fs.existsSync(path.join(proj, "package.json")), "core_api project emitted").toBe(
+          // The lone Hono deployable in the bundle is `core-api`.
+          const proj = path.join(outDir, "core-api");
+          expect(fs.existsSync(path.join(proj, "package.json")), "core-api project emitted").toBe(
             true,
           );
           // Sanity: it hosts the cross-file ambient Money VO + a generated test.

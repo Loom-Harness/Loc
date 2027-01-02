@@ -121,8 +121,8 @@ export interface AggregateIR extends Sourced {
   /** Primary truth kind declared on the aggregate's header via the
    * `persistedAs: …` modifier (D-DOCUMENT-AXIS; replaces the former
    * body `persistenceStrategy:` clause).  Values align to the
-   * `dataSource` `kind` set — `state` → `kind: state`, `eventLog` →
-   * `kind: eventLog` — so `resolve-datasource.ts` is an identity.
+   * `resource` `kind` set — `state` → `kind: state`, `eventLog` →
+   * `kind: eventLog` — so `resolve-resource.ts` is an identity.
    * Omitted in the IR when not declared in source (default `state`);
    * the IR preserves source fidelity for the AST → IR → printer
    * round-trip. */
@@ -213,7 +213,7 @@ export type InheritanceLayout = "sharedTable" | "ownTable";
 export type SavingShape = "relational" | "embedded" | "document";
 
 /** The aggregate's primary truth kind.  Named to match the
- *  `dataSource` `kind` vocabulary (`state` / `eventLog`); surfaced in
+ *  `resource` `kind` vocabulary (`state` / `eventLog`); surfaced in
  *  source as `persistedAs: state|eventLog`. */
 export type PersistenceStrategy = "state" | "eventLog";
 

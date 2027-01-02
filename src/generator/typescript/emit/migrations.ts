@@ -144,7 +144,7 @@ export function emitTypescriptMigrations(
   out: Map<string, string>,
   tables: SystemTables,
   persistence: "drizzle" | "mikroorm" = "drizzle",
-  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "resources">,
   /** The deployable keeps state in several databases (`platform/databases.ts`). */
   severalDatabases = false,
   security?: RowSecurityPlan,
@@ -208,7 +208,7 @@ const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
  *  `is appendOnly` revoke alike. */
 function renderRuntimeGrants(
   passes: readonly ChainPass[],
-  sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+  sys: Pick<SystemIR, "subdomains" | "deployables" | "resources"> | undefined,
   tables: SystemTables,
 ): string {
   const rows: { schema: string; table: string; revoke: string[]; columns?: string[] }[] = [];

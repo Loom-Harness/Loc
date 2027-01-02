@@ -195,14 +195,14 @@ function flagOn(platform: string): Promise<Map<string, string>> {
 // Deployable names run through `serviceSlug` (camelCase -> snake_case,
 // src/system/index.ts) before becoming the output path prefix.
 const SLUG_FOR: Record<string, string> = {
-  node: "hono_api",
-  dotnet: "dotnet_api",
-  python: "python_api",
-  java: "java_api",
-  elixir: "phoenix_api",
+  node: "hono-api",
+  dotnet: "dotnet-api",
+  python: "python-api",
+  java: "java-api",
+  elixir: "phoenix-api",
 };
 
-const REACT_SLUG = "react_app";
+const REACT_SLUG = "react-app";
 
 // The elixir platform's `composeService` mints a fresh cryptographically
 // random `SECRET_KEY_BASE` on every call (src/platform/elixir.ts) — a
@@ -322,7 +322,7 @@ describe("debug/sourcemap.json", () => {
       const other = withFlagMinusMap.get(path);
       expect(other, `missing ${path} in --sourcemap run`).toBeDefined();
       // The flag-on run also passes `sourceTexts`, so .cs output now carries
-      // woven `#line` directives (M7 phase 6a) and `java_api/build.gradle.kts`
+      // woven `#line` directives (M7 phase 6a) and `java-api/build.gradle.kts`
       // now carries the fenced `injectSmap` block (M10 phase 6b) — strip
       // each before the byte-identical comparison; every other extension /
       // path is untouched.
@@ -1346,7 +1346,7 @@ describe("Source Map v3 sidecars", () => {
       },
     );
 
-    const tsPath = "hono_api/orders/order.ts";
+    const tsPath = "hono-api/orders/order.ts";
     const mapPath = `${tsPath}.map`;
     const raw = files.get(mapPath);
     expect(raw, `${mapPath} not emitted`).toBeDefined();
@@ -1452,7 +1452,7 @@ describe("Source Map v3 sidecars", () => {
       sourcemap: true,
     });
 
-    const tsxPath = "react_app/src/pages/orders/list.tsx";
+    const tsxPath = "react-app/src/pages/orders/list.tsx";
     const mapPath = `${tsxPath}.map`;
     const raw = files.get(mapPath);
     expect(raw, `${mapPath} not emitted`).toBeDefined();
@@ -1484,7 +1484,7 @@ describe("JSR-45 SMAP sidecars (java)", () => {
 
     const javaPath = locateJava(
       files,
-      "java_api/src/main/java/com/loom/javaapi/features/orders/Order.java",
+      "java-api/src/main/java/com/loom/javaapi/features/orders/Order.java",
     ) as string;
     expect(javaPath, "expected the java Order.java in output").toBeDefined();
     const smapPath = `${javaPath}.smap`;
@@ -1519,10 +1519,10 @@ describe("JSR-45 SMAP sidecars (java)", () => {
     expect(dotnetHas(files, ".smap")).toBe(false);
   });
 
-  it("emits the fenced injectSmap Gradle block in java_api/build.gradle.kts whenever the recorder is present, even without sourceTexts", async () => {
+  it("emits the fenced injectSmap Gradle block in java-api/build.gradle.kts whenever the recorder is present, even without sourceTexts", async () => {
     const files = await flagOn("java");
 
-    const content = files.get("java_api/build.gradle.kts")!;
+    const content = files.get("java-api/build.gradle.kts")!;
     expect(content).toContain("// loom:sourcemap-begin");
     expect(content).toContain("// loom:sourcemap-end");
     expect(content).toContain('classpath("org.ow2.asm:asm:');

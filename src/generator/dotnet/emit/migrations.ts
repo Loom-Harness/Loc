@@ -61,7 +61,7 @@ function chainContextClass(h: Pick<ChainHistory, "kind" | "name">): string {
  *  migrates at boot and an integration test migrates before it runs. */
 export function efMigrationChainsOf(
   migrations: readonly MigrationsIR[],
-  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "resources">,
 ): EfMigrationChain[] {
   return chainHistories(sys, migrations).map((h) => {
     const contextClass = chainContextClass(h);
@@ -90,7 +90,7 @@ export function emitDotnetMigrations(
   migrations: MigrationsIR[],
   ns: string,
   out: Map<string, string>,
-  sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  sys?: Pick<SystemIR, "subdomains" | "deployables" | "resources">,
 ): EfMigrationChain[] {
   const chains: EfMigrationChain[] = [];
   const className = migrationClassNamer();

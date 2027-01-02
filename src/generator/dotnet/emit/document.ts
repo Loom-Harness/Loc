@@ -87,7 +87,7 @@ export function renderDocumentPoco(agg: EnrichedAggregateIR, ns: string): string
 
 /** EF Core configuration for a document aggregate's persistence
  *  record: jsonb `Data` column + concurrency-token `RowVersion`.  Honours
- *  the same dataSource `schema` / `tablePrefix` knobs the normalised
+ *  the same resource `schema` / `tablePrefix` knobs the normalised
  *  configuration does. */
 export function renderDocumentConfiguration(
   agg: EnrichedAggregateIR,

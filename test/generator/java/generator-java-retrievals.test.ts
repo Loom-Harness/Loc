@@ -72,7 +72,7 @@ system RetrievalShop {
 }
 `;
 
-const ROOT = "crm_api/src/main/java/com/loom/crmapi";
+const ROOT = "crm-api/src/main/java/com/loom/crmapi";
 
 async function files(): Promise<Map<string, string>> {
   return generateSystemFiles(SRC);

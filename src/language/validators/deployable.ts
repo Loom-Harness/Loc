@@ -336,7 +336,7 @@ export function checkDeployable(
   if (isGatewayPlatform(d.platform)) return;
   checkDeployableServes(d, accept);
   checkDeployableUiCompose(d, accept);
-  checkDeployableDataSources(d, accept);
+  checkDeployableResources(d, accept);
 }
 
 /** Validate the `platform:` value now that the grammar admits an
@@ -669,16 +669,16 @@ function designIsQuoted(d: Deployable): boolean {
 }
 
 /** D-STORAGE-SPLIT: deployable `resources:` list validations.
- *    - Every listed dataSource's `for:` context must be in `contexts:`.
+ *    - Every listed resource's `for:` context must be in `contexts:`.
  *    - Per (`for:`, `kind:`) uniqueness within one deployable.
  *  Per-aggregate-strategy / kind coverage checks ("state-based
  *  aggregate's context needs `kind: state` listed") live in the
  *  IR-layer validator (`src/ir/validate/validate.ts`) — that pass
  *  sees the resolved aggregate persistenceStrategy. */
-export function checkDeployableDataSources(d: Deployable, accept: ValidationAcceptor): void {
+export function checkDeployableResources(d: Deployable, accept: ValidationAcceptor): void {
   const contextNames = new Set((d.contextRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean));
-  const seenKey = new Map<string, string>(); // "<ctx>:<kind>" → dataSource name
-  for (const r of d.dataSourceRefs ?? []) {
+  const seenKey = new Map<string, string>(); // "<ctx>:<kind>" → resource name
+  for (const r of d.resourceRefs ?? []) {
     const ds = r.ref;
     if (!ds) continue;
     const ctxName = ds.context?.ref?.name;
@@ -691,7 +691,7 @@ export function checkDeployableDataSources(d: Deployable, accept: ValidationAcce
           dsName: ds.name,
           ctxName,
         }),
-        { node: d, property: "dataSourceRefs", code: "loom.resource-context-unlisted" },
+        { node: d, property: "resourceRefs", code: "loom.resource-context-unlisted" },
       );
       continue;
     }
@@ -707,7 +707,7 @@ export function checkDeployableDataSources(d: Deployable, accept: ValidationAcce
           prior,
           dsName: ds.name,
         }),
-        { node: d, property: "dataSourceRefs", code: "loom.resource-duplicate" },
+        { node: d, property: "resourceRefs", code: "loom.resource-duplicate" },
       );
     } else {
       seenKey.set(key, ds.name);

@@ -39,7 +39,7 @@
 //     `auth: required` note below already calls out.  The BASE keeps saying
 //     `sharedTable`, so `tph` and `tpc` stay genuinely different systems.
 //   - an abstract base is `persistedAs: state` whatever the concrete is, so an
-//     event-sourced subject under inheritance needs a `state` dataSource
+//     event-sourced subject under inheritance needs a `state` resource
 //     ALONGSIDE its `eventLog` one, exactly as `loom.persistence-mode-
 //     unsupported` demands.  Another 280 crossings.
 //
@@ -146,7 +146,7 @@ function layoutClauses(shape: Shape, inh: Inheritance): string {
 }
 
 /** An abstract base is `persistedAs: state` regardless of what its concrete is,
- *  so an event-sourced subject under inheritance needs a `state` dataSource
+ *  so an event-sourced subject under inheritance needs a `state` resource
  *  beside its `eventLog` one. */
 function needsBaseStateResource(shape: Shape, inh: Inheritance): boolean {
   return inh !== "none" && shape === "eventLog";

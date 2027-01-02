@@ -97,7 +97,7 @@ describe("generated stack survives a late database (#24)", async () => {
 
   it("every app service in compose carries `restart: unless-stopped`", () => {
     const services = composeServices(compose);
-    const apps = ["node_svc", "py_svc", "net_svc", "java_svc", "ex_svc"];
+    const apps = ["node-svc", "py-svc", "net-svc", "java-svc", "ex-svc"];
     for (const app of apps) {
       const block = services.get(app);
       expect(block, `compose service ${app}`).toBeDefined();
@@ -108,7 +108,7 @@ describe("generated stack survives a late database (#24)", async () => {
   });
 
   it("node retries the boot drizzle migrate on connection-shaped failures only", () => {
-    const index = expectEmitted(files, "node_svc/host/index.ts");
+    const index = expectEmitted(files, "node-svc/host/index.ts");
     expect(index).toContain(`for (let attempt = 1, maxAttempts = ${maxAttempts}; ; attempt++) {`);
     expect(index).toContain(`Math.min(${baseDelayMs} * 2 ** (attempt - 1), ${maxDelayMs})`);
     expect(index).toContain("if (attempt < maxAttempts && reason !== undefined) {");
@@ -127,7 +127,7 @@ describe("generated stack survives a late database (#24)", async () => {
     // <sql>`, and the reason a migration failed (which key collided, which
     // constraint) lives on the `cause`.  Run the emitted helper against that
     // exact chain shape rather than string-matching its source.
-    const index = expectEmitted(files, "node_svc/host/index.ts");
+    const index = expectEmitted(files, "node-svc/host/index.ts");
     const start = index.indexOf("function bootMigrationError(");
     expect(start).toBeGreaterThan(-1);
     const end = index.indexOf("\n}\n", start) + 2;
@@ -157,7 +157,7 @@ describe("generated stack survives a late database (#24)", async () => {
   });
 
   it("python waits for the database before the migration transaction", () => {
-    const migrate = expectEmitted(files, "py_svc/app/platform/db/migrate.py");
+    const migrate = expectEmitted(files, "py-svc/app/platform/db/migrate.py");
     expect(migrate).toContain(`_DB_CONNECT_MAX_ATTEMPTS = ${maxAttempts}`);
     expect(migrate).toContain("except (OSError, OperationalError, InterfaceError) as exc:");
     expect(migrate).toContain('"db_connect_retry"');
@@ -169,7 +169,7 @@ describe("generated stack survives a late database (#24)", async () => {
   });
 
   it(".NET probes the connection with transient-only retry before EF Migrate", () => {
-    const program = expectEmitted(files, "net_svc/Program.cs");
+    const program = expectEmitted(files, "net-svc/Program.cs");
     expect(program).toContain("static async Task WaitForDatabaseAsync(");
     expect(program).toContain(`const int maxAttempts = ${maxAttempts};`);
     expect(program).toContain("when (attempt < maxAttempts && IsTransientDbError(dbError))");
@@ -181,7 +181,7 @@ describe("generated stack survives a late database (#24)", async () => {
   });
 
   it("java keeps Hikari retrying the first connection for the shared budget", () => {
-    const yml = expectEmitted(files, "java_svc/src/main/resources/application.yml");
+    const yml = expectEmitted(files, "java-svc/src/main/resources/application.yml");
     expect(yml).toMatch(
       new RegExp(
         `^ {2}datasource:\\n(?: {4}.*\\n)*? {4}hikari:\\n {6}initialization-fail-timeout: ${bootDbRetryBudgetMs()}$`,
@@ -192,9 +192,9 @@ describe("generated stack survives a late database (#24)", async () => {
 
   it("elixir retries the release migrate on DBConnection.ConnectionError", () => {
     const release = Array.from(files.entries()).find(([p]) =>
-      /^ex_svc\/lib\/[a-z_]+\/release\.ex$/.test(p),
+      /^ex-svc\/lib\/[a-z_]+\/release\.ex$/.test(p),
     )?.[1];
-    expect(release, "ex_svc release.ex").toBeDefined();
+    expect(release, "ex-svc release.ex").toBeDefined();
     expect(release).toContain(`@db_connect_max_attempts ${maxAttempts}`);
     expect(release).toContain("migrate_with_retry(repo, 1)");
     expect(release).toContain("error in DBConnection.ConnectionError ->");

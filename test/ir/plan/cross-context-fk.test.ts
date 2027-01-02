@@ -59,7 +59,7 @@ describe("cross-context foreign keys", () => {
     const { sys, ctxs, ordering, order, dep } = await setup();
     const split = {
       ...sys,
-      dataSources: sys.dataSources.map((d) =>
+      resources: sys.resources.map((d) =>
         d.contextName === "Catalog" ? { ...d, storageName: "elsewhere" } : d,
       ),
     };

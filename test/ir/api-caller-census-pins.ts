@@ -287,7 +287,7 @@ export const R = {
    *     synthesized from drizzle metadata.  Same class as items (4) and (6) in
    *     the header; recorded, not fixed (no shipped app hits it — the
    *     repositories always write `version` explicitly).
-   *   • the MikroORM adapter ignores the dataSource `schema:` altogether: its
+   *   • the MikroORM adapter ignores the resource `schema:` altogether: its
    *     `EntitySchema`s are mapped `tableName: "<plural>"` with no schema and it
    *     creates them with `orm.schema.update()` instead of running the
    *     emitted migration chain — so the same `.ddd` puts its tables in

@@ -70,7 +70,7 @@ function firstUserProject(template: "crud" | "tenant") {
       process.env[k] ? ["--build-arg", `${k}=${process.env[k]}`] : [],
     );
     const caDir = process.env.LOOM_E2E_CA_DIR;
-    for (const service of ["api", "web_app"]) {
+    for (const service of ["api", "web-app"]) {
       if (caDir && existsSync(caDir)) {
         const certs = join(dir, service, "certs");
         mkdirSync(certs, { recursive: true });

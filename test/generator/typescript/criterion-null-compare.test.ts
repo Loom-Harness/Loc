@@ -25,7 +25,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
-const REPO = "ops_svc/ops/workOrder.repository.ts";
+const REPO = "ops-svc/ops/workOrder.repository.ts";
 
 function system(body: string): string {
   return `system Acme {

@@ -66,6 +66,7 @@ import { builtinAggregate } from "../../../util/builtin-aggregates.js";
 import { isNeverRead } from "../../../util/field-access.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
+import { startRecordName } from "../../../util/start-record.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
 import {
@@ -1030,7 +1031,7 @@ export function workflowStartTargets(ctx: BoundedContext): readonly {
           : undefined;
       out.push({
         workflow,
-        record: declared ?? workflowStartRecordName(workflow.name, create.name),
+        record: declared ?? startRecordName(workflow.name, create.name),
         createName: create.name || undefined,
         primary: create === primary,
       });
@@ -1048,12 +1049,6 @@ function namesCommand(ctx: BoundedContext, name: string): boolean {
   const local = (ctx.members ?? []).find(named);
   const decl = local ?? projectSystemMembers(ctx).find((m) => isPayloadDecl(m) && named(m));
   return decl !== undefined && isPayloadDecl(decl) && decl.kind === "command";
-}
-
-/** `Start<W>` / `<Name><W>` — the implicit record a positional workflow
- *  `create` catches (`startRecordName` in `src/ir/plan/command-bus.ts`). */
-function workflowStartRecordName(workflow: string, createName?: string | null): string {
-  return `${upperFirst(createName || "start")}${upperFirst(workflow)}`;
 }
 
 /** `/workflows/<w>` — a workflow's command route path. */

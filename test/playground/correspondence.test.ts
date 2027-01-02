@@ -20,7 +20,7 @@ import { asRoot, generateSystemFiles } from "../_helpers/index.js";
 //
 // The claim the feature makes is "hover a declaration and watch it light up
 // ACROSS EVERY TARGET".  `web/src/examples/acme.ddd` deploys `aggregate
-// Product` on its one backend `api` (.NET) plus a React frontend (`web_app/`)
+// Product` on its one backend `api` (.NET) plus a React frontend (`web-app/`)
 // whose pages the `scaffold` macro synthesises.  A context belongs to exactly
 // one backend, so the Hono side is the same model generated with `api` on
 // node: both generations map one declaration, and a mapping that was
@@ -112,9 +112,9 @@ describe("correspondence — `.ddd` position → generated files (across targets
 
     expect(at).not.toBeNull();
     const files = at!.files.map((f) => f.file);
-    expect(files).toContain("web_app/src/pages/products/list.tsx");
-    expect(files).toContain("web_app/src/pages/orders/detail.tsx");
-    expect(files.every((f) => deployableOf(f) === "web_app")).toBe(true);
+    expect(files).toContain("web-app/src/pages/products/list.tsx");
+    expect(files).toContain("web-app/src/pages/orders/detail.tsx");
+    expect(files.every((f) => deployableOf(f) === "web-app")).toBe(true);
     expect(at!.construct?.startsWith("WebApp.")).toBe(true);
   });
 

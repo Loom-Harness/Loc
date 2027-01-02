@@ -87,7 +87,7 @@ describe("frontend read hooks target a served route", () => {
       });
       const files = await generateSystemFiles(withPlurals(src));
       const served = await servedGets(src, "api");
-      const hooks = hookGets(files, "web_app");
+      const hooks = hookGets(files, "web-app");
       // Vacuity guard: the scan reached the modules and found the paged read.
       expect(hooks.length).toBeGreaterThan(3);
       // No page of the starter reads that find, and React ships no hook without a reader.

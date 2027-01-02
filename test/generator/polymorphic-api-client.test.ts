@@ -62,7 +62,7 @@ interface ClientCase {
 const CASES: readonly ClientCase[] = [
   {
     platform: "node",
-    path: "yard_svc/platform/resources/api-clients.ts",
+    path: "yard-svc/platform/resources/api-clients.ts",
     fn: (id) => `export async function fleet$${id}(`,
     rows: [
       `export const VehicleResponse = z.discriminatedUnion("type", [CarResponse.extend({ type: z.literal("Car") }), TruckResponse.extend({ type: z.literal("Truck") })]);`,
@@ -71,7 +71,7 @@ const CASES: readonly ClientCase[] = [
   },
   {
     platform: "python",
-    path: "yard_svc/app/resources/api_clients.py",
+    path: "yard-svc/app/resources/api_clients.py",
     fn: (id) => `async def fleet_${snake(id)}(`,
     rows: [
       `VehicleResponse = Annotated[VehicleCarItem | VehicleTruckItem, Field(discriminator="type")]`,
@@ -80,7 +80,7 @@ const CASES: readonly ClientCase[] = [
   },
   {
     platform: "dotnet",
-    path: "yard_svc/Platform/Resources/ApiClients.cs",
+    path: "yard-svc/Platform/Resources/ApiClients.cs",
     fn: (id) => ` Fleet_${upperFirst(id)}(`,
     rows: [
       `[JsonDerivedType(typeof(VehicleResponse.Truck), "Truck")]`,
@@ -89,7 +89,7 @@ const CASES: readonly ClientCase[] = [
   },
   {
     platform: "java",
-    path: "yard_svc/src/main/java/com/loom/yardsvc/resources/ApiClients.java",
+    path: "yard-svc/src/main/java/com/loom/yardsvc/resources/ApiClients.java",
     fn: (id) => ` fleet${upperFirst(id)}(`,
     rows: [
       "public sealed interface VehicleResponse permits VehicleResponse.Car, VehicleResponse.Truck {",
@@ -98,7 +98,7 @@ const CASES: readonly ClientCase[] = [
   },
   {
     platform: "elixir",
-    path: "yard_svc/lib/yard_svc/resources/api_clients.ex",
+    path: "yard-svc/lib/yard_svc/resources/api_clients.ex",
     fn: (id) => `def fleet_${snake(id)}(`,
     rows: [
       `raise ArgumentError, "unexpected Vehicle row type: #{inspect(other)}"`,

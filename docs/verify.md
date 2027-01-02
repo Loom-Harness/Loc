@@ -36,7 +36,7 @@ each writing its own report, so a whole-system verdict passes all of them:
 ```bash
 ddd verify fieldops.ddd --from-vitest api/unit-report.json \
                         --from-vitest e2e/e2e-report.json \
-                        --from-playwright web_app/e2e/ui-report.json
+                        --from-playwright web-app/e2e/ui-report.json
 ```
 
 Every report given is read — none is preferred, none is dropped. The reports are

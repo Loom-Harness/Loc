@@ -81,10 +81,10 @@ system Detail {
 
 /** Where each host writes the shared `api-client.hbs` render. */
 const CLIENT_PATH: Record<string, { framework: string; port: number; path: string }> = {
-  react: { framework: "react", port: 4301, path: "web_app/src/api/client.ts" },
-  vue: { framework: "vue", port: 4311, path: "web_app/src/api/client.ts" },
-  svelte: { framework: "svelte", port: 4321, path: "web_app/src/lib/api/client.ts" },
-  angular: { framework: "angular", port: 4331, path: "web_app/src/api/client.ts" },
+  react: { framework: "react", port: 4301, path: "web-app/src/api/client.ts" },
+  vue: { framework: "vue", port: 4311, path: "web-app/src/api/client.ts" },
+  svelte: { framework: "svelte", port: 4321, path: "web-app/src/lib/api/client.ts" },
+  angular: { framework: "angular", port: 4331, path: "web-app/src/api/client.ts" },
 };
 
 describe("the API client surfaces ProblemDetails `detail`, not the status text", () => {
@@ -133,7 +133,7 @@ describe("the API client surfaces ProblemDetails `detail`, not the status text",
 
   it("react's applyServerErrors builds its form message from detail", async () => {
     const files = await generateSystemFiles(systemFor("react", 4401));
-    const acl = files.get("web_app/src/lib/apply-server-errors.ts");
+    const acl = files.get("web-app/src/lib/apply-server-errors.ts");
     expect(acl, "apply-server-errors.ts was not emitted").toBeDefined();
     expect(acl).toMatch(DETAIL_BEFORE_TITLE);
     expect(acl).not.toContain('return problem.title ? { kind: "global", title: problem.title }');
@@ -141,7 +141,7 @@ describe("the API client surfaces ProblemDetails `detail`, not the status text",
 
   it("svelte's form runtime builds its form message from detail", async () => {
     const files = await generateSystemFiles(systemFor("svelte", 4411));
-    const forms = files.get("web_app/src/lib/forms.svelte.ts");
+    const forms = files.get("web-app/src/lib/forms.svelte.ts");
     expect(forms, "forms.svelte.ts was not emitted").toBeDefined();
     expect(forms).toMatch(DETAIL_BEFORE_TITLE);
     // The `title`-only form that shipped the reason phrase.

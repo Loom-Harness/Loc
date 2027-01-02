@@ -69,7 +69,7 @@ system Shop {
 }
 `;
 
-const ROOT = "shop_api/src/main/java/com/loom/shopapi";
+const ROOT = "shop-api/src/main/java/com/loom/shopapi";
 
 async function files(): Promise<Map<string, string>> {
   return generateSystemFiles(SRC);

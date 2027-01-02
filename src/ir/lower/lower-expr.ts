@@ -145,11 +145,11 @@ import { pagedReturn } from "../stdlib/generics.js";
 import { variantTag } from "../stdlib/unions.js";
 import type {
   CallTarget,
-  DataSourceKind,
   ExprIR,
   PathIR,
   PrimitiveName,
   ProvSite,
+  ResourceKind,
   StmtIR,
   StyleIR,
   TypeIR,
@@ -3436,7 +3436,7 @@ export function boundApiOf(name: string, env: Env): { boundApi?: string } {
  *  single test every "is this head a resource handle" site asks, so the
  *  expression path and the two statement paths (`lower-stmt.ts`,
  *  `lower-workflow.ts`) cannot disagree about what a shadowed name means. */
-export function ambientResourceKind(name: string, env: Env): DataSourceKind | undefined {
+export function ambientResourceKind(name: string, env: Env): ResourceKind | undefined {
   const kind = env.resources?.get(name);
   if (!kind || env.locals.has(name) || env.refAliases?.has(name)) return undefined;
   const owner = ownerOfEnv(env);

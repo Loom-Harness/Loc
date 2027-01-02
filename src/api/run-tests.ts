@@ -170,8 +170,8 @@ function apiRefusal(
   const outside = new Set<string>();
   for (const sys of loom.systems) {
     const deployable = sys.deployables.find((d) => serviceSlug(d.name) === root);
-    for (const name of deployable?.dataSourceNames ?? []) {
-      const source = sys.dataSources.find((d) => d.name === name);
+    for (const name of deployable?.resourceNames ?? []) {
+      const source = sys.resources.find((d) => d.name === name);
       if (!source) continue;
       const type = sys.storages.find((s) => s.name === source.storageName)?.type;
       if (type === undefined || !IN_PROCESS_STORAGE.has(type)) {

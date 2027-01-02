@@ -82,7 +82,7 @@ describe("Pricing", () => {
 ```
 == dotnet
 ```csharp
-// api_dotnet/Tests/ApiDotnet.Tests/Orders/OrderTests.cs — xUnit + AwesomeAssertions
+// api-dotnet/Tests/ApiDotnet.Tests/Orders/OrderTests.cs — xUnit + AwesomeAssertions
 public sealed class OrderTests
 {
     [Fact(DisplayName = "adding a line then confirming yields a confirmed order")]
@@ -487,8 +487,8 @@ An `in { tenant: acme, reason: "ticket 4711" }` line sets the operating context 
 // e2e/SalesSystem.e2e.test.ts — emitted once at the output root
 const ENDPOINTS: Record<string, string> = {
   api: process.env.E2E_API_BASE ?? "http://localhost:3000",
-  api_dotnet: process.env.E2E_API_DOTNET_BASE ?? "http://localhost:3002",
-  web_app: process.env.E2E_WEB_APP_BASE ?? "http://localhost:3001",
+  "api-dotnet": process.env.E2E_API_DOTNET_BASE ?? "http://localhost:3002",
+  "web-app": process.env.E2E_WEB_APP_BASE ?? "http://localhost:3001",
 };
 // post / get / remove helpers elided — they fetch, check status before parsing, throw on !ok.
 
@@ -636,7 +636,7 @@ test e2e "place and confirm an order through the UI" against webApp verifies TC-
 ```
 
 ```ts
-// web_app/e2e/SalesSystem.ui.spec.ts
+// web-app/e2e/SalesSystem.ui.spec.ts
 import { test, expect } from "./fixtures";
 import { ProductListPage } from "./pages/product";
 import { OrderListPage, OrderDetailPage } from "./pages/order";
@@ -664,7 +664,7 @@ Assert against a **`getById`-bound** read, as above. A locator assertion taken s
 
 A field is read through the `let` that holds the row. Read straight off the call (`ui.orders.getById(ord).status`) it is refused: `loom.e2e-ui-read-unbound`.
 
-`ui.workflows.<name>(…)` resolves through the generated workflow page object. The page objects (`web_app/e2e/pages/<agg>.ts`) are emitted from the same UI shape under [`src/generator/_frontend/`](../../src/generator/_frontend/) and shared across the frontends.
+`ui.workflows.<name>(…)` resolves through the generated workflow page object. The page objects (`web-app/e2e/pages/<agg>.ts`) are emitted from the same UI shape under [`src/generator/_frontend/`](../../src/generator/_frontend/) and shared across the frontends.
 
 ## Automatic api-vs-ui dispatch
 

@@ -145,7 +145,7 @@ function renderDatasetFn(
   const saveLines = entries.map((e) =>
     e.raw
       ? // raw path (D-SEED-XREF): driver-level INSERT with explicit ids,
-        // schema-qualified to match the dataSource-routed table.
+        // schema-qualified to match the resource-routed table.
         `    await (await session.connection()).exec_driver_sql(${pyStr(qualifiedInsert(e, schemaFor(e.row.aggregate)))})`
       : `    await ${snake(e.row.aggregate)}_repo.save(${pyRef(vAgg(e.row.aggregate), e.row.aggregate)}.create(${renderInput(e.row, aggByName.get(e.row.aggregate)!)}))`,
   );
@@ -163,7 +163,7 @@ function renderDatasetFn(
 }
 
 /** The shared INSERT renderer emits an unqualified table name; the
- *  Python schema routes every aggregate table through its dataSource's
+ *  Python schema routes every aggregate table through its resource's
  *  Postgres schema, so the raw INSERT is qualified to match. */
 function qualifiedInsert(e: Entry, schema: string | undefined): string {
   const sql = renderSeedRowInsert(e.table, e.row.fields);

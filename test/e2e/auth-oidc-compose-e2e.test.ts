@@ -250,7 +250,7 @@ describe.skipIf(!RUN)(
 // user has no attribute for and takes from the realm's default group.
 describe.skipIf(!RUN)("dev realm self-registration (full compose)", () => {
   let outDir = "";
-  const REALM = `${KC_BASE}/realms/dev_realm`;
+  const REALM = `${KC_BASE}/realms/dev-realm`;
 
   beforeAll(async () => {
     outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dev-realm-"));
@@ -294,7 +294,7 @@ describe.skipIf(!RUN)("dev realm self-registration (full compose)", () => {
       return res;
     };
     const authorize = new URLSearchParams({
-      client_id: "dev_realm-app",
+      client_id: "dev-realm-app",
       response_type: "code",
       redirect_uri: "http://localhost:3000/api/auth/callback",
       scope: "openid",
@@ -329,7 +329,7 @@ describe.skipIf(!RUN)("dev realm self-registration (full compose)", () => {
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "password",
-        client_id: "dev_realm-app",
+        client_id: "dev-realm-app",
         username: "newcomer",
         password: "newcomer-pw-1",
         scope: "openid",

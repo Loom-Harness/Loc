@@ -46,7 +46,7 @@ import {
   tpcConcretesOf,
 } from "../../util/inheritance.js";
 import { esCreateGateUnsupportedOn } from "../../util/op-gates.js";
-import { aggregateIsEventSourced, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
+import { aggregateIsEventSourced, resolveResourceConfig } from "../../util/resolve-resource.js";
 import { declaredName } from "../../util/view-names.js";
 import {
   walkExprDeep,
@@ -188,7 +188,7 @@ export function validateWorkspaceUniqueness(
 // Duplicate physical-table guard (audit finding 16).  Two aggregates that
 // resolve to the SAME schema-qualified Postgres table (`sales.orders` /
 // `billing.orders` — the canonical `Sales.Order` / `Billing.Order` scenario,
-// OR two same-named aggregates with no dataSource schema, both defaulting to
+// OR two same-named aggregates with no resource schema, both defaulting to
 // `public.orders`) would have their `CREATE TABLE` emitted twice into one
 // module's migration and clobber each other at runtime.  Migrations are
 // derived per subdomain, so the collision that matters is within the whole
@@ -215,7 +215,7 @@ export function validateDuplicateTables(sys: EnrichedSystemIR, diags: LoomDiagno
   const byTable = new Map<string, { agg: EnrichedAggregateIR; ctx: EnrichedBoundedContextIR }[]>();
   for (const { agg, ctx } of pairs) {
     if (!ownsRootTable(agg, pool)) continue;
-    const schema = resolveDataSourceConfig(agg, ctx, sys)?.schema;
+    const schema = resolveResourceConfig(agg, ctx, sys)?.schema;
     const key = `${schema ?? "public"}.${tableNameFor(agg.name)}`;
     const group = byTable.get(key) ?? [];
     group.push({ agg, ctx });

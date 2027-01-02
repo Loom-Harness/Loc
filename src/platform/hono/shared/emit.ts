@@ -286,7 +286,6 @@ import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
   contextUsesMoney,
-  type DataSourceIR,
   type DeployableIR,
   type EnrichedAggregateIR,
   type EnrichedBoundedContextIR,
@@ -294,6 +293,7 @@ import {
   isMaterializedProjection,
   isQueryTimeProjection,
   type RepositoryIR,
+  type ResourceIR,
   type StmtIR,
   type SystemIR,
   type TimerSourceIR,
@@ -343,8 +343,8 @@ import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,
-  resolveDataSourceConfig,
-} from "../../../ir/util/resolve-datasource.js";
+  resolveResourceConfig,
+} from "../../../ir/util/resolve-resource.js";
 import {
   apisServedBy,
   RAW_BODY_TOO_LARGE,
@@ -380,7 +380,7 @@ import {
   PRINCIPAL_OPERATING_TENANT,
   PRINCIPAL_ROLE,
 } from "../../../util/principal.js";
-import { serviceSlug } from "../../../util/service-slug.js";
+import { identifierSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
 import {
@@ -1401,7 +1401,7 @@ export function generateTypeScriptForContexts(
   // are imported from.
   const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
   const resourceSourceTypes = new Map<string, string>();
-  for (const r of system.sys.dataSources) {
+  for (const r of system.sys.resources) {
     const st = storeType.get(r.storageName);
     if (st) resourceSourceTypes.set(r.name, st);
   }
@@ -1595,14 +1595,14 @@ export function generateTypeScriptForContexts(
   out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
   out.set(NODE_FILES.probeWires, kitFile("node", NODE_FILES.probeWires));
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
-  // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
+  // Per-aggregate resource lookup — feeds `pgSchema(...)` /
   // `<schema>.table(...)` routing in `renderSchema`.
   // Returns `undefined` for systems without a matching binding, which
   // falls back to the existing plain `pgTable(...)` shape.
-  const resolveDataSource = (agg: import("../../../ir/types/loom-ir.js").AggregateIR) => {
+  const resolveResource = (agg: import("../../../ir/types/loom-ir.js").AggregateIR) => {
     const owningCtx = contexts.find((c) => c.aggregates.some((a) => a.name === agg.name));
     return owningCtx
-      ? resolveDataSourceConfig(
+      ? resolveResourceConfig(
           agg as import("../../../ir/types/loom-ir.js").EnrichedAggregateIR,
           owningCtx,
           system.sys,
@@ -1610,7 +1610,7 @@ export function generateTypeScriptForContexts(
       : undefined;
   };
   // Per-workflow saga-table schema — resolved from the workflow's OWNING
-  // context (map-back by name, mirroring `resolveDataSource`), so its
+  // context (map-back by name, mirroring `resolveResource`), so its
   // correlation-state / event-log table lands in the same schema as that
   // context's aggregate tables instead of `public`.
   const resolveWorkflowSchema = (wf: import("../../../ir/types/loom-ir.js").WorkflowIR) => {
@@ -1618,7 +1618,7 @@ export function generateTypeScriptForContexts(
     return owningCtx ? resolveContextSchema(owningCtx, system.sys) : undefined;
   };
   // Per-workflow transaction isolation — resolved against the workflow's
-  // OWNING context, whose state dataSource supplies the default level.
+  // OWNING context, whose state resource supplies the default level.
   const resolveWorkflowIsolationLevel = (wf: import("../../../ir/types/loom-ir.js").WorkflowIR) => {
     const owningCtx = contexts.find((c) => c.workflows.some((w) => w.name === wf.name));
     return bodyIsolation({ kind: "workflow", wf }, owningCtx, system.sys).level;
@@ -1705,7 +1705,7 @@ export function generateTypeScriptForContexts(
   const received = receivedChannels(chPlan, contexts);
   const durableEvents = chPlan.mapsOutbox;
   const shapeOfStored = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
-    effectiveSavingShape(agg, resolveDataSource(agg));
+    effectiveSavingShape(agg, resolveResource(agg));
   if (usingMikro) {
     // The MikroORM persistence model stays one deployable-wide module; each
     // context's `entities` barrel re-exports it.
@@ -1767,8 +1767,8 @@ export function generateTypeScriptForContexts(
         systemTables,
         // `c`'s own resource, not that of the first context holding the name:
         // a built-in aggregate is held by several.
-        resolveDataSource: (agg) =>
-          resolveDataSourceConfig(agg as (typeof c.aggregates)[number], c, system.sys),
+        resolveResource: (agg) =>
+          resolveResourceConfig(agg as (typeof c.aggregates)[number], c, system.sys),
         resolveWorkflowSchema,
         resolveProjectionSchema,
         ownEnum: (n) => enumOwner.get(n) === c.name && !platformEnums.has(n),
@@ -2143,9 +2143,9 @@ export function generateTypeScriptForContexts(
   // a missing objectStore here means simply no File field — emit nothing.
   let fileUpload: { resource: string; sourceType: string } | undefined;
   if (servesFiles(system.deployable, contexts, system.sys)) {
-    const wired = new Set(system.deployable.dataSourceNames);
+    const wired = new Set(system.deployable.resourceNames);
     const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
-    const objStore = system.sys.dataSources.find(
+    const objStore = system.sys.resources.find(
       (r) => wired.has(r.name) && r.kind === "objectStore",
     );
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
@@ -2502,7 +2502,7 @@ export function generateTypeScriptForContexts(
   // The read port of each context another database's context reads.
   const readsInProcess = (agg: EnrichedAggregateIR): boolean =>
     agg.persistedAs === "eventLog" ||
-    effectiveSavingShape(agg, resolveDataSource(agg)) === "document";
+    effectiveSavingShape(agg, resolveResource(agg)) === "document";
   // `readPorts` finds none on a deployable with one database.
   const ports = databases ? readPorts(contexts, { sys: system.sys, dep: system.deployable }) : [];
   for (const port of ports) {
@@ -2636,7 +2636,7 @@ export function generateTypeScriptForContexts(
         agg.origin,
         construct,
       );
-      const shape = effectiveSavingShape(agg, resolveDataSource(agg));
+      const shape = effectiveSavingShape(agg, resolveResource(agg));
       if (shape === "relational" && keepsRowsBelow(agg)) {
         out.set(NODE_FILES.keptRows, kitFile("node", NODE_FILES.keptRows));
       }
@@ -2784,7 +2784,7 @@ export function generateTypeScriptForContexts(
     const integrationTests = renderContextIntegrationTest(ctx, {
       database:
         contextDatabase(system.sys, system.deployable, ctx.name)?.name ??
-        serviceSlug(system.deployable.name),
+        identifierSlug(system.deployable.name),
       inProcessDispatcher: /^export function createInProcessDispatcher\(/m.test(
         out.get(NODE_FILES.workflows) ?? "",
       ),
@@ -2992,8 +2992,8 @@ export function generateTypeScriptForContexts(
     system.deployable.persistence === "mikroorm",
     channelBindings.length > 0 ||
       callsOtherSystems(contexts, {
-        resourceKinds: system.sys.dataSources
-          .filter((r) => system.deployable.dataSourceNames.includes(r.name))
+        resourceKinds: system.sys.resources
+          .filter((r) => system.deployable.resourceNames.includes(r.name))
           .map((r) => r.kind),
         apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
       }),
@@ -3152,12 +3152,12 @@ export function generateTypeScriptForContexts(
   // EntityManager (raw INSERTs + the `_seed` marker via
   // `em.getConnection().execute`); the domain-`create` path is identical.
   if (merged.seeds.length > 0) {
-    // The RAW seed rows are hand-built SQL, so they need the same dataSource
-    // schema `renderSchema` routes the drizzle tables into — `resolveDataSource`
+    // The RAW seed rows are hand-built SQL, so they need the same resource
+    // schema `renderSchema` routes the drizzle tables into — `resolveResource`
     // is the one already resolved above.
     const seedSchemaFor = (aggName: string): string | undefined => {
       const agg = merged.aggregates.find((a) => a.name === aggName);
-      return agg && resolveDataSource ? resolveDataSource(agg)?.schema : undefined;
+      return agg && resolveResource ? resolveResource(agg)?.schema : undefined;
     };
     // …drizzle only: the mikroorm adapter maps its tables with no schema and
     // creates them itself, so its raw INSERT stays unqualified (see
@@ -3181,9 +3181,9 @@ export function generateTypeScriptForContexts(
   // consumption surface.
   const resourceDeps: Record<string, string> = {};
   const resourceImports: string[] = [];
-  const wired = new Set(system.deployable.dataSourceNames);
-  const bySourceType = new Map<string, DataSourceIR[]>();
-  for (const r of system.sys.dataSources) {
+  const wired = new Set(system.deployable.resourceNames);
+  const bySourceType = new Map<string, ResourceIR[]>();
+  for (const r of system.sys.resources) {
     if (!wired.has(r.name)) continue;
     if (r.kind !== "objectStore" && r.kind !== "queue" && r.kind !== "api" && r.kind !== "mailer")
       continue;

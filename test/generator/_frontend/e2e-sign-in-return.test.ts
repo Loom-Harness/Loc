@@ -20,7 +20,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SHOWCASE = path.resolve(__dirname, "../../../examples/showcase.ddd");
 
 /** The showcase's frontends, all on one api, and the ports they publish. */
-const PORTS = { console_web: 3001, ops_web: 3002, admin_web: 3003 };
+const PORTS = { "console-web": 3001, "ops-web": 3002, "admin-web": 3003 };
 
 /** The exports of a generated e2e module, with `@playwright/test` stubbed. */
 function load(source: string, playwright: object): Record<string, unknown> {

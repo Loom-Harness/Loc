@@ -10,11 +10,11 @@ import { applyTsconfigAlias, harvestTsconfigPaths } from "../../web/src/bundle/p
 
 function makeShadcnLikeFs(): Map<string, string> {
   // Shape mirrors what the React generator emits for a system-mode
-  // deployable named `webApp` (slug `web_app`).  Only the files the
+  // deployable named `webApp` (slug `web-app`).  Only the files the
   // resolver needs are included.
   const fs = new Map<string, string>();
   fs.set(
-    "web_app/tsconfig.json",
+    "web-app/tsconfig.json",
     JSON.stringify({
       compilerOptions: {
         baseUrl: ".",
@@ -22,22 +22,22 @@ function makeShadcnLikeFs(): Map<string, string> {
       },
     }),
   );
-  fs.set("web_app/src/main.tsx", "");
-  fs.set("web_app/src/components/ui/button.tsx", "");
-  fs.set("web_app/src/components/ui/alert.tsx", "");
-  fs.set("web_app/src/lib/utils.ts", "");
+  fs.set("web-app/src/main.tsx", "");
+  fs.set("web-app/src/components/ui/button.tsx", "");
+  fs.set("web-app/src/components/ui/alert.tsx", "");
+  fs.set("web-app/src/lib/utils.ts", "");
   return fs;
 }
 
 describe("harvestTsconfigPaths", () => {
   it("reads paths from the entry's nearest tsconfig", () => {
     const fs = makeShadcnLikeFs();
-    const entries = harvestTsconfigPaths(fs, "web_app/src/main.tsx");
+    const entries = harvestTsconfigPaths(fs, "web-app/src/main.tsx");
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       prefix: "@/",
       wildcard: true,
-      targets: ["web_app/src/*"],
+      targets: ["web-app/src/*"],
     });
   });
 
@@ -49,7 +49,7 @@ describe("harvestTsconfigPaths", () => {
   it("tolerates // line comments in the tsconfig", () => {
     const fs = new Map<string, string>([
       [
-        "web_app/tsconfig.json",
+        "web-app/tsconfig.json",
         [
           "// header banner",
           "{",
@@ -59,9 +59,9 @@ describe("harvestTsconfigPaths", () => {
           "}",
         ].join("\n"),
       ],
-      ["web_app/src/main.tsx", ""],
+      ["web-app/src/main.tsx", ""],
     ]);
-    const entries = harvestTsconfigPaths(fs, "web_app/src/main.tsx");
+    const entries = harvestTsconfigPaths(fs, "web-app/src/main.tsx");
     expect(entries).toHaveLength(1);
     expect(entries[0].prefix).toBe("@/");
   });
@@ -69,15 +69,15 @@ describe("harvestTsconfigPaths", () => {
   it("walks upward through multiple directories to find tsconfig", () => {
     const fs = new Map<string, string>([
       [
-        "system/web_app/tsconfig.json",
+        "system/web-app/tsconfig.json",
         JSON.stringify({
           compilerOptions: { paths: { "@/*": ["./src/*"] } },
         }),
       ],
-      ["system/web_app/src/pages/Home.tsx", ""],
+      ["system/web-app/src/pages/Home.tsx", ""],
     ]);
-    const entries = harvestTsconfigPaths(fs, "system/web_app/src/pages/Home.tsx");
-    expect(entries[0].targets).toEqual(["system/web_app/src/*"]);
+    const entries = harvestTsconfigPaths(fs, "system/web-app/src/pages/Home.tsx");
+    expect(entries[0].targets).toEqual(["system/web-app/src/*"]);
   });
 
   it("orders aliases longest-prefix first (more specific wins)", () => {
@@ -104,27 +104,27 @@ describe("harvestTsconfigPaths", () => {
 describe("applyTsconfigAlias", () => {
   it("rewrites @/components/ui/button to the virtual-fs file path", () => {
     const fs = makeShadcnLikeFs();
-    const aliases = harvestTsconfigPaths(fs, "web_app/src/main.tsx");
+    const aliases = harvestTsconfigPaths(fs, "web-app/src/main.tsx");
     expect(applyTsconfigAlias("@/components/ui/button", aliases, fs)).toBe(
-      "web_app/src/components/ui/button.tsx",
+      "web-app/src/components/ui/button.tsx",
     );
   });
 
   it("rewrites @/lib/utils to the .ts file (no extension on the spec)", () => {
     const fs = makeShadcnLikeFs();
-    const aliases = harvestTsconfigPaths(fs, "web_app/src/main.tsx");
-    expect(applyTsconfigAlias("@/lib/utils", aliases, fs)).toBe("web_app/src/lib/utils.ts");
+    const aliases = harvestTsconfigPaths(fs, "web-app/src/main.tsx");
+    expect(applyTsconfigAlias("@/lib/utils", aliases, fs)).toBe("web-app/src/lib/utils.ts");
   });
 
   it("falls through (returns null) when the aliased target isn't in fs", () => {
     const fs = makeShadcnLikeFs();
-    const aliases = harvestTsconfigPaths(fs, "web_app/src/main.tsx");
+    const aliases = harvestTsconfigPaths(fs, "web-app/src/main.tsx");
     expect(applyTsconfigAlias("@/components/ui/missing", aliases, fs)).toBeNull();
   });
 
   it("doesn't match unaliased bare specifiers", () => {
     const fs = makeShadcnLikeFs();
-    const aliases = harvestTsconfigPaths(fs, "web_app/src/main.tsx");
+    const aliases = harvestTsconfigPaths(fs, "web-app/src/main.tsx");
     expect(applyTsconfigAlias("@radix-ui/react-slot", aliases, fs)).toBeNull();
     expect(applyTsconfigAlias("react", aliases, fs)).toBeNull();
   });
