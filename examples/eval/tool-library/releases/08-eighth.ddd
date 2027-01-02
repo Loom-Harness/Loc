@@ -1,0 +1,171 @@
+version 0
+
+// Tool library — a neighbourhood lends tools to its members.
+system ToolLibrary {
+  roles { desk admin }
+  user { id: string  role: string  tenantId: Branch id }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Lending {
+    tenancy using Branch
+
+    // Each branch of the library is a tenant.
+    context Directory has handlers {
+      aggregate Branch is optimisticallyConcurrent has crud {
+        name: string
+        derived display: string = name
+      }
+      policy { write Branch requires currentUser.role == admin }
+      seed default raw {
+        Branch main { id: "00000000-0000-4000-8000-000000000001", name: "Main street" }
+      }
+    }
+
+    context Catalog has multitenancy, handlers {
+      enum Category { Wood, Power, Cleaning }
+
+      aggregate Tool is optimisticallyConcurrent has crud {
+        name: string
+        category: Category
+        dailyFee: money
+        serial: string
+        tags: string[]
+        weight: int = 0
+        replacementValue: money
+        unique (serial)
+        derived display: string = name
+      }
+    }
+
+    context Library has multitenancy, handlers {
+      enum RentalStatus { Out, Returned }
+
+      valueObject Address { street: string  city: string  postcode: string? }
+
+      event ToolLent { rental: Rental id, tool: Catalog.Tool id, member: Member id, until: date }
+      event ToolReturned { rental: Rental id }
+
+      aggregate Member is softDeletable, timestamped has crud {
+        name: string
+        email: string
+        mobile: string?
+        birthday: date?
+        address: Address?
+        unique (email)
+        derived display: string = name
+      }
+
+      aggregate Rental {
+        member: Member id unchecked
+        takenOn: date
+        dueOn: date
+        note: string?
+        protected status: RentalStatus = Out
+        derived display: string = note ?? "loan"
+
+        create(member: Member id, tool: Catalog.Tool id, takenOn: date, dueOn: date, note: string?) {
+          precondition dueAfterTaken: dueOn > takenOn
+          precondition atMost30Days: dueOn <= takenOn.addDays(30)
+          items += RentalItem { tool: tool, fee: 0 }
+          emit ToolLent { rental: id, tool: tool, member: member, until: dueOn }
+        }
+        contains items: RentalItem[]
+        entity RentalItem { tool: Catalog.Tool id  fee: money }
+
+        operation addItem(tool: Catalog.Tool id, fee: money) {
+          precondition stillOut: status == Out
+          items += RentalItem { tool: tool, fee: fee }
+        }
+        operation giveBack() {
+          precondition stillOut: status == Out
+          status := Returned
+          emit ToolReturned { rental: id }
+        }
+      }
+
+      // A member lends the library money for a new tool.
+      aggregate Loan has crud { lender: Member id  amount: money }
+
+      // Watches each loan until it is back.
+      workflow RentalWatch {
+        loan: Rental id
+        open: bool
+        nudges: int
+        create(e: ToolLent) by e.rental { open := true  nudges := 0 }
+        on(e: ToolReturned) by e.rental { open := false }
+      }
+
+      policy {
+        read DeadLetter requires currentUser.role == admin
+        write DeadLetter requires currentUser.role == admin
+      }
+
+      projection OpenBoard key: loan {
+        loan: Rental id
+        tool: Catalog.Tool id?
+        open: bool
+        on(e: ToolLent) by e.rental { tool := e.tool  open := true }
+        on(e: ToolReturned) by e.rental { open := false }
+      }
+    }
+  }
+
+  api LibraryApi has routes(of: Lending)
+  storage pg { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource catalogState { for: Catalog, kind: state, use: pg }
+  resource libraryState { for: Library, kind: state, use: pg }
+  ui Desk has pages(of: [LibraryApi]), home { }
+
+  deployable api {
+    platform: node
+    contexts: [Directory, Catalog, Library]
+    resources: [directoryState, catalogState, libraryState]
+    serves: [LibraryApi]
+    port: 4100
+    auth: required
+    tenant: user.tenantId
+  }
+  deployable desk { platform: web  targets: api  ui: Desk { LibraryApi: api }  design: shadcn  auth: ui  port: 4101 }
+
+  test e2e "a tool goes out and comes back" against api {
+    let m = LibraryApi.createMember(name: "Ada", email: "ada@x.test")
+    let t = LibraryApi.createTool(name: "Saw", category: Wood, dailyFee: "2.5", serial: "S1", tags: ["sharp"], replacementValue: "50")
+    let l = LibraryApi.createRental(member: m.id, tool: t.id, takenOn: "2027-01-02", dueOn: "2027-01-09")
+    LibraryApi.giveBack(id: l.id)
+    expect(LibraryApi.getRentalById(id: l.id).status).toBe(Returned)
+    expect(LibraryApi.giveBack(id: l.id)).toThrow(422)
+  }
+}
+
+language Domain {
+  term Branch { plural: Branches }
+  term Member { plural: Members }
+  term Tool { plural: Tools }
+  term Loan { plural: Loans }
+  term Rental { plural: Rentals }
+}
+
+migration "member-mobile" { Member.phone -> mobile }
+migration "tool-serial" { Tool.serial := "unknown-" + name }
+migration "power-tools" { Category.Electric -> Power }
+migration "member-times" { Member.createdAt := now()  Member.updatedAt := now() }
+migration "rentals" {
+  Loan -> Rental
+  Rental.LoanItem -> RentalItem
+  LoanWatch -> RentalWatch
+
+}
+migration "split-catalog" { Library.Tool -> Catalog.Tool  Tool.replacementValue := dailyFee * 20 }
+migration "one-branch" {
+  Tool.tenant := "00000000-0000-4000-8000-000000000001"
+  Member.tenant := "00000000-0000-4000-8000-000000000001"
+  Rental.tenant := "00000000-0000-4000-8000-000000000001"
+}
+migration "open-board" { OpenBoard := from Rental as r select loan = r.id, tool = null, open = r.status == Out }
+migration "watch-before-tenancy" {
+  Library.Loan -> Library.Rental
+  sql before "DELETE FROM library.rental_watch"
+  sql before "ALTER TABLE library.rental_watch RENAME CONSTRAINT loan_watch_pkey TO rental_watch_pkey"
+}
+migration "no-garden" { Category.Garden -> Cleaning }

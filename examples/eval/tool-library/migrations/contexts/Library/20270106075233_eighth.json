@@ -1,0 +1,590 @@
+{
+  "format": 2,
+  "version": "20270106075233",
+  "parent": "20270106075230_seventh",
+  "chain": "context",
+  "module": "Library",
+  "name": "Eighth",
+  "storageName": "pg",
+  "host": "api",
+  "steps": [
+    {
+      "op": "dropIndex",
+      "table": "rentals",
+      "schema": "library",
+      "name": "rentals_member_id_idx"
+    },
+    {
+      "op": "dropForeignKey",
+      "table": "rentals",
+      "schema": "library",
+      "column": "member_id"
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "loans",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "lender_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "lender_id",
+            "refTable": "members",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "loans_lender_id_idx",
+            "table": "loans",
+            "columns": [
+              "lender_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "loans_tenant_id_id_idx",
+            "table": "loans",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "library",
+        "savingShape": "relational",
+        "declaration": "Loan"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "loans",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "lender_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "lender_id",
+            "refTable": "members",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "loans_lender_id_idx",
+            "table": "loans",
+            "columns": [
+              "lender_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "loans_tenant_id_id_idx",
+            "table": "loans",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "library",
+        "savingShape": "relational",
+        "declaration": "Loan"
+      },
+      {
+        "name": "members",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "mobile",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "birthday",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": true
+          },
+          {
+            "name": "address_street",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_postcode",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true,
+            "voGroup": "address"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "is_deleted",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "default": "FALSE"
+          },
+          {
+            "name": "deleted_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "members_tenant_id_email_uq",
+            "table": "members",
+            "columns": [
+              "tenant_id",
+              "email"
+            ],
+            "unique": true,
+            "predicate": "is_deleted = false"
+          },
+          {
+            "name": "members_tenant_id_id_idx",
+            "table": "members",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "members_address_null_consistent",
+            "table": "members",
+            "expression": "(\"address_street\" IS NULL AND \"address_city\" IS NULL AND \"address_postcode\" IS NULL) OR (\"address_street\" IS NOT NULL AND \"address_city\" IS NOT NULL)",
+            "kind": "voNullConsistent"
+          }
+        ],
+        "schema": "library",
+        "savingShape": "relational",
+        "declaration": "Member"
+      },
+      {
+        "name": "open_board",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "loan_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tool_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "open",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "tenant_id",
+          "loan_id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "library",
+        "declaration": "OpenBoard"
+      },
+      {
+        "name": "rental_item",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "rental_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tool_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "fee",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "rental_id",
+            "clauses": [
+              "items"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "rental_id",
+            "refTable": "rentals",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          },
+          {
+            "column": "tool_id",
+            "refTable": "tools",
+            "onDelete": "restrict",
+            "refSchema": "catalog"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "rental_item_rental_id_idx",
+            "table": "rental_item",
+            "columns": [
+              "rental_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "rental_item_tool_id_idx",
+            "table": "rental_item",
+            "columns": [
+              "tool_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "rental_item_tenant_id_id_idx",
+            "table": "rental_item",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "library",
+        "declaration": "RentalItem"
+      },
+      {
+        "name": "rental_watch",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "loan_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "open",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false
+          },
+          {
+            "name": "nudges",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [],
+        "rekeyable": true,
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "rental_watch_key",
+            "table": "rental_watch",
+            "columns": [
+              "tenant_id",
+              "loan_id"
+            ],
+            "unique": true,
+            "nullsNotDistinct": true
+          }
+        ],
+        "schema": "library",
+        "declaration": "RentalWatch"
+      },
+      {
+        "name": "rentals",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "member_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "taken_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "due_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "note",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Out'",
+            "enumMembers": [
+              "Out",
+              "Returned"
+            ]
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "rentals_tenant_id_id_idx",
+            "table": "rentals",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "rentals_status_enum",
+            "table": "rentals",
+            "expression": "\"status\" IN ('Out', 'Returned')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "library",
+        "savingShape": "relational",
+        "declaration": "Rental"
+      }
+    ],
+    "appliedDataMigrations": [
+      "member-mobile#rename:Member.phone->mobile",
+      "power-tools#0",
+      "loan-items#0",
+      "rentals#rename:Rental.LoanItem->RentalItem",
+      "watch-before-tenancy#1",
+      "watch-before-tenancy#2"
+    ]
+  }
+}

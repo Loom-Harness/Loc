@@ -1,0 +1,183 @@
+{
+  "format": 2,
+  "version": "20270106075235",
+  "parent": null,
+  "chain": "context",
+  "module": "Billing",
+  "name": "Initial",
+  "storageName": "",
+  "host": "api",
+  "steps": [
+    {
+      "op": "renameTable",
+      "from": "library_events",
+      "to": "billing_events",
+      "schema": "billing",
+      "fromSchema": "library"
+    },
+    {
+      "op": "renameIndex",
+      "from": "library_events_seq_key",
+      "to": "billing_events_seq_key",
+      "schema": "billing"
+    },
+    {
+      "op": "sqlExec",
+      "sql": "ALTER SEQUENCE IF EXISTS \"billing\".\"library_events_seq_seq\" RENAME TO \"billing_events_seq_seq\""
+    },
+    {
+      "op": "sqlExec",
+      "sql": "UPDATE \"billing\".\"billing_events\" SET \"stream_type\" = 'Wallet' WHERE \"stream_type\" = 'FeeAccount'"
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "billing_events",
+        "ownerModule": "Billing",
+        "columns": [
+          {
+            "name": "seq",
+            "type": {
+              "kind": "bigserial"
+            },
+            "nullable": false
+          },
+          {
+            "name": "stream_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "stream_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "data",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          },
+          {
+            "name": "occurred_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "stream_type",
+          "stream_id",
+          "version"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "billing_events_seq_key",
+            "table": "billing_events",
+            "columns": [
+              "seq"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "billing"
+      }
+    ],
+    "appliedDataMigrations": [
+      "billing#eventlog-seq:library_events->billing_events",
+      "billing#eventlog:FeeAccount->Wallet"
+    ],
+    "storedEvents": [
+      {
+        "name": "FeeCharged",
+        "fields": [
+          {
+            "name": "account",
+            "type": {
+              "kind": "scalar",
+              "name": "Wallet id"
+            }
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "scalar",
+              "name": "money"
+            }
+          }
+        ]
+      },
+      {
+        "name": "FeePaid",
+        "fields": [
+          {
+            "name": "account",
+            "type": {
+              "kind": "scalar",
+              "name": "Wallet id"
+            }
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "scalar",
+              "name": "money"
+            }
+          },
+          {
+            "name": "method",
+            "type": {
+              "kind": "scalar",
+              "name": "string"
+            },
+            "default": "string:cash",
+            "added": true
+          },
+          {
+            "name": "note",
+            "type": {
+              "kind": "scalar",
+              "name": "string"
+            },
+            "optional": true,
+            "added": true
+          }
+        ]
+      }
+    ],
+    "eventStreams": [
+      "Wallet"
+    ]
+  }
+}

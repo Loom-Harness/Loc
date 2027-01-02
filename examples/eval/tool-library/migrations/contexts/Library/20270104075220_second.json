@@ -1,0 +1,296 @@
+{
+  "format": 2,
+  "version": "20270104075220",
+  "parent": "20270103075220_initial",
+  "chain": "context",
+  "module": "Library",
+  "name": "Second",
+  "storageName": "pg",
+  "host": "api",
+  "allowDestructive": true,
+  "steps": [
+    {
+      "op": "renameColumn",
+      "table": "members",
+      "schema": "library",
+      "from": "phone",
+      "to": "mobile",
+      "type": {
+        "kind": "text"
+      }
+    },
+    {
+      "op": "addColumn",
+      "table": "members",
+      "schema": "library",
+      "column": {
+        "name": "birthday",
+        "type": {
+          "kind": "date"
+        },
+        "nullable": true
+      }
+    },
+    {
+      "op": "addColumn",
+      "table": "tools",
+      "schema": "library",
+      "column": {
+        "name": "serial",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": true
+      }
+    },
+    {
+      "op": "backfillColumn",
+      "table": "tools",
+      "schema": "library",
+      "column": "serial",
+      "valueSql": "('unknown-' || \"name\")",
+      "onlyNull": true,
+      "outsideTransaction": true,
+      "setNotNull": true
+    },
+    {
+      "op": "alterColumnType",
+      "table": "tools",
+      "schema": "library",
+      "name": "daily_fee",
+      "from": {
+        "kind": "decimal"
+      },
+      "to": {
+        "kind": "decimal",
+        "precision": 19,
+        "scale": 4
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "loans",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "member_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tool_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "taken_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "due_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "note",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Out'",
+            "enumMembers": [
+              "Out",
+              "Returned"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "member_id",
+            "refTable": "members",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "tool_id",
+            "refTable": "tools",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "loans_member_id_idx",
+            "table": "loans",
+            "columns": [
+              "member_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "loans_tool_id_idx",
+            "table": "loans",
+            "columns": [
+              "tool_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "loans_status_enum",
+            "table": "loans",
+            "expression": "\"status\" IN ('Out', 'Returned')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "library",
+        "savingShape": "relational",
+        "declaration": "Loan"
+      },
+      {
+        "name": "members",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "mobile",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "birthday",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "library",
+        "savingShape": "relational",
+        "declaration": "Member"
+      },
+      {
+        "name": "tools",
+        "ownerModule": "Library",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "category",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "Garden",
+              "Wood",
+              "Electric"
+            ]
+          },
+          {
+            "name": "daily_fee",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "serial",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "checks": [
+          {
+            "name": "tools_category_enum",
+            "table": "tools",
+            "expression": "\"category\" IN ('Garden', 'Wood', 'Electric')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "library",
+        "savingShape": "relational",
+        "declaration": "Tool"
+      }
+    ],
+    "appliedDataMigrations": [
+      "member-mobile#rename:Member.phone->mobile"
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+version 0
+
+// Tool library — a neighbourhood lends tools to its members.
+system ToolLibrary {
+  subdomain Lending {
+    context Library has handlers {
+      enum Category { Garden, Wood, Power, Cleaning }
+      enum RentalStatus { Out, Returned }
+
+      valueObject Address { street: string  city: string  postcode: string? }
+
+      event ToolLent { rental: Rental id, tool: Tool id, member: Member id, until: date }
+      event ToolReturned { rental: Rental id }
+
+      aggregate Member is softDeletable, timestamped has crud {
+        name: string
+        email: string
+        mobile: string?
+        birthday: date?
+        address: Address?
+        unique (email)
+        derived display: string = name
+      }
+
+      aggregate Tool is optimisticallyConcurrent has crud {
+        name: string
+        category: Category
+        dailyFee: money
+        serial: string
+        tags: string[]
+        derived display: string = name
+      }
+
+      aggregate Rental {
+        member: Member id
+        takenOn: date
+        dueOn: date
+        note: string?
+        protected status: RentalStatus = Out
+        derived display: string = note ?? "loan"
+
+        create(member: Member id, tool: Tool id, takenOn: date, dueOn: date, note: string?) {
+          precondition dueAfterTaken: dueOn > takenOn
+          precondition atMost30Days: dueOn <= takenOn.addDays(30)
+          items += RentalItem { tool: tool, fee: 0 }
+          emit ToolLent { rental: id, tool: tool, member: member, until: dueOn }
+        }
+        contains items: RentalItem[]
+        entity RentalItem { tool: Tool id  fee: money }
+
+        operation addItem(tool: Tool id, fee: money) {
+          precondition stillOut: status == Out
+          items += RentalItem { tool: tool, fee: fee }
+        }
+        operation giveBack() {
+          precondition stillOut: status == Out
+          status := Returned
+          emit ToolReturned { rental: id }
+        }
+      }
+
+      // Watches each loan until it is back.
+      workflow RentalWatch {
+        loan: Rental id
+        open: bool
+        nudges: int
+        create(e: ToolLent) by e.rental { open := true  nudges := 0 }
+        on(e: ToolReturned) by e.rental { open := false }
+      }
+
+      projection RentalBoard key: loan {
+        loan: Rental id
+        tool: Tool id?
+        open: bool
+        on(e: ToolLent) by e.rental { tool := e.tool  open := true }
+        on(e: ToolReturned) by e.rental { open := false }
+      }
+    }
+  }
+
+  api LibraryApi has routes(of: Lending)
+  storage pg { type: postgres }
+  resource libraryState { for: Library, kind: state, use: pg }
+  ui Desk has pages(of: [LibraryApi]), home { }
+
+  deployable api {
+    platform: node
+    contexts: [Library]
+    resources: [libraryState]
+    serves: [LibraryApi]
+    port: 4100
+  }
+  deployable desk { platform: web  targets: api  ui: Desk { LibraryApi: api }  design: shadcn  port: 4101 }
+
+  test e2e "a tool goes out and comes back" against api {
+    let m = LibraryApi.createMember(name: "Ada", email: "ada@x.test")
+    let t = LibraryApi.createTool(name: "Saw", category: Wood, dailyFee: "2.5", serial: "S1", tags: ["sharp"])
+    let l = LibraryApi.createRental(member: m.id, tool: t.id, takenOn: "2027-01-02", dueOn: "2027-01-09")
+    LibraryApi.giveBack(id: l.id)
+    expect(LibraryApi.getRentalById(id: l.id).status).toBe(Returned)
+    expect(LibraryApi.giveBack(id: l.id)).toThrow(422)
+  }
+}
+
+language Domain {
+  term Member { plural: Members }
+  term Tool { plural: Tools }
+  term Rental { plural: Rentals }
+}
+
+migration "member-mobile" { Member.phone -> mobile }
+migration "tool-serial" { Tool.serial := "unknown-" + name }
+migration "power-tools" { Category.Electric -> Power }
+migration "member-times" { Member.createdAt := now()  Member.updatedAt := now() }
+migration "loan-items" {
+  sql "INSERT INTO library.loan_item (id, loan_id, tool_id, fee) SELECT gen_random_uuid(), id, tool_id, 0 FROM library.loans"
+}
+migration "rentals" {
+  Loan -> Rental
+  Rental.LoanItem -> RentalItem
+  LoanWatch -> RentalWatch
+  LoanBoard -> RentalBoard
+}

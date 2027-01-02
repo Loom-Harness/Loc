@@ -1,0 +1,186 @@
+{
+  "format": 2,
+  "version": "20270104075227",
+  "parent": null,
+  "chain": "context",
+  "module": "Catalog",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "api",
+  "steps": [
+    {
+      "op": "renameTable",
+      "from": "tools",
+      "to": "tools",
+      "schema": "catalog",
+      "fromSchema": "library"
+    },
+    {
+      "op": "addColumn",
+      "table": "tools",
+      "schema": "catalog",
+      "column": {
+        "name": "weight",
+        "type": {
+          "kind": "int"
+        },
+        "nullable": false,
+        "addColumnDefault": "0",
+        "default": "0"
+      }
+    },
+    {
+      "op": "addColumn",
+      "table": "tools",
+      "schema": "catalog",
+      "column": {
+        "name": "replacement_value",
+        "type": {
+          "kind": "decimal",
+          "precision": 19,
+          "scale": 4
+        },
+        "nullable": true
+      }
+    },
+    {
+      "op": "backfillColumn",
+      "table": "tools",
+      "schema": "catalog",
+      "column": "replacement_value",
+      "valueSql": "(\"daily_fee\" * 20)",
+      "onlyNull": true,
+      "outsideTransaction": true,
+      "setNotNull": true
+    },
+    {
+      "op": "addIndex",
+      "index": {
+        "name": "tools_serial_uq",
+        "table": "tools",
+        "columns": [
+          "serial"
+        ],
+        "unique": true
+      },
+      "schema": "catalog"
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "tools",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "category",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "Garden",
+              "Wood",
+              "Power",
+              "Cleaning"
+            ]
+          },
+          {
+            "name": "daily_fee",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "serial",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tags",
+            "type": {
+              "kind": "array",
+              "inner": {
+                "kind": "text"
+              }
+            },
+            "nullable": false
+          },
+          {
+            "name": "weight",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "replacement_value",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "tools_serial_uq",
+            "table": "tools",
+            "columns": [
+              "serial"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "tools_category_enum",
+            "table": "tools",
+            "expression": "\"category\" IN ('Garden', 'Wood', 'Power', 'Cleaning')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "Tool"
+      }
+    ],
+    "appliedDataMigrations": [
+      "power-tools#0"
+    ]
+  }
+}

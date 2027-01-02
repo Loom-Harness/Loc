@@ -1,0 +1,167 @@
+{
+  "format": 2,
+  "version": "20270106075232",
+  "parent": "20270106075228_seventh",
+  "chain": "context",
+  "module": "Catalog",
+  "name": "Eighth",
+  "storageName": "pg",
+  "host": "api",
+  "steps": [
+    {
+      "op": "dropCheck",
+      "table": "tools",
+      "schema": "catalog",
+      "name": "tools_category_enum",
+      "kind": "enumValues"
+    },
+    {
+      "op": "addCheck",
+      "check": {
+        "name": "tools_category_enum",
+        "table": "tools",
+        "expression": "\"category\" IN ('Wood', 'Power', 'Cleaning')",
+        "kind": "enumValues"
+      },
+      "schema": "catalog"
+    },
+    {
+      "op": "sqlExec",
+      "sql": "UPDATE \"catalog\".\"tools\" SET \"category\" = 'Cleaning' WHERE \"category\" = 'Garden'"
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "tools",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "category",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "Wood",
+              "Power",
+              "Cleaning"
+            ]
+          },
+          {
+            "name": "daily_fee",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "serial",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tags",
+            "type": {
+              "kind": "array",
+              "inner": {
+                "kind": "text"
+              }
+            },
+            "nullable": false
+          },
+          {
+            "name": "weight",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "replacement_value",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "tools_tenant_id_serial_uq",
+            "table": "tools",
+            "columns": [
+              "tenant_id",
+              "serial"
+            ],
+            "unique": true
+          },
+          {
+            "name": "tools_tenant_id_id_idx",
+            "table": "tools",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "tools_category_enum",
+            "table": "tools",
+            "expression": "\"category\" IN ('Wood', 'Power', 'Cleaning')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "Tool"
+      }
+    ],
+    "appliedDataMigrations": [
+      "power-tools#0",
+      "no-garden#0"
+    ]
+  }
+}

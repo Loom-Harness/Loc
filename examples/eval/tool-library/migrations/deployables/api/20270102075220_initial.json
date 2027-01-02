@@ -1,0 +1,173 @@
+{
+  "format": 2,
+  "version": "20270102075220",
+  "parent": null,
+  "chain": "deployable",
+  "module": "api",
+  "name": "Initial",
+  "storageName": "pg",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "__idempotency_key",
+        "schema": "api",
+        "ownerModule": "api",
+        "columns": [
+          {
+            "name": "scope",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "key",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "request_hash",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          },
+          {
+            "name": "content_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "body",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "locked_until",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "scope",
+          "key"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "__idempotency_key",
+        "schema": "api",
+        "ownerModule": "api",
+        "columns": [
+          {
+            "name": "scope",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "key",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "request_hash",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          },
+          {
+            "name": "content_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "body",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "locked_until",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "scope",
+          "key"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      }
+    ]
+  }
+}

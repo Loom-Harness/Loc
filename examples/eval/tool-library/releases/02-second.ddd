@@ -1,0 +1,82 @@
+version 0
+
+// Tool library — a neighbourhood lends tools to its members.
+system ToolLibrary {
+  subdomain Lending {
+    context Library has handlers {
+      enum Category { Garden, Wood, Electric }
+      enum LoanStatus { Out, Returned }
+
+      event ToolLent { loan: Loan id, tool: Tool id, member: Member id }
+      event ToolReturned { loan: Loan id, tool: Tool id }
+
+      aggregate Member has crud {
+        name: string
+        email: string
+        mobile: string?
+        birthday: date?
+        derived display: string = name
+      }
+
+      aggregate Tool has crud {
+        name: string
+        category: Category
+        dailyFee: money
+        serial: string
+        derived display: string = name
+      }
+
+      aggregate Loan {
+        member: Member id
+        tool: Tool id
+        takenOn: date
+        dueOn: date
+        note: string?
+        protected status: LoanStatus = Out
+        derived display: string = note ?? "loan"
+
+        create(member: Member id, tool: Tool id, takenOn: date, dueOn: date, note: string?) {
+          precondition dueAfterTaken: dueOn > takenOn
+          emit ToolLent { loan: id, tool: tool, member: member }
+        }
+        operation giveBack() {
+          precondition stillOut: status == Out
+          status := Returned
+          emit ToolReturned { loan: id, tool: tool }
+        }
+      }
+    }
+  }
+
+  api LibraryApi has routes(of: Lending)
+  storage pg { type: postgres }
+  resource libraryState { for: Library, kind: state, use: pg }
+  ui Desk has pages(of: [LibraryApi]), home { }
+
+  deployable api {
+    platform: node
+    contexts: [Library]
+    resources: [libraryState]
+    serves: [LibraryApi]
+    port: 4100
+  }
+  deployable desk { platform: web  targets: api  ui: Desk { LibraryApi: api }  design: shadcn  port: 4101 }
+
+  test e2e "a tool goes out and comes back" against api {
+    let m = LibraryApi.createMember(name: "Ada", email: "ada@x.test")
+    let t = LibraryApi.createTool(name: "Saw", category: Wood, dailyFee: "2.5", serial: "S1")
+    let l = LibraryApi.createLoan(member: m.id, tool: t.id, takenOn: "2027-01-02", dueOn: "2027-01-09")
+    LibraryApi.giveBack(id: l.id)
+    expect(LibraryApi.getLoanById(id: l.id).status).toBe(Returned)
+    expect(LibraryApi.giveBack(id: l.id)).toThrow(422)
+  }
+}
+
+language Domain {
+  term Member { plural: Members }
+  term Tool { plural: Tools }
+  term Loan { plural: Loans }
+}
+
+migration "member-mobile" { Member.phone -> mobile }
+migration "tool-serial" { Tool.serial := "unknown-" + name }

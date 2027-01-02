@@ -1,0 +1,95 @@
+{
+  "format": 2,
+  "version": "20270105075228",
+  "parent": null,
+  "chain": "context",
+  "module": "Directory",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "api",
+  "allowDestructive": true,
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "branches",
+        "ownerModule": "Directory",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "directory",
+        "savingShape": "relational",
+        "declaration": "Branch"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "branches",
+        "ownerModule": "Directory",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "directory",
+        "savingShape": "relational",
+        "declaration": "Branch"
+      }
+    ]
+  }
+}

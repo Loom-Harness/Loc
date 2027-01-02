@@ -1,0 +1,202 @@
+{
+  "format": 2,
+  "version": "20270106075228",
+  "parent": "20270104075227_initial",
+  "chain": "context",
+  "module": "Catalog",
+  "name": "Seventh",
+  "storageName": "pg",
+  "host": "api",
+  "allowDestructive": true,
+  "steps": [
+    {
+      "op": "dropIndex",
+      "table": "tools",
+      "schema": "catalog",
+      "name": "tools_serial_uq"
+    },
+    {
+      "op": "addColumn",
+      "table": "tools",
+      "schema": "catalog",
+      "column": {
+        "name": "tenant_id",
+        "type": {
+          "kind": "uuid"
+        },
+        "nullable": false,
+        "capability": "tenantOwned",
+        "default": "'00000000-0000-4000-8000-000000000001'"
+      }
+    },
+    {
+      "op": "alterColumnDefault",
+      "table": "tools",
+      "schema": "catalog",
+      "name": "tenant_id",
+      "from": "'00000000-0000-4000-8000-000000000001'"
+    },
+    {
+      "op": "addIndex",
+      "index": {
+        "name": "tools_tenant_id_serial_uq",
+        "table": "tools",
+        "columns": [
+          "tenant_id",
+          "serial"
+        ],
+        "unique": true
+      },
+      "schema": "catalog",
+      "concurrently": true
+    },
+    {
+      "op": "addIndex",
+      "index": {
+        "name": "tools_tenant_id_id_idx",
+        "table": "tools",
+        "columns": [
+          "tenant_id",
+          "id"
+        ],
+        "unique": true
+      },
+      "schema": "catalog",
+      "concurrently": true
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "tools",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "category",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "Garden",
+              "Wood",
+              "Power",
+              "Cleaning"
+            ]
+          },
+          {
+            "name": "daily_fee",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "serial",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tags",
+            "type": {
+              "kind": "array",
+              "inner": {
+                "kind": "text"
+              }
+            },
+            "nullable": false
+          },
+          {
+            "name": "weight",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "replacement_value",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "tools_tenant_id_serial_uq",
+            "table": "tools",
+            "columns": [
+              "tenant_id",
+              "serial"
+            ],
+            "unique": true
+          },
+          {
+            "name": "tools_tenant_id_id_idx",
+            "table": "tools",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "tools_category_enum",
+            "table": "tools",
+            "expression": "\"category\" IN ('Garden', 'Wood', 'Power', 'Cleaning')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "Tool"
+      }
+    ],
+    "appliedDataMigrations": [
+      "power-tools#0"
+    ]
+  }
+}
