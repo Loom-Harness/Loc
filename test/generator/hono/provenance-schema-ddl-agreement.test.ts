@@ -134,6 +134,26 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
       expect(fromSql.get(notNull), notNull).toBe(false);
   });
 
+  it("agree beside a frozen frontend, which hosts no context", async () => {
+    const files = await generateSystemFiles(
+      withPlurals(
+        SRC.replace(
+          "    port: 3001\n  }\n",
+          `    port: 3001
+  }
+  ui Web { page Home { route: "/"  body: Text { "x" } } }
+  deployable web { platform: feliz  design: light  targets: api  ui: Web  port: 3002 }
+`,
+        ),
+      ),
+    );
+    const sql = [...files.entries()].filter(([p]) => p.endsWith(".sql")).map(([, c]) => c);
+    expect(files.has("web/package.json")).toBe(true);
+    expect([...columnsFromSql(sql.join("\n"))].sort()).toEqual(
+      [...columnsFromDrizzle(nodeFile(files, "api/db/schema.ts") as string)].sort(),
+    );
+  });
+
   it("creates the table and the co-located column from the MigrationsIR chain alone", async () => {
     const files = await generateSystemFiles(withPlurals(SRC));
     const sqlFiles = [...files.keys()].filter(

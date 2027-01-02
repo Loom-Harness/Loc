@@ -9,10 +9,10 @@
 // a built-in on a frozen backend is refused in phase ⑦
 // (`loom.target-frozen-unsupported`), so dropping it here never hides a use.
 
-import { factsFor } from "../../platform/metadata.js";
+import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { servedByLiveTargets } from "../../platform/reads-through-apis.js";
 import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
-import type { ApiIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
+import type { ApiIR, BoundedContextIR, Platform, SystemIR } from "../types/loom-ir.js";
 import { hasSavePreconditions } from "../util/save-preconditions.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 
@@ -41,12 +41,15 @@ export function onlyFrozenHosted(
   return hosts.length > 0 && hosts.every((d) => factsFor(d.platform)?.frozen === true);
 }
 
-/** Whether the reads of `ctx` answer the live shapes: no frozen backend hosts it. */
+/** Whether the reads of `ctx` answer the live shapes: no frozen backend hosts it.  A
+ *  frontend carries the contexts of the backend it targets, and hosts none. */
 export function onlyLiveHosted(
   sys: { readonly deployables: readonly { platform: string; contextNames: readonly string[] }[] },
   ctx: string,
 ): boolean {
-  const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx));
+  const hosts = sys.deployables.filter(
+    (d) => d.contextNames.includes(ctx) && !descriptorFor(d.platform as Platform).isFrontend,
+  );
   return servedByLiveTargets(hosts.map((d) => d.platform));
 }
 
