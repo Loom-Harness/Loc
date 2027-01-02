@@ -20,7 +20,7 @@ export { validateUiPageIdentity } from "./ui-page-identity-checks.js";
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { plural, upperFirst } from "../../../util/naming.js";
-import { camelId } from "../../../util/openapi-ids.js";
+import { camelId, opCreate } from "../../../util/openapi-ids.js";
 import { frameworksWithScope } from "../../../util/target-capabilities.js";
 import type {
   AggregateIR,
@@ -31,6 +31,7 @@ import type {
   ProjectionIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { restCreateName } from "../../util/canonical-lifecycle.js";
 import { operationIdOf } from "../../util/declared-request.js";
 import { pagedFindRoutes } from "../../util/paged-find-routes.js";
 import {
@@ -145,11 +146,12 @@ function namesFor(loom: EnrichedLoomModel, contexts: readonly EnrichedBoundedCon
   const workflowStarts = new Map<string, string>();
   const operationCalls = new Map(
     contexts.flatMap((c) =>
-      c.aggregates.flatMap((a) =>
-        a.operations.map(
+      c.aggregates.flatMap((a) => [
+        [`${a.name}.create`, camelId(opCreate(a.name, restCreateName(a)))] as const,
+        ...a.operations.map(
           (o) => [`${a.name}.${o.name}`, camelId(operationIdOf(c.payloads, a, o.name))] as const,
         ),
-      ),
+      ]),
     ),
   );
   // A built-in several contexts hold is called by its holder's operations; the

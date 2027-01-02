@@ -1,0 +1,14 @@
+{
+  "title": "the `create` of an event-sourced aggregate carries a `requires`, judged on every way to it: route, handler, loop, sent command, workflow and listener",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the gate with `loom.target-unsupported` (`lifecycle-guard-event-sourced`), except Phoenix, which refuses the sent create",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

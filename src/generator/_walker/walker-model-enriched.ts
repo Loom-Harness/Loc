@@ -22,7 +22,7 @@ import type {
   OperationIR,
   PayloadIR,
 } from "../../ir/types/loom-ir.js";
-import { canonicalCreate, canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../../ir/util/canonical-lifecycle.js";
 import { contractResponsesFor } from "../../ir/util/declared-response.js";
 import { modelTextContextOf } from "../../ir/util/model-text-owner.js";
 import {
@@ -116,7 +116,7 @@ function walkerAggregateOf(agg: AggregateIR, payloads?: readonly PayloadIR[]): W
 }
 
 function lifecycleGatesOf(agg: AggregateIR): Pick<WalkerAggregate, "createGates" | "destroyGates"> {
-  const create = canonicalCreate(agg);
+  const create = factoryCreate(agg);
   const destroy = canonicalDestroy(agg);
   const createGates = create ? clientActionGates(create) : undefined;
   const destroyGates = destroy ? clientActionGates(destroy) : undefined;

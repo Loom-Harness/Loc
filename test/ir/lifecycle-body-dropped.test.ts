@@ -6,9 +6,7 @@
 // from one that only checks and announces.  A `destroy` body renders its
 // `requires` gate and nothing else, and the rest is a named error rather than
 // a statement that silently does not run.  What a gate may READ is enforced
-// separately (`loom.lifecycle-guard-unreadable`), and an EVENT-SOURCED
-// lifecycle guard is refused outright
-// (`loom.target-unsupported#lifecycle-guard-event-sourced`).
+// separately (`loom.lifecycle-guard-unreadable`).
 
 import { describe, expect, it } from "vitest";
 import { createBodyStatements, createBodyWrites } from "../../src/ir/util/op-gates.js";
@@ -170,23 +168,6 @@ describe("validator — the lifecycle body no backend renders", () => {
         }
       }`);
     expect(body).toEqual({ runs: ["assign"], writes: ["assign"] });
-  });
-
-  it("refuses an EVENT-SOURCED lifecycle guard by its own name", async () => {
-    // Its body renders into the domain `_init`, which has no principal in
-    // scope: `currentUser` is a free identifier there, so the guard does not
-    // deny — it does not compile.  Naming it keeps the state-based emission
-    // from resting on a false premise about the ES path.
-    const codes = await codesFor(`
-      event Opened { order: Order id }
-      aggregate Order persistedAs: eventLog {
-        code: string
-        create(code: string) requires currentUser.role == admin {
-          emit Opened { order: id }
-        }
-        apply(e: Opened) { }
-      }`);
-    expect(codes).toContain("loom.target-unsupported");
   });
 
   it("runs an assignment to a required field the parameters leave out", async () => {

@@ -48,6 +48,7 @@ system R {
     }
     context Crm has handlers {
       aggregate Client is tenantOwned has crud { name: string }
+      aggregate Article is optimisticallyConcurrent { name: string }
     }
   }
   api MainApi has routes(of: Core)
@@ -86,6 +87,16 @@ describe("references of an event-sourced aggregate", () => {
   it("is checked on node, whether or not a state field keeps the reference", async () => {
     expect(await found({})).toEqual([]);
     expect(await found({ more: "lead: Party id?" })).toEqual([]);
+  });
+
+  it("stores a reference to shared data as given, in another context as in its own", async () => {
+    const part = "contains lines: Line[]  entity Line { item: Crm.Article id }";
+    expect(await found({ more: part })).toEqual([]);
+    expect(await found({ more: "lead: Crm.Article id?" })).toEqual([]);
+    // A tenant's row that no event names is still refused.
+    const owned = "contains lines: Line[]  entity Line { client: Crm.Client id }";
+    const [refused] = await found({ more: owned });
+    expect(refused?.message).toMatch(/'Client' \('[^']*client'\)/);
   });
 
   it("is refused on a frozen backend", async () => {

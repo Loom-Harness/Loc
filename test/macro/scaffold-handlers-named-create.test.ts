@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { isCommandHandler } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { lspCodes } from "../_helpers/diagnostics.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -26,6 +27,17 @@ describe("handlers over a named event-sourced create", () => {
     expect(h).toBeDefined();
     const text = printStructural(h!).replace(/\s+/g, " ");
     expect(text).toContain("let account = Account.open(owner: cmd.owner, opening: cmd.opening)");
+  });
+
+  it("gives the ui a New page that calls it", async () => {
+    const ui = `ui Web has pages(of: [LedgerApi]), home { }
+  deployable fe { platform: web design: shadcn targets: d ui: Web { LedgerApi: d } port: 3001 }
+  test e2e`;
+    const files = await generateSystemFiles(SOURCE.replace("test e2e", ui));
+    const page = [...files].find(([p]) => /pages\/accounts?\/new\.tsx$/.test(p))?.[1];
+    // Wiring, which no node test boots: the form holds the create's own parameters.
+    expect(page).toContain("useCreateAccount()");
+    expect(page).toContain('name="opening"');
   });
 
   it("validates clean", async () => {

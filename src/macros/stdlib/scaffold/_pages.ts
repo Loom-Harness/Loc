@@ -249,7 +249,7 @@ export function pagesForAggregate(
           page({
             name: "New",
             route: `/${pluralSnake}/new`,
-            body: scaffoldNewForm(aggName, links, {
+            body: scaffoldNewForm(agg, links, {
               api,
               command: commands.create,
               registry: isTenantRegistry(agg),

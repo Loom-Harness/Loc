@@ -540,9 +540,8 @@ const JS_FRONTEND_UI: Readonly<Record<UiConstruct, CapabilityVerdict>> = {
 };
 
 /** An event-sourced create renders into the domain `_init`, which has no
- *  principal in scope on these four — `currentUser` there does not deny, it
- *  does not compile.  Phoenix hoists the gate to the context function, which
- *  binds one. */
+ *  principal in scope on .NET, Python and Java — `currentUser` there does not deny, it
+ *  does not compile.  Node and Phoenix judge the gate in the caller. */
 const ES_CREATE_REQUIRES_REFUSED: CapabilityVerdict = {
   verdict: "refused",
   slug: "lifecycle-guard-event-sourced",
@@ -762,6 +761,8 @@ const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerd
 const NODE_BACKEND: TargetCapabilityTable = {
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
+    // The gated create of the aggregate's gates module judges it, before the factory runs.
+    "stmt:requires@event-sourced-create": SUPPORTED,
     // Both persistence adapters guard the UPDATE / DELETE of a relational or
     // embedded row; a document or event-stream aggregate stays refused through
     // `member:precondition@unrendered-shape`.
