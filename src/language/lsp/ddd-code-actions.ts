@@ -10,7 +10,7 @@ import {
 } from "vscode-languageserver";
 import type { ModelPatch } from "../../diagnostics/contract.js";
 import { fixHintFor } from "../fix-hints.js";
-import { isMacroArgCall, isMacroCall, type MacroCall } from "../generated/ast.js";
+import { isMacroArgCall, isMacroCall } from "../generated/ast.js";
 import { type PatchTextEdit, resolvePatchEdits } from "../model-patch.js";
 import { pageMacroSites } from "../page-macro-sites.js";
 import {
