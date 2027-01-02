@@ -38,13 +38,14 @@ import {
   mayBeNull,
   wideningCast,
 } from "../filter-operand.js";
-import { getByIdForms } from "../get-by-id.js";
+import { type GetByIdForm, getByIdForms } from "../get-by-id.js";
 import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import { hostedAggregatesOf, renderParamTerm } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
+import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import { type RowOwner, rowColumnName } from "./mikroorm-shared.js";
 import { WORK_USER } from "./mikroorm-work.js";
 
@@ -1152,15 +1153,18 @@ export function mikroGetByIdLines(
   rowClass: string,
 ): readonly string[] {
   const writeFilter = mikroWriteScopeFilter(agg, ctx.aggregates);
-  const guard = writeFilter
-    ? [
-        `    const inScope = await this.#query((em) => em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] }));`,
-        `    if (inScope === 0) ${tsNotFoundThrow(agg.name, "id")}`,
-      ]
-    : [];
-  return getByIdForms(agg, ctx, ({ get, find }) => [
+  // The entity's own filters apply to the count too, so it passes by what the load does.
+  const guard = (ignoring: GetByIdForm["ignoring"]): string[] => {
+    if (!writeFilter) return [];
+    const passed = mikroFilterOption(agg, ctx.aggregates, ignoring);
+    return [
+      `    const inScope = await this.#query((em) => em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] }${passed ? `, { ${passed} }` : ""}));`,
+      `    if (inScope === 0) ${tsNotFoundThrow(agg.name, "id")}`,
+    ];
+  };
+  return getByIdForms(agg, ctx, ({ get, find, ignoring }) => [
     `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
-    ...guard,
+    ...guard(ignoring),
     `    const found = await this.${find}(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
     markAdmitted(agg, ctx),
