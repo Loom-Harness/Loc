@@ -749,10 +749,6 @@ export function checkAggregate(agg: Aggregate, accept: ValidationAcceptor): void
   const partNames = new Set<string>();
   let displayDerived: DerivedProp | undefined;
   let inspectDerived: DerivedProp | undefined;
-  // Loop-invariant: an extern operation has no visible body and may
-  // legitimately write a provenanced field, so it suppresses the
-  // never-written warning below.  Compute once, not per member.
-  const hasExtern = agg.members.some((x) => isOperation(x) && x.extern);
   for (const m of agg.members) {
     if (isEntityPart(m)) {
       if (partNames.has(m.name)) {
@@ -828,11 +824,11 @@ export function checkAggregate(agg: Aggregate, accept: ValidationAcceptor): void
         code: "loom.token-nullable",
       });
     }
-    if (isProperty(m) && m.provenanced && !hasExtern && !fieldIsWritten(agg, m.name)) {
+    if (isProperty(m) && m.provenanced && !fieldMayBeWritten(agg, m.name)) {
       // A provenanced field that no operation ever assigns produces no
-      // trace records.  Warn (not error), and only when the aggregate has
-      // no `extern` operation — an extern handler has no visible body and
-      // may legitimately be the writer.
+      // trace records.  Warn (not error), and only when neither the aggregate
+      // nor a subtype of it has an `extern` operation — an extern handler has no
+      // visible body and may legitimately be the writer.
       accept(
         "warning",
         diagMessage("loom.provenanced-never-written", { name: m.name, aggName: agg.name }),
@@ -1055,6 +1051,25 @@ function checkActionKindConflicts(
     }
     seenNames.add(a.name);
   }
+}
+
+/** Whether `agg` or an aggregate that extends it writes `field`, or may in an
+ *  `extern` operation. */
+function fieldMayBeWritten(agg: Aggregate, field: string): boolean {
+  const extendsIt = (a: Aggregate): boolean => {
+    const seen = new Set<Aggregate>();
+    for (let base = a.superType?.ref; base && !seen.has(base); base = base.superType?.ref) {
+      if (base === agg) return true;
+      seen.add(base);
+    }
+    return false;
+  };
+  const holders = [agg, ...agg.$container.members.filter((m) => isAggregate(m) && extendsIt(m))];
+  return holders.some(
+    (a) =>
+      isAggregate(a) &&
+      (a.members.some((m) => isOperation(m) && m.extern) || fieldIsWritten(a, field)),
+  );
 }
 
 /** True iff some `:=`/`+=`/`-=` in this aggregate targets `field`

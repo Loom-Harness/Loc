@@ -87,13 +87,17 @@ describe("generate system / parse diagnostic parity", () => {
     expect(parsed.stderr).toContain("'when' on private operation 'quiet'");
     expect(parsed.stderr).toContain("Suggestions (");
 
-    // …and `generate` reports exactly what `parse` reports.
-    expect(generated.stderr).toBe(parsed.stderr);
+    // …and `generate` reports exactly what `parse` reports, but for the
+    // suggestions: it names their number where `parse` lists them.
+    const LIST = /\nSuggestions \((\d+)\):\n((?: {2}.*\n)+)/;
+    const [, count, list] = LIST.exec(parsed.stderr)!;
+    const line =
+      count === "1"
+        ? "1 suggestion; `ddd parse` lists it.\n"
+        : `${count} suggestions; \`ddd parse\` lists them.\n`;
+    expect(generated.stderr).toBe(parsed.stderr.replace(LIST, () => line));
 
-    // An advisory suggestion is never re-labelled a warning by either command.
-    for (const stream of [parsed.stderr, generated.stderr]) {
-      const suggestions = stream.slice(stream.indexOf("Suggestions ("));
-      expect(suggestions).not.toContain("warning:");
-    }
+    // An advisory suggestion is never re-labelled a warning.
+    expect(list).not.toContain("warning:");
   });
 });

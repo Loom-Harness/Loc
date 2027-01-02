@@ -356,8 +356,9 @@ export const messages = {
     `an api module that is never written. Fix one of: add '${p.ctx}' to '${p.targetName}' ` +
     `(its 'contexts:' and a served api); drop '${p.subdomain}' from the ui's ` +
     `'pages(of: …)' or remove the pages reading it; or host those pages in a ` +
-    `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
-    `reading several backends is not supported yet.`,
+    `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. Where a page only ` +
+    `shows or asks for an id of ${p.aggregates}, leave that field out of the page, or declare it ` +
+    `'internal'. One frontend reading several backends is not supported yet.`,
   "loom.ui-aggregate-unserved#picker": (p: Record<string, unknown>) =>
     `ui '${p.uiName}' renders ${p.forms}, whose picker lists ${p.aggregate} with 'GET ${p.path}', ` +
     `but '${p.targetName}' serves no such route for frontend deployable '${p.dName}': the ` +

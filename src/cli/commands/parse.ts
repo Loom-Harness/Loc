@@ -74,7 +74,7 @@ async function runParse(file: string, opts: { allWarnings?: boolean } = {}) {
   const { errors: irErrors, warnings: irWarnings } = printIrDiagnostics(
     irDiagnostics,
     result.sourceTexts,
-    opts,
+    { ...opts, listSuggestions: true },
   );
   // Both phases have run — ONE footer, counting both.  It has to come after
   // the IR phase, or it is a verdict on half the file (M-T9.60).

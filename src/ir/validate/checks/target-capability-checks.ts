@@ -26,6 +26,7 @@ import {
   type CompositionVerdict,
   compositionCapability,
   FEATURE_TUPLES,
+  type Feature,
   type FeatureTuple,
   type RefusableUiConstruct,
   type TargetRefusalSlug,
@@ -736,6 +737,23 @@ function emittedEvents(stmts: readonly StmtIR[]): string[] {
   return out;
 }
 
+/** A feature as its author wrote it. */
+const FEATURE_WORDS: Readonly<Record<Feature, string>> = {
+  "persistence:state": "a state table",
+  "persistence:eventLog": "`persistedAs: eventLog`",
+  "persistence:document": "`shape: document`",
+  "capability:optimisticallyConcurrent": "`is optimisticallyConcurrent`",
+  "capability:softDeletable": "`is softDeletable`",
+  "capability:timestamped": "`is timestamped`",
+  "capability:tenantOwned": "`is tenantOwned`",
+  "capability:provenanced": "a `provenanced` field",
+  "capability:shareable": "`has sharing`",
+  "inheritance:tph-base": "being extended (one shared table)",
+  "inheritance:tph-subtype": "`extends` (one shared table)",
+  "inheritance:tpc-base": "being extended (a table for each subtype)",
+  "inheritance:tpc-subtype": "`extends` (a table of its own)",
+};
+
 /** Where each feature tuple meets on one aggregate of a hosted context.  The
  *  pool is the whole system, so an inheritance atom sees a base declared in a
  *  sibling context. */
@@ -750,7 +768,7 @@ export function tupleUses(
   return aggregatesWithTuple(tuple, pool)
     .filter((agg) => hosted.has(agg))
     .map((agg) => ({
-      what: `aggregate '${agg.name}' (\`${a}\` with \`${b}\`)`,
+      what: `aggregate '${agg.name}': ${FEATURE_WORDS[a]} together with ${FEATURE_WORDS[b]}`,
       source: `${ctx.name}/aggregate ${agg.name}`,
       origin: agg.origin,
     }));
