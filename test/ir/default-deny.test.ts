@@ -413,21 +413,9 @@ describe("default-deny — extern operations", () => {
 });
 
 // ---------------------------------------------------------------------------
-// F-004 — `denyByDefault` × `persistedAs: eventLog`, and where a lifecycle
-// gate actually goes.
-//
-// Both halves of this block are regressions against a REPORTED conclusion, not
-// against a hypothetical.  A platform evaluation read the `default-deny-ungated`
-// remedy ("Add a `requires <expr>`"), tried it in the header position every
-// SIBLING declaration uses, hit `Expecting token of type '{' but found
-// \`requires\``, and concluded that `enforcement: denyByDefault` and
-// `persistedAs: eventLog` are mutually exclusive — "an event-sourced aggregate
-// may have a creation endpoint, or the recommended security posture, not both."
-//
-// For a STATE-BASED aggregate that was never true: the gate is a body statement
-// and always satisfied the check (the suites above have asserted exactly that
-// since #2519).  For an EVENT-SOURCED one it was true, for a reason the report
-// never reached — two validators demanding contradictory things.
+// `denyByDefault` × `persistedAs: eventLog`: an ungated create is an error on
+// every backend, as another create is.  Node and Phoenix judge its gate; the
+// other three refuse one, so there the message names the host that takes it.
 // ---------------------------------------------------------------------------
 describe("an event-sourced create under denyByDefault", () => {
   /** `persistedAs: eventLog` + `denyByDefault`, create gated by `gate`. */
@@ -442,7 +430,7 @@ system Ledger {
       event Opened { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
-        create(owner: string) { ${gate}emit Opened { account: id, owner: owner } }
+        create(owner: string) ${gate}{ emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
       ${reads("Account")}
@@ -459,40 +447,34 @@ language Domain { term Account { plural: Accounts } }
 `;
   }
 
-  it("is BUILDABLE ungated — the deadlock, and the finding's headline claim", async () => {
-    // Before: gate absent → `loom.default-deny-ungated` (error), gate present →
-    // `loom.target-unsupported#lifecycle-guard-event-sourced` (error).  Every option errored, so the
-    // two settings really were mutually exclusive for any event-sourced
-    // aggregate with a creation endpoint.  The exit is the RECOURSE rule
-    // `default-deny-checks.ts` already states for the by-id read: an arm the
-    // author cannot satisfy is a warning with its own code, never an error.
-    const diags = await allDiags(esSys(""));
-    expect(diags.filter((x) => x.severity === "error")).toEqual([]);
-    const warn = diags.find((x) => x.code === "loom.default-deny-es-create-ungateable");
-    expect(warn).toBeDefined();
-    // The warning has to carry the security consequence and say plainly that the
-    // model has no gate here, instead of naming one that does not exist.
-    expect(warn!.message).toContain("ANY authenticated caller");
-    expect(warn!.message).toContain("persistedAs: eventLog");
-    expect(warn!.message).toContain("The model has no gate for this route");
+  const ungated = async (src: string) =>
+    (await allDiags(src)).filter((x) => x.severity === "error");
+
+  it("refuses an ungated create on node, like any other", async () => {
+    const errors = await ungated(esSys(""));
+    expect(errors.map((x) => x.code)).toEqual(["loom.default-deny-ungated"]);
+    expect(errors[0]!.message).toContain("`create(...) requires <expr> { ... }`");
   });
 
-  it("keeps the hard error on an ELIXIR host, where the author does have recourse", async () => {
-    // The exemption is scoped to "no host can enforce a gate here", not to
-    // "event-sourced".  Phoenix hoists a lifecycle gate to its context function
-    // (`create_<agg>(attrs, current_user \\ nil)`) and the controller passes the
-    // real principal, so on elixir an ES create CAN be gated — pinned by
-    // `test/generator/elixir/es-command-principal.test.ts`.  Handing it the
-    // warning would quietly drop the gate requirement on the one backend that
-    // honours it: a fail-open exemption, which is what this asserts against.
-    const diags = await allDiags(
+  it("names a host that judges the gate where this one cannot", async () => {
+    for (const platform of ["java", "dotnet", "python"]) {
+      const errors = await ungated(esSys("").replace("platform: node", `platform: ${platform}`));
+      const own = errors.filter((x) => x.code === "loom.default-deny-ungated");
+      expect(own, platform).toHaveLength(1);
+      expect(own[0]!.message).toContain(`takes none on ${platform}`);
+      expect(own[0]!.message).toContain("on node");
+    }
+  });
+
+  it("refuses it on elixir, in the header's words", async () => {
+    const errors = await ungated(
       esSys("").replace("platform: node", "platform: elixir design: coreComponents"),
     );
-    const codes = diags.map((x) => x.code);
-    expect(codes).not.toContain("loom.default-deny-es-create-ungateable");
-    expect(
-      diags.filter((x) => x.severity === "error" && x.code === "loom.default-deny-ungated").length,
-    ).toBe(1);
+    expect(errors.map((x) => x.code)).toEqual(["loom.default-deny-ungated"]);
+  });
+
+  it("accepts a gated create on node", async () => {
+    expect(await ungated(esSys("requires currentUser.role == admin "))).toEqual([]);
   });
 
   it("accepts a gated create on an ELIXIR host — no refusal, no deny error", async () => {
@@ -507,44 +489,15 @@ language Domain { term Account { plural: Accounts } }
     expect(diags.filter((x) => x.severity === "error")).toEqual([]);
   });
 
-  it("still refuses a gate written in the create body", async () => {
-    // The other side of the vice, unchanged: the refusal is right — the ES
-    // create body renders into a domain `_init` with no principal in scope.
-    // Downgrading the default-deny arm must not have downgraded THIS.
-    const diags = await allDiags(esSys("requires currentUser.role == admin "));
-    const codes = diags.filter((x) => x.severity === "error").map((x) => x.code);
-    expect(codes).toContain("loom.target-unsupported");
-  });
-
-  it("does not hand the ungateable warning to a STATE-BASED create", async () => {
-    // The over-fire guard.  A state-based create HAS a gate surface, so it must
-    // keep the hard error — the exemption is scoped to "no recourse exists",
-    // not to "a create".
-    const diags = await allDiags(`
-system Ledger {
-  roles { agent admin }
-  user { id: string role: string }
-  auth { enforcement: denyByDefault }
-  subdomain S {
-    context Accounts has handlers {
-      aggregate Account {
-        owner: string
-        create(o: string) { owner := o }
-      }
-      ${reads("Account")}
+  it("refuses the gate on a host that would not judge it", async () => {
+    const gated = esSys("requires currentUser.role == admin ");
+    for (const platform of ["java", "dotnet", "python"]) {
+      const errors = await ungated(gated.replace("platform: node", `platform: ${platform}`));
+      expect(
+        errors.map((x) => x.code),
+        platform,
+      ).toContain("loom.target-unsupported");
     }
-  }
-  storage primary { type: postgres }
-  resource st { for: Accounts, kind: state, use: primary }
-  api LedgerApi has routes(of: S)
-  deployable api { platform: node contexts: [Accounts] serves: LedgerApi resources: [st] port: 8080 auth: required }
-}
-
-language Domain { term Account { plural: Accounts } }
-`);
-    const codes = diags.map((x) => x.code);
-    expect(codes).not.toContain("loom.default-deny-es-create-ungateable");
-    expect(codes).toContain("loom.default-deny-ungated");
   });
 });
 

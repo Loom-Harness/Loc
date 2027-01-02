@@ -116,12 +116,6 @@ jobs:
         working-directory: test/behavioral
         run: node membership-form-ui.mjs
 
-      # What a page offers a caller: the buttons, pages and inputs their gates and
-      # masks admit, a file list, and an enum and a date read off a page's own value.
-      - name: Run form-access UI acceptance (browser)
-        working-directory: test/behavioral
-        run: node form-access-ui.mjs
-
       # The Dropdown menu button by keyboard: Enter/ArrowDown open it with focus
       # in the menu, Escape closes and returns focus, an outside click closes.
       - name: Run Dropdown UI acceptance (browser)

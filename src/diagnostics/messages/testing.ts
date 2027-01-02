@@ -186,4 +186,8 @@ export const messages = {
     `${p.owner} test '${p.testName}': ${p.reason} ` +
     `A ${p.tier} test body may only contain ${p.allowed} statements — it has no operation to guard and no aggregate to mutate. ` +
     `Exercise the behaviour through an operation call and assert on the result with 'expect(…).toBe(…)' / 'expect(…).toThrow()'.`,
+  "loom.test-foreign-aggregate": (p: Record<"name" | "testName" | "here" | "home", unknown>) =>
+    `test '${p.testName}' names '${p.name}', an aggregate of context '${p.home}'. A test works on the ` +
+    `aggregates of its own context, '${p.here}'. Test '${p.name}' in '${p.home}', write a reference to ` +
+    `one as an id ("00000000-0000-4000-8000-000000000001"), or call both contexts from a 'test e2e' block.`,
 } satisfies Record<string, MessageEntry>;

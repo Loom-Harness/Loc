@@ -95,7 +95,6 @@ loom.current-user-may-be-absent
 loom.current-user-needs-auth-ui
 loom.datagrid-paged-read
 loom.default-deny-by-id-ungated
-loom.default-deny-es-create-ungateable
 loom.default-deny-list-ungated
 loom.deployable-origin
 loom.deployable-shares-context

@@ -62,7 +62,7 @@ import type {
 } from "../types/loom-ir.js";
 import { stmtUsesCurrentUser } from "../types/loom-ir.js";
 import { loweredFind, loweredProjectionQuery, loweredWorkflow } from "../types/lowered.js";
-import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { concretesOf } from "../util/inheritance.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
 import {
@@ -587,9 +587,8 @@ function callAggregate(
  *  aggregate, in ladder order — empty for any other statement.
  *
  *  - `a.op(…)` → the operation's hoisted gates, at either door;
- *  - `let o = Agg.create(…)` → the canonical create's gates at the request and
- *    start doors, as `POST /api/<aggs>` runs them (an event-sourced create's gates
- *    run in its creation fold, not at the caller);
+ *  - `let o = Agg.create(…)` → the create's gates at the request and start doors, as
+ *    `POST /api/<aggs>` runs them;
  *  - `Repo.remove(o)` → the canonical destroy's gates at either door, as
  *    `DELETE /{id}` runs them: the row-independent rung, then the row-reading
  *    one.
@@ -610,8 +609,8 @@ export function callGates(
     }
     case "factory-let": {
       const agg = callAggregate(ctx, stmt);
-      if (door === "in-process" || !agg || agg.persistedAs === "eventLog") return [];
-      return ladderGates(createLadder(canonicalCreate(agg)), "requires");
+      if (door === "in-process" || !agg) return [];
+      return ladderGates(createLadder(factoryCreate(agg)), "requires");
     }
     case "repo-delete": {
       // A delete is a write at either door: a workflow or reactor body that

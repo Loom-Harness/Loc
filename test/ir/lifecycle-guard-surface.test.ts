@@ -263,66 +263,35 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
     ).not.toContain(CODE);
   });
 
-  it("defers to the ES REFUSAL on an event-sourced create, and reports only that", async () => {
-    // The two-layer decision, asserted rather than described.  The contract
-    // check runs unconditionally for every other shape — that is what closed the
-    // hole where an ES create's guard was never checked at all, because it sat
-    // below the `continue` that exempts a RENDERED create body from the DROP
-    // report ("is this body dropped" and "what may this guard read" are two
-    // questions; one `continue` was answering both).
-    //
-    // But an ES lifecycle guard cannot be enforced AT ALL — its body renders
-    // into a domain `_init` with no principal in scope — so
-    // `loom.target-unsupported#lifecycle-guard-event-sourced` refuses the whole construct, and
-    // adding "…and it reads something the gate cannot see" to that is noise
-    // about a gate that will never exist.  One clause, one error, the more
-    // specific one.  On #2487 alone (before this refusal exists) the same source
-    // draws the contract error instead, which is what keeps the hole closed in
-    // the interim.
-    const codes = await codesFor(`
-      event Opened { order: Order id }
-      aggregate Order persistedAs: eventLog {
-        code: string
-        quantity: int
-        create(code: string) requires this.quantity == 0 {
-          emit Opened { order: id }
-        }
-        apply(e: Opened) { }
-      }`);
-    expect(codes).toContain("loom.target-unsupported");
-    expect(codes).not.toContain(CODE);
-  });
-
-  it("refuses the guard on a NAMED event-sourced create — the one the backends render", async () => {
-    // The refusal used to read `agg.canonicalCreate` only.  On an event-sourced
-    // aggregate the create the backends render is `agg.creates[0]` BY INDEX, so a
-    // NAMED `create open(...)` is the emitted one and is NOT `canonicalCreate` —
-    // which meant its guard sailed past the refusal untouched.  Measured on node
-    // before the fix: `ddd parse` reported `0 error(s)`, and the guard rendered
-    // into the domain `_init` as a free identifier:
-    //
-    //     private _init(owner: string): void {
-    //       if (!(currentUser.role === "admin")) throw new ForbiddenError(...);
-    //
-    //   $ tsc acct.ts
-    //   acct.ts(68,11): error TS2304: Cannot find name 'currentUser'.
-    //   acct.ts(68,52): error TS2304: Cannot find name 'ForbiddenError'.
-    //
-    // So the generated project did not compile, and where it is coaxed into
-    // compiling the gate cannot deny — a fail-open outcome in a leak-shaped
-    // feature, out of source the compiler called clean.  `validateNamedLifecycleDropped`
-    // had already learned the same lesson one check over
-    // (`loom.named-lifecycle-dropped`, #2532); this arm had not.
-    const codes = await codesFor(`
+  // The create an event-sourced aggregate renders is its first, named or not.
+  const stream = (create: string): string => `
       event Opened { order: Order id, owner: string }
       aggregate Order persistedAs: eventLog {
         owner: string
-        create open(owner: string) requires currentUser.role == admin {
-          emit Opened { order: id, owner: owner }
-        }
-        apply(e: Opened) { owner := e.owner }
-      }`);
+        quantity: int
+        create ${create} { emit Opened { order: id, owner: who } }
+        apply(e: Opened) { owner := e.owner  quantity := 0 }
+      }`;
+
+  it.each([
+    "(who: string)",
+    "open(who: string)",
+  ])("holds an event-sourced `create %s` to the same contract", async (head) => {
+    const held = await codesFor(stream(`${head} requires currentUser.role == admin and who != ""`));
+    expect(held).not.toContain(CODE);
+    expect(held).not.toContain("loom.target-unsupported");
+    // `quantity` is a field the fold fills, and no parameter.
+    expect(await codesFor(stream(`${head} requires quantity == 0`))).toContain(CODE);
+  });
+
+  it("leaves the gate to the refusal on a host that judges none", async () => {
+    const src = wrap(stream("open(who: string) requires quantity == 0"));
+    const diags = validateLoomModel(
+      await buildLoomModel(src.replace("platform: node", "platform: java")),
+    );
+    const codes = diags.filter((d) => d.severity === "error").map((d) => d.code);
     expect(codes).toContain("loom.target-unsupported");
+    expect(codes).not.toContain(CODE);
   });
 
   it("allows a CREATE guard reading a parameter that names no field", async () => {

@@ -139,10 +139,10 @@ export async function runFastRunChecks(runCase) {
 
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   return [
-    { name: "the fast run gives every test the normal run's verdict", ok: differences.length === 0 && normal.length === 4, detail: differences },
+    { name: "the fast run gives every test the normal run's verdict", ok: differences.length === 0 && normal.length === 6, detail: differences },
     {
-      name: "the two seeded failures are the ones that fail",
-      ok: same(failing(fast.results), ["FastRun e2e › an order reads back wrong against d", "Order › raising adds"]) && !fast.ok,
+      name: "the three seeded failures are the ones that fail",
+      ok: same(failing(fast.results), ["FastRun e2e › an order reads back wrong against d", "Order › raising adds", "Ordering (integration) › an order is stored wrong"]) && !fast.ok,
       detail: failing(fast.results),
     },
     {
@@ -152,7 +152,7 @@ export async function runFastRunChecks(runCase) {
     },
     {
       name: "a run cut off by its time limit is not a pass, and says so",
-      ok: !cut.ok && /took longer than/.test(cut.error ?? "") && cut.results.length === 4 && cut.summary.passed === 0,
+      ok: !cut.ok && /took longer than/.test(cut.error ?? "") && cut.results.length === 6 && cut.summary.passed === 0,
       detail: { error: cut.error, summary: cut.summary },
     },
   ];

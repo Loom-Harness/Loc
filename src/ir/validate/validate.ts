@@ -245,6 +245,7 @@ import { validateTenantScopes } from "./checks/tenant-scope-checks.js";
 import {
   validateAggregateTestBodies,
   validateContextIntegrationTests,
+  validateTestForeignAggregates,
   validateTestStatementVocabulary,
 } from "./checks/test-checks.js";
 import { validateTestClock } from "./checks/test-clock-checks.js";
@@ -628,6 +629,7 @@ function validateLoomModelIn(
     validatePartListOrder(c, diags);
     validateResponseRecords(c, diags);
     validateAggregateTestBodies(c, diags);
+    validateTestForeignAggregates(c, diags, [...allContexts(loom)]);
     validateTestStatementVocabulary(c, diags);
     validateContextIntegrationTests(c, diags);
     // The cross-context-repository gate needs the sibling contexts, so this
