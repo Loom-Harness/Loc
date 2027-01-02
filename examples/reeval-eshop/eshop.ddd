@@ -1,0 +1,499 @@
+// eShop, after github.com/dotnet/eShop: catalog, basket, ordering, webhooks.
+system EShop {
+  user { id: string  name: string  role: string  permissions: string[] }
+  roles {
+    customer
+    storeAdmin grants [catalogAdmin, ordersShip, ordersReadAll]
+  }
+  auth { provider: keycloak  enforcement: denyByDefault }
+
+  subdomain Shop {
+    permissions { catalogAdmin, ordersShip, ordersReadAll }
+
+    // ---------------------------------------------------------------- Catalog
+    context Catalog has handlers {
+      policy CatalogAdmin(): bool = currentUser.permissions.contains(catalogAdmin)
+      policy {
+        read CatalogBrand requires true
+        read CatalogType requires true
+        read CatalogItem requires true
+        read DeadLetter requires CatalogAdmin()
+      }
+
+      aggregate CatalogBrand is optimisticallyConcurrent, has crud(requires: CatalogAdmin) {
+        brand: string
+        unique (brand)
+        derived display: string = brand
+      }
+      aggregate CatalogType is optimisticallyConcurrent, has crud(requires: CatalogAdmin) {
+        label: string
+        unique (label)
+        derived display: string = label
+      }
+
+      aggregate CatalogItem is optimisticallyConcurrent {
+        name: string
+        description: string?
+        price: money
+        brand: CatalogBrand id
+        type: CatalogType id
+        picture: File?
+        availableStock: int
+        restockThreshold: int
+        maxStockThreshold: int
+        protected onReorder: bool = false
+        unique (name)
+        derived display: string = name
+
+        invariant priceNotNegative: price >= 0
+        invariant stockNotNegative: availableStock >= 0
+        invariant stockFits: availableStock <= maxStockThreshold
+        invariant thresholds: restockThreshold >= 0 and restockThreshold <= maxStockThreshold
+
+        create(name: string, description: string?, price: money, brand: CatalogBrand id, type: CatalogType id,
+               picture: File?, availableStock: int, restockThreshold: int, maxStockThreshold: int) requires CatalogAdmin() { }
+
+        operation edit(name: string, description: string?, brand: CatalogBrand id, type: CatalogType id,
+                       picture: File?, restockThreshold: int, maxStockThreshold: int) requires CatalogAdmin() {
+          precondition stockStillFits: availableStock <= maxStockThreshold
+          this.name := name
+          this.description := description
+          this.brand := brand
+          this.type := type
+          this.picture := picture
+          this.restockThreshold := restockThreshold
+          this.maxStockThreshold := maxStockThreshold
+        }
+
+        operation changePrice(newPrice: money) requires CatalogAdmin() {
+          precondition notNegative: newPrice >= 0
+          if newPrice != price {
+            emit ItemPriceChanged { item: id, oldPrice: price, newPrice: newPrice }
+            price := newPrice
+          }
+        }
+
+        // Stock above the maximum is not taken in, as in the original.
+        operation addStock(quantity: int) requires CatalogAdmin() {
+          precondition someUnits: quantity > 0
+          fill(quantity)
+        }
+        internal operation returnStock(quantity: int) requires currentUser.isSystem { fill(quantity) }
+        private operation fill(quantity: int) {
+          availableStock := availableStock + quantity > maxStockThreshold ? maxStockThreshold : availableStock + quantity
+          onReorder := false
+        }
+
+        internal operation removeStock(quantity: int) requires currentUser.isSystem {
+          precondition someUnits: quantity > 0
+          precondition inStock: quantity <= availableStock
+          availableStock -= quantity
+          if availableStock <= restockThreshold { onReorder := true }
+        }
+
+        destroy requires CatalogAdmin() { }
+      }
+
+      published event ItemPriceChanged { item: CatalogItem id, oldPrice: money, newPrice: money }
+
+      criterion ItemsBy(text: string?, ofBrand: CatalogBrand id?, ofType: CatalogType id?) of CatalogItem =
+        (text == null or this.name.contains(text))
+        and (ofBrand == null or this.brand == ofBrand)
+        and (ofType == null or this.type == ofType)
+      query SearchItems { text: string?, brand: CatalogBrand id?, type: CatalogType id? }
+      queryHandler SearchItems(q: SearchItems): CatalogItem paged requires true {
+        let r = CatalogItem.all(ItemsBy(q.text, q.brand, q.type))
+        return r
+      }
+
+      criterion ItemsIn(ids: CatalogItem id[]) of CatalogItem = ids.contains(this.id)
+      published payload ItemInfo { item: CatalogItem id, name: string, price: money, stock: int }
+      published query ItemInfos { ids: CatalogItem id[] }
+      queryHandler ItemInfosHandler(q: ItemInfos): ItemInfo[] requires true {
+        let items = CatalogItem.all(ItemsIn(q.ids))
+        return items.map(i => ItemInfo { item: i.id, name: i.name, price: i.price, stock: i.availableStock })
+      }
+
+      // Takes the stock of every line of an order, or of none.
+      published event StockConfirmed { order: Ordering.Order id }
+      published event StockRejected { order: Ordering.Order id, missing: CatalogItem id[] }
+      channel StockEvents { carries: [StockConfirmed, StockRejected, ItemPriceChanged]  delivery: queue  retention: work }
+
+      workflow StockKeeping {
+        on(e: Ordering.OrderAwaitingValidation) {
+          let infos = send ItemInfos { ids: e.lines.map(l => l.product) }
+          let short = e.lines.where(l => not infos.any(i => i.item == l.product and i.stock >= l.units))
+          if short.count == 0 {
+            for l in e.lines { send RemoveStock { id: l.product, quantity: l.units } }
+            emit StockConfirmed { order: e.order }
+          } else {
+            emit StockRejected { order: e.order, missing: short.map(l => l.product) }
+          }
+        }
+        on(e: Ordering.OrderCancelled) {
+          if e.stockTaken {
+            for l in e.lines { send ReturnStock { id: l.product, quantity: l.units } }
+          }
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------- Basket
+    context Baskets has handlers {
+      policy SignedIn(): bool = currentUser.id != ""
+      policy {
+        read Basket requires currentUser.id != ""
+        allow local on Basket as b where b.owner == currentUser.id
+      }
+
+      aggregate Basket is optimisticallyConcurrent {
+        immutable owner: string
+        contains items: BasketItem[]
+        entity BasketItem { product: Catalog.CatalogItem id  quantity: int  invariant someUnits: quantity > 0 }
+        unique (owner)
+
+        internal create(owner: string) requires owner == currentUser.id { }
+        operation addItem(product: Catalog.CatalogItem id, quantity: int) requires owner == currentUser.id {
+          precondition someUnits: quantity > 0
+          for i in items { if i.product == product { i.quantity += quantity } }
+          if not items.any(i => i.product == product) { items += BasketItem { product: product, quantity: quantity } }
+        }
+        operation setQuantity(product: Catalog.CatalogItem id, quantity: int) requires owner == currentUser.id {
+          precondition notNegative: quantity >= 0
+          if quantity == 0 { items := items.where(i => i.product != product) }
+          else { for i in items { if i.product == product { i.quantity := quantity } } }
+        }
+        operation clear() requires owner == currentUser.id { items := [] }
+      }
+
+      command AddToMyBasket { product: Catalog.CatalogItem id, quantity: int }
+      commandHandler AddToMyBasket(cmd: AddToMyBasket) requires SignedIn() {
+        if let b = Basket.findBy(owner: currentUser.id) {
+          b.addItem(cmd.product, cmd.quantity)
+        } else {
+          let n = Basket.create(owner: currentUser.id)
+          n.addItem(cmd.product, cmd.quantity)
+        }
+      }
+
+      published valueObject BasketLine { product: Catalog.CatalogItem id, name: string, unitPrice: money, quantity: int, cost: money }
+      published command EmptyMyBasket { }
+      commandHandler EmptyMyBasketHandler(cmd: EmptyMyBasket) requires SignedIn() {
+        let b = Basket.getBy(owner: currentUser.id)
+        b.clear()
+      }
+
+      published payload BasketView { basket: Basket id?, lines: BasketLine[], total: money }
+      published query MyBasket { }
+      queryHandler MyBasketHandler(q: MyBasket): BasketView requires SignedIn() {
+        if let b = Basket.findBy(owner: currentUser.id) {
+          let infos = send Catalog.ItemInfos { ids: b.items.map(i => i.product) }
+          let lines = infos.map(p => BasketLine {
+            product: p.item, name: p.name, unitPrice: p.price,
+            quantity: b.items.where(i => i.product == p.item).sum(i => i.quantity),
+            cost: p.price * b.items.where(i => i.product == p.item).sum(i => i.quantity)
+          })
+          return BasketView { basket: b.id, lines: lines, total: lines.sum(l => l.cost) }
+        } else {
+          return BasketView { basket: null, lines: [], total: 0 }
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------- Ordering
+    context Ordering has handlers {
+      enum OrderStatus { Submitted, AwaitingValidation, StockConfirmed, Paid, Shipped, Cancelled }
+      enum CardType { Amex, Visa, MasterCard }
+
+      policy SignedIn(): bool = currentUser.id != ""
+      policy ReadsAllOrders(): bool = currentUser.permissions.contains(ordersReadAll)
+      policy Ships(): bool = currentUser.permissions.contains(ordersShip)
+      policy {
+        read Order requires currentUser.isSystem or currentUser.id != ""
+        allow local on Order as o where o.customer == currentUser.id
+        allow local on Order when currentUser.role == storeAdmin
+        read DeadLetter requires ReadsAllOrders()
+        read Buyer requires currentUser.id != ""
+        allow local on Buyer as b where b.identity == currentUser.id
+      }
+
+      valueObject Address {
+        street: string  city: string  state: string  country: string  zipCode: string
+        invariant streetGiven: street != ""
+        invariant cityGiven: city != ""
+        invariant countryGiven: country != ""
+      }
+      valueObject NewLine { product: Catalog.CatalogItem id, name: string, unitPrice: money, discount: money, units: int }
+      published valueObject StockLine { product: Catalog.CatalogItem id, units: int }
+
+      aggregate Buyer is optimisticallyConcurrent {
+        immutable identity: string
+        name: string
+        contains paymentMethods: PaymentMethod[]
+        entity PaymentMethod { alias: string  cardToken: string  cardType: CardType }
+        unique (identity)
+        derived display: string = name
+
+        internal create(identity: string, name: string) requires identity == currentUser.id { }
+        internal operation verifyPaymentMethod(alias: string, cardToken: string, cardType: CardType, order: Order id)
+            requires identity == currentUser.id {
+          if not paymentMethods.any(p => p.cardToken == cardToken and p.cardType == cardType) {
+            paymentMethods += PaymentMethod { alias: alias, cardToken: cardToken, cardType: cardType }
+          }
+          emit PaymentMethodVerified { buyer: id, order: order }
+        }
+      }
+      event PaymentMethodVerified { buyer: Buyer id, order: Order id }
+
+      aggregate Order is optimisticallyConcurrent {
+        immutable customer: string
+        immutable customerName: string
+        stamped orderDate: datetime  stamp onCreate { orderDate := now() }
+        address: Address
+        protected buyer: Buyer id?
+        protected status: OrderStatus = Submitted
+        protected description: string?
+        cardToken: string
+        contains lines: OrderLine[]
+        entity OrderLine {
+          product: Catalog.CatalogItem id
+          productName: string
+          unitPrice: money
+          discount: money
+          units: int
+          invariant someUnits: units > 0
+          invariant discountNotNegative: discount >= 0
+          invariant discountFits: unitPrice * units >= discount
+          operation merge(more: int, offered: money) {
+            units += more
+            if offered > discount { discount := offered }
+          }
+        }
+        derived total: money = lines.sum(l => l.units * l.unitPrice)
+        invariant hasLines: lines.count > 0
+
+        internal create(customer: string, customerName: string, address: Address, cardToken: string, items: NewLine[])
+            requires customer == currentUser.id {
+          addLines(items)
+          emit OrderStarted { order: id, customer: customer }
+        }
+
+        // A repeated product joins its line: units add up, the larger discount wins.
+        private operation addLines(items: NewLine[]) { for i in items { addLine(i) } }
+        private operation addLine(item: NewLine) {
+          if lines.any(l => l.product == item.product) {
+            for l in lines { if l.product == item.product { l.merge(item.units, item.discount) } }
+          } else {
+            lines += OrderLine { product: item.product, productName: item.name, unitPrice: item.unitPrice,
+                                 discount: item.discount, units: item.units }
+          }
+        }
+
+        function stockLines(): StockLine[] = lines.map(l => StockLine { product: l.product, units: l.units })
+
+        internal operation attachBuyer(buyer: Buyer id) requires currentUser.isSystem { this.buyer := buyer }
+
+        internal operation awaitValidation() requires currentUser.isSystem when status == Submitted {
+          status := AwaitingValidation
+          emit OrderAwaitingValidation { order: id, lines: stockLines() }
+        }
+        internal operation confirmStock() requires currentUser.isSystem when status == AwaitingValidation {
+          status := StockConfirmed
+          description := "All the items were confirmed with available stock."
+          emit OrderStockConfirmed { order: id, cardToken: cardToken, amount: total }
+        }
+        internal operation rejectStock(missing: Catalog.CatalogItem id[]) requires currentUser.isSystem when status == AwaitingValidation {
+          status := Cancelled
+          description := `The product items don't have stock: ({lines.where(l => missing.contains(l.product)).map(l => l.productName).join(", ")}).`
+          emit OrderCancelled { order: id, lines: stockLines(), stockTaken: false }
+        }
+        internal operation markPaid() requires currentUser.isSystem when status == StockConfirmed {
+          status := Paid
+          description := "The payment was performed."
+          emit OrderPaid { order: id }
+        }
+        internal operation paymentFailed() requires currentUser.isSystem when status == StockConfirmed {
+          status := Cancelled
+          description := "The payment was declined."
+          emit OrderCancelled { order: id, lines: stockLines(), stockTaken: true }
+        }
+        operation ship() requires Ships() when status == Paid {
+          status := Shipped
+          description := "The order was shipped."
+          emit OrderShipped { order: id, customerName: customerName }
+        }
+        operation cancel() requires customer == currentUser.id or Ships()
+            when status == Submitted or status == StockConfirmed {
+          emit OrderCancelled { order: id, lines: stockLines(), stockTaken: status == StockConfirmed }
+          status := Cancelled
+          description := "The order was cancelled."
+        }
+      }
+
+      event OrderStarted { order: Order id, customer: string }
+      published event OrderAwaitingValidation { order: Order id, lines: StockLine[] }
+      event OrderStockConfirmed { order: Order id, cardToken: string, amount: money }
+      published event OrderPaid { order: Order id }
+      published event OrderShipped { order: Order id, customerName: string }
+      published event OrderCancelled { order: Order id, lines: StockLine[], stockTaken: bool }
+      channel OrderEvents {
+        carries: [PaymentMethodVerified, OrderStarted, OrderAwaitingValidation, OrderStockConfirmed, OrderPaid, OrderShipped, OrderCancelled, GraceOver]
+        delivery: queue  retention: work
+      }
+
+      // Checkout: the basket becomes an order with today's prices, in one transaction.
+      command PlaceOrder { address: Address, cardHolder: string, cardToken: string, cardType: CardType }
+      workflow Checkout {
+        create(cmd: PlaceOrder): Order id requires SignedIn() {
+          let basket = send Baskets.MyBasket { }
+          precondition basketNotEmpty: basket.lines.count > 0
+          let order = send CreateOrder {
+            customer: currentUser.id, customerName: currentUser.name, address: cmd.address, cardToken: cmd.cardToken,
+            items: basket.lines.map(l => NewLine { product: l.product, name: l.name, unitPrice: l.unitPrice, discount: 0, units: l.quantity })
+          }
+          if let b = Buyer.findBy(identity: currentUser.id) {
+            send VerifyPaymentMethod { id: b.id, alias: cmd.cardHolder, cardToken: cmd.cardToken, cardType: cmd.cardType, order: order }
+          } else {
+            let b = send CreateBuyer { identity: currentUser.id, name: currentUser.name }
+            send VerifyPaymentMethod { id: b, alias: cmd.cardHolder, cardToken: cmd.cardToken, cardType: cmd.cardType, order: order }
+          }
+          send Baskets.EmptyMyBasket { }
+          return order
+        }
+      }
+
+      workflow OrderProcess {
+        on(e: PaymentMethodVerified) { send AttachBuyer { id: e.order, buyer: e.buyer } }
+        on(e: Catalog.StockConfirmed) { send ConfirmStock { id: e.order } }
+        on(e: Catalog.StockRejected) { send RejectStock { id: e.order, missing: e.missing } }
+        // The simulated payment provider of the original: one card token is declined.
+        on(e: OrderStockConfirmed) {
+          if e.cardToken == "declined" { send PaymentFailed { id: e.order } }
+          else { send MarkPaid { id: e.order } }
+        }
+      }
+
+      // Grace period: an order can be cancelled freely for one minute.
+      event GraceTick { at: datetime }
+      event GraceOver { order: Order id }
+      criterion GraceEnded(before: datetime) of Order = this.status == Submitted and this.orderDate <= before
+      workflow GracePeriod {
+        on(t: GraceTick) { for o in Order.all(GraceEnded(t.at - minutes(1))) { emit GraceOver { order: o.id } } }
+        on(e: GraceOver) { send AwaitValidation { id: e.order } }
+      }
+
+      criterion Mine() of Order = this.customer == currentUser.id
+      query MyOrders { }
+      queryHandler MyOrders(q: MyOrders): Order paged requires SignedIn() {
+        let r = Order.all(Mine())
+        return r
+      }
+    }
+
+    // ---------------------------------------------------------------- Webhooks
+    context Webhooks has handlers {
+      enum WebhookType { CatalogItemPriceChange, OrderShipped, OrderPaid }
+      policy SignedIn(): bool = currentUser.id != ""
+      policy {
+        read WebhookSubscription requires currentUser.id != "" or currentUser.isSystem
+        allow local on WebhookSubscription as w where w.owner == currentUser.id
+        read DeadLetter requires currentUser.role == storeAdmin
+      }
+
+      aggregate WebhookSubscription {
+        immutable owner: string
+        immutable type: WebhookType
+        immutable destUrl: string
+        immutable token: string mask unless currentUser.isSystem
+        stamped createdAt: datetime  stamp onCreate { createdAt := now() }
+        internal create(owner: string, type: WebhookType, destUrl: string, token: string) requires owner == currentUser.id { }
+        destroy requires owner == currentUser.id { }
+      }
+
+      error AddressRefused { reason: string }
+      payload Delivered { status: int }
+      port WebhookCaller {
+        effect checkGrant(grantUrl: string, token: string): Delivered or AddressRefused
+        effect deliver(url: string, token: string, type: WebhookType, body: string): Delivered or AddressRefused
+      }
+
+      command Subscribe { type: WebhookType, url: string, grantUrl: string, token: string }
+      commandHandler Subscribe(cmd: Subscribe): WebhookSubscription id or AddressRefused requires SignedIn() {
+        let r = WebhookCaller.checkGrant(grantUrl: cmd.grantUrl, token: cmd.token)
+        match r {
+          Delivered d => {
+            let s = WebhookSubscription.create(owner: currentUser.id, type: cmd.type, destUrl: cmd.url, token: cmd.token)
+            return s.id
+          }
+          AddressRefused a => { fail a }
+        }
+      }
+
+      criterion OfType(t: WebhookType) of WebhookSubscription = this.type == t
+      event WebhookDue { subscription: WebhookSubscription id, body: string }
+      channel Deliveries { carries: WebhookDue  delivery: queue  retention: work }
+      workflow Notify {
+        on(e: Ordering.OrderShipped) {
+          for s in WebhookSubscription.all(OfType(OrderShipped)) { emit WebhookDue { subscription: s.id, body: `{e.order}` } }
+        }
+        on(e: Ordering.OrderPaid) {
+          for s in WebhookSubscription.all(OfType(OrderPaid)) { emit WebhookDue { subscription: s.id, body: `{e.order}` } }
+        }
+        on(e: Catalog.ItemPriceChanged) {
+          for s in WebhookSubscription.all(OfType(CatalogItemPriceChange)) { emit WebhookDue { subscription: s.id, body: `{e.item}` } }
+        }
+        on(d: WebhookDue) {
+          let s = WebhookSubscription.get(d.subscription)
+          let r = WebhookCaller.deliver(url: s.destUrl, token: exposed(s.token), type: s.type, body: d.body)
+          match r { Delivered ok => { } AddressRefused a => { } }
+        }
+      }
+    }
+  }
+
+  timerSource graceTimer { for: GraceTick, every: 30s }
+
+  storage pg { type: postgres }
+  storage disk { type: localDisk }
+  storage subscribers { type: restApi, config: { baseUrl: "https://example.com" } }
+  resource catalogState { for: Catalog, kind: state, use: pg }
+  resource pictures { for: Catalog, kind: objectStore, use: disk }
+  resource basketState { for: Baskets, kind: state, use: pg }
+  resource orderingState { for: Ordering, kind: state, use: pg, index: [Order.customer, Order.status, Order.orderDate] }
+  resource webhookState { for: Webhooks, kind: state, use: pg, index: [WebhookSubscription.type, WebhookSubscription.owner] }
+
+  adapter HttpWebhooks() for Webhooks.WebhookCaller { use: subscribers }
+
+  api ShopApi has routes(of: Shop) {
+    route GET "/catalog/search" send Catalog.SearchItems
+    route GET "/basket" send Baskets.MyBasket
+    route POST "/basket/items" send Baskets.AddToMyBasket
+    route GET "/orders/mine" send Ordering.MyOrders
+    route POST "/orders/checkout" send Ordering.PlaceOrder
+    route POST "/webhooks/subscribe" send Webhooks.Subscribe
+    httpStatus AddressRefused -> 422
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Catalog, Baskets, Ordering, Webhooks]
+    resources: [catalogState, pictures, basketState, orderingState, webhookState]
+    adapters: [HttpWebhooks]
+    serves: ShopApi
+    auth: required
+    port: 4000
+  }
+}
+
+language ShopWords {
+  term CatalogBrand { plural: CatalogBrands }
+  term CatalogType { plural: CatalogTypes }
+  term CatalogItem { plural: CatalogItems }
+  term Basket { plural: Baskets }
+  term BasketItem { plural: BasketItems }
+  term Buyer { plural: Buyers }
+  term PaymentMethod { plural: PaymentMethods }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term WebhookSubscription { plural: WebhookSubscriptions }
+}
