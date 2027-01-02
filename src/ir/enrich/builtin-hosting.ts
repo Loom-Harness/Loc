@@ -14,6 +14,7 @@ import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
 import type { ApiIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 import { hasSavePreconditions } from "../util/save-preconditions.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
+import { withWidenedLoads } from "./widened-loads.js";
 
 /** True when `platform` names a live (unfrozen) target. */
 export function isLivePlatform(platform: string): boolean {
@@ -109,7 +110,7 @@ export function contextForDeployable<C extends BoundedContextIR>(
   d: { platform: string },
 ): C {
   const live = factsFor(d.platform)?.frozen !== true;
-  return withReadsBeforeWrites(withBuiltinsWhereLive(ctx, live), live);
+  return withWidenedLoads(withReadsBeforeWrites(withBuiltinsWhereLive(ctx, live), live), live);
 }
 
 /** `ctx` carrying what a live backend alone does, when `live` (idempotent): the

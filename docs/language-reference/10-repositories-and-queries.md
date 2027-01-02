@@ -794,6 +794,7 @@ The per-backend output of a widened read is under [Widened single-row reads](#wi
 | a query-time projection's `where` slot — **before** `join` / `group by` / `select` | `from Order as o ignoring softDeletable  group by …` |
 | an inline list read bound by a `let` (`all(<Criterion | Retrieval>)`), or a natural-key `getBy` / `findBy` | `let xs = Order.all(Big()) ignoring *` |
 | in a workflow, reactor or handler body: a `let` or an `if let` over `find(<Criterion>)`, `find(id)` or `findBy` | `let o = Order.find(ByRef(r)) ignoring softDeletable` · `if let o = Order.find(id) ignoring * { … }` |
+| in a workflow, reactor or handler body: a `let` over `get(id)` | `let o = Order.get(id) ignoring softDeletable` (404 when there is no such row) |
 | an `if let` source over `findBy`, anywhere | `if let p = Product.findBy(sku: s) ignoring * { … }` |
 | a read in a `domainService` operation, in any expression position (`find(<Criterion>)`, `find(id)`, `getBy`, `findBy`, `all(<Criterion | Retrieval>)`) | `return Order.find(id) ignoring * != null` · `return (Order.all(Big()) ignoring *).count` |
 | a context integration `test`: a `let` over `find(id)` | `let o = Order.find(id) ignoring softDeletable` |

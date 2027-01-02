@@ -1254,7 +1254,9 @@ function keyLookupReads(ctx: BoundedContextIR): KeyLookupRead[] {
 function bypassReads(ctx: BoundedContextIR): BypassRead[] {
   const out: BypassRead[] = [];
   const noteStmt = (st: WorkflowStmtIR): void => {
-    if ((st.kind === "if-let" || st.kind === "repo-let") && st.bypassRead) {
+    // The load (`Repo.get(id) ignoring …`) is a live target's alone: its method is
+    // derived per deployable (`contextForDeployable`).
+    if ((st.kind === "if-let" || st.kind === "repo-let") && st.bypassRead && st.op !== "load") {
       out.push({ repoName: st.repoName, read: st.bypassRead });
     }
   };

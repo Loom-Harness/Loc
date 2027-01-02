@@ -21,6 +21,7 @@ import {
   validateRoutes,
   validateServedApiContexts,
   validateServedRouteDuplicates,
+  validateUnlistedContexts,
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import { validateAppendOnlyWrites } from "./checks/append-only-checks.js";
@@ -417,6 +418,7 @@ function validateLoomModelIn(
     perTenancy(sys, diags, validateTenantCompares);
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
+    validateUnlistedContexts(sys, diags);
     validateServedRouteDuplicates(sys, diags);
     validateRateLimitReach(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can

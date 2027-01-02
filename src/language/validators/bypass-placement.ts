@@ -33,7 +33,7 @@
 //     `isLetStmt` arm, whose `repo-run` arms spread `resolveBypass` and whose
 //     key-lookup arm reads the stance off the chain);
 //   - in a workflow, reactor or handler body, a `let` or `if let` over a
-//     single-row read — `.find(<Criterion>)`, `.find(id)`, `.findBy(…)` —
+//     single-row read — `.get(id)` (a `let` alone), `.find(<Criterion>)`, `.find(id)`, `.findBy(…)` —
 //     which lowers to the read's own widened method (`bypassRead`);
 //   - an `if let` source over a natural-key `.findBy(…)` anywhere;
 //   - an expression in a `domainService` operation over a single-row read —
@@ -151,6 +151,10 @@ function consumed(chain: PostfixChain): boolean {
   // carries no stance; only `all(<Ref>)` reads one.
   if (c.args === "query-or-none" && !queryRefOf(positional)) return false;
   const parent = chain.$container;
+  // `get` answers the row itself, so a body alone widens it: `let o = Agg.get(id) ignoring …`.
+  if (c.op === "load") {
+    return isLetStmt(parent) && chain.$containerProperty === "expr" && inWorkflowBody(chain);
+  }
   if (isLetStmt(parent) && chain.$containerProperty === "expr") {
     if (LET_VERBS.has(c.args)) return true;
     if (BODY_ROW_VERBS.has(c.args) && inWorkflowBody(chain)) return true;

@@ -51,7 +51,6 @@ import {
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
 import { isServedOperation } from "../../../language/served-operation.js";
 import { serverSortable } from "../../../language/server-sortable.js";
-import { SOFT_DELETE_FLAG } from "../../../language/soft-delete-flag.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { exactDecimalType } from "../../../util/exact-decimal.js";
@@ -92,6 +91,7 @@ import {
   variantMatch,
 } from "../../api/index.js";
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
+import { flagsDeleted, revives } from "../softDelete/_soft-deletable.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
 import {
   canRecordName,
@@ -215,16 +215,7 @@ export function scaffoldNewForm(
  *  `restore` writes the same field with `false` and is therefore NOT one of
  *  these — which is why the literal is part of the test. */
 function removesRecordFromReads(op: Operation): boolean {
-  if (op.params.length > 0) return false;
-  return op.body.some(
-    (s) =>
-      s.$type === "AssignOrCallStmt" &&
-      s.op === ":=" &&
-      s.target.head === SOFT_DELETE_FLAG &&
-      s.target.tail.length === 0 &&
-      s.value?.$type === "BoolLit" &&
-      s.value.value === "true",
-  );
+  return op.params.length === 0 && flagsDeleted(op, true);
 }
 
 /** The unnamed `destroy` (written, or added by `has crud`) a page may offer. */
@@ -303,7 +294,8 @@ export function offeredActions(agg: Aggregate, host: ActionsHost): OfferedAction
 
   const operations = agg.members
     .filter(isOperation)
-    .filter((op) => isServedOperation(op) && !replaced.has(op))
+    // No page shows a deleted row, so none offers to bring one back.
+    .filter((op) => isServedOperation(op) && !replaced.has(op) && !revives(agg, op))
     .flatMap((op): OfferedAction[] => {
       const api = routedBy(operationBaseName(op.name, agg));
       if (api === undefined) return [];

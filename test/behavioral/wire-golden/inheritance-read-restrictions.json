@@ -227,12 +227,19 @@
     {
       "seq": 16,
       "method": "POST",
-      "path": "/api/cars/{id}/soft_delete",
+      "path": "/api/cars/{id}/restore",
       "status": 204,
       "body": ""
     },
     {
       "seq": 17,
+      "method": "POST",
+      "path": "/api/cars/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
       "method": "GET",
       "path": "/api/cars/{id}",
       "status": 404,
@@ -249,7 +256,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/api/cars/by_plate?p=C-1",
       "status": 404,
@@ -266,7 +273,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "GET",
       "path": "/api/cars",
       "status": 200,
@@ -279,7 +286,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "GET",
       "path": "/api/vehicles",
       "status": 200,
@@ -300,7 +307,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "GET",
       "path": "/api/cars/by_plate_all?p=C-1",
       "status": 200,
@@ -308,12 +315,12 @@
         "deletedAt": "<timestamp>",
         "id": "<volatile:key>",
         "plate": "C-1",
-        "rowVersion": 3,
+        "rowVersion": 4,
         "seats": 5
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "GET",
       "path": "/api/cars/by_plate_all?p=C-0",
       "status": 404,
@@ -330,7 +337,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "GET",
       "path": "/api/cars/by_plate_any_tenant?p=C-1",
       "status": 404,
@@ -338,23 +345,6 @@
         "code": "problem.not-found",
         "detail": "not_found",
         "instance": "/api/cars/by_plate_any_tenant",
-        "params": {
-          "type": "Fleet.Car"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 24,
-      "method": "POST",
-      "path": "/api/cars/{id}/restore",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Car {id} not found",
-        "instance": "/api/cars/{id}/restore",
         "params": {
           "type": "Fleet.Car"
         },
@@ -461,12 +451,19 @@
     {
       "seq": 33,
       "method": "POST",
-      "path": "/api/drivers/{id}/soft_delete",
+      "path": "/api/drivers/{id}/restore",
       "status": 204,
       "body": ""
     },
     {
       "seq": 34,
+      "method": "POST",
+      "path": "/api/drivers/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
       "method": "GET",
       "path": "/api/drivers/{id}",
       "status": 404,
@@ -483,7 +480,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 36,
       "method": "GET",
       "path": "/api/drivers/by_name?n=Ada",
       "status": 404,
@@ -500,14 +497,14 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
       "body": []
     },
     {
-      "seq": 37,
+      "seq": 38,
       "method": "GET",
       "path": "/api/drivers/by_name_all?n=Ada",
       "status": 200,
@@ -516,24 +513,7 @@
         "id": "<volatile:key>",
         "licence": "L-2",
         "name": "Ada",
-        "rowVersion": 3
-      }
-    },
-    {
-      "seq": 38,
-      "method": "POST",
-      "path": "/api/drivers/{id}/restore",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Driver {id} not found",
-        "instance": "/api/drivers/{id}/restore",
-        "params": {
-          "type": "Fleet.Driver"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "rowVersion": 4
       }
     },
     {
@@ -659,12 +639,12 @@
     {
       "seq": 49,
       "method": "POST",
-      "path": "/api/cars/{id}/soft_delete",
+      "path": "/api/cars/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Car {id} not found",
-        "instance": "/api/cars/{id}/soft_delete",
+        "instance": "/api/cars/{id}/restore",
         "params": {
           "type": "Fleet.Car"
         },
@@ -676,12 +656,12 @@
     {
       "seq": 50,
       "method": "POST",
-      "path": "/api/cars/{id}/soft_delete",
+      "path": "/api/cars/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Car {id} not found",
-        "instance": "/api/cars/{id}/soft_delete",
+        "instance": "/api/cars/{id}/restore",
         "params": {
           "type": "Fleet.Car"
         },
@@ -693,12 +673,12 @@
     {
       "seq": 51,
       "method": "POST",
-      "path": "/api/cars/{id}/soft_delete",
+      "path": "/api/cars/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Car {id} not found",
-        "instance": "/api/cars/{id}/soft_delete",
+        "instance": "/api/cars/{id}/restore",
         "params": {
           "type": "Fleet.Car"
         },

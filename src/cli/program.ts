@@ -18,6 +18,7 @@ import { registerPatchCommand } from "./commands/patch.js";
 import { registerSnapshotCommand } from "./commands/snapshot.js";
 import { registerTestCommand } from "./commands/test.js";
 import { registerTraceCommand } from "./commands/trace.js";
+import { registerUnfoldCommand } from "./commands/unfold.js";
 import { registerVerifyCommand } from "./commands/verify.js";
 import { registerConformCommand } from "./conform/index.js";
 
@@ -38,6 +39,7 @@ export function buildProgram(): Command {
   registerConformCommand(program);
   registerTraceCommand(program);
   registerBreakpointsCommand(program);
+  registerUnfoldCommand(program);
   registerSnapshotCommand(program);
   registerNewCommand(program);
   registerI18nCommand(program);

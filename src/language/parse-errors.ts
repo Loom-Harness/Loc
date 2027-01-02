@@ -198,6 +198,17 @@ const NAME_TERMINALS: Record<string, string> = {
   ID: "name",
 };
 
+/** `=` after a whole statement or expression: `title = "x"` for `:=`, `a = b` for `==`.
+ *  There the parser waited for the end of the block, for the body after a condition, or
+ *  for the `)` of a parenthesis.  An enum's values carry none at all, and where a `:` was
+ *  due (`n = 1` among the fields) the parser says so. */
+const isStrayEquals = (o: { expected: TokenType; actual: IToken; ruleName: string }): boolean => {
+  if (o.actual.image !== "=") return false;
+  const rule = chevrotainRuleName(o.ruleName);
+  if (o.expected.name === ")") return rule === "ParenExpr";
+  return (o.expected.name === "}" || o.expected.name === "{") && rule !== "EnumDecl";
+};
+
 /**
  * Langium's provider with the two token-dump messages replaced.  The
  * mismatched-token and redundant-input messages are already short, so they
@@ -248,6 +259,7 @@ export class DddParserErrorMessageProvider extends LangiumParserErrorMessageProv
     ) {
       return diagMessage("loom.parse-error#ignoring-on-aggregate", {});
     }
+    if (isStrayEquals(options)) return diagMessage("loom.parse-error#stray-equals", {});
     const role = NAME_TERMINALS[options.expected.name];
     if (role && isKeywordToken(options.actual.tokenType)) {
       return diagMessage("loom.parse-error#reserved-name", {

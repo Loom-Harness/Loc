@@ -142,6 +142,7 @@ import {
   keyLookupIR,
   matchAllCall,
   matchByIdBypassCall,
+  matchBypassLoad,
   matchFindCall,
   matchKeyLookupCall,
   matchRepoCall,
@@ -1691,6 +1692,28 @@ function lowerWorkflowStatementInner(
         },
         envAfter: withLocal(env, stmt.name, "let", returnType, { absenceUnion: true }),
         binding: { name: stmt.name, aggName, repoName: byIdWidened.repo.name },
+      };
+    }
+    // repo-let over a widened load: `let o = Repo.get(id) ignoring …` binds the row, as
+    // the plain load does, through a method of its own.
+    const widenedLoad = matchBypassLoad(expr, reposByName);
+    if (widenedLoad) {
+      const aggName = widenedLoad.repo.aggregate?.ref?.name ?? "Unknown";
+      const returnType: TypeIR = { kind: "entity", name: aggName, declKind: "aggregate" };
+      return {
+        stmt: {
+          kind: "repo-let",
+          name: stmt.name,
+          repoName: widenedLoad.repo.name,
+          aggName,
+          op: "load",
+          method: widenedLoad.method,
+          args: widenedLoad.args.map((a) => lowerExpr(a, env)),
+          returnType,
+          bypassRead: widenedLoad.bypassRead,
+        },
+        envAfter: withLocal(env, stmt.name, "let", returnType),
+        binding: { name: stmt.name, aggName, repoName: widenedLoad.repo.name },
       };
     }
     // instance-let: `Wf.instances()` / `Wf.instance(key)` — a workflow's

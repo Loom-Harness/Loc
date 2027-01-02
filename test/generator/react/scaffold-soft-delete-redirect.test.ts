@@ -85,9 +85,10 @@ describe("scaffolded Detail — a soft delete redirects to the list", () => {
     // mantine, `SoftDeleteOpModal` on shadcn), the testid is the walker's and is
     // the same on every pack.
     expect(src).not.toContain('data-testid="projects-op-softDelete-form"');
-    // The control: `restore` and the ordinary `archive` keep their modals, so
+    // The control: the ordinary `archive` keeps its modal, so
     // this is "the removing op broke out", not "modals stopped being emitted".
-    expect(src).toContain('data-testid="projects-op-restore-form"');
+    // No page shows a deleted row, so none offers to bring one back.
+    expect(src).not.toContain("projects-op-restore");
     expect(src).toContain('data-testid="projects-op-archive-form"');
     // …and the redirect is attached to the soft delete alone.
     expect(src.match(/navigate\("\/projects"\)/g)?.length).toBe(1);

@@ -579,6 +579,8 @@ export function memberAccess(
     args?: Expression[];
     /** Named arguments (`f(x: a, y: b)`), after any positional `args`. */
     namedArgs?: { name: string; value: Expression }[];
+    /** The capabilities whose filters a read passes by (`… ignoring softDeletable`). */
+    ignoring?: readonly string[];
   } = {},
 ): PostfixChain {
   const origin = currentOrigin();
@@ -625,7 +627,7 @@ export function memberAccess(
       $type: "PostfixChain",
       head: receiver,
       suffixes: [suffix],
-      bypass: [],
+      bypass: [...(opts.ignoring ?? [])],
       bypassAll: false,
     }),
     origin,

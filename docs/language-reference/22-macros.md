@@ -193,6 +193,22 @@ context Sales {
 ```
 ::: end
 
+`restore()` is for a row the filter hides, so the handler [`handlers`](#handler-and-route-macros) writes for it loads the row past that one filter; the tenant, the write rules and the version are checked as for any write. The same load is yours in a handler or workflow body. No generated page offers `restore`, since none of them shows a deleted row; list the deleted rows with a read of your own (`Order.all(…) ignoring softDeletable`). A frozen backend keeps the plain load, and its `restore` answers 404 for a deleted row.
+
+```ddd
+command RestoreOrder { id: Order id }
+commandHandler RestoreOrder(cmd: RestoreOrder) {
+  let order = Order.get(cmd.id) ignoring softDeletable
+  order.restore()
+}
+```
+```ts
+// node, <context>/dispatch.ts
+const order = await orders.getByIdIgnoringSoftDeletable(cmd.id);
+const changedOrder = await restoreOrder(work, order);
+await orders.save(changedOrder);
+```
+
 The capability's `isDeleted` / `deletedAt` fields and its `not this.isDeleted` read filter are woven in at lowering, so every generated read path — `findById`, `findManyByIds`, the paged `all` — gains the predicate and soft-deleted rows never surface:
 
 ::: tabs backend
@@ -664,7 +680,7 @@ aggregate Lease is optimisticallyConcurrent, has crud, withLateFees(ratePct: 7) 
 
 ### `ignoring` placement
 
-`ignoring <Capability>` bypasses a capability read filter (the `softDeletable` case above). It rides `PostfixExpr`, which is admissible anywhere an expression is — so it parses cleanly in positions where nothing reads it back and the filter silently stays applied. `loom.ignoring-clause-placement` refuses those: the clause has exactly three homes — a query-time projection's `where` slot (**before** `join` / `group by` / `select`), and an inline read bound by a `let`.
+`ignoring <Capability>` bypasses a capability read filter (the `softDeletable` case above). It rides `PostfixExpr`, which is admissible anywhere an expression is — so it parses cleanly in positions where nothing reads it back and the filter silently stays applied. `loom.ignoring-clause-placement` refuses those: the clause has exactly three homes — a query-time projection's `where` slot (**before** `join` / `group by` / `select`), and an inline read bound by a `let` (`get(id)` in a body included).
 
 ```ddd
 projection Counts { status: string  n: int

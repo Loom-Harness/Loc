@@ -1,0 +1,43 @@
+{
+  "title": "`restore` brings a soft-deleted row back: its handler loads the row past the soft-delete filter alone, so the tenant, the write rules and the version still decide",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzGate": {
+    "//": "Both harness principals share the tenant, so its floor refuses neither; the e2e body drives the refused arms itself, a colleague's and another tenant's 404.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/items": "sharedTenancyIdentity",
+    "getById GET /api/items/{id}": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/restore": "sharedTenancyIdentity",
+    "find GET /api/items": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/recall": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items/{id}/label": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the `null` that the scaffolded `restore` assigns to `deletedAt`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

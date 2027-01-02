@@ -6,6 +6,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
 import { isNeverSent } from "../../util/field-access.js";
 import { contextMembers } from "../builtin-libraries.js";
+import { composedFor } from "../composed-roots.js";
 import { isInferredContainment } from "../containment.js";
 import type { DddServices } from "../ddd-module.js";
 import {
@@ -277,7 +278,8 @@ function describeType(t: Ty): string {
  *  names nothing callable.  Unreported, every backend emits the class called
  *  as a function.  The AST shape is a `PostfixChain` whose first suffix is a
  *  `CallSuffix` and whose head is a bare `NameRef` resolving to one of those
- *  declarations in the enclosing context or at file scope. */
+ *  declarations in the enclosing context, or at the root of this file or of one
+ *  it imports. */
 export function checkRecordTypeCalls(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isPostfixChain(node)) continue;
@@ -292,12 +294,14 @@ export function checkRecordTypeCalls(model: Model, accept: ValidationAcceptor): 
         (isValueObject(m) && m.name === name) ||
         (isAggregate(m) && m.members.some((inner) => isEntityPart(inner) && inner.name === name)),
     );
-    const atFileScope = model.members.some(
-      (m) =>
-        (isValueObject(m) && m.name === name) ||
-        (isPayloadDecl(m) && m.name === name && m.variants.length === 0),
-    );
-    if (!inContext && !atFileScope) continue;
+    const atRoot = [model, ...composedFor(model)]
+      .flatMap((r) => r.members)
+      .some(
+        (m) =>
+          (isValueObject(m) && m.name === name) ||
+          (isPayloadDecl(m) && m.name === name && m.variants.length === 0),
+      );
+    if (!inContext && !atRoot) continue;
     accept("error", diagMessage("loom.member-not-callable#name", { name }), {
       node,
       code: "loom.member-not-callable",
@@ -345,7 +349,8 @@ export function resolveRecordDecl(
       }
     }
   }
-  for (const m of model.members) {
+  // The shared kernel: a record at the root of this file, or of one it imports.
+  for (const m of [model, ...composedFor(model)].flatMap((r) => r.members)) {
     if (isValueObject(m) && m.name === name) return m;
     if (isRecordPayload(m)) return m;
   }
@@ -849,9 +854,9 @@ export function checkBuilderCallType(
     // 1. Walker primitive (stdlib).
     if (isWalkerPrimitive(name)) continue;
     // 2. A record the enclosing context sees (its own, or a built-in's) or one at
-    //    the root of the SAME document.  The type is a plain string, not a linked
-    //    reference, so a record at another document's root is not constructible by
-    //    bare name, as in the lowering (`findValueObjectByName`, `findPayloadByName`).
+    //    the root of a file of the project.  The type is a plain string, not a linked
+    //    reference, so it is looked up here as the lowering does
+    //    (`findValueObjectByName`, `findPayloadByName`).
     if (resolveRecordDecl(bc, model)) continue;
     const homes = contextValueObjects(bc).map(homeContextName);
     if (homes.length > 1) {

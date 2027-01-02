@@ -165,12 +165,19 @@
     {
       "seq": 12,
       "method": "POST",
-      "path": "/api/memos/{id}/soft_delete",
+      "path": "/api/memos/{id}/restore",
       "status": 204,
       "body": ""
     },
     {
       "seq": 13,
+      "method": "POST",
+      "path": "/api/memos/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
       "method": "GET",
       "path": "/api/memos/{id}",
       "status": 404,
@@ -178,23 +185,6 @@
         "code": "problem.not-found",
         "detail": "Memo {id} not found",
         "instance": "/api/memos/{id}",
-        "params": {
-          "type": "Ordering.Memo"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 14,
-      "method": "POST",
-      "path": "/api/memos/{id}/restore",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Memo {id} not found",
-        "instance": "/api/memos/{id}/restore",
         "params": {
           "type": "Ordering.Memo"
         },
@@ -766,12 +756,12 @@
     {
       "seq": 43,
       "method": "POST",
-      "path": "/api/memos/{id}/soft_delete",
+      "path": "/api/memos/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Memo {id} not found",
-        "instance": "/api/memos/{id}/soft_delete",
+        "instance": "/api/memos/{id}/restore",
         "params": {
           "type": "Ordering.Memo"
         },
@@ -783,12 +773,12 @@
     {
       "seq": 44,
       "method": "POST",
-      "path": "/api/memos/{id}/soft_delete",
+      "path": "/api/memos/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Memo {id} not found",
-        "instance": "/api/memos/{id}/soft_delete",
+        "instance": "/api/memos/{id}/restore",
         "params": {
           "type": "Ordering.Memo"
         },
@@ -800,12 +790,12 @@
     {
       "seq": 45,
       "method": "POST",
-      "path": "/api/memos/{id}/soft_delete",
+      "path": "/api/memos/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Memo {id} not found",
-        "instance": "/api/memos/{id}/soft_delete",
+        "instance": "/api/memos/{id}/restore",
         "params": {
           "type": "Ordering.Memo"
         },

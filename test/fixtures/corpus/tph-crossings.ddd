@@ -114,6 +114,8 @@ system TphCrossings {
     // carrying its courier — so only the filter can hide it.  A read that
     // dropped the predicate still answers 1 here; one that AND-ed it into the
     // page query but not the COUNT answers a total no caller can page to.
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    DepotApi.restoreParcel(id: p.id)
     DepotApi.softDeleteParcel(id: p.id)
     expect(DepotApi.getParcelById(id: p.id)).toThrow(404)
     let after = DepotApi.listParcelsByCourier(c: "UPS")
@@ -123,16 +125,6 @@ system TphCrossings {
     // derivations, not just the declared one.
     let allAfter = DepotApi.listParcels()
     expect(allAfter.total).toBe(0)
-
-    // `restore()` is dead on arrival, on every backend, for a reason that has
-    // nothing to do with inheritance: it addresses a row the capability's own
-    // read filter is hiding, and every backend narrows an operation's
-    // load-before-write by exactly that filter.  `scaffold-macros.ddd` records
-    // the full diagnosis (RS-27) and pins the same 404 there; this line pins it
-    // on the TPH crossing too, so a repair has to move BOTH — and so that this
-    // fixture's soft-delete half is not quietly asserting a lifecycle the
-    // runtime does not have.
-    expect(DepotApi.restoreParcel(id: p.id)).toThrow(404)
 
     // …and the sibling discriminator was never in scope of a filter that reads
     // a column only Parcel has.  A filter hoisted to the whole shared table

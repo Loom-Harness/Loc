@@ -21,6 +21,7 @@ import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
+import { getByIdForms } from "./get-by-id.js";
 import { markAdmitted, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, queryMember, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
@@ -267,15 +268,17 @@ export function buildEmbeddedRepositoryFile(
     `    return ${from.root("row", "maps")};`,
     `  }`,
     "",
-    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
-    // An embedded root keeps queryable columns, so a narrowing write scope is
-    // a real SQL pre-guard here — the same one the relational builder emits
-    // (F2-ADP-5); nothing is emitted when the write scope does not narrow.
-    ...writeScopeGuardLines(agg, tableName, ctx),
-    `    const found = await this.findById(id);`,
-    `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
-    markAdmitted(agg, ctx),
-    `  }`,
+    ...getByIdForms(agg, ctx, ({ get, find }) => [
+      `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
+      // An embedded root keeps queryable columns, so a narrowing write scope is
+      // a real SQL pre-guard here — the same one the relational builder emits
+      // (F2-ADP-5); nothing is emitted when the write scope does not narrow.
+      ...writeScopeGuardLines(agg, tableName, ctx),
+      `    const found = await this.${find}(id);`,
+      `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
+      markAdmitted(agg, ctx),
+      `  }`,
+    ]),
     "",
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,

@@ -534,12 +534,19 @@
     {
       "seq": 47,
       "method": "POST",
-      "path": "/api/vaults/{id}/soft_delete",
+      "path": "/api/vaults/{id}/restore",
       "status": 204,
       "body": ""
     },
     {
       "seq": 48,
+      "method": "POST",
+      "path": "/api/vaults/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 49,
       "method": "POST",
       "path": "/api/vaults/{id}/update",
       "status": 404,
@@ -547,23 +554,6 @@
         "code": "problem.not-found",
         "detail": "Vault {id} not found",
         "instance": "/api/vaults/{id}/update",
-        "params": {
-          "type": "Tickets.Vault"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 49,
-      "method": "POST",
-      "path": "/api/vaults/{id}/restore",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Vault {id} not found",
-        "instance": "/api/vaults/{id}/restore",
         "params": {
           "type": "Tickets.Vault"
         },

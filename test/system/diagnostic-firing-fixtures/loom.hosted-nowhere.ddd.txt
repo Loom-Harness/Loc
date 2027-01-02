@@ -1,0 +1,11 @@
+system Shop {
+  subdomain Sales {
+    context Orders has handlers { aggregate Order is optimisticallyConcurrent has crud { ref: string } }
+    context Stock has handlers { aggregate Item is optimisticallyConcurrent has crud { ref: string } }
+  }
+  api ShopApi { route GET "/orders/{id}" send Orders.GetOrderById }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable app { platform: node  contexts: [Orders]  resources: [ordersState]  serves: ShopApi  port: 3000 }
+}
+language Domain { term Order { plural: Orders }  term Item { plural: Items } }

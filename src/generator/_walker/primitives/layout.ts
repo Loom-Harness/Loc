@@ -338,7 +338,7 @@ export function emitTabs(call: ExprIR & { kind: "call" }, ctx: WalkContext, dept
     // still shipped to translators as a live catalog key.  A `Tab` whose
     // positional 0 is a CALL now renders it as body; the unrecognised
     // `title:` remains an author error the IR gate should name
-    // (`loom.page-primitive-unknown-arg`, see IMPL-NOTES.md).
+    // (`loom.page-primitive-unknown-arg`).
     const labelIsTextLike = isCaption(labelArg, ctx);
     const bodyArgs = labelIsTextLike ? tabPositionals.slice(1) : tabPositionals;
     const isLiteralLabel = labelArg?.kind === "literal" && labelArg.lit === "string";
