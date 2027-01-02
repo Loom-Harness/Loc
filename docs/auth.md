@@ -2243,7 +2243,7 @@ and need it. To keep the list behind sign-in, declare the page yourself without
 
 ```ddd
 policy { read Order requires currentUser.id != null }
-ui Web has pages(of: [ShopApi])      // the list page copies the gate
+ui Web has pages(of: [ShopApi]) { }  // the list page copies the gate
 ```
 
 ```tsx

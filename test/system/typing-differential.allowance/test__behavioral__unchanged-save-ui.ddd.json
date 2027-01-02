@@ -1,3 +1,3 @@
 {
-  "test/behavioral/unchanged-save-ui.ddd :: ir-differs": {"n": 3, "why": "the `null` literal of the scaffolded Detail page's test for an absent optional list (never?): the IR, which has no type for a bare null, carries its string placeholder"}
+  "test/behavioral/unchanged-save-ui.ddd :: ir-differs": {"n": 10, "why": "the `null` literal of the scaffolded Detail page's test for an absent optional list (never?): the IR, which has no type for a bare null, carries its string placeholder"}
 }

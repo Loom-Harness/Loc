@@ -151,6 +151,9 @@ export const FOLLOW_OTHER_TABS = `
   }, [state]);
 `;
 
+/** A live gate shows the sign-in page (`react/sign-in.ts`). */
+const SIGN_IN_IMPORT = `import { SignIn } from "./SignIn";`;
+
 /** `src/auth/AuthGate.tsx` — the route guard + session context.  With `live` a
  *  probe the server did not answer says so and can be repeated
  *  (`lib/read-failure.tsx`), and a tab starts over once another tab of the
@@ -169,11 +172,9 @@ export function authGateTsx(
     `// Auto-generated.
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useState } from "react";
 ${clientSlot()}
-${
-  live
-    ? `import { type SessionUser, fetchSession, signOut } from "./session";\nimport { SignIn } from "./SignIn";`
-    : `import { type SessionUser, fetchSession, signIn, signOut } from "./session";`
-}
+import { type SessionUser, fetchSession, ${live ? "" : "signIn, "}signOut } from "./session";${
+      live ? "\n" + SIGN_IN_IMPORT : ""
+    }
 ${gateSlots()}
 
 interface Session {

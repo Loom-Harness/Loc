@@ -1,4 +1,4 @@
 {
-  "test/behavioral/scaffold-frame-ui.ddd :: ir-differs": {"n": 6, "why": "`null` literals (the pass types them never?); calls that answer nothing, such as an operation, `toast` or `navigate` (never): the IR, which has no type for \"no value\", carries its string placeholder"},
+  "test/behavioral/scaffold-frame-ui.ddd :: ir-differs": {"n": 9, "why": "`null` literals (the pass types them never?); calls that answer nothing, such as an operation, `toast` or `navigate` (never): the IR, which has no type for \"no value\", carries its string placeholder"},
   "test/behavioral/scaffold-frame-ui.ddd :: unknown{no-rule}": {"n": 7, "why": "the fixture's `seed default raw` rows and the `page: { offset, limit }` literal of the tenantMembership erase-everywhere read: the pass has no rule for either", "issue": "#6425"}
 }

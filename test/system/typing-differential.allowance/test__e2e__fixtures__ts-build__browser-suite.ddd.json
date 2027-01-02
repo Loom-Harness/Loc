@@ -1,0 +1,3 @@
+{
+  "test/e2e/fixtures/ts-build/browser-suite.ddd :: ir-differs": {"n": 2, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

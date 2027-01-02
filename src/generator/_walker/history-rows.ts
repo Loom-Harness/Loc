@@ -3,8 +3,8 @@
 // operation and field by its label and each value as the record's page shows it.
 
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
-import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
+import { camelId, opHandler } from "../_symbols/plan.js";
 import type { WalkerAggregate } from "./walker-model.js";
 
 /** The aggregate whose history the api read `of` answers. */
@@ -67,11 +67,31 @@ export function historyShow(
   | { readonly ref: string }
   | { readonly enum: string }
   | undefined {
-  if (type?.kind === "optional") return historyShow(type.inner, carriesDisplay);
-  if (type?.kind === "enum") return { enum: type.name };
-  if (type?.kind === "id" && carriesDisplay(type.targetName))
-    return { ref: `/${routeSegmentFor(type.targetName)}/` };
-  if (type?.kind !== "primitive") return undefined;
-  if (type.name === "money") return { as: "money" };
-  return type.name === "date" || type.name === "datetime" ? { as: "date" } : undefined;
+  if (type === undefined) return undefined;
+  switch (type.kind) {
+    case "slot":
+    case "action":
+    case "valueobject":
+    case "entity":
+    case "array":
+    case "genericInstance":
+    case "union":
+    case "none":
+      return undefined;
+    case "optional":
+      return historyShow(type.inner, carriesDisplay);
+    case "enum":
+      return { enum: type.name };
+    case "id":
+      return carriesDisplay(type.targetName)
+        ? { ref: `/${routeSegmentFor(type.targetName)}/` }
+        : undefined;
+    case "primitive":
+      if (type.name === "money") return { as: "money" };
+      return type.name === "date" || type.name === "datetime" ? { as: "date" } : undefined;
+    default: {
+      const unhandled: never = type;
+      return unhandled;
+    }
+  }
 }

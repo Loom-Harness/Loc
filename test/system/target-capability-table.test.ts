@@ -244,9 +244,15 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
       body: `Stack { P(head: Text { "hi" }) }`,
     }),
   "gate:page-requires-full-expr@page": (fw) =>
-    // A `null` literal: the closed gate tables refuse it (Feliz and Flutter
-    // throw on it), the HEEx general expression renderer takes it.
-    ownedWitness(fw, { auth: true, pageExtra: `requires currentUser.role != null` }),
+    // The closed gate tables have no form for a conversion; the HEEx general
+    // expression renderer takes the `null` that the frozen tables refuse.
+    ownedWitness(fw, {
+      auth: true,
+      pageExtra:
+        fw === "phoenixLiveView"
+          ? `requires currentUser.role != null`
+          : `requires string(currentUser.role) == "admin"`,
+    }),
   "stmt:backend-body@ui-body": (fw) =>
     ownedWitness(fw, {
       pageExtra: `state { n: int = 0 }
