@@ -199,7 +199,9 @@ subdomain Core {
 
 - The registry is stored as state.  A `persistedAs: eventLog` registry is
   refused (`loom.tenancy-registry-event-sourced-unsupported`): an event-stream
-  read is not scoped to the caller's tenant.
+  read is not scoped to the caller's tenant.  An `abstract` one is refused too
+  (`loom.tenancy-registry-abstract`): its subtypes are no registry, so their
+  reads would answer every tenant's row.  A concrete registry may extend a base.
 - An entry applies its kind's macro to the aggregate it names, with the
   entry's arguments: `membership using Member(…)` is the membership surface
   (`tenantMembership`) on `Member`, and `partnership using Partner(…)` the

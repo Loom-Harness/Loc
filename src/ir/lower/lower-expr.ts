@@ -1050,12 +1050,7 @@ function applySuffixToRecv(
         const base = row.kind === "optional" ? row.inner : row;
         if (base.kind === "entity" && base.declKind === "aggregate") {
           return {
-            recv: {
-              kind: "literal",
-              lit: "string",
-              value: base.name,
-              ...(isThisRef(callArgs[0]!.value) ? { hostName: true as const } : {}),
-            },
+            recv: { kind: "literal", lit: "string", value: base.name, typeNameOf: true },
             recvType: { kind: "primitive", name: "string" },
           };
         }

@@ -249,6 +249,8 @@ export function followedStores(ctx: BoundedContextIR, scope: MaskScope) {
     } else if (b.form === "expr") {
       const carried = followStores({ expr: b.expr }, owner, scope, sinks);
       if (owner === undefined || carried.size === 0) return;
+      // A row logged is a concrete's, and that concrete's `inspect` is judged itself.
+      if (b.aggregate?.isAbstract) return;
       if (b.kind === "derived" && b.decl === b.aggregate?.inspectDerived) {
         stores.push({ store: { exit: "log", owner: `${owner}.inspect`, carried }, unit });
       }

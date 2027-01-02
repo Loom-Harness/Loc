@@ -1073,6 +1073,7 @@ class Sweep {
       bareTable(name) === t.table
         ? [...all]
             .filter(([key]) => this.owners.get(rowRef(name, key)) === side)
+            .filter(([, row]) => this.factsOf(name, row) === t)
             .map(([key, row]) => ({ name, key, row }))
         : [],
     );
@@ -1490,6 +1491,7 @@ class Sweep {
     for (const [name, rows] of this.state) {
       if (bareTable(name) !== t.table) continue;
       for (const [key, row] of rows) {
+        if (this.factsOf(name, row) !== t) continue;
         const owner = this.owners.get(rowRef(name, key));
         const closed = (["read", ...(forWrite ? ["write" as const] : [])] as const).some(
           (access) =>
@@ -2197,6 +2199,9 @@ class Sweep {
     const texts: { table: string; column: string; value: string }[] = [];
     const files = new Map<string, string[]>();
     const copies = new Map<string, string>();
+    const sharing = (t: TableFacts) =>
+      this.facts.tables.some((other) => other !== t && other.table === t.table);
+    const kindKey = (t: TableFacts) => `${t.table} ${t.owner}`;
     for (const [table, rows] of this.state) {
       const age = (key: string) => this.born.get(rowRef(table, key)) ?? 0;
       const own = [...rows]
@@ -2234,6 +2239,11 @@ class Sweep {
           if (facts && this.holdsHiddenCopy(facts, row)) copies.set(name, id);
         }
         byTable.set(name, kept);
+        // A route of one concrete of a shared table finds the rows of that one only.
+        if (facts && typeof id === "string" && sharing(facts)) {
+          const ofKind = byTable.get(kindKey(facts)) ?? [];
+          if (!ofKind.includes(id)) byTable.set(kindKey(facts), [...ofKind, id].slice(0, MAX_ROWS));
+        }
         if (!facts) continue;
         modelTables.add(name);
         for (const [column, v] of Object.entries(row)) {
@@ -2259,6 +2269,8 @@ class Sweep {
     ];
     const tableOf = (hint: string): string => {
       const h = snake(hint).replace(/_id$/, "");
+      const kind = this.facts.tables.find((t) => nameOf(t) === h || snake(t.segment) === h);
+      if (kind && byTable.has(kindKey(kind))) return kindKey(kind);
       return byTable.has(h) ? h : (this.tableNamed((name) => name === h) ?? "");
     };
     const exactly = (hint: string) => byTable.get(tableOf(hint));

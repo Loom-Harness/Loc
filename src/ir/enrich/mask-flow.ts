@@ -117,6 +117,9 @@ export interface FlowScope {
    *  the read runs as: hidden from anybody else (a dead letter's `payload`). */
   redactedLabel?: (owner: string, member: string) => Label;
   functionOf: (owner: string | undefined, name: string) => FunctionIR | undefined;
+  /** The concretes a row read as the abstract base `owner` can be: a function called on
+   *  it runs the row's own.  Absent where no body holds such a row. */
+  subtypesOf?: (owner: string | undefined) => readonly string[];
   serviceOf?: (service: string, op: string) => DomainServiceOperationIR | undefined;
   /** The expression of a `derived` member, read like the body of a function.  Absent
    *  where `memberLabel` answers for a derived member whole. */
@@ -1026,6 +1029,25 @@ function callFunction(
   );
 }
 
+/** What a concrete's own function `name` hides, when the row it is called on is read as
+ *  the abstract base `owner`, whose function is `fn`: the call runs the row's own. */
+function byNearer(
+  f: Frame,
+  owner: string | undefined,
+  name: string,
+  fn: FunctionIR | undefined,
+  args: readonly Flow[],
+  argNames: ArgNames,
+): Label {
+  const own = (f.scope.subtypesOf?.(owner) ?? []).flatMap((sub) => {
+    const nearer = f.scope.functionOf(sub, name);
+    return nearer && nearer !== fn
+      ? [whole(callFunction(f, `${sub}.${name}`, sub, nearer, args, argNames))]
+      : [];
+  });
+  return union(...own);
+}
+
 /** A called operation's result.  An `extern` body is not visible, so it may
  *  answer anything it is given and anything on the row. */
 function callOperation(
@@ -1397,22 +1419,23 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         fn || owner === undefined
           ? callFunction(on, `${owner ?? ""}.${e.member}`, owner, fn, args, e.argNames)
           : callOperation(on, owner, e.member, args, e.argNames);
-      return plus(result, whole(receiver));
+      return plus(
+        result,
+        union(whole(receiver), byNearer(on, owner, e.member, fn, args, e.argNames)),
+      );
     }
     case "call": {
       const leaves =
         e.callKind === "resource-op" || e.callKind === "remote-api-op" || e.callKind === "port-op";
       const args = e.args.map((a) => flowOf(a, leaves ? { ...f, outside: true } : f));
       switch (e.callKind) {
-        case "function":
-          return callFunction(
-            f,
-            `${f.owner ?? ""}.${e.name}`,
-            f.owner,
-            f.scope.functionOf(f.owner, e.name),
-            args,
-            e.argNames,
+        case "function": {
+          const fn = f.scope.functionOf(f.owner, e.name);
+          return plus(
+            callFunction(f, `${f.owner ?? ""}.${e.name}`, f.owner, fn, args, e.argNames),
+            byNearer(f, f.owner, e.name, fn, args, e.argNames),
           );
+        }
         case "workflow-fn":
           return callFunction(
             f,

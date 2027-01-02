@@ -628,7 +628,8 @@ function crossTenantOf(ctx: BoundedContextIR, agg: AggregateIR): CrossTenant | u
 
 function reachOf(ctx: BoundedContextIR, agg: AggregateIR): RowReach | undefined {
   const levels = (access: "read" | "write"): readonly RowLevel[] | undefined => {
-    if (ctx.policyDenies.some((d) => d.aggregate === agg.name && d.access === access)) return [];
+    const denied = ctx.policyDenies.filter((d) => d.access === access).map((d) => d.aggregate);
+    if ([agg, ...basesOf(agg, ctx.aggregates)].some((a) => denied.includes(a.name))) return [];
     const found = (access === "read" ? ctx.policyReadLevels : ctx.policyWriteLevels).filter(
       (l) => l.aggregate === agg.name && l.level !== "crossTenant",
     );

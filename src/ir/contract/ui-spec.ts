@@ -130,7 +130,7 @@ export const pageApiSentRule: Rule = record<PageApiSent>("PageApiSent", {
 });
 
 export const exprRule: Rule = union<ExprIR>("ExprIR", {
-  literal: { lit: keep, value: keep, hostName: drop, origin: drop },
+  literal: { lit: keep, value: keep, typeNameOf: drop, origin: drop },
   this: { origin: drop },
   id: { origin: drop },
   ref: {

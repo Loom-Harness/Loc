@@ -1,0 +1,41 @@
+{
+  "//": "Gate for D-INHERITED-CAPABILITIES (docs/decisions).",
+  "title": "`is changeAudited` and `deny write` on an abstract base hold for every subtype: an entry names the concrete's own type, each concrete has its history, and a denied write is a 404",
+  "doc": "inheritance",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the history is read from the built-in `AuditEntry` store, which the frozen backends do not carry.",
+  "authzGate": {
+    "//": "`deny write` refuses every caller, so the fixture's `test e2e` is the refusal.",
+    "create POST /api/drivers": "principalFreeGate",
+    "destroy DELETE /api/drivers/{id}": "principalFreeGate",
+    "operation POST /api/drivers/{id}/update": "principalFreeGate",
+    "explicitHandler GET /api/audit_entries/fleet": "trailGate",
+    "explicitHandler GET /api/audit_entries/fleet/{id}": "trailGate"
+  },
+  "authzLadder": {
+    "//": [
+      "The trail's own line gates a subtype's history."
+    ],
+    "seed": {
+      "path": "/api/vans",
+      "body": {
+        "plate": "LADDER-V",
+        "seats": 1
+      }
+    },
+    "gated": [
+      {
+        "label": "van: the history an audited base gives it",
+        "method": "GET",
+        "path": "/api/vans/{id}/history"
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 200
+    }
+  }
+}

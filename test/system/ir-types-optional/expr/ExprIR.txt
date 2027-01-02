@@ -18,8 +18,8 @@
 [lambda].block
 [lambda].body
 [list].elementType
-[literal].hostName — only `typeName(this)`, which a subtype that inherits the body re-reads
 [literal].origin
+[literal].typeNameOf — only `typeName(row)`, which a subtype that inherits the body re-reads
 [match].otherwise
 [match].overEnum — only a `match` written over an enum value, which a frozen target refuses
 [match].subject

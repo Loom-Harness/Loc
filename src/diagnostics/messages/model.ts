@@ -16,6 +16,7 @@ export const segments = [
   "polymorphic",
   "tph",
   "extends",
+  "inherited",
   "inheritance",
   "valueobject",
   "unconstructible",
@@ -184,6 +185,16 @@ export const messages = {
     `which is stored as \`ownTable\` — the shared table of a hierarchy is its root's, and ` +
     `'${p.rootName}' has none. Remove the entry of '${p.name}' to give each concrete a table ` +
     `of its own, or make '${p.rootName}' sharedTable to keep the hierarchy in one table.`,
+  "loom.inherited-field-unprotected": (p: {
+    name: unknown;
+    field: unknown;
+    base: unknown;
+    dropped: unknown;
+  }) =>
+    `'${p.name}.${p.field}' declares again a field that '${p.base}' declares \`${p.dropped}\`, and leaves ` +
+    `that out.  The field of '${p.name}' stands in the place of the base's, so its value would lose the ` +
+    `protection.  Write the base's \`${p.dropped}\` on it too, or remove the field: '${p.name}' ` +
+    `inherits it.`,
   "loom.extends-cycle": (p: { names: unknown; names2: unknown }) =>
     `Aggregate '${p.names}' is part of an 'extends' cycle: ` +
     `${p.names2}. Inheritance must form a chain, not a loop — ` +

@@ -216,6 +216,7 @@ import {
   validatePermissions,
   validateProvenancedStorage,
   validateReactIdReferences,
+  validateRedeclaredFields,
   validateRelayTargetNotSubscribed,
   validateResourceConfig,
   validateResourceCoverage,
@@ -748,6 +749,7 @@ function* validateLoomModelIn(
     validateObservers(c, systemOfContext.get(c), diags);
     validateReadObservers(c, systemOfContext.get(c), diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
+    validateRedeclaredFields(c, diags);
     validateInheritanceStorage(
       c,
       diags,

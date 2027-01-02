@@ -792,6 +792,17 @@ export function validateTenancy(
             origin: agg.origin,
           });
         }
+        // The caller's own row is found by the registry's reads, and an abstract
+        // base's rows are read and written as its subtypes, which are no registry.
+        if (classifyTenantStance(agg, ctx.name, sys) === "registry" && agg.isAbstract) {
+          diags.push({
+            severity: "error",
+            code: "loom.tenancy-registry-abstract",
+            message: diagMessage("loom.tenancy-registry-abstract", { name: agg.name }),
+            source: `${ctx.name}/${agg.name}`,
+            origin: agg.origin,
+          });
+        }
         // A registry read is scoped to the caller's own row.  An event-stream
         // read applies no such scope, so every caller would read every tenant.
         if (

@@ -90,7 +90,7 @@ import { fieldMask } from "../util/mask-of.js";
 import { membershipActiveKey, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
-import { readGateLines, writeGateLines } from "../util/policy-lines.js";
+import { denyLines, readGateLines, writeGateLines } from "../util/policy-lines.js";
 import { bareValueName, withDeclaredNames, withUniqueNames } from "../util/renamed-declarations.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
@@ -806,7 +806,7 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
             policyReadLevels: ctx.policyReadLevels ?? [],
             policyWriteLevels: ctx.policyWriteLevels ?? [],
             policyRowRules: ctx.policyRowRules ?? [],
-            policyDenies: ctx.policyDenies ?? [],
+            policyDenies: denyLines(ctx),
           };
           filters[slot] = composeRowScope(rowScope(widened, "read", policy, principalId))!;
           return { ...widened, contextFilters: filters } satisfies Partial<LoweredAggregateIR>;
@@ -843,7 +843,7 @@ function applyPolicyDenies(m: EnrichedSubdomainIR): EnrichedSubdomainIR {
   return {
     ...m,
     contexts: m.contexts.map((ctx) => {
-      const denies = ctx.policyDenies ?? [];
+      const denies = denyLines(ctx);
       if (denies.length === 0) return ctx;
       const readDenied = new Set(denies.filter((d) => d.access === "read").map((d) => d.aggregate));
       const writeDenied = new Set(
