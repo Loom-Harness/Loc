@@ -96,8 +96,8 @@ system SoftDeleteRestore {
   }
 
   api DeskApi has routes(of: Main) {
-    route POST "/desk/items/{id}/recall" send Desk.Recall
-    route GET "/desk/items/{id}/label" send Desk.LabelOf
+    route POST "/items/{id}/recall" send Desk.Recall
+    route GET "/items/{id}/label" send Desk.LabelOf
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

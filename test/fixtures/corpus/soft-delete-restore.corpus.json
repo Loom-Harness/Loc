@@ -26,8 +26,8 @@
     "explicitHandler GET /api/items": "sharedTenancyIdentity",
     "explicitHandler POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
     "explicitHandler POST /api/items/{id}/restore": "sharedTenancyIdentity",
-    "explicitHandler POST /api/desk/items/{id}/recall": "sharedTenancyIdentity",
-    "explicitHandler GET /api/desk/items/{id}/label": "sharedTenancyIdentity"
+    "explicitHandler POST /api/items/{id}/recall": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items/{id}/label": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {
