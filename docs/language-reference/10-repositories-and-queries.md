@@ -365,9 +365,9 @@ const bookWordsCriterion = (q: string | null) =>
 - **Nothing asked.** An empty `q`, one without a letter or digit, and an absent one match every row. An empty field holds no words.
 - **Limits.** A word counts by its first 255 characters, and the fields of a row by their first 250,000 characters together.
 - **Storage.** The database searches columns. Rows kept as a JSON document or as an event stream are searched in the app, by the same rule, after they are read.
-- **Letters outside ASCII** are lowered by the database, so a database created with the locale `C` finds them in the case they are written in only.
+- **Letters outside ASCII** are lowered by the database, so a database created with the locale `C` finds only those that are stored in lower case.
 
-The fields are string fields of the row, or of the row an `exists` binds, read directly. A field with a `mask unless` is refused (`loom.word-search-masked`): a hit would tell a caller who may not read it a word of its value. `loom.word-search-position` refuses `matches` outside a query condition, `loom.word-search-args` the wrong arguments.
+The fields are string fields of the row, or of the row an `exists` binds, read directly. A field with a `mask unless`, its own or one a subtype declares, is refused (`loom.word-search-masked`): a hit would tell a caller who may not read it a word of its value. `loom.word-search-position` refuses `matches` outside a query condition, `loom.word-search-args` the wrong arguments.
 
 The index is optional, as every index: without it the query is right and slow, and `loom.index-suggestion` names the one to add. It serves a search over the same fields in the same order. Node only: a frozen target refuses both the search and its index (`loom.target-frozen-unsupported`).
 <!-- gate: `test/fixtures/corpus/word-search.ddd`, `test/ir/word-search.test.ts`, `test/kit/node-words.test.ts` -->

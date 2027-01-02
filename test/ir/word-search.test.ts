@@ -92,6 +92,16 @@ describe("matches: where it stands and what it takes", () => {
     expect(found.map((d) => d.message)).toEqual([expect.stringContaining("'Task.pay'")]);
   });
 
+  it("is refused over the rows of a base of which a subtype masks the field", async () => {
+    const extra = `
+    abstract aggregate Base { title: string  rank: int }
+    aggregate Open extends Base has crud { size: int }
+    aggregate Shut extends Base has crud { title: string mask unless currentUser.vip }
+    projection Hit(q: string) { from Base as b where matches(q, b.title) select rank = b.rank }`;
+    const found = (await phase7({ extra })).filter((d) => d.code === "loom.word-search-masked");
+    expect(found.map((d) => d.message)).toEqual([expect.stringContaining("'Shut.title'")]);
+  });
+
   it("leaves the name to a function of the model", async () => {
     const source = `function matches(a: string, b: string): bool = a == b\n${model({ condition: 'matches(title, "x")' })}`;
     const loom = await buildLoomModel(source);
