@@ -2,6 +2,7 @@
 import * as React from "react";
 
 import type { api, FileRef } from "@/api/client";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 type FileInputProps = Omit<React.ComponentProps<typeof Input>, "type" | "value" | "onChange"> & {
@@ -11,15 +12,14 @@ type FileInputProps = Omit<React.ComponentProps<typeof Input>, "type" | "value" 
   onRefused: (err: unknown) => void;
 };
 
-/** Uploads a file as it is picked.  The file picked last counts, however long an
- *  earlier one takes, and the form around the input is submitted once the upload
- *  has answered: not at all when it failed. */
-export function FileInput({ upload, onChange, onRefused, ...props }: FileInputProps) {
-  const box = React.useRef<HTMLInputElement>(null);
-  const pick = React.useRef(0);
-  const running = React.useRef<Promise<boolean> | null>(null);
-  const [uploading, setUploading] = React.useState("");
-
+/** Holds the submit of the form around `box` while `running` uploads: the form is
+ *  submitted once they have answered, and not at all when the last one failed.
+ *  `gone` runs when the input leaves the page. */
+function useHeldSubmit(
+  box: React.RefObject<HTMLInputElement | null>,
+  running: React.RefObject<Promise<boolean> | null>,
+  gone: React.RefObject<number>,
+) {
   React.useEffect(() => {
     const form = box.current?.form;
     if (!form) return;
@@ -42,10 +42,22 @@ export function FileInput({ upload, onChange, onRefused, ...props }: FileInputPr
     return () => {
       form.removeEventListener("submit", hold, true);
       // What still uploads belongs to a form that is gone.
-      pick.current++;
+      gone.current++;
       running.current = null;
     };
-  }, []);
+  }, [box, running, gone]);
+}
+
+/** Uploads a file as it is picked.  The file picked last counts, however long an
+ *  earlier one takes, and the form around the input is submitted once the upload
+ *  has answered: not at all when it failed. */
+export function FileInput({ upload, onChange, onRefused, ...props }: FileInputProps) {
+  const box = React.useRef<HTMLInputElement>(null);
+  const pick = React.useRef(0);
+  const running = React.useRef<Promise<boolean> | null>(null);
+  const [uploading, setUploading] = React.useState("");
+
+  useHeldSubmit(box, running, pick);
 
   const take = async (input: HTMLInputElement, turn: number, file: File): Promise<boolean> => {
     try {
@@ -85,6 +97,90 @@ export function FileInput({ upload, onChange, onRefused, ...props }: FileInputPr
         }}
       />
       {uploading ? <progress className="w-full" aria-label={uploading} /> : null}
+    </>
+  );
+}
+
+type FileListInputProps = Omit<FileInputProps, "onChange"> & {
+  /** The stored files, in order. */
+  value: readonly (FileRef | null)[];
+  removeLabel: string;
+  onChange: (stored: (FileRef | null)[]) => void;
+};
+
+/** Uploads files as they are picked and adds them to the list.  The form around the
+ *  input is submitted once every upload has answered: not at all when one failed. */
+export function FileListInput({ upload, value, removeLabel, onChange, onRefused, ...props }: FileListInputProps) {
+  const box = React.useRef<HTMLInputElement>(null);
+  const visit = React.useRef(0);
+  const running = React.useRef<Promise<boolean> | null>(null);
+  const files = React.useRef(value);
+  files.current = value;
+  const refusal = React.useRef<unknown>(undefined);
+  const [uploading, setUploading] = React.useState("");
+  useHeldSubmit(box, running, visit);
+
+  const change = (next: readonly (FileRef | null)[]) => {
+    files.current = next;
+    onChange([...next]);
+  };
+  const take = async (picked: readonly File[], before: Promise<boolean> | null, turn: number): Promise<boolean> => {
+    const answers = await Promise.allSettled(picked.map((file) => upload(file)));
+    const earlier = (await before) ?? true;
+    if (turn !== visit.current) return false;
+    const stored = answers.flatMap((a) => (a.status === "fulfilled" ? [a.value] : []));
+    if (stored.length > 0) change([...files.current, ...stored]);
+    const refused = answers.find((a) => a.status === "rejected");
+    if (refused) refusal.current = refused.reason;
+    // A stored file clears the message of the field; while the submit is held, the
+    // reason an earlier upload stops it is said again.
+    if (refused || (!earlier && stored.length > 0)) onRefused(refusal.current);
+    return earlier && !refused;
+  };
+
+  return (
+    <>
+      <Input
+        {...props}
+        ref={box}
+        type="file"
+        multiple
+        aria-busy={uploading !== ""}
+        onChange={(e) => {
+          const picked = [...(e.target.files ?? [])];
+          // The same file can be picked again after it was removed.
+          e.target.value = "";
+          if (picked.length === 0) return;
+          const turn = visit.current;
+          const mine = take(picked, running.current, turn);
+          running.current = mine;
+          setUploading(picked.map((f) => f.name).join(", "));
+          void mine.finally(() => {
+            if (running.current !== mine) return;
+            running.current = null;
+            setUploading("");
+          });
+        }}
+      />
+      {uploading ? <progress className="w-full" aria-label={uploading} /> : null}
+      {value.length > 0 ? (
+        <ul className="space-y-1">
+          {value.map((file, i) => (
+            <li key={`${file?.key ?? ""}-${i}`} className="flex items-center justify-between gap-2 text-sm">
+              <span className="truncate">{file?.name ?? file?.key}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={`${removeLabel} ${file?.name ?? file?.key ?? ""}`}
+                onClick={() => change(value.filter((_, at) => at !== i))}
+              >
+                {removeLabel}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </>
   );
 }

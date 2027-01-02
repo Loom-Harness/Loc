@@ -1,4 +1,16 @@
-<FormField
+{{#if many}}<FormField
+          control={form.control}
+          name="{{path}}"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{{#if labelExpr}}{ {{{labelExpr}}} }{{else}}{{label}}{{/if}}</FormLabel>
+              <FormControl>
+                <FileListInput data-testid="{{testId}}" upload={api.uploadFile} value={field.value ?? []} {{{chromeAttr "removeLabel" "removeItem"}}} onChange={(stored) => { field.onChange(stored); form.clearErrors("{{path}}"); }} onRefused={(err) => form.setError("{{path}}", { type: "server", message: err instanceof Error ? err.message : String(err) })} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />{{else}}<FormField
           control={form.control}
           name="{{path}}"
           render={({ field }) => (
@@ -11,4 +23,4 @@
               <FormMessage />
             </FormItem>
           )}
-        />
+        />{{/if}}

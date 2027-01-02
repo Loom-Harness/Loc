@@ -8,6 +8,7 @@ import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectSystemMembers } from "../../../language/composed-roots.js";
 import {
   type Api,
+  type Create,
   isAggregate,
   isArea,
   isBoundedContext,
@@ -63,6 +64,7 @@ import {
   scaffoldWorkflowsIndex,
 } from "./_body-builders.js";
 import { dashboardFieldsFor } from "./_dashboard-shared.js";
+import { formGate } from "./_form-gate.js";
 import {
   hasScaffoldHandler,
   instanceGetHandlerName,
@@ -168,6 +170,10 @@ function writesNewPage(ui: Ui, agg: Aggregate): boolean {
   return at(ui.members);
 }
 
+/** The create whose route the New page posts to. */
+const servedCreate = (agg: Aggregate): Create | undefined =>
+  agg.members.filter(isCreate).find((c) => !c.name);
+
 export function pagesForAggregate(
   agg: Aggregate,
   ui: Ui,
@@ -180,8 +186,12 @@ export function pagesForAggregate(
   const replaced = replacedWrites(from, agg);
   const commands = ownCommands(apis, agg, replaced);
   // The New page sends whatever stands at the create's route.
+  const create = commands.create
+    ? formGate(commands.create.handler, commands.create.handler)
+    : formGate(servedCreate(agg), agg);
   const creates =
-    commands.create !== undefined || (!commands.taken.create && ![...replaced].some(isCreate));
+    !create.systemOnly &&
+    (commands.create !== undefined || (!commands.taken.create && ![...replaced].some(isCreate)));
   const written = !creates && writesNewPage(ui, agg);
   if (commands.noCreate && !written) {
     warn?.(
@@ -249,6 +259,7 @@ export function pagesForAggregate(
           page({
             name: "New",
             route: `/${pluralSnake}/new`,
+            requires: create.requires,
             body: scaffoldNewForm(aggName, links, {
               api,
               command: commands.create,
@@ -371,11 +382,18 @@ export function pagesForWorkflowInstances(
 
 /** The page that starts `wf`, through the api's start route (`routes(of:)` writes
  *  one per workflow with a command create), named by the `record` it sends. */
-export function pageForWorkflow(wf: Workflow, ui: Ui, api: string, record: string): Page {
+export function pageForWorkflow(
+  wf: Workflow,
+  ui: Ui,
+  api: string,
+  record: string,
+  requires: Expression | undefined,
+): Page {
   const start = { api, call: camelId(opHandler(record)) };
   return page({
     name: `${upperFirst(wf.name)}Workflow`,
     route: `/workflows/${snake(wf.name)}`,
+    requires,
     body: scaffoldWorkflowForm(wf.name, siteLinks(ui), start),
     menu: {
       section: menuSection(wf),

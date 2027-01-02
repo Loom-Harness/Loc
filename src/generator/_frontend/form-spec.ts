@@ -145,6 +145,8 @@ export interface FormFieldSpec {
   children?: FormFieldSpec[];
   /** `scalarArray`: the element's scalar kind. */
   elementKind?: FormScalarKind;
+  /** `scalarArray`: its items are files, each uploaded as a lone `File` is. */
+  files?: true;
   /** The parse rule the input's text answers to (`src/ir/plan/form-text.ts`):
    *  set on an `int` (an `int` or a `long`), `decimal` or `money` field, and on
    *  a `scalarArray` of those (each item answers to it). */
@@ -448,6 +450,7 @@ export function formFieldSpec(
       const el = inner.kind === "array" ? peel(inner.element).inner : inner;
       const k = el.kind === "primitive" ? scalarKindOf(el.name) : "string";
       spec.elementKind = k === "file" ? "string" : k;
+      if (k === "file") spec.files = true;
       break;
     }
     default:

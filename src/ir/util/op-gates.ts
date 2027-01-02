@@ -36,7 +36,7 @@ import {
 } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "./canonical-lifecycle.js";
 import { isMergePatchUpdate } from "./merge-patch.js";
-import { isPrincipalIsSystem, isPrincipalRoleRead } from "./system-principal.js";
+import { gateForPerson, isPrincipalIsSystem, isPrincipalRoleRead } from "./system-principal.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -485,21 +485,39 @@ export function clientActionGates(
   serverOnlyRole = false,
 ): ExprIR[] | undefined {
   const gates = operationActionGates(op);
-  if (gates.length === 0) return undefined;
-  const clientOnly = gates.every((g) => {
-    let ok = true;
-    walkExprDeep(g, (e) => {
-      if (e.kind === "ref" && e.refKind !== "current-user" && e.refKind !== "enum-value") {
-        ok = false;
-      }
-      if (serverOnlyRole && isPrincipalRoleRead(e)) ok = false;
-      // The system principal never drives a client: a gate that admits it is
-      // the server's to decide.
-      if (isPrincipalIsSystem(e)) ok = false;
-    });
-    return ok;
+  // The system principal never drives a client: a gate that admits it is
+  // the server's to decide.
+  const shipped = gates.every((g) => readByClient(g, serverOnlyRole) && !readsSystemPrincipal(g));
+  return gates.length > 0 && shipped ? gates : undefined;
+}
+
+/** What a person meets of the action gates of `op` that {@link clientActionGates}
+ *  leaves to the server because they read `currentUser.isSystem`: each with that
+ *  claim false (`gateForPerson`).  The reference frontend hides the trigger on
+ *  them; the others keep it. */
+export function personActionGates(op: OperationIR, serverOnlyRole = false): ExprIR[] | undefined {
+  const gates = operationActionGates(op);
+  if (!gates.some(readsSystemPrincipal)) return undefined;
+  const asked = gates.map(gateForPerson);
+  return asked.every((g) => readByClient(g, serverOnlyRole)) ? asked : undefined;
+}
+
+/** `gate` reads only the session and constants. */
+function readByClient(gate: ExprIR, serverOnlyRole: boolean): boolean {
+  let ok = true;
+  walkExprDeep(gate, (e) => {
+    if (e.kind === "ref" && e.refKind !== "current-user" && e.refKind !== "enum-value") ok = false;
+    if (serverOnlyRole && isPrincipalRoleRead(e)) ok = false;
   });
-  return clientOnly ? gates : undefined;
+  return ok;
+}
+
+function readsSystemPrincipal(gate: ExprIR): boolean {
+  let reads = false;
+  walkExprDeep(gate, (e) => {
+    if (isPrincipalIsSystem(e)) reads = true;
+  });
+  return reads;
 }
 
 /** The request key whose PRESENCE conditions mask write gate `g` on `op`, or

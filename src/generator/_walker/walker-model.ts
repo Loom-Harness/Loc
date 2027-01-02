@@ -85,6 +85,9 @@ export interface WalkerAggregate {
   readonly destroyGates?: readonly ExprIR[];
   /** The same for its canonical create. */
   readonly createGates?: readonly ExprIR[];
+  /** Theirs where one reads `currentUser.isSystem` (`personActionGates`). */
+  readonly personDestroyGates?: readonly ExprIR[];
+  readonly personCreateGates?: readonly ExprIR[];
 }
 
 /** An operation param a form renders: a declared default seeds its value. */
@@ -119,6 +122,12 @@ export interface WalkerOperation {
   /** Its action gates when every one reads only `currentUser` and constants
    *  (`clientActionGates`). */
   readonly clientGates?: readonly ExprIR[];
+  /** In place of them where one reads `currentUser.isSystem`
+   *  (`personActionGates`). */
+  readonly personGates?: readonly ExprIR[];
+  /** The masked merge-patch keys `formParams` leaves out
+   *  (`maskedPatchParams`). */
+  readonly maskedParams?: readonly string[];
   /** The masked fields it always writes: a record that answers one `null` was
    *  loaded by a caller who may not run it (`maskedWrites`). */
   readonly maskedWrites?: readonly string[];
@@ -532,6 +541,8 @@ function contractAggregateOf(
             }),
           gated: gated.has(o.opName),
           ...(o.clientGates ? { clientGates: o.clientGates } : {}),
+          ...(o.personGates ? { personGates: o.personGates } : {}),
+          ...(o.optionalParams ? { maskedParams: o.optionalParams } : {}),
           ...(o.maskedWrites ? { maskedWrites: o.maskedWrites } : {}),
           ...(o.storedParams ? { storedParams: o.storedParams } : {}),
           ...(o.keptParams ? { keptParams: o.keptParams } : {}),
@@ -545,6 +556,12 @@ function contractAggregateOf(
     ),
     ...((gates) => (gates ? { createGates: gates } : {}))(
       ops.find((o) => o.kind === "create")?.clientGates,
+    ),
+    ...((gates) => (gates ? { personDestroyGates: gates } : {}))(
+      ops.find((o) => o.kind === "destroy")?.personGates,
+    ),
+    ...((gates) => (gates ? { personCreateGates: gates } : {}))(
+      ops.find((o) => o.kind === "create")?.personGates,
     ),
   };
 }
