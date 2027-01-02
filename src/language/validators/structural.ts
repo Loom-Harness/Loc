@@ -57,9 +57,11 @@ import { canPromoteLiteralTo, envForAggregate, envForPart, envForValueObject } f
 import { misfit, notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 import {
+  checkApply,
   checkCreate,
   checkDestroy,
   checkOperation,
+  checkProjectionFold,
   checkWorkflowBodyCallStmts,
 } from "./statements.js";
 import {
@@ -317,9 +319,13 @@ export function checkContext(ctx: BoundedContext, accept: ValidationAcceptor): v
     else if (isValueObject(member)) checkValueObject(member, accept);
     else if (isWorkflow(member)) checkWorkflow(member, accept);
     if (isWorkflow(member) || isProjection(member)) checkStateMaskTypes(member.members, accept);
-    if (isProjection(member))
-      for (const m of member.members)
+    if (isProjection(member)) {
+      const fields = new Set(member.members.filter(isProperty).map((m) => m.name));
+      for (const m of member.members) {
         if (isProperty(m)) checkPropertyDefault(m, envForNode(m), accept);
+        else checkProjectionFold(m, fields, accept);
+      }
+    }
   }
 }
 
@@ -816,6 +822,7 @@ export function checkAggregate(agg: Aggregate, accept: ValidationAcceptor): void
     if (isFunctionDecl(m)) checkFunction(m, agg, undefined, accept);
     if (isOperation(m)) checkOperation(m, agg, accept);
     if (isCreate(m)) checkCreate(m, agg, accept);
+    if (isApply(m)) checkApply(m, agg, accept);
     if (isDestroy(m)) checkDestroy(m, agg, accept);
     if (isProperty(m) && m.access === "token" && m.type?.optional) {
       // A `token` field is echoed by the client on every update so the

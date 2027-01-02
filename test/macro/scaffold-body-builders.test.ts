@@ -81,6 +81,10 @@ const observable = `
 // a list, `scaffoldNewForm` scaffolds a new-form, and each returns real AST.
 // ---------------------------------------------------------------------------
 
+/** An aggregate with no members of its own. */
+const declared = (name: string) =>
+  ({ $type: "Aggregate", name, members: [] }) as unknown as Parameters<typeof scaffoldNewForm>[0];
+
 const inPage = (body: string): string =>
   `system S {
     context C {
@@ -101,7 +105,7 @@ describe("scaffold body-builders — AST → printable source", () => {
   );
 
   it("scaffoldNewForm scaffolds the create-page body", () => {
-    const src = printExpr(scaffoldNewForm("Order", links, { api }));
+    const src = printExpr(scaffoldNewForm(declared("Order"), links, { api }));
     expect(src).toContain("Stack {");
     expect(flat(src)).toContain(
       'Breadcrumbs { Anchor { "Home", to: Home() }, Anchor { plural(Order), to: Orders.List() }, Text { "New" } }',
@@ -212,7 +216,7 @@ describe("scaffold body-builders — AST → printable source", () => {
   });
 
   it("uses the aggregate's own pluralisation/casing", () => {
-    const src = printExpr(scaffoldNewForm("Category", links, { api }));
+    const src = printExpr(scaffoldNewForm(declared("Category"), links, { api }));
     expect(src).toContain("Anchor { plural(Category), to: Categories.List() }");
     expect(src).toContain('Heading { "Create category", level: 2 }');
     expect(src).toContain('CreateForm { SalesApi.createCategory, testid: "categories-new" }');

@@ -1128,6 +1128,9 @@ export interface AggregateShapedNames {
   readonly allWorkflowNames: ReadonlySet<string>;
 }
 
+const createCall = (agg: string, names: AggregateShapedNames): string =>
+  names.operationCalls.get(`${agg}.create`) ?? camelId(opCreate(agg));
+
 const operationCall = (agg: string, op: string, names: AggregateShapedNames): string =>
   names.operationCalls.get(`${agg}.${op}`) ?? camelId(opOperation(agg, op));
 
@@ -1148,7 +1151,7 @@ function apiForm(root: string, member: string, names: AggregateShapedNames): str
   if (member === "byId") {
     return `SalesApi.${names.operationCalls.get(`${root}.byId`) ?? camelId(opGetById(root))}(id: id)`;
   }
-  if (member === "create") return `SalesApi.${camelId(opCreate(root))}(…)`;
+  if (member === "create") return `SalesApi.${createCall(root, names)}(…)`;
   if (member === "history") return `SalesApi.get${root}History(id: id)`;
   return `SalesApi.${operationCall(root, member, names)}(id: id, …)`;
 }
@@ -1211,7 +1214,7 @@ function formSpelling(
   if (e.name === "CreateForm" && agg && names.aggNames.has(agg)) {
     return {
       spelling: `CreateForm { of: ${agg} }`,
-      form: `CreateForm { SalesApi.${camelId(opCreate(agg))} }`,
+      form: `CreateForm { SalesApi.${createCall(agg, names)} }`,
     };
   }
   if (e.name === "DestroyForm" && agg && names.aggNames.has(agg)) {

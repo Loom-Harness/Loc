@@ -41,7 +41,7 @@ import type {
   OperationIR,
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
-import { canonicalCreate, canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../../ir/util/canonical-lifecycle.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
 import { errorTags } from "../../ir/util/entry-result.js";
 import { existsReadsIn } from "../../ir/util/in-app-exists.js";
@@ -371,7 +371,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   // An event-sourced aggregate has a factory only through its `create` action.
   const eventLogged = agg.persistedAs === "eventLog";
   if (eventLogged ? agg.creates?.[0] !== undefined : hasCreate(agg)) {
-    const create = canonicalCreate(agg) ?? (eventLogged ? agg.creates?.[0] : undefined);
+    const create = factoryCreate(agg);
     const gates = ladderGates(createLadder(create), "requires");
     const passesUser = createBodyUsesCurrentUser(agg);
     const saysWho = createTakesCreator(agg);

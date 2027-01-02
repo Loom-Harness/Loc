@@ -68,7 +68,7 @@ import {
 } from "../util/api-surface.js";
 import { awaitedCallsOf, awaitingHosts, awaitingStoreActions } from "../util/awaited-calls.js";
 import { allUiBodies } from "../util/bodies.js";
-import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
   type ContractResponseField,
@@ -1192,7 +1192,7 @@ function operationFacts(
     const member = !agg
       ? null
       : op.kind === "create"
-        ? canonicalCreate(agg)
+        ? factoryCreate(agg)
         : op.kind === "destroy"
           ? canonicalDestroy(agg)
           : null;

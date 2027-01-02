@@ -55,11 +55,8 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
   // Contexts hosted by any `auth: required` backend deployable.  A frontend
   // (auth: ui) has `auth.required === false`, so it's excluded here.
   const guarded = new Set<string>();
-  // …and the BACKEND platforms serving each of them.  The ES-create arm below
-  // needs to know whether a gate could be enforced on any host: it is a
-  // per-backend fact (Phoenix hoists the gate to its context function and binds
-  // a principal; the other four render it into a principal-less `_init`), so
-  // whether the author has recourse depends on who is serving the route.
+  // …and the BACKEND platforms serving each of them: whether an event-sourced
+  // create's gate can be judged is a fact of the backend.
   const guardedPlatforms = new Map<string, Set<string>>();
   for (const d of sys.deployables) {
     if (!d.auth?.required) continue;
@@ -98,44 +95,23 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
         for (const op of [...a.operations, ...(a.creates ?? []), ...(a.destroys ?? [])]) {
           if (op.visibility !== "public") continue;
           if (!isGated(op.statements)) {
-            // ── an EVENT-SOURCED create has no gate surface at all ──────────
+            // ── an EVENT-SOURCED create on a backend that cannot judge its gate ──
             //
-            // The generic arm below names a `requires` the author should write.
-            // On an event-sourced aggregate that instruction is UNSATISFIABLE:
-            // write the gate and `loom.target-unsupported#lifecycle-guard-event-sourced` refuses it
-            // (the ES create body renders into the domain `_init`, which has no
-            // principal in scope), omit it and this check errors.  Two
-            // validators demanding contradictory things made
-            // `enforcement: denyByDefault` and `persistedAs: eventLog` mutually
-            // exclusive for any aggregate with a creation endpoint — measured,
-            // not theorised: gate present → 1 error, gate absent → 1 error.
-            //
-            // So this is a RECOURSE test (the one the by-id arm below was built
-            // on until M-T3.19 gave it a surface), resolved as: a WARNING with its own code, not an
-            // arm of `loom.default-deny-ungated`.  Every
-            // `loom.default-deny-ungated` arm names a `requires` the author CAN
-            // write; the arms with no such surface are exempted rather than
-            // reported.  An ES create is exactly such a site, so erroring here
-            // makes the model unbuildable with nothing the author could do —
-            // which is the one thing an error must never be.  Making the ES create route genuinely gateable means hoisting
-            // the gate out of `_init` to each backend's own chokepoint: a
-            // five-backend change owned by mission M-T3.16, not a validator fix.
-            // …and only where NO host can enforce it.  On an elixir-only host the
-            // author DOES have recourse — a body `requires` is accepted and
-            // emitted there — so the hard error stays; exempting it would quietly
-            // drop the gate requirement on the one backend that honours it.
-            const esUngateableOn =
+            // Such a host refuses a `requires` there
+            // (`loom.target-unsupported#lifecycle-guard-event-sourced`), so this message
+            // names the backend that takes one.
+            const unjudgedOn =
               op.kind === "create" && aggregateIsEventSourced(a)
                 ? esCreateGateUnsupportedOn(guardedPlatforms.get(c.name) ?? [])
                 : [];
-            if (esUngateableOn.length > 0) {
+            if (unjudgedOn.length > 0) {
               diags.push({
-                severity: "warning",
-                code: "loom.default-deny-es-create-ungateable",
-                message: diagMessage("loom.default-deny-es-create-ungateable", {
+                severity: "error",
+                code: "loom.default-deny-ungated",
+                message: diagMessage("loom.default-deny-ungated#denybydefault-es-create", {
                   name: a.name,
                   opName: op.name,
-                  path: `/api/${routeSegmentFor(a.name)}`,
+                  platforms: unjudgedOn.join(", "),
                 }),
                 source: `${a.name}/${op.name}`,
                 origin: op.origin,

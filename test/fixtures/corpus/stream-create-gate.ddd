@@ -1,0 +1,93 @@
+// The `create` of an event-sourced aggregate carries a `requires`, judged for whoever asks
+// for the row, on every way to it: the route, a handler's own create, a loop of creates, a
+// sent command and a workflow.  A listener runs as the system, which this gate admits.
+system StreamCreateGate {
+  roles { agent admin }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: denyByDefault }
+
+  subdomain Shop {
+    context Sales has handlers {
+      event Opened { entry: Entry id  title: string }
+      aggregate Entry persistedAs: eventLog {
+        title: string
+        create open(title: string, limit: int) requires (currentUser.isSystem or currentUser.role == admin) and limit < 10 {
+          precondition title.length > 0
+          emit Opened { entry: id, title: title }
+        }
+        apply(e: Opened) { title := e.title }
+      }
+      policy { read Entry requires currentUser.id != "" }
+
+      aggregate Ask is optimisticallyConcurrent { title: string
+        create(title: string) requires currentUser.id != "" { title := title  emit Asked { ask: id, title: title } }
+      }
+      event Asked { ask: Ask id  title: string }
+      criterion Every of Ask = true
+      policy { read Ask requires currentUser.id != ""  read DeadLetter requires currentUser.id != "" }
+
+      command Make { title: string }
+      commandHandler Make(cmd: Make): Entry id requires currentUser.id != "" {
+        let e = Entry.open(title: cmd.title, limit: 1)
+        return e.id
+      }
+      command MakeAll { }
+      commandHandler MakeAll(cmd: MakeAll) requires currentUser.id != "" {
+        for a in Ask.all(Every) { let e = Entry.open(title: a.title, limit: 1) }
+      }
+      workflow Filing {
+        create(title: string) requires currentUser.id != "" {
+          send OpenEntry { title: title, limit: 2 }
+        }
+      }
+      workflow Answering requires currentUser.id != "" {
+        ask: Ask id
+        create(e: Asked) by e.ask {
+          send OpenEntry { title: e.title, limit: 3 }
+        }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/make" send Sales.Make
+    route POST "/make-all" send Sales.MakeAll
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  resource salesLog { for: Sales, kind: eventLog, use: primary }
+  deployable d { platform: __PLATFORM__ contexts: [Sales] resources: [salesState, salesLog] serves: ShopApi port: 4000 auth: required }
+
+  test e2e "an admin opens an entry on every way" against d {
+    as { id: "ann", role: "admin" }
+    let e = ShopApi.openEntry(title: "first", limit: 1)
+    expect(ShopApi.getEntryById(id: e.id).title).toBe("first")
+    ShopApi.make(title: "second")
+    ShopApi.createAsk(title: "third")
+    settle
+    ShopApi.makeAll()
+    ShopApi.startFiling(title: "fifth")
+    settle
+    expect(ShopApi.listEntries().length).toBe(5)
+    expect(ShopApi.openEntry(title: "x", limit: 10)).toThrow(403)
+    expect(ShopApi.openEntry(title: "", limit: 1)).toThrow(422)
+  }
+  test e2e "an agent opens none, whichever way" against d {
+    as { id: "sue", role: "agent" }
+    let before = ShopApi.listEntries()
+    expect(ShopApi.openEntry(title: "first", limit: 1)).toThrow(403)
+    expect(ShopApi.openEntry(title: "", limit: 1)).toThrow(403)
+    expect(ShopApi.make(title: "second")).toThrow(403)
+    ShopApi.createAsk(title: "third")
+    expect(ShopApi.makeAll()).toThrow(403)
+    expect(ShopApi.startFiling(title: "fifth")).toThrow(403)
+    settle
+    expect(ShopApi.listEntries().length).toBe(before.length + 1)
+  }
+}
+
+language Domain {
+  term Entry { plural: Entries }
+  term Ask { plural: Asks }
+  term Filing { plural: Filings }
+  term Answering { plural: Answerings }
+}
