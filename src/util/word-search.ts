@@ -21,11 +21,11 @@ export const SEARCH_INDEX = "search";
 
 /** The characters of a word that count.  A text-search lexeme holds 2046 bytes
  *  at most, and a longer one fails the write of an indexed row. */
-export const WORD_LENGTH = 255;
+const WORD_LENGTH = 255;
 
 /** The characters of the fields together that are searched.  A text-search
  *  vector holds 1 MB at most, and a larger one fails the write. */
-export const SEARCHED_LENGTH = 250_000;
+const SEARCHED_LENGTH = 250_000;
 
 /** The code points between words: white space, punctuation and symbols.  The
  *  text is part of every recorded `search(…)` index, so a change rebuilds them. */
@@ -62,7 +62,7 @@ const pgChar = (c: number): string =>
   c > 0xffff ? `\\U${c.toString(16).padStart(8, "0")}` : `\\u${c.toString(16).padStart(4, "0")}`;
 
 /** The separators as the inside of a Postgres bracket expression. */
-export const PG_SEPARATORS = WORD_SEPARATORS.map(([from, to]) =>
+const PG_SEPARATORS = WORD_SEPARATORS.map(([from, to]) =>
   from === to ? pgChar(from) : `${pgChar(from)}-${pgChar(to)}`,
 ).join("");
 

@@ -546,6 +546,164 @@
     },
     {
       "seq": 58,
+      "method": "POST",
+      "path": "/api/cards/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/search/cards?q=ring",
+      "status": 200,
+      "body": [
+        "C"
+      ]
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/books/{id}",
+      "status": 200,
+      "body": {
+        "author": "J. R. R. Tolkien",
+        "code": "A",
+        "id": "<volatile:key>",
+        "note": null,
+        "title": "The Hobbit"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "author": "J. R. R. Tolkien",
+        "code": "A",
+        "id": "<volatile:key>",
+        "note": null,
+        "title": "The Hobbit"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/entries/{id}",
+      "status": 200,
+      "body": {
+        "author": "J. R. R. Tolkien",
+        "code": "A",
+        "id": "<volatile:key>",
+        "note": null,
+        "title": "The Lord of the Rings"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/loans/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 64,
+      "method": "GET",
+      "path": "/api/loans/{id}",
+      "status": 200,
+      "body": {
+        "book": "<uuid>",
+        "id": "<volatile:key>",
+        "reader": "Mary-Ann Evans"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/search/lent?q=mary",
+      "status": 200,
+      "body": [
+        "A"
+      ]
+    },
+    {
+      "seq": 66,
+      "method": "DELETE",
+      "path": "/api/loans/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/api/loans",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 68,
+      "method": "DELETE",
+      "path": "/api/books/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 69,
+      "method": "DELETE",
+      "path": "/api/cards/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 70,
+      "method": "GET",
+      "path": "/api/search/books?q=tolkien",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 71,
+      "method": "GET",
+      "path": "/api/search/cards?q=tolkien",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 72,
+      "method": "GET",
+      "path": "/api/books",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "author": "Ann O'Neil",
+            "code": "B",
+            "id": "<volatile:key>",
+            "note": "Paid, 50% off; see ann@example.com/list_2",
+            "title": "Invoice INV-4711"
+          },
+          {
+            "author": "Дверь",
+            "code": "C",
+            "id": "<volatile:key>",
+            "note": "ring",
+            "title": "ÖSTERREICH im Überblick"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 73,
       "method": "PATCH",
       "path": "/api/books",
       "status": 405,
@@ -559,7 +717,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 74,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -573,7 +731,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 75,
       "method": "POST",
       "path": "/api/books",
       "status": 400,

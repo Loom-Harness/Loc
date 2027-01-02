@@ -103,10 +103,10 @@ system WordSearch {
     let a = LibraryApi.createBook(code: "A", title: "The Lord of the Rings", author: "J. R. R. Tolkien", note: null)
     let b = LibraryApi.createBook(code: "B", title: "Invoice INV-4711", author: "Ann O'Neil", note: "Paid, 50% off; see ann@example.com/list_2")
     LibraryApi.createBook(code: "C", title: "ÖSTERREICH im Überblick", author: "Дверь", note: "ring")
-    LibraryApi.createCard(code: "A", title: "The Lord of the Rings", author: "J. R. R. Tolkien", note: null)
+    let card = LibraryApi.createCard(code: "A", title: "The Lord of the Rings", author: "J. R. R. Tolkien", note: null)
     LibraryApi.createCard(code: "B", title: "Invoice INV-4711", author: "Ann O'Neil", note: "Paid, 50% off; see ann@example.com/list_2")
     LibraryApi.createCard(code: "C", title: "ÖSTERREICH im Überblick", author: "Дверь", note: "ring")
-    LibraryApi.fileEntry(code: "A", title: "The Lord of the Rings", author: "J. R. R. Tolkien", note: null)
+    let entry = LibraryApi.fileEntry(code: "A", title: "The Lord of the Rings", author: "J. R. R. Tolkien", note: null)
     LibraryApi.fileEntry(code: "B", title: "Invoice INV-4711", author: "Ann O'Neil", note: "Paid, 50% off; see ann@example.com/list_2")
     LibraryApi.fileEntry(code: "C", title: "ÖSTERREICH im Überblick", author: "Дверь", note: "ring")
 
@@ -162,7 +162,7 @@ system WordSearch {
     // Negated, beside another condition, over an empty note, and inside an `exists`.
     expect(LibraryApi.findBooksWithout(q: "invoice", author: "Дверь").join(",")).toBe("C")
     expect(LibraryApi.findBooksWithout(q: "lord", author: "paid").join(",")).toBe("B")
-    LibraryApi.createLoan(book: b.id, reader: "Mary-Ann Evans")
+    let loan = LibraryApi.createLoan(book: b.id, reader: "Mary-Ann Evans")
     expect(LibraryApi.findLent(q: "ann ev").join(",")).toBe("B")
     expect(LibraryApi.findLent(q: "tolkien").length).toBe(0)
 
@@ -174,6 +174,23 @@ system WordSearch {
     LibraryApi.updateBook(id: a.id, code: "A", title: "The Hobbit", author: "J. R. R. Tolkien", note: null)
     expect(LibraryApi.findBooks(q: "ring").join(",")).toBe("C")
     expect(LibraryApi.findBooks(q: "hob").join(",")).toBe("A")
+    LibraryApi.updateCard(id: card.id, code: "A", title: "The Hobbit", author: "J. R. R. Tolkien", note: null)
+    expect(LibraryApi.findCards(q: "ring").join(",")).toBe("C")
+    expect(LibraryApi.getBookById(id: a.id).title).toBe("The Hobbit")
+    expect(LibraryApi.getCardById(id: card.id).title).toBe("The Hobbit")
+    expect(LibraryApi.getEntryById(id: entry.id).title).toBe("The Lord of the Rings")
+    LibraryApi.updateLoan(id: loan.id, book: a.id, reader: "Mary-Ann Evans")
+    expect(LibraryApi.getLoanById(id: loan.id).reader).toBe("Mary-Ann Evans")
+    expect(LibraryApi.findLent(q: "mary").join(",")).toBe("A")
+
+    // A deleted row is found no more.
+    LibraryApi.destroyLoan(id: loan.id)
+    expect(LibraryApi.listLoans().total).toBe(0)
+    LibraryApi.destroyBook(id: a.id)
+    LibraryApi.destroyCard(id: card.id)
+    expect(LibraryApi.findBooks(q: "tolkien").length).toBe(0)
+    expect(LibraryApi.findCards(q: "tolkien").length).toBe(0)
+    expect(LibraryApi.listBooks().total).toBe(2)
   }
 }
 

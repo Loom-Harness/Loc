@@ -107,6 +107,8 @@ describe("runtime kit census", () => {
       // The `json` schema ships with a request that carries one; the verbatim-copy
       // check is below.
       if (f === "platform/json-value.ts") continue;
+      // The word rule ships with a model that searches words; checked below.
+      if (f === "kernel/words.ts" || f === "platform/word-match.ts") continue;
       // The cookie origin check ships with an `auth { oidc }` project; its
       // verbatim-copy check is below.
       if (f === "platform/auth/cookie-origin.ts") continue;
@@ -307,6 +309,30 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/json-value.ts"), "utf8"),
     );
     expect((await model("string")).has("d/platform/json-value.ts")).toBe(false);
+  });
+
+  it("the word rule ships verbatim, and only with a word search", async () => {
+    const model = (condition: string, adapter = "") =>
+      generateSystemFiles(`system S {
+  subdomain D { context C has handlers {
+    aggregate T has crud { title: string }
+    criterion By(q: string) of T = ${condition}
+    query Find { q: string }
+    queryHandler Find(f: Find): T paged { let r = T.all(By(f.q))  return r }
+  } }
+  api A has routes(of: D) { route GET "/find" send C.Find }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node${adapter}  contexts: [C]  resources: [st]  serves: A  port: 3000 }
+}`);
+    const kit = (file: string) => readFileSync(join(root, file), "utf8");
+    const drizzle = await model("matches(q, title)");
+    expectOfKit(drizzle.get("d/kernel/words.ts"), kit("kernel/words.ts"));
+    expectOfKit(drizzle.get("d/platform/word-match.ts"), kit("platform/word-match.ts"));
+    const mikro = await model("matches(q, title)", " { persistence: mikroorm }");
+    expectOfKit(mikro.get("d/kernel/words.ts"), kit("kernel/words.ts"));
+    expect(mikro.has("d/platform/word-match.ts")).toBe(false);
+    expect((await model("title == q")).has("d/kernel/words.ts")).toBe(false);
   });
 
   it("the cookie origin check ships verbatim, and is mounted, with a sign-in only", async () => {
