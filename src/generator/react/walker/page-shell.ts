@@ -999,6 +999,9 @@ function renderFormOpWiring(
     // The form sends the record's values back, so it must not send them with a
     // version it was not filled from.
     versioned: state.versioned === true && op.ifMatch,
+    sessionLine: state.readsCurrentUser
+      ? currentUserBinding(state.readsCurrentUser === "visitor").line
+      : "",
     refusedBlanks: state.refusedBlanks,
     refusingBlanks: state.refusingBlanks,
     aggregateName: operationNameSuffix(op, agg.name),

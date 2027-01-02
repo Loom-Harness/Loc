@@ -93,6 +93,7 @@ import {
 } from "../../api/index.js";
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
+import { formGate } from "./_form-gate.js";
 import {
   canRecordName,
   destroySlotOf,
@@ -304,6 +305,8 @@ export function offeredActions(agg: Aggregate, host: ActionsHost): OfferedAction
   const operations = agg.members
     .filter(isOperation)
     .filter((op) => isServedOperation(op) && !replaced.has(op))
+    // No page offers what only the system principal may do.
+    .filter((op) => !formGate(op, agg).systemOnly)
     .flatMap((op): OfferedAction[] => {
       const api = routedBy(operationBaseName(op.name, agg));
       if (api === undefined) return [];

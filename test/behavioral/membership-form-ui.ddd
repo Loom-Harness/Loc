@@ -20,8 +20,11 @@ system MembershipForm {
         name: string
       }
       aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      // Its list is public, so the tenant switch in the shell meets a visitor too.
+      aggregate Notice is optimisticallyConcurrent has crud { text: string }
       policy {
         write Org requires currentUser.permissions.contains(permissions.found)
+        read Notice requires true
         read Org requires currentUser.permissions.contains(permissions.found)
         read Member requires currentUser.isSystem or currentUser.permissions.contains(membersManage)
       }
@@ -53,6 +56,7 @@ system MembershipForm {
 
 language Domain {
   term Org { plural: Orgs }
+  term Notice { plural: Notices }
   term Member { plural: Members }
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }

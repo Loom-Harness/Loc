@@ -940,6 +940,7 @@ On React with the shadcn pack:
 
 - A number or money input is parsed by one rule: text that does not parse is refused in its own field (surrounding spaces are trimmed).
 - A blank required number is a value, `0` (`"0"` for money), and the server decides whether it is valid; an operation form refuses it at the field. A required reference picker with nothing selected blocks the submit. Client-side rule checks run on blank fields too.
+- A `File[]` field (React on `shadcn`) uploads each picked file and lists them, each with "Remove"; a submit waits for the uploads.
 - A blank optional field is sent as `null`, never `0` or `""`, on create and update alike, so clearing it on an update form clears the stored value.
 - A refusal that names no field (403, 409, 5xx) shows one message on the form, never an app-wide banner.
 

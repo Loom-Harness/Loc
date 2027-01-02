@@ -28,8 +28,10 @@ import { modelTextContextOf } from "../../ir/util/model-text-owner.js";
 import {
   clientActionGates,
   isPermissionQueryOp,
+  maskedParams,
   maskedWrites,
   operationFormParams,
+  personActionGates,
 } from "../../ir/util/op-gates.js";
 import { isPagedAllRead } from "../../ir/util/paged-all.js";
 import {
@@ -71,6 +73,8 @@ function walkerOperationOf(
   payloads?: readonly PayloadIR[],
 ): WalkerOperation {
   const clientGates = clientActionGates(op);
+  const personGates = clientGates ? undefined : personActionGates(op);
+  const hidden = maskedParams(op);
   const masked = agg ? maskedWrites(agg, op) : [];
   return {
     name: op.name,
@@ -84,6 +88,8 @@ function walkerOperationOf(
     // fact the contract path reads off the api surface.
     gated: isPermissionQueryOp(op),
     ...(clientGates ? { clientGates } : {}),
+    ...(personGates ? { personGates } : {}),
+    ...(hidden.length > 0 ? { maskedParams: hidden } : {}),
     ...(masked.length > 0 ? { maskedWrites: masked } : {}),
     ...(agg && payloads ? storedParamFacts(agg, op, payloads) : {}),
     invariants: operationWireInvariants(agg, op),
@@ -115,12 +121,24 @@ function walkerAggregateOf(agg: AggregateIR, payloads?: readonly PayloadIR[]): W
   };
 }
 
-function lifecycleGatesOf(agg: AggregateIR): Pick<WalkerAggregate, "createGates" | "destroyGates"> {
+function lifecycleGatesOf(
+  agg: AggregateIR,
+): Pick<
+  WalkerAggregate,
+  "createGates" | "destroyGates" | "personCreateGates" | "personDestroyGates"
+> {
   const create = canonicalCreate(agg);
   const destroy = canonicalDestroy(agg);
   const createGates = create ? clientActionGates(create) : undefined;
   const destroyGates = destroy ? clientActionGates(destroy) : undefined;
-  return { ...(createGates ? { createGates } : {}), ...(destroyGates ? { destroyGates } : {}) };
+  const personCreateGates = create && !createGates ? personActionGates(create) : undefined;
+  const personDestroyGates = destroy && !destroyGates ? personActionGates(destroy) : undefined;
+  return {
+    ...(createGates ? { createGates } : {}),
+    ...(destroyGates ? { destroyGates } : {}),
+    ...(personCreateGates ? { personCreateGates } : {}),
+    ...(personDestroyGates ? { personDestroyGates } : {}),
+  };
 }
 
 function buildModel(opts: {

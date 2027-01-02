@@ -1,5 +1,5 @@
 function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if addressed}}, id{{/if}}{{#if givenType}}, given{{/if}}{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}}{{#if hasThen}}, onDone{{/if}} }: { mutation: ReturnType<typeof {{mutationHook}}>{{#if addressed}}; id: string{{/if}}{{#if givenType}}; given: {{{givenType}}}{{/if}}{{#if recordVar}}; record: {{{recordType}}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}}{{#if hasThen}}; onDone: () => void{{/if}} }) {
-  // What the open dialog sends; there is none while it is closed.
+{{{sessionLine}}}  // What the open dialog sends; there is none while it is closed.
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
 {{#each idTargets}}  const {{this.hookVar}} = {{this.optionsHook}}();
 {{/each}}  const form = useForm<{{{formGenerics}}}>({

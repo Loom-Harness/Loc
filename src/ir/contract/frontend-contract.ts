@@ -79,7 +79,14 @@ import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { nullableSelectFields } from "../util/join-read.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
-import { clientActionGates, maskedPatchParams, maskedWrites } from "../util/op-gates.js";
+import {
+  clientActionGates,
+  type MaskedParam,
+  maskedParams,
+  maskedPatchParams,
+  maskedWrites,
+  personActionGates,
+} from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
@@ -310,6 +317,11 @@ interface OperationFacts extends StoredParamFacts {
    *  `currentUser` and constants (`clientActionGates`) — a frontend with a
    *  verified session hides the trigger of a caller they refuse. */
   clientGates?: ExprIR[];
+  /** In place of `clientGates`, where a gate reads `currentUser.isSystem`: what a
+   *  person meets of the gates (`personActionGates`). */
+  personGates?: ExprIR[];
+  /** On an `operation`: its `optionalParams` a mask guards (`maskedParams`). */
+  maskedParams?: MaskedParam[];
   /** On an `operation`: the masked fields it always writes (`maskedWrites`).  A
    *  record that answers one of them `null` was loaded by a caller who always
    *  gets 403 for it, so a frontend hides the trigger. */
@@ -490,6 +502,8 @@ const operationRule = record<ApiOperationIR & OperationFacts>("ContractOperation
   keptParams: keep,
   request: keep,
   clientGates: list(exprRule),
+  personGates: list(exprRule),
+  maskedParams: list(record<MaskedParam>("MaskedParam", { name: keep, readable: exprRule })),
   maskedWrites: keep,
   paramDefaults: list(
     record<{ name: string; value: ExprIR }>("ContractParamDefault", {
@@ -1187,12 +1201,10 @@ function operationFacts(
         : op.kind === "destroy"
           ? canonicalDestroy(agg)
           : null;
-    const gates = member ? clientActionGates(member, serverOnlyRole) : undefined;
-    return gates ? { clientGates: gates } : {};
+    return member ? sessionGates(member, serverOnlyRole) : {};
   }
   const optional = [...maskedPatchParams(domain)];
-  const clientGates =
-    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
+  const hidden = op.kind === "operation" ? maskedParams(domain, serverOnlyRole) : [];
   const masked = op.kind === "operation" && agg ? maskedWrites(agg, domain) : [];
   const paramDefaults =
     op.kind === "operation"
@@ -1207,10 +1219,22 @@ function operationFacts(
     ...(optional.length > 0 ? { optionalParams: optional } : {}),
     ...(op.kind === "operation" && agg ? storedParamFacts(agg, domain, payloads) : {}),
     ...(invariants.length > 0 ? { invariants } : {}),
-    ...(clientGates ? { clientGates } : {}),
+    ...(op.kind === "operation" ? sessionGates(domain, serverOnlyRole) : {}),
+    ...(hidden.length > 0 ? { maskedParams: hidden } : {}),
     ...(masked.length > 0 ? { maskedWrites: masked } : {}),
     ...(paramDefaults.length > 0 ? { paramDefaults } : {}),
   };
+}
+
+/** The action gates of `member` the session decides in a browser. */
+function sessionGates(
+  member: Parameters<typeof clientActionGates>[0],
+  serverOnlyRole: boolean,
+): Pick<OperationFacts, "clientGates" | "personGates"> {
+  const clientGates = clientActionGates(member, serverOnlyRole);
+  if (clientGates) return { clientGates };
+  const personGates = personActionGates(member, serverOnlyRole);
+  return personGates ? { personGates } : {};
 }
 
 /** What a client needs about a `create`: the declared command record its body
