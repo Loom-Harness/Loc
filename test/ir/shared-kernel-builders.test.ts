@@ -66,4 +66,17 @@ describe("a root-level record of an imported file", () => {
     expect(two.errors).toEqual([]);
     expect(two.shop).toEqual(one.shop);
   });
+
+  // `Repaired(ok: true)` would come out as a class called without `new`.
+  it("is refused when it is called like a function, as in one file", async () => {
+    const called = MAIN.replace("return Repaired { ok: true }", "return Repaired(ok: true)");
+    const one = await load({ "main.ddd": called + SHARED });
+    const two = await load({
+      "main.ddd": `import "./shared.ddd"\n${called}`,
+      "shared.ddd": SHARED,
+    });
+    expect(one.errors).toHaveLength(1);
+    expect(one.errors[0]).toContain("'Repaired' is not callable");
+    expect(two.errors).toEqual(one.errors);
+  });
 });

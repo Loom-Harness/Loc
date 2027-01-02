@@ -278,7 +278,8 @@ function describeType(t: Ty): string {
  *  names nothing callable.  Unreported, every backend emits the class called
  *  as a function.  The AST shape is a `PostfixChain` whose first suffix is a
  *  `CallSuffix` and whose head is a bare `NameRef` resolving to one of those
- *  declarations in the enclosing context or at file scope. */
+ *  declarations in the enclosing context, or at the root of this file or of one
+ *  it imports. */
 export function checkRecordTypeCalls(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isPostfixChain(node)) continue;
@@ -293,12 +294,14 @@ export function checkRecordTypeCalls(model: Model, accept: ValidationAcceptor): 
         (isValueObject(m) && m.name === name) ||
         (isAggregate(m) && m.members.some((inner) => isEntityPart(inner) && inner.name === name)),
     );
-    const atFileScope = model.members.some(
-      (m) =>
-        (isValueObject(m) && m.name === name) ||
-        (isPayloadDecl(m) && m.name === name && m.variants.length === 0),
-    );
-    if (!inContext && !atFileScope) continue;
+    const atRoot = [model, ...composedFor(model)]
+      .flatMap((r) => r.members)
+      .some(
+        (m) =>
+          (isValueObject(m) && m.name === name) ||
+          (isPayloadDecl(m) && m.name === name && m.variants.length === 0),
+      );
+    if (!inContext && !atRoot) continue;
     accept("error", diagMessage("loom.member-not-callable#name", { name }), {
       node,
       code: "loom.member-not-callable",
