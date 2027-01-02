@@ -71,6 +71,11 @@ system SoftDeleteRestore {
     expect(DeskApi.getItemById(id: i.id).label).toBe("one")
     expect(DeskApi.restoreItem(id: "00000000-0000-4000-8000-0000000000ff")).toThrow(404)
     expect(DeskApi.labelOf(id: "00000000-0000-4000-8000-0000000000ff")).toThrow(404)
+
+    // The registry: the caller reads their own tenant, and nobody founds one over the API.
+    expect(DeskApi.getOrgById(id: "00000000-0000-4000-8000-0000000000a1").name).toBe("Acme")
+    expect(DeskApi.listOrgs().total).toBe(1)
+    expect(DeskApi.createOrg(name: "Initech")).toThrow(403)
   }
 
   test e2e "restore passes only the soft delete by" against d {

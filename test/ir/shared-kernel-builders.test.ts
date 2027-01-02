@@ -16,7 +16,9 @@ import { loadProject } from "../../src/language/project-loader.js";
 const SHARED = `valueObject Repaired { ok: bool }
 error Rejected { why: string }
 `;
-const MAIN = `system Garage {
+const ONE_FILE = `valueObject Repaired { ok: bool }
+error Rejected { why: string }
+system Garage {
   subdomain Core {
     context Shop has handlers {
       aggregate Car {
@@ -57,9 +59,9 @@ async function load(files: Record<string, string>): Promise<{ errors: string[]; 
 
 describe("a root-level record of an imported file", () => {
   it("is built in a body, a `fail` and a scaffolded handler as in one file", async () => {
-    const one = await load({ "main.ddd": MAIN + SHARED });
+    const one = await load({ "main.ddd": ONE_FILE });
     const two = await load({
-      "main.ddd": `import "./shared.ddd"\n${MAIN}`,
+      "main.ddd": `import "./shared.ddd"\n${ONE_FILE.slice(SHARED.length)}`,
       "shared.ddd": SHARED,
     });
     expect(one.errors).toEqual([]);
