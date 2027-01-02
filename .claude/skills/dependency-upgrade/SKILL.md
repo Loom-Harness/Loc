@@ -56,7 +56,7 @@ B footprint the author didn't gate:
   foundational.
 - **#1463** TS 6 was deferred to its own PR because it independently breaks
   `@types/node` global resolution across the Node-only islands (`src/cli`,
-  `src/mcp`, `src/lsp/main.ts`) — ~49 errors unrelated to the dep that
+  `src/mcp`, `src/language/main.ts`) — ~49 errors unrelated to the dep that
   pulled it in.
 
 The fix is always the same discipline: **classify which surfaces the bump

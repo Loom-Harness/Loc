@@ -26,7 +26,7 @@ Gated by the fast, near-always-on jobs.
 | Dep | Pin site | Consumer that breaks on a major | Gate |
 |---|---|---|---|
 | `langium` / `langium-cli` | root `package.json` | `src/language/{ddd-module,ddd-scope}.ts`, `validators/*`, `lsp/*`, regenerated `src/language/generated/` | `test.yml` + `langium-generated.yml` (drift) |
-| `typescript` (toolchain) | root `package.json` | the whole `tsc -b` build; the Node-only islands `src/cli`, `src/mcp`, `src/lsp/main.ts` on TS 6 | `test.yml` (build) |
+| `typescript` (toolchain) | root `package.json` | the whole `tsc -b` build; the Node-only islands `src/cli`, `src/mcp`, `src/language/main.ts` on TS 6 | `test.yml` (build) |
 | `chevrotain` | root `package.json` (transitive under langium) | grammar processing; pulls `lodash` (the `npm audit` chain) | `langium-generated.yml` |
 | `vscode-languageserver` | root `package.json` | `src/language/lsp/*`, subpath imports `/node` `/browser` | `test.yml` |
 | `vitest` / `@vitest/coverage-v8` | root `package.json` | the test runner itself | `test.yml` |
