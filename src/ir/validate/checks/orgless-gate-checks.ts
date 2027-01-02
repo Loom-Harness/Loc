@@ -31,6 +31,7 @@ import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../../type
 import { loweredWorkflow } from "../../types/lowered.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { isCurrentTenantRead } from "../../util/current-tenant.js";
+import { concretesOf } from "../../util/inheritance.js";
 import { callerGates, lifecycleGates } from "../../util/op-gates.js";
 import { isRegistry } from "../../util/tenancy-registry.js";
 import { eventOrg } from "../../util/tenant-stance.js";
@@ -99,7 +100,11 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
       for (const agg of ctx.aggregates) {
-        if (!aggregateIsOrgless(sys, agg, ctx.name)) continue;
+        // A row of an abstract base is a row of one of its subtypes, and a tenant
+        // may own each of those.
+        const rows = concretesOf(agg, ctx.aggregates);
+        const holders = rows.length > 0 ? rows : [agg];
+        if (!holders.some((a) => aggregateIsOrgless(sys, a, ctx.name))) continue;
         const seen = new Set<string>();
         for (const { site, expr } of gatesOf(agg, ctx)) {
           const read = orgRead(expr);

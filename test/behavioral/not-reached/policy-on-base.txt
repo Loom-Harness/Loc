@@ -1,2 +1,0 @@
-d DELETE /api/vans/{id} (no row)
-d GET /api/vans/{id} (no row)

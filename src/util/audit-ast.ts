@@ -63,7 +63,7 @@ import { isNeverRead, isWrittenBySave } from "./field-access.js";
 export function aggregateServesHistory(agg: Aggregate): boolean {
   if (agg.isAbstract) return false;
   if (!aggregateIsChangeAudited(agg)) return false;
-  if (!agg.members.some(isHistoryDiffProperty)) return false;
+  if (![agg, ...basesOf(agg)].some((a) => a.members.some(isHistoryDiffProperty))) return false;
   return true;
 }
 
@@ -74,7 +74,9 @@ export function aggregateServesHistory(agg: Aggregate): boolean {
  *  capability's observers are cloned into the host by the expander, so
  *  `is changeAudited` and hand-written observers read alike. */
 function aggregateIsChangeAudited(agg: Aggregate): boolean {
-  const observers = agg.members.filter((m) => m.$type === "ObserveDecl");
+  const observers = [agg, ...basesOf(agg)].flatMap((a) =>
+    a.members.filter((m) => m.$type === "ObserveDecl"),
+  );
   const events: ObserveEvent[] = ["onCreate", "onUpdate", "onDelete"];
   return events.every((event) =>
     observers.some(
@@ -82,6 +84,20 @@ function aggregateIsChangeAudited(agg: Aggregate): boolean {
     ),
   );
 }
+
+/** The bases `agg` extends, nearest first: a base's observers run for its rows. */
+function basesOf(agg: Aggregate): Aggregate[] {
+  const bases: Aggregate[] = [];
+  for (let b = baseOf(agg); b && b !== agg && !bases.includes(b); b = baseOf(b)) bases.push(b);
+  return bases;
+}
+
+/** The base `agg` names, in its own context.  By name: a macro asks before the
+ *  references are linked. */
+const baseOf = (agg: Aggregate): Aggregate | undefined =>
+  agg.$container.members.find(
+    (m): m is Aggregate => m.$type === "Aggregate" && m.name === agg.superType?.$refText,
+  );
 
 /** `AuditEntry.create(kind: change, targetType: <host>, …)`. */
 function recordsChangeOf(agg: Aggregate, st: AstNode): boolean {

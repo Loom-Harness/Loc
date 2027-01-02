@@ -464,6 +464,37 @@ if (!((currentUser.role === "agent" || currentUser.role === "clerk") && currentU
 The gate of each aggregate is asked of `readGateLine` / `writeGateLine`
 (`src/ir/util/policy-lines.ts`).
 
+`deny on Vehicle` and `deny write on Vehicle` close every concrete below the
+base in the same way. A level or row rule (`allow … on`), `has sharing` and
+`exists` on a member of a hierarchy are refused
+(`loom.policy-scope-inheritance-unsupported`, `loom.exists-unsupported`).
+
+### What a subtype may change
+
+| Written on the base | For a subtype |
+|---|---|
+| `policy { read \| write … requires }`, `deny`, `filter`, a capability | holds; the subtype's own is added |
+| `is changeAudited` | each subtype is audited under its own name and has its own history |
+| `mask unless`, `secret`, `internal`, `sensitive(…)` on a field | holds; a subtype that declares the field again repeats it (or says `internal` for the base's `protected` or `stamped`, `secret` for any), or is `loom.inherited-field-unprotected` |
+| a getter or a function | a subtype may declare it again. A projection over the base masks it under what the base's version and every subtype's version read |
+| the tenancy registry | `loom.tenancy-registry-abstract`: name a concrete aggregate |
+
+```ddd
+abstract aggregate Person { name: string  derived tag: string = this.name }
+aggregate Staff extends Person has crud {
+  ssn: string mask unless currentUser.role == agent
+  derived tag: string = this.ssn
+}
+projection Tags requires true { tag: string  from Person as p  select tag = p.tag }
+```
+
+```ts
+// node: a caller who may not read `ssn` is not shown it as a Person's `tag`
+const seesTag = currentUser !== null && (currentUser.role === "agent");
+return wire({ tag: seesTag ? r.tag : null });
+```
+<!-- gate: `test/ir/rules-on-base.test.ts`, `test/fixtures/corpus/audit-on-base.ddd` -->
+
 ### How .NET EF hosts TPH filters (D-EF-TPH-ROOT-READS)
 
 EF Core registers a query filter on the **root** entity type of a hierarchy

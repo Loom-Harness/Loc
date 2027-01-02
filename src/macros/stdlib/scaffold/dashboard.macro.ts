@@ -95,7 +95,7 @@ export default defineMacro({
       // projection wins over the scaffold, and re-emitting would be a
       // duplicate-declaration error rather than a merge.
       if (ctx.members.some((d) => "name" in d && d.name === projName)) continue;
-      const readGate = policyReadGate(ctx, agg.name);
+      const readGate = policyReadGate(ctx, agg);
 
       const members: Property[] = [field(ROW_COUNT, primType("int"))];
       const selects: Array<{ field: string; expr: Expression }> = [

@@ -1,0 +1,79 @@
+// Gate for D-INHERITED-CAPABILITIES (docs/decisions).
+// `is changeAudited` on an abstract base audits every subtype: an entry names
+// the row's own type, and each concrete has its history, as if it carried the
+// capability itself.  `deny` on a base closes its subtypes as well.
+system AuditOnBase {
+  roles { agent clerk }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Fleet {
+    context Fleet has handlers {
+      abstract aggregate Vehicle is changeAudited {
+        plate: string
+      }
+      aggregate Van extends Vehicle has crud {
+        seats: int
+      }
+      abstract aggregate Crew {
+        name: string
+      }
+      aggregate Driver extends Crew has crud {
+        licence: string
+      }
+      policy {
+        read AuditEntry requires currentUser.role == agent
+        deny write on Crew
+      }
+    }
+  }
+
+  api FleetApi has routes(of: Fleet)
+
+  storage pg { type: postgres }
+  resource fleetState { for: Fleet, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Fleet]
+    resources: [fleetState]
+    serves: FleetApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a change of a subtype is in that subtype's history" against d {
+    as { id: "mia", role: "agent" }
+    let van = FleetApi.createVan(plate: "V-1", seats: 3)
+    FleetApi.updateVan(id: van.id, seats: 4)
+    expect(FleetApi.getVanHistory(id: van.id).total).toBe(2)
+    expect(FleetApi.listVans().total).toBe(1)
+    expect(FleetApi.listVehicles().total).toBe(1)
+    expect(FleetApi.getVehicleById(id: van.id).plate).toBe("V-1")
+    expect(FleetApi.getVanById(id: van.id).seats).toBe(4)
+
+    as { id: "carl", role: "clerk" }
+    expect(FleetApi.getVanHistory(id: van.id)).toThrow(403)
+
+    as { id: "mia", role: "agent" }
+    FleetApi.destroyVan(id: van.id)
+    expect(FleetApi.listVans().total).toBe(0)
+  }
+
+  test e2e "a write denied on a base is denied on its subtypes" against d {
+    as { id: "mia", role: "agent" }
+    let driver = FleetApi.createDriver(name: "Ada", licence: "L-1")
+    expect(FleetApi.updateDriver(id: driver.id, licence: "L-2")).toThrow(404)
+    expect(FleetApi.destroyDriver(id: driver.id)).toThrow(404)
+    expect(FleetApi.getDriverById(id: driver.id).licence).toBe("L-1")
+    expect(FleetApi.listDrivers().total).toBe(1)
+    expect(FleetApi.listCrews().total).toBe(1)
+    expect(FleetApi.getCrewById(id: driver.id).name).toBe("Ada")
+  }
+}
+
+language Domain {
+  term Vehicle { plural: Vehicles }
+  term Van { plural: Vans }
+  term Crew { plural: Crews }
+  term Driver { plural: Drivers }
+}

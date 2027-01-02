@@ -1,11 +1,11 @@
-// The `policy { read X requires … }` and `policy { write X requires … }` gates
-// that hold for an aggregate: the lines that name it, and the lines that name an
+// The `policy { read X requires … }` and `policy { write X requires … }` gates and
+// the `policy { deny … on X }` lines that hold for an aggregate: the lines that name it, and the lines that name an
 // abstract base above it, at any depth.  A `Van` is a `Vehicle`, so a line on the
 // base holds for every subtype, and a subtype's own line is added to it ("and"),
 // never put in its place (D-INHERITED-CAPABILITIES).
 //
 // The context keeps the lines as written (`policyReadGates`,
-// `policyWriteGates`); who asks what one aggregate answers to asks here.
+// `policyWriteGates`, `policyDenies`); who asks what one aggregate answers to asks here.
 // `test/system/policy-line-census.test.ts` refuses a reader that looks a line up
 // by its aggregate's name itself.
 
@@ -13,6 +13,7 @@ import type {
   AggregateIR,
   BoundedContextIR,
   ExprIR,
+  PolicyDenyIR,
   PolicyReadGateIR,
   PolicyWriteGateIR,
   TypeIR,
@@ -109,3 +110,23 @@ export const writeGateLines = (ctx: WriteLines): PolicyWriteGateIR[] =>
 /** The write gate a caller passes to write a row of `aggregate`. */
 export const writeGateLine = (ctx: WriteLines, aggregate: string): PolicyWriteGateIR | undefined =>
   writeGateLines(ctx).find((g) => g.aggregate === aggregate);
+
+/** The `deny` lines of `ctx` with one for every aggregate below a denied base. */
+export function denyLines(ctx: {
+  readonly aggregates: readonly GatedAggregate[];
+  readonly policyDenies?: BoundedContextIR["policyDenies"];
+}): PolicyDenyIR[] {
+  const written = ctx.policyDenies ?? [];
+  if (written.length === 0) return [];
+  const names = new Set(ctx.aggregates.map((a) => a.name));
+  return [
+    ...written.filter((d) => !names.has(d.aggregate)),
+    ...ctx.aggregates.flatMap((agg) => {
+      const held = [agg, ...ancestorsOf(agg, ctx.aggregates)].map((a) => a.name);
+      return (["read", "write"] as const).flatMap((access) => {
+        const line = written.find((d) => d.access === access && held.includes(d.aggregate));
+        return line ? [{ ...line, aggregate: agg.name }] : [];
+      });
+    }),
+  ];
+}

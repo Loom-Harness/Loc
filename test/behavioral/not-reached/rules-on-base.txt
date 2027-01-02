@@ -1,0 +1,8 @@
+d DELETE /api/budgets/{id} (no row)
+d DELETE /api/memos/{id} (no row)
+d DELETE /api/payrolls/{id} (no row)
+d GET /api/drafts/{id} (no row)
+d GET /api/memos/{id} (no row)
+d POST /api/budgets/{id}/update (no row)
+d POST /api/memos/{id}/update (no row)
+d POST /api/payrolls/{id}/update (no row)

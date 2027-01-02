@@ -167,6 +167,33 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     ],
   },
   {
+    name: "a getter of a subtype read through its base without the subtype's mask",
+    model: "rules-on-base",
+    app: "d",
+    finding: "mask read Staff.ssn GET /api/projections/names",
+    edits: [
+      {
+        file: "host/query-projections.wire.ts",
+        find: "tag: seesName ? r.tag : null",
+        replace: "tag: r.tag",
+      },
+    ],
+  },
+  {
+    name: "a subtype's rows without the `deny` on its base",
+    model: "rules-on-base",
+    app: "d",
+    finding: "row read Memo GET /api/memos",
+    edits: [
+      {
+        file: "closed/read-scopes.ts",
+        find: "    and(isNull(schema.drafts.id), isNotNull(schema.drafts.id)),\n",
+        replace: "",
+        everywhere: true,
+      },
+    ],
+  },
+  {
     name: "a write without its gate",
     model: "row-rules",
     app: "d",

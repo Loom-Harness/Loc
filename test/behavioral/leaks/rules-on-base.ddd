@@ -1,0 +1,65 @@
+// The rules a base of a hierarchy declares for its subtypes, and the ones a
+// subtype adds that a read through the base has to keep.
+system RulesOnBase {
+  roles { agent clerk }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Fleet {
+    // `deny` and `deny write`, in one shared table and in a table per concrete.
+    context Closed has handlers {
+      abstract aggregate Draft { title: string }
+      aggregate Memo extends Draft has crud { body: string }
+      abstract aggregate Ledger { label: string }
+      aggregate Payroll extends Ledger has crud { total: int }
+      aggregate Budget extends Ledger has crud { cap: int }
+      policy { deny on Draft  deny write on Ledger }
+    }
+    // A subtype hides what it declares again, and what its own version of a
+    // base's getter and function reads.
+    context People has handlers, dashboard {
+      abstract aggregate Person {
+        name: string
+        function code(): string = this.name
+        derived tag: string = this.name
+      }
+      aggregate Guest extends Person has crud { badge: string }
+      aggregate Staff extends Person has crud {
+        name: string mask unless currentUser.role == agent
+        ssn: string mask unless currentUser.role == agent
+        grade: int
+        function code(): string = this.ssn
+        derived tag: string = this.ssn
+      }
+      projection Names requires currentUser.role == agent or currentUser.role == clerk { name: string  tag: string  code: string
+        from Person as p
+        select name = p.name, tag = p.tag, code = p.code()
+      }
+      policy { read Person requires currentUser.role == agent or currentUser.role == clerk }
+    }
+  }
+
+  api FleetApi has routes(of: Fleet)
+  storage pg { type: postgres }
+  resource closedState { for: Closed, kind: state, use: pg, inheritanceUsing: { Ledger: ownTable, Payroll: ownTable, Budget: ownTable } }
+  resource peopleState { for: People, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Closed, People]
+    resources: [closedState, peopleState]
+    serves: FleetApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Draft { plural: Drafts }
+  term Memo { plural: Memos }
+  term Ledger { plural: Ledgers }
+  term Payroll { plural: Payrolls }
+  term Budget { plural: Budgets }
+  term Person { plural: People }
+  term Guest { plural: Guests }
+  term Staff { plural: Staff }
+}
