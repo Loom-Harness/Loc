@@ -7,7 +7,7 @@ For the session that conducts the trains. This branch is never merged. The rules
 | Train | State |
 |---|---|
 | 17 (#9420) | on `main` since 05:29Z (`241a896f`) |
-| 18 (#9552) | open, `50af5069`; its own conductor lands it |
+| 18 (#9552) | on `main` since 14:21Z (`e3d3eab5`). Its nine members and 14 issues closed by themselves; #7042 and #5768 stay open |
 | 19 | branch `claude/train-7877-19`, no PR yet. Built on train 18 at `50af5069` |
 
 **Train 19.** All twelve members are merged: #9531 #9534 #9535 #9536 #9538 #9539 #9540 #9541 (`93232ca8`, confirmed) #9542 #9543 #9544 #9545. The PR text is `handover-scripts/train-19-pr.md` (replace `GATES`). #9556 joins only if the coordinator says so.
@@ -24,7 +24,9 @@ Still to run: the censuses (running), the rest of the fast suite, `rule-flow`, M
 
 Left out of train 19 on purpose: the workflow steps of #9544 and the `.claude/skills` paths of #9536. The coordinator adds them.
 
-Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`, `claude/train-7877-17-fixes`, `claude/resource-names-script`. The coordinator switches on auto-merge; do not try it yourself.
+Open from train 18: the step for `test/behavioral/form-access-ui.mjs` in `behavioral-ui-e2e.yml` (and its name in the table of `docs/testing.md`) waits for the owner's answer.
+
+Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`, `claude/train-7877-17-fixes`, `claude/resource-names-script`, `claude/train-7877-18-fixes`. The coordinator switches on auto-merge; do not try it yourself.
 
 ## Building a train
 
@@ -174,3 +176,17 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - **A red you find while CI runs:** commit, push it to a side branch without a PR, tell the coordinator not to arm, and push to the train when CI has finished.
 - **`web/e2e` runs here in 20 minutes:** `npm ci` and `npm run build` in `web/` (100 s), `npm run preview -- --port 4173 --strictPort`, then `npx playwright test --trace off --workers=3`. 177 passed. Do not set the label `run-e2e` while its nightly is red on `main`: `pr-gate` counts it.
 - The rename of #9417 is on `main`. A branch from before it can still bring the old names: run `0-grammar.mjs` and `1-identifiers.mjs` of `claude/resource-names-script` on the merged tree. The other two steps stop, since their work is done.
+
+## Added by train 18's conductor
+
+- **`lists.py` covers `test/system` and the censuses, not `test/generator` and `test/ir`.** Two of this train's three red CI jobs came from there: `test/generator/pack-declared-chrome` (a member changed a `.hbs` template) and `test/ir/diagnostic-advice` (a member accepts more models). Run both always; they take under a minute.
+- **The model scan over tests shows what a member newly refuses. It does not show what a member newly accepts** where the model is inline in `test/ir`: those files are not in `sel.mjs`. Ask of each newly accepted model whether `main` refused it to protect something.
+- **`behavioral-ui` stops at the first red step.** `run-ui.mjs` was red, so `paged-ui`, `can-ui`, `route-read-ui`, `membership-form-ui`, `dropdown-ui` and `i18n-ui` never ran. Run the later steps here before the next push. Two browser scripts at once fight over the apt lock.
+- **Before the PR, run all of `run-ui.mjs`** when a member changes what a page shows. `shared-names-ui` expected the old text of an `EnumBadge`.
+- **A commit taken over from an unreviewed PR needs its own test.** The sort-column fix of #9541 gave api A the other context's columns when two apis route the same path; the test written for it found that.
+- **Is a red run the train's?** Generate the app the check boots on `main` and on the train, and compare with `diff -rq`. Identical output settles it in a minute. For a browser spec, repeat it on both trees with 4 workers (`--repeat-each=28`); with 8 workers it fails earlier, on both, and proves nothing.
+- **Read the whole end of `run-mikroorm.mjs`.** "3403 passed, 0 failed" counts cases only. The line `run-level check(s) failed:` stands above it. `parallel-appends` (#9553) and `ops-jobs` (#9554) are red now and then, on `main` too.
+- **After new commits in a side worktree run `npx tsc -b` there.** A copied `out/` is older than `src/`, the CLI refuses to start, and every case errors.
+- **Create the database** for the MikroORM leg: `docker exec <container> createdb -U postgres app`.
+- **Times on 4 cores:** 520 light files 26 minutes in two lanes, 51 heavy ones 75 to 82; the 12 queue-only suites 11 minutes; MikroORM 42 minutes beside other work; `web/e2e` 25; PR checks 25; `rule-flow` 585 s alone beside one heavy lane.
+- The Stop hook asks for a push of commits that wait. They are safe on a side branch.
