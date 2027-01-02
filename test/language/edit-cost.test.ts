@@ -1,7 +1,7 @@
-// What an edit costs grows with the project, not with the project times what a page or a
-// context says.  A whole-tree walk reads the `$type` of every node, so the walks over an
-// unchanged file are counted at a node deep in a body of it: the count must not depend on
-// how many calls, ids and operations the rest of the project has.
+// What a build or an edit costs grows with the project, not with the project times what a
+// page or a context says.  A whole-tree walk reads the `$type` of every node, so the walks
+// over an unchanged file are counted at a node deep in a body of it: the count must not
+// depend on how many calls, ids and operations the rest of the project has.
 
 import { AstUtils, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
@@ -40,9 +40,12 @@ system S {
 }
 `;
 
-/** How often the tree of the unchanged file is walked while `main.ddd` goes from
- *  `before` to `after`. */
-async function walks(before: string, after: string): Promise<number> {
+/** How often the tree of `stock.ddd` is walked while the project is built for the first
+ *  time, and while `main.ddd` then goes from `before` to `after`. */
+async function walks(
+  before: string,
+  after: string = before,
+): Promise<{ first: number; edit: number }> {
   const files = new Map<string, string>();
   const provider = new Proxy(NodeFileSystem.fileSystemProvider(), {
     get: (real, key) =>
@@ -57,9 +60,6 @@ async function walks(before: string, after: string): Promise<number> {
     return doc;
   };
   const docs = [open("main.ddd", before), open("stock.ddd", STOCK)];
-  await shared.workspace.DocumentBuilder.build(docs, { validation: true });
-  expect(docs.flatMap((d) => d.diagnostics ?? []).filter((d) => d.severity === 1)).toEqual([]);
-
   const deep = AstUtils.streamAllContents(docs[1]!.parseResult.value).find(
     (n) => isIntLit(n) && String(n.value) === "7177",
   )!;
@@ -72,20 +72,35 @@ async function walks(before: string, after: string): Promise<number> {
       return "IntLit";
     },
   });
+  await shared.workspace.DocumentBuilder.build(docs, { validation: true });
+  expect(docs.flatMap((d) => d.diagnostics ?? []).filter((d) => d.severity === 1)).toEqual([]);
+  const first = read;
+  expect(first).toBeGreaterThan(0);
+
   files.set(docs[0]!.uri.toString(), after);
   await shared.workspace.DocumentBuilder.update([docs[0]!.uri], []);
-  expect(read).toBeGreaterThan(0);
-  return read;
+  const edit = read - first;
+  expect(edit).toBeGreaterThan(0);
+  return { first, edit };
 }
 
 describe("the walks an edit makes over an unchanged file", () => {
   it("do not grow with what the edited file says, for an edit inside a body", async () => {
-    const at = (n: number) => walks(main(n), main(n).replace("twice(0)", "twice(5)"));
+    const at = async (n: number) =>
+      (await walks(main(n), main(n).replace("twice(0)", "twice(5)"))).edit;
     expect(await at(12)).toBe(await at(3));
   });
 
   it("do not grow with what the edited file says, for an edit of a declaration", async () => {
-    const at = (n: number) => walks(main(n), main(n, " note: string?"));
+    const at = async (n: number) => (await walks(main(n), main(n, " note: string?"))).edit;
+    expect(await at(12)).toBe(await at(3));
+  });
+});
+
+// The playground builds the project afresh for every Generate.
+describe("the walks a first build makes over one file", () => {
+  it("do not grow with what another file says", async () => {
+    const at = async (n: number) => (await walks(main(n))).first;
     expect(await at(12)).toBe(await at(3));
   });
 });
