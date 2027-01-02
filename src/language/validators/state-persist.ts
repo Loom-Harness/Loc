@@ -10,14 +10,17 @@ export function checkStatePersist(model: Model, accept: ValidationAcceptor): voi
   for (const node of modelContents(model)) {
     if (!isStateBlock(node) || node.persist === undefined) continue;
     const host = node.$container.$type;
-    const at = { node, property: "persist", code: "loom.state-persist-invalid" } as const;
     if (host !== "Page")
       accept(
         "error",
         diagMessage("loom.state-persist-invalid#host", { host: host.toLowerCase() }),
-        at,
+        { node, property: "persist", code: "loom.state-persist-invalid" },
       );
     else if (node.persist !== "url")
-      accept("error", diagMessage("loom.state-persist-invalid#value", { value: node.persist }), at);
+      accept("error", diagMessage("loom.state-persist-invalid#value", { value: node.persist }), {
+        node,
+        property: "persist",
+        code: "loom.state-persist-invalid",
+      });
   }
 }
