@@ -232,7 +232,12 @@ async function runOn(persistence) {
       JSON.stringify(await lineage()) === JSON.stringify([`${A1} 12`, `${A1} 5`, `${A2} 12`, `${A2} 5`].sort()), await lineage());
     // One from before the column existed.
     await client.query(
-      "insert into people.provenance_records (trace_id, snapshot_id, target_type, field, inputs, computed_value, at) values ('old', 's', 'Account', 'total', '[]', '1', now())",
+      "insert into people.provenance_records (trace_id, snapshot_id, target_type, target_id, field, inputs, computed_value, at) values ('old', 's', 'Account', 'gone', 'total', '[]', '1', now())",
+    );
+    // One of the tenant's whose row has been deleted since: the purge finds it by tenant.
+    await client.query(
+      "insert into people.provenance_records (trace_id, snapshot_id, target_type, target_id, field, inputs, computed_value, at, tenant_id) values ('lost', 's', 'Account', 'deleted', 'total', '[]', '2', now(), $1)",
+      [A1],
     );
 
     // Refused.

@@ -206,17 +206,17 @@ system InheritanceReadRestrictions {
     FleetApi.softDeleteDriver(id: d1.id)
     expect(FleetApi.getDriverById(id: d1.id)).toThrow(404)
     expect(FleetApi.getDriverByName(n: "Ada")).toThrow(404)
-    expect(FleetApi.listDrivers().length).toBe(0)
+    expect(FleetApi.listDrivers().total).toBe(0)
     expect(FleetApi.getDriverByNameAll(n: "Ada").licence).toBe("L-2")
 
-    expect(FleetApi.listDispatchers().length).toBe(1)
+    expect(FleetApi.listDispatchers().total).toBe(1)
     // The TPC base read merges each concrete's own scoped read: the deleted
     // driver is absent.
     expect(FleetApi.listCrews().total).toBe(1)
     FleetApi.updateDispatcher(id: disp.id, desk: 4)
     expect(FleetApi.getDispatcherById(id: disp.id).desk).toBe(4)
     FleetApi.destroyDispatcher(id: disp.id)
-    expect(FleetApi.listDispatchers().length).toBe(0)
+    expect(FleetApi.listDispatchers().total).toBe(0)
   }
 }
 

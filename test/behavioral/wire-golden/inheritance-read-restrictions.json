@@ -501,7 +501,13 @@
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 38,
@@ -521,14 +527,20 @@
       "method": "GET",
       "path": "/api/dispatchers",
       "status": 200,
-      "body": [
-        {
-          "desk": 3,
-          "id": "<volatile:key>",
-          "name": "Bob",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "desk": 3,
+            "id": "<volatile:key>",
+            "name": "Bob",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 40,
@@ -582,7 +594,13 @@
       "method": "GET",
       "path": "/api/dispatchers",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 45,
@@ -1300,51 +1318,69 @@
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
-      "body": [
-        {
-          "deletedAt": null,
-          "id": "<volatile:key>",
-          "licence": "L-9",
-          "name": "LADDER-D",
-          "rowVersion": 1
-        },
-        {
-          "deletedAt": null,
-          "id": "<volatile:key>",
-          "licence": "L-8",
-          "name": "LADDER-D2",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "licence": "L-9",
+            "name": "LADDER-D",
+            "rowVersion": 1
+          },
+          {
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "licence": "L-8",
+            "name": "LADDER-D2",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 96,
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 97,
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
-      "body": [
-        {
-          "deletedAt": null,
-          "id": "<volatile:key>",
-          "licence": "L-9",
-          "name": "LADDER-D",
-          "rowVersion": 1
-        },
-        {
-          "deletedAt": null,
-          "id": "<volatile:key>",
-          "licence": "L-8",
-          "name": "LADDER-D2",
-          "rowVersion": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "licence": "L-9",
+            "name": "LADDER-D",
+            "rowVersion": 1
+          },
+          {
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "licence": "L-8",
+            "name": "LADDER-D2",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 98,

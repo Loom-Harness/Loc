@@ -37,6 +37,7 @@ import {
   isBoundedContext,
   isBuilderCall,
   isCallSuffix,
+  isColumnStep,
   isComponent,
   isContainment,
   isEntityPart,
@@ -339,7 +340,11 @@ export function resolveRecordDecl(
   if (isWalkerPrimitive(name) && inFrontendDecl(bc)) return undefined;
   const isRecordPayload = (m: unknown): m is PayloadDecl =>
     isPayloadDecl(m) && m.name === name && m.variants.length === 0;
-  const ctx = AstUtils.getContainerOfType(bc, isBoundedContext);
+  // A migration step stands outside every context and names one by its owner.
+  const ctx = AstUtils.getContainerOfType(
+    AstUtils.getContainerOfType(bc, isColumnStep)?.owner.ref ?? bc,
+    isBoundedContext,
+  );
   for (const m of ctx ? contextMembers(ctx) : []) {
     if (isValueObject(m) && m.name === name) return m;
     if (isRecordPayload(m)) return m;

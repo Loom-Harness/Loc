@@ -1640,12 +1640,15 @@ export class Elaborator {
   /** Where a frozen target serves or shows the context, `has handlers` answers
    *  an instance, projection or history read as the whole list; the test client
    *  hands it over as the page a live target answers (`rowsOnly`,
-   *  `ir/plan/e2e-calls.ts`).  An aggregate's own list stays what it is. */
+   *  `ir/plan/e2e-calls.ts`).  So is the list of a subtype with a table of its
+   *  own; any other aggregate's list stays what it is. */
   private pageOfWholeList(decl: AstNode, t: Ty): Ty {
     if (t.kind !== "array" || originOf(decl)?.macroName !== "handlers") return t;
     const row = this.responseRow(t.element);
-    const ofAggregate = row.kind === "record" && row.shape.of === "aggregate";
-    return ofAggregate ? t : { kind: "generic", ctor: "paged", arg: t.element };
+    const agg = row.kind === "record" && row.shape.of === "aggregate" ? row.shape.ref : undefined;
+    return agg && !(relationalRows(agg) && ownTableSubtype(agg))
+      ? t
+      : { kind: "generic", ctor: "paged", arg: t.element };
   }
 
   /** `<Agg>Response` as the aggregate it reads: the record leaves the row's
@@ -1826,7 +1829,7 @@ export class Elaborator {
           return row;
         if (opId === camelId(opDestroy(agg.name))) return Ty.never;
         if (opId === this.index.listCall(agg.name)) {
-          return implicitAllPaged(agg)
+          return implicitAllPaged(agg, this.index)
             ? { kind: "generic", ctor: "paged", arg: row }
             : Ty.array(row);
         }
@@ -3693,15 +3696,20 @@ export type { Model, Statement };
 /** Whether an aggregate's implicit `all` answers a page — the AST-side mirror
  *  of `ensureFindAll` (`ir/enrich/enrichments.ts`), which the typing layer
  *  cannot import.  Every shape pages except an event log, a document or
- *  embedded aggregate, and a TPC (`ownTable`) subtype, whose whole read the
- *  polymorphic base reader merges before paging. */
-export function implicitAllPaged(agg: Aggregate): boolean {
+ *  embedded aggregate, and a TPC (`ownTable`) subtype where a frozen backend
+ *  serves the context. */
+export function implicitAllPaged(agg: Aggregate, index: DeclIndex): boolean {
   return (
-    agg.persistedAs !== "eventLog" &&
-    (declaredShapeOf(agg) ?? "relational") === "relational" &&
-    !(agg.superType && effectiveLayoutAst(agg) === "ownTable")
+    relationalRows(agg) &&
+    (!ownTableSubtype(agg) || index.servedLive((agg.$container as BoundedContext).name))
   );
 }
+
+const relationalRows = (agg: Aggregate): boolean =>
+  agg.persistedAs !== "eventLog" && (declaredShapeOf(agg) ?? "relational") === "relational";
+
+const ownTableSubtype = (agg: Aggregate): boolean =>
+  agg.superType !== undefined && effectiveLayoutAst(agg) === "ownTable";
 
 /** A participant's inheritance layout: its own binding entry, else the
  *  root base's, else `sharedTable` (`effectiveLayout` in

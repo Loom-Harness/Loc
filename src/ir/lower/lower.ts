@@ -17,6 +17,7 @@ import type {
   ConnectionSource,
   Create,
   Criterion,
+  Deployable,
   Destroy,
   DomainService,
   EntityPart,
@@ -1456,9 +1457,11 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
   // An api nobody calls costs nothing.
   const boundApis = new Map<string, Api>();
   const apiDecls = new Map<string, Api>();
+  const deployables: Deployable[] = [];
   const collectApis = (members: readonly AstNode[]): void => {
     for (const m of members) {
       if (isApi(m)) apiDecls.set(m.name, m);
+      if (isDeployable(m)) deployables.push(m);
       if ("members" in m && Array.isArray((m as { members?: unknown }).members))
         collectApis((m as { members: AstNode[] }).members);
     }
@@ -1506,7 +1509,10 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
       // enriched IR and the list read is an enrichment (the `all` find).  No
       // user shape or module permissions are threaded in, and both steps are
       // pure, so the IR built here is discarded.
-      enrichedContexts.push(enrichContext(lowerContext(ctx)));
+      const hosts = deployables
+        .filter((d) => d.contextRefs.some((r) => r.$refText === ctx.name))
+        .map((d) => d.platform ?? "");
+      enrichedContexts.push(enrichContext(lowerContext(ctx), [], [], [], hosts));
     }
     // An explicit route is named by the handler it reaches.  One at an
     // aggregate operation's slot under its name is that operation, not a second

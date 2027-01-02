@@ -18,6 +18,11 @@ ON CONFLICT (timer) DO UPDATE SET last_period = EXCLUDED.last_period, fired_at =
 WHERE t.last_period < EXCLUDED.last_period RETURNING t.last_period
 ```
 
+On node the row holds the millisecond the period starts at (the number times
+`<everyMs>`), so the claim still advances after the model gives the timer another
+interval; the statement above is the frozen backends'. A build that stores the number, put
+back after one that stores the millisecond, fires no more until the row is deleted.
+
 Only the poll whose upsert advanced the row gets a row back, and only that
 poll dispatches the tick. `_timer` is a companion table in the shared
 `MigrationsIR` (`timerClaimTableShape`), added to the module whose context the

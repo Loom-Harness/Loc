@@ -107,7 +107,7 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
     // Both sides are non-trivial — a regex that silently matched nothing would
     // otherwise make two empty maps "agree" (the §59 blind-by-construction
     // shape).
-    expect(fromSql.size).toBe(12);
+    expect(fromSql.size).toBe(13);
     expect([...fromSql.entries()].sort()).toEqual([...fromDrizzle.entries()].sort());
 
     // And the nullability the writers actually need: a flush leaves the four
@@ -122,8 +122,36 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
       "tenant_id",
     ])
       expect(fromSql.get(nullable), nullable).toBe(true);
-    for (const notNull of ["trace_id", "snapshot_id", "target_type", "field", "inputs", "at"])
+    for (const notNull of [
+      "trace_id",
+      "snapshot_id",
+      "target_type",
+      "target_id",
+      "field",
+      "inputs",
+      "at",
+    ])
       expect(fromSql.get(notNull), notNull).toBe(false);
+  });
+
+  it("agree beside a frozen frontend, which hosts no context", async () => {
+    const files = await generateSystemFiles(
+      withPlurals(
+        SRC.replace(
+          "    port: 3001\n  }\n",
+          `    port: 3001
+  }
+  ui Web { page Home { route: "/"  body: Text { "x" } } }
+  deployable web { platform: feliz  design: light  targets: api  ui: Web  port: 3002 }
+`,
+        ),
+      ),
+    );
+    const sql = [...files.entries()].filter(([p]) => p.endsWith(".sql")).map(([, c]) => c);
+    expect(files.has("web/package.json")).toBe(true);
+    expect([...columnsFromSql(sql.join("\n"))].sort()).toEqual(
+      [...columnsFromDrizzle(nodeFile(files, "api/db/schema.ts") as string)].sort(),
+    );
   });
 
   it("creates the table and the co-located column from the MigrationsIR chain alone", async () => {

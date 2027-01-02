@@ -14,6 +14,6 @@ belongs to no one context: a payload's `systemLevel` and the `builtin` of an
 enum, value object and payload (absent on a context's own declaration),
 `joinsTenancy` with its registry (absent on a context that writes no
 `has multitenancy`, or names none), and a context's own `readObservers`
-(absent when it declares none).  `derivedSurface.writtenRoutes` is absent on
+(absent when it declares none).  `derivedSurface.writtenRoutes` and `.baseReads` are absent on
 a frozen backend's view, which derives every route.  `linksNameTenant` is absent where
 no request can work in another tenant than its caller's.

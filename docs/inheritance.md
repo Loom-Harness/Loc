@@ -190,12 +190,13 @@ by id). The gates are `polymorphicReadGates` and the masked concretes
 In a model the base read is a `queryHandler` whose whole body is the one read,
 `Party.all()` or `Party.get(id)`, routed at `GET /<bases>` or
 `GET /<bases>/{id}`; `routes(of:)` writes it, and the base reader above serves
-it. Any other read of a base is `loom.repository-base-read`.
+it under the handler's name (`listParties`). Any other read of a base is `loom.repository-base-read`.
 
 A concrete's own list read, `GET /api/<concretes>`, pages like any relational
-aggregate under TPH (one `kind`-scoped query over the shared table). Under TPC it
-answers the whole scoped read as a bare array, because the TPC base reader merges
-those reads in the global order before it pages.
+aggregate under either layout: one `kind`-scoped query over the shared table, or
+one over the subtype's own. Where a frozen backend hosts the context, a TPC
+subtype's list answers the whole scoped read as a bare array on every host: the
+frozen base reader merges those reads in the global order before it pages.
 
 | Backend (`platform:`) | polymorphic base reader |
 |---|---|
