@@ -1,0 +1,592 @@
+{
+  "format": 2,
+  "version": "20270108081421",
+  "parent": null,
+  "chain": "context",
+  "module": "Billing",
+  "name": "Initial",
+  "storageName": "finDb",
+  "host": "finance",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "invoices",
+        "ownerModule": "Billing",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "shipment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "currency",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "Currency",
+            "enumMembers": [
+              "AED",
+              "AFN",
+              "ALL",
+              "AMD",
+              "ANG",
+              "AOA",
+              "ARS",
+              "AUD",
+              "AWG",
+              "AZN",
+              "BAM",
+              "BBD",
+              "BDT",
+              "BGN",
+              "BHD",
+              "BIF",
+              "BMD",
+              "BND",
+              "BOB",
+              "BRL",
+              "BSD",
+              "BTN",
+              "BWP",
+              "BYN",
+              "BZD",
+              "CAD",
+              "CDF",
+              "CHF",
+              "CLP",
+              "CNY",
+              "COP",
+              "CRC",
+              "CUP",
+              "CVE",
+              "CZK",
+              "DJF",
+              "DKK",
+              "DOP",
+              "DZD",
+              "EGP",
+              "ERN",
+              "ETB",
+              "EUR",
+              "FJD",
+              "FKP",
+              "GBP",
+              "GEL",
+              "GHS",
+              "GIP",
+              "GMD",
+              "GNF",
+              "GTQ",
+              "GYD",
+              "HKD",
+              "HNL",
+              "HTG",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "IQD",
+              "IRR",
+              "ISK",
+              "JMD",
+              "JOD",
+              "JPY",
+              "KES",
+              "KGS",
+              "KHR",
+              "KMF",
+              "KPW",
+              "KRW",
+              "KWD",
+              "KYD",
+              "KZT",
+              "LAK",
+              "LBP",
+              "LKR",
+              "LRD",
+              "LSL",
+              "LYD",
+              "MAD",
+              "MDL",
+              "MGA",
+              "MKD",
+              "MMK",
+              "MNT",
+              "MOP",
+              "MRU",
+              "MUR",
+              "MVR",
+              "MWK",
+              "MXN",
+              "MYR",
+              "MZN",
+              "NAD",
+              "NGN",
+              "NIO",
+              "NOK",
+              "NPR",
+              "NZD",
+              "OMR",
+              "PAB",
+              "PEN",
+              "PGK",
+              "PHP",
+              "PKR",
+              "PLN",
+              "PYG",
+              "QAR",
+              "RON",
+              "RSD",
+              "RUB",
+              "RWF",
+              "SAR",
+              "SBD",
+              "SCR",
+              "SDG",
+              "SEK",
+              "SGD",
+              "SHP",
+              "SLE",
+              "SOS",
+              "SRD",
+              "SSP",
+              "STN",
+              "SVC",
+              "SYP",
+              "SZL",
+              "THB",
+              "TJS",
+              "TMT",
+              "TND",
+              "TOP",
+              "TRY",
+              "TTD",
+              "TWD",
+              "TZS",
+              "UAH",
+              "UGX",
+              "USD",
+              "UYU",
+              "UZS",
+              "VES",
+              "VND",
+              "VUV",
+              "WST",
+              "XAF",
+              "XCD",
+              "XCG",
+              "XOF",
+              "XPF",
+              "YER",
+              "ZAR",
+              "ZMW",
+              "ZWG"
+            ]
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "issued_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Open'",
+            "default": "'Open'",
+            "enumOf": "InvoiceStatus",
+            "enumMembers": [
+              "Open",
+              "Paid"
+            ]
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "invoices_tenant_id_shipment_id_uq",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "shipment_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "invoices_tenant_id_id_idx",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "invoices_currency_enum",
+            "table": "invoices",
+            "expression": "\"currency\" IN ('AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "invoices_status_enum",
+            "table": "invoices",
+            "expression": "\"status\" IN ('Open', 'Paid')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "billing",
+        "savingShape": "relational",
+        "declaration": "Invoice"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "invoices",
+        "ownerModule": "Billing",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "shipment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "currency",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "AED",
+              "AFN",
+              "ALL",
+              "AMD",
+              "ANG",
+              "AOA",
+              "ARS",
+              "AUD",
+              "AWG",
+              "AZN",
+              "BAM",
+              "BBD",
+              "BDT",
+              "BGN",
+              "BHD",
+              "BIF",
+              "BMD",
+              "BND",
+              "BOB",
+              "BRL",
+              "BSD",
+              "BTN",
+              "BWP",
+              "BYN",
+              "BZD",
+              "CAD",
+              "CDF",
+              "CHF",
+              "CLP",
+              "CNY",
+              "COP",
+              "CRC",
+              "CUP",
+              "CVE",
+              "CZK",
+              "DJF",
+              "DKK",
+              "DOP",
+              "DZD",
+              "EGP",
+              "ERN",
+              "ETB",
+              "EUR",
+              "FJD",
+              "FKP",
+              "GBP",
+              "GEL",
+              "GHS",
+              "GIP",
+              "GMD",
+              "GNF",
+              "GTQ",
+              "GYD",
+              "HKD",
+              "HNL",
+              "HTG",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "IQD",
+              "IRR",
+              "ISK",
+              "JMD",
+              "JOD",
+              "JPY",
+              "KES",
+              "KGS",
+              "KHR",
+              "KMF",
+              "KPW",
+              "KRW",
+              "KWD",
+              "KYD",
+              "KZT",
+              "LAK",
+              "LBP",
+              "LKR",
+              "LRD",
+              "LSL",
+              "LYD",
+              "MAD",
+              "MDL",
+              "MGA",
+              "MKD",
+              "MMK",
+              "MNT",
+              "MOP",
+              "MRU",
+              "MUR",
+              "MVR",
+              "MWK",
+              "MXN",
+              "MYR",
+              "MZN",
+              "NAD",
+              "NGN",
+              "NIO",
+              "NOK",
+              "NPR",
+              "NZD",
+              "OMR",
+              "PAB",
+              "PEN",
+              "PGK",
+              "PHP",
+              "PKR",
+              "PLN",
+              "PYG",
+              "QAR",
+              "RON",
+              "RSD",
+              "RUB",
+              "RWF",
+              "SAR",
+              "SBD",
+              "SCR",
+              "SDG",
+              "SEK",
+              "SGD",
+              "SHP",
+              "SLE",
+              "SOS",
+              "SRD",
+              "SSP",
+              "STN",
+              "SVC",
+              "SYP",
+              "SZL",
+              "THB",
+              "TJS",
+              "TMT",
+              "TND",
+              "TOP",
+              "TRY",
+              "TTD",
+              "TWD",
+              "TZS",
+              "UAH",
+              "UGX",
+              "USD",
+              "UYU",
+              "UZS",
+              "VES",
+              "VND",
+              "VUV",
+              "WST",
+              "XAF",
+              "XCD",
+              "XCG",
+              "XOF",
+              "XPF",
+              "YER",
+              "ZAR",
+              "ZMW",
+              "ZWG"
+            ]
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "issued_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Open'",
+            "enumMembers": [
+              "Open",
+              "Paid"
+            ]
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "invoices_tenant_id_shipment_id_uq",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "shipment_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "invoices_tenant_id_id_idx",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "invoices_currency_enum",
+            "table": "invoices",
+            "expression": "\"currency\" IN ('AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "invoices_status_enum",
+            "table": "invoices",
+            "expression": "\"status\" IN ('Open', 'Paid')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "billing",
+        "savingShape": "relational",
+        "declaration": "Invoice"
+      }
+    ]
+  }
+}

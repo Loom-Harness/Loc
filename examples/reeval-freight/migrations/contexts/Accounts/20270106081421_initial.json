@@ -1,0 +1,1089 @@
+{
+  "format": 2,
+  "version": "20270106081421",
+  "parent": null,
+  "chain": "context",
+  "module": "Accounts",
+  "name": "Initial",
+  "storageName": "opsDb",
+  "host": "operations",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "bills",
+        "ownerModule": "Accounts",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "shipment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "currency",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "Currency",
+            "enumMembers": [
+              "AED",
+              "AFN",
+              "ALL",
+              "AMD",
+              "ANG",
+              "AOA",
+              "ARS",
+              "AUD",
+              "AWG",
+              "AZN",
+              "BAM",
+              "BBD",
+              "BDT",
+              "BGN",
+              "BHD",
+              "BIF",
+              "BMD",
+              "BND",
+              "BOB",
+              "BRL",
+              "BSD",
+              "BTN",
+              "BWP",
+              "BYN",
+              "BZD",
+              "CAD",
+              "CDF",
+              "CHF",
+              "CLP",
+              "CNY",
+              "COP",
+              "CRC",
+              "CUP",
+              "CVE",
+              "CZK",
+              "DJF",
+              "DKK",
+              "DOP",
+              "DZD",
+              "EGP",
+              "ERN",
+              "ETB",
+              "EUR",
+              "FJD",
+              "FKP",
+              "GBP",
+              "GEL",
+              "GHS",
+              "GIP",
+              "GMD",
+              "GNF",
+              "GTQ",
+              "GYD",
+              "HKD",
+              "HNL",
+              "HTG",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "IQD",
+              "IRR",
+              "ISK",
+              "JMD",
+              "JOD",
+              "JPY",
+              "KES",
+              "KGS",
+              "KHR",
+              "KMF",
+              "KPW",
+              "KRW",
+              "KWD",
+              "KYD",
+              "KZT",
+              "LAK",
+              "LBP",
+              "LKR",
+              "LRD",
+              "LSL",
+              "LYD",
+              "MAD",
+              "MDL",
+              "MGA",
+              "MKD",
+              "MMK",
+              "MNT",
+              "MOP",
+              "MRU",
+              "MUR",
+              "MVR",
+              "MWK",
+              "MXN",
+              "MYR",
+              "MZN",
+              "NAD",
+              "NGN",
+              "NIO",
+              "NOK",
+              "NPR",
+              "NZD",
+              "OMR",
+              "PAB",
+              "PEN",
+              "PGK",
+              "PHP",
+              "PKR",
+              "PLN",
+              "PYG",
+              "QAR",
+              "RON",
+              "RSD",
+              "RUB",
+              "RWF",
+              "SAR",
+              "SBD",
+              "SCR",
+              "SDG",
+              "SEK",
+              "SGD",
+              "SHP",
+              "SLE",
+              "SOS",
+              "SRD",
+              "SSP",
+              "STN",
+              "SVC",
+              "SYP",
+              "SZL",
+              "THB",
+              "TJS",
+              "TMT",
+              "TND",
+              "TOP",
+              "TRY",
+              "TTD",
+              "TWD",
+              "TZS",
+              "UAH",
+              "UGX",
+              "USD",
+              "UYU",
+              "UZS",
+              "VES",
+              "VND",
+              "VUV",
+              "WST",
+              "XAF",
+              "XCD",
+              "XCG",
+              "XOF",
+              "XPF",
+              "YER",
+              "ZAR",
+              "ZMW",
+              "ZWG"
+            ]
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "issued_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "due_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Open'",
+            "default": "'Open'",
+            "enumOf": "BillStatus",
+            "enumMembers": [
+              "Open",
+              "PaymentRecorded",
+              "Paid"
+            ]
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "shipment_id",
+            "refTable": "shipments",
+            "onDelete": "restrict",
+            "refSchema": "shipping"
+          },
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict",
+            "refSchema": "quoting"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "bills_tenant_id_shipment_id_uq",
+            "table": "bills",
+            "columns": [
+              "tenant_id",
+              "shipment_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "bills_shipment_id_idx",
+            "table": "bills",
+            "columns": [
+              "shipment_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "bills_customer_id_idx",
+            "table": "bills",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "bills_tenant_id_id_idx",
+            "table": "bills",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "bills_currency_enum",
+            "table": "bills",
+            "expression": "\"currency\" IN ('AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "bills_status_enum",
+            "table": "bills",
+            "expression": "\"status\" IN ('Open', 'PaymentRecorded', 'Paid')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "accounts",
+        "savingShape": "relational",
+        "declaration": "Bill"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "claims",
+        "ownerModule": "Accounts",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "bill_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "description",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Filed'",
+            "default": "'Filed'",
+            "enumOf": "ClaimStatus",
+            "enumMembers": [
+              "Filed",
+              "Upheld",
+              "Rejected"
+            ]
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "bill_id",
+            "refTable": "bills",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict",
+            "refSchema": "quoting"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "claims_bill_id_idx",
+            "table": "claims",
+            "columns": [
+              "bill_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "claims_customer_id_idx",
+            "table": "claims",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "claims_tenant_id_id_idx",
+            "table": "claims",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "claims_status_enum",
+            "table": "claims",
+            "expression": "\"status\" IN ('Filed', 'Upheld', 'Rejected')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "accounts",
+        "savingShape": "relational",
+        "declaration": "Claim"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "evidence",
+        "ownerModule": "Accounts",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "claim_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "note",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "file",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "claim_id",
+            "clauses": [
+              "evidence"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "claim_id",
+            "refTable": "claims",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "evidence_claim_id_idx",
+            "table": "evidence",
+            "columns": [
+              "claim_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "evidence_tenant_id_id_idx",
+            "table": "evidence",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "evidence_file_file_idx",
+            "table": "evidence",
+            "columns": [
+              "file"
+            ],
+            "unique": false,
+            "using": "gin"
+          }
+        ],
+        "schema": "accounts",
+        "declaration": "Evidence"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "bills",
+        "ownerModule": "Accounts",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "shipment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "currency",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "AED",
+              "AFN",
+              "ALL",
+              "AMD",
+              "ANG",
+              "AOA",
+              "ARS",
+              "AUD",
+              "AWG",
+              "AZN",
+              "BAM",
+              "BBD",
+              "BDT",
+              "BGN",
+              "BHD",
+              "BIF",
+              "BMD",
+              "BND",
+              "BOB",
+              "BRL",
+              "BSD",
+              "BTN",
+              "BWP",
+              "BYN",
+              "BZD",
+              "CAD",
+              "CDF",
+              "CHF",
+              "CLP",
+              "CNY",
+              "COP",
+              "CRC",
+              "CUP",
+              "CVE",
+              "CZK",
+              "DJF",
+              "DKK",
+              "DOP",
+              "DZD",
+              "EGP",
+              "ERN",
+              "ETB",
+              "EUR",
+              "FJD",
+              "FKP",
+              "GBP",
+              "GEL",
+              "GHS",
+              "GIP",
+              "GMD",
+              "GNF",
+              "GTQ",
+              "GYD",
+              "HKD",
+              "HNL",
+              "HTG",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "IQD",
+              "IRR",
+              "ISK",
+              "JMD",
+              "JOD",
+              "JPY",
+              "KES",
+              "KGS",
+              "KHR",
+              "KMF",
+              "KPW",
+              "KRW",
+              "KWD",
+              "KYD",
+              "KZT",
+              "LAK",
+              "LBP",
+              "LKR",
+              "LRD",
+              "LSL",
+              "LYD",
+              "MAD",
+              "MDL",
+              "MGA",
+              "MKD",
+              "MMK",
+              "MNT",
+              "MOP",
+              "MRU",
+              "MUR",
+              "MVR",
+              "MWK",
+              "MXN",
+              "MYR",
+              "MZN",
+              "NAD",
+              "NGN",
+              "NIO",
+              "NOK",
+              "NPR",
+              "NZD",
+              "OMR",
+              "PAB",
+              "PEN",
+              "PGK",
+              "PHP",
+              "PKR",
+              "PLN",
+              "PYG",
+              "QAR",
+              "RON",
+              "RSD",
+              "RUB",
+              "RWF",
+              "SAR",
+              "SBD",
+              "SCR",
+              "SDG",
+              "SEK",
+              "SGD",
+              "SHP",
+              "SLE",
+              "SOS",
+              "SRD",
+              "SSP",
+              "STN",
+              "SVC",
+              "SYP",
+              "SZL",
+              "THB",
+              "TJS",
+              "TMT",
+              "TND",
+              "TOP",
+              "TRY",
+              "TTD",
+              "TWD",
+              "TZS",
+              "UAH",
+              "UGX",
+              "USD",
+              "UYU",
+              "UZS",
+              "VES",
+              "VND",
+              "VUV",
+              "WST",
+              "XAF",
+              "XCD",
+              "XCG",
+              "XOF",
+              "XPF",
+              "YER",
+              "ZAR",
+              "ZMW",
+              "ZWG"
+            ]
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "issued_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "due_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Open'",
+            "enumMembers": [
+              "Open",
+              "PaymentRecorded",
+              "Paid"
+            ]
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "shipment_id",
+            "refTable": "shipments",
+            "onDelete": "restrict",
+            "refSchema": "shipping"
+          },
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict",
+            "refSchema": "quoting"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "bills_tenant_id_shipment_id_uq",
+            "table": "bills",
+            "columns": [
+              "tenant_id",
+              "shipment_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "bills_shipment_id_idx",
+            "table": "bills",
+            "columns": [
+              "shipment_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "bills_customer_id_idx",
+            "table": "bills",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "bills_tenant_id_id_idx",
+            "table": "bills",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "bills_currency_enum",
+            "table": "bills",
+            "expression": "\"currency\" IN ('AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "bills_status_enum",
+            "table": "bills",
+            "expression": "\"status\" IN ('Open', 'PaymentRecorded', 'Paid')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "accounts",
+        "savingShape": "relational",
+        "declaration": "Bill"
+      },
+      {
+        "name": "claims",
+        "ownerModule": "Accounts",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "bill_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "description",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Filed'",
+            "enumMembers": [
+              "Filed",
+              "Upheld",
+              "Rejected"
+            ]
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "bill_id",
+            "refTable": "bills",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict",
+            "refSchema": "quoting"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "claims_bill_id_idx",
+            "table": "claims",
+            "columns": [
+              "bill_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "claims_customer_id_idx",
+            "table": "claims",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "claims_tenant_id_id_idx",
+            "table": "claims",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "claims_status_enum",
+            "table": "claims",
+            "expression": "\"status\" IN ('Filed', 'Upheld', 'Rejected')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "accounts",
+        "savingShape": "relational",
+        "declaration": "Claim"
+      },
+      {
+        "name": "evidence",
+        "ownerModule": "Accounts",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "claim_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "note",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "file",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "claim_id",
+            "clauses": [
+              "evidence"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "claim_id",
+            "refTable": "claims",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "evidence_claim_id_idx",
+            "table": "evidence",
+            "columns": [
+              "claim_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "evidence_tenant_id_id_idx",
+            "table": "evidence",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "evidence_file_file_idx",
+            "table": "evidence",
+            "columns": [
+              "file"
+            ],
+            "unique": false,
+            "using": "gin"
+          }
+        ],
+        "schema": "accounts",
+        "declaration": "Evidence"
+      }
+    ]
+  }
+}

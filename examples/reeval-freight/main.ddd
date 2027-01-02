@@ -57,7 +57,8 @@ system Freight {
 
       aggregate Customer is optimisticallyConcurrent has crud(requires: IsSales) {
         name: string
-        email: string
+        contactEmail: string
+        country: string
         currency: Currency
         unique (name)
         derived display: string = name
@@ -65,9 +66,9 @@ system Freight {
 
       // Demo customers, with ids the demo sign-ins and the tests can name.
       seed raw {
-        Customer { id: "00000000-0000-4000-8000-00000000ada1", tenant: "00000000-0000-4000-8000-00000000de40", name: "Ada Imports", email: "ada@x.test", currency: GBP }
-        Customer { id: "00000000-0000-4000-8000-00000000b0b1", tenant: "00000000-0000-4000-8000-00000000de40", name: "Bob Trading", email: "bob@x.test", currency: USD }
-        Customer { id: "00000000-0000-4000-8000-00000000cec1", tenant: "00000000-0000-4000-8000-0000000000b1", name: "Cecil Foods", email: "cecil@x.test", currency: EUR }
+        Customer { id: "00000000-0000-4000-8000-00000000ada1", tenant: "00000000-0000-4000-8000-00000000de40", name: "Ada Imports", contactEmail: "ada@x.test", currency: GBP, country: "GB" }
+        Customer { id: "00000000-0000-4000-8000-00000000b0b1", tenant: "00000000-0000-4000-8000-00000000de40", name: "Bob Trading", contactEmail: "bob@x.test", currency: USD, country: "US" }
+        Customer { id: "00000000-0000-4000-8000-00000000cec1", tenant: "00000000-0000-4000-8000-0000000000b1", name: "Cecil Foods", contactEmail: "cecil@x.test", currency: EUR, country: "DE" }
       }
 
       enum QuoteStatus { Draft, Sent, Accepted, Declined }
@@ -833,4 +834,9 @@ language FreightWords {
   term Bill { plural: Bills }
   term Claim { plural: Claims }
   term Evidence { plural: Evidence }
+}
+
+migration "customer-country" {
+  Customer.email -> contactEmail
+  Customer.country := "unknown"
 }

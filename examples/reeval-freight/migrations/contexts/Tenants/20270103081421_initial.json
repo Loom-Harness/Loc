@@ -1,0 +1,94 @@
+{
+  "format": 2,
+  "version": "20270103081421",
+  "parent": null,
+  "chain": "context",
+  "module": "Tenants",
+  "name": "Initial",
+  "storageName": "opsDb",
+  "host": "operations",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "forwarders",
+        "ownerModule": "Tenants",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "tenants",
+        "savingShape": "relational",
+        "declaration": "Forwarder"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "forwarders",
+        "ownerModule": "Tenants",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "tenants",
+        "savingShape": "relational",
+        "declaration": "Forwarder"
+      }
+    ]
+  }
+}

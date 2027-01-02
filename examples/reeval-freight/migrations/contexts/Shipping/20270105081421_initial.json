@@ -1,0 +1,1121 @@
+{
+  "format": 2,
+  "version": "20270105081421",
+  "parent": null,
+  "chain": "context",
+  "module": "Shipping",
+  "name": "Initial",
+  "storageName": "opsDb",
+  "host": "operations",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "shipments",
+        "ownerModule": "Shipping",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "quote_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "currency",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "Currency",
+            "enumMembers": [
+              "AED",
+              "AFN",
+              "ALL",
+              "AMD",
+              "ANG",
+              "AOA",
+              "ARS",
+              "AUD",
+              "AWG",
+              "AZN",
+              "BAM",
+              "BBD",
+              "BDT",
+              "BGN",
+              "BHD",
+              "BIF",
+              "BMD",
+              "BND",
+              "BOB",
+              "BRL",
+              "BSD",
+              "BTN",
+              "BWP",
+              "BYN",
+              "BZD",
+              "CAD",
+              "CDF",
+              "CHF",
+              "CLP",
+              "CNY",
+              "COP",
+              "CRC",
+              "CUP",
+              "CVE",
+              "CZK",
+              "DJF",
+              "DKK",
+              "DOP",
+              "DZD",
+              "EGP",
+              "ERN",
+              "ETB",
+              "EUR",
+              "FJD",
+              "FKP",
+              "GBP",
+              "GEL",
+              "GHS",
+              "GIP",
+              "GMD",
+              "GNF",
+              "GTQ",
+              "GYD",
+              "HKD",
+              "HNL",
+              "HTG",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "IQD",
+              "IRR",
+              "ISK",
+              "JMD",
+              "JOD",
+              "JPY",
+              "KES",
+              "KGS",
+              "KHR",
+              "KMF",
+              "KPW",
+              "KRW",
+              "KWD",
+              "KYD",
+              "KZT",
+              "LAK",
+              "LBP",
+              "LKR",
+              "LRD",
+              "LSL",
+              "LYD",
+              "MAD",
+              "MDL",
+              "MGA",
+              "MKD",
+              "MMK",
+              "MNT",
+              "MOP",
+              "MRU",
+              "MUR",
+              "MVR",
+              "MWK",
+              "MXN",
+              "MYR",
+              "MZN",
+              "NAD",
+              "NGN",
+              "NIO",
+              "NOK",
+              "NPR",
+              "NZD",
+              "OMR",
+              "PAB",
+              "PEN",
+              "PGK",
+              "PHP",
+              "PKR",
+              "PLN",
+              "PYG",
+              "QAR",
+              "RON",
+              "RSD",
+              "RUB",
+              "RWF",
+              "SAR",
+              "SBD",
+              "SCR",
+              "SDG",
+              "SEK",
+              "SGD",
+              "SHP",
+              "SLE",
+              "SOS",
+              "SRD",
+              "SSP",
+              "STN",
+              "SVC",
+              "SYP",
+              "SZL",
+              "THB",
+              "TJS",
+              "TMT",
+              "TND",
+              "TOP",
+              "TRY",
+              "TTD",
+              "TWD",
+              "TZS",
+              "UAH",
+              "UGX",
+              "USD",
+              "UYU",
+              "UZS",
+              "VES",
+              "VND",
+              "VUV",
+              "WST",
+              "XAF",
+              "XCD",
+              "XCG",
+              "XOF",
+              "XPF",
+              "YER",
+              "ZAR",
+              "ZMW",
+              "ZWG"
+            ]
+          },
+          {
+            "name": "price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Planned'",
+            "default": "'Planned'",
+            "enumOf": "ShipmentStatus",
+            "enumMembers": [
+              "Planned",
+              "Booking",
+              "Booked",
+              "BookingFailed",
+              "Delivered"
+            ]
+          },
+          {
+            "name": "attempt",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "0",
+            "default": "0"
+          },
+          {
+            "name": "failure",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "quote_id",
+            "refTable": "quotes",
+            "onDelete": "restrict",
+            "refSchema": "quoting"
+          },
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict",
+            "refSchema": "quoting"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "shipments_tenant_id_quote_id_uq",
+            "table": "shipments",
+            "columns": [
+              "tenant_id",
+              "quote_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "shipments_quote_id_idx",
+            "table": "shipments",
+            "columns": [
+              "quote_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "shipments_customer_id_idx",
+            "table": "shipments",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "shipments_tenant_id_id_idx",
+            "table": "shipments",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "shipments_customer_id_status_idx",
+            "table": "shipments",
+            "columns": [
+              "customer_id",
+              "status"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "shipments_currency_enum",
+            "table": "shipments",
+            "expression": "\"currency\" IN ('AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "shipments_status_enum",
+            "table": "shipments",
+            "expression": "\"status\" IN ('Planned', 'Booking', 'Booked', 'BookingFailed', 'Delivered')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "shipping",
+        "savingShape": "relational",
+        "declaration": "Shipment"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "customs_holds",
+        "ownerModule": "Shipping",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "shipment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reason",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "placed_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "released_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "shipment_id",
+            "clauses": [
+              "holds"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "shipment_id",
+            "refTable": "shipments",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "customs_holds_shipment_id_idx",
+            "table": "customs_holds",
+            "columns": [
+              "shipment_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "customs_holds_tenant_id_id_idx",
+            "table": "customs_holds",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "shipping",
+        "declaration": "CustomsHold"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "legs",
+        "ownerModule": "Shipping",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "shipment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "seq",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "origin",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "destination",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "carrier",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Open'",
+            "default": "'Open'",
+            "enumOf": "LegStatus",
+            "enumMembers": [
+              "Open",
+              "Booked",
+              "Undone"
+            ]
+          },
+          {
+            "name": "booking_ref",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "shipment_id",
+            "clauses": [
+              "legs"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "shipment_id",
+            "refTable": "shipments",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "legs_shipment_id_idx",
+            "table": "legs",
+            "columns": [
+              "shipment_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "legs_tenant_id_id_idx",
+            "table": "legs",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "legs_status_enum",
+            "table": "legs",
+            "expression": "\"status\" IN ('Open', 'Booked', 'Undone')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "shipping",
+        "declaration": "Leg"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "customs_holds",
+        "ownerModule": "Shipping",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "shipment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reason",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "placed_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "released_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "shipment_id",
+            "clauses": [
+              "holds"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "shipment_id",
+            "refTable": "shipments",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "customs_holds_shipment_id_idx",
+            "table": "customs_holds",
+            "columns": [
+              "shipment_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "customs_holds_tenant_id_id_idx",
+            "table": "customs_holds",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "shipping",
+        "declaration": "CustomsHold"
+      },
+      {
+        "name": "legs",
+        "ownerModule": "Shipping",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "shipment_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "seq",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "origin",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "destination",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "carrier",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Open'",
+            "enumMembers": [
+              "Open",
+              "Booked",
+              "Undone"
+            ]
+          },
+          {
+            "name": "booking_ref",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "shipment_id",
+            "clauses": [
+              "legs"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "shipment_id",
+            "refTable": "shipments",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "legs_shipment_id_idx",
+            "table": "legs",
+            "columns": [
+              "shipment_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "legs_tenant_id_id_idx",
+            "table": "legs",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "legs_status_enum",
+            "table": "legs",
+            "expression": "\"status\" IN ('Open', 'Booked', 'Undone')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "shipping",
+        "declaration": "Leg"
+      },
+      {
+        "name": "shipments",
+        "ownerModule": "Shipping",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "quote_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "currency",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "AED",
+              "AFN",
+              "ALL",
+              "AMD",
+              "ANG",
+              "AOA",
+              "ARS",
+              "AUD",
+              "AWG",
+              "AZN",
+              "BAM",
+              "BBD",
+              "BDT",
+              "BGN",
+              "BHD",
+              "BIF",
+              "BMD",
+              "BND",
+              "BOB",
+              "BRL",
+              "BSD",
+              "BTN",
+              "BWP",
+              "BYN",
+              "BZD",
+              "CAD",
+              "CDF",
+              "CHF",
+              "CLP",
+              "CNY",
+              "COP",
+              "CRC",
+              "CUP",
+              "CVE",
+              "CZK",
+              "DJF",
+              "DKK",
+              "DOP",
+              "DZD",
+              "EGP",
+              "ERN",
+              "ETB",
+              "EUR",
+              "FJD",
+              "FKP",
+              "GBP",
+              "GEL",
+              "GHS",
+              "GIP",
+              "GMD",
+              "GNF",
+              "GTQ",
+              "GYD",
+              "HKD",
+              "HNL",
+              "HTG",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "IQD",
+              "IRR",
+              "ISK",
+              "JMD",
+              "JOD",
+              "JPY",
+              "KES",
+              "KGS",
+              "KHR",
+              "KMF",
+              "KPW",
+              "KRW",
+              "KWD",
+              "KYD",
+              "KZT",
+              "LAK",
+              "LBP",
+              "LKR",
+              "LRD",
+              "LSL",
+              "LYD",
+              "MAD",
+              "MDL",
+              "MGA",
+              "MKD",
+              "MMK",
+              "MNT",
+              "MOP",
+              "MRU",
+              "MUR",
+              "MVR",
+              "MWK",
+              "MXN",
+              "MYR",
+              "MZN",
+              "NAD",
+              "NGN",
+              "NIO",
+              "NOK",
+              "NPR",
+              "NZD",
+              "OMR",
+              "PAB",
+              "PEN",
+              "PGK",
+              "PHP",
+              "PKR",
+              "PLN",
+              "PYG",
+              "QAR",
+              "RON",
+              "RSD",
+              "RUB",
+              "RWF",
+              "SAR",
+              "SBD",
+              "SCR",
+              "SDG",
+              "SEK",
+              "SGD",
+              "SHP",
+              "SLE",
+              "SOS",
+              "SRD",
+              "SSP",
+              "STN",
+              "SVC",
+              "SYP",
+              "SZL",
+              "THB",
+              "TJS",
+              "TMT",
+              "TND",
+              "TOP",
+              "TRY",
+              "TTD",
+              "TWD",
+              "TZS",
+              "UAH",
+              "UGX",
+              "USD",
+              "UYU",
+              "UZS",
+              "VES",
+              "VND",
+              "VUV",
+              "WST",
+              "XAF",
+              "XCD",
+              "XCG",
+              "XOF",
+              "XPF",
+              "YER",
+              "ZAR",
+              "ZMW",
+              "ZWG"
+            ]
+          },
+          {
+            "name": "price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Planned'",
+            "enumMembers": [
+              "Planned",
+              "Booking",
+              "Booked",
+              "BookingFailed",
+              "Delivered"
+            ]
+          },
+          {
+            "name": "attempt",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "failure",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "quote_id",
+            "refTable": "quotes",
+            "onDelete": "restrict",
+            "refSchema": "quoting"
+          },
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict",
+            "refSchema": "quoting"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "shipments_tenant_id_quote_id_uq",
+            "table": "shipments",
+            "columns": [
+              "tenant_id",
+              "quote_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "shipments_quote_id_idx",
+            "table": "shipments",
+            "columns": [
+              "quote_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "shipments_customer_id_idx",
+            "table": "shipments",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "shipments_tenant_id_id_idx",
+            "table": "shipments",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "shipments_customer_id_status_idx",
+            "table": "shipments",
+            "columns": [
+              "customer_id",
+              "status"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "shipments_currency_enum",
+            "table": "shipments",
+            "expression": "\"currency\" IN ('AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "shipments_status_enum",
+            "table": "shipments",
+            "expression": "\"status\" IN ('Planned', 'Booking', 'Booked', 'BookingFailed', 'Delivered')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "shipping",
+        "savingShape": "relational",
+        "declaration": "Shipment"
+      }
+    ]
+  }
+}
