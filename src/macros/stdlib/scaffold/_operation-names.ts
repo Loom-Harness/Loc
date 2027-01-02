@@ -43,7 +43,8 @@ export function clearNamingScope(model: Model): void {
   projectRoots.delete(model);
 }
 
-const scopeOf = (root: Model): readonly Model[] =>
+/** The files of the project `root` belongs to, itself last. */
+export const scopeOf = (root: Model): readonly Model[] =>
   projectRoots.get(root) ?? [...composedFor(root), root];
 
 /** An operation named like one the built-in macros write (`has softDelete`)
@@ -106,6 +107,15 @@ function handledName(call: MacroCall): string | undefined {
   const of = call.args.find((a) => a.name === "of")?.value;
   return of && isMacroArgRef(of) ? of.ref.split(".").pop() : undefined;
 }
+
+/** Whether `ctx` asks for a search or filters on the list of its aggregate `name`. */
+export const filtersList = (ctx: BoundedContext, name: string): boolean =>
+  headerCalls(ctx.header).some(
+    (c) =>
+      c.name === "handlers" &&
+      [undefined, name].includes(handledName(c)) &&
+      c.args.some((a) => a.name === "search" || a.name === "filters"),
+  );
 
 /** Whether a `handlers(of: <name>)` of `ctx` has written what it writes. */
 export function hasWrittenHandlers(ctx: BoundedContext, name: string): boolean {

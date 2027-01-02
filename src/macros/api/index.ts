@@ -59,6 +59,7 @@ export type { ContextStampAssignment, PolicyRuleSpec } from "./factories.js";
 export {
   aggregate,
   aggregatesIn,
+  ancestorsOf,
   apiReadFields,
   apiReadFieldsOf,
   applyCapability,
