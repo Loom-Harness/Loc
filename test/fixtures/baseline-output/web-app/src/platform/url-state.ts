@@ -106,10 +106,12 @@ export class AddressedStates<F extends Fields> {
   private changing = false;
   private typing: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(
-    private readonly fields: F,
-    private at: Entry,
-  ) {
+  private readonly fields: F;
+  private at: Entry;
+
+  constructor(fields: F, at: Entry) {
+    this.fields = fields;
+    this.at = at;
     this.now = valuesAt(fields, at.search);
   }
 
