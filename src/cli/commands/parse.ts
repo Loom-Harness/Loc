@@ -29,7 +29,10 @@ async function runParse(file: string, opts: { allWarnings?: boolean } = {}) {
   const reports = documentReports(project.all);
   const ast = printAstDiagnostics(reports);
   const { ir, loom } = diagnose(project, path.resolve(file), hostValidateOptions(file));
-  const { errors, warnings } = printIrDiagnostics(ir, reports.sourceTexts, opts);
+  const { errors, warnings } = printIrDiagnostics(ir, reports.sourceTexts, {
+    ...opts,
+    listSuggestions: true,
+  });
   // One footer, counting every phase, after the last of them.
   printSummary(ast, { errors: errors.length, warnings: warnings.length });
   if (ast.errors + errors.length > 0) process.exit(1);

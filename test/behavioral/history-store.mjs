@@ -8,6 +8,7 @@
 //   atomic    rows written in a transaction that rolls back are gone
 //   trail     a trail holds its own row's entries only, oldest first
 //   page      a page of a trail is ordered by time, then by id
+//   inherited a subtype audited through its base has a trail of its own
 //   resolved  another tenant's actor leaves the store as an opaque id
 //
 //   node history-store.mjs        (from test/behavioral, after `npm ci`)
@@ -43,11 +44,13 @@ import { Account } from ${J(join(dir, "people/account.ts"))};
 import { AccountRepository } from ${J(join(dir, "people/account.repository.ts"))};
 import { Tariff } from ${J(join(dir, "people/tariff.ts"))};
 import { TariffRepository } from ${J(join(dir, "people/tariff.repository.ts"))};
+import { Van } from ${J(join(dir, "people/van.ts"))};
+import { VanRepository } from ${J(join(dir, "people/van.repository.ts"))};
 import { Rating } from ${J(join(dir, "people/rating.ts"))};
 import { RatingRepository } from ${J(join(dir, "people/rating.repository.ts"))};
 import { runCommand } from ${J(join(dir, "platform/obs/command.ts"))};
 import { callerOf } from ${J(join(dir, "platform/auth/callers.ts"))};${importRepositories(dir)}
-import { openAccountHistory, openRatingHistory, openTariffHistory } from ${J(join(dir, "people/history.store.ts"))};
+import { openAccountHistory, openRatingHistory, openTariffHistory, openVanHistory } from ${J(join(dir, "people/history.store.ts"))};
 
 const A1 = ${J(A1)}, B1 = ${J(B1)};
 
@@ -145,6 +148,15 @@ export async function run() {
     }));
     const [tariff] = await as("sam", B1, B1, "read", (me) => openTariffHistory(db, me).trail(shared));
     check("owner: a row no tenant owns keeps its actor as stored", tariff.actor.id === "sam", tariff);
+
+    const van = await as("sam", B1, B1, "create", (me) => db.transaction(async (tx) => {
+      const v = Van.create({ plate: "P-1", load: 3 });
+      await repository(VanRepository, { db: tx, caller: me }).insert(v);
+      return v;
+    }));
+    const vans = await as("sam", B1, B1, "read", (me) => openVanHistory(db, me).trail(van));
+    check("inherited: a subtype audited through its base has a trail of its own rows",
+      vans.length === 1 && vans[0].after.plate === "P-1" && vans[0].after.load === 3, vans);
 
     // Three calls: one that writes nothing, one through each branch.
     await as("carol", A1, A1, "assess", (me) => db.transaction(async (tx) => {
