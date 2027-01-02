@@ -173,7 +173,12 @@ export const SPECS = {
   MultilineField: { kind: "leaf", positional: [{ key: "label", kind: "string" }], named: [{ key: "bind", kind: "expr" }] },
   // A controlled single-select: same bind shape plus the `options:` string-array
   // expression (a list literal, a state field, or any `string[]` expression).
-  SelectField: { kind: "leaf", positional: [{ key: "label", kind: "string" }], named: [{ key: "bind", kind: "expr" }, { key: "options", kind: "expr" }] },
+  SelectField: { kind: "leaf", positional: [{ key: "label", kind: "string" }], named: [{ key: "bind", kind: "expr" }, { key: "options", kind: "expr" }, { key: "multiple", kind: "expr" }] },
+  DateField: { kind: "leaf", positional: [{ key: "label", kind: "string" }], named: [{ key: "bind", kind: "expr" }] },
+  // Two days, bound to the two ends of a filter.
+  DateRangeField: { kind: "leaf", positional: [{ key: "label", kind: "string" }], named: [{ key: "from", kind: "expr" }, { key: "before", kind: "expr" }] },
+  // The controls of a list are its children; `page:` is the state a change sets back to 1.
+  FilterBar: { kind: "container", named: [{ key: "page", kind: "expr" }] },
   // A standalone upload input bound to a `File`-typed state field.
   FileUpload: { kind: "leaf", positional: [{ key: "label", kind: "string" }], named: [{ key: "bind", kind: "expr" }] },
   // Table holds Column children (sub-primitive) plus a `rows:` source and

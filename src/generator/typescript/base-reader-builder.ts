@@ -645,10 +645,13 @@ function baseReadHead(
   if (gates.length === 0 && masked.size === 0) return [];
   return [
     `  const currentUser = work.caller.user ?? null;`,
-    ...gates.map(
-      (g) =>
-        `  if (!currentUser || ${tsNot(tsPlain(renderModuleExpr(ladderPredicates(findLadder(g.find))[0])))}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
-    ),
+    // A gate another follows is widened to `boolean`: past its throw TypeScript narrows
+    // what it compared, and the next one's comparison would not compile (TS2367).
+    ...gates.map((g, i) => {
+      const holds = tsPlain(renderModuleExpr(ladderPredicates(findLadder(g.find))[0]));
+      const refuses = i < gates.length - 1 ? `!((${holds}) as boolean)` : tsNot(holds);
+      return `  if (!currentUser || ${refuses}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`;
+    }),
   ];
 }
 
