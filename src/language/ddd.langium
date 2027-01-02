@@ -1334,12 +1334,20 @@ MacroArgName returns string:
 //     resolve" message.
 // IDE go-to-definition on macro args is served by a custom
 // DefinitionProvider rather than by routing through Langium's linker.
+// A macro as a value (`search: searchFields(of: Task)`) writes a list of
+// fields; only the arguments that take such a list admit one.
 MacroArgValue:
     {infer MacroArgString} string=STRING
     | {infer MacroArgBool} bool=('true' | 'false')
     | {infer MacroArgInt} int=INT
+    | {infer MacroArgCall} name=ID '(' (args+=MacroArg (',' args+=MacroArg)* ','?)? ')'
     | {infer MacroArgRef} ref=(ContextQualifiedName | 'AuditEntry')
-    | {infer MacroArgRefList} '[' (refs+=ContextQualifiedName (',' refs+=ContextQualifiedName)* ','?)? ']';
+    | {infer MacroArgRefList} '[' (refs+=MacroListName (',' refs+=MacroListName)* ','?)? ']';
+
+// An entry of a list argument: a declaration, or a field (`search: [title]`), which may
+// be named like a keyword.
+MacroListName returns string:
+    Name ('.' ID)?;
 
 type AggregateMember =
     Containment | DerivedProp | Invariant | Unique | FunctionDecl | Operation | Create | Destroy | EntityPart | TestBlock | Property

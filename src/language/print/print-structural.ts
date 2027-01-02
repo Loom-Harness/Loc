@@ -914,6 +914,8 @@ function printMacroArgValue(v: import("../generated/ast.js").MacroArgValue): str
       return readArgRef(v) ?? "";
     case "MacroArgRefList":
       return `[${readArgRefs(v).join(", ")}]`;
+    case "MacroArgCall":
+      return `${v.name}(${v.args.map(printMacroArg).join(", ")})`;
   }
 }
 

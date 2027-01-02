@@ -1407,7 +1407,7 @@ export function containmentOf(
 
 /** `agg`'s ancestors through its FULL `extends` chain, nearest first, resolved
  * within the aggregate's own context (the scope `enrichments.ts` merges over). */
-function ancestorsOf(agg: Aggregate): Aggregate[] {
+export function ancestorsOf(agg: Aggregate): Aggregate[] {
   const siblings = ((agg.$container as { members?: unknown[] } | undefined)?.members ?? []).filter(
     isAggregate,
   );

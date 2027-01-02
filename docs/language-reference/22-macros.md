@@ -55,7 +55,7 @@ The macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered 
 | `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations, and `is softDeletable` when missing |
 | `softDelete` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
 | `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
-| `handlers` | `context` | `of: Aggregate \| Workflow \| Projection` (optional) | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
+| `handlers` | `context` | `of: Aggregate \| Workflow \| Projection`, `search:` and `filters:` (fields, or `searchFields()` / `filterFields()`; all optional) | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
 | `pagedHandler` | `context` | `of: Criterion \| Retrieval`, `requires?: Policy` | a paged `queryHandler` over the read-only port (`Agg.all(<read>)`), optionally gated |
 | `getHandler` | `context` | `of: Criterion \| Aggregate`, `key?: string`, `requires?: Policy` | a single-row `queryHandler` answering a criterion's first match or a unique key's row, 404 on a miss, optionally gated |
 | `routes` | `api` | `of: Subdomain` | one `route` per handler `handlers` emits for the subdomain |
@@ -309,7 +309,7 @@ Card {
 - `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—". An expression whose type is no record (`data.title`) is refused, whether what the macro writes reads it or not.
 - `columns` leaves nothing out by itself. What `has pages(…)` does not show in a list it names there: what the label column shows already, the bookkeeping of `timestamped` / `attributed`, and every column past the sixth. A field you delete is an error in the `except:` that names it.
 
-They expand after every `has` macro, since `pages` writes them, and so do [`actions`](#actions--inside-a-page-body), [`stats`](#stats--inside-a-group) and [`menu`](#menu--inside-a-frames-nav). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
+They expand after every `has` macro, since `pages` writes them, and so do [`actions`](#actions--inside-a-page-body), [`stats`](#stats--inside-a-group) and [`menu`](#menu--inside-a-frames-nav). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). Where a list of fields is a contract (parameters, records, routes), a new field is a change you make on purpose, so no macro stands for one, with one exception you write yourself: [`searchFields` and `filterFields`](#search-and-filters-on-a-list) on a list.
 
 ## `actions` — inside a page body
 
@@ -444,6 +444,63 @@ context Ordering has handlers(of: Order), handlers(of: Memo), handlers(of: Ship)
 ```
 
 A header that names its declarations gives a new one nothing until it names it too. A hosted context is told which aggregate is left out (`loom.hosted-context-without-records`), and `has routes(of: …)` which aggregate, workflow or projection it routes for nothing (`loom.route-send-record`). `handlers` beside `handlers(of: …)`, the same declaration twice, one of another context, and one with nothing to write are refused (`loom.scaffold-handlers-of`).
+
+#### Search and filters on a list
+
+`search:` and `filters:` put a search and filters on the list handler. Each takes the names of fields, or the macro that lists them: `searchFields()` the text fields, `filterFields()` the enum, bool, date, number, money and reference fields. Without the arguments a list has neither.
+
+```ddd
+// every list of the context
+context Tasks has handlers(search: searchFields(), filters: filterFields()) { … }
+
+// unfold `handlers`: one call per declaration, and the lists still follow the model
+context Tasks has
+  handlers(of: Task, search: searchFields(of: Task), filters: filterFields(of: Task, except: [assignee])),
+  handlers(of: Person, search: searchFields(of: Person), filters: filterFields(of: Person)) { … }
+
+// unfold a list: it is fixed
+handlers(of: Task, search: searchFields(of: Task), filters: [status, due])
+```
+
+Unfolding that call writes ordinary source:
+
+```ddd
+query ListTasks { q: string?, status: Status[]?, dueFrom: datetime?, dueBefore: datetime? }
+
+criterion ListTasksFilter(q: string?, status: Status[]?, dueFrom: datetime?, dueBefore: datetime?) of Task =
+  matches(q, this.title) and (status == null or status.contains(this.status))
+  and (dueFrom == null or this.due >= dueFrom) and (dueBefore == null or this.due < dueBefore)
+
+queryHandler ListTasks(query: ListTasks): Task paged {
+  let result = Task.all(ListTasksFilter(query.q, query.status, query.dueFrom, query.dueBefore))
+  return result
+}
+```
+
+```http
+GET /api/tasks?q=door&status=Open&status=Done&dueFrom=2027-01-01T00:00:00Z&sort=title&dir=asc&page=2
+```
+
+| Field | Parameters |
+|---|---|
+| `search:` a `string` | `q`, one for all of them ([word search](10-repositories-and-queries.md#word-search--matches)) |
+| `filters:` an enum | `status`, once per value; any of them matches |
+| a `bool`, an `X id` | `done`, `assignee` |
+| a `datetime` | `dueFrom` (included) and `dueBefore` (not included) |
+| a `date`, a number, `money` | `costFrom` and `costTo`, both included |
+
+Parameters that are left out filter nothing, and those that are given all hold. A value of another type answers 422. A row whose field is empty is in no range and has no value to match.
+
+The filters are joined with the rows the caller may see (tenancy, row rules, soft delete) in the rows, in the total count and on every page. A condition on a field tells the caller about its value. So a field that some readers of the list are not shown is refused in a written list, and is never in a macro's: one with a `mask unless`, a `sensitive` one, an `internal` or a `secret` one (`loom.scaffold-list-field`). The macros also pass over a `token` and the time of a soft delete.
+
+A type is found by its name in the whole project, as elsewhere: in the aggregate's own context first, or in the context it is written with. Where the name does not say what the type is, `filterFields()` refuses the field and does not pass over it (`loom.scaffold-list-field`).
+
+`except:` leaves fields out of a macro's list; a name it would not hold is an error. Unfolding a macro that stands for no field takes the argument away. In `handlers(of: Task, …)` the macro says `of: Task` too, and in a `handlers` for the whole context it says no `of:`. A written list needs `of:`, and is for an aggregate that is not abstract (`loom.scaffold-list-of`): the list of an abstract base answers every row. These two arguments are the only ones that take a macro.
+
+A macro's list follows the model: a new field adds a parameter, and a field that goes takes its parameter away, which `ddd diff` reports as breaking.
+
+The list of an aggregate kept as documents or as an event stream is not paged, and is searched and filtered in the app. Indexes are yours to add; `loom.index-suggestion` names them. Node only: a frozen backend refuses the conditions (`loom.target-frozen-unsupported`).
+<!-- gate: `test/fixtures/corpus/list-filters.ddd`, `test/macro/list-filters.test.ts` -->
 
 Every handler takes one record. A record that addresses one existing aggregate (an operation, `destroy`, the get-by-id read, a permission query) carries its `id`, which the route's `{id}` binds; a create record carries the create inputs. The record has the name of its handler, starting with a capital: `CanCloseTicket` for `canCloseTicket`.
 
@@ -644,6 +701,8 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
 | `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or `has handlers(of: X)` beside the ones the header names, or the records |
 | `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
+| `loom.scaffold-list-of` | error — `search: […]` or `filters: […]` without `of:`, for a declaration that is not an aggregate or is abstract, or a `searchFields` / `filterFields` whose `of:` is not the one of its `handlers` |
+| `loom.scaffold-list-field` | error — a field named in `search:`, `filters:` or their `except:` does not exist, is not shown to every reader of the list, or has a type the argument does not take |
 | `loom.scaffold-handlers-of` | error — `handlers(of: X)` stands beside `handlers` or another one for `X`, names a declaration of another context, or has nothing to write |
 | `loom.page-macro-place` | `columns`, `fields`, `cards` or `actions` stands anywhere but directly among the entries of its element |
 | `loom.page-macro-argument` | one of them has an argument it does not take, lacks one it needs, a `from:` that is no record, an `except:` that is no list of names, or a `via:` that is no list of apis |

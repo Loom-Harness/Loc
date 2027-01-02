@@ -70,7 +70,9 @@ import { startRecordName } from "../../../util/start-record.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import type { MacroFacts } from "../../api/define.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
+import { listFilterName } from "./_list-filters.js";
 import {
+  filtersList,
   handlersCalls,
   operationBaseName,
   recordSubject,
@@ -393,6 +395,13 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
   for (const { agg } of listReadTargets(ctx, undefined)) {
     if (!written(agg)) continue;
     claim(agg, listHandlerName(agg, ctx), `the list read of ${agg.name}`);
+  }
+  for (const { agg } of [...listReadTargets(ctx), ...unpagedListTargets(ctx)]) {
+    if (!written(agg) || !filtersList(ctx, agg.name)) continue;
+    const target = `the filtered list read of ${agg.name}`;
+    const list = listHandlerName(agg, ctx);
+    for (const name of [list, queryRecordName(list), listFilterName(list)])
+      claim(agg, name, target);
   }
   const queries = permissionQueryTargets(ctx);
   for (const { agg, op } of queries) {
