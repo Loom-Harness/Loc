@@ -88,16 +88,16 @@ function withAncestors(agg: Aggregate): Aggregate[] {
  *  naming the host (`typeName(this)` or the host's name as a literal).  A
  *  capability's observers are cloned into the host by the expander, so
  *  `is changeAudited` and hand-written observers read alike.  A subtype inherits
- *  its base's (`inheritBaseCapabilities`). */
+ *  its base's, where `typeName(this)` is the subtype and a name written as text
+ *  stays what it says (`inheritBaseCapabilities`). */
 function aggregateIsChangeAudited(agg: Aggregate): boolean {
-  const observers = withAncestors(agg).flatMap((host) =>
-    host.members.flatMap((m) => (m.$type === "ObserveDecl" ? [{ host, decl: m }] : [])),
+  const observers = withAncestors(agg).flatMap((a) =>
+    a.members.filter((m) => m.$type === "ObserveDecl"),
   );
   const events: ObserveEvent[] = ["onCreate", "onUpdate", "onDelete"];
   return events.every((event) =>
     observers.some(
-      ({ host, decl }) =>
-        decl.events.includes(event) && decl.body.some((st) => recordsChangeOf(host, st)),
+      (o) => o.events.includes(event) && o.body.some((st) => recordsChangeOf(agg, st)),
     ),
   );
 }

@@ -1053,8 +1053,6 @@ function checkActionKindConflicts(
   }
 }
 
-/** True iff some `:=`/`+=`/`-=` in this aggregate targets `field`
- *  directly (matches the v1 instrumentation scope — direct fields). */
 /** Whether `agg` or an aggregate that extends it writes `field`, or may in an
  *  `extern` operation. */
 function fieldMayBeWritten(agg: Aggregate, field: string): boolean {
@@ -1074,6 +1072,8 @@ function fieldMayBeWritten(agg: Aggregate, field: string): boolean {
   );
 }
 
+/** True iff some `:=`/`+=`/`-=` in this aggregate targets `field`
+ *  directly (matches the v1 instrumentation scope — direct fields). */
 function fieldIsWritten(agg: Aggregate, field: string): boolean {
   for (const node of AstUtils.streamAllContents(agg)) {
     if (

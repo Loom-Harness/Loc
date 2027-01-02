@@ -49,6 +49,36 @@ describe("`is changeAudited` on an abstract base", () => {
   });
 });
 
+describe("change observers written by hand on an abstract base", () => {
+  const observers = (host: string) =>
+    [
+      ["onCreate", "after: snapshot(this)"],
+      ["onUpdate", "before: snapshot(persisted), after: snapshot(this)"],
+      ["onDelete", "before: snapshot(this)"],
+    ]
+      .map(
+        ([event, rows]) => `observe ${event} { AuditEntry.create(kind: change, targetType: ${host},
+          targetId: this.id, action: command.name, commandId: command.id, ${rows}, at: now()) }`,
+      )
+      .join("\n");
+
+  it.each([
+    ["`typeName(this)`", "typeName(this)", ["GetBikeHistory"]],
+    ["the subtype's name as text", '"Bike"', ["GetBikeHistory"]],
+    // Its entries are the base's, so the subtype has no trail to read.
+    ["the base's name as text", '"Art"', []],
+  ])("that name %s", async (_what, host, reads) => {
+    const { loom, diags } = await check(
+      system(`abstract aggregate Art { title: string  ${observers(host)} }
+        aggregate Bike extends Art has crud { }
+        policy { read AuditEntry requires true }`),
+    );
+    expect(diags.filter((d) => d.severity === "error")).toEqual([]);
+    const handlers = loom.systems[0]!.subdomains[0]!.contexts[0]!.queryHandlers ?? [];
+    expect(handlers.map((h) => h.name).filter((n) => n.endsWith("History"))).toEqual(reads);
+  });
+});
+
 describe("`provenanced` on a field of an abstract base", () => {
   const model = (operation: string) =>
     system(`abstract aggregate Article { price: money provenanced }
