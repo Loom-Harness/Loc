@@ -70,6 +70,7 @@ import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
+import { MATCHES_FN } from "../../util/word-search.js";
 import { apiCoveredSubdomain } from "../api-subdomain.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
@@ -2409,6 +2410,7 @@ export class Elaborator {
       : undefined;
     if (uiFn) return this.resolveType(uiFn.returnType, scope);
     if (durationUnitOf(name)) return Ty.prim("duration");
+    if (name === MATCHES_FN) return Ty.prim("bool");
     // `snapshot(row)` — the snapshot record of an aggregate row (opaque: its
     // members are the wire's, carried by the IR plan, not the typing pass);
     // `changes(a, b)` — the list of field changes between two snapshots.

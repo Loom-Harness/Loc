@@ -269,7 +269,12 @@ export function freeCallPredicate(name: string, env: Env): Parameter[] | undefin
  * the type system can never disagree about what is a builtin.
  */
 export function isDurationBuiltinCall(name: string, env: Env): boolean {
-  if (!durationUnitOf(name)) return false;
+  return durationUnitOf(name) !== undefined && isFreeBuiltinCall(name, env);
+}
+
+/** Whether a free call to the builtin `name` reaches it: no declaration of the
+ *  model shadows the name. */
+export function isFreeBuiltinCall(name: string, env: Env): boolean {
   const sym = env.resolve(name);
   if (sym && (isFunctionDecl(sym.origin) || isValueObject(sym.origin))) return false;
   if (lookupFunctionInScope(name, env)) return false;

@@ -235,6 +235,17 @@ export function renderStdlibMarkdown(): string {
     "",
   );
 
+  // ---- word search -------------------------------------------------------
+  out.push("## Word search — `matches(q, a, b, …)`");
+  out.push("");
+  out.push(
+    "`matches(q, title, note)` in a query condition holds where every word of `q` starts a",
+    "word in one of the string fields, upper and lower case being equal.  The rule, its",
+    "index `Entity.search(a, b)` and what it refuses are in",
+    "[the queries chapter](language-reference/10-repositories-and-queries.md#word-search--matches).",
+    "",
+  );
+
   // ---- snapshot / changes ------------------------------------------------
   out.push("## Snapshots — `snapshot(x)`, `changes(a, b)` and `typeName(x)`");
   out.push("");

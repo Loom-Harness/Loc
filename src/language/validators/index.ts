@@ -175,4 +175,5 @@ export { checkUseHandles } from "./use-handle.js";
 export { checkValueMenus } from "./value-menus.js";
 export { checkDefaultCycles, checkValueObjectCycles } from "./value-object-cycle.js";
 export { checkValueSites } from "./value-sites.js";
+export { checkWordSearch } from "./word-search.js";
 export { checkWorkflowExplicitSave } from "./workflow-explicit-save.js";

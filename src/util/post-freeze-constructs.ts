@@ -70,6 +70,9 @@ const SORTED = [
   /** `rowSecurity:` on a context's state resource: the policies, and a tenant set on
    *  every transaction (`src/ir/plan/row-security.ts`). */
   "clause:rowSecurity@resource",
+  /** `index: [Task.search(title, note)]`: the index a word search is served by
+   *  (`wordVectorSql`, `src/util/word-search.ts`). */
+  "clause:searchIndex@resource",
   /** A part type contained more than once where only the live target tells the clauses
    *  apart: by its rows in an aggregate stored as tables, or in the root and inside another
    *  part (`partKeys`, `src/ir/plan/part-keys.ts`). */
@@ -112,6 +115,9 @@ const SORTED = [
   /** `list + item`: a new list, one item longer (`LIST_PLUS_ITEM`,
    *  `src/util/collection-ops.ts`). */
   "expr:listPlusItem@body",
+  /** `matches(q, this.title, …)` in a query condition (`src/ir/util/word-search.ts`):
+   *  every word asked starts a word of one of the fields. */
+  "expr:matches@query",
   /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
    *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
   "expr:moneyDisplay@ui",

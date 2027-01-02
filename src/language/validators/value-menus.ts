@@ -6,6 +6,7 @@
 import type { AstNode, ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
+import { SEARCH_INDEX } from "../../util/word-search.js";
 import type { Model } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
@@ -32,6 +33,7 @@ export const VALUE_MENUS: Readonly<Record<string, Readonly<Record<string, Menu>>
     retention: { label: "retention", values: ["ephemeral", "log", "work"] },
   },
   Deployable: { auth: { label: "auth", values: ["required", "ui"] } },
+  IndexSpec: { method: { label: "index", values: [SEARCH_INDEX] } },
   LayoutEntry: { layout: { label: "inheritanceUsing", values: LAYOUTS } },
   Resource: {
     isolationLevel: { label: "isolationLevel", values: ISOLATION },
