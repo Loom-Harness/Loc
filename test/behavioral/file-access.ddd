@@ -104,7 +104,20 @@ system FileAccess {
       }
     }
   }
+  subdomain Side {
+    context Desk has handlers {
+      // Read `requires true`, by a filter that asks who the caller is.  No route reads
+      // the row, so the download alone could ask it of a visitor.
+      aggregate Mine is optimisticallyConcurrent, has crud {
+        by: string
+        pic: File?
+        filter this.by == currentUser.id
+      }
+      policy { read Mine requires true }
+    }
+  }
   api WorkApi has routes(of: Core) {
+    route POST "/mines" send Desk.CreateMine
     route POST "/keep_it" send Work.KeepIt
     route POST "/keep_by_hand" send Work.KeepByHand
   }
@@ -113,10 +126,12 @@ system FileAccess {
   resource state { for: Work, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
   resource log { for: Work, kind: eventLog, use: pg }
   resource files { for: Work, kind: objectStore, use: uploads }
+  resource deskState { for: Desk, kind: state, use: pg }
+  resource deskFiles { for: Desk, kind: objectStore, use: uploads }
   deployable api {
     platform: node
-    contexts: [Work]
-    resources: [state, log, files]
+    contexts: [Work, Desk]
+    resources: [state, log, files, deskState, deskFiles]
     serves: WorkApi
     port: 3000
     auth: required
@@ -131,6 +146,7 @@ language Domain {
   term Emb { plural: Embs }
   term Led { plural: Leds }
   term Pub { plural: Pubs }
+  term Mine { plural: Mines }
   term LedProof { plural: LedProofs }
   term Page { plural: Pages }
   term Note { plural: Notes }

@@ -10,10 +10,13 @@ import { type FileHolderContext, holdsFiles } from "../util/file-field.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
 import { admitsAnonymous } from "./anonymous-gates.js";
+import { needsCaller } from "./caller-reads.js";
 import { findLadder, ladderPredicates } from "./gate-ladder.js";
+import { rowScopeRestrictions } from "./row-scope.js";
 
 /** Whether a visitor may read rows of `agg` and with them their files: its read is
- *  `requires true`, and its rows belong to no tenant, since a visitor has none. */
+ *  `requires true`, its rows belong to no tenant, since a visitor has none, and no
+ *  filter on them asks who the caller is, since the load could not answer it. */
 export function visitorReadsFilesOf(
   agg: AggregateIR,
   ctx: BoundedContextIR & FileHolderContext,
@@ -23,7 +26,13 @@ export function visitorReadsFilesOf(
   const stance = classifyTenantStance(agg, ctx.name, sys);
   if (stance !== "crossTenant" && stance !== "unscoped") return false;
   const find = byIdRouteFind(ctx.repositories.find((r) => r.aggregateName === agg.name));
-  return admitsAnonymous(ladderPredicates(findLadder(find)));
+  if (!admitsAnonymous(ladderPredicates(findLadder(find)))) return false;
+  const { restrictions, subtypeRestrictions } = rowScopeRestrictions(agg, ctx.aggregates);
+  const named = (name: string): BoundedContextIR | undefined =>
+    sys.subdomains.flatMap((s) => s.contexts).find((c) => c.name === name);
+  return ![...restrictions, ...subtypeRestrictions.map((g) => g.restriction)].some((r) =>
+    needsCaller(r.predicate, ctx, named),
+  );
 }
 
 /** Whether a visitor may open any file `contexts` hold. */

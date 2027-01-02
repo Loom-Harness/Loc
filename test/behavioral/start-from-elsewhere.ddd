@@ -5,9 +5,9 @@
 //   - a change of `Stock.Bike` is recorded under the command the caller sent,
 //     and its provenance is kept;
 //   - a declared error's `code` names the context of the workflow, `Desk`, not the
-//     first one the deployable hosts;
-//   - a field of it named like a member of the problem body (`title`) is carried
-//     in `params`.
+//     first of the contexts served together;
+//   - a field of it named like a member of the problem body (`title`, `params`) is
+//     carried in `params`.
 system StartFromElsewhere {
   subdomain Shop {
     context Stock has handlers {
@@ -22,10 +22,10 @@ system StartFromElsewhere {
       policy { read AuditEntry requires true }
     }
     context Desk has handlers {
-      error Refused { title: string  reason: string }
+      error Refused { title: string  params: string  reason: string }
       workflow Tune {
         create(bike: Stock.Bike id, n: int): int or Refused {
-          if n > 9 { fail Refused { title: "ten gears", reason: "too many" } }
+          if n > 9 { fail Refused { title: "ten gears", params: "n", reason: "too many" } }
           send Stock.Shift { bike: bike, n: n }
           return n
         }

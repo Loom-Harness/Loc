@@ -246,6 +246,7 @@
         "detail": "Refused",
         "instance": "/api/tune_now",
         "params": {
+          "params": "n",
           "reason": "too many",
           "title": "ten gears"
         },
@@ -265,6 +266,7 @@
         "detail": "Refused",
         "instance": "/api/workflows/tune",
         "params": {
+          "params": "n",
           "reason": "too many",
           "title": "ten gears"
         },

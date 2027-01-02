@@ -130,14 +130,15 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
         const res = await call("/api/files/" + encodeURIComponent(file.key), {});
         return { status: res.status, body: (await res.text()).replaceAll(file.key, "<key>") };
       };
-      const [photo, sealed, hiddenPhoto, loose, closed, both] = [
-        await upload(ann), await upload(ann), await upload(ann), await upload(ann), await upload(ann), await upload(ann),
+      const [photo, sealed, hiddenPhoto, loose, closed, both, mine] = [
+        await upload(ann), await upload(ann), await upload(ann), await upload(ann), await upload(ann), await upload(ann), await upload(ann),
       ];
       const pub = await create(ann, "/api/pubs", { title: "p", photo, sealed, hidden: false });
       await create(ann, "/api/pubs", { title: "h", photo: hiddenPhoto, hidden: true });
       await create(ann, "/api/pubs", { title: "b", photo: both, hidden: false });
       await create(ann, "/api/embs", { title: "e", body: closed });
       await create(ann, "/api/embs", { title: "e", body: both });
+      await send(ann, "POST", "/api/mines", { by: "ann", pic: mine });
       const row = await call("/api/pubs/" + pub, {});
       const shownRow = await row.json();
       check("visitor: reads the row, its masked file left out", row.status === 200 && shownRow.photo?.key === photo.key && shownRow.sealed === null, shownRow);
@@ -145,10 +146,10 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
       check("visitor: opens the photo of a row he may read", shownPhoto.status === 200 && (await shownPhoto.text()) === "bytes", shownPhoto.status);
       check("visitor: opens a file one readable row holds, whoever else holds it", (await visit(both)).status === 200);
       const unknown = { key: photo.key.replace(/[0-9a-f]{12}$/, "0".repeat(12)) };
-      const refusedFiles = { sealed, hiddenPhoto, loose, closed, unknown, malformed: { key: "nope" } };
+      const refusedFiles = { sealed, hiddenPhoto, loose, closed, mine, unknown, malformed: { key: "nope" } };
       const answered = {};
       for (const [name, file] of Object.entries(refusedFiles)) answered[name] = await visit(file);
-      check("visitor: a masked, hidden, unheld, private or unknown file is one 401", new Set(Object.values(answered).map((a) => J(a))).size === 1 && answered.sealed.status === 401, answered);
+      check("visitor: a masked, hidden, unheld, private, caller-filtered or unknown file is one 401", new Set(Object.values(answered).map((a) => J(a))).size === 1 && answered.sealed.status === 401, answered);
       check("visitor: a signed-in caller's own view is unchanged", (await download(ann, loose)) === 200 && (await download(annStaff, photo)) === 200, {});
       const badToken = await call("/api/files/" + encodeURIComponent(photo.key), { headers: { authorization: "Bearer nope" } });
       check("visitor: a token that is no good is still refused", badToken.status === 401, badToken.status);
@@ -405,7 +406,7 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
     await query("reset enable_seqscan");
     const exist = (await query("select indexname from pg_indexes where indexname like '%\\_file\\_idx'")).rows.map((r) => r.indexname);
     const want = [
-      "docs_data_file_idx", "embs_body_file_idx", "embs_pages_file_idx", "notes_body_file_idx",
+      "docs_data_file_idx", "embs_body_file_idx", "embs_pages_file_idx", "mines_pic_file_idx", "notes_body_file_idx",
       "pages_att_file_file_idx", "pages_scan_file_idx", "pubs_photo_file_idx", "pubs_sealed_file_idx", "rel_atts_file_file_idx", "work_events_data_file_idx",
     ];
     check("index: the lookup reads one in every table but the one with a list of files",

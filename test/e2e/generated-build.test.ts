@@ -106,6 +106,9 @@ describe.skipIf(!ENABLED)(
       // `error`-variant to an RFC-7807 ProblemDetails (404), a success to 200.
       // Compiles the inline tagged-union return type + the route translation.
       "test/e2e/fixtures/ts-build/operation-return.ddd",
+      // A declared error with a field named like a member of the problem body,
+      // `params` included, answered by a workflow's own route.
+      "test/behavioral/start-from-elsewhere.ddd",
       // `ignoring <Cap>` / `ignoring *` filter-bypass (named-filter-bypass.md §11):
       // node honors a bypass by omitting the capability's predicate from the
       // Drizzle `and(...)` chain across repository finds + a view read. Pins that
