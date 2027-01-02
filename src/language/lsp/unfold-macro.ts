@@ -43,7 +43,7 @@ import { area } from "../../macros/api/ui-factories.js";
 import { asBefore, macroFacts, resolveMacroArgs, unfoldTargets } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
-import { listedNames } from "../../macros/stdlib/scaffold/_list-filters.js";
+import { writtenNames } from "../../macros/stdlib/scaffold/_list-filters.js";
 import { NAME_BOUND_CAPABILITIES } from "../../util/name-bound-capabilities.js";
 import { inLanguageOf } from "../../util/naming.js";
 import { observesReads } from "../../util/observe-ambient.js";
@@ -124,8 +124,23 @@ export function unfoldFieldList(
   const arg = (value.$container as MacroArg).name;
   const given = args[arg] as FieldsCall | undefined;
   if ((arg !== "search" && arg !== "filters") || given?.macro !== value.name) return undefined;
-  const names = asBefore(call, () => listedNames(agg, arg, given));
-  return { title, edits: [{ range: value.$cstNode.range, newText: `[${names.join(", ")}]` }] };
+  const names = asBefore(call, () => writtenNames(agg, arg, args));
+  if (names.length > 0)
+    return { title, edits: [{ range: value.$cstNode.range, newText: `[${names.join(", ")}]` }] };
+  const range = rangeWithComma(call, value.$container as MacroArg);
+  return range && { title, edits: [{ range, newText: "" }] };
+}
+
+/** The text of the argument `arg` of `call` with the comma that joins it to its
+ *  neighbour.  A list argument without fields is not written: an absent one means none. */
+function rangeWithComma(call: MacroCall, arg: MacroArg): TextEdit["range"] | undefined {
+  const i = call.args.indexOf(arg);
+  const own = arg.$cstNode?.range;
+  const before = call.args[i - 1]?.$cstNode?.range;
+  const after = call.args[i + 1]?.$cstNode?.range;
+  if (!own) return undefined;
+  if (before) return { start: before.end, end: own.end };
+  return after ? { start: own.start, end: after.start } : own;
 }
 
 /** Unfold a single MacroCall, returning the workspace edits that
