@@ -766,10 +766,10 @@ const TYPE_PREDICATE = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
-  "src/ir/util/as-variant.ts#asVariant": {
+  "src/ir/util/as-variant.ts#mapValues": {
     standing:
-      "Tags a record built in place where a union is taken, through the wrappers a value may stand in " +
-      "(parentheses, a ternary, a list): every other kind is a value typed already, kept as written.",
+      "Reaches the values an expression may come to, through the wrappers one may stand in " +
+      "(parentheses, a ternary, a `match`, a list): every other kind is such a value itself.",
   },
   "src/ir/util/system-principal.ts#gateForPerson": {
     standing:

@@ -26,6 +26,7 @@ import {
 import { routeContext, routeHandlerName } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
+import { mapValues } from "../../util/as-variant.js";
 import { unionVariantsOf } from "../../util/reachable-types.js";
 import { pageRouteOperationsOf } from "../../util/route-operations.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -114,6 +115,28 @@ function wrongKindArgument(
   return { expected: typeText(expected), got: typeText(written) };
 }
 
+/** The values `arg` may come to, each with the type its place takes. */
+function valuesOf(arg: ExprIR, slot: TypeIR | undefined): [ExprIR, TypeIR | undefined][] {
+  const out: [ExprIR, TypeIR | undefined][] = [];
+  mapValues(arg, slot, (v, at) => {
+    out.push([v, at]);
+    return v;
+  });
+  return out;
+}
+
+/** Whether a value the page holds is handed to a union.  The variant is written
+ *  where the record is built, so a name for one does not say which it is. */
+function heldForUnion(arg: ExprIR, slot: TypeIR | undefined, sys: DeclaredSystemIR): boolean {
+  if (arg.kind !== "ref" && arg.kind !== "member") return false;
+  const type = slot && bare(slot);
+  const taken = type?.kind === "array" ? bare(type.element) : type;
+  return !!taken && unionVariantsOf(taken, { records: payloadsOf(sys) }) !== undefined;
+}
+
+const payloadsOf = (sys: DeclaredSystemIR) =>
+  sys.subdomains.flatMap((sd) => sd.contexts).flatMap((c) => c.payloads);
+
 /** A record built where the parameter takes another: a variant its union does not
  *  name, or a record of another type. */
 function wrongRecordArgument(
@@ -129,8 +152,7 @@ function wrongRecordArgument(
         : undefined;
   const want = expected && bare(expected);
   if (got === undefined || (want?.kind !== "entity" && want?.kind !== "union")) return undefined;
-  const records = sys.subdomains.flatMap((sd) => sd.contexts).flatMap((c) => c.payloads);
-  const variants = unionVariantsOf(want, { records });
+  const variants = unionVariantsOf(want, { records: payloadsOf(sys) });
   const takes = variants ? variants.map(typeText) : [typeText(want)];
   return takes.includes(got) ? undefined : { expected: takes.join(" or "), got };
 }
@@ -490,9 +512,22 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           given.add(n);
           const declared = spec.find((p) => p.name === n)?.type;
           const arg = c.resolved!.args[i]!;
+          const values = valuesOf(arg, declared);
+          if (values.some(([v, slot]) => heldForUnion(v, slot, sys)))
+            once({
+              severity: "error",
+              code: "loom.api-call-argument",
+              message: diagMessage("loom.api-call-argument#held-variant", {
+                site: c.site,
+                api: c.api,
+                operation: c.operation,
+                arg: n,
+              }),
+              source: `${ui.name}/${c.site}`,
+            });
           const wrong =
             wrongKindArgument(arg, declared) ??
-            wrongRecordArgument(arg, declared, sys) ??
+            values.map(([v, slot]) => wrongRecordArgument(v, slot, sys)).find((w) => w) ??
             (op.bare ? unsendableArgument(arg, declared, sys) : undefined);
           if (wrong)
             once({
