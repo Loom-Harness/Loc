@@ -1,0 +1,83 @@
+// A handler without its own `requires` under `denyByDefault`.
+//
+// It is accepted because everything it calls and reads is protected where it is
+// declared, so each of its routes refuses whom those gates refuse:
+//
+//   * `CountNotes` reads `Note` behind its `read` line;
+//   * `Relabel` loads a note and calls an operation with its own `requires`;
+//   * `CountAgain` sends a query whose handler is protected the same way.
+//
+// The visitor's 403 and the 401 without a token are the sidecar's authz ladder: a
+// `test e2e` block has one principal and it is the agent.
+system HandlerWithoutGate {
+  roles { agent }
+  user { id: string  role: string }
+  auth {
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+    claims: { role: "access.role" }
+  }
+
+  subdomain Ops {
+    context Store has handlers {
+      aggregate Note is optimisticallyConcurrent {
+        text: string
+        create(text: string) requires currentUser.role == agent { }
+        operation relabel(text: string) requires currentUser.role == agent { text := text }
+      }
+      policy { read Note requires currentUser.role == agent }
+
+      criterion Texted(t: string) of Note = text == t
+
+      query CountNotes { text: string }
+      queryHandler CountNotes(q: CountNotes): int {
+        let found = Note.all(Texted(q.text))
+        return found.count
+      }
+
+      command Relabel { id: Note id  text: string }
+      commandHandler Relabel(cmd: Relabel) {
+        let n = Note.get(cmd.id)
+        n.relabel(cmd.text)
+      }
+
+      query CountAgain { text: string }
+      queryHandler CountAgain(q: CountAgain): int {
+        let n = send CountNotes { text: q.text }
+        return n
+      }
+    }
+  }
+
+  test e2e "a handler without its own gate answers whom the gates behind it admit" against d {
+    let n = StoreApi.createNote(text: "first")
+    expect(StoreApi.countNotes(text: "first")).toBe(1)
+    StoreApi.relabel(id: n.id, text: "second")
+    expect(StoreApi.getNoteById(id: n.id).text).toBe("second")
+    expect(StoreApi.countAgain(text: "second")).toBe(1)
+    expect(StoreApi.countNotes(text: "first")).toBe(0)
+    StoreApi.relabelNote(id: n.id, text: "third")
+    expect(StoreApi.listNotes().total).toBe(1)
+  }
+
+  api StoreApi has routes(of: Ops) {
+    route GET "/store/count" send Store.CountNotes
+    route POST "/store/notes/{id}/relabel" send Store.Relabel
+    route GET "/store/count-again" send Store.CountAgain
+  }
+  storage primary { type: postgres }
+  resource storeState { for: Store, kind: state, use: primary }
+
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Store]
+    resources: [storeState]
+    serves: StoreApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain { term Note { plural: Notes } }

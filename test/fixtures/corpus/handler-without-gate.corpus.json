@@ -1,0 +1,116 @@
+{
+  "title": "denyByDefault — a handler without its own `requires` is accepted when everything it calls and reads is protected, and its route refuses whom those gates refuse",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "The rule is the model check's alone: no target emits anything new for it. The reference backend shows that the accepted route refuses.",
+  "authzLadder": {
+    "//": "The gates are the aggregate's: its read line, its operation's `requires`, and a sent query's handler.",
+    "seed": {
+      "path": "/api/notes",
+      "body": {
+        "text": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "a read behind its policy line",
+        "method": "GET",
+        "path": "/api/store/count?text=ladder",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "a query sent to a protected handler",
+        "method": "GET",
+        "path": "/api/store/count-again?text=ladder",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "a gated operation",
+        "method": "POST",
+        "path": "/api/store/notes/{id}/relabel",
+        "body": {
+          "text": "again"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "a gated operation on a missing row",
+        "method": "POST",
+        "path": "/api/store/notes/00000000-0000-4000-8000-0000000000d2/relabel",
+        "body": {
+          "text": "again"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "create Note",
+        "method": "POST",
+        "path": "/api/notes",
+        "body": {
+          "text": "ladder create"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "derived by-id read",
+        "method": "GET",
+        "path": "/api/notes/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "derived list read",
+        "method": "GET",
+        "path": "/api/notes",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "derived operation route",
+        "method": "POST",
+        "path": "/api/notes/{id}/relabel",
+        "body": {
+          "text": "again"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 200
+    }
+  }
+}
