@@ -2,29 +2,16 @@
 
 For the session that conducts the trains. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 2 Jan, 15:20Z
+## State, 2 Jan, 19:25Z
 
 | Train | State |
 |---|---|
-| 18 (#9552) | on `main` since 14:21Z (`e3d3eab5`). Its nine members and 14 issues closed by themselves; #7042 and #5768 stay open |
-| 19 | branch `claude/train-7877-19` (`a1aa88ac`), no PR yet, `main` is contained |
+| 18 (#9552) | on `main` since 14:21Z (`e3d3eab5`) |
+| 19 (#9566) | armed at `27b422fa`, CI running |
 
-**Train 19.** Fifteen members merged: #9531 #9534 #9535 #9536 #9538 #9539 #9540 #9541 #9542 #9543 #9544 #9545 #9551 #9555 #9556. The list is final. The PR text is `handover-scripts/train-19-pr.md` (add the last three, replace `GATES`).
+**Train 19** has fifteen members: #9531 #9534 #9535 #9536 #9538 #9539 #9540 #9541 #9542 #9543 #9544 #9545 #9551 #9555 #9556. Open after it: #9211, #6237, #9473, #7830; the three paths of #9536 in `.claude/skills/dependency-upgrade`; #9560 (custom pack without the union field's template).
 
-Green on the final tree:
-- both typechecks, lint, the grammar regenerated, the model scan (1,158 models, none newly refused)
-- the eleven queue-only suites; `auth-oidc-compose-e2e` ran on the first twelve members only
-- `run-ui.mjs` 67 of 67, and the eight browser cases of their own
-- the attack sweep over all models with its planted defects: no finding that is not listed
-- the behavioural cases with changed goldens
-
-Running: the censuses, then the rest of the fast suite (`lane.sh c1A c2A c3A c4A c5A`, and `B`). Still to run: `rule-flow`, MikroORM, `web/e2e`, OIDC again.
-
-Left out of train 19 on purpose: the workflow steps of #9544 and the `.claude/skills` paths of #9536. The coordinator adds them.
-
-Open from train 18: the step for `test/behavioral/form-access-ui.mjs` in `behavioral-ui-e2e.yml` (and its name in the table of `docs/testing.md`) waits for the owner's answer.
-
-Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`, `claude/train-7877-17-fixes`, `claude/resource-names-script`, `claude/train-7877-18-fixes`. The coordinator switches on auto-merge; do not try it yourself.
+Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`, `claude/train-7877-17-fixes`, `claude/resource-names-script`, `claude/train-7877-18-fixes`, `claude/train-7877-19-fixes`. The coordinator switches on auto-merge; do not try it yourself.
 
 ## Building a train
 
@@ -188,3 +175,16 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - **Create the database** for the MikroORM leg: `docker exec <container> createdb -U postgres app`.
 - **Times on 4 cores:** 520 light files 26 minutes in two lanes, 51 heavy ones 75 to 82; the 12 queue-only suites 11 minutes; MikroORM 42 minutes beside other work; `web/e2e` 25; PR checks 25; `rule-flow` 585 s alone beside one heavy lane.
 - The Stop hook asks for a push of commits that wait. They are safe on a side branch.
+
+## Added by train 19's conductor
+
+- **Most `test/behavioral/*-ui.mjs` start nothing by themselves.** They are probes of `run-ui.mjs`; `node <probe>.mjs` exits 0 without a check, and I first reported 39 green cases that were none. `handover-scripts/ui.sh` runs `run-ui.mjs` (67 cases, 20 to 30 minutes) and the eight that are scripts.
+- **The first push was red on nine jobs.** Five causes were in reach before it: run `test/behavioral/expected-failures`, `test/conformance/corpus-storage-names`, `test/playground/page-builder`, the tests that import a fixture of `test/behavioral` (`test/generator/typescript/history-store`), and `cron-tick.mjs`. Also typecheck each new fixture: `LOOM_TS_BUILD=1 LOOM_CORPUS_TSC_CASE=<fixture> npx vitest run test/e2e/corpus-tsc-build.test.ts`. `run.mjs` strips types and sees no type error.
+- **MikroORM found a real bug** that no check of a PR sees (`restore`, 404). For a member that changes a load or a filter, run its fixtures with `node run-mikroorm.mjs <case>...` right after the merge: a minute.
+- **A node-only fixture** needs `frozenRefused` or an xfail row per frozen leg, and one with `observe` an xfail row for `mikroorm`. `validate()` from `out/api` with `__PLATFORM__` filled in says which.
+- **Two members fixed one bug twice** (#9545, #9555). Keep one, and add a case neither had.
+- **Work in side worktrees**: one for vitest, one for `test/behavioral`, one for OIDC with its patch. After each checkout run `npx tsc -b` there; a copied `out/` is older than `src/`.
+- **Nothing beside two lanes of two workers.** A third vitest killed a worker twice. Split the lists so that the light censuses report first (20 minutes), then the heavy ones (50).
+- **The Stop hook compares the local branch with its own remote name.** While an open train waits, check out the side branch with its upstream.
+- The attack sweep over every model takes 32 minutes with `LOOM_SWEEP_JOBS=3`. Its `not-reached` lists want an update for each new fixture, on both adapters.
+- `fails.py <report.json>` prints the failures of a local run, `ck.sh <sha>` the checks that are not green.

@@ -1,0 +1,2 @@
+H=${1:-$(gh api repos/loom-harness/loc/pulls/9566 -q .head.sha)}
+for p in 1 2; do gh api "repos/loom-harness/loc/commits/$H/check-runs?per_page=100&page=$p" -q '.check_runs[]|"\(.conclusion // .status)\t\(.name)\t\(.id)"'; done > /tmp/ck.txt; cut -f1 /tmp/ck.txt | sort | uniq -c | tr '\n' ' '; echo; grep -vE "^(success|skipped|in_progress|queued)" /tmp/ck.txt; grep -E "^(in_progress|queued)" /tmp/ck.txt | cut -f2 | head -12 | tr '\n' ';'
