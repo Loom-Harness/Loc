@@ -5,7 +5,12 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const source = (platform: string, more = "", route = "") => `
+const source = (
+  platform: string,
+  more = "",
+  route = "",
+  api = "PeopleApi has routes(of: People)",
+) => `
 system S {
   subdomain People {
     context People has handlers {
@@ -15,7 +20,7 @@ system S {
       ${more}
     }
   }
-  api PeopleApi has routes(of: People) { ${route} }
+  api ${api} { ${route} }
   storage pg { type: postgres }
   resource st { for: People, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
   deployable d { platform: ${platform} contexts: [People] resources: [st] serves: PeopleApi port: 4000 }
@@ -76,5 +81,14 @@ describe("the list of an abstract base", () => {
     );
     expect(get("parties").operationId).toBe("everyone");
     expect(mounted(files)).toEqual([["PeopleApi"], "everyone"]);
+  });
+
+  it("is served only where the api writes its route", async () => {
+    const files = await generateSystemFiles(
+      source("node", "", 'route GET "/customers" send People.ListCustomers', "PeopleApi"),
+    );
+    const { paths } = JSON.parse(files.get("contracts/d.openapi.json")!);
+    expect(Object.keys(paths)).toEqual(["/api/customers"]);
+    expect([...files.keys()].filter((path) => path.endsWith("/party.routes.ts"))).toEqual([]);
   });
 });
