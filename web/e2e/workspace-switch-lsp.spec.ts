@@ -36,5 +36,4 @@ test("a workspace opened after another that declares the same types validates cl
   await openExampleWorkspace(page, SECOND);
   await generateOk(page, SECOND);
   await expectCleanValidation(page, SECOND);
-  await expect(page.getByTestId("problem-row")).toHaveCount(0);
 });

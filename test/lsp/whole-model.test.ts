@@ -4,10 +4,16 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { PassThrough } from "node:stream";
 import { URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Connection, Diagnostic, PublishDiagnosticsParams } from "vscode-languageserver";
+import {
+  createConnection,
+  StreamMessageReader,
+  StreamMessageWriter,
+} from "vscode-languageserver/node";
 import { validateDocuments } from "../../src/api/index.js";
 import {
   type DddDocumentBuilder,
@@ -15,6 +21,7 @@ import {
 } from "../../src/language/ddd-document-builder.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import { loadProject } from "../../src/language/project-loader.js";
+import { startServer } from "../../src/lsp/server.js";
 import { WholeModelChecks } from "../../src/lsp/whole-model.js";
 import { asRoot } from "../_helpers/versioned.js";
 
@@ -26,6 +33,15 @@ const TASKS = `context Projects {
 `;
 const MAIN = `import "./tasks.ddd"
 system Shop { }
+`;
+const HOLDS_ITSELF = `system S {
+  subdomain D { context C has handlers {
+    valueObject Address { street: string  inner: Address? }
+    aggregate A has crud { name: string  home: Address }
+  } }
+  api Api has routes(of: D)
+  ui Web has pages(of: [Api]) { }
+}
 `;
 const CODE = "loom.retrieval-sort-unknown-field";
 
@@ -65,10 +81,12 @@ async function open(files: Record<string, string>, names = Object.keys(files)) {
   const builder = shared.workspace.DocumentBuilder as DddDocumentBuilder;
   builder.updateBuildOptions = { validation: true };
   let runs = 0;
+  let running = 0;
   const onRest = builder.onRest.bind(builder);
   builder.onRest = (run) =>
     onRest(async (token) => {
-      await run(token);
+      running++;
+      await run(token).finally(() => running--);
       runs++;
     });
   checks.watch(shared);
@@ -94,10 +112,12 @@ async function open(files: Record<string, string>, names = Object.keys(files)) {
   /** Typing pauses, and every check it starts has ended. */
   const pause = async (): Promise<void> => {
     const before = runs;
-    for (let i = 0; runs === before || vi.getTimerCount() > 0; i++) {
+    for (let i = 0; runs === before || running > 0 || vi.getTimerCount() > 0; i++) {
       if (i > 20_000) throw new Error("the checks never ended");
       await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
       await new Promise((done) => setImmediate(done));
+      // A check that had a file read ends before the build it asked for does.
+      await shared.workspace.WorkspaceLock.read(() => {});
     }
   };
   put(files);
@@ -206,6 +226,35 @@ describe("the whole-model checks in the editor", () => {
     expect(e.lines()).toEqual(await parsed("main.ddd"));
   });
 
+  // Nobody tells the server what happens to a file outside the opened folder.
+  it("follow an imported file the editor has not loaded: changed, no longer imported, gone", async () => {
+    const e = await open(files, ["main.ddd"]);
+    let note = 0;
+    const editMain = (text = files["main.ddd"]) => e.edit({ "main.ddd": `${text}// ${++note}\n` });
+    writeFileSync(join(dir, "tasks.ddd"), TASKS.replace("title asc", "rank asc"));
+    await editMain();
+    expect(e.where(CODE)).toEqual([]);
+    expect(e.lines()).toEqual(await parsed("main.ddd"));
+    writeFileSync(join(dir, "tasks.ddd"), TASKS);
+    await editMain();
+    expect(e.where(CODE)).toEqual(["tasks.ddd:4"]);
+    await editMain(asRoot("system Shop { }\n"));
+    expect(e.shown.get("tasks.ddd")).toEqual([]);
+    expect(e.lines()).toEqual(await parsed("main.ddd"));
+    await editMain();
+    expect(e.where(CODE)).toEqual(["tasks.ddd:4"]);
+    rmSync(join(dir, "tasks.ddd"));
+    await editMain();
+    expect(e.where("loom.import-not-found")).toEqual(["main.ddd:1"]);
+    expect(e.lines()).toEqual(await parsed("main.ddd"));
+  });
+
+  it("go on for the other projects when a page macro fails in one", async () => {
+    const e = await open({ ...files, "bad.ddd": asRoot(HOLDS_ITSELF) });
+    expect(e.where("loom.macro-threw")).toContain("bad.ddd:7");
+    expect(e.where(CODE)).toEqual(["tasks.ddd:4"]);
+  });
+
   it("refuse a circle of imports where `ddd parse` does", async () => {
     const e = await open({
       "a.ddd": asRoot(`import "./b.ddd"\nsystem S { }\n`),
@@ -235,6 +284,19 @@ describe("the whole-model checks in the editor", () => {
     // The build publishes the edited file and the one that reads it.
     expect(e.published.map((p) => p.file).sort()).toEqual(["main.ddd", "tasks.ddd", "tasks.ddd"]);
   });
+});
+
+it("the server outlives a build that throws", async () => {
+  const connection = createConnection(
+    new StreamMessageReader(new PassThrough()),
+    new StreamMessageWriter(new PassThrough()),
+  );
+  const { workspace } = startServer(connection, NodeFileSystem);
+  const said = vi.spyOn(console, "error").mockImplementation(() => {});
+  const build = workspace.WorkspaceLock.write(() => Promise.reject(new RangeError("too deep")));
+  await expect(build).resolves.toBeUndefined();
+  expect(said).toHaveBeenCalledOnce();
+  said.mockRestore();
 });
 
 // ---------------------------------------------------------------------------

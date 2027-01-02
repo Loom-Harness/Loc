@@ -103,6 +103,7 @@ export class WholeModelChecks {
 
   private async run(cancelToken: Cancellation.CancellationToken): Promise<void> {
     const docs = this.shared.workspace.LangiumDocuments.all.toArray();
+    if (await this.readAgain(docs, cancelToken)) return;
     const projects = await this.projects(docs, cancelToken);
     if (!projects) return;
     const entries = new Set(projects.map((p) => key(p.entry)));
@@ -114,6 +115,37 @@ export class WholeModelChecks {
     // What was edited last comes first.
     for (const p of [...projects].sort((a, b) => lastBuilt(b) - lastBuilt(a)))
       await this.check(p, lastBuilt(p), cancelToken);
+  }
+
+  /** Brings the files of `fetched` up to date, which no file watcher of the client reports:
+   *  one that changed on disk is read again, one that is gone or that no file of the
+   *  workspace reaches any longer leaves.  One that is open in the editor is the editor's.
+   *  Answers whether there was any; the build then ends in another run. */
+  private async readAgain(
+    docs: readonly LangiumDocument[],
+    cancelToken: Cancellation.CancellationToken,
+  ): Promise<boolean> {
+    const { FileSystemProvider, TextDocuments, WorkspaceLock } = this.shared.workspace;
+    const held = docs.filter((doc) => this.fetched.has(key(doc)) && !TextDocuments?.get(key(doc)));
+    if (held.length === 0) return false;
+    const byKey = new Map(docs.map((doc) => [key(doc), doc]));
+    const reached = new Set(docs.filter((doc) => !held.includes(doc)));
+    for (const doc of reached)
+      for (const { uri } of importsOf(doc)) {
+        const imported = byKey.get(uri.toString());
+        if (imported) reached.add(imported);
+      }
+    const changed: URI[] = [];
+    const gone: URI[] = [];
+    for (const doc of held) {
+      if (!reached.has(doc) || !(await isFile(FileSystemProvider, doc.uri))) gone.push(doc.uri);
+      else if ((await FileSystemProvider.readFile(doc.uri)) !== doc.textDocument.getText())
+        changed.push(doc.uri);
+    }
+    if (cancelToken.isCancellationRequested) return true;
+    if (changed.length + gone.length === 0) return false;
+    await WorkspaceLock.write((token) => this.builder.update(changed, gone, token));
+    return true;
   }
 
   /** The projects among `docs`, each under the file `ddd parse` would be given: one that
