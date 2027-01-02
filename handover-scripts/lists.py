@@ -10,7 +10,7 @@ for f in allt:
 pat=r'''^test/system/.*(census|ratchet|frozen-output-lock|openapi-rules|diagnostic|decision-gates|unfreeze-debt|typing-differential|frontend-contract-layering|doc-fence|rule-flow|emitted-unbound|reserved-type-names|language-version|emission-sink|repeated-clause)
 ^test/ir/|^test/macro/|^test/language/|^test/api/|^test/tools/|^test/mcp/
 ^test/generator/(hono|typescript)/|^test/generator/[^/]*$|^test/generator/_walker/(page-emitter|walker-model)-equivalence|^test/generator/pack-chrome|^test/generator/_frontend/frontend-scope
-^test/platform/|^test/conformance/(?!corpus-mutation)|^test/behavioral/|^test/e2e/migration-evolution.test|^test/sweeps/'''.split('\n')
+^test/platform/|^test/conformance/(?!corpus-mutation)|^test/behavioral/|^test/e2e/migration-evolution.test|^test/sweeps/|^test/(kit|adapters|util)/'''.split('\n')
 for f in allt:
     if any(re.search(p,f) for p in pat): L.add(f)
 g=lambda f:w.get(f,5)

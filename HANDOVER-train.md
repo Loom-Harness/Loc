@@ -2,14 +2,14 @@
 
 For the session that conducts the trains. This branch is never merged. The rules are in `CLAUDE.md`, the `steward` skill and `docs/agent-runbook.md` ("Trains", "Merge queue and conductor rules"); this file has what they do not say.
 
-## State, 1 Jan, 21:45Z
+## State, 2 Jan, 02:45Z
 
 | Train | State |
 |---|---|
-| 13 (#9392) | on `main` since 14:28Z (`8f7fc8e3`) |
-| 14 (#9395) | on `main` since 16:25Z (`3e3e453d`) |
-| 15 (#9407) | on `main` since 21:40Z (`89900c4c`), green on its first push. Members #9396 #9399 #9400 #9401 and their twelve issues closed by themselves |
-| 16 | nothing built. Meant for it: #9402 and the editor speed work. The coordinator names the heads |
+| 14 (#9395) | on `main` since 1 Jan, 16:25Z (`3e3e453d`) |
+| 15 (#9407) | on `main` since 1 Jan, 21:40Z (`89900c4c`). Members #9396 #9399 #9400 #9401 |
+| 16 (#9418) | on `main` since 02:43Z (`f5e6ac5c`), green on its first push. Members #9408 #9409 #9412 and their eight issues closed by themselves |
+| 17 | nothing built, no members named |
 
 Leftover branches that can go: `claude/train-7877-12-fixes`, `claude/train-7877-14-draft`, `claude/train-7877-14-fixes`. The coordinator switches on auto-merge; do not try it yourself.
 
@@ -140,3 +140,13 @@ A check that guards a protection is not the conductor's to rewrite. Ask the coor
 - **The behavioural tier ran in a worktree** with `node_modules` linked and `out/` copied in, so the main tree never had `test/behavioral/node_modules`.
 - **Times:** the 11 queue-only suites about 9 minutes, the first ten of them beside a heavy lane; MikroORM 29 minutes on 4 lanes, alone; PR checks 30 minutes, the queue 10.
 - After the merge, members based on `main` whose exact head is in the train show as merged by themselves.
+
+## Added by train 16's conductor
+
+- **Do not run the whole node corpus** (`node run.mjs` without a case) before the PR: it runs its cases in turn and took 87 minutes. CI has it in shards. Run the cases whose golden or fixture changed.
+- **The MikroORM leg goes beside the PR's CI** (27 minutes on 4 lanes), not before it. The coordinator wants the PR as soon as the queue-only suites and the censuses are green. Waiting for more cost this train over an hour.
+- **Nothing beside the heavy lanes.** With the queue-only suites next to them, three cases of `generated-output-sentinels` and the 900 s hook of `frontend-contract-corpus` timed out. To tell load from a regression, run the file on the train and on `main` side by side: 164 s and 211 s.
+- **Give a chain of runs one background task each.** The limit of 2 hours counts for the whole chain and stopped MikroORM near its end.
+- **Keep the scan of the last train** (`s0..s2.json`, `models-sel.json`): `scandiff.py` then names each model whose errors changed, for all codes at once.
+- `tenant-statement-census` counts an upsert as an overwrite unless it says `onConflictAction: "ignore"`. It does not check plain inserts for the tenant; the coordinator knows.
+- A guard that turns red: send the coordinator the statement, your reading and the mutation that will prove the change. The answer came in under a minute. Mutate in a second worktree while tests run in the first.
