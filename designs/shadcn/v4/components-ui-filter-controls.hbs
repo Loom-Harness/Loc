@@ -1,0 +1,362 @@
+// Auto-generated.  The controls that change a page's state outside a form, and the bar
+// that holds the ones of a list.
+import * as React from "react";
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
+import { Check, ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+
+/** How long typing has to pause before its text is a value. */
+const TYPING_PAUSE_MS = 300;
+
+type DraftInputProps<T, N> = Omit<React.ComponentProps<typeof Input>, "value" | "onChange"> & {
+  value: T | null | undefined;
+  /** What an empty input stands for. */
+  none: N;
+  /** The value of a text, `undefined` for one that is none. */
+  read: (text: string) => T | undefined;
+  spell?: (value: T) => string;
+  onChange: (value: T | N) => void;
+};
+
+/** An input that keeps what is typed, and hands it on once the typing pauses, on Enter,
+ *  or when it is left.  A value set from elsewhere (Back, a button) replaces the text. */
+export function DraftInput<T, N>({
+  value,
+  none,
+  read,
+  spell = String,
+  onChange,
+  type,
+  className,
+  ...props
+}: DraftInputProps<T, N>) {
+  const shown = value === null || value === undefined ? "" : spell(value);
+  const [draft, setDraft] = React.useState<string>();
+  const handedOn = React.useRef(shown);
+  const pause = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const settle = (text: string): void => {
+    clearTimeout(pause.current);
+    const next = text === "" ? none : read(text);
+    if (next === undefined) return;
+    const as = text === "" ? (none === null ? "" : String(none)) : spell(next as T);
+    if (as === shown) return;
+    handedOn.current = as;
+    onChange(next as T | N);
+  };
+  const latest = React.useRef(settle);
+
+  React.useLayoutEffect(() => {
+    latest.current = settle;
+  });
+  React.useLayoutEffect(() => {
+    if (shown === handedOn.current) return;
+    handedOn.current = shown;
+    clearTimeout(pause.current);
+    setDraft(undefined);
+  }, [shown]);
+  React.useEffect(() => {
+    const drop = (): void => {
+      clearTimeout(pause.current);
+      setDraft(undefined);
+    };
+    window.addEventListener("popstate", drop);
+    return () => {
+      window.removeEventListener("popstate", drop);
+      clearTimeout(pause.current);
+    };
+  }, []);
+
+  // A year has four digits: the first of them alone is a date of its own.
+  const whole = (text: string): boolean => type !== "date" || !text.startsWith("0");
+  const wrong = draft !== undefined && draft !== "" && read(draft) === undefined;
+  return (
+    <Input
+      type={type ?? "text"}
+      className={cn("font-normal", className)}
+      {...(wrong ? { "aria-invalid": true } : {})}
+      {...props}
+      value={draft ?? shown}
+      onChange={(e) => {
+        const text = e.currentTarget.value;
+        setDraft(text);
+        clearTimeout(pause.current);
+        if (!e.currentTarget.validity.badInput && whole(text))
+          pause.current = setTimeout(() => latest.current(text), TYPING_PAUSE_MS);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.currentTarget.validity.badInput)
+          settle(e.currentTarget.value);
+      }}
+      onBlur={(e) => {
+        if (draft === undefined) return;
+        if (e.currentTarget.validity.badInput) e.currentTarget.value = shown;
+        else settle(draft);
+        clearTimeout(pause.current);
+        setDraft(undefined);
+      }}
+    />
+  );
+}
+
+interface Option<T> {
+  readonly value: T;
+  readonly label: string;
+}
+
+type TriggerProps = Pick<React.ComponentProps<"button">, "aria-invalid" | "aria-describedby"> & {
+  "data-testid"?: string;
+};
+
+const NONE = "__none";
+
+type ChoiceProps<T> = TriggerProps & {
+  value: T | null | undefined;
+  options: readonly Option<T>[];
+} & (
+    | { none: string; placeholder?: undefined; onChange: (value: T | null) => void }
+    | { none?: undefined; placeholder: string; onChange: (value: T) => void }
+  );
+
+/** A select of one value.  With `none`, its first option stands for no value. */
+export function Choice<T extends string | boolean>(props: ChoiceProps<T>) {
+  const { value, options, none, placeholder, onChange, ...trigger } = props;
+  const testid = trigger["data-testid"];
+  const empty = value === null || value === undefined;
+  // A value no option stands for (a record that is gone, or not loaded yet) still counts.
+  const text = empty ? none : (options.find((o) => o.value === value)?.label ?? "—");
+  return (
+    <Select
+      value={empty ? (none === undefined ? "" : NONE) : String(value)}
+      onValueChange={(picked) => {
+        if (picked === NONE && props.none !== undefined) props.onChange(null);
+        const option = options.find((o) => String(o.value) === picked);
+        if (option) onChange(option.value);
+      }}
+    >
+      <SelectTrigger className="font-normal" {...trigger}>
+        <SelectValue placeholder={placeholder}>{text}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {none !== undefined && (
+          <SelectItem value={NONE} {...(testid ? { "data-testid": `${testid}-option-none` } : {})}>
+            {none}
+          </SelectItem>
+        )}
+        {options.map((o) => (
+          <SelectItem
+            key={String(o.value)}
+            value={String(o.value)}
+            {...(testid ? { "data-testid": `${testid}-option-${o.value}` } : {})}
+          >
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** A menu of options of which any number can be ticked.  It stays open until it is left. */
+export function ChoiceList<T extends string, N>({
+  value,
+  options,
+  none,
+  empty,
+  onChange,
+  ...trigger
+}: TriggerProps & {
+  value: readonly T[] | null | undefined;
+  options: readonly Option<T>[];
+  /** What it reads with nothing ticked. */
+  none: string;
+  /** What nothing ticked stands for. */
+  empty: N;
+  onChange: (value: T[] | N) => void;
+}) {
+  const testid = trigger["data-testid"];
+  const ticked = value ?? [];
+  const change = (option: T, on: boolean): void => {
+    const next = on ? [...ticked, option] : ticked.filter((v) => v !== option);
+    // In the order of the options, so the same choice is the same value.
+    const at = (v: T): number => options.findIndex((o) => o.value === v);
+    onChange(next.length > 0 ? next.sort((a, b) => at(a) - at(b)) : empty);
+  };
+  const labels = ticked.map((v) => options.find((o) => o.value === v)?.label ?? "—");
+  return (
+    <DropdownMenuPrimitive.Root modal={false}>
+      <DropdownMenuPrimitive.Trigger asChild>
+        <button
+          type="button"
+          className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm font-normal ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          {...trigger}
+        >
+          <span className="line-clamp-1 text-left">{labels.join(", ") || none}</span>
+          <ChevronDown aria-hidden className="h-4 w-4 shrink-0 opacity-50" />
+        </button>
+      </DropdownMenuPrimitive.Trigger>
+      <DropdownMenuPrimitive.Portal>
+        <DropdownMenuPrimitive.Content
+          align="start"
+          sideOffset={4}
+          className="z-50 max-h-96 min-w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+        >
+          {options.map((o) => (
+            <DropdownMenuPrimitive.CheckboxItem
+              key={o.value}
+              checked={ticked.includes(o.value)}
+              onCheckedChange={(on) => change(o.value, on)}
+              onSelect={(e) => e.preventDefault()}
+              className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground"
+              {...(testid ? { "data-testid": `${testid}-option-${o.value}` } : {})}
+            >
+              <DropdownMenuPrimitive.ItemIndicator className="absolute left-2">
+                <Check aria-hidden className="h-4 w-4" />
+              </DropdownMenuPrimitive.ItemIndicator>
+              {o.label}
+            </DropdownMenuPrimitive.CheckboxItem>
+          ))}
+        </DropdownMenuPrimitive.Content>
+      </DropdownMenuPrimitive.Portal>
+    </DropdownMenuPrimitive.Root>
+  );
+}
+
+const pad = (n: number, width = 2): string => String(n).padStart(width, "0");
+
+const dayText = (d: Date): string =>
+  Number.isNaN(d.getTime())
+    ? ""
+    : `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** The instant the day `text` starts at in the user's time zone, or the one `later` days on. */
+function dayStart(text: string, later = 0): string | undefined {
+  const [year, month, day] = text.split("-").map(Number);
+  const at = new Date(0);
+  at.setFullYear(year ?? Number.NaN, (month ?? 0) - 1, (day ?? 0) + later);
+  at.setHours(0, 0, 0, 0);
+  return Number.isNaN(at.getTime()) ? undefined : at.toISOString();
+}
+
+const asDay = {
+  read: (text: string): string | undefined => text,
+  spell: (day: string): string => day,
+};
+const fromInstant = {
+  read: (text: string) => dayStart(text),
+  spell: (instant: string) => dayText(new Date(instant)),
+};
+/** The moment after the last day stands for that day. */
+const beforeInstant = {
+  read: (text: string) => dayStart(text, 1),
+  spell: (instant: string) => dayText(new Date(new Date(instant).getTime() - 1)),
+};
+
+/** Two days and every one between them.  The days are the user's own: with `instants` the
+ *  range starts where the first one does and ends, not included, where the last one is over. */
+export function DateRange({
+  legend,
+  fromLabel,
+  toLabel,
+  from,
+  last,
+  instants = false,
+  onFrom,
+  onLast,
+  "data-testid": testid,
+}: {
+  legend: React.ReactNode;
+  fromLabel: string;
+  toLabel: string;
+  from: string | null | undefined;
+  last: string | null | undefined;
+  instants?: boolean;
+  onFrom: (value: string | null) => void;
+  onLast: (value: string | null) => void;
+  "data-testid"?: string;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm font-medium leading-none">{legend}</legend>
+      <div className="flex items-center gap-2">
+        <DraftInput
+          type="date"
+          aria-label={fromLabel}
+          value={from}
+          none={null}
+          {...(instants ? fromInstant : asDay)}
+          onChange={onFrom}
+          {...(testid ? { "data-testid": `${testid}-from` } : {})}
+        />
+        <span aria-hidden>–</span>
+        <DraftInput
+          type="date"
+          aria-label={toLabel}
+          value={last}
+          none={null}
+          {...(instants ? beforeInstant : asDay)}
+          onChange={onLast}
+          {...(testid ? { "data-testid": `${testid}-to` } : {})}
+        />
+      </div>
+    </fieldset>
+  );
+}
+
+/** Whether a state is away from the value it starts with.  No value and an empty one are
+ *  the same, and the order of a list does not count. */
+export function differs(value: unknown, start: unknown): boolean {
+  const text = (v: unknown): string =>
+    v === null || v === undefined ? "" : Array.isArray(v) ? [...v].sort().join("\n") : String(v);
+  return text(value) !== text(start);
+}
+
+/** The controls of a list: a search landmark, with a button that puts them all back while one
+ *  of them filters. */
+export function FilterBar({
+  label,
+  clearLabel,
+  changed,
+  onClear,
+  children,
+  "data-testid": testid,
+}: {
+  label: string;
+  clearLabel: React.ReactNode;
+  changed: boolean;
+  onClear: () => void;
+  children?: React.ReactNode;
+  "data-testid"?: string;
+}) {
+  const bar = React.useRef<HTMLDivElement>(null);
+  return (
+    <div
+      role="search"
+      aria-label={label}
+      ref={bar}
+      tabIndex={-1}
+      className="flex flex-col gap-3 outline-none sm:flex-row sm:flex-wrap sm:items-end sm:*:min-w-44"
+      {...(testid ? { "data-testid": testid } : {})}
+    >
+      {children}
+      {changed && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="self-start sm:min-w-0! sm:self-auto"
+          onClick={() => {
+            // The button goes away: the focus stays with the controls.
+            bar.current?.focus();
+            onClear();
+          }}
+          {...(testid ? { "data-testid": `${testid}-clear` } : {})}
+        >
+          {clearLabel}
+        </Button>
+      )}
+    </div>
+  );
+}

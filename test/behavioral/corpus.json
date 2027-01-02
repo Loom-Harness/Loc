@@ -250,6 +250,14 @@
       "textProbe": "upload-time"
     },
     {
+      "name": "filter-bar-ui",
+      "ddd": "test/behavioral/filter-bar-ui/filter-bar-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "filter-bar"
+    },
+    {
       "name": "list-filter-ui",
       "ddd": "test/behavioral/list-filter-ui.ddd",
       "api": false,

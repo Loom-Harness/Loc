@@ -1,0 +1,121 @@
+// The filters of a list and the controls outside a form, which only a browser
+// can show: what each control sends, what the address says, and what Back,
+// another time zone, the keyboard, a phone and a second language do.  Booted by
+// `run-ui.mjs` (`textProbe: "filter-bar"`).
+system FilterBarUi {
+  subdomain Work {
+    context Tasks has handlers {
+      enum Status { Open, Blocked, Done }
+      aggregate Person has crud { name: string  derived display: string = name }
+      aggregate Task has crud {
+        title: string
+        status: Status
+        cost: money
+        done: bool
+        due: datetime?
+        day: date?
+        effort: int?
+        assignee: Person id?
+        derived display: string = title
+      }
+      query FindTask {
+        q: string?  status: Status[]?  done: bool?  assignee: Person id?
+        dueFrom: datetime?  dueBefore: datetime?  dayFrom: date?  dayTo: date?
+        effortFrom: int?  costTo: money?
+      }
+      criterion Found(
+        q: string?, status: Status[]?, done: bool?, assignee: Person id?,
+        dueFrom: datetime?, dueBefore: datetime?, dayFrom: date?, dayTo: date?,
+        effortFrom: int?, costTo: money?
+      ) of Task =
+        (q == null or this.title.contains(q))
+        and (status == null or status.contains(this.status))
+        and (done == null or this.done == done)
+        and (assignee == null or this.assignee == assignee)
+        and (dueFrom == null or this.due >= dueFrom)
+        and (dueBefore == null or this.due < dueBefore)
+        and (dayFrom == null or this.day >= dayFrom)
+        and (dayTo == null or this.day <= dayTo)
+        and (effortFrom == null or this.effort >= effortFrom)
+        and (costTo == null or this.cost <= costTo)
+      queryHandler FindTask(query: FindTask): Task paged {
+        let result = Task.all(Found(
+          query.q, query.status, query.done, query.assignee, query.dueFrom, query.dueBefore,
+          query.dayFrom, query.dayTo, query.effortFrom, query.costTo
+        ))
+        return result
+      }
+    }
+  }
+  api CoreApi has routes(of: Work) { route GET "/task-find" send Tasks.FindTask }
+  ui WebApp has pages(of: [CoreApi]), home {
+    page Filtered {
+      route: "/filtered"
+      state persist: url {
+        q: string?
+        status: Status[]?
+        done: bool?
+        assignee: Person id?
+        dueFrom: datetime?
+        dueBefore: datetime?
+        dayFrom: date?
+        dayTo: date?
+        effortFrom: int?
+        costTo: money?
+        pageNum: int = 1
+      }
+      action more() { pageNum := pageNum + 1 }
+      body: Stack {
+        FilterBar { page: pageNum, testid: "bar",
+          Field { "Search", bind: q, testid: "f-q" },
+          SelectField { label(Task.status), bind: status, multiple: true, testid: "f-status" },
+          SelectField { label(Task.done), bind: done, testid: "f-done" },
+          SelectField { label(Task.assignee), bind: assignee, testid: "f-assignee" },
+          DateRangeField { label(Task.due), from: dueFrom, before: dueBefore, testid: "f-due" },
+          DateRangeField { label(Task.day), from: dayFrom, to: dayTo, testid: "f-day" },
+          NumberField { "Effort from", bind: effortFrom, testid: "f-effort" },
+          NumberField { "Cost to", bind: costTo, testid: "f-cost" } },
+        Button { "Next", onClick: more, testid: "f-next" },
+        QueryView {
+          of: CoreApi.findTask(
+            q: q, status: status, done: done, assignee: assignee, dueFrom: dueFrom,
+            dueBefore: dueBefore, dayFrom: dayFrom, dayTo: dayTo, effortFrom: effortFrom,
+            costTo: costTo, page: pageNum, pageSize: 2, sortKey: "title", sortDir: "asc"),
+          data: rows => For { each: rows, row => Text { row.title, testid: "f-row" } }
+        }
+      }
+    }
+    // The same controls by themselves, over states of the page alone.
+    page Controls {
+      route: "/controls"
+      state {
+        text: string?
+        amount: int?
+        big: long?
+        size: string?
+        sizes: string[] = []
+        one: Status = Status.Open
+        sure: bool = false
+        day: date?
+      }
+      body: Stack {
+        Field { "Text", bind: text, testid: "c-text" },
+        NumberField { "Amount", bind: amount, testid: "c-amount" },
+        NumberField { "Big", bind: big, testid: "c-big" },
+        SelectField { "Size", bind: size, options: ["Small", "Large"], testid: "c-size" },
+        SelectField { "Sizes", bind: sizes, options: ["Small", "Large"], multiple: true, testid: "c-sizes" },
+        SelectField { "One", bind: one, testid: "c-one" },
+        DateField { "Day", bind: day, error: day == null ? "Pick a day" : "", testid: "c-day" },
+        Text { text == null and amount == null and big == null and size == null ? "nothing" : "something", testid: "c-held" },
+        Text { one == Status.Done ? "done" : "not done", testid: "c-chosen" },
+        FilterBar { testid: "c-bar", Toggle { "Sure", bind: sure, testid: "c-sure" } }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource workState { for: Tasks, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Tasks], resources: [workState], serves: CoreApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { CoreApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain { term Task { plural: Tasks }  term Person { plural: People } }

@@ -184,6 +184,9 @@ const NON_TEXT_PRIMITIVES: Record<string, string> = {
   PasswordField: "form input — no body text literal",
   MultilineField: "form input — no body text literal",
   SelectField: "form input — no body text literal",
+  DateField: "form input — no body text literal",
+  DateRangeField: "form input — no body text literal",
+  FilterBar: "the controls of a list — its words are chrome",
   FileUpload: "form input — no body text literal",
   Toggle: "form input — no body text literal",
   // Structural / data / control — no caller text literal in text position.

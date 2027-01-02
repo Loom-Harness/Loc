@@ -424,6 +424,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Every shared-walker target implements renderChildrenSlot or is React; HEEx dispatches Slot through its own def.heex (heex-walker-core.ts:1188). (svelte-target.ts:411, vue-target.ts:420, angular-target.ts:602, feliz-target.ts:913, flutter-target.ts:973 (react is in JSX_CHILDREN_PROP_FRAMEWORKS))",
   },
 
+  "src/generator/_walker/primitives/inputs.ts#emitFilterControl": {
+    guardedBy: ["loom.target-frozen-unsupported", "loom.ui-control-binding"],
+    note: "a frozen target refuses the three controls, and one without its bindings is refused everywhere",
+  },
   "src/generator/_walker/primitives/org-switch.ts#emitOrgSwitch": {
     guardedBy: ["loom.target-frozen-unsupported"],
   },
@@ -1589,6 +1593,12 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/react/page-user.ts#withoutSession": {
     invariant:
       "`withoutSession` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
+  "src/generator/react/url-state.ts#urlStateTable": {
+    guardedBy: ["loom.state-url-field-invalid"],
+  },
+  "src/generator/react/walker/filter-controls.ts#options": {
+    guardedBy: ["loom.ui-control-binding"],
   },
   "src/generator/sql-pg-expr.ts#renderSqlScalarExpr": {
     invariant:

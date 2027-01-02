@@ -82,6 +82,7 @@ import { emitIdLink } from "./primitives/id-link.js";
 import {
   emitField,
   emitFileUpload,
+  emitFilterControl,
   emitMultilineField,
   emitNumberField,
   emitPasswordField,
@@ -319,6 +320,26 @@ export const WALKER_PRIMITIVES: Record<string, PrimitiveDef> = {
     admissibleInSource: true,
     tsx: emitSelectField,
     a11y: { labelled: "associate" },
+  },
+  DateField: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitFilterControl,
+    a11y: { labelled: "associate" },
+  },
+  // Two day inputs in a group its label names.
+  DateRangeField: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitFilterControl,
+    a11y: { role: "group", labelled: "associate" },
+  },
+  // The controls that narrow a list: a search landmark.
+  FilterBar: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitFilterControl,
+    a11y: { landmark: "search", needsName: true },
   },
   // A standalone file-upload input bound to a `File`-typed state field.
   // The JSX frontends POST the file to `/files` and bind the returned FileRef;

@@ -78,6 +78,7 @@ import {
 import { nameFrom, navigator, refusalToast, typeFrom } from "../name-from.js";
 import { givenObject, opDialogNames } from "../op-dialog.js";
 import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
+import { pickerFailure } from "../picker-failure.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
@@ -1094,11 +1095,6 @@ interface FieldArraySpec {
  *  frontend and pack; a frozen one keeps its pre-selected first value). */
 function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
-}
-
-/** A picker whose options did not load has nothing to pick, and says why. */
-function pickerFailure(ctx: WalkContext, read: string, testId: string): string {
-  return `{ ${read}.isError && (<${nameFrom(ctx, "../lib/read-failure", "ReadFailure")} error={${read}.error} onRetry={() => { void ${read}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
 }
 
 /** Whether the pack's datetime control takes an instant. */

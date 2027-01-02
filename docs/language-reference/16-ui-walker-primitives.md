@@ -34,7 +34,10 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Layout | `Divider` | 0 | `label` | `role="separator"` |
 | Layout | `Dropdown` | container — the menu items | `trigger`, `label`, `empty` | menu button: `trigger:` and `label:` required; see below |
 | Inputs | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle` | 1 — label | `bind`, `error` | controlled against a `state` field |
-| Inputs | `SelectField` | 1 — label | `bind`, `options`, `error` | `options:` is a string-array expression |
+| Inputs | `SelectField` | 1 — label | `bind`, `options`, `multiple`, `error` | `options:` is a string-array expression; without it, and for several values, see [`FilterBar`](#filterbar--the-filters-of-a-list) |
+| Inputs | `DateField` | 1 — label | `bind`, `error` | a `date` state field; React with `shadcn` only |
+| Inputs | `DateRangeField` | 1 — label | `from`, `to`, `before` | two days; React with `shadcn` only |
+| Inputs | `FilterBar` | container — the controls | `page` | `role="search"`; React with `shadcn` only |
 | Inputs | `FileUpload` | 1 — label | `bind`, `error` | `bind:` must be a `File` state field |
 | Display | `Heading` | 1 — text | `level`, `size`, `weight`, `gradient` | |
 | Display | `Text`, `Bold`, `Italic`, `InlineCode` | 1 — text | — | |
@@ -834,6 +837,61 @@ OutlinedButton.icon(icon: const Icon(Icons.upload_file), label: Text(t('page.Inp
 ```
 
 The inputs carry the `labelled: "associate"` a11y contract — every pack renders a real `<label>` association (Mantine's `label=`, a `<label>` wrapper on shadcn/Svelte, `<mat-label>` on Angular Material).
+
+On React with `shadcn` an input may bind a state that can hold no value (`size: int?`): emptying it sets `null`, and `SelectField` offers "—" for it.
+
+## `FilterBar` — the filters of a list
+
+A `FilterBar` holds the controls that narrow a list. React with `shadcn` renders it; a frozen frontend or pack refuses it, and the parts that came with it, as `loom.target-frozen-unsupported`.
+
+```ddd
+page Board {
+  route: "/board"
+  state persist: url {
+    q: string?  status: Status[]?  done: bool?  assignee: Person id?
+    dueFrom: datetime?  dueBefore: datetime?  costTo: money?  pageNum: int = 1
+  }
+  body: Stack {
+    FilterBar { page: pageNum,
+      Field { "Search", bind: q },
+      SelectField { label(Task.status), bind: status, multiple: true },
+      SelectField { label(Task.done), bind: done },
+      SelectField { label(Task.assignee), bind: assignee },
+      DateRangeField { label(Task.due), from: dueFrom, before: dueBefore },
+      NumberField { "Cost to", bind: costTo } },
+    QueryView {
+      of: CoreApi.findTask(q: q, status: status, done: done, assignee: assignee, dueFrom: dueFrom,
+        dueBefore: dueBefore, costTo: costTo, page: pageNum, pageSize: 20),
+      data: rows => For { each: rows, row => Text { row.title } } }
+  }
+}
+```
+
+```tsx
+<FilterBar label={ t("chrome.filters", "Filters") } clearLabel={<>{t("chrome.clearFilters", "Clear")}</>}
+  changed={ differs(q, undefined) || differs(status, undefined) || … }
+  onClear={ () => { setQ(undefined); setStatus(undefined); …; setPageNum(1); } }>
+  <div …><Label …>{t("page.Board.inputLabel.j0itop", "Search")}<DraftInput value={ q } none={ null } read={ (text) => text } onChange={ (v) => { setQ(v); setPageNum(1); } } /></Label></div>
+  <div …><Label …>{t("Tasks.Task.field.status", "Status")}<ChoiceList value={ status } options={ ["Open","Done"].map((v) => ({ value: v, label: statusLabel(v) })) } none={ t("chrome.anyOption", "Any") } empty={ null } onChange={ (v) => { setStatus(v); setPageNum(1); } } /></Label></div>
+  …
+```
+
+- **A change** puts the list back on its first page: `page:` names the state field of the page number, and both are set in one step. Where the page's [address holds its state](15-ui-pages-structure.md#state-in-the-address), that is one step Back undoes.
+- **Typing**: `Field`, `NumberField` and the day inputs keep the text while it is typed and set the state after a pause of 300 ms, on Enter, or when the input is left. A text that is no value of the field is marked and not set; leaving the input puts the last value back.
+- **Clear** sets every state the bar's controls bind to the value it starts with. The button shows while one of them differs.
+- A `FilterBar` takes `Field`, `SelectField`, `NumberField`, `DateField`, `DateRangeField` and `Toggle`. Its words are chrome entries of the catalog (`chrome.filters`, `chrome.clearFilters`, `chrome.anyOption`).
+
+These controls stand anywhere on a page, with or without a bar:
+
+| Control | Binds | Shows |
+|---|---|---|
+| `SelectField` without `options:` | an enum, a `bool`, a reference (`Person id`) | the enum's values, Yes and No, or the records of the aggregate, as a form's picker does |
+| `SelectField { …, multiple: true }` | a list (`Status[]`, `Status[]?`) | a menu with a tick per value |
+| `DateField` | `date`, `date?` | a day input |
+| `DateRangeField { from:, to: }` | two `date?` | two days, both included |
+| `DateRangeField { from:, before: }` | two `datetime?` | two days in the user's time zone: `from:` is the start of the first day, `before:` the start of the day after the last one |
+
+A select over a state that may hold no value has an option for that: "Any" in a `FilterBar`, "—" elsewhere. A binding of another type is `loom.ui-control-binding`.
 
 ## Design-pack divergence (`pack`)
 

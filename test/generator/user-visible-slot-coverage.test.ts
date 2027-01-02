@@ -336,6 +336,20 @@ const PROBES: readonly Probe[] = [
     sentinels: { inputLabel: "SlotSelectFieldLabel" },
   },
   {
+    primitive: "DateField",
+    body: `DateField { "SlotDateFieldLabel", bind: day }`,
+    state: `state { day: date? }`,
+    sentinels: { inputLabel: "SlotDateFieldLabel" },
+    onlyTargets: ["shadcn"],
+  },
+  {
+    primitive: "DateRangeField",
+    body: `DateRangeField { "SlotDateRangeLabel", from: first, to: last }`,
+    state: `state { first: date?  last: date? }`,
+    sentinels: { inputLabel: "SlotDateRangeLabel" },
+    onlyTargets: ["shadcn"],
+  },
+  {
     primitive: "Toggle",
     body: `Toggle { "SlotToggleLabel", bind: flag }`,
     state: `state { flag: bool = false }`,

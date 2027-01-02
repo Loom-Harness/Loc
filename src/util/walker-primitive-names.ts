@@ -53,6 +53,9 @@ export const WALKER_LAYOUT_PRIMITIVES: ReadonlySet<string> = new Set([
   "Toggle",
   "MultilineField",
   "SelectField",
+  "DateField",
+  "DateRangeField",
+  "FilterBar",
   "FileUpload",
   // Display.
   "Loader",
@@ -214,13 +217,15 @@ export const WALKER_PRIMITIVE_SLOTS: ReadonlyMap<string, WalkerPrimitiveSlots> =
   ["OperationForm", { max: 1, slots: "the operation reference" }],
   ["WorkflowForm", { max: 1, slots: "the workflow" }],
   ["DestroyForm", { max: 1, slots: "the record" }],
-  // The seven controlled inputs read positional 0 as the field LABEL.
+  // The controlled inputs read positional 0 as the field LABEL.
   ["Field", { max: 1, slots: "label" }],
   ["NumberField", { max: 1, slots: "label" }],
   ["PasswordField", { max: 1, slots: "label" }],
   ["Toggle", { max: 1, slots: "label" }],
   ["MultilineField", { max: 1, slots: "label" }],
   ["SelectField", { max: 1, slots: "label" }],
+  ["DateField", { max: 1, slots: "label" }],
+  ["DateRangeField", { max: 1, slots: "label" }],
   ["FileUpload", { max: 1, slots: "label" }],
 
   // --- Named-argument-only shapes -----------------------------------------

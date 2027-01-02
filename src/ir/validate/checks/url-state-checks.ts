@@ -11,6 +11,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { LINK_TENANT_PARAM } from "../../../util/principal.js";
 import { RETURN_TO_PARAM, SIGN_IN_FAILED_PARAM } from "../../../util/return-to.js";
 import type { EnrichedLoomModel, PageIR, UiIR } from "../../types/loom-ir.js";
+import { allHostBodies } from "../../util/bodies.js";
 import { storeInitNonConstant } from "../../util/store-init.js";
 import { urlFieldShape, urlState } from "../../util/url-state.js";
 import { walkExprDeep } from "../../util/walk.js";
@@ -27,10 +28,13 @@ const APP_PARAMS: ReadonlyMap<string, string> = new Map([
 /** The states `page` binds a password input to. */
 function passwordFields(page: PageIR): Set<string> {
   const names = new Set<string>();
-  walkExprDeep(page.body, (e) => {
-    if (e.kind !== "call" || e.name !== "PasswordField") return;
-    const bound = e.args[(e.argNames ?? []).indexOf("bind")];
-    if (bound?.kind === "ref") names.add(bound.name);
+  allHostBodies(page, (b) => {
+    if (b.form !== "expr") return;
+    walkExprDeep(b.expr, (e) => {
+      if (e.kind !== "call" || e.name !== "PasswordField") return;
+      const bound = e.args[(e.argNames ?? []).indexOf("bind")];
+      if (bound?.kind === "ref") names.add(bound.name);
+    });
   });
   return names;
 }
@@ -55,8 +59,8 @@ export function validateUrlState(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         const passwords = passwordFields(page);
         for (const f of fields) {
           const { name } = f;
-          const refuse = (code: LoomDiagnostic["code"], message: string): void => {
-            diags.push({ severity: "error", code, message, source });
+          const refuse = (as: LoomDiagnostic["code"], message: string): void => {
+            diags.push({ severity: "error", code: as, message, source });
           };
           if (!urlFieldShape(f.type))
             refuse(

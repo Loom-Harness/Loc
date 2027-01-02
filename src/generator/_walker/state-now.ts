@@ -25,11 +25,17 @@ export interface StateNow {
   readonly derived: ReadonlyMap<string, ExprIR>;
   /** The states the page's address holds. */
   readonly inAddress: ReadonlySet<string>;
+  /** The states by name, for a control that puts one back to where it starts. */
+  readonly starts: ReadonlyMap<string, { readonly init?: ExprIR }>;
 }
 
 /** Plans the cells of a page or component. */
 export function planStateNow(host: {
-  readonly state: readonly { readonly name: string; readonly persist?: "url" }[];
+  readonly state: readonly {
+    readonly name: string;
+    readonly persist?: "url";
+    readonly init?: ExprIR;
+  }[];
   readonly derived: readonly DerivedIR[];
   readonly actions: readonly ActionIR[];
   readonly body: ExprIR;
@@ -80,7 +86,8 @@ export function planStateNow(host: {
   walkExprStmtsDeep(host.body, statement);
   for (const n of read) if (awaits || written.has(n)) cells.add(n);
   const inAddress = new Set(host.state.filter((s) => s.persist === "url").map((s) => s.name));
-  return { cells, derived, inAddress };
+  const starts = new Map(host.state.map((s) => [s.name, s] as const));
+  return { cells, derived, inAddress, starts };
 }
 
 /** `render` with `ctx` inside or outside an action's statements.  What a

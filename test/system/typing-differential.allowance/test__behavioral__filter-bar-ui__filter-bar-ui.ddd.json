@@ -1,0 +1,3 @@
+{
+  "test/behavioral/filter-bar-ui/filter-bar-ui.ddd :: ir-differs": {"n": 4, "why": "the `null` of each comparison with an optional state (`text == null`): lowering gives a bare null p:string, the pass never?"}
+}
