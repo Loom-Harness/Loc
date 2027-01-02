@@ -108,7 +108,6 @@ function fileEnding(out: Map<string, string>, suffix: string): string {
   return out.get(key)!;
 }
 
-const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const sorted = (xs: Iterable<string>): string[] => [...xs].sort();
 const all = (re: RegExp, s: string): string[] => [...s.matchAll(re)].map((m) => m[1]!);
 
@@ -250,7 +249,7 @@ function fromDotnet(out: Map<string, string>): Published {
         errors[m[2]!] = [m[1] === "ProblemResponse" ? "ProblemDetails" : m[1]!];
       }
     }
-    ops[op] = { success: lowerFirst(success), successTags: all(/, "([^"]+)"\)\]/g, attrs), errors };
+    ops[op] = { success: success, successTags: all(/, "([^"]+)"\)\]/g, attrs), errors };
   }
   return { ops, problems: {} };
 }
@@ -282,7 +281,7 @@ function fromElixir(out: Map<string, string>): Published {
       errors[m[1]!] = sorted(all(/Schemas\.(\w+)/g, m[2]!));
     }
     ops[op] = {
-      success: lowerFirst(successAlias),
+      success: successAlias,
       successTags: all(
         /type: %OpenApiSpex\.Schema\{type: :string, enum: \["([^"]+)"\]\}/g,
         moduleFile(successAlias),

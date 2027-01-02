@@ -83,7 +83,7 @@ loom.applier-impure-call @ 06-behavior-and-statements.md#applye-event--the-event
 nothing to write @ 03-domain-modeling.md#event-sourced-aggregates--persistedas-eventlog <= Always runs the create action; there is no field-setting factory, and tests build state through the action.
 nothing to write @ 02-systems-and-topology.md#realization-axes <= The one realization axis; each backend has one directory layout.
 loom.resource-layout-on-event-sourced @ 14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing <= An entry naming a `persistedAs: eventLog` aggregate is a compile error: event sourcing stays on the aggregate header and `shape:` applies to state-stored aggregates only.
-nothing to write @ 14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing <= A layout refusal points at the binding, and a binding's `shape:` may change the API (a `document` list returns a bare array, not the paged envelope).
+nothing to write @ 14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing <= A layout refusal points at the binding, and a binding's `shape:` does not change the API (every list answers the paged envelope).
 loom.inheritance-shared-below-own @ 08-inheritance-and-polymorphism.md#backend-gating--validation <= A `sharedTable` entry below a base stored as `ownTable` is an error.
 nothing to write @ not built <= `Order.asOf(id, date)`.
 nothing to write @ 04-type-system.md#primitive-scalars <= `money` is a permanent alias of `decimal(19, 4)`; it is not the built-in `Money`, which differs by its capital letter.
