@@ -19,6 +19,7 @@ import type {
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { contextReadsTenantContext, registryContextName } from "../../util/current-tenant.js";
 import { lifecycleGates } from "../../util/op-gates.js";
+import { writeGateLine } from "../../util/policy-lines.js";
 import { aggregateIsEventSourced } from "../../util/resolve-resource.js";
 import { isRegistry, registryDecl, registryOf } from "../../util/tenancy-registry.js";
 import {
@@ -478,8 +479,7 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
       const registry = ctx.aggregates.find((a) => isRegistry(tenancy, ctx.name, a.name));
       if (!registry || registry.isAbstract) continue;
       const writeGated =
-        ROOT_CREATE_GATED_BY_WRITE_RULE &&
-        (ctx.policyWriteGates ?? []).some((g) => g.aggregate === registry.name);
+        ROOT_CREATE_GATED_BY_WRITE_RULE && writeGateLine(ctx, registry.name) !== undefined;
       if (writeGated) continue;
       const creates = [
         ...new Set(
@@ -788,6 +788,17 @@ export function validateTenancy(
               name: agg.name,
               owned: "'is tenantOwned'",
             }),
+            source: `${ctx.name}/${agg.name}`,
+            origin: agg.origin,
+          });
+        }
+        // The caller's own row is found by the registry's reads, and an abstract
+        // base's rows are read and written as its subtypes, which are no registry.
+        if (classifyTenantStance(agg, ctx.name, sys) === "registry" && agg.isAbstract) {
+          diags.push({
+            severity: "error",
+            code: "loom.tenancy-registry-abstract",
+            message: diagMessage("loom.tenancy-registry-abstract", { name: agg.name }),
             source: `${ctx.name}/${agg.name}`,
             origin: agg.origin,
           });

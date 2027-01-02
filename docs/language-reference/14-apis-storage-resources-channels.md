@@ -392,6 +392,8 @@ deployable shipSvc   { platform: node  contexts: [Shipping]  serves: ShippingApi
 deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi    … }  // loom.serves-context-unhosted
 ```
 
+A context with aggregates, workflows, projections, handlers or domain services that no backend deployable lists in `contexts:` is not generated at all: no tables, no routes, no code. The build warns (`loom.hosted-nowhere`). A context of types alone needs no host.
+
 A ui renders a form only where the server it targets serves what the form reads: a `<X> id` field's picker lists X with `GET /<x>`, so a form over an unrouted list is `loom.ui-aggregate-unserved`.
 
 A deployable mounts each method and path once. Two routes it serves with the same method and path (path parameters compare by position) are refused with **`loom.serves-route-duplicate`**, one diagnostic per pair of apis naming every shared route; serving two apis that scaffold the same subdomain is the usual way to get there:
@@ -676,6 +678,8 @@ resource ordersState {
 CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
+
+`Order.search(code, note)` indexes the words of string fields together, for a [word search](10-repositories-and-queries.md#word-search--matches) over the same fields in the same order; a field that is not a string is `loom.resource-index-not-text`.
 
 An entry goes on the table that holds the field. A subtype of a `sharedTable` hierarchy is indexed on the shared table, and a field of an `ownTable` abstract base on each concrete subtype's table. An entry no table column can carry is `loom.resource-index-no-column`: a field of an aggregate stored as an event stream or a JSON document, of a part folded into an `embedded` root, or a value object or collection that a relational table spreads over several columns or a child table.
 

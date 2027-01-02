@@ -152,6 +152,9 @@ export interface IndexShape {
    *  column for the containment operator `@>` alone (`jsonb_path_ops`), the
    *  question the lookup of a file's holders asks (`fileIndexes`). */
   using?: "gin";
+  /** The words of the text columns together, for `matches(q, …)`: a `gin` index
+   *  over `wordVectorSql` (`src/util/word-search.ts`). */
+  words?: true;
   /** On a unique index over a nullable `tenant_id`: two rows without a tenant and
    *  with one key are the same row (`NULLS NOT DISTINCT`). */
   nullsNotDistinct?: true;

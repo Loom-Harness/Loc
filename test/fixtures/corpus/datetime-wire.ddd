@@ -127,6 +127,8 @@ system DatetimeWire {
 
     // The join target goes ABSENT: `softDelete` hides the annex from its own
     // repository, so slot B's joined `venueOpenedAt` has no row to read.
+    // On a live row `restore` changes nothing; on a deleted one see `soft-delete-restore`.
+    BookingApi.restoreVenue(id: annex.id)
     BookingApi.softDeleteVenue(id: annex.id)
     let board = BookingApi.listSlotBoard()
     expect(board.items.count()).toBe(2)
@@ -155,9 +157,6 @@ system DatetimeWire {
 
     // The rest of the route surface, so every derived route has a caller —
     // and the UPDATE ingress path truncates like create and the op param do.
-    // `restore()` cannot reach the soft-deleted row it is for — the SAME RS-27
-    // shape `projection-agg-filters` records — so it answers 404 here.
-    expect(BookingApi.restoreVenue(id: annex.id)).toThrow(404)
     BookingApi.updateVenue(id: hall.id, name: "Hall", openedAt: "2024-03-01T08:00:00.2509Z", capacity: 40, fee: 2.5)
     expect(BookingApi.getVenueById(id: hall.id).openedAt).toBe("2024-03-01T08:00:00.250Z")
     BookingApi.updateSlot(id: b.id, label: "B", startsAt: "2024-03-01T10:20:31Z", venueId: hall.id)

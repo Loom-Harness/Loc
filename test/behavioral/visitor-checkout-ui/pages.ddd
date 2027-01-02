@@ -1,0 +1,47 @@
+ui Web has pages(of: [ShopApi]) {
+  store Basket persist: local {
+    state { bike: string = "" }
+    action hold(b: string) { bike := b }
+  }
+  page Window {
+    route: "/"
+    requires true
+    action take() { Basket.hold("Tourer") }
+    body: Stack {
+      Stack { Text { Basket.bike }, testid: "window-basket" },
+      Button { "Take it", onClick: take, testid: "window-take" }
+    }
+  }
+  page Pay {
+    route: "/pay"
+    action card() { match await ShopApi.startCheckout(bike: Basket.bike, pay: Card { token: "t-1", slot: lateEvening }) { Ok => navigate("/sales") } }
+    action later() { match await ShopApi.startCheckout(bike: Basket.bike, pay: Later { }) { Ok => navigate("/sales") } }
+    body: Stack {
+      Stack { Text { Basket.bike }, testid: "pay-basket" },
+      Button { "Card", onClick: card, testid: "pay-card" },
+      Button { "Later", onClick: later, testid: "pay-later" }
+    }
+  }
+  page Form {
+    route: "/form"
+    body: Stack { WorkflowForm { ShopApi.startCheckout } }
+  }
+  page Look(id: Sale id) {
+    route: "/look/:id"
+    use sale = ShopApi.getSaleById(id: id)
+    body: Stack { Text { sale.data.paid }, testid: "look-paid" }
+  }
+  // Links whose target is the address's own text.
+  page Links(name: string) {
+    route: "/links/:name"
+    requires true
+    action go() { navigate(name) }
+    body: Stack {
+      Stack { Text { name }, testid: "links-name" },
+      Stack { Anchor { "there", to: name }, testid: "links-there" },
+      Stack { Anchor { "under", to: Links(name) }, testid: "links-under" },
+      Stack { Anchor { "outside", to: "https://example.com/terms" }, testid: "links-outside" },
+      Button { "Go", onClick: go, testid: "links-go" }
+    }
+  }
+}

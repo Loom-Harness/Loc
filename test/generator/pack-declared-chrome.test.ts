@@ -260,6 +260,11 @@ const NOT_USER_VISIBLE: ReadonlyArray<{ text: string; reason: string }> = [
     reason: "a TypeScript intersection type — the `>…<` match spans two generic argument lists",
   },
   { text: "= FieldPath", reason: "TypeScript default type argument" },
+  { text: "= Omit", reason: "a TypeScript type between two generic argument lists" },
+  {
+    text: "(props: ChoiceProps",
+    reason: "a TypeScript parameter type between two generic argument lists",
+  },
   {
     text: "| null, turn: number): Promise",
     reason: "a TypeScript signature between two generic argument lists",

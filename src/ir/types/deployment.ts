@@ -110,6 +110,9 @@ export interface ResourceIR extends Sourced {
 export interface ManualIndexIR {
   entity: string;
   columns: readonly string[];
+  /** `Task.search(title, note)`: the words of the fields together, in the order
+   *  written (`src/util/word-search.ts`).  Named `<table>_<cols>_search_idx`. */
+  search?: true;
 }
 
 export type ResourceKind =

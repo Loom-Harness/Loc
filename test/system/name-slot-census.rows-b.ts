@@ -100,6 +100,10 @@ export const ROWS_B: Record<string, SlotRow> = {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(thing("aggregate Thing has crud(nope: 1) { name: string }"), "nope"),
   },
+  "MacroArgCall.name": {
+    resolves: "loom.macro-arg-kind-mismatch",
+    fixture: fx(thing("aggregate Thing has crud(requires: nope()) { name: string }"), "nope"),
+  },
   "MacroArgRef.ref": {
     resolves: "loom.macro-arg-unresolved-ref",
     fixture: fx(thing("aggregate Thing has crud(requires: Nope) { name: string }"), "Nope"),

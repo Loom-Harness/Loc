@@ -160,6 +160,9 @@ interface ProblemMembers {
   code: string;
 }
 
+/** The names the body keeps for itself: a declared field of one is in `params` alone. */
+type ReservedMember = keyof ProblemMembers | "params";
+
 /** Answer a refusal as `application/problem+json` (RFC 9457).  A standard member
  *  wins over a declared field of the same name.  The response keeps the declared
  *  fields' types, so hono checks them against the schema the route declares. */
@@ -168,7 +171,7 @@ export function answerProblem<S extends ContentfulStatusCode, F extends ProblemP
   status: S,
   problem: Problem<F>,
   headers: Readonly<Record<string, string>> = {},
-): Response & TypedResponse<Omit<F, keyof ProblemMembers> & ProblemMembers, S, "json"> {
+): Response & TypedResponse<Omit<F, ReservedMember> & ProblemMembers, S, "json"> {
   const { type = "about:blank", title, detail, code, params, fields, errors } = problem;
   const body = {
     ...fields,

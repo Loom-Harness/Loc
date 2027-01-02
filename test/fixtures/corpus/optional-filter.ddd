@@ -2,13 +2,20 @@
 // reads no column on its left side, so it is decided per call.  One criterion,
 // read two ways: as the query of `Search`, and in memory by the guard of
 // `claim`.  A present parameter filters; an absent one admits every row.
+//
+// What follows the null test is built only for a present parameter: a method call
+// on it (`text.toLower()`) and a reference list's membership test.  `ByTime` reads the
+// same test in a projection, one row per instant.
 system OptionalFilterSys {
   subdomain Shop {
     context Orders has handlers {
+      aggregate Shelf is optimisticallyConcurrent, has crud { label: string }
       aggregate Item is optimisticallyConcurrent, has crud {
+        shelves: Shelf id[]
         category: string
         tag: string
         claimed: bool
+        at: datetime
         operation claim(wantCategory: string?, wantTag: string?) {
           precondition ItemBy(wantCategory, wantTag)
           claimed := true
@@ -16,6 +23,34 @@ system OptionalFilterSys {
       }
       criterion ItemBy(category: string?, tag: string?) of Item =
         (category == null or this.category == category) and (tag == null or this.tag == tag)
+      criterion Labelled(text: string?) of Item =
+        text == null or this.category.toLower().contains(text.toLower())
+      criterion Named(text: string?, free: bool) of Item =
+        not this.claimed and (text != null and free and this.category.startsWith(text.trim()))
+      criterion OnShelf(shelf: Shelf id?) of Item = shelf == null or this.shelves.contains(shelf)
+      query LabelQuery { text: string? }
+      queryHandler Label(query: LabelQuery): Item paged {
+        let r = Item.all(Labelled(query.text))
+        return r
+      }
+      query NameQuery { text: string?  free: bool }
+      queryHandler Name(query: NameQuery): Item paged {
+        let r = Item.all(Named(query.text, query.free))
+        return r
+      }
+      query ShelfQuery { shelf: Shelf id? }
+      queryHandler Shelved(query: ShelfQuery): Item paged {
+        let r = Item.all(OnShelf(query.shelf))
+        return r
+      }
+      projection ByTime(text: string?) {
+        at: datetime
+        items: int
+        from Item as i
+        where text == null or i.category.toLower().contains(text.toLower())
+        group by i.at
+        select at = i.at, items = count()
+      }
       query SearchQuery {
         category: string?
         tag: string?
@@ -28,6 +63,9 @@ system OptionalFilterSys {
   }
   api ShopApi has routes(of: Shop) {
     route GET "/search" send Orders.SearchQuery
+    route GET "/label" send Orders.LabelQuery
+    route GET "/name" send Orders.NameQuery
+    route GET "/shelved" send Orders.ShelfQuery
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
@@ -40,14 +78,27 @@ system OptionalFilterSys {
   }
 
   test e2e "an absent filter admits every row and a present one narrows" against d {
-    let a = ShopApi.createItem(category: "book", tag: "new", claimed: false)
-    let b = ShopApi.createItem(category: "book", tag: "used", claimed: false)
-    let c = ShopApi.createItem(category: "pen", tag: "new", claimed: false)
+    let top = ShopApi.createShelf(label: "top")
+    let a = ShopApi.createItem(shelves: [top.id], category: "book", tag: "new", claimed: false, at: "2026-01-02T10:00:00Z")
+    let b = ShopApi.createItem(shelves: [], category: "book", tag: "used", claimed: false, at: "2026-01-02T10:00:00Z")
+    let c = ShopApi.createItem(shelves: [], category: "pen", tag: "new", claimed: false, at: "2026-01-02T10:00:00Z")
     expect(ShopApi.search().total).toBe(3)
     expect(ShopApi.search(category: "book").total).toBe(2)
     expect(ShopApi.search(tag: "new").total).toBe(2)
     expect(ShopApi.search(category: "book", tag: "used").total).toBe(1)
     expect(ShopApi.search(category: "cup").total).toBe(0)
+
+    // A test behind the null check: absent admits all (`or`) or none (`and`).
+    expect(ShopApi.label().total).toBe(3)
+    expect(ShopApi.label(text: "BOO").total).toBe(2)
+    expect(ShopApi.name(free: true).total).toBe(0)
+    expect(ShopApi.name(text: " pe ", free: true).total).toBe(1)
+    expect(ShopApi.name(text: "pe", free: false).total).toBe(0)
+    expect(ShopApi.listByTime().items.first().items).toBe(3)
+    expect(ShopApi.listByTime(text: "BOO").items.first().items).toBe(2)
+    expect(ShopApi.listByTime(text: "cup").total).toBe(0)
+    expect(ShopApi.shelved().total).toBe(3)
+    expect(ShopApi.shelved(shelf: top.id).total).toBe(1)
 
     // The same criterion in memory: absent parameters admit, a mismatch refuses.
     ShopApi.claimItem(id: a.id)
@@ -57,13 +108,20 @@ system OptionalFilterSys {
     expect(ShopApi.getItemById(id: b.id).claimed).toBe(true)
     expect(ShopApi.getItemById(id: c.id).claimed).toBe(false)
 
-    ShopApi.updateItem(id: a.id, category: "book", tag: "old", claimed: true)
+    ShopApi.updateItem(id: a.id, shelves: [], category: "book", tag: "old", claimed: true, at: "2026-01-02T10:00:00Z")
     expect(ShopApi.listItems().total).toBe(3)
     ShopApi.destroyItem(id: a.id)
     expect(ShopApi.listItems().total).toBe(2)
+
+    ShopApi.updateShelf(id: top.id, label: "low")
+    expect(ShopApi.getShelfById(id: top.id).label).toBe("low")
+    ShopApi.destroyShelf(id: top.id)
+    expect(ShopApi.listShelves().total).toBe(0)
   }
 }
 
 language Domain {
   term Item { plural: Items }
+  term Shelf { plural: Shelves }
+  term ByTime { plural: ByTimes }
 }

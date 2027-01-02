@@ -70,6 +70,7 @@ import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
+import { MATCHES_FN } from "../../util/word-search.js";
 import { apiCoveredSubdomain } from "../api-subdomain.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
@@ -220,6 +221,7 @@ import { stateAround } from "../state-around.js";
 import { stdFunction } from "../stdlib.js";
 import { tenantIdTargetAt } from "../tenant-type.js";
 import { headsApiMember } from "../ui-apis.js";
+import { contextRecords } from "../ui-value-object.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
 import { patchedFields, recordPassed } from "./patched-fields.js";
@@ -1385,8 +1387,12 @@ export class Elaborator {
 
   private synthBuilder(e: BuilderCall, scope: Scope): Ty {
     const name = e.type;
+    // In a ui, `Card { … }` is the element unless it stands where only a record can.
+    const [record] = scope.frame.ui ? contextRecords(e, this.index) : [];
     const isPrimitive =
-      isWalkerPrimitive(name) && !(this.index.find("valueobject", name, e) && !scope.frame.ui);
+      isWalkerPrimitive(name) &&
+      !record &&
+      !(this.index.find("valueobject", name, e) && !scope.frame.ui);
     if (isPrimitive) this.synthPrimitiveArgs(name, e.entries, scope, e);
     else {
       // A user component's lambda prop takes the parameter its declared
@@ -1401,7 +1407,7 @@ export class Elaborator {
         else this.synth(entry.value, scope);
       }
     }
-    if (scope.frame.ui && isWalkerPrimitive(name)) return { kind: "slot" };
+    if (scope.frame.ui && isPrimitive) return { kind: "slot" };
     const vo = this.index.find("valueobject", name, e);
     if (vo) return { kind: "valueobject", ref: vo, name };
     const agg = this.index.find("aggregate", name, e);
@@ -1534,6 +1540,11 @@ export class Elaborator {
         if (isCommandHandler(m) && opId === camelId(opHandler(m.name)))
           return m.returnType ? this.resolveType(m.returnType, scope) : Ty.never;
       }
+    // A workflow's named start is a write like a command; its own start is the
+    // `WorkflowForm`'s.
+    const start = this.index.routedOperation(api, opId);
+    if (start?.own && start.decl.name)
+      return start.decl.returnType ? this.resolveType(start.decl.returnType, scope) : Ty.never;
     return this.apiOperationType(api, opId, scope);
   }
 
@@ -1635,12 +1646,15 @@ export class Elaborator {
   /** Where a frozen target serves or shows the context, `has handlers` answers
    *  an instance, projection or history read as the whole list; the test client
    *  hands it over as the page a live target answers (`rowsOnly`,
-   *  `ir/plan/e2e-calls.ts`).  An aggregate's own list stays what it is. */
+   *  `ir/plan/e2e-calls.ts`).  So is the list of a subtype with a table of its
+   *  own; any other aggregate's list stays what it is. */
   private pageOfWholeList(decl: AstNode, t: Ty): Ty {
     if (t.kind !== "array" || originOf(decl)?.macroName !== "handlers") return t;
     const row = this.responseRow(t.element);
-    const ofAggregate = row.kind === "record" && row.shape.of === "aggregate";
-    return ofAggregate ? t : { kind: "generic", ctor: "paged", arg: t.element };
+    const agg = row.kind === "record" && row.shape.of === "aggregate" ? row.shape.ref : undefined;
+    return agg && !(relationalRows(agg) && ownTableSubtype(agg))
+      ? t
+      : { kind: "generic", ctor: "paged", arg: t.element };
   }
 
   /** `<Agg>Response` as the aggregate it reads: the record leaves the row's
@@ -1821,7 +1835,7 @@ export class Elaborator {
           return row;
         if (opId === camelId(opDestroy(agg.name))) return Ty.never;
         if (opId === this.index.listCall(agg.name)) {
-          return implicitAllPaged(agg)
+          return implicitAllPaged(agg, this.index)
             ? { kind: "generic", ctor: "paged", arg: row }
             : Ty.array(row);
         }
@@ -2396,6 +2410,7 @@ export class Elaborator {
       : undefined;
     if (uiFn) return this.resolveType(uiFn.returnType, scope);
     if (durationUnitOf(name)) return Ty.prim("duration");
+    if (name === MATCHES_FN) return Ty.prim("bool");
     // `snapshot(row)` — the snapshot record of an aggregate row (opaque: its
     // members are the wire's, carried by the IR plan, not the typing pass);
     // `changes(a, b)` — the list of field changes between two snapshots.
@@ -3688,15 +3703,20 @@ export type { Model, Statement };
 /** Whether an aggregate's implicit `all` answers a page — the AST-side mirror
  *  of `ensureFindAll` (`ir/enrich/enrichments.ts`), which the typing layer
  *  cannot import.  Every shape pages except an event log, a document or
- *  embedded aggregate, and a TPC (`ownTable`) subtype, whose whole read the
- *  polymorphic base reader merges before paging. */
-export function implicitAllPaged(agg: Aggregate): boolean {
+ *  embedded aggregate, and a TPC (`ownTable`) subtype where a frozen backend
+ *  serves the context. */
+export function implicitAllPaged(agg: Aggregate, index: DeclIndex): boolean {
   return (
-    agg.persistedAs !== "eventLog" &&
-    (declaredShapeOf(agg) ?? "relational") === "relational" &&
-    !(agg.superType && effectiveLayoutAst(agg) === "ownTable")
+    relationalRows(agg) &&
+    (!ownTableSubtype(agg) || index.servedLive((agg.$container as BoundedContext).name))
   );
 }
+
+const relationalRows = (agg: Aggregate): boolean =>
+  agg.persistedAs !== "eventLog" && (declaredShapeOf(agg) ?? "relational") === "relational";
+
+const ownTableSubtype = (agg: Aggregate): boolean =>
+  agg.superType !== undefined && effectiveLayoutAst(agg) === "ownTable";
 
 /** A participant's inheritance layout: its own binding entry, else the
  *  root base's, else `sharedTable` (`effectiveLayout` in

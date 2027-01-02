@@ -1,4 +1,4 @@
-import { AstUtils, CstUtils, type LangiumDocument } from "langium";
+import { type AstNode, AstUtils, CstUtils, type LangiumDocument } from "langium";
 import type { CodeActionProvider } from "langium/lsp";
 import {
   type CodeAction,
@@ -10,10 +10,15 @@ import {
 } from "vscode-languageserver";
 import type { ModelPatch } from "../../diagnostics/contract.js";
 import { fixHintFor } from "../fix-hints.js";
-import { isMacroCall, type MacroCall } from "../generated/ast.js";
+import { isMacroArgCall, isMacroCall } from "../generated/ast.js";
 import { type PatchTextEdit, resolvePatchEdits } from "../model-patch.js";
 import { pageMacroSites } from "../page-macro-sites.js";
-import { enumerateScaffoldPageUnfolds, unfoldMacro, unfoldPageMacro } from "./unfold-macro.js";
+import {
+  enumerateScaffoldPageUnfolds,
+  unfoldFieldList,
+  unfoldMacro,
+  unfoldPageMacro,
+} from "./unfold-macro.js";
 
 // ---------------------------------------------------------------------------
 // DddCodeActionProvider — the editor half of the fix-hint bridge.
@@ -52,7 +57,7 @@ export class DddCodeActionProvider implements CodeActionProvider {
     // Refactor: unfold a `with X(...)` macro call into its expanded
     // source.  Offered whenever the cursor sits inside a MacroCall
     // AST node (independent of any diagnostic).
-    const call = this.locateMacroCall(document, params);
+    const call = this.locate(document, params, isMacroCall);
     if (call) {
       // Whole-macro unfold (one level): "Unfold macro 'X'".
       const result = unfoldMacro(document, call);
@@ -69,6 +74,17 @@ export class DddCodeActionProvider implements CodeActionProvider {
           edit: { changes: { [document.textDocument.uri]: result.edits } },
         });
       }
+      // `searchFields(of: Task)` under the cursor: the list it stands for.
+      const fields = this.locate(document, params, isMacroArgCall);
+      const listed = fields && unfoldFieldList(document, fields);
+      if (listed)
+        actions.push({
+          title: listed.title,
+          kind: CodeActionKind.RefactorRewrite,
+          ...("refused" in listed
+            ? { disabled: { reason: listed.refused } }
+            : { edit: { changes: { [document.textDocument.uri]: listed.edits } } }),
+        });
       // Per-page unfold (M-T1.5): "Unfold page 'Orders / Detail'" — eject one
       // scaffolded page, leaving its siblings under the macro.
       for (const opt of enumerateScaffoldPageUnfolds(document, call)) {
@@ -157,18 +173,19 @@ export class DddCodeActionProvider implements CodeActionProvider {
     }
   }
 
-  /** Locate the `MacroCall` AST node the cursor sits inside, if any — the
+  /** Locate the node of a macro (`is`) the cursor sits inside, if any — the
    * anchor for both whole-macro unfold and per-page unfold.  The heavy lifting
    * lives in `unfold-macro.ts`; this just resolves the call from the cursor. */
-  private locateMacroCall(
+  private locate<T extends AstNode>(
     document: LangiumDocument,
     params: CodeActionParams,
-  ): MacroCall | undefined {
+    is: (n: unknown) => n is T,
+  ): T | undefined {
     const rootCst = document.parseResult?.value?.$cstNode;
     if (!rootCst) return undefined;
     const offset = document.textDocument.offsetAt(params.range.start);
     const leaf = CstUtils.findLeafNodeAtOffset(rootCst, offset);
-    return AstUtils.getContainerOfType(leaf?.astNode, isMacroCall) as MacroCall | undefined;
+    return AstUtils.getContainerOfType(leaf?.astNode, is);
   }
 }
 

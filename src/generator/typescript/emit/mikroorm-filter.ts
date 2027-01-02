@@ -17,9 +17,10 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { type OrientedComparison, orientComparison } from "../../../ir/util/comparison-operands.js";
 import { type ListMembership, listMembership } from "../../../ir/util/list-membership.js";
-import { isParamTerm } from "../../../ir/util/param-term.js";
+import { guardedChain, isParamTerm } from "../../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
+import { wordSearch } from "../../../ir/util/word-search.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { nestedKey, snake } from "../../../util/naming.js";
 import { jsLongLiteral } from "../../_expr/js-long.js";
@@ -37,12 +38,14 @@ import {
   mayBeNull,
   wideningCast,
 } from "../filter-operand.js";
+import { type GetByIdForm, getByIdForms } from "../get-by-id.js";
 import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import { hostedAggregatesOf, renderParamTerm } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
+import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import { type RowOwner, rowColumnName } from "./mikroorm-shared.js";
 import { WORK_USER } from "./mikroorm-work.js";
 
@@ -438,6 +441,8 @@ function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
 }
 
 /** The list of a membership test, each value in the form the column takes. */
+const unparen = (e: ExprIR): ExprIR => (e.kind === "paren" ? unparen(e.inner) : e);
+
 function listValues(m: ListMembership, acc: string): string {
   return filterListOperand(m, filterValue(m.list, acc));
 }
@@ -604,6 +609,13 @@ function predicateEntry(
     if (col === null) throw new Error("mikroorm: unsupported list membership in find");
     return `${col}: { $in: ${listValues(listed, acc)} }`;
   }
+  // `matches(q, this.title, …)` — every word asked starts a word of a field.
+  const search = wordSearch(inner);
+  const columns = search?.fields.map((f) => thisColumnSql(unparen(f), root)) ?? [];
+  if (search && !columns.includes(null)) {
+    const args = [filterValue(search.asked, acc), ...columns.map((c) => JSON.stringify(c))];
+    return `[${T.raw}(...${T.wordCondition}(${args.join(", ")}))]: []`;
+  }
   // A principal term (`currentUser.role == agent`) reads no column, so it
   // has no FilterQuery key: it is decided in JS against the principal and
   // enters the query as a constant raw condition, built inside the object
@@ -758,6 +770,19 @@ export function whereToMikroFilter(
   aggs: readonly EnrichedAggregateIR[] = [],
 ): string {
   const inner = e.kind === "paren" ? e.inner : e;
+  const guarded = guardedChain(inner);
+  if (guarded) {
+    const rest = whereToMikroFilter(guarded.rest, acc, root, aggs);
+    const decided = (sql: string): string => `{ [${T.raw}("${sql}")]: [] }`;
+    const test = renderParamTerm(guarded.test);
+    const chosen =
+      guarded.op === "&&"
+        ? `(${test} ? ${rest} : ${decided("1 = 0")})`
+        : `(${test} ? ${decided("1 = 1")} : ${rest})`;
+    if (guarded.before.length === 0) return chosen;
+    const before = guarded.before.map((t) => whereToMikroFilter(t, acc, root, aggs));
+    return `{ ${guarded.op === "&&" ? "$and" : "$or"}: [${[...before, chosen].join(", ")}] }`;
+  }
   if (inner.kind === "binary" && inner.op === "&&") {
     const conjuncts = flattenAnd(inner);
     // One object literal holds a key once and would silently keep only the last
@@ -1004,9 +1029,21 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         ? null
         : `exists (select 1 from ${assoc.joinTable} __j where __j.${assoc.ownerFk} = ${sc.outer}.id and __j.${assoc.targetFk} = ${target})`;
     }
+    case "call": {
+      const search = wordSearch(e);
+      if (!search) return null;
+      const columns = search.fields.map((f) => rawColumnSql(f, sc));
+      if (columns.includes(null)) return null;
+      // The outer row's alias is a parameter of the fragment's function.
+      const column = (c: string): string =>
+        c.startsWith("${a}") ? `a + ${JSON.stringify(c.slice("${a}".length))}` : JSON.stringify(c);
+      const args = [filterValue(search.asked, sc.acc), ...(columns as string[]).map(column)];
+      const condition = `${T.wordCondition}(${args.join(", ")})`;
+      sc.params.push(`...${condition}[1]`);
+      return `\${${condition}[0]}`;
+    }
     case "this":
     case "id":
-    case "call":
     case "new":
     case "object":
     case "list":
@@ -1116,20 +1153,23 @@ export function mikroGetByIdLines(
   rowClass: string,
 ): readonly string[] {
   const writeFilter = mikroWriteScopeFilter(agg, ctx.aggregates);
-  const guard = writeFilter
-    ? [
-        `    const inScope = await this.#query((em) => em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] }));`,
-        `    if (inScope === 0) ${tsNotFoundThrow(agg.name, "id")}`,
-      ]
-    : [];
-  return [
-    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
-    ...guard,
-    `    const found = await this.findById(id);`,
+  // The entity's own filters apply to the count too, so it passes by what the load does.
+  const guard = (ignoring: GetByIdForm["ignoring"]): string[] => {
+    if (!writeFilter) return [];
+    const passed = mikroFilterOption(agg, ctx.aggregates, ignoring);
+    return [
+      `    const inScope = await this.#query((em) => em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] }${passed ? `, { ${passed} }` : ""}));`,
+      `    if (inScope === 0) ${tsNotFoundThrow(agg.name, "id")}`,
+    ];
+  };
+  return getByIdForms(agg, ctx, ({ get, find, ignoring }) => [
+    `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
+    ...guard(ignoring),
+    `    const found = await this.${find}(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
     markAdmitted(agg, ctx),
     `  }`,
-  ];
+  ]);
 }
 
 /** The `getById` body lines for a BLOB shape (`shape: document`, event-sourced
@@ -1147,25 +1187,25 @@ export function mikroBlobGetByIdLines(
   // writable: answer not-found without loading (and without emitting the
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
-    return [
-      `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
+    return getByIdForms(agg, ctx, ({ get }) => [
+      `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
-    ];
+    ]);
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
     pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = ${WORK_USER};`]
       : [];
-  return [
-    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
+  return getByIdForms(agg, ctx, ({ get, find }) => [
+    `  async ${get}(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...bind,
-    `    const found = await this.findById(id);`,
+    `    const found = await this.${find}(id);`,
     `    if (!found) ${notFound}`,
     ...(pred ? [`    if (!(${pred})) ${notFound}`] : []),
     markAdmitted(agg, ctx),
     `  }`,
-  ];
+  ]);
 }

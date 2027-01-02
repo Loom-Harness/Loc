@@ -3,7 +3,12 @@ import { AstUtils } from "langium";
 import { builtinsUsedIn, contextMembers } from "../../language/builtin-libraries.js";
 import { bindCallArgs } from "../../language/call-args.js";
 import { type BoundArg, boundArgs } from "../../language/callee-params.js";
-import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
+import { composedFor } from "../../language/composed-roots.js";
+import {
+  chainProperties,
+  factoryRecordFields,
+  isFactoryMember,
+} from "../../language/factory-call.js";
 import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
@@ -95,11 +100,12 @@ import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { ruleClosure } from "../../language/rule-closure.js";
 import { tenantRegistryAt } from "../../language/tenant-type.js";
+import { aggregateChainProperty } from "../../language/type-system.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
 import { changeableDecl } from "../../language/typing/ty.js";
 import { headsApiMember } from "../../language/ui-apis.js";
-import { contextValueObjects } from "../../language/ui-value-object.js";
+import { contextRecords } from "../../language/ui-value-object.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
 import {
@@ -140,6 +146,7 @@ import {
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
+import { MATCHES_FN } from "../../util/word-search.js";
 import { findVerb, type ResourceVerbDef } from "../resource-verbs.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import { variantTag } from "../stdlib/unions.js";
@@ -1017,6 +1024,21 @@ function applySuffixToRecv(
           };
         }
       }
+      if (callKind === "free" && recv.name === MATCHES_FN) {
+        const bool: TypeIR = { kind: "primitive", name: "bool" };
+        return {
+          recv: {
+            kind: "call",
+            callKind: "free",
+            name: recv.name,
+            args,
+            ...(named ? { argNames } : {}),
+            resultType: bool,
+            stdlibMatches: true,
+          },
+          recvType: bool,
+        };
+      }
       const snapshotCall =
         callKind === "free" && (recv.name === SNAPSHOT_FN || recv.name === CHANGES_FN)
           ? lowerSnapshotCall(recv.name, callArgs, args, argNames, env)
@@ -1028,7 +1050,7 @@ function applySuffixToRecv(
         const base = row.kind === "optional" ? row.inner : row;
         if (base.kind === "entity" && base.declKind === "aggregate") {
           return {
-            recv: lit("string", base.name),
+            recv: { kind: "literal", lit: "string", value: base.name, typeNameOf: true },
             recvType: { kind: "primitive", name: "string" },
           };
         }
@@ -1737,7 +1759,15 @@ export function isErrorVariantTag(tag: string, env: Env): boolean {
     }
     node = node.$container as { members?: readonly unknown[]; $container?: unknown } | undefined;
   }
-  return false;
+  // An `error` at the root of an imported file.
+  const root = env.ctx ? AstUtils.findRootNode(env.ctx) : undefined;
+  return (
+    root !== undefined &&
+    isModel(root) &&
+    composedFor(root)
+      .flatMap((r) => r.members)
+      .some((m) => isPayloadDecl(m) && m.name === tag && m.kind === "error")
+  );
 }
 
 /** `xs.sortBy(sort: [status, code desc])` orders by `status`, then by `code`
@@ -2184,15 +2214,15 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
 function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
   // `Orders.Place { … }` in a ui names one context's value object; the IR knows
   // it by its own name, as it does in a type.
-  const inContexts = env.ui ? contextValueObjects(expr) : [];
+  const inContexts = env.ui ? contextRecords(expr) : [];
   const name = inContexts.length === 1 ? inContexts[0]!.name : expr.type;
   // Inside a `ui` body the walker stdlib owns the name (see `Env.ui`): a
   // domain `valueObject Money` must not capture the `Money` page primitive.
+  const inUi = inContexts.length === 1 ? inContexts[0] : undefined;
   const vo =
-    env.ui && isWalkerPrimitive(expr.type)
+    env.ui && !inUi && isWalkerPrimitive(expr.type)
       ? undefined
-      : (findValueObjectByName(env, expr.type) ??
-        (inContexts.length === 1 ? inContexts[0] : undefined));
+      : (findValueObjectByName(env, expr.type) ?? (isValueObject(inUi) ? inUi : undefined));
   if (vo) {
     // Carry the value object's declared field order so backends that need
     // named construction (Phoenix `%Mod.VO{field: …}` structs) always have
@@ -2266,7 +2296,7 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
   // A payload construction (`NotFound { resource: … }`, exception-less.md) is a
   // structural record, not a class — lower it to an object literal so a
   // `return <Error> { … }` renders as a plain object the route can tag.
-  const payload = findPayloadByName(env, name);
+  const payload = findPayloadByName(env, name) ?? (isPayloadDecl(inUi) ? inUi : undefined);
   if (payload) {
     // A slot takes the same contextual promotion as a value object's or a part's.
     const slots = new Map(payload.fields.map((f) => [f.name, lowerType(f.type, env)]));
@@ -2292,7 +2322,12 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
       else if (payload.kind === "command") absent.push({ name: f.name, type });
       else fields.push({ name: f.name, value: lit("null", "null") });
     }
-    return { kind: "object", fields, ...(absent.length > 0 ? { absent } : {}) };
+    return {
+      kind: "object",
+      fields,
+      ...(absent.length > 0 ? { absent } : {}),
+      ...(env.ui ? { record: payload.name } : {}),
+    };
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");
   return env.ui ? withNavLinkLabel(expr, call) : call;
@@ -2854,7 +2889,9 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   ];
   const bool: TypeIR = { kind: "primitive", name: "bool" };
   const derived = new Map<string, ExprIR>();
-  for (const m of agg.members) {
+  for (const m of memberOwnerChain(agg)
+    .reverse()
+    .flatMap((o): AstNode[] => o.members)) {
     if (isDerivedProp(m)) derived.set(m.name, lowerExpr(m.expr, opEnv));
   }
   const parts = ordered.map((p) => rebindThis(p, receiver, receiverType, derived));
@@ -3191,8 +3228,8 @@ export function patchCallArgs(
     memberType: type,
   });
   const fieldType = (name: string): TypeIR => {
-    const p = agg.members.find((m) => isProperty(m) && m.name === name);
-    return p && isProperty(p) ? lowerType(p.type, env) : UNRESOLVED_PLACEHOLDER;
+    const p = aggregateChainProperty(agg, name);
+    return p ? lowerType(p.type, env) : UNRESOLVED_PLACEHOLDER;
   };
   const stored = (name: string): ExprIR =>
     member(structuredClone(receiver), t, name, fieldType(name));
@@ -3271,11 +3308,9 @@ function factoryInputRecord(
 function retargetCreateInput(aggName: string, args: ExprIR[], env: Env): ExprIR[] {
   if (!args.some(carriesEnumCandidates)) return args;
   const agg = findEntityByName(env, aggName);
-  if (!agg) return args;
+  if (!agg || !isAggregate(agg)) return args;
   const slots = new Map<string, TypeIR>();
-  for (const m of agg.members) {
-    if (isProperty(m)) slots.set(m.name, lowerType(m.type, env));
-  }
+  for (const p of chainProperties(agg)) slots.set(p.name, lowerType(p.type, env));
   return args.map((a) =>
     a.kind === "object"
       ? {

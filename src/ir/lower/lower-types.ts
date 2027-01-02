@@ -3,6 +3,7 @@ import { AstUtils } from "langium";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../../language/builtin-audit-entries.js";
 import { contextMembers } from "../../language/builtin-libraries.js";
 import { catalogueEntry, permissionRuntimeString } from "../../language/catalogue.js";
+import { composedFor } from "../../language/composed-roots.js";
 import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
@@ -907,10 +908,10 @@ export function findPayloadByName(env: Env, name: string): PayloadDecl | undefin
   if (declaresLocally(env, name)) return undefined;
   // Ambient root-level payloads (exception-less.md A1): a context-local payload
   // shadows (checked first above), else fall back to a file-scope `payload`/
-  // `error` declared on the Model root.
+  // `error` at the root of this file or of one it imports.
   const root = env.ctx ? AstUtils.findRootNode(env.ctx) : undefined;
   if (root && isModel(root)) {
-    for (const m of root.members) {
+    for (const m of [root, ...composedFor(root)].flatMap((r) => r.members)) {
       if (isPayloadDecl(m) && m.name === name) return m;
     }
   }

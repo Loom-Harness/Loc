@@ -12,6 +12,7 @@
 // context sees (`builtin-libraries.ts`), then any other document of the unit.
 
 import { type AstNode, AstUtils } from "langium";
+import { servedByLiveTargets } from "../../platform/reads-through-apis.js";
 import {
   inLanguageOf,
   lowerFirst,
@@ -31,6 +32,7 @@ import type {
   CommandHandler,
   Component,
   Criterion,
+  Deployable,
   DomainService,
   EntityPart,
   EnumDecl,
@@ -59,6 +61,7 @@ import {
   isCommandHandler,
   isComponent,
   isCriterion,
+  isDeployable,
   isDomainService,
   isEntityPart,
   isEnumDecl,
@@ -158,6 +161,7 @@ export class DeclIndex {
   readonly resources: Resource[] = [];
   readonly apis: Api[] = [];
   readonly contexts: BoundedContext[] = [];
+  private readonly deployables: Deployable[] = [];
 
   /** Declarations of the rest of the project's import closure — consulted by
    *  `find` only when this unit declares no candidate, so a local name always
@@ -188,6 +192,7 @@ export class DeclIndex {
       this.contexts.push(...this.composedIndex.contexts);
       this.apis.push(...this.composedIndex.apis);
       this.resources.push(...this.composedIndex.resources);
+      this.deployables.push(...this.composedIndex.deployables);
     }
   }
 
@@ -224,6 +229,7 @@ export class DeclIndex {
       else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
       else if (isResource(n)) this.resources.push(n);
       else if (isApi(n)) this.apis.push(n);
+      else if (isDeployable(n)) this.deployables.push(n);
       else if (isAggregate(n)) {
         this.add(n.name, n);
         if (headerCalls(n.header).some((c) => c.name === TENANT_MEMBERSHIP_CAPABILITY))
@@ -382,6 +388,15 @@ export class DeclIndex {
     const aggregate = meant.find(isAggregate);
     const workflow = meant.find(isWorkflow);
     return { ...(aggregate ? { aggregate } : {}), ...(workflow ? { workflow } : {}) };
+  }
+
+  /** Whether the reads of `context` answer the live shapes (`servedByLiveTargets`). */
+  servedLive(context: string): boolean {
+    return servedByLiveTargets(
+      this.deployables
+        .filter((d) => d.contextRefs.some((r) => r.$refText === context))
+        .map((d) => d.platform ?? ""),
+    );
   }
 
   /** The name a `.ddd` caller writes for `aggregate`'s list read, spelled in

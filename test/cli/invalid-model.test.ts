@@ -52,6 +52,8 @@ const NOT_GATED: Record<string, string> = {
   new: "takes a name, not a model",
   trace: "reads a log and a source map",
   breakpoints: "reads a source map and a line of text",
+  unfold:
+    "prints source: a syntax or naming error refuses it, a rule about the model does not hide what a macro stands for",
   "migrate remove": "undoes a recorded entry: it reads the chain, not the model",
   patch: "the repair surface: its input may be invalid, and it writes to stdout only",
 };

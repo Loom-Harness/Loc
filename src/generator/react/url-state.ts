@@ -4,7 +4,8 @@
 // beside it (`./use-url-state.ts`).
 
 import { PAGED_MAX_PAGE, PAGED_MAX_PAGE_SIZE } from "../../ir/stdlib/generics.js";
-import type { ExprIR, StateFieldIR } from "../../ir/types/loom-ir.js";
+import type { ExprIR, StateFieldIR, TypeIR } from "../../ir/types/loom-ir.js";
+import { ownSizeOf, sizeOf } from "../../ir/util/codec.js";
 import { type UrlScalar, urlFieldShape } from "../../ir/util/url-state.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import { type PagingControl, pagingControl } from "../../util/paging-controls.js";
@@ -42,6 +43,20 @@ function controlReaders(body: ExprIR): ReadonlyMap<string, string> {
   return readers;
 }
 
+/** The reader of an amount of type `t`, as the address and an input spell one. */
+export function moneyReader(t: TypeIR): string {
+  const { precision, scale } = sizeOf(t);
+  return `(text) => (${routeParamRef("sizedParam")}(text, ${precision}, ${scale}) === undefined ? undefined : new ${R.Decimal}(text))`;
+}
+
+/** The reader of a `decimal`, of a size of its own or none. */
+export function decimalReader(t: TypeIR): string {
+  const size = ownSizeOf(t);
+  return size
+    ? `(text) => (${routeParamRef("sizedParam")}(text, ${size.precision}, ${size.scale}) === undefined ? undefined : Number(text))`
+    : routeParamRef("decimalParam");
+}
+
 /** How one text of the address becomes a value, and a value its text where
  *  `String` does not spell it. */
 function spelling(
@@ -56,10 +71,10 @@ function spelling(
     case "long":
       return { read: routeParamRef("longParam") };
     case "decimal":
-      return { read: routeParamRef("decimalParam") };
+      return { read: decimalReader(scalar) };
     case "money":
       return {
-        read: `(text) => (${routeParamRef("amountParam")}(text) === undefined ? undefined : new ${R.Decimal}(text))`,
+        read: moneyReader(scalar),
         write: "(value) => value.toFixed()",
       };
     case "bool":

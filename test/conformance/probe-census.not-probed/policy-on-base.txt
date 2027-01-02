@@ -1,0 +1,6 @@
+d: concurrency on GET /api/lorries/{id} :: no create operation for Lorry, so the gate cannot seed one
+d: concurrency on GET /api/vehicles/{id} :: no create operation for Vehicle, so the gate cannot seed one
+d: requires on DELETE /api/tankers/{id} :: no claim values satisfy (currentUser.role == "agent") and not (currentUser.role == "agent" or currentUser.role == "clerk" and currentUser.role == "agent" or currentUser.role == "visitor")
+d: requires on DELETE /api/vans/{id} :: no claim values satisfy (currentUser.role == "agent") and not (currentUser.role == "agent" or currentUser.role == "clerk")
+d: requires on POST /api/tankers/{id}/update :: no claim values satisfy (currentUser.role == "agent") and not (currentUser.role == "agent" or currentUser.role == "clerk" and currentUser.role == "agent" or currentUser.role == "visitor")
+d: requires on POST /api/vans/{id}/update :: no claim values satisfy (currentUser.role == "agent") and not (currentUser.role == "agent" or currentUser.role == "clerk")

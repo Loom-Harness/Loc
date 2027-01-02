@@ -83,6 +83,7 @@ function catalogedSources(): string[] {
   // A stdlib macro's `warn(...)` text (`loom.scaffold-name-taken`) renders from
   // the catalog at the macro, not from the expander.
   out.push(path.join("src", "macros", "stdlib", "scaffold", "_handlers-shared.ts"));
+  out.push(path.join("src", "macros", "stdlib", "scaffold", "_list-filters.ts"));
   out.push(path.join("src", "macros", "stdlib", "scaffold", "_pages.ts"));
   out.push(path.join("src", "macros", "stdlib", "scaffold", "handlers.macro.ts"));
   out.push(path.join("src", "macros", "stdlib", "scaffold", "routes.macro.ts"));
@@ -94,7 +95,7 @@ function catalogedSources(): string[] {
   out.push(path.join("src", "macros", "stdlib", "partnership", "partnership.macro.ts"));
   out.push(path.join("src", "api", "evolve.ts"));
   out.push(path.join("src", "api", "migrate.ts"));
-  out.push(path.join("src", "api", "index.ts"));
+  out.push(path.join("src", "api", "diagnose.ts"));
   // QueryEmissionRefusal (§F2, Wave 2 packet 2.4) is a generation-time
   // (phase ⑧) diagnostic raised inside a query-language renderer, not a
   // validate-phase (④/⑦) check — its `loom.query-emission-invalid` message
@@ -115,10 +116,10 @@ function catalogedSources(): string[] {
   // The page of a live ui that got no file (`loom.unknown-page-element#page-body`),
   // reported from the emitted files by `ddd generate system`.
   out.push(path.join("src", "system", "give-up-report.ts"));
-  // The file-system project loader's missing-import diagnostic
-  // (`loom.import-not-found`), attached to the importing document after the
-  // build: an LSP diagnostic literal, so only the orphan check applies.
-  out.push(path.join("src", "language", "project-loader.ts"));
+  // An import that names no file or closes a circle (`loom.import-not-found`,
+  // `loom.import-cycle`), found while a project's documents are collected:
+  // an LSP diagnostic literal, so only the orphan check applies.
+  out.push(path.join("src", "language", "project-documents.ts"));
   // The source-only parse refuses an `import` it cannot follow
   // (`loom.import-unread`).
   out.push(path.join("src", "language", "shared-services.ts"));

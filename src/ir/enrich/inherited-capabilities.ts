@@ -28,8 +28,16 @@
 // Save-time preconditions travel the same way (a concrete's UPDATE / DELETE is
 // its base's), deduped by capability origin like the filters; so do observers.
 
-import type { AggregateIR, ContextStampIR, ExprIR, SavePreconditionIR } from "../types/loom-ir.js";
+import { snapshotTypeName } from "../../util/snapshot-names.js";
+import type {
+  AggregateIR,
+  ContextStampIR,
+  ExprIR,
+  SavePreconditionIR,
+  StmtIR,
+} from "../types/loom-ir.js";
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
+import { mapExprChildren, mapStmtChildExprs } from "../util/walk.js";
 
 type FilterEntry = {
   predicate: ExprIR;
@@ -72,13 +80,38 @@ function mergeSavePreconditions(
   ];
 }
 
-function mergeObservers<O extends { capabilityOrigin?: string }>(
+/** `e` read on a row of `to`: `typeName(…)` and `snapshot(…)` of a `from` row are the
+ *  concrete's own. */
+function naming(e: ExprIR, from: string, to: string): ExprIR {
+  if (e.kind === "literal") return e.typeNameOf && e.value === from ? { ...e, value: to } : e;
+  const own = mapExprChildren(e, (c) => naming(c, from, to));
+  return own.kind === "call" && own.stdlibSnapshot?.aggregate === from
+    ? {
+        ...own,
+        stdlibSnapshot: { ...own.stdlibSnapshot, aggregate: to },
+        ...(own.resultType?.kind === "entity" && own.resultType.name === snapshotTypeName(from)
+          ? { resultType: { ...own.resultType, name: snapshotTypeName(to) } }
+          : {}),
+      }
+    : own;
+}
+
+/** The observers of `host`: the inherited ones, made about its own rows, then its
+ *  own. */
+function mergeObservers<O extends { capabilityOrigin?: string; guard?: ExprIR; body: StmtIR[] }>(
   inherited: readonly O[],
   own: readonly O[],
+  base: string,
+  host: string,
 ): O[] {
   const caps = new Set(inherited.map((o) => o.capabilityOrigin).filter((o) => o != null));
+  const rebound = (e: ExprIR): ExprIR => naming(e, base, host);
   return [
-    ...inherited,
+    ...inherited.map((o) => ({
+      ...o,
+      ...(o.guard ? { guard: rebound(o.guard) } : {}),
+      body: o.body.map((s) => mapStmtChildExprs(s, rebound)),
+    })),
     ...own.filter((o) => o.capabilityOrigin == null || !caps.has(o.capabilityOrigin)),
   ];
 }
@@ -137,10 +170,24 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
         loweredAggregate(a).savePreconditions,
       ),
       ...(baseObservers.length + (loweredAggregate(a).observers ?? []).length > 0
-        ? { observers: mergeObservers(baseObservers, loweredAggregate(a).observers ?? []) }
+        ? {
+            observers: mergeObservers(
+              baseObservers,
+              loweredAggregate(a).observers ?? [],
+              base.name,
+              a.name,
+            ),
+          }
         : {}),
       ...(baseReadObservers.length + (a.readObservers ?? []).length > 0
-        ? { readObservers: mergeObservers(baseReadObservers, a.readObservers ?? []) }
+        ? {
+            readObservers: mergeObservers(
+              baseReadObservers,
+              a.readObservers ?? [],
+              base.name,
+              a.name,
+            ),
+          }
         : {}),
       capabilities: caps,
     };

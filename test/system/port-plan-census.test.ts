@@ -25,6 +25,7 @@ const READS_PORT_CALL = /\.portRef\b|["']port-op["']/;
  *  per-kind dispatchers that must name every call kind. */
 const SANCTIONED = new Set([
   "src/ir/plan/ports.ts",
+  "src/ir/plan/handler-protection.ts",
   "src/ir/enrich/mask-flow.ts",
   "src/ir/types/expr.ts",
   "src/ir/lower/lower-expr.ts",

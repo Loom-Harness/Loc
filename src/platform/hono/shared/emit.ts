@@ -281,6 +281,7 @@ import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
 import { contextTestsSeatMember, servesSeatMember } from "../../../ir/plan/test-members.js";
 import { recordsUploads } from "../../../ir/plan/upload-records.js";
+import { visitorsReadFiles } from "../../../ir/plan/visitor-files.js";
 import { visitorStreamTypes } from "../../../ir/plan/visitor-stream.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
@@ -2141,7 +2142,7 @@ export function generateTypeScriptForContexts(
   // global `/files` routes over that store's bytes adapter.  The IR validator
   // (`loom.file-field-needs-object-storage`) guarantees the binding exists, so
   // a missing objectStore here means simply no File field — emit nothing.
-  let fileUpload: { resource: string; sourceType: string } | undefined;
+  let fileUpload: { resource: string; sourceType: string; visitors: boolean } | undefined;
   if (servesFiles(system.deployable, contexts, system.sys)) {
     const wired = new Set(system.deployable.resourceNames);
     const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
@@ -2149,7 +2150,12 @@ export function generateTypeScriptForContexts(
       (r) => wired.has(r.name) && r.kind === "objectStore",
     );
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
-    if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
+    if (objStore && st)
+      fileUpload = {
+        resource: objStore.name,
+        sourceType: st,
+        visitors: authRequired && visitorsReadFiles(contexts, system.sys),
+      };
   }
   const uploadCleanup = fileUpload !== undefined && recordsUploads(system.deployable, system.sys);
   if (fileUpload && system) {
@@ -3276,6 +3282,8 @@ export function generateTypeScriptForContexts(
   for (const file of [
     NODE_FILES.writeOnly,
     NODE_FILES.jsonValue,
+    NODE_FILES.wordMatch,
+    NODE_FILES.words,
     NODE_FILES.reply,
     NODE_FILES.route,
     NODE_FILES.refusedCommit,

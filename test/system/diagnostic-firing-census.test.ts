@@ -7440,6 +7440,9 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // in-memory `validate()` of one source never runs; the name-slot census
   // loads a fixture through it and asserts the code on the `import` statement.
   "loom.import-not-found": "test/system/name-slot-census.rows-a.ts",
+  // The same walk over the imports; the pointed-at file loads two files that
+  // import each other.
+  "loom.import-cycle": "test/language/parsing/multifile-project.test.ts",
   // The frozen-target refusal fires only for a construct added after the
   // freeze; none has been added yet, so the pointed-at file drives it with a
   // stand-in construct on every frozen platform, framework and design pack.
@@ -7516,6 +7519,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   "loom.migration-enum-narrowed": "test/system/migration-enum-value-set.test.ts",
   "loom.migration-projection-column-start": "test/system/migration-projection-fill.test.ts",
   "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
+  "loom.migration-sql-scope": "test/system/migration-value-object-backfill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   "loom.migration-stored-json": "test/system/stored-json.test.ts",
   "loom.migration-row-security-on": "test/system/row-security-switch.test.ts",

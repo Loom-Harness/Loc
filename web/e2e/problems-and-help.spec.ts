@@ -17,9 +17,11 @@
 import { expect, test, type Page } from "./_test";
 import { dismissFirstRun, readEditorSource, waitForPlaygroundReady } from "./_helpers";
 
+// One problem and no other: the whole-model checks, which answer a moment after the
+// typing pause, have nothing to add to it.
 const BARE = `context Sales {
-  aggregate Order { customer: Customer }
-  aggregate Customer { name: string }
+  aggregate Order has crud { customer: Customer }
+  aggregate Customer has crud { name: string }
 }
 `;
 
@@ -84,7 +86,9 @@ test("a Problems row with a fix-hint provider offers Fix, and applying it clears
   // The fix landed in the source and the LSP re-validated it clean.
   await expect.poll(() => readEditorSource(page)).toContain("customer: Customer id");
   await expect(page.getByTestId("pipeline-count-validate")).toHaveText("0 errors", { timeout: 30_000 });
-  await expect(page.getByTestId("problems-empty")).toBeVisible();
+  await expect(
+    page.locator('[data-testid="problem-row"][data-severity="error"]'),
+  ).toHaveCount(0);
 });
 
 // The lightbulb is the language-server worker's: the client registers its

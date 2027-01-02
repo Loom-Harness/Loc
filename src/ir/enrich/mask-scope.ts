@@ -16,6 +16,7 @@ import type { LoweredFieldIR } from "../types/lowered.js";
 import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { eventNames, eventsNamed } from "../util/events-named.js";
+import { concretesBelow } from "../util/inheritance.js";
 import { letterEvents } from "../util/letter-events.js";
 import { fieldMask } from "../util/mask-of.js";
 import type { ClaimReading } from "../util/row-scope.js";
@@ -26,6 +27,7 @@ import {
   bareOwner,
   computedLabel,
   entityNameOf,
+  exprKey,
   type HiddenMember,
   hiddenMember,
   type Label,
@@ -34,6 +36,7 @@ import {
   placedOwner,
   type ReadCall,
   type RowsRead,
+  revealing,
   revealsToNobody,
 } from "./mask-flow.js";
 import { conjoinPredicates } from "./mask-members.js";
@@ -208,6 +211,21 @@ export function namesScope(
     record.of !== undefined && record.fields.some((f) => f.name === member)
       ? scope.memberLabel(record.of, member)
       : NONE;
+  /** The concretes below the base `name`: a row read as the base is one of them. */
+  const subtypesOf = (name: string): readonly string[] =>
+    aggregates.get(name)?.isAbstract ? concretesBelow(name, ctx.aggregates).map((a) => a.name) : [];
+  /** `label` with what a concrete that declares `member` again hides besides. */
+  const joinRows = (label: Label, concretes: readonly string[], member: string): Label => {
+    const out = new Map(label);
+    const held = new Set(revealing(label).map(exprKey));
+    for (const name of concretes)
+      for (const [key, m] of scope.memberLabel(name, member)) {
+        if (held.has(exprKey(m.unless))) continue;
+        held.add(exprKey(m.unless));
+        out.set(key, m);
+      }
+    return out;
+  };
   const byBareName: MaskScope = {
     ...asked,
     ...(opts.keptBy ? { keptBy: opts.keptBy } : {}),
@@ -244,8 +262,9 @@ export function namesScope(
                 ...asked,
               })
             : NONE;
-      known.set(key, label);
-      return label;
+      const everyRow = joinRows(label, subtypesOf(holder.name), member);
+      known.set(key, everyRow);
+      return everyRow;
     },
     // The column holds an event the context raises or hears, and each read of it leaves out what no
     // read discloses.
@@ -275,6 +294,7 @@ export function namesScope(
         ? undefined
         : (read.get(owner)?.derived?.find((d) => d.name === member)?.expr ??
           elsewhere(owner).flatMap((o) => o.derivedOf?.(owner, member) ?? [])[0]),
+    subtypesOf: (owner) => (owner === undefined ? [] : subtypesOf(owner)),
     insideOf: (name) => (valueObjects.some((v) => v.name === name) ? scope.contentOf(name) : NONE),
     createOf: (owner) => factoryCreate(aggregates.get(owner)),
     destroyOf: (owner) => canonicalDestroy(aggregates.get(owner)) ?? undefined,
@@ -390,6 +410,8 @@ export function namesScope(
     redactedLabel: (owner, member) => at(owner, (s, n) => s.redactedLabel(n, member)),
     functionOf: (owner, name) =>
       owner === undefined ? undefined : at(owner, (s, n) => s.functionOf(n, name)),
+    subtypesOf: (owner) =>
+      owner === undefined ? [] : at(owner, (s, n) => s.subtypesOf?.(n) ?? []),
     derivedOf: (owner, member) =>
       owner === undefined ? undefined : at(owner, (s, n) => s.derivedOf?.(n, member)),
     contentOf: (owner, asked) => at(owner, (s, n) => s.contentOf(n, asked)),

@@ -382,7 +382,9 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
     errs.forEach((v, i) => {
       lines.push(
         `    ${i === 0 ? "" : "} else "}if (problem?.type === ${JSON.stringify(v.uri)}) {`,
-        `      result = { ...problem, type: ${JSON.stringify(v.tag)} } as ${resultType};`,
+        // `params` holds every field of the error, also one the problem's own
+        // member of that name covers.
+        `      result = { ...problem, ${v.hidesField ? "...(problem.params as object), " : ""}type: ${JSON.stringify(v.tag)} } as ${resultType};`,
       );
     });
     if (!spec.elseBody) lines.push("    } else {", `      ${refusalToast}(e);`);

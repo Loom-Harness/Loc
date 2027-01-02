@@ -128,7 +128,7 @@ export async function run() {
     for (let i = 0; i < 400 && (await claimed()).length < 4; i++) await sleep(50);
     // The last claim's event may still be on its way.
     const periods = (await claimed()).slice(0, -1);
-    const events = (await q("select payload->>'at' as at from " + outbox + " where type = 'Chores.Beaten'")).map((r) => Math.floor(new Date(r.at).getTime() / 2000));
+    const events = (await q("select payload->>'at' as at from " + outbox + " where type = 'Chores.Beaten'")).map((r) => Math.floor(new Date(r.at).getTime() / 2000) * 2000);
     check("a late claim's event is in the period it claimed", periods.length >= 3 && periods.every((p) => events.filter((e) => e === p).length === 1), { periods, events });
   } finally {
     realTime();

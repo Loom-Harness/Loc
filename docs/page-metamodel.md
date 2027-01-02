@@ -840,6 +840,23 @@ page Board {
 }
 ```
 
+An argument that is a record is built as in a handler, by its name: a `valueObject`, a `payload`, or a variant
+of the union the parameter takes. There the name is the record, also when a page primitive shares it: an
+argument is a value, and `Card` or `Stat` as an element stands in a body. For a union the record is
+built in the call itself: a record the page already holds does not say which variant it is, and is refused.
+
+```ddd
+payload Card { token: string }
+payload Cash { note: string? }
+payload Pay = Card or Cash
+// workflow checkout { create(pay: Pay) … }
+action pay() { match await ShopApi.startCheckout(pay: Card { token: "t-1" }) { Ok => toast("Paid") } }
+```
+
+```tsx
+await sendStartCheckout.press({}).send({ pay: { type: "Card", token: "t-1" } });
+```
+
 A read can be named once as a handle and read through its parts. The handle is the read it names, so
 `order.data`, `order.isLoading` and `order.error` are the read's own:
 
@@ -1052,6 +1069,7 @@ the table below is the map.
 | `Stack`, `Group`, `Grid`, `Tabs` (+ `Tab`), `Card`, `Toolbar`, `Container`, `Paper`, `Breadcrumbs`, `Divider`, `Section`, `Sticky` | Layout primitives. `Section` is a semantic anchor target; `Sticky` a sticky-position wrapper; `Tab` is the sub-element of `Tabs` — `Tab { <label>, …children }`, a children container like `Card`: every positional after the label renders in the panel. |
 | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `Badge`, `Stat`, `Empty`, `Anchor`, `Image`, `Avatar`, `Loader`, `Skeleton`, `Alert`, `KeyValueRow`, `Icon`, `Slot` | Display primitives. `Bold`/`Italic`/`InlineCode` are inline-emphasis spans, and a `Text` may interleave strings, `` `{hole}` `` templates and those spans as ONE sentence — `Text { "Read the ", Bold { "terms" }, " first" }` is the single catalog message `Read the <b>terms</b> first`, so a translator can reorder the parts (the tags are `<b>`, `<i>`, `<code>`; any other child is `loom.page-primitive-extra-children`); `Slot { }` renders the children a caller passed (component bodies only — `loom.slot-outside-component`); `Icon` is a builtin-name or `svg:` literal, decorative-by-default (`aria-hidden`) unless `label:` gives it meaning — which makes it a named `role="img"` and makes that name a user-visible slot, translated through the message catalog. |
 | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField { label, bind, options }`, `FileUpload` | Bindable inputs, each `bind:`-bound to a `state` field. `MultilineField` is the textarea twin of `Field`; `SelectField` is a controlled single-select over a string-array `options:` expression; `FileUpload` binds a `File` state field (`loom.file-upload-not-file-field`). All accept an optional `error:` expression rendered in the pack's inline error slot (§8.2). |
+| `FilterBar { page, … }`, `DateField`, `DateRangeField { label, from, to\|before }` | The filters of a list and the day inputs ([chapter 16](language-reference/16-ui-walker-primitives.md#filterbar--the-filters-of-a-list)); React with `shadcn` only. |
 | `Chart { of:, kind:, x:, y: }` | Line / bar series over a **grouped** query-time `projection` — `kind:` is `"line"` or `"bar"` (`loom.chart-kind-invalid`), `of:` must be a grouped projection (`loom.chart-of-not-grouped`), and the accessors must be simple row fields (`loom.chart-accessor-not-field`). Ships on every frontend, LiveView included (inline SVG there — no JS charting library). |
 | `Timeline { of: <entries> }` | A change-audited aggregate's history (the `AuditEntry` records served at `GET /<agg>/{id}/history`) as an ordered action / time / actor / field-change list. |
 | `Action { operation, then? }`, `Button { label, on? }` | Action primitives. |

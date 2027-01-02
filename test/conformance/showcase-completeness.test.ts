@@ -140,6 +140,10 @@ const ALLOWLIST = new Set<string>([
   // (`MacroArgString` left this list when showcase.ddd gained
   // `getHandler(of: …, key: "…")`.)
   "MacroArgInt",
+  // `handlers(search: searchFields())`: the filters render on node only, and
+  // showcase.ddd runs on frozen backends too; the corpus fixture list-filters.ddd and
+  // its wire golden exercise it.
+  "MacroArgCall",
   // showcase.ddd is the single-file cross-generator conformance fixture; an
   // `import` would make it a multi-file project (a second partial file in
   // examples/ that standalone-generate matrices would choke on, plus the
@@ -376,6 +380,12 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   "Nav",
   "NavSection",
   "NavLink",
+  // FilterBar / DateField / DateRangeField render on React with the shadcn pack only.
+  // Covered by `test/ir/filter-controls.test.ts` and the `filter-bar-ui` behavioral
+  // fixture.
+  "FilterBar",
+  "DateField",
+  "DateRangeField",
   // InstanceView renders on React with the shadcn pack only.  Covered by the
   // driven-primitive census and the `instance-view-ui` behavioral fixture.
   "InstanceView",

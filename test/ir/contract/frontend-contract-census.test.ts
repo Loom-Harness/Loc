@@ -114,7 +114,7 @@ const SHIPPED: Record<string, string[] | null> = {
   ],
   "ExprIR.modelText": ["defaultText", "key"],
   "ExprIR.new": ["fields", "nested", "partName"],
-  "ExprIR.object": ["fields"],
+  "ExprIR.object": ["fields", "record"],
   "ExprIR.paren": ["inner"],
   "ExprIR.ref": [
     "enumCandidates",

@@ -78,7 +78,12 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   PasswordField: ["bind", "error"],
   Toggle: ["bind", "error"],
   MultilineField: ["bind", "error"],
-  SelectField: ["bind", "options", "error"],
+  SelectField: ["bind", "options", "multiple", "error"],
+  DateField: ["bind", "error"],
+  // A list's end is the last day itself (`to:`) or the moment after it (`before:`).
+  DateRangeField: ["from", "to", "before"],
+  // `page:` names the state a change puts back to 1.
+  FilterBar: ["page"],
   FileUpload: ["bind", "error"],
   // --- Display -----------------------------------------------------------
   Loader: ["size"],

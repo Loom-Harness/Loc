@@ -242,6 +242,20 @@ function validateManualIndexes(
         });
         continue;
       }
+      const type = field.type.kind === "optional" ? field.type.inner : field.type;
+      if (spec.search && !(type.kind === "primitive" && type.name === "string")) {
+        diags.push({
+          severity: "error",
+          code: "loom.resource-index-not-text",
+          message: diagMessage("loom.resource-index-not-text", {
+            label,
+            entity: spec.entity,
+            col,
+          }),
+          source: `${sys.name}/${label}`,
+        });
+        continue;
+      }
       const why = manualIndexObstacle(entity.agg, spec.entity, field, voNames, pool);
       if (why) {
         diags.push({

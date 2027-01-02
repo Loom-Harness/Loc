@@ -117,6 +117,7 @@ import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
 import { servesSeatMember } from "./test-members.js";
 import { recordsUploads } from "./upload-records.js";
+import { visitorsReadFiles } from "./visitor-files.js";
 import { visitorStreamTypes } from "./visitor-stream.js";
 import { sentHandlers } from "./workflow-route-status.js";
 
@@ -838,7 +839,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   if (servesFiles(d, contexts, sys)) {
     const filesPath = live ? FILES_PATH : ROOT_FILES_PATH;
     http("fileUpload", "post", filesPath);
+    // A visitor opens the files of a row he may read; a token he presents is still read.
+    const visitors = live && signIn && visitorsReadFiles(contexts, sys);
     http("fileDownload", "get", `${filesPath}/{key}`, {
+      ...(visitors ? { principal: "anonymous" as const } : {}),
       rowScopes: fileHolderTargets(contexts),
       checks: [{ step: "load" }],
     });
@@ -1527,7 +1531,8 @@ export function anonymousRoutes(surface: EntrySurface): string[] {
 
 /** The `METHOD path` of every `requires true` route that knows a caller who
  *  presents a token: it answers without one, and with one its body, its masks and
- *  its stamps read `currentUser`.  A live stream open to visitors is one too.  The
+ *  its stamps read `currentUser`.  A live stream open to visitors is one too, and so
+ *  is the file download where a visitor may read a row that holds one.  The
  *  other infrastructure routes among
  *  {@link anonymousRoutes} (the probes, the sign-in handshake) never read a token,
  *  so an expired one cannot stand in the way of signing in again, and neither does
@@ -1537,7 +1542,7 @@ export function optionalSignInRoutes(surface: EntrySurface): string[] {
   const out = new Set<string>();
   const own = new Set<string>();
   for (const e of surface.entries) {
-    if (e.role !== "api" && e.kind !== "realtimeEvents") continue;
+    if (e.role !== "api" && e.kind !== "realtimeEvents" && e.kind !== "fileDownload") continue;
     if (e.trigger.via !== "http") continue;
     const key = `${e.trigger.method.toUpperCase()} ${e.trigger.path}`;
     if (!open.has(key)) continue;

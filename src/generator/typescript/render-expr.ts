@@ -19,6 +19,7 @@ import type {
 import { isPartGet } from "../../ir/util/collection-op-site.js";
 import { runsOperation } from "../../ir/util/operation-calls.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
+import { walkExprDeep } from "../../ir/util/walk.js";
 import { MONEY } from "../../util/builtin-type-names.js";
 import { PART_COPY, PART_HELD } from "../../util/collection-ops.js";
 import { exactOperandText } from "../../util/exact-decimal.js";
@@ -67,7 +68,7 @@ import {
 import { openOnWork } from "./open-repository.js";
 import { domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
-import { tsEntry, tsTemplate } from "./ts-syntax.js";
+import { tsBare, tsEntry, tsTemplate } from "./ts-syntax.js";
 
 // ---------------------------------------------------------------------------
 // Expression renderer for the TypeScript backend.
@@ -848,6 +849,7 @@ function renderCall(
       ? `${receiverText(args[0]!)}.toSnapshot(${ctx.snapshotFor ?? ""})`
       : renderChangesCall(args[0]!, args[1]!);
   }
+  if (e.stdlibMatches) return `${T.matchesWords}(${argList})`;
   switch (e.callKind) {
     case "value-object-ctor":
       return `new ${typeName(ctx, e.name)}(${argList})`;
@@ -995,12 +997,52 @@ function maybeAbsent(e: ExprIR): boolean {
   );
 }
 
+const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
+
+/** The constants `e` compares each value with, by the value: under `==` and under `!=`. */
+function comparedConstants(e: ExprIR): Map<string, { is: Set<string>; not: Set<string> }> {
+  const out = new Map<string, { is: Set<string>; not: Set<string> }>();
+  const isConstant = (x: ExprIR): boolean =>
+    x.kind === "literal" || (x.kind === "ref" && x.refKind === "enum-value");
+  walkExprDeep(e, (x) => {
+    if (x.kind !== "binary" || (x.op !== "==" && x.op !== "!=")) return;
+    const [value, constant] = isConstant(x.left) ? [x.right, x.left] : [x.left, x.right];
+    if (!isConstant(constant) || isConstant(value)) return;
+    const key = JSON.stringify(unparen(value), withoutOrigin);
+    const at = out.get(key) ?? { is: new Set(), not: new Set() };
+    at[x.op === "==" ? "is" : "not"].add(JSON.stringify(constant, withoutOrigin));
+    out.set(key, at);
+  });
+  return out;
+}
+
+/** Whether `left`, in front of `&&`, narrows a value that `right` compares with a constant
+ *  the narrowed type has no more: `(r == a or r == b) and (r == a or r == c)`, which
+ *  TypeScript refuses (TS2367).  A test for null keeps its narrowing, which `right` may
+ *  count on. */
+function narrowsAgainst(left: ExprIR, right: ExprIR): boolean {
+  let asksForNull = false;
+  walkExprDeep(left, (x) => {
+    asksForNull ||= isNullLiteral(x) || isPrincipalIsSystem(x);
+  });
+  if (asksForNull) return false;
+  const before = comparedConstants(left);
+  return [...comparedConstants(right)].some(([value, { is, not }]) => {
+    const held = before.get(value);
+    if (!held) return false;
+    const possible = (c: string): boolean =>
+      !held.not.has(c) && (held.is.size === 0 || held.is.has(c));
+    return [...is, ...not].some((c) => !possible(c));
+  });
+}
+
 function renderBinary(
   left: string,
   right: string,
   e: Extract<ExprIR, { kind: "binary" }>,
   ctx: TsRenderContext,
 ): string {
+  if (e.op === "&&" && narrowsAgainst(e.left, e.right)) left = `((${tsBare(left)}) as boolean)`;
   if (e.op === "==" || e.op === "!=") {
     // An optional field of a command may be absent, which reads as `null`.  The
     // loose test covers both and still narrows; a comparison takes the `null`.

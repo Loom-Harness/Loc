@@ -162,12 +162,19 @@
     {
       "seq": 13,
       "method": "POST",
-      "path": "/api/items/{id}/soft_delete",
+      "path": "/api/items/{id}/restore",
       "status": 204,
       "body": ""
     },
     {
       "seq": 14,
+      "method": "POST",
+      "path": "/api/items/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 404,
@@ -184,7 +191,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
@@ -197,7 +204,49 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
+      "method": "PATCH",
+      "path": "/api/products",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/products",
+        "instance": "/api/products",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/products",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/items/{id}/restore",
       "status": 404,
@@ -214,14 +263,14 @@
       }
     },
     {
-      "seq": 17,
-      "method": "GET",
-      "path": "/api/items/{id}",
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/items/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Item {id} not found",
-        "instance": "/api/items/{id}",
+        "instance": "/api/items/{id}/restore",
         "params": {
           "type": "Catalog.Item"
         },
@@ -231,69 +280,14 @@
       }
     },
     {
-      "seq": 18,
-      "method": "GET",
-      "path": "/api/items",
-      "status": 200,
-      "body": {
-        "items": [],
-        "page": 1,
-        "pageSize": 20,
-        "total": 0,
-        "totalPages": 0
-      }
-    },
-    {
-      "seq": 19,
-      "method": "PATCH",
-      "path": "/api/products",
-      "status": 405,
-      "body": {
-        "code": "problem.method-not-allowed",
-        "detail": "method PATCH is not supported for /api/products",
-        "instance": "/api/products",
-        "status": 405,
-        "title": "Method Not Allowed",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 20,
-      "method": "GET",
-      "path": "/__loom_no_such_path",
-      "status": 404,
-      "body": {
-        "code": "problem.no-route",
-        "detail": "no route for GET /__loom_no_such_path",
-        "instance": "/__loom_no_such_path",
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 21,
-      "method": "POST",
-      "path": "/api/products",
-      "status": 400,
-      "body": {
-        "code": "problem.malformed-body",
-        "detail": "Malformed JSON in request body",
-        "instance": "/api/products",
-        "status": 400,
-        "title": "Bad Request",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 22,
       "method": "POST",
-      "path": "/api/items/{id}/soft_delete",
+      "path": "/api/items/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/soft_delete",
+        "instance": "/api/items/{id}/restore",
         "params": {
           "type": "Catalog.Item"
         },
@@ -304,40 +298,6 @@
     },
     {
       "seq": 23,
-      "method": "POST",
-      "path": "/api/items/{id}/soft_delete",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/soft_delete",
-        "params": {
-          "type": "Catalog.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 24,
-      "method": "POST",
-      "path": "/api/items/{id}/soft_delete",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/soft_delete",
-        "params": {
-          "type": "Catalog.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 25,
       "method": "POST",
       "path": "/api/items/{id}/update",
       "status": 404,

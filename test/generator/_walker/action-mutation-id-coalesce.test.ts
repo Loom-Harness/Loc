@@ -6,8 +6,8 @@
 // until the fetch resolves, and dereferencing `.id` of pending data crashes
 // React on mount.  But `use<Op><Agg>` is generated as `(id: string)`, so the
 // `undefined` that `?.` admits is a TS2345 on the page unless the hoist
-// coalesces it, the way every SIBLING hoist on the same page (`update`,
-// `restore` — which go through `routeIdExpr`'s `id ?? ""`) does.
+// coalesces it, the way the SIBLING hoist on the same page (`update`,
+// which goes through `routeIdExpr`'s `id ?? ""`) does.
 //
 // Covered on React, the frontend that renders a page's api reads.
 //
@@ -80,6 +80,6 @@ describe("Action mutation hoist coalesces the optional-chained receiver id", () 
 
     // Control: a sibling hoist on the same page coalesces the route id the
     // same way, so this is one convention, not a fallback of its own.
-    expect(src).toMatch(/<RestoreProjectDialog mutation=\{ restoreWrite \} id=\{ id \?\? "" \}/);
+    expect(src).toMatch(/<UpdateProjectDialog mutation=\{ updateWrite \} id=\{ id \?\? "" \}/);
   });
 });

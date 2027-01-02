@@ -95,16 +95,11 @@ export const messages = {
     suggestion?: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.${didYouMean(p.suggestion)}  Its parameters: ${p.params}.`,
-  "loom.api-call-argument#wrong-id": (p: {
-    site: unknown;
-    api: unknown;
-    operation: unknown;
-    arg: unknown;
-    expected: unknown;
-    got: unknown;
-  }) =>
+  "loom.api-call-argument#wrong-id": (p: Record<string, unknown>) =>
     `${p.site}: \`${p.api}.${p.operation}(…)\` takes the id of ${p.expected} as '${p.arg}', ` +
     `and is given a \`${p.got} id\`.`,
+  "loom.api-call-argument#held-variant": (p: Record<string, unknown>) =>
+    `${p.site}: \`${p.api}.${p.operation}(…)\` takes one of several records as '${p.arg}', and is given a value the page holds. Build the record in the call: \`${p.arg}: <Record> { … }\`.`,
   "loom.api-call-argument#wrong-type": (p: {
     site: unknown;
     api: unknown;
@@ -222,7 +217,6 @@ export const messages = {
     `to forward and every call would answer 401.  Add 'auth: required' to '${p.name}', or drop ` +
     `it on '${p.server}'.  A service credential for such callers is not supported yet.`,
   // src/language/validators/resource.ts
-  // --- the M-T9.56 drain of `resource.ts` -------------------------------
   // Three codes for nine sites, because there are three RULES: the kind must
   // suit the storage, a knob must suit the kind, and a knob must suit the
   // storage.  The `#slug`s name which knob, so a reader still gets the exact
@@ -283,9 +277,7 @@ export const messages = {
     `resource '${p.name}' binds api '${p.apiName}', which is only valid on kind: api.  ` +
     `Got kind: ${p.kind}.  Bind a storage for kind '${p.kind}', or change the kind to 'api'.`,
 
-  // ----------------------------------------------------------------------
-  // src/language/validators/deployable.ts
-  // ----------------------------------------------------------------------
+  // --- src/language/validators/deployable.ts ---
   "loom.platform-knob-out-of-menu": (p: {
     name: unknown;
     value: unknown;
@@ -476,6 +468,8 @@ export const messages = {
   }) =>
     `${p.label}: \`index:\` references '${p.entity}.${p.col}', but '${p.col}' is not a field on '${p.entity}'.` +
     didYouMean(p.suggestion),
+  "loom.resource-index-not-text": (p: { label: unknown; entity: unknown; col: unknown }) =>
+    `${p.label}: \`index: [${p.entity}.search(…)]\` indexes the words of string fields, and '${p.entity}.${p.col}' is not a string.`,
   "loom.resource-index-no-column": (p: {
     label: unknown;
     entity: unknown;

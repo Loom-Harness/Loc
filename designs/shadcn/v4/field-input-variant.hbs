@@ -1,0 +1,49 @@
+<FormField
+          control={form.control}
+          name="{{path}}"
+          render={({ field }) => {
+            const chosen = (field.value as { type?: string } | null | undefined)?.type;
+            return (
+              <div data-testid="{{testId}}" className="space-y-3 rounded-lg border bg-muted/30 p-4">
+                <FormItem>
+                  <FormLabel>{{#if labelExpr}}{ {{{labelExpr}}} }{{else}}{{label}}{{/if}}</FormLabel>
+                  <Select
+                    onValueChange={(v) => {
+                      {{#each variants}}
+                      if (v === "{{this.tag}}") field.onChange({{{this.zeroTs}}});
+                      {{/each}}
+                      {{#if clearable}}
+                      if (v === "__none") field.onChange(null);
+                      {{/if}}
+                    }}
+                    value={chosen ?? ""}
+                  >
+                    <FormControl>
+                      <SelectTrigger data-testid="{{testId}}-type">
+                        <SelectValue {{{selectPlaceholderAttr}}} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {{#if clearable}}
+                      <SelectItem value="__none" data-testid="{{testId}}-type-option-none">—</SelectItem>
+                      {{/if}}
+                      {{#each variants}}
+                      <SelectItem value="{{this.tag}}" data-testid="{{../testId}}-type-option-{{this.tag}}">{{this.label}}</SelectItem>
+                      {{/each}}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+                {{#each variants}}
+                {{#if this.innerHtml}}
+                {chosen === "{{this.tag}}" && (
+                  <div className="space-y-3">
+                    {{{this.innerHtml}}}
+                  </div>
+                )}
+                {{/if}}
+                {{/each}}
+              </div>
+            );
+          }}
+        />

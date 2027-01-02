@@ -10,6 +10,7 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { PAGING_CONTROLS, PAGING_WIRE } from "../../util/paging-controls.js";
 import { type RoutedHandler, resolveRoute, startedWorkflow } from "../plan/route-handler.js";
+import { workflowRequestParams } from "../plan/workflow-request.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
@@ -21,6 +22,7 @@ import type {
 import { aggregateBase, routeSlot } from "./api-surface.js";
 import { pagingControls, writtenPageControls } from "./paged-run.js";
 import { type RoutedParamSource, routedPagedRun, routedParamBindings } from "./routed-handler.js";
+import { commandCreateResult } from "./workflow-command-route.js";
 
 /** One slot a route parses from the request. */
 export interface RouteOperationParam {
@@ -145,17 +147,32 @@ export function routeOperationsOf(
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
   const out: RouteOperation[] = resolvedRouteOperations(routes, contexts).map((r) => r.operation);
-  for (const { id, route, workflow } of workflowStartRoutes(routes, contexts)) {
+  for (const { id, route, context, workflow, beside } of workflowStartRoutes(routes, contexts)) {
     if (out.some((o) => o.id === id)) continue;
     out.push({
       id,
       method: "POST",
       path: `${API_BASE_PATH}${route.path}`,
-      params: [],
-      startsWorkflow: workflow.name,
+      params: beside
+        ? workflowRequestParams(workflow, context).map((p) => ({
+            name: p.name,
+            type: p.type,
+            location: "body" as const,
+            wire: p.name,
+          }))
+        : [],
+      // A `WorkflowForm` is the form of the workflow's own start.  One beside it
+      // (`/workflows/<w>/<name>`) is a write like any other: an `OperationForm` takes it.
+      ...(beside ? besideAnswer(workflow) : { startsWorkflow: workflow.name }),
     });
   }
   return out;
+}
+
+/** What a named start answers a page: its create's declared result. */
+function besideAnswer(workflow: WorkflowIR): Pick<RouteOperation, "responseType"> {
+  const result = commandCreateResult(workflow);
+  return result ? { responseType: result.type } : {};
 }
 
 /** A route that is a workflow's own command route. */
@@ -165,7 +182,10 @@ export interface WorkflowStartRoute {
   readonly id: string;
   readonly route: RouteIR;
   readonly context: BoundedContextIR;
+  /** The workflow as this start runs it: with its `create`'s parameters and result. */
   readonly workflow: WorkflowIR;
+  /** A named `create` beside the workflow's own start. */
+  readonly beside: boolean;
 }
 
 /** The workflow command routes among `routes`. */
@@ -178,7 +198,15 @@ export function workflowStartRoutes(
     const context = b.kind === "send" ? contexts.find((c) => c.name === b.context) : undefined;
     const workflow = context && startedWorkflow(route, context);
     return b.kind === "send" && context && workflow
-      ? [{ id: camelId(opHandler(b.record)), route, context, workflow }]
+      ? [
+          {
+            id: camelId(opHandler(b.record)),
+            route,
+            context,
+            workflow,
+            beside: !context.workflows.includes(workflow),
+          },
+        ]
       : [];
   });
 }

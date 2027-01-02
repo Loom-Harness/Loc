@@ -284,7 +284,7 @@ language Domain { term Flow { plural: Flows } }
     const sys = model.systems[0]!;
     const contexts = sys.subdomains.flatMap((m) => m.contexts);
     const called = routeOperationsOf(sys.apis[0]!.routes, contexts)
-      .filter((o) => o.startsWorkflow !== undefined)
+      .filter((o) => o.path.startsWith("/api/workflows/"))
       .map((o) => [`POST ${o.path}`, o.id]);
     expect(called).toEqual([
       ["POST /api/workflows/twice", "startTwice"],

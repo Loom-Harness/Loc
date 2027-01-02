@@ -40,11 +40,12 @@ import { nullComparison, orientComparison } from "../../ir/util/comparison-opera
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { letterRows } from "../../ir/util/letter-events.js";
 import { listMembership } from "../../ir/util/list-membership.js";
-import { isParamTerm } from "../../ir/util/param-term.js";
+import { guardedChain, isParamTerm } from "../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { isEmbeddedShaped } from "../../ir/util/resolve-resource.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
+import { wordSearch } from "../../ir/util/word-search.js";
 import { runtimeTableStore, servedPerContext } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
 import { nestedKey } from "../../util/naming.js";
@@ -313,6 +314,19 @@ export function lowerToDrizzle(
       return `(${test} ? ${T.sql}\`true\` : ${T.sql}\`false\`)`;
     }
     if (e.kind === "binary") {
+      const guarded = guardedChain(e);
+      if (guarded) {
+        const rest = lowerExpr(guarded.rest);
+        const before = guarded.before.map(lowerExpr);
+        if (rest === null || before.includes(null)) return null;
+        const test = renderParamTerm(guarded.test);
+        const chosen =
+          guarded.op === "&&"
+            ? `(${test} ? ${rest} : ${T.sql}\`false\`)`
+            : `(${test} ? ${T.sql}\`true\` : ${rest})`;
+        const fn = guarded.op === "&&" ? "and" : "or";
+        return before.length === 0 ? chosen : `${op(fn)}(${[...before, chosen].join(", ")})`;
+      }
       if (e.op === "&&" || e.op === "||") {
         const l = lowerExpr(e.left);
         const r = lowerExpr(e.right);
@@ -444,6 +458,14 @@ export function lowerToDrizzle(
       const list = renderValue(listed.list);
       if (col === null || list === null) return null;
       return `${op("inArray")}(${col}, ${filterListOperand(listed, list)})`;
+    }
+    // `matches(q, this.title, …)` — every word asked starts a word of a field.
+    const search = wordSearch(e);
+    if (search) {
+      const asked = renderValue(search.asked);
+      const columns = search.fields.map(renderColumnRef);
+      if (asked === null || columns.includes(null)) return null;
+      return `${T.wordMatch}(${[asked, ...columns].join(", ")})`;
     }
     // `this.<refColl>.contains(x)` — membership over a reference
     // collection.  Lowers to a subquery over the field's join table:

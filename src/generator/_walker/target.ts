@@ -667,7 +667,13 @@ export interface VariantMatchSpec {
    *  caught `type` URI to the matching tag (the tag is clobbered to the URI on the
    *  wire, but the fields survive).  Empty/undefined ⇒ no error variant, nothing
    *  to reify (the try/catch is omitted). */
-  errorVariants?: readonly { tag: string; uri: string }[];
+  errorVariants?: readonly {
+    tag: string;
+    uri: string;
+    /** The error declares a field named like a member of the problem body
+     *  (`title`), which the body holds under `params` alone. */
+    hidesField?: true;
+  }[];
   /** Pre-rendered `else`-arm body statements (the `match … { … else => … }`
    *  fallthrough), or undefined when the source had no `else`. */
   elseBody?: readonly string[];
@@ -2148,6 +2154,20 @@ export interface LiveWalkerSeams {
   /** The markup for \`OrgSwitch { mine:, others: }\`, the tenant switcher
    *  (\`src/ir/plan/tenant-switch.ts\`). */
   renderOrgSwitch(call: ExprIR, ctx: WalkContext, depth: number): string;
+  /** The markup of `FilterBar`, `DateField` and `DateRangeField`, and of a
+   *  `Field`, `NumberField` or `SelectField` that does what only a live frontend
+   *  has (`src/ir/plan/filter-controls.ts`); `undefined` for any other, which
+   *  the pack's own template renders. */
+  renderFilterControl(
+    call: ExprIR & { kind: "call" },
+    ctx: WalkContext,
+    depth: number,
+    head: {
+      readonly labelText: string;
+      readonly error: string | undefined;
+      readonly errorId: string | undefined;
+    },
+  ): string | undefined;
   /** The session user the shell binds, on its own: null where nobody is signed
    *  in (\`currentUser != null\` on a public page).  A claim read goes through
    *  \`renderCurrentUserAccess\`. */

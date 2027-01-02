@@ -1,0 +1,3 @@
+<FilterBar label={ {{{label}}} } clearLabel={<>{{{clearLabel}}}</>} changed={ {{#each states}}differs({{{name}}}, {{{init}}}){{#unless @last}} || {{/unless}}{{else}}false{{/each}} } onClear={ {{{onClear}}} }{{{testidAttr}}}>
+{{indent}}{{{childrenBlock}}}
+{{closeIndent}}</FilterBar>

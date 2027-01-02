@@ -60,8 +60,8 @@ export function recordHandler(
 }
 
 /** The workflow `create`s of `ctx` that catch `record`: each takes it as its
- *  only parameter, or is the positional primary create of the implicit
- *  `Start<W>`. */
+ *  only parameter, or is the positional create of its implicit record (`Start<W>`,
+ *  `<Name><W>` for a named one). */
 function recordStarts(
   record: string,
   ctx: BoundedContext,
@@ -75,7 +75,8 @@ function recordStarts(
         c.params.length === 1 &&
         isNamedType(c.params[0]?.type?.base) &&
         c.params[0]!.type.base.target.$refText === record;
-      const implicit = !declared && !c.name && !takesRecord && record === startRecordName(wf.name);
+      const implicit =
+        !declared && !takesRecord && record === startRecordName(wf.name, c.name ?? null);
       if (takesRecord || implicit) found.push({ workflow: wf, create: c });
     }
   }
@@ -84,7 +85,7 @@ function recordStarts(
 
 /** The workflow `create` a `send` route starts: the sent record's one catcher
  *  is a workflow's command create (it takes the record as its only parameter,
- *  or it is the positional primary create of the implicit `Start<W>`).  `own`:
+ *  or it is the positional create of its implicit record).  `own`:
  *  the route is that workflow's own command route.  The AST twin of the plan's
  *  `routedStart` / `startedWorkflow` (`src/ir/plan/route-handler.ts`). */
 export function routeStartCreate(
@@ -96,10 +97,11 @@ export function routeStartCreate(
   const found = recordStarts(record, ctx);
   const only = found.length === 1 ? found[0] : undefined;
   if (!only) return undefined;
-  // The workflow's own command route answers its primary create's record.
+  // The workflow's own command route answers its unnamed create's record, and the one
+  // beside it (`/workflows/<w>/<name>`) a named create's.
+  const beside = only.create.name ? `/${snake(only.create.name)}` : "";
   const own =
     route.method.toUpperCase() === "POST" &&
-    route.path === `/workflows/${snake(only.workflow.name)}` &&
-    only.workflow.members.some((m) => isWorkflowCreateDecl(m) && !m.name && !m.correlation);
+    route.path === `/workflows/${snake(only.workflow.name)}${beside}`;
   return { ...only, own };
 }

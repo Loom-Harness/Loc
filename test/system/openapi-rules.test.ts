@@ -132,6 +132,10 @@ describe("x-rules on the exit fixture", () => {
 /** Operations whose 403 the entry surface does not see yet.  They ratchet: an
  *  entry that stops disagreeing fails until its line is removed. */
 const GATE_WAIVERS: Record<string, string> = {
+  "audit-on-base: GET /api/assets": "#6864",
+  "audit-on-base: GET /api/assets/{id}": "#6864",
+  "audit-on-base: GET /api/machines": "#6864",
+  "audit-on-base: GET /api/machines/{id}": "#6864",
   "base-reference: GET /api/companies": "#6864",
   "base-reference: GET /api/companies/{id}": "#6864",
   "base-reference: GET /api/parties": "#6864",
@@ -139,6 +143,11 @@ const GATE_WAIVERS: Record<string, string> = {
   "inheritance-read-gates: GET /api/crews": "#6864",
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",
+  "policy-on-base: GET /api/crews": "#6864",
+  "policy-on-base: GET /api/lorries": "#6864",
+  "policy-on-base: GET /api/lorries/{id}": "#6864",
+  "policy-on-base: GET /api/vehicles": "#6864",
+  "policy-on-base: GET /api/vehicles/{id}": "#6864",
   // The gate is judged for the service principal the handler's block runs as, so it is
   // no rule of the caller's; a refusal in the block would still answer 403.
   "service-principal: POST /api/orders/sweep-as-janitor": "with currentUser = Janitor",

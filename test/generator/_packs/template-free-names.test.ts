@@ -31,7 +31,7 @@ const HOST: Record<string, readonly string[]> = {
         "file",
         "id-select",
       ],
-      ...["id-text", "int", "json", "money", "string"],
+      ...["id-text", "int", "json", "money", "string", "variant"],
     ].map((kind) => [`field-input-${kind}`, ["form"]]),
   ),
   "primitive-form-of": ["form"],

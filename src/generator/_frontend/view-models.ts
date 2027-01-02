@@ -270,6 +270,14 @@ export interface FormFieldVM {
   placeholderJson?: string;
   /** Pre-quoted JSON array literal for the enum-select `data` prop. */
   enumValuesJson?: string;
+  /** `field-input-variant`: the variants the select offers.  `zeroTs` is the value
+   *  choosing one starts on, its tag included. */
+  variants?: readonly {
+    tag: string;
+    label: string;
+    zeroTs: string;
+    children: FormFieldVM[];
+  }[];
   /** Recursive children for value-object Fieldsets.  Renderer walks
    *  these, pre-renders each, joins into `innerHtml`. */
   children?: FormFieldVM[];

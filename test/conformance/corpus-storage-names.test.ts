@@ -60,8 +60,10 @@ const KNOWN: Partial<Record<Backend, { issue: string; features: readonly string[
   vanilla: {
     issue: "#8099",
     features: [
+      "audit-on-base",
       "embedded-values",
       "inheritance-base-members",
+      "policy-on-base",
       "stored-member-names",
       "tph-base-value-collection",
     ],

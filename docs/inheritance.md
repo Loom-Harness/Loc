@@ -190,12 +190,13 @@ by id). The gates are `polymorphicReadGates` and the masked concretes
 In a model the base read is a `queryHandler` whose whole body is the one read,
 `Party.all()` or `Party.get(id)`, routed at `GET /<bases>` or
 `GET /<bases>/{id}`; `routes(of:)` writes it, and the base reader above serves
-it. Any other read of a base is `loom.repository-base-read`.
+it under the handler's name (`listParties`). Any other read of a base is `loom.repository-base-read`.
 
 A concrete's own list read, `GET /api/<concretes>`, pages like any relational
-aggregate under TPH (one `kind`-scoped query over the shared table). Under TPC it
-answers the whole scoped read as a bare array, because the TPC base reader merges
-those reads in the global order before it pages.
+aggregate under either layout: one `kind`-scoped query over the shared table, or
+one over the subtype's own. Where a frozen backend hosts the context, a TPC
+subtype's list answers the whole scoped read as a bare array on every host: the
+frozen base reader merges those reads in the global order before it pages.
 
 | Backend (`platform:`) | polymorphic base reader |
 |---|---|
@@ -441,6 +442,59 @@ criterion TrucksByPlate(plate: string) of Truck = this.plate == plate
 - **A subtype's `filter` reads through the hierarchy.** `criterion Live of Car =
   !this.retired` works when `retired` lives on the abstract base — the predicate
   is typed and lowered against the merged field set on every backend.
+
+### A `policy` line on a base
+
+`policy { read Vehicle requires … }` and `policy { write Vehicle requires … }`
+hold for the base and for every concrete below it, through a base in the middle
+too. A concrete's own line is added to the base's with "and"; it never replaces it.
+
+```ddd
+policy {
+  read Vehicle requires currentUser.role == agent or currentUser.role == clerk
+  read Truck requires currentUser.role == agent      // a clerk reads a Car and no Truck
+}
+```
+
+```ts
+// node: truck's GET /trucks/{id} asks both lines
+if (!((currentUser.role === "agent" || currentUser.role === "clerk") && currentUser.role === "agent")) throw new ForbiddenError("Forbidden: find byId");
+```
+<!-- gate: `test/fixtures/corpus/policy-on-base.ddd` -->
+
+The gate of each aggregate is asked of `readGateLine` / `writeGateLine`
+(`src/ir/util/policy-lines.ts`).
+
+`deny on Vehicle` and `deny write on Vehicle` close every concrete below the
+base in the same way. A level or row rule (`allow … on`), `has sharing` and
+`exists` on a member of a hierarchy are refused
+(`loom.policy-scope-inheritance-unsupported`, `loom.exists-unsupported`).
+
+### What a subtype may change
+
+| Written on the base | For a subtype |
+|---|---|
+| `policy { read \| write … requires }`, `deny`, `filter`, a capability | holds; the subtype's own is added |
+| `is changeAudited` | each subtype is audited under its own name and has its own history |
+| `mask unless`, `secret`, `internal`, `sensitive(…)` on a field | holds; a subtype that declares the field again repeats it (or says `internal` for the base's `protected` or `stamped`, `secret` for any), or is `loom.inherited-field-unprotected` |
+| a getter or a function | a subtype may declare it again. A projection over the base masks it under what the base's version and every subtype's version read |
+| the tenancy registry | `loom.tenancy-registry-abstract`: name a concrete aggregate |
+
+```ddd
+abstract aggregate Person { name: string  derived tag: string = this.name }
+aggregate Staff extends Person has crud {
+  ssn: string mask unless currentUser.role == agent
+  derived tag: string = this.ssn
+}
+projection Tags requires true { tag: string  from Person as p  select tag = p.tag }
+```
+
+```ts
+// node: a caller who may not read `ssn` is not shown it as a Person's `tag`
+const seesTag = currentUser !== null && (currentUser.role === "agent");
+return wire({ tag: seesTag ? r.tag : null });
+```
+<!-- gate: `test/ir/rules-on-base.test.ts`, `test/fixtures/corpus/audit-on-base.ddd` -->
 
 ### How .NET EF hosts TPH filters (D-EF-TPH-ROOT-READS)
 

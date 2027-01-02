@@ -366,6 +366,14 @@ export const AUTHZ_GATE_PINS: Record<string, Record<string, string>> = {
     "workflow POST /api/workflows/scan_projects": R.notABehaviouralCase,
   },
 
+  // A public trail, so that the trail itself can be read without a sign-in.
+  "broad/start-from-elsewhere": {
+    "history GET /api/bikes/{id}/history": R.admitsEveryCaller,
+    "explicitHandler GET /api/bikes/{id}/history": R.admitsEveryCaller,
+    "explicitHandler GET /api/audit_entries/stock": R.admitsEveryCaller,
+    "explicitHandler GET /api/audit_entries/stock/{id}": R.admitsEveryCaller,
+  },
+
   ...Object.fromEntries(
     CORPUS.filter((f) => f.authzGate).map((f) => [
       `corpus/${f.id}`,

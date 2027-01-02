@@ -118,6 +118,8 @@ function renderLeaf(name: PrimitiveName, p: Props): ReactNode {
     case "Field":
     case "NumberField":
     case "PasswordField":
+    case "DateField":
+    case "DateRangeField":
       return <span>{disp(p.label) || name}: <span style={{ display: "inline-block", minWidth: 48, borderBottom: "1px solid var(--loom-border-strong)" }} /></span>;
     case "MultilineField":
       return <span>{disp(p.label) || name}: <span style={{ display: "inline-block", minWidth: 48, height: 18, border: "1px solid var(--loom-border-strong)", borderRadius: 3, verticalAlign: "middle" }} /></span>;

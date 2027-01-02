@@ -17,7 +17,10 @@
 {{indent}}{ {{{queryExpr}}}.data{{#if missingShowsEmpty}} && !({{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 404){{/if}} && (
 {{branchIndent}}{{{dataJsx}}}
 {{indent}}) }
-{{else}}{{indent}}{ {{{queryExpr}}}.data && {{{queryExpr}}}.data{{#if paged}}.items{{/if}}.length === 0 && (
+{{else}}{{#if pastEnd}}{{indent}}{ {{{queryExpr}}}.data && {{{queryExpr}}}.data.items.length === 0 && {{{queryExpr}}}.data.totalPages > 0 && (
+{{branchIndent}}<div className="flex min-h-[200px] flex-col items-center justify-center gap-3" data-testid="past-last-page"><p className="text-sm text-muted-foreground">{{{pastEnd.text}}}</p><Button type="button" variant="outline" size="sm" onClick={() => {{{pastEnd.setPage}}}({{{queryExpr}}}.data?.totalPages ?? 1)}>{{{pastEnd.button}}}</Button></div>
+{{indent}}) }
+{{/if}}{{indent}}{ {{{queryExpr}}}.data && {{{queryExpr}}}.data{{#if paged}}.items{{/if}}.length === 0 && {{#if pastEnd}}{{{queryExpr}}}.data.totalPages === 0 && {{/if}}(
 {{branchIndent}}{{{emptyJsx}}}
 {{indent}}) }
 {{indent}}{ {{{queryExpr}}}.data && {{{queryExpr}}}.data{{#if paged}}.items{{/if}}.length > 0 && (

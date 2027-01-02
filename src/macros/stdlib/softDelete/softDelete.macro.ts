@@ -1,5 +1,5 @@
-import { wordedCalls } from "../../../language/decl-header.js";
-import { type Aggregate, isAggregate, isBoundedContext } from "../../../language/generated/ast.js";
+import type { Aggregate } from "../../../language/generated/ast.js";
+import { SOFT_DELETABLE } from "../../../util/soft-delete.js";
 import {
   applyCapability,
   assignStmt,
@@ -10,27 +10,7 @@ import {
   requiresStmt,
 } from "../../api/index.js";
 import { boolLit, nowExpr } from "../../api/ui-factories.js";
-
-const CAPABILITY = "softDeletable";
-
-/** Whether `softDeletable` reaches the aggregate without this macro: written on
- *  it, on its context (`is softDeletable`, or `has softDelete`, which applies
- *  it), or on a base it extends.  Read off the written names, since macros run
- *  before linking. */
-function isSoftDeletable(agg: Aggregate, seen: ReadonlySet<Aggregate> = new Set()): boolean {
-  if (seen.has(agg)) return false;
-  const ctx = agg.$container;
-  const written = (header: Aggregate["header"]) =>
-    wordedCalls(header).some((i) => i.word === "is" && i.call.name === CAPABILITY);
-  if (written(agg.header)) return true;
-  if (!isBoundedContext(ctx)) return false;
-  if (written(ctx.header) || wordedCalls(ctx.header).some((i) => i.call.name === "softDelete"))
-    return true;
-  const base = ctx.members.find(
-    (m): m is Aggregate => isAggregate(m) && m.name === agg.superType?.$refText,
-  );
-  return base !== undefined && isSoftDeletable(base, new Set([...seen, agg]));
-}
+import { isSoftDeletable } from "./_soft-deletable.js";
 
 /** Soft-delete operations (typed-capabilities.md).
  *
@@ -42,6 +22,10 @@ function isSoftDeletable(agg: Aggregate, seen: ReadonlySet<Aggregate> = new Set(
  *
  *   ↓  is softDeletable → isDeleted, deletedAt, filter !this.isDeleted
  *      operation softDelete() / restore()
+ *
+ * `restore()` is for a row the filter hides, so the handler `has handlers` writes for it
+ * loads the row past the filter (`Order.get(cmd.id) ignoring softDeletable`), and no
+ * generated page offers it: none of them shows a deleted row.
  *
  * AUTHORIZATION (`requires:`).  Both emitted operations are public commands
  * with macro-owned bodies, so — exactly like `crud` — under
@@ -82,7 +66,7 @@ export default defineMacro({
     // bodies need two statements, not one shared node.
     const gate = () => (policy?.name ? [requiresStmt(callExpr(policy.name, []))] : []);
     return [
-      ...(isSoftDeletable(target as Aggregate) ? [] : [applyCapability(CAPABILITY)]),
+      ...(isSoftDeletable(target as Aggregate) ? [] : [applyCapability(SOFT_DELETABLE)]),
       operation(
         "softDelete",
         [],

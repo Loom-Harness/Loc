@@ -409,10 +409,16 @@ function normalizeStateSpec(s: string | StateFieldSpec): StateFieldSpec {
 
 /** A `state { … }` block prop carrying the given state fields (bare names ⇒
  * `string`-init-`""`; specs carry their own type + init). */
-export function stateBlock(specs: ReadonlyArray<string | StateFieldSpec>): StateBlock {
+export function stateBlock(
+  specs: ReadonlyArray<string | StateFieldSpec>,
+  persist?: "url",
+): StateBlock {
   const origin = _currentOrigin();
   const fields = specs.map((s) => typedStateField(normalizeStateSpec(s)));
-  const block = _tag(mkStateBlock({ $type: "StateBlock", fields }), origin);
+  const block = _tag(
+    mkStateBlock({ $type: "StateBlock", fields, ...(persist ? { persist } : {}) }),
+    origin,
+  );
   fields.forEach((f, i) => {
     _setContainer(f, block, "fields", i);
   });
@@ -455,6 +461,8 @@ export function page(opts: {
   requires?: Expression;
   menu?: Record<string, Expression>;
   state?: ReadonlyArray<string | StateFieldSpec>;
+  /** The states the page's address holds (`state persist: url { … }`). */
+  urlState?: ReadonlyArray<string | StateFieldSpec>;
   /** The page's named handlers, without parameters. */
   actions?: readonly { readonly name: string; readonly stmts: Statement[] }[];
 }): Page & UiMember {
@@ -463,6 +471,7 @@ export function page(opts: {
   props.push(routeProp(opts.route));
   if (opts.requires) props.push(requiresProp(opts.requires));
   props.push(bodyProp(opts.body));
+  if (opts.urlState && opts.urlState.length > 0) props.push(stateBlock(opts.urlState, "url"));
   if (opts.state && opts.state.length > 0) props.push(stateBlock(opts.state));
   for (const a of opts.actions ?? []) props.push(pageAction(a.name, a.stmts));
   if (opts.menu) props.push(pageMenuMeta(opts.menu));

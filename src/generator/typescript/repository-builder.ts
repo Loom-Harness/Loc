@@ -13,6 +13,7 @@ import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
+import { getByIdForms } from "./get-by-id.js";
 import { insertAllMember, markAdmitted, removeMethod, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
@@ -235,12 +236,14 @@ export function buildRepositoryFile(
 function getByIdMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const tableName = repoTableName(agg, ctx);
   return lines(
-    `  async getById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)}> {`,
-    ...writeScopeGuardLines(agg, tableName, ctx),
-    `    const found = await this.findById(id);`,
-    `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
-    markAdmitted(agg, ctx),
-    `  }`,
+    ...getByIdForms(agg, ctx, ({ get, find }) => [
+      `  async ${get}(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)}> {`,
+      ...writeScopeGuardLines(agg, tableName, ctx),
+      `    const found = await this.${find}(id);`,
+      `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
+      markAdmitted(agg, ctx),
+      `  }`,
+    ]),
   );
 }
 

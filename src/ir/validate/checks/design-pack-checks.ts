@@ -39,21 +39,25 @@ import {
 } from "../../../util/design-pack-defects.js";
 import { snake } from "../../../util/naming.js";
 import { FRAME_PRIMITIVES } from "../../../util/post-freeze-constructs.js";
+import { controlTemplates } from "../../plan/filter-controls.js";
 import type { EnrichedDeclaredSystemIR, ExprIR, UiIR } from "../../types/loom-ir.js";
 import { allUiBodies } from "../../util/bodies.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** One defect per frame primitive `ui` renders whose template the pack leaves
- *  out. */
+/** One defect per template a frame or a filter control of `ui` renders with and
+ *  the pack leaves out. */
 function unwrittenButUsed(ui: UiIR, unwritten: readonly string[]): PackDefect[] {
   const bodies: ExprIR[] = [];
   allUiBodies(ui, (b) => {
     if (b.form === "expr") bodies.push(b.expr);
   });
-  return FRAME_PRIMITIVES.flatMap((name) => {
-    const template = `primitive-${snake(name).replaceAll("_", "-")}`;
-    if (!unwritten.includes(template) || !bodies.some((b) => bodyUsesPrimitive(b, name))) return [];
+  const templates = FRAME_PRIMITIVES.filter((name) =>
+    bodies.some((b) => bodyUsesPrimitive(b, name)),
+  ).map((name) => [name, `primitive-${snake(name).replaceAll("_", "-")}`] as const);
+  const used = new Map([...bodies.flatMap(controlTemplates), ...templates].map(([n, t]) => [t, n]));
+  return [...used].flatMap(([template, name]) => {
+    if (!unwritten.includes(template)) return [];
     return [
       {
         kind: "required-missing" as const,

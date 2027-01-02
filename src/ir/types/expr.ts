@@ -92,9 +92,9 @@ export type BinOp =
 export type AuthzFilterKind = { kind: "deny" };
 
 export type ExprIR =
-  // `origin`: where an unknown-permission sentinel was written (reported per use).
+  // `origin`: where an unknown-permission sentinel was written; `typeNameOf`: `typeName(row)`.
   (
-    | { kind: "literal"; lit: LiteralKind; value: string; origin?: OriginRef }
+    | { kind: "literal"; lit: LiteralKind; value: string; typeNameOf?: true; origin?: OriginRef }
     | { kind: "this" }
     | { kind: "id" }
     | ({ kind: "ref"; name: string; type?: TypeIR } & RefTarget & Written)
@@ -143,11 +143,11 @@ export type ExprIR =
         moneyZero?: true;
         /** Set on the construction `x with { … }` lowers to, for the same refusal. */
         withCopy?: true;
-        /** Set on `snapshot(row)` / `changes(a, b)` (`src/util/snapshot-names.ts`):
-         *  the aggregate whose snapshot record the call builds or compares.  The
-         *  record's members and the call's rendering come from the plan
-         *  (`src/ir/plan/snapshot.ts`); the call itself keeps `callKind: "free"`. */
+        /** Set on `snapshot(row)` / `changes(a, b)`: the aggregate whose snapshot record the
+         *  call builds or compares (`src/ir/plan/snapshot.ts`).  Its `callKind` is "free". */
         stdlibSnapshot?: { fn: "snapshot" | "changes"; aggregate: string };
+        /** Set on `matches(q, title, note)` (`src/ir/util/word-search.ts`). */
+        stdlibMatches?: true;
       } & CallShape &
         CallTarget)
     | {
@@ -205,10 +205,10 @@ export type ExprIR =
     | {
         kind: "object";
         fields: { name: string; value: ExprIR }[];
-        /** The optional fields a constructed `command` leaves out: they stay absent (a partial
-         *  update keeps their stored value), not `null`.  A typed record declares them. */
+        /** The optional fields a `command` leaves out: absent (the stored value stays), not `null`. */
         absent?: { name: string; type: TypeIR }[];
         withCopy?: true;
+        record?: string; // in a ui: the `payload` record it was written as
       }
     | {
         /** Bracketed list literal — `[expr, expr, ...]`.  Produced by

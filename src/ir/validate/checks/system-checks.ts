@@ -54,6 +54,7 @@ export {
   validateFieldMask,
   validateInheritanceStorage,
   validateProvenancedStorage,
+  validateRedeclaredFields,
 } from "./storage-inheritance-checks.js";
 export {
   validateBrowserBackplane,

@@ -1,4 +1,5 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
+import { servedByLiveTargets } from "../../platform/reads-through-apis.js";
 import { storedEventField } from "../../util/builtin-aggregates.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
@@ -89,6 +90,7 @@ import { fieldMask } from "../util/mask-of.js";
 import { membershipActiveKey, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
+import { denyLines, readGateLines, writeGateLines } from "../util/policy-lines.js";
 import { bareValueName, withDeclaredNames, withUniqueNames } from "../util/renamed-declarations.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
@@ -375,6 +377,7 @@ function enrichSystem(
         rootValueObjects,
         rootEnums,
         rootPayloads,
+        sys.deployables.filter((d) => d.contextNames.includes(c.name)).map((d) => d.platform),
       ),
       errorStatusOverrides: errorStatusesBySubdomain.get(m.name),
       ...(explicitRouteSlotsBySubdomain.has(m.name)
@@ -803,7 +806,7 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
             policyReadLevels: ctx.policyReadLevels ?? [],
             policyWriteLevels: ctx.policyWriteLevels ?? [],
             policyRowRules: ctx.policyRowRules ?? [],
-            policyDenies: ctx.policyDenies ?? [],
+            policyDenies: denyLines(ctx),
           };
           filters[slot] = composeRowScope(rowScope(widened, "read", policy, principalId))!;
           return { ...widened, contextFilters: filters } satisfies Partial<LoweredAggregateIR>;
@@ -840,7 +843,7 @@ function applyPolicyDenies(m: EnrichedSubdomainIR): EnrichedSubdomainIR {
   return {
     ...m,
     contexts: m.contexts.map((ctx) => {
-      const denies = ctx.policyDenies ?? [];
+      const denies = denyLines(ctx);
       if (denies.length === 0) return ctx;
       const readDenied = new Set(denies.filter((d) => d.access === "read").map((d) => d.aggregate));
       const writeDenied = new Set(
@@ -903,6 +906,8 @@ export function enrichContext(
   rootValueObjects: EnrichedValueObjectIR[] = [],
   rootEnums: EnumIR[] = [],
   rootPayloads: PayloadIR[] = [],
+  /** The platforms of the backends that host the context. */
+  hosts: readonly string[] = [],
 ): EnrichedBoundedContextIR {
   // Fold the ambient root-level VOs / enums into the context's
   // effective set so every per-context emitter sees them as if they
@@ -1047,6 +1052,8 @@ export function enrichContext(
       ...(inherited.length > 0 ? { uniqueKeys: [...inherited, ...own] } : {}),
     };
   });
+  // A line on a base holds for every subtype (`policy-lines.ts`).
+  const readGates = readGateLines(ctx);
   // A `mask unless` field's write sinks inherit its predicate as a hoisted
   // gate (`mask-gates.ts`).
   // `allow share on X` gates the lifecycle of X's share (`share-gates.ts`).
@@ -1056,7 +1063,7 @@ export function enrichContext(
       withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects), ctx)),
       ctx.policyShareGates,
     ),
-    ctx.policyWriteGates,
+    writeGateLines(ctx),
   );
   // paged-run (paged-queryHandler): a paged `queryHandler` over
   // `Repo.all(<Criterion>)` needs the #1904 paged FIND repo-method synthesized
@@ -1082,11 +1089,12 @@ export function enrichContext(
               ctx.repositories.filter(
                 (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
               ),
+              servedByLiveTargets(hosts),
             ),
-            ctx.policyReadGates,
+            readGates,
           ),
           ctx.payloads,
-          ctx.policyReadGates,
+          readGates,
         ),
         ctx.queryHandlers,
         ctx.criteria,
@@ -1151,7 +1159,7 @@ export function enrichContext(
   const projections = ctx.projections.map((p) => enrichProjection(p, aggregates, ctx.payloads));
   // The gates a hand-written body answers to: the author's `read` lines, and a
   // deny gate for each built-in none of them names.
-  const bodyReadGates = withBuiltinReadDenials(ctx.policyReadGates, aggregates);
+  const bodyReadGates = withBuiltinReadDenials(readGates, aggregates);
   const reads = {
     aggregates,
     repositories,
@@ -1254,7 +1262,9 @@ function keyLookupReads(ctx: BoundedContextIR): KeyLookupRead[] {
 function bypassReads(ctx: BoundedContextIR): BypassRead[] {
   const out: BypassRead[] = [];
   const noteStmt = (st: WorkflowStmtIR): void => {
-    if ((st.kind === "if-let" || st.kind === "repo-let") && st.bypassRead) {
+    // The load (`Repo.get(id) ignoring …`) is a live target's alone: its method is
+    // derived per deployable (`contextForDeployable`).
+    if ((st.kind === "if-let" || st.kind === "repo-let") && st.bypassRead && st.op !== "load") {
       out.push({ repoName: st.repoName, read: st.bypassRead });
     }
   };
@@ -2324,6 +2334,8 @@ function resolveFieldAccess(f: FieldIR): FieldIR {
 function ensureFindAll(
   aggregates: EnrichedAggregateIR[],
   existing: RepositoryIR[],
+  /** No frozen backend hosts the context (`servedByLiveTargets`). */
+  live: boolean,
 ): RepositoryIR[] {
   const out = existing.map((r) => ({ ...r, finds: [...r.finds] }));
   for (const agg of aggregates) {
@@ -2358,19 +2370,16 @@ function ensureFindAll(
       //   - `shape: embedded` — parts fold into JSONB; backends' support for
       //     paging its queryable root diverges, so keep it uniform (bare) across
       //     every backend rather than paged on some and not others.
-      //   - a TPC (`ownTable`) subtype — the polymorphic base reader merges
-      //     each subtype's whole `all()` in one global order and pages the
-      //     merge, so a subtype read already cut to a page would drop rows.
-      //     A TPH (`sharedTable`) subtype is one `kind`-scoped query over the
-      //     shared table, and pages like any relational aggregate; the TPH
-      //     base reader reads the shared table itself.
+      //   - a TPC (`ownTable`) subtype in a context a frozen backend hosts:
+      //     its base reader merges each subtype's whole `all()`.  The live one
+      //     reads each subtype's table itself (`buildTpcBaseReaderFile`).
       // Keeping these an unbounded `T[]` keeps the IR honest against what the
       // emitters actually produce (a paged flag no controller honoured would be
       // a lie — e.g. an unused `page_param/3` that fails `--warnings-as-errors`).
       const paged =
         agg.persistedAs !== "eventLog" &&
         (agg.savingShape ?? "relational") === "relational" &&
-        !isTpcConcrete(agg, aggregates);
+        (live || !isTpcConcrete(agg, aggregates));
       const all: FindIR = {
         ...PLAIN_FIND_FLAGS,
         name: "all",

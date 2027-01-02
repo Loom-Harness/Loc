@@ -18,7 +18,7 @@ the parser, IR lowering, validators, and generators straight from
 `web/` is a separate Vite + React package, but it has no copy of the
 compiler. It imports `../src` directly because the Loom toolchain is pure
 TypeScript with no Node-only APIs — the only Node-bound seams are
-`src/cli/` and `src/language/main.ts` (plus `src/mcp/`), none of which the
+`src/cli/` and `src/lsp/main.ts` (plus `src/mcp/`), none of which the
 playground imports. Vite's bundler handles the `.js`-extension import
 specifiers used throughout `src/`.
 
@@ -72,7 +72,9 @@ what each actually is.
 
 A Monaco editor wired to the Langium LSP worker over `monaco-languageclient`
 + `@codingame/monaco-vscode-api` — so diagnostics, completion, hover, and
-go-to-definition are the real language server, not a regex highlighter.
+go-to-definition are the real language server, not a regex highlighter. The
+whole-model checks follow when typing pauses, so the editor and the Problems
+panel show what `ddd parse` reports.
 The workspace is multi-file: you can add companion `.ddd` files and
 `import "./shared/x.ddd"` resolves because every workspace source is pushed
 into the LSP worker as a Monaco model. Sources persist to IndexedDB and are

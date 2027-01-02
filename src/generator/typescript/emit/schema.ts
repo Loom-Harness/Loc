@@ -56,7 +56,7 @@ import {
   valueColumn,
 } from "../../../ir/util/column-name.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
-import { onStoringEntities } from "../../../ir/util/index-column.js";
+import { manualIndexName, onStoringEntities } from "../../../ir/util/index-column.js";
 import {
   isDiscriminatedTphBase,
   isTphBase,
@@ -685,6 +685,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   traceId: ${T.text}("trace_id").primaryKey(),
   snapshotId: ${T.text}("snapshot_id").notNull(),
   targetType: ${T.text}("target_type").notNull(),
+  targetId: ${T.text}("target_id").notNull(),
   field: ${T.text}("field").notNull(),
   inputs: ${T.jsonb}("inputs").notNull(),
   computedValue: ${T.jsonb}("computed_value"),
@@ -695,7 +696,7 @@ function provenanceTable(name: string, tableFactory: string): string {
   parentId: ${T.text}("parent_id"),
   ${RUNTIME_ROW_TENANT}: ${tenantColumn(TENANT_COLUMN)},
 }, (t) => [
-  ${T.index}("provenance_records_target_idx").on(t.targetType, t.field),
+  ${T.index}("provenance_records_target_idx").on(t.targetType, t.targetId, t.field),
   ${T.index}("provenance_records_correlation_idx").on(t.correlationId),
 ]);`;
 }
@@ -790,9 +791,17 @@ function extraIndexEntries(args: {
   if (tenantReads) push([TENANT_COLUMN, "id"], [tenantReads.field, "id"], true);
   for (const m of manual ?? []) {
     if (m.entity !== entity || !m.columns.every(isColumn)) continue;
-    push(
-      m.columns.map((c) => columnNamed(fields, c)),
-      m.columns,
+    const cols = m.columns.map((c) => columnNamed(fields, c));
+    if (!m.search) {
+      push(cols, m.columns);
+      continue;
+    }
+    const name = manualIndexName(tableName, cols, m);
+    if (declared.has(name)) continue;
+    declared.add(name);
+    const words = `${T.wordVector}(${m.columns.map((k) => `table.${k}`).join(", ")})`;
+    out.push(
+      `    ${lowerFirst(entity)}${m.columns.map((k) => pascalize(k)).join("")}SearchIdx: ${T.index}("${name}").using("gin", ${words}),`,
     );
   }
   return out;

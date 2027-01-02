@@ -65,6 +65,7 @@ import { linksFile, wireAsksCaller } from "../../../ir/plan/file-links.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { UPLOAD_ATTACH_HOURS } from "../../../ir/plan/upload-records.js";
+import { visitorReadsFilesOf, visitorsReadFiles } from "../../../ir/plan/visitor-files.js";
 import type {
   BoundedContextIR,
   EnrichedAggregateIR,
@@ -298,6 +299,8 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     ? [`  const user = ${T.stampedBy}(work.caller).currentUser;`]
     : [];
 
+  const visitors = o.authRequired && visitorsReadFiles(o.contexts, o.sys);
+
   const holderBlocks = holders.map(({ agg, ctx, paths }) => {
     const repo = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
     // The gate of the aggregate's own by-id read, default-deny included, so a
@@ -312,6 +315,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     const asks = wireAsksCaller(agg, ctx);
     const shown = (recordsRow(agg, ctx) ? aggregateShownRef : aggregateWireRef)(agg.name);
     // Without a sign-in nobody passes a mask.
+    const open = visitors && visitorReadsFilesOf(agg, ctx, o.sys);
     const viewer = o.authRequired ? "currentUser" : "null";
     const wire = asks ? `${shown}(row, ${viewer})` : `${shown}(row)`;
     const usesUser = (asks && o.authRequired) || (gate !== undefined && !isAlwaysDenyGate(gate));
@@ -330,10 +334,17 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     return [
       "  {",
       `    paths: ${JSON.stringify(memberNames(paths))},`,
+      ...(visitors ? [`    open: ${open},`] : []),
       `    candidates: (work: ${STORE_WORK}, key: string) =>`,
       `      ${there}.run(async (db) => (${query}).map((r) => String(r.id))),`,
       `    visible: async (work: ${STORE_WORK}, id: string) => {`,
-      ...(usesUser ? [`      const currentUser = ${T.userOf}(work.caller);`] : []),
+      ...(usesUser
+        ? [
+            open
+              ? `      const { currentUser } = ${T.stampedBy}(work.caller);`
+              : `      const currentUser = ${T.userOf}(work.caller);`,
+          ]
+        : []),
       ...(holds === undefined || holds === "true" || holds === "false"
         ? []
         : [`      if (${tsNot(holds)}) return null;`]),
@@ -433,18 +444,24 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       " *  or, while no row holds it, as its uploader; null when they may not. */",
       `async function mayRead(work: ${STORE_WORK}, key: string): Promise<"row" | "uploader" | null> {`,
       `  if (!${T.isFileKey}(key)) return null;`,
-      ...(o.authRequired
-        ? [`  if (${T.stampedBy}(work.caller).currentUser === null) return null;`]
-        : []),
+      ...(visitors
+        ? [
+            "  // Somebody who is not signed in reads only what a `requires true` read serves.",
+            `  const visitor = ${T.stampedBy}(work.caller).currentUser === null;`,
+          ]
+        : o.authRequired
+          ? [`  if (${T.stampedBy}(work.caller).currentUser === null) return null;`]
+          : []),
       "  let held = false;",
       "  for (const holder of holders) {",
+      ...(visitors ? ["    if (visitor && !holder.open) continue;"] : []),
       "    for (const id of await holder.candidates(work, key)) {",
       "      held = true;",
       "      const wire = await holder.visible(work, id);",
       '      if (wire !== null && holder.paths.some((p) => filesAt(p, wire).some((f) => f.key === key))) return "row";',
       "    }",
       "  }",
-      '  return !held && mintedFor(key, work, true) ? "uploader" : null;',
+      `  return !held${visitors ? " && !visitor" : ""} && mintedFor(key, work, true) ? "uploader" : null;`,
       "}",
       "",
       "/** Refuse a save that brings in a key from another tenant, one the writer",

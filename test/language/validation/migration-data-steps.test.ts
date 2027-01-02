@@ -177,9 +177,9 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
     );
   });
 
-  it("rejects a value-object target (no single scalar column)", async () => {
+  it("rejects a scalar for a value object, which takes its parts", async () => {
     expect(await irCodes(`migration "x" { Order.price := 1 }`)).toContain(
-      "loom.backfill-target-invalid",
+      "loom.migration-expr-invalid",
     );
   });
 

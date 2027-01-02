@@ -13,7 +13,7 @@
   "bin": {
     "ddd": "./bin/cli.js"
   },
-  "main": "./out/language/main.js",
+  "main": "./out/lsp/main.js",
   "scripts": {
     "build": "tsc -b tsconfig.json",
     "build:web": "test -d web/node_modules && tsc -p web/tsconfig.json --noEmit || echo 'web/node_modules not present — run (cd web && npm install) once to enable the web tsc gate'",

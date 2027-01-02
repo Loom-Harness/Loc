@@ -42,6 +42,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "UndoneWork",
     "UuidString",
     "Wire",
+    // The word search over columns (`kit/node/platform/word-match.ts`); the unit binds no
+    // model name.
+    "Column",
+    "WORD_VECTOR",
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
     // those units bind no model name.
     "Logger",

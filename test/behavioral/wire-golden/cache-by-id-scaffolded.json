@@ -186,12 +186,19 @@
     {
       "seq": 15,
       "method": "POST",
-      "path": "/api/items/{id}/soft_delete",
+      "path": "/api/items/{id}/restore",
       "status": 204,
       "body": ""
     },
     {
       "seq": 16,
+      "method": "POST",
+      "path": "/api/items/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 404,
@@ -208,7 +215,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
@@ -218,23 +225,6 @@
         "pageSize": 20,
         "total": 0,
         "totalPages": 0
-      }
-    },
-    {
-      "seq": 18,
-      "method": "POST",
-      "path": "/api/items/{id}/restore",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/restore",
-        "params": {
-          "type": "Catalog.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -586,12 +576,12 @@
     {
       "seq": 45,
       "method": "POST",
-      "path": "/api/items/{id}/soft_delete",
+      "path": "/api/items/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/soft_delete",
+        "instance": "/api/items/{id}/restore",
         "params": {
           "type": "Catalog.Item"
         },
@@ -603,12 +593,12 @@
     {
       "seq": 46,
       "method": "POST",
-      "path": "/api/items/{id}/soft_delete",
+      "path": "/api/items/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/soft_delete",
+        "instance": "/api/items/{id}/restore",
         "params": {
           "type": "Catalog.Item"
         },
@@ -620,12 +610,12 @@
     {
       "seq": 47,
       "method": "POST",
-      "path": "/api/items/{id}/soft_delete",
+      "path": "/api/items/{id}/restore",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/soft_delete",
+        "instance": "/api/items/{id}/restore",
         "params": {
           "type": "Catalog.Item"
         },

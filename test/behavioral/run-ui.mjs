@@ -49,6 +49,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
+import { filterBarProbe } from "./filter-bar-ui.mjs";
+import { generatedListsProbe } from "./generated-lists-ui.mjs";
 import { listFilterProbe } from "./list-filter-ui.mjs";
 import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { createRowsProbe } from "./create-rows-ui.mjs";
@@ -711,6 +713,38 @@ async function reopenedDialogUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "generated-lists"`: the filters and the address of generated lists, on the pages of
+ *  `generated-lists-ui.ddd`. */
+async function generatedListsUiProbe(origin) {
+  const name = "generated-lists probe: a list is searched, filtered and shared by its address";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await generatedListsProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "filter-bar"`: the controls of a `FilterBar`, on the pages of
+ *  `filter-bar-ui/filter-bar-ui.ddd`. */
+async function filterBarUiProbe(origin) {
+  const name = "filter-bar probe: each control narrows the list, in one step that Back undoes";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await filterBarProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "list-filter"`: the filters of a list, on the pages of
  *  `list-filter-ui.ddd`. */
 async function listFilterUiProbe(origin) {
@@ -1109,6 +1143,26 @@ async function runCase(c) {
           await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "upload-time probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "generated-lists") {
+        results.push(
+          await generatedListsUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "generated-lists probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "filter-bar") {
+        results.push(
+          await filterBarUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "filter-bar probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

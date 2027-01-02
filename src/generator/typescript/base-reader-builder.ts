@@ -41,7 +41,7 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
 } from "../../ir/types/loom-ir.js";
-import { isMiddleTphBase } from "../../ir/util/inheritance.js";
+import { derivedRouteTag } from "../../ir/util/api-surface.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
@@ -50,7 +50,7 @@ import { lines } from "../../util/code-builder.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { ref } from "../_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
-import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
+import { camelId, DOMAIN_NAMES, type OpIdTokens, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { mikroRows } from "./emit/mikroorm-rows.js";
@@ -313,8 +313,7 @@ export function buildBaseWireFile(
  *
  *  A TPC base has NO table — each concrete is a standalone table with its own
  *  fully-featured repository, so each concrete's own read applies its whole
- *  scope and loads its whole tree.  `findAll` merges those reads in the one
- *  global order (`id`).
+ *  scope and loads its whole tree.
  *
  *  `findPage` answers what one query over a union would.  The rows of page `n` are among
  *  the first `n * pageSize` of each table, so it asks each for its count and those ids,
@@ -383,19 +382,6 @@ export function buildTpcBaseReaderFile(
     `    return null;`,
     `  }`,
     "",
-    // A concrete of a shared table lists its rows a page at a time only.
-    ...(isMiddleTphBase(base, ctx.aggregates)
-      ? []
-      : [
-          `  async findAll(): Promise<${domainClassType(base)}[]> {`,
-          `    const results = await Promise.all([`,
-          ...concretes.map((c) => `      this.${repoField(c.name)}.all(),`),
-          `    ]);`,
-          `    const merged: ${domainClassType(base)}[] = results.flat();`,
-          `    return merged.sort((a, b) => ((a.id as string) < (b.id as string) ? -1 : (a.id as string) > (b.id as string) ? 1 : 0));`,
-          `  }`,
-          "",
-        ]),
     `  async findPage(page: number, pageSize: number): Promise<{ items: ${domainClassType(base)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
     `    const end = page * pageSize;`,
     `    const found = await Promise.all([`,
@@ -590,6 +576,8 @@ export function buildBaseRoutesFile(
           `        ${forbidden}: { description: ${JSON.stringify(reasonPhrase(forbidden))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
         ]
       : [];
+  const tag = derivedRouteTag(base);
+  const opOf = (kind: "find" | "getById") => ops.find((o) => o.kind === kind)!;
   const mounts = mountedReads(base, ctx);
   const members = read.variants.map(
     (v) =>
@@ -612,8 +600,8 @@ export function buildBaseRoutesFile(
           `    createRoute({`,
           `      method: "get",`,
           `      path: "/",`,
-          `      tags: ["${routeSegmentFor(B)}"],`,
-          `      operationId: "${camelId(opList(B))}",`,
+          `      tags: ["${tag}"],`,
+          `      operationId: "${camelId(opOf("find").idTokens)}",`,
           `      request: { query: ${SCHEMA_NAMES.pageQuery(B)} },`,
           `      responses: {`,
           `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.paged(base.name)} } } },`,
@@ -629,7 +617,9 @@ export function buildBaseRoutesFile(
           "",
         ]
       : []),
-    ...(mounts("getById") ? byIdRouteLines(B, forbiddenResponse("getById")) : []),
+    ...(mounts("getById")
+      ? byIdRouteLines(B, tag, opOf("getById").idTokens, forbiddenResponse("getById"))
+      : []),
     `  return app;`,
     `}`,
   );
@@ -655,24 +645,32 @@ function baseReadHead(
   if (gates.length === 0 && masked.size === 0) return [];
   return [
     `  const currentUser = work.caller.user ?? null;`,
-    ...gates.map(
-      (g) =>
-        `  if (!currentUser || ${tsNot(tsPlain(renderModuleExpr(ladderPredicates(findLadder(g.find))[0])))}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
-    ),
+    // A gate another follows is widened to `boolean`: past its throw TypeScript narrows
+    // what it compared, and the next one's comparison would not compile (TS2367).
+    ...gates.map((g, i) => {
+      const holds = tsPlain(renderModuleExpr(ladderPredicates(findLadder(g.find))[0]));
+      const refuses = i < gates.length - 1 ? `!((${holds}) as boolean)` : tsNot(holds);
+      return `  if (!currentUser || ${refuses}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`;
+    }),
   ];
 }
 
 /** `GET /api/<bases>/{id}` — TPH only: the shared table carries one identity,
  *  so a base id names exactly one row.  (TPC ids are per concrete.)  The same
  *  restrictions as the list read apply; a row they hide is a 404. */
-function byIdRouteLines(B: string, forbiddenResponse: readonly string[]): string[] {
+function byIdRouteLines(
+  B: string,
+  tag: string,
+  id: OpIdTokens,
+  forbiddenResponse: readonly string[],
+): string[] {
   return [
     `  ${T.serve}(app,`,
     `    createRoute({`,
     `      method: "get",`,
     `      path: "/{id}",`,
-    `      tags: ["${routeSegmentFor(B)}"],`,
-    `      operationId: "${camelId(opGetById(B))}",`,
+    `      tags: ["${tag}"],`,
+    `      operationId: "${camelId(id)}",`,
     `      request: { params: z.object({ id: ${T.UuidString} }) },`,
     `      responses: {`,
     `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.response(B)} } } },`,

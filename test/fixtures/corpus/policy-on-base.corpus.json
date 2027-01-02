@@ -1,0 +1,282 @@
+{
+  "//": "Gate for D-INHERITED-CAPABILITIES (docs/decisions).",
+  "title": "a `policy { read … }` / `{ write … }` line on an abstract base holds for the base's reads and for every subtype, through a base in the middle, added to a subtype's own line — one shared table and a table per concrete",
+  "doc": "inheritance",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the read of a base in the middle of a shared table (`listLorries`) is refused on the frozen backends.  The lines reach the subtypes in enrichment, so every backend renders them.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": [
+      "No concrete's read but the tanker's has a line of its own, and the tanker's admits the visitor: each 403 is the base's line."
+    ],
+    "seed": {
+      "path": "/api/vans",
+      "body": {
+        "plate": "LADDER-V",
+        "seats": 2
+      }
+    },
+    "gated": [
+      {
+        "label": "base: the list read",
+        "seed": {
+          "path": "/api/vans",
+          "body": {
+            "plate": "LADDER-V",
+            "seats": 2
+          }
+        },
+        "method": "GET",
+        "path": "/api/vehicles"
+      },
+      {
+        "label": "base: the by-id read",
+        "seed": {
+          "path": "/api/vans",
+          "body": {
+            "plate": "LADDER-V",
+            "seats": 2
+          }
+        },
+        "method": "GET",
+        "path": "/api/vehicles/{id}"
+      },
+      {
+        "label": "base in the middle: the list read",
+        "seed": {
+          "path": "/api/tankers",
+          "body": {
+            "plate": "LADDER-T",
+            "axles": 2,
+            "litres": 5
+          }
+        },
+        "method": "GET",
+        "path": "/api/lorries"
+      },
+      {
+        "label": "base with a table per concrete: the list read",
+        "seed": {
+          "path": "/api/drivers",
+          "body": {
+            "name": "LADDER-D",
+            "licence": "L-L"
+          }
+        },
+        "method": "GET",
+        "path": "/api/crews"
+      },
+      {
+        "label": "van: the list read, the base's line alone",
+        "seed": {
+          "path": "/api/vans",
+          "body": {
+            "plate": "LADDER-V",
+            "seats": 2
+          }
+        },
+        "method": "GET",
+        "path": "/api/vans"
+      },
+      {
+        "label": "van: the by-id read, the base's line alone",
+        "seed": {
+          "path": "/api/vans",
+          "body": {
+            "plate": "LADDER-V",
+            "seats": 2
+          }
+        },
+        "method": "GET",
+        "path": "/api/vans/{id}"
+      },
+      {
+        "label": "van: a create, the base's write line",
+        "seed": {
+          "path": "/api/vans",
+          "body": {
+            "plate": "LADDER-V",
+            "seats": 2
+          }
+        },
+        "method": "POST",
+        "path": "/api/vans",
+        "body": {
+          "plate": "LADDER-C",
+          "seats": 2
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "van: an update, the base's write line",
+        "seed": {
+          "path": "/api/vans",
+          "body": {
+            "plate": "LADDER-V",
+            "seats": 2
+          }
+        },
+        "method": "POST",
+        "path": "/api/vans/{id}/update",
+        "body": {
+          "seats": 7
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "van: a destroy, the base's write line",
+        "seed": {
+          "path": "/api/vans",
+          "body": {
+            "plate": "LADDER-V",
+            "seats": 2
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/vans/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "tanker: the list read, the base's line beside its own, which admits the visitor",
+        "seed": {
+          "path": "/api/tankers",
+          "body": {
+            "plate": "LADDER-T",
+            "axles": 2,
+            "litres": 5
+          }
+        },
+        "method": "GET",
+        "path": "/api/tankers"
+      },
+      {
+        "label": "tanker: the by-id read, the base's line beside its own, which admits the visitor",
+        "seed": {
+          "path": "/api/tankers",
+          "body": {
+            "plate": "LADDER-T",
+            "axles": 2,
+            "litres": 5
+          }
+        },
+        "method": "GET",
+        "path": "/api/tankers/{id}"
+      },
+      {
+        "label": "tanker: a create, the base's write line",
+        "seed": {
+          "path": "/api/tankers",
+          "body": {
+            "plate": "LADDER-T",
+            "axles": 2,
+            "litres": 5
+          }
+        },
+        "method": "POST",
+        "path": "/api/tankers",
+        "body": {
+          "plate": "LADDER-C",
+          "axles": 2,
+          "litres": 5
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "tanker: an update, the base's write line",
+        "seed": {
+          "path": "/api/tankers",
+          "body": {
+            "plate": "LADDER-T",
+            "axles": 2,
+            "litres": 5
+          }
+        },
+        "method": "POST",
+        "path": "/api/tankers/{id}/update",
+        "body": {
+          "litres": 7
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "tanker: a destroy, the base's write line",
+        "seed": {
+          "path": "/api/tankers",
+          "body": {
+            "plate": "LADDER-T",
+            "axles": 2,
+            "litres": 5
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/tankers/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "driver: the list read, its own table",
+        "seed": {
+          "path": "/api/drivers",
+          "body": {
+            "name": "LADDER-D",
+            "licence": "L-L"
+          }
+        },
+        "method": "GET",
+        "path": "/api/drivers"
+      },
+      {
+        "label": "driver: the by-id read, its own table",
+        "seed": {
+          "path": "/api/drivers",
+          "body": {
+            "name": "LADDER-D",
+            "licence": "L-L"
+          }
+        },
+        "method": "GET",
+        "path": "/api/drivers/{id}"
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 200
+    }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/crews/{id}": "unwritten"
+    }
+  }
+}

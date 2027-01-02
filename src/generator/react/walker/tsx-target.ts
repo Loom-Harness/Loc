@@ -76,6 +76,7 @@ import {
   startsEmpty,
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
+import { renderFilterControl } from "./filter-controls.js";
 import { reactLeavesFor } from "./long-leaves.js";
 import { reactStateNow, reactStateSetter } from "./state-setter.js";
 
@@ -680,6 +681,8 @@ export const tsxTarget: LiveWalkerTarget = {
   renderOrgSwitch(_call, ctx) {
     return `<${nameFrom(ctx, "../components/OrgSwitch", "OrgSwitch")} />`;
   },
+
+  renderFilterControl,
 
   renderApps(_call, ctx) {
     return `<${nameFrom(ctx, "../lib/apps", "Apps")} />`;

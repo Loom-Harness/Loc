@@ -106,6 +106,9 @@ describe.skipIf(!ENABLED)(
       // `error`-variant to an RFC-7807 ProblemDetails (404), a success to 200.
       // Compiles the inline tagged-union return type + the route translation.
       "test/e2e/fixtures/ts-build/operation-return.ddd",
+      // A declared error with a field named like a member of the problem body,
+      // `params` included, answered by a workflow's own route.
+      "test/behavioral/start-from-elsewhere.ddd",
       // `ignoring <Cap>` / `ignoring *` filter-bypass (named-filter-bypass.md §11):
       // node honors a bypass by omitting the capability's predicate from the
       // Drizzle `and(...)` chain across repository finds + a view read. Pins that
@@ -137,6 +140,10 @@ describe.skipIf(!ENABLED)(
       // literal against a branded/`Date` signature ran green everywhere and
       // failed only in the user's own `npm run typecheck`.
       "test/e2e/fixtures/ts-build/typed-test-literals.ddd",
+      // A subtype's seed row and `create` with fields of its base, and a projection
+      // grouped by a column only the subtype fills.  esbuild drops the types, so the
+      // behavioural run of the same model does not see these mistakes.
+      "test/e2e/fixtures/ts-build/inherited-fields.ddd",
     ])(
       "%s — the node deployable type-checks + tsup-bundles",
       (example) =>

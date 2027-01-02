@@ -158,6 +158,74 @@ java/python/elixir defect that a node-only probe could not have seen.  See
 `test/behavioral/README.md` § "Principals — and the authorization ladder".
 <!-- gate: `test/fixtures/corpus/read-gates.ddd`, `test/ir/authz-gate-census.test.ts` -->
 
+### A handler without its own `requires`
+
+Under `denyByDefault` a routed `commandHandler` / `queryHandler` needs no
+`requires` of its own when **everything it calls and reads is protected** where it
+is declared:
+
+```ddd
+policy { read Note requires currentUser.role == agent }
+
+query CountNotes { text: string }
+queryHandler CountNotes(q: CountNotes): int {   // no `requires`: the read is gated
+  let found = Note.all(Texted(q.text))
+  return found.count
+}
+```
+
+```ts
+// node: the read's gate opens the handler, so the route refuses whom the policy refuses
+export async function dispatchCountNotes(work: Work<StoreCaller>, q: CountNotes) {
+  const currentUser = work.caller.user;
+  const notes: HandedNoteRepository = new NoteRepository(work);
+  if (currentUser.isSystem || currentUser.role !== "agent") throw new ForbiddenError("Forbidden: read Note requires currentUser.role == \"agent\"");
+  const found = await notes.findTexted(q.text);
+  return found.length;
+}
+```
+
+| In the body | Protected when |
+|---|---|
+| an operation, a create, a `remove` | that operation, `create` or `destroy` declares a `requires`, or a `policy { write X requires … }` line covers it |
+| a read of an aggregate: by id, by key, a criterion, a retrieval, its history or its events | a `policy { read X requires … }` line names it; so for each aggregate a criterion looks at with `exists`, and for each one a domain service reads |
+| a projection, a workflow's instances | its header declares a `requires` (read in a `queryHandler`) |
+| a read of a resource (`files.get`, `files.list`) | a `policy { read files requires … }` line names it |
+| a `send` | the handler it reaches declares a `requires`, or is itself protected by this rule |
+
+The `requires` of a called thing counts only where it **asks who is calling**
+(`currentUser`).  One that reads only the call's own values or the row's state does not:
+the handler picks both.  The error then says so, and the handler needs its own `requires`:
+
+```ddd
+aggregate Door {
+  code: string
+  operation unlock(code: string) requires code == this.code { … }
+}
+commandHandler Open(cmd: Open) {       // refused: `unlock` does not ask who is calling
+  let d = Door.get(cmd.door)
+  d.unlock(d.code)
+}
+```
+
+A gate that compares the caller with a value of the call (`requires by == currentUser.id`)
+counts where the handler hands on a field of its own record unchanged (`cmd.by`), and not
+where it fills the value in.
+
+If one thing is not, `loom.default-deny-ungated` stays and names it.  It also stays
+where no gate stands before what the body does: an `emit`, a change of a resource, a
+call of a port or another system's api, an `extern` handler, a read or create with
+`ignoring`, a block `with currentUser = <service principal>` or `with currentTenant`,
+a loop over every tenant, and a body that calls and reads nothing gated at all.  Write
+a `requires` on the handler there.
+
+An open gate counts, `requires true` on what is called as well: `policy { read Note requires true }` is the author's explicit word
+that anyone may read `Note`, so a handler that only reads `Note` is open too, without
+sign-in.  It does not count on an `internal` operation, `create` or `destroy`, or on a
+handler no api routes: nobody outside reaches those, so `requires true` there says nothing
+about who may call the handler.  A workflow's `create` always declares its own `requires`.
+<!-- gate: `test/ir/default-deny-handler-protection.test.ts`, `test/fixtures/corpus/handler-without-gate.ddd` -->
+
 ### Migration: the synthesised reads fail closed
 
 Under `denyByDefault`, the two compiler-derived reads of every aggregate — the

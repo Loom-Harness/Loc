@@ -32,6 +32,54 @@ export interface TypeScope<
     readonly enums: readonly E[];
     readonly valueObjects: readonly V[];
   }[];
+  /** Its declared payloads, as the Frontend Contract carries them; one with
+   *  `variants` is a union of them. */
+  readonly records?: readonly ScopePayload[];
+}
+
+/** What a type-scope lookup reads off a payload declaration. */
+export interface ScopePayload {
+  readonly name: string;
+  readonly kind?: string;
+  readonly fields: readonly ScopeField[];
+  readonly variants?: readonly TypeIR[];
+}
+
+/** The `payload` declaration `t` names in `scope`, its optional wrapper peeled. */
+function payloadOf(t: TypeIR, scope: Pick<TypeScope, "records">): ScopePayload | undefined {
+  const inner = t.kind === "optional" ? t.inner : t;
+  if (inner.kind !== "entity" || inner.declKind !== "payload") return undefined;
+  return scope.records?.find((p) => p.name === inner.name && p.kind === "payload");
+}
+
+/** The variants of the union `t` is, by name or written out. */
+export function unionVariantsOf(
+  t: TypeIR,
+  scope: Pick<TypeScope, "records">,
+): readonly TypeIR[] | undefined {
+  const inner = t.kind === "optional" ? t.inner : t;
+  if (inner.kind === "union") return inner.variants;
+  const variants = payloadOf(t, scope)?.variants;
+  return variants && variants.length > 0 ? variants : undefined;
+}
+
+/** The fields variant `v` carries beside its `type` tag on the wire: a record's
+ *  own, a scalar's `value`, none of `none`. */
+export function variantFields(v: TypeIR, scope: AnyTypeScope): readonly ScopeField[] {
+  if (v.kind === "none") return [];
+  if (v.kind === "valueobject") return findValueObjectInScope(scope, v.name)?.fields ?? [];
+  if (v.kind === "entity") return payloadOf(v, scope)?.fields ?? [];
+  return [{ name: "value", type: v }];
+}
+
+/** The types `t` holds: the fields of the payload record, or of each variant of
+ *  the union, it is. */
+export function heldTypes(t: TypeIR, scope: AnyTypeScope): readonly TypeIR[] {
+  const variants = unionVariantsOf(t, scope);
+  const fields = variants
+    ? variants.flatMap((v) => variantFields(v, scope))
+    : (payloadOf(t, scope)?.fields ?? []);
+  return fields.map((f) => f.type);
 }
 
 /** The value objects of other contexts that `scope`'s references reach, one per

@@ -579,6 +579,8 @@ export function memberAccess(
     args?: Expression[];
     /** Named arguments (`f(x: a, y: b)`), after any positional `args`. */
     namedArgs?: { name: string; value: Expression }[];
+    /** The capabilities whose filters a read passes by (`… ignoring softDeletable`). */
+    ignoring?: readonly string[];
   } = {},
 ): PostfixChain {
   const origin = currentOrigin();
@@ -625,7 +627,7 @@ export function memberAccess(
       $type: "PostfixChain",
       head: receiver,
       suffixes: [suffix],
-      bypass: [],
+      bypass: [...(opts.ignoring ?? [])],
       bypassAll: false,
     }),
     origin,
@@ -1405,7 +1407,7 @@ export function containmentOf(
 
 /** `agg`'s ancestors through its FULL `extends` chain, nearest first, resolved
  * within the aggregate's own context (the scope `enrichments.ts` merges over). */
-function ancestorsOf(agg: Aggregate): Aggregate[] {
+export function ancestorsOf(agg: Aggregate): Aggregate[] {
   const siblings = ((agg.$container as { members?: unknown[] } | undefined)?.members ?? []).filter(
     isAggregate,
   );

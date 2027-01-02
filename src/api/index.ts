@@ -23,23 +23,14 @@ import type {
   PrimitiveCatalog,
   ValidateReport,
 } from "../diagnostics/contract.js";
-import { diagMessage } from "../diagnostics/messages.js";
 import { enrichLoomModel } from "../ir/enrich/enrichments.js";
-import { lowerModel, lowerProject, mergeLoomModels } from "../ir/lower/lower.js";
+import { lowerModel, mergeLoomModels } from "../ir/lower/lower.js";
 import type { EnrichedBoundedContextIR, TypeIR } from "../ir/types/loom-ir.js";
 import { declaredResponseFor } from "../ir/util/declared-response.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import { deployableView } from "../ir/util/tenancy-view.js";
 import { typeLabel } from "../ir/util/type-label.js";
-import { CREATE_POSITION_CODE } from "../ir/validate/checks/create-position-checks.js";
-import { IR_ILL_FORMED_CODE } from "../ir/validate/checks/lowering-checks.js";
-import { MEMBER_UNRESOLVED_CODE } from "../ir/validate/checks/member-resolution-checks.js";
-import { UNRESOLVED_TYPE_CODE } from "../ir/validate/checks/unresolved-type-checks.js";
-import {
-  type LoomDiagnostic,
-  type ValidateLoomModelOptions,
-  validateLoomModel,
-} from "../ir/validate/validate.js";
+import { validateLoomModel } from "../ir/validate/validate.js";
 import type { Model } from "../language/generated/ast.js";
 import type { ModelPatch, PatchResult } from "../language/model-patch.js";
 import { applyPatches as applyPatchesTo } from "../language/model-patch.js";
@@ -55,6 +46,7 @@ import {
   skeletonTarget,
 } from "../system/skeleton.js";
 import { WALKER_LAYOUT_PRIMITIVES, WALKER_SUB_PRIMITIVES } from "../util/walker-primitive-names.js";
+import { diagnose, hasParseError, type ProjectDocuments, type ToolkitOptions } from "./diagnose.js";
 import { type CheckSource, renameRefusal } from "./rename-check.js";
 import { buildGenerateReport, buildValidateReport, projectDiagnosticsToJson } from "./report.js";
 import { planTestStubs, type TestStubPlan, type TestStubResult } from "./test-stubs.js";
@@ -100,6 +92,7 @@ export {
 } from "../system/skeleton.js";
 export type { ConformanceProbesReport } from "./conformance.js";
 export { conformanceProbes } from "./conformance.js";
+export type { ProjectDocuments, ToolkitOptions } from "./diagnose.js";
 export type {
   ChangeClass,
   DiffReport,
@@ -155,71 +148,6 @@ function withParsed<T>(source: string, fn: (parsed: ParsedSource) => Promise<T> 
   );
 }
 
-/** A parse/lex error (or a source written for another language version)
- *  means the AST is incomplete and lowering can throw —
- *  callers skip the IR phases when this is true (contract §6). */
-function hasParseError(diagnostics: Diagnostic[]): boolean {
-  return diagnostics.some((d) => {
-    const code = (d.data as { code?: string } | undefined)?.code;
-    return (
-      d.severity === 1 &&
-      (code === "parsing-error" || code === "lexing-error" || code === "loom.version-mismatch")
-    );
-  });
-}
-
-/** `loom.unresolved-type`, `loom.ir-ill-formed`, `loom.member-unresolved` and the
- *  factory-call position speak only for a model nothing else refuses; the IR layer cannot see the
- *  AST layer's errors, so a host holding both drops them when it has some. */
-function withoutUnresolvedBackstop(langium: Diagnostic[], ir: LoomDiagnostic[]): LoomDiagnostic[] {
-  if (!langium.some((d) => d.severity === 1)) return ir;
-  // `loom.unknown-method` repeats what the AST member check already says.
-  return ir.filter(
-    (d) =>
-      d.code !== UNRESOLVED_TYPE_CODE &&
-      d.code !== IR_ILL_FORMED_CODE &&
-      d.code !== CREATE_POSITION_CODE &&
-      d.code !== MEMBER_UNRESOLVED_CODE &&
-      d.code !== "loom.unknown-method",
-  );
-}
-
-/** Run the IR phases (lower → enrich → IR-validate) over a parsed project,
- *  surfacing an internal failure as a single diagnostic rather than throwing. */
-function irDiagnosticsFor(
-  models: Model[],
-  path: string,
-  options: ValidateLoomModelOptions,
-): LoomDiagnostic[] {
-  try {
-    return validateLoomModel(enrichLoomModel(lowerProject(models)), {
-      designPacks: options.designPacks,
-    });
-  } catch (err) {
-    return [
-      {
-        severity: "error",
-        message: diagMessage("loom.ir-internal#generation", {
-          err: err instanceof Error ? err.message : String(err),
-        }),
-        source: path,
-        code: "loom.ir-internal",
-      },
-    ];
-  }
-}
-
-/** Options shared by `validate()` / `generate()`. */
-export interface ToolkitOptions {
-  /** The path reported as the diagnostics' source. */
-  path?: string;
-  /** Reads a custom `design:` pack so phase ⑦ can check it.  The source is
-   *  parsed in memory, so the toolkit never touches a filesystem itself: a
-   *  Node host passes `fsDesignPackInspector(<the .ddd's dir>)`; without one,
-   *  custom packs are not inspected. */
-  designPacks?: ValidateLoomModelOptions["designPacks"];
-}
-
 /**
  * Validate a `.ddd` source — the `parse --json` / `validate --json` contract.
  * Runs the Langium phases AND the IR validator and returns the full
@@ -229,26 +157,6 @@ export async function validate(source: string, opts: ToolkitOptions = {}): Promi
   return withParsed(source, ({ doc }) => validateDocuments({ entry: doc, all: [doc] }, opts));
 }
 
-/** A built project: the entry document and every document it reaches through
- *  `import` (the entry among them).  A host that can read files loads one
- *  (`loadProject`); a source-only call is a project of one document. */
-export interface ProjectDocuments {
-  entry: LangiumDocument<Model>;
-  all: readonly LangiumDocument<Model>[];
-}
-
-/** The diagnostics of a built project, phases ①–⑦. */
-function diagnose(project: ProjectDocuments, path: string, opts: ToolkitOptions) {
-  const models = project.all.map((doc) => doc.parseResult.value as Model | undefined);
-  const langium = project.all.map((doc) => ({ doc, diagnostics: [...(doc.diagnostics ?? [])] }));
-  const flat = langium.flatMap((d) => d.diagnostics);
-  const ir =
-    models.every((m): m is Model => !!m) && !hasParseError(flat)
-      ? withoutUnresolvedBackstop(flat, irDiagnosticsFor(models, path, opts))
-      : [];
-  return { models, langium, ir };
-}
-
 /** `validate()` over a whole project: every document's diagnostics, the IR
  *  checks over the merged model, and the outline of all of it. */
 export function validateDocuments(
@@ -256,9 +164,9 @@ export function validateDocuments(
   opts: ToolkitOptions = {},
 ): ValidateReport {
   const path = opts.path ?? "<source>";
-  const { models, langium, ir } = diagnose(project, path, opts);
-  const imported = langium.flatMap((d, i) =>
-    d.doc === project.entry ? [] : [{ ...d, model: models[i] }],
+  const { langium, ir } = diagnose(project, path, opts);
+  const imported = langium.flatMap((d) =>
+    d.doc === project.entry ? [] : [{ ...d, model: d.doc.parseResult.value as Model }],
   );
   return buildValidateReport({
     modelPath: path,
@@ -302,16 +210,10 @@ export function generateDocuments(
   opts: ToolkitOptions = {},
 ): GenerateReport {
   const path = opts.path ?? "<source>";
-  const { models, langium, ir } = diagnose(project, path, opts);
-  const flat = langium.flatMap((d) => d.diagnostics);
-  const deployables =
-    !models.every((m): m is Model => !!m) ||
-    hasParseError(flat) ||
-    ir.some((d) => d.code === "loom.ir-internal")
-      ? []
-      : enrichLoomModel(lowerProject(models)).systems.flatMap((sys) =>
-          sys.deployables.map((d) => ({ name: d.name, platform: d.platform, port: d.port })),
-        );
+  const { langium, ir, loom } = diagnose(project, path, opts);
+  const deployables = (loom?.systems ?? []).flatMap((sys) =>
+    sys.deployables.map((d) => ({ name: d.name, platform: d.platform, port: d.port })),
+  );
   return buildGenerateReport({
     modelPath: path,
     diagnostics: projectDiagnosticsToJson(langium, ir),

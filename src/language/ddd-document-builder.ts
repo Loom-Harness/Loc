@@ -15,11 +15,13 @@
 // documents wait.
 
 import {
+  type AstNode,
   type BuildOptions,
   Cancellation,
   DefaultDocumentBuilder,
   DocumentState,
   interruptAndCheck,
+  isOperationCancelled,
   type LangiumDocument,
   type Mutable,
   type URI,
@@ -34,7 +36,8 @@ import { startReading, stopReading } from "./read-run.js";
 import { sameTree } from "./same-tree.js";
 import { connectedTo } from "./validators/composition.js";
 
-/** How long an editor has to be still before the macros run again. */
+/** How long an editor has to be still before the macros run again, and before the host's
+ *  checks of whole projects do (`onRest`). */
 export const TYPING_PAUSE_MS = 400;
 
 export class DddDocumentBuilder extends DefaultDocumentBuilder {
@@ -55,9 +58,44 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
   /** The last edit left its file with a syntax error. */
   private halfTyped = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private atRest: ((cancelToken: Cancellation.CancellationToken) => Promise<void>) | undefined;
+  private resting = new Cancellation.CancellationTokenSource();
 
   constructor(private readonly shared: LangiumSharedServices) {
     super(shared);
+  }
+
+  /** `run` is called each time the documents are built and typing has paused.  The next
+   *  edit cancels what is left of it, and it is then called again. */
+  onRest(run: (cancelToken: Cancellation.CancellationToken) => Promise<void>): void {
+    this.atRest = run;
+  }
+
+  private rest(pause: number): void {
+    const run = this.atRest;
+    if (!run) return;
+    const { token } = this.resting;
+    this.timer = setTimeout(() => {
+      run(token).catch((err) => {
+        if (!isOperationCancelled(err)) console.error("The project could not be checked.", err);
+      });
+    }, pause);
+  }
+
+  private stopResting(): void {
+    clearTimeout(this.timer);
+    this.resting.cancel();
+    this.resting = new Cancellation.CancellationTokenSource();
+  }
+
+  override async build<T extends AstNode>(
+    documents: LangiumDocument<T>[],
+    options?: BuildOptions,
+    cancelToken?: Cancellation.CancellationToken,
+  ): Promise<void> {
+    this.stopResting();
+    await super.build(documents, options, cancelToken);
+    this.rest(0);
   }
 
   override async update(
@@ -65,11 +103,11 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
     deleted: URI[],
     cancelToken = Cancellation.CancellationToken.None,
   ): Promise<void> {
-    clearTimeout(this.timer);
+    this.stopResting();
     const rebuilt = await this.readEdits(changed, deleted);
     if (!this.halfTyped && this.moved.size === 0) this.release();
     await super.update(rebuilt, deleted, cancelToken);
-    if (this.halfTyped || this.moved.size === 0) return;
+    if (this.halfTyped || this.moved.size === 0) return this.rest(TYPING_PAUSE_MS);
     // Only an editor types; another caller gets the finished project.
     if (!this.shared.lsp.Connection) return this.expandAgain(cancelToken);
     this.timer = setTimeout(() => {
@@ -154,7 +192,7 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
   }
 
   /** Whether the document of `key` is owed, and was built before. */
-  private waits(key: string): boolean {
+  waits(key: string): boolean {
     if (!this.owed.has(key)) return false;
     const doc = this.langiumDocuments.all.find((d) => d.uri.toString() === key);
     return !!doc && doc.state >= DocumentState.Linked;
@@ -219,6 +257,7 @@ export class DddDocumentBuilder extends DefaultDocumentBuilder {
       [],
       cancelToken,
     );
+    this.rest(0);
   }
 
   /** The documents of `docs` in which the macros would now write something else. */

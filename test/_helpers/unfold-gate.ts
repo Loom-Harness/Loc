@@ -62,8 +62,6 @@ const EXPECTED: Readonly<Record<string, string>> = {
   "loom.update-gate-suggestion": "advises against `has crud`, which is gone",
   "loom.crud-hard-delete": "advises against `has crud`, which is gone",
   "loom.handler-unreachable": "names a handler of the source; `has handlers` writes unrouted ones",
-  "loom.default-deny-ungated":
-    "under `denyByDefault` a handler in the source states its own `requires`; the scaffolded one is held by its operation's",
 };
 
 interface Outcome {

@@ -228,6 +228,13 @@ valueObject Money { amount: money  currency: Currency }
 operators over `Money` and the currency check are in
 [`language.md`](language-reference/05-expressions.md#money-and-currency--operators).
 
+## Word search — `matches(q, a, b, …)`
+
+`matches(q, title, note)` in a query condition holds where every word of `q` starts a
+word in one of the string fields, upper and lower case being equal.  The rule, its
+index `Entity.search(a, b)` and what it refuses are in
+[the queries chapter](language-reference/10-repositories-and-queries.md#word-search--matches).
+
 ## Snapshots — `snapshot(x)`, `changes(a, b)` and `typeName(x)`
 
 Two free calls over an aggregate row, in domain-logic bodies (operations, handlers):
