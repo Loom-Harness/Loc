@@ -1,0 +1,1812 @@
+{
+  "format": 2,
+  "version": "20270107053846",
+  "parent": null,
+  "chain": "context",
+  "module": "Service",
+  "name": "Initial",
+  "storageName": "primary",
+  "host": "api",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "customers",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "billing_street",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "billing"
+          },
+          {
+            "name": "billing_postal_code",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "billing"
+          },
+          {
+            "name": "billing_city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "billing"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "customers_tenant_id_id_idx",
+            "table": "customers",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Customer"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "invoices",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "report_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "''",
+            "default": "''"
+          },
+          {
+            "name": "issued_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'draft'",
+            "default": "'draft'",
+            "enumOf": "InvoiceStatus",
+            "enumMembers": [
+              "draft",
+              "issued",
+              "paid"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "invoices_tenant_id_report_id_uq",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "report_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "invoices_customer_id_idx",
+            "table": "invoices",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_tenant_id_id_idx",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "invoices_status_enum",
+            "table": "invoices",
+            "expression": "\"status\" IN ('draft', 'issued', 'paid')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Invoice"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "invoice_line",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "invoice_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "text",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "quantity",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "unit_price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "invoice_id",
+            "clauses": [
+              "lines"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "invoice_id",
+            "refTable": "invoices",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "invoice_line_invoice_id_idx",
+            "table": "invoice_line",
+            "columns": [
+              "invoice_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoice_line_tenant_id_id_idx",
+            "table": "invoice_line",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "declaration": "InvoiceLine"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "sites",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "label",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "address_street",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_postal_code",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "sites_customer_id_idx",
+            "table": "sites",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "sites_tenant_id_id_idx",
+            "table": "sites",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Site"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "contracts",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "number",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "site_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "months_between_visits",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "yearly_fee",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "next_visit_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'active'",
+            "default": "'active'",
+            "enumOf": "ContractStatus",
+            "enumMembers": [
+              "active",
+              "ended"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "site_id",
+            "refTable": "sites",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "contracts_tenant_id_number_uq",
+            "table": "contracts",
+            "columns": [
+              "tenant_id",
+              "number"
+            ],
+            "unique": true
+          },
+          {
+            "name": "contracts_site_id_idx",
+            "table": "contracts",
+            "columns": [
+              "site_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "contracts_tenant_id_id_idx",
+            "table": "contracts",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "contracts_status_enum",
+            "table": "contracts",
+            "expression": "\"status\" IN ('active', 'ended')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Contract"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "equipment",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "site_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "model",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "serial",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "installed_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "power_kw",
+            "type": {
+              "kind": "decimal"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "site_id",
+            "clauses": [
+              "equipment"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "site_id",
+            "refTable": "sites",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "equipment_site_id_idx",
+            "table": "equipment",
+            "columns": [
+              "site_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "equipment_tenant_id_id_idx",
+            "table": "equipment",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "declaration": "Equipment"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "technicians",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "van_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "technicians_tenant_id_email_uq",
+            "table": "technicians",
+            "columns": [
+              "tenant_id",
+              "email"
+            ],
+            "unique": true
+          },
+          {
+            "name": "technicians_van_id_idx",
+            "table": "technicians",
+            "columns": [
+              "van_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "technicians_tenant_id_id_idx",
+            "table": "technicians",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Technician"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "visits",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "site_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "contract_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "reason",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumOf": "VisitReason",
+            "enumMembers": [
+              "maintenance",
+              "fault",
+              "installation"
+            ]
+          },
+          {
+            "name": "due_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "technician_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "starts_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'planned'",
+            "default": "'planned'",
+            "enumOf": "VisitStatus",
+            "enumMembers": [
+              "planned",
+              "assigned",
+              "underway",
+              "done",
+              "cancelled"
+            ]
+          },
+          {
+            "name": "notes",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "site_id",
+            "refTable": "sites",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "contract_id",
+            "refTable": "contracts",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "technician_id",
+            "refTable": "technicians",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "visits_site_id_idx",
+            "table": "visits",
+            "columns": [
+              "site_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visits_contract_id_idx",
+            "table": "visits",
+            "columns": [
+              "contract_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visits_technician_id_idx",
+            "table": "visits",
+            "columns": [
+              "technician_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visits_tenant_id_id_idx",
+            "table": "visits",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "visits_reason_enum",
+            "table": "visits",
+            "expression": "\"reason\" IN ('maintenance', 'fault', 'installation')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "visits_status_enum",
+            "table": "visits",
+            "expression": "\"status\" IN ('planned', 'assigned', 'underway', 'done', 'cancelled')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Visit"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "contracts",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "number",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "site_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "months_between_visits",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "yearly_fee",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "next_visit_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'active'",
+            "enumMembers": [
+              "active",
+              "ended"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "site_id",
+            "refTable": "sites",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "contracts_tenant_id_number_uq",
+            "table": "contracts",
+            "columns": [
+              "tenant_id",
+              "number"
+            ],
+            "unique": true
+          },
+          {
+            "name": "contracts_site_id_idx",
+            "table": "contracts",
+            "columns": [
+              "site_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "contracts_tenant_id_id_idx",
+            "table": "contracts",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "contracts_status_enum",
+            "table": "contracts",
+            "expression": "\"status\" IN ('active', 'ended')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Contract"
+      },
+      {
+        "name": "customers",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "billing_street",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "billing"
+          },
+          {
+            "name": "billing_postal_code",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "billing"
+          },
+          {
+            "name": "billing_city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "billing"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "customers_tenant_id_id_idx",
+            "table": "customers",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Customer"
+      },
+      {
+        "name": "equipment",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "site_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "model",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "serial",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "installed_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "power_kw",
+            "type": {
+              "kind": "decimal"
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "site_id",
+            "clauses": [
+              "equipment"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "site_id",
+            "refTable": "sites",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "equipment_site_id_idx",
+            "table": "equipment",
+            "columns": [
+              "site_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "equipment_tenant_id_id_idx",
+            "table": "equipment",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "declaration": "Equipment"
+      },
+      {
+        "name": "invoice_line",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "invoice_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "text",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "quantity",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "unit_price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "invoice_id",
+            "clauses": [
+              "lines"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "invoice_id",
+            "refTable": "invoices",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "invoice_line_invoice_id_idx",
+            "table": "invoice_line",
+            "columns": [
+              "invoice_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoice_line_tenant_id_id_idx",
+            "table": "invoice_line",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "declaration": "InvoiceLine"
+      },
+      {
+        "name": "invoices",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "report_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "''"
+          },
+          {
+            "name": "issued_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'draft'",
+            "enumMembers": [
+              "draft",
+              "issued",
+              "paid"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "invoices_tenant_id_report_id_uq",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "report_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "invoices_customer_id_idx",
+            "table": "invoices",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_tenant_id_id_idx",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "invoices_status_enum",
+            "table": "invoices",
+            "expression": "\"status\" IN ('draft', 'issued', 'paid')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Invoice"
+      },
+      {
+        "name": "sites",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "label",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "address_street",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_postal_code",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "address_city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "address"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "customer_id",
+            "refTable": "customers",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "sites_customer_id_idx",
+            "table": "sites",
+            "columns": [
+              "customer_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "sites_tenant_id_id_idx",
+            "table": "sites",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Site"
+      },
+      {
+        "name": "technicians",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "van_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "technicians_tenant_id_email_uq",
+            "table": "technicians",
+            "columns": [
+              "tenant_id",
+              "email"
+            ],
+            "unique": true
+          },
+          {
+            "name": "technicians_van_id_idx",
+            "table": "technicians",
+            "columns": [
+              "van_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "technicians_tenant_id_id_idx",
+            "table": "technicians",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Technician"
+      },
+      {
+        "name": "visits",
+        "ownerModule": "Service",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "site_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "contract_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "reason",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "maintenance",
+              "fault",
+              "installation"
+            ]
+          },
+          {
+            "name": "due_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "technician_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "starts_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'planned'",
+            "enumMembers": [
+              "planned",
+              "assigned",
+              "underway",
+              "done",
+              "cancelled"
+            ]
+          },
+          {
+            "name": "notes",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "site_id",
+            "refTable": "sites",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "contract_id",
+            "refTable": "contracts",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "technician_id",
+            "refTable": "technicians",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "visits_site_id_idx",
+            "table": "visits",
+            "columns": [
+              "site_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visits_contract_id_idx",
+            "table": "visits",
+            "columns": [
+              "contract_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visits_technician_id_idx",
+            "table": "visits",
+            "columns": [
+              "technician_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visits_tenant_id_id_idx",
+            "table": "visits",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "visits_reason_enum",
+            "table": "visits",
+            "expression": "\"reason\" IN ('maintenance', 'fault', 'installation')",
+            "kind": "enumValues"
+          },
+          {
+            "name": "visits_status_enum",
+            "table": "visits",
+            "expression": "\"status\" IN ('planned', 'assigned', 'underway', 'done', 'cancelled')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "service",
+        "savingShape": "relational",
+        "declaration": "Visit"
+      }
+    ],
+    "rowSecurity": "on"
+  }
+}

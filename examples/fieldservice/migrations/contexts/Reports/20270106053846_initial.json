@@ -1,0 +1,721 @@
+{
+  "format": 2,
+  "version": "20270106053846",
+  "parent": null,
+  "chain": "context",
+  "module": "Reports",
+  "name": "Initial",
+  "storageName": "primary",
+  "host": "api",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "visit_reports",
+        "ownerModule": "Reports",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "visit_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "technician_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "van_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "work_done",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "minutes",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "photos",
+            "type": {
+              "kind": "array",
+              "inner": {
+                "kind": "json"
+              }
+            },
+            "nullable": false
+          },
+          {
+            "name": "signature",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "submitted",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "addColumnDefault": "FALSE",
+            "default": "FALSE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "visit_id",
+            "refTable": "visits",
+            "onDelete": "restrict",
+            "refSchema": "service"
+          },
+          {
+            "column": "technician_id",
+            "refTable": "technicians",
+            "onDelete": "restrict",
+            "refSchema": "service"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "visit_reports_tenant_id_visit_id_uq",
+            "table": "visit_reports",
+            "columns": [
+              "tenant_id",
+              "visit_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "visit_reports_visit_id_idx",
+            "table": "visit_reports",
+            "columns": [
+              "visit_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visit_reports_technician_id_idx",
+            "table": "visit_reports",
+            "columns": [
+              "technician_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visit_reports_van_id_idx",
+            "table": "visit_reports",
+            "columns": [
+              "van_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visit_reports_tenant_id_id_idx",
+            "table": "visit_reports",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "reports",
+        "savingShape": "relational",
+        "declaration": "VisitReport"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "part_used",
+        "ownerModule": "Reports",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "visit_report_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "part_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "quantity",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "unit_price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "visit_report_id",
+            "clauses": [
+              "partsUsed"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "visit_report_id",
+            "refTable": "visit_reports",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          },
+          {
+            "column": "part_id",
+            "refTable": "parts",
+            "onDelete": "restrict",
+            "refSchema": "catalogue"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "part_used_visit_report_id_idx",
+            "table": "part_used",
+            "columns": [
+              "visit_report_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "part_used_part_id_idx",
+            "table": "part_used",
+            "columns": [
+              "part_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "part_used_tenant_id_id_idx",
+            "table": "part_used",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "reports",
+        "declaration": "PartUsed"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "visit_report_share",
+        "ownerModule": "Reports",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "visit_report_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "user",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "write",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false
+          },
+          {
+            "name": "revoked",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "addColumnDefault": "FALSE",
+            "default": "FALSE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "visit_report_id",
+            "refTable": "visit_reports",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "visit_report_share_visit_report_id_idx",
+            "table": "visit_report_share",
+            "columns": [
+              "visit_report_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visit_report_share_tenant_id_id_idx",
+            "table": "visit_report_share",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "reports",
+        "savingShape": "relational",
+        "declaration": "VisitReportShare"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "part_used",
+        "ownerModule": "Reports",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "visit_report_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "part_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "quantity",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "unit_price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          }
+        ],
+        "containedBy": [
+          {
+            "column": "visit_report_id",
+            "clauses": [
+              "partsUsed"
+            ]
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "visit_report_id",
+            "refTable": "visit_reports",
+            "onDelete": "cascade",
+            "tenantColumn": "tenant_id"
+          },
+          {
+            "column": "part_id",
+            "refTable": "parts",
+            "onDelete": "restrict",
+            "refSchema": "catalogue"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "part_used_visit_report_id_idx",
+            "table": "part_used",
+            "columns": [
+              "visit_report_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "part_used_part_id_idx",
+            "table": "part_used",
+            "columns": [
+              "part_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "part_used_tenant_id_id_idx",
+            "table": "part_used",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "reports",
+        "declaration": "PartUsed"
+      },
+      {
+        "name": "visit_report_share",
+        "ownerModule": "Reports",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "visit_report_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "user",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "write",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false
+          },
+          {
+            "name": "revoked",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "default": "FALSE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "visit_report_id",
+            "refTable": "visit_reports",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "visit_report_share_visit_report_id_idx",
+            "table": "visit_report_share",
+            "columns": [
+              "visit_report_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visit_report_share_tenant_id_id_idx",
+            "table": "visit_report_share",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "reports",
+        "savingShape": "relational",
+        "declaration": "VisitReportShare"
+      },
+      {
+        "name": "visit_reports",
+        "ownerModule": "Reports",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "visit_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "technician_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "van_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "work_done",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "minutes",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "photos",
+            "type": {
+              "kind": "array",
+              "inner": {
+                "kind": "json"
+              }
+            },
+            "nullable": false
+          },
+          {
+            "name": "signature",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "submitted",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "default": "FALSE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "visit_id",
+            "refTable": "visits",
+            "onDelete": "restrict",
+            "refSchema": "service"
+          },
+          {
+            "column": "technician_id",
+            "refTable": "technicians",
+            "onDelete": "restrict",
+            "refSchema": "service"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "visit_reports_tenant_id_visit_id_uq",
+            "table": "visit_reports",
+            "columns": [
+              "tenant_id",
+              "visit_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "visit_reports_visit_id_idx",
+            "table": "visit_reports",
+            "columns": [
+              "visit_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visit_reports_technician_id_idx",
+            "table": "visit_reports",
+            "columns": [
+              "technician_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visit_reports_van_id_idx",
+            "table": "visit_reports",
+            "columns": [
+              "van_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "visit_reports_tenant_id_id_idx",
+            "table": "visit_reports",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "reports",
+        "savingShape": "relational",
+        "declaration": "VisitReport"
+      }
+    ],
+    "rowSecurity": "on"
+  }
+}

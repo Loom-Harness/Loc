@@ -1,0 +1,12 @@
+{
+  "StockLine.field.part": "Part",
+  "StockLine.field.quantity": "Quantity",
+  "Van.field.display": "Display",
+  "Van.field.plate": "Plate",
+  "Van.field.stock": "Stock",
+  "Van.load.field.part": "Part",
+  "Van.load.field.quantity": "Quantity",
+  "Van.name.other": "Vans",
+  "Van.op.create": "Create",
+  "Van.op.load": "Load"
+}

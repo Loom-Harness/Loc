@@ -1,0 +1,256 @@
+{
+  "format": 2,
+  "version": "20270105053846",
+  "parent": null,
+  "chain": "context",
+  "module": "Stock",
+  "name": "Initial",
+  "storageName": "",
+  "host": "api",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "stock_events",
+        "ownerModule": "Stock",
+        "columns": [
+          {
+            "name": "seq",
+            "type": {
+              "kind": "bigserial"
+            },
+            "nullable": false
+          },
+          {
+            "name": "stream_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "stream_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "data",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          },
+          {
+            "name": "occurred_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "stream_type",
+          "stream_id",
+          "version"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "stock_events_seq_key",
+            "table": "stock_events",
+            "columns": [
+              "seq"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "stock"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "stock_events",
+        "ownerModule": "Stock",
+        "columns": [
+          {
+            "name": "seq",
+            "type": {
+              "kind": "bigserial"
+            },
+            "nullable": false
+          },
+          {
+            "name": "stream_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "stream_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "data",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          },
+          {
+            "name": "occurred_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "stream_type",
+          "stream_id",
+          "version"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "stock_events_seq_key",
+            "table": "stock_events",
+            "columns": [
+              "seq"
+            ],
+            "unique": true
+          }
+        ],
+        "schema": "stock"
+      }
+    ],
+    "storedEvents": [
+      {
+        "name": "PartLoaded",
+        "fields": [
+          {
+            "name": "van",
+            "type": {
+              "kind": "scalar",
+              "name": "Van id"
+            }
+          },
+          {
+            "name": "part",
+            "type": {
+              "kind": "scalar",
+              "name": "Part id"
+            }
+          },
+          {
+            "name": "quantity",
+            "type": {
+              "kind": "scalar",
+              "name": "int"
+            }
+          }
+        ]
+      },
+      {
+        "name": "PartTaken",
+        "fields": [
+          {
+            "name": "van",
+            "type": {
+              "kind": "scalar",
+              "name": "Van id"
+            }
+          },
+          {
+            "name": "part",
+            "type": {
+              "kind": "scalar",
+              "name": "Part id"
+            }
+          },
+          {
+            "name": "quantity",
+            "type": {
+              "kind": "scalar",
+              "name": "int"
+            }
+          }
+        ]
+      },
+      {
+        "name": "VanOpened",
+        "fields": [
+          {
+            "name": "van",
+            "type": {
+              "kind": "scalar",
+              "name": "Van id"
+            }
+          },
+          {
+            "name": "plate",
+            "type": {
+              "kind": "scalar",
+              "name": "string"
+            }
+          }
+        ]
+      }
+    ],
+    "eventStreams": [
+      "Van"
+    ]
+  }
+}

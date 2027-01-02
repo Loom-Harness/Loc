@@ -1,0 +1,568 @@
+{
+  "format": 2,
+  "version": "20270103053846",
+  "parent": null,
+  "chain": "context",
+  "module": "People",
+  "name": "Initial",
+  "storageName": "primary",
+  "host": "api",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "companies",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "people",
+        "savingShape": "relational",
+        "declaration": "Company"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "member_erase_everywhere",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "erasure_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true,
+            "requiredOfStored": "\"tenant_id\" IS NOT NULL"
+          }
+        ],
+        "primaryKey": [],
+        "rekeyable": true,
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "member_erase_everywhere_key",
+            "table": "member_erase_everywhere",
+            "columns": [
+              "tenant_id",
+              "erasure_id"
+            ],
+            "unique": true,
+            "nullsNotDistinct": true
+          }
+        ],
+        "schema": "people",
+        "declaration": "MemberEraseEverywhere"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "member_erasure",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "user",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "people",
+        "savingShape": "relational",
+        "declaration": "MemberErasure"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "member_founding",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "founded_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true,
+            "requiredOfStored": "\"tenant_id\" IS NOT NULL"
+          }
+        ],
+        "primaryKey": [],
+        "rekeyable": true,
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "member_founding_key",
+            "table": "member_founding",
+            "columns": [
+              "tenant_id",
+              "founded_id"
+            ],
+            "unique": true,
+            "nullsNotDistinct": true
+          }
+        ],
+        "schema": "people",
+        "declaration": "MemberFounding"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "members",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "user",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "role",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "''",
+            "default": "''"
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "invited_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'invited'",
+            "default": "'invited'",
+            "enumOf": "MemberStatus",
+            "enumMembers": [
+              "invited",
+              "active",
+              "left",
+              "revoked",
+              "erased"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "members_tenant_id_user_uq",
+            "table": "members",
+            "columns": [
+              "tenant_id",
+              "user"
+            ],
+            "unique": true,
+            "predicate": "status = 'active'"
+          },
+          {
+            "name": "members_tenant_id_id_idx",
+            "table": "members",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "members_status_enum",
+            "table": "members",
+            "expression": "\"status\" IN ('invited', 'active', 'left', 'revoked', 'erased')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "people",
+        "savingShape": "relational",
+        "declaration": "Member"
+      }
+    },
+    {
+      "op": "sqlExec",
+      "sql": "ALTER TABLE \"people\".\"members\" ADD COLUMN IF NOT EXISTS \"__issued_at\" TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS \"__revoked_at\" TIMESTAMPTZ;"
+    },
+    {
+      "op": "sqlExec",
+      "sql": "UPDATE \"people\".\"members\" SET \"__revoked_at\" = clock_timestamp() WHERE \"status\" IN ('revoked', 'erased') AND \"__revoked_at\" IS NULL;"
+    },
+    {
+      "op": "sqlExec",
+      "sql": "CREATE OR REPLACE FUNCTION \"people\".\"__members_times\"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF TG_OP = 'INSERT' THEN NEW.\"__issued_at\" := clock_timestamp(); NEW.\"__revoked_at\" := NULL; ELSE NEW.\"__issued_at\" := OLD.\"__issued_at\"; IF NEW.\"status\" IN ('revoked', 'erased') AND NEW.\"status\" IS DISTINCT FROM OLD.\"status\" THEN NEW.\"__revoked_at\" := clock_timestamp(); ELSE NEW.\"__revoked_at\" := OLD.\"__revoked_at\"; END IF; END IF; RETURN NEW; END $$;"
+    },
+    {
+      "op": "sqlExec",
+      "sql": "DROP TRIGGER IF EXISTS \"__membership_times\" ON \"people\".\"members\";"
+    },
+    {
+      "op": "sqlExec",
+      "sql": "CREATE TRIGGER \"__membership_times\" BEFORE INSERT OR UPDATE ON \"people\".\"members\" FOR EACH ROW EXECUTE FUNCTION \"people\".\"__members_times\"();"
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "companies",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "people",
+        "savingShape": "relational",
+        "declaration": "Company"
+      },
+      {
+        "name": "member_erase_everywhere",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "erasure_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [],
+        "rekeyable": true,
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "member_erase_everywhere_key",
+            "table": "member_erase_everywhere",
+            "columns": [
+              "tenant_id",
+              "erasure_id"
+            ],
+            "unique": true,
+            "nullsNotDistinct": true
+          }
+        ],
+        "schema": "people",
+        "declaration": "MemberEraseEverywhere"
+      },
+      {
+        "name": "member_erasure",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "user",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "people",
+        "savingShape": "relational",
+        "declaration": "MemberErasure"
+      },
+      {
+        "name": "member_founding",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "founded_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [],
+        "rekeyable": true,
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "member_founding_key",
+            "table": "member_founding",
+            "columns": [
+              "tenant_id",
+              "founded_id"
+            ],
+            "unique": true,
+            "nullsNotDistinct": true
+          }
+        ],
+        "schema": "people",
+        "declaration": "MemberFounding"
+      },
+      {
+        "name": "members",
+        "ownerModule": "People",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "user",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "role",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "''"
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "invited_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'invited'",
+            "enumMembers": [
+              "invited",
+              "active",
+              "left",
+              "revoked",
+              "erased"
+            ]
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "members_tenant_id_user_uq",
+            "table": "members",
+            "columns": [
+              "tenant_id",
+              "user"
+            ],
+            "unique": true,
+            "predicate": "status = 'active'"
+          },
+          {
+            "name": "members_tenant_id_id_idx",
+            "table": "members",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true
+          }
+        ],
+        "checks": [
+          {
+            "name": "members_status_enum",
+            "table": "members",
+            "expression": "\"status\" IN ('invited', 'active', 'left', 'revoked', 'erased')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "people",
+        "savingShape": "relational",
+        "declaration": "Member"
+      }
+    ]
+  }
+}

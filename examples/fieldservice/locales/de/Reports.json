@@ -1,0 +1,18 @@
+{
+  "PartUsed.field.name": "Name",
+  "PartUsed.field.part": "Teil",
+  "PartUsed.field.quantity": "Menge",
+  "VisitReport.field.minutes": "Minuten",
+  "VisitReport.field.photos": "Fotos",
+  "VisitReport.field.signature": "Unterschrift",
+  "VisitReport.field.technician": "Techniker",
+  "VisitReport.field.van": "Fahrzeug",
+  "VisitReport.field.visit": "Termin",
+  "VisitReport.field.workDone": "Ausgeführte Arbeit",
+  "VisitReport.name.other": "Berichte",
+  "VisitReport.op.create": "Anlegen",
+  "VisitReport.op.submit": "Abschließen",
+  "VisitReportShare.op.create": "Anlegen",
+  "recordPart.field.part": "Teil",
+  "recordPart.field.quantity": "Menge"
+}

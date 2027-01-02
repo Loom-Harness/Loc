@@ -1,0 +1,660 @@
+// Field service for heating companies: customers and their sites, service
+// contracts, planned visits, visit reports, van stock and invoices.
+version 0
+
+system FieldService {
+  roles {
+    office grants [membersManage, customersManage, visitsPlan, stockManage, invoicesManage, reportsShare]
+    mechanic grants [visitsWork]
+    customer
+  }
+
+  user {
+    id: string
+    tenantId: Company id
+    email: string?
+    emailVerified: bool?
+    permissions: string[]
+  }
+  auth { provider: keycloak }
+
+  subdomain Field {
+    permissions {
+      membersManage, companiesFound, catalogueManage,
+      customersManage, visitsPlan, visitsWork, stockManage, invoicesManage, reportsShare
+    }
+    sensitivity { pii }
+
+    tenancy using Company {
+      membership using Member(manage: membersManage, profileReaders: SeesProfiles, founderRole: office)
+    }
+
+    context People has handlers {
+      aggregate Company is optimisticallyConcurrent, has crud(requires: RunsPlatform) {
+        name: string check name.length > 0
+        derived display: string = name
+      }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+
+      event MonthBegan { at: datetime }
+      published event VisitsDue is tenantOwned { at: datetime }
+      channel Planning { carries: VisitsDue  delivery: queue  retention: work }
+
+      workflow monthly {
+        on(t: MonthBegan) {
+          for c in Company.all() {
+            with currentTenant = c.id { emit VisitsDue { at: t.at } }
+          }
+        }
+      }
+
+      policy RunsPlatform(): bool = currentUser.permissions.contains(permissions.companiesFound)
+      policy SeesProfiles(): bool = currentUser.permissions.contains(permissions.membersManage)
+      policy {
+        read Company requires not currentUser.isSystem
+        read Member requires currentUser.isSystem or currentUser.permissions.contains(permissions.membersManage)
+        read MemberErasure requires currentUser.permissions.contains(permissions.membersManage)
+      }
+    }
+
+    // Shared by every company.
+    context Catalogue has handlers {
+      enum PartKind { filter, burner, pump, valve, sensor, other }
+
+      aggregate Part is optimisticallyConcurrent, has crud(requires: RunsCatalogue) {
+        sku: string check sku.length > 0
+        name: string
+        kind: PartKind = other
+        price: money check price >= 0
+        unique (sku)
+        derived display: string = `{sku} {name}`
+      }
+      policy RunsCatalogue(): bool = currentUser.isSystem or currentUser.permissions.contains(permissions.catalogueManage)
+      policy { read Part requires currentUser.isSystem or currentUser.id != "" }
+
+      seed default {
+        Part { sku: "F-100", name: "Oil filter", kind: filter, price: 12.5 }
+        Part { sku: "P-200", name: "Circulation pump", kind: pump, price: 189.0 }
+        Part { sku: "V-300", name: "Safety valve", kind: valve, price: 34.9 }
+      }
+
+      published response PartPrice { name: string  price: money }
+      published query PriceOf { part: Part id }
+      queryHandler PriceOf(q: PriceOf): PartPrice requires true {
+        let p = Part.get(q.part)
+        return PartPrice { name: p.name, price: p.price }
+      }
+    }
+
+    // Apart from Service: a van is event-sourced and has no row version.
+    context Stock has multitenancy, handlers {
+      // What is in a van, kept as the list of what went in and out.
+      published event VanOpened { van: Van id  plate: string  base: string = "depot" }
+      event PartLoaded { van: Van id  part: Catalogue.Part id  quantity: int }
+      event PartTaken { van: Van id  part: Catalogue.Part id  quantity: int }
+
+      aggregate Van persistedAs: eventLog {
+        plate: string
+        base: string
+        contains stock: StockLine[]
+        entity StockLine {
+          part: Catalogue.Part id unchecked
+          quantity: int
+        }
+        derived display: string = plate
+
+        create(plate: string, base: string) {
+          precondition plate.length > 0
+          emit VanOpened { van: id, plate: plate, base: base }
+        }
+        operation load(part: Catalogue.Part id, quantity: int)
+          requires currentUser.permissions.contains(permissions.stockManage) {
+          precondition quantity > 0
+          emit PartLoaded { van: id, part: part, quantity: quantity }
+        }
+        internal operation takeParts(parts: Reports.UsedPart[]) requires currentUser.isSystem {
+          for p in parts { emit PartTaken { van: id, part: p.part, quantity: p.quantity } }
+        }
+        apply(e: VanOpened) { plate := e.plate  base := e.base }
+        apply(e: PartLoaded) {
+          if stock.any(s => s.part == e.part) {
+            for s in stock { if s.part == e.part { s.quantity += e.quantity } }
+          } else {
+            stock += StockLine { part: e.part, quantity: e.quantity }
+          }
+        }
+        apply(e: PartTaken) {
+          if stock.any(s => s.part == e.part) {
+            for s in stock { if s.part == e.part { s.quantity -= e.quantity } }
+          } else {
+            stock += StockLine { part: e.part, quantity: 0 - e.quantity }
+          }
+        }
+      }
+
+      test "a load adds up" for Van {
+        let v = Van.create(plate: "HH-AB 1", base: "Altona")
+        v.load("00000000-0000-4000-8000-000000000001", 3)
+        v.load("00000000-0000-4000-8000-000000000001", 2)
+        expect(v.stock.count).toBe(1)
+        expect(v.stock.first.quantity).toBe(5)
+      }
+
+      workflow takeUsedParts {
+        on(e: Reports.ReportSubmitted) {
+          if e.van != null { send TakeParts { id: e.van, parts: e.parts } }
+        }
+      }
+
+      policy {
+        read Van requires currentUser.isSystem or currentUser.role == office or currentUser.role == mechanic
+      }
+    }
+
+    context Reports has multitenancy, handlers {
+      published event ReportSubmitted { report: VisitReport id  visit: Service.Visit id  van: Stock.Van id?  minutes: int  parts: UsedPart[] }
+      published valueObject UsedPart { part: Catalogue.Part id  name: string  quantity: int  unitPrice: money }
+
+      aggregate VisitReport is optimisticallyConcurrent has sharing {
+        visit: Service.Visit id
+        technician: Service.Technician id
+        van: Stock.Van id?
+        workDone: string
+        minutes: int check minutes > 0
+        photos: File[]
+        signature: File?
+        protected submitted: bool = false
+        contains partsUsed: PartUsed[]
+        entity PartUsed {
+          part: Catalogue.Part id
+          name: string
+          quantity: int check quantity > 0
+          unitPrice: money
+        }
+        unique (visit)
+        derived display: string = workDone
+
+        create(visit: Service.Visit id, technician: Service.Technician id, van: Stock.Van id?, workDone: string, minutes: int, photos: File[])
+          requires currentUser.permissions.contains(permissions.visitsWork) { }
+
+        // The price is the catalogue's, looked up by the workflow below.
+        internal operation usePart(part: Catalogue.Part id, name: string, quantity: int, unitPrice: money)
+          requires currentUser.permissions.contains(permissions.visitsWork) when not submitted {
+          partsUsed += PartUsed { part: part, name: name, quantity: quantity, unitPrice: unitPrice }
+        }
+        operation addPhoto(photo: File)
+          requires currentUser.permissions.contains(permissions.visitsWork) when not submitted {
+          photos += photo
+        }
+        operation submit(signature: File)
+          requires currentUser.permissions.contains(permissions.visitsWork) when not submitted {
+          signature := signature
+          submitted := true
+          emit ReportSubmitted { report: id, visit: visit, van: van, minutes: minutes,
+            parts: partsUsed.map(p => UsedPart { part: p.part, name: p.name, quantity: p.quantity, unitPrice: p.unitPrice }) }
+        }
+      }
+
+      workflow recordPart {
+        create(report: VisitReport id, part: Catalogue.Part id, quantity: int)
+          requires currentUser.permissions.contains(permissions.visitsWork) {
+          let price = send Catalogue.PriceOf { part: part }
+          send UsePart { id: report, part: part, name: price.name, quantity: quantity, unitPrice: price.price }
+        }
+      }
+
+      policy {
+        read VisitReport requires currentUser.isSystem or currentUser.role == office or currentUser.role == mechanic or currentUser.role == customer
+        read VisitReportShare requires currentUser.role == office
+        allow local on VisitReport when currentUser.role == office
+        allow local on VisitReport as r when currentUser.role == mechanic
+          where exists Service.Technician as t where t.id == r.technician and t.email == currentUser.email
+        allow share on VisitReport when currentUser.role == office
+      }
+    }
+
+    context Service is optimisticallyConcurrent has multitenancy, handlers, dashboard {
+      enum ContractStatus { active, ended }
+      enum VisitStatus { planned, assigned, underway, done, cancelled }
+      enum VisitReason { maintenance, fault, installation }
+      enum Urgency { normal, urgent }
+      enum InvoiceStatus { draft, issued, paid }
+
+      valueObject Address {
+        street: string
+        postalCode: string
+        city: string
+        invariant postalCode.length >= 4
+      }
+
+      policy ManagesCustomers(): bool = currentUser.permissions.contains(permissions.customersManage)
+      policy ManagesStock(): bool = currentUser.permissions.contains(permissions.stockManage)
+      policy PlansVisits(): bool = currentUser.permissions.contains(permissions.visitsPlan)
+
+      aggregate Customer has crud(requires: ManagesCustomers) {
+        name: string check name.length > 0
+        email: string sensitive(pii) mask unless currentUser.role == office
+        phone: string
+        billing: Address
+        derived display: string = name
+      }
+
+      aggregate Site has crud(requires: ManagesCustomers) {
+        customer: Customer id
+        name: string
+        address: Address
+        contains equipment: Equipment[]
+        entity Equipment {
+          model: string
+          serial: string
+          installedOn: date
+          powerKw: decimal check powerKw > 0
+        }
+        derived display: string = name
+        operation addEquipment(model: string, serial: string, installedOn: date, powerKw: decimal)
+          requires currentUser.permissions.contains(permissions.customersManage) {
+          precondition not equipment.any(e => e.serial == serial)
+          equipment += Equipment { model: model, serial: serial, installedOn: installedOn, powerKw: powerKw }
+        }
+      }
+
+      aggregate Technician has crud(requires: PlansVisits) {
+        name: string
+        email: string
+        weeklyHours: int
+        van: Stock.Van id?
+        unique (email)
+        derived display: string = name
+      }
+
+      aggregate Contract {
+        number: string
+        site: Site id
+        monthsBetweenVisits: int check monthsBetweenVisits > 0
+        yearlyFee: money
+        protected nextVisitOn: date
+        protected status: ContractStatus = active
+        unique (number)
+        derived display: string = number
+
+        create(number: string, site: Site id, monthsBetweenVisits: int, yearlyFee: money, firstVisitOn: date)
+          requires currentUser.permissions.contains(permissions.customersManage) {
+          nextVisitOn := firstVisitOn
+        }
+        operation end() requires currentUser.permissions.contains(permissions.customersManage)
+          when status == active { status := ended }
+        operation planned() requires currentUser.isSystem when status == active {
+          nextVisitOn := nextVisitOn.addMonths(monthsBetweenVisits)
+        }
+      }
+
+      published event VisitAssigned { visit: Visit id  technician: Technician id  startsAt: datetime }
+
+      aggregate Visit {
+        site: Site id
+        contract: Contract id?
+        reason: VisitReason
+        dueOn: date
+        protected technician: Technician id?
+        protected startsAt: datetime?
+        protected status: VisitStatus = planned
+        notes: string?
+        urgency: Urgency = normal
+        derived display: string = `{reason} {dueOn.format("yyyy-MM-dd")}`
+
+        create(site: Site id, contract: Contract id?, reason: VisitReason, dueOn: date, notes: string?, urgency: Urgency)
+          requires currentUser.isSystem or currentUser.permissions.contains(permissions.visitsPlan) { }
+
+        operation assign(technician: Technician id, startsAt: datetime)
+          requires currentUser.permissions.contains(permissions.visitsPlan)
+          when status == planned or status == assigned {
+          technician := technician
+          startsAt := startsAt
+          status := assigned
+          emit VisitAssigned { visit: id, technician: technician, startsAt: startsAt }
+        }
+        operation begin() requires currentUser.permissions.contains(permissions.visitsWork)
+          when status == assigned { status := underway }
+        operation finish() requires currentUser.isSystem or currentUser.permissions.contains(permissions.visitsWork)
+          when status == underway { status := done }
+        operation cancel(why: string) requires currentUser.permissions.contains(permissions.visitsPlan)
+          when status == planned or status == assigned {
+          notes := why
+          status := cancelled
+        }
+      }
+
+      published event InvoiceIssued { invoice: Invoice id }
+
+      aggregate Invoice {
+        customer: Customer id
+        report: Reports.VisitReport id unchecked
+        protected reference: string = ""
+        issuedOn: date?
+        protected status: InvoiceStatus = draft
+        contains lines: InvoiceLine[]
+        entity InvoiceLine {
+          text: string
+          quantity: int
+          unitPrice: money
+          derived amount: money = unitPrice * quantity
+        }
+        unique (report)
+        derived total: money = lines.sum(l => l.amount)
+        derived display: string = reference == "" ? "(draft)" : reference
+
+        create(customer: Customer id, report: Reports.VisitReport id) requires currentUser.isSystem { }
+        operation addLine(text: string, quantity: int, unitPrice: money)
+          requires currentUser.isSystem or currentUser.permissions.contains(permissions.invoicesManage)
+          when status == draft {
+          lines += InvoiceLine { text: text, quantity: quantity, unitPrice: unitPrice }
+        }
+        internal operation addParts(parts: Reports.UsedPart[]) requires currentUser.isSystem when status == draft {
+          for p in parts { lines += InvoiceLine { text: p.name, quantity: p.quantity, unitPrice: p.unitPrice } }
+        }
+        // An ISO 11649 creditor reference; written by hand.
+        operation issue(day: date) extern requires currentUser.permissions.contains(permissions.invoicesManage)
+          when status == draft { }
+        operation markPaid() requires currentUser.permissions.contains(permissions.invoicesManage)
+          when status == issued { status := paid }
+      }
+
+      policy {
+        read DeadLetter requires currentUser.permissions.contains(permissions.companiesFound)
+        write DeadLetter requires currentUser.permissions.contains(permissions.companiesFound)
+        read Customer requires currentUser.isSystem or currentUser.role == office or currentUser.role == mechanic
+        read Site requires currentUser.isSystem or currentUser.role == office or currentUser.role == mechanic
+        read Technician requires currentUser.isSystem or currentUser.role == office or currentUser.role == mechanic
+        read Contract requires currentUser.isSystem or currentUser.role == office
+        read Visit requires currentUser.isSystem or currentUser.role == office or currentUser.role == mechanic
+        read Invoice requires currentUser.isSystem or currentUser.role == office
+
+        allow local on Visit when currentUser.role == office
+        allow local on Visit as v when currentUser.role == mechanic
+          where exists Technician as t where t.id == v.technician and t.email == currentUser.email
+        allow write local on Visit when currentUser.role == office
+        allow write local on Visit as v when currentUser.role == mechanic
+          where exists Technician as t where t.id == v.technician and t.email == currentUser.email
+
+      }
+
+      // Row rules hold here too: a mechanic gets their own visits.
+      projection WeekVisits(from: datetime, until: datetime)
+        requires currentUser.role == office or currentUser.role == mechanic {
+        visit: Visit id  site: string?  city: string?  technician: string?  startsAt: datetime?  status: VisitStatus
+        from Visit as v
+        where v.startsAt >= from.startOfDay() and v.startsAt < until.startOfDay()
+        join Site as s on v.site
+        join Technician as t on v.technician
+        select visit = v.id, site = s.name, city = s.address.city, technician = t.name, startsAt = v.startsAt, status = v.status
+      }
+      projection VisitsByStatus requires currentUser.role == office {
+        status: VisitStatus  visits: int
+        from Visit as v
+        group by v.status
+        select status = v.status, visits = count()
+      }
+
+      test "a contract moves to its next visit" for Contract {
+        let c = Contract.create(number: "C-1", site: "00000000-0000-4000-8000-000000000001", monthsBetweenVisits: 12, yearlyFee: 99.0, firstVisitOn: today().addDays(30))
+        expect(c.nextVisitOn).toBe(today().addDays(30))
+        expect(c.status).toBe(active)
+      }
+
+      criterion DueBy(day: date) of Contract = status == active and nextVisitOn <= day
+
+      workflow planFromContracts {
+        on(p: People.VisitsDue) {
+          for c in Contract.all(DueBy(p.at.toDate().endOfMonth())) {
+            send CreateVisit { site: c.site, contract: c.id, reason: maintenance, dueOn: c.nextVisitOn }
+            send PlannedContract { id: c.id }
+          }
+        }
+      }
+
+      workflow tellCustomer {
+        on(e: VisitAssigned) {
+          let v = Visit.get(e.visit)
+          let s = Site.get(v.site)
+          let c = Customer.get(s.customer)
+          let t = Technician.get(e.technician)
+          mail.send(exposed(c.email), "Your heating service visit", `{t.name} visits {s.name} on {e.startsAt.format("yyyy-MM-dd HH:mm")}.`)
+        }
+      }
+
+      workflow settleReport {
+        on(e: Reports.ReportSubmitted) {
+          let v = Visit.get(e.visit)
+          let s = Site.get(v.site)
+          send FinishVisit { id: v.id }
+          let inv = send CreateInvoice { customer: s.customer, report: e.report }
+          send AddLine { id: inv, text: "Labour", quantity: e.minutes, unitPrice: 1.2 }
+          send AddParts { id: inv, parts: e.parts }
+        }
+      }
+
+      workflow mailInvoice {
+        on(e: InvoiceIssued) {
+          let i = Invoice.get(e.invoice)
+          let c = Customer.get(i.customer)
+          mail.send(exposed(c.email), `Invoice {i.reference}`, `Amount due: {i.total}`)
+        }
+      }
+    }
+  }
+
+  // The bundled sign-in knows one person per role, by e-mail.
+  test e2e "a visit from plan to invoice" against api
+    as { tenantId: "00000000-0000-4000-8000-00000000de40", email: "demo-role-office@example.com" } {
+    let parts = FieldApi.listParts()
+    let van = FieldApi.createVan(plate: "HH-FS 7", base: "Altona")
+    FieldApi.loadVan(id: van.id, part: parts.items.first().id, quantity: 4)
+    let mia = FieldApi.createTechnician(name: "Mia", email: "demo-role-mechanic@example.com", weeklyHours: 38, van: van.id)
+    let max = FieldApi.createTechnician(name: "Max", email: "max@x.test", weeklyHours: 20)
+    let cust = FieldApi.createCustomer(name: "Bakery", email: "b@x.test", phone: "040 1", billing: { street: "Main 1", postalCode: "20095", city: "Hamburg" })
+    let site = FieldApi.createSite(customer: cust.id, name: "Shop", address: { street: "Main 1", postalCode: "20095", city: "Hamburg" })
+    let visit = FieldApi.createVisit(site: site.id, reason: fault, dueOn: today().addDays(30))
+    FieldApi.assignVisit(id: visit.id, technician: mia.id, startsAt: now())
+
+    as { tenantId: "00000000-0000-4000-8000-00000000de40", email: "demo-role-customer@example.com" }
+    expect(FieldApi.getVisitById(id: visit.id)).toThrow(403)
+    expect(FieldApi.beginVisit(id: visit.id)).toThrow(403)
+
+    as { tenantId: "00000000-0000-4000-8000-00000000de40", email: "demo-role-mechanic@example.com" }
+    FieldApi.beginVisit(id: visit.id)
+    let report = FieldApi.createVisitReport(visit: visit.id, technician: mia.id, van: van.id, workDone: "New filter", minutes: 30, photos: [])
+    FieldApi.startRecordPart(report: report.id, part: parts.items.first().id, quantity: 3)
+    expect(FieldApi.getVisitReportById(id: report.id).partsUsed.length).toBe(1)
+  }
+
+  // Run it signed in as the office: E2E_OIDC_USERNAME=demo-role-office (and the same password).
+  test e2e "the office adds a customer through the pages" against web {
+    let c = ui.customers.create({ name: "Library", email: "l@x.test", phone: "040 2", billing: { street: "Lane 2", postalCode: "20099", city: "Hamburg" } })
+    let read = ui.customers.getById(c)
+    expect(read.name).toHaveText("Library")
+  }
+
+  timerSource monthStart { for: MonthBegan, cron: "0 6 1 * *" }
+
+  api FieldApi has routes(of: Field) { }
+
+  ui Web has pages(of: [FieldApi]), home {
+    // Written by hand: "95" reads as "1 h 35 min".
+    function duration(minutes: int): string extern from "./helpers/duration"
+
+    component VisitCard(visit: Visit id, site: string, city: string, technician: string, startsAt: datetime?, status: VisitStatus) {
+      body: Card {
+        Stack {
+          Group { Heading { site, level: 4 }, EnumBadge { status } },
+          Text { city },
+          DateDisplay { startsAt },
+          Text { technician },
+          Anchor { "Open visit", to: Visits.Detail(visit) }
+        }
+      }
+    }
+
+    page Home {
+      route: "/"
+      title: "Overview"
+      body: Stack {
+        Heading { "Overview", level: 1 },
+        currentUser.role == customer ? Text { "The reports shared with you are under Visit Reports." } : Anchor { "See the weekly plan", to: WeekPlan() },
+        currentUser.role == office ? Desk { } : Text { "" }
+      }
+    }
+    component Desk() {
+      body: Stack {
+        QueryView {
+          of: FieldApi.getInvoiceTotals(),
+          single: true,
+          data: t => Grid {
+            Stat { "Invoices", t.rowCount }
+          }
+        },
+        Section { Heading { "Visits by status", level: 3 },
+          Chart { kind: "bar", of: FieldApi.listVisitsByStatus(), x: r => r.status, y: r => r.visits } }
+      }
+    }
+
+    page WeekPlan {
+      route: "/week"
+      requires currentUser.role == office or currentUser.role == mechanic
+      title: "Weekly plan"
+      state { week: int = 0 }
+      derived from: datetime = now() + days(7 * week)
+      derived until: datetime = now() + days(7 * week + 7)
+      action earlier() { week := week - 1 }
+      action later() { week := week + 1 }
+      body: Stack {
+        Heading { "Weekly plan", level: 1 },
+        Toolbar {
+          Button { "Earlier", onClick: earlier },
+          Button { "Later", onClick: later },
+          label: "Choose a week"
+        },
+        Group { DateDisplay { from }, Text { "to" }, DateDisplay { until } },
+        QueryView {
+          of: FieldApi.listWeekVisits(from: from, until: until),
+          loading: Skeleton { count: 3 },
+          error: Alert { "Couldn't load the plan" },
+          empty: Empty { "No visits in this week." },
+          data: rows => Grid {
+            For { each: rows, v => VisitCard { visit: v.visit, site: v.site ?? "", city: v.city ?? "", technician: v.technician ?? "", startsAt: v.startsAt, status: v.status } }
+          }
+        },
+        testid: "week-plan"
+      }
+    }
+
+    // Unfolded from `pages` and changed.
+    area Visits {
+      page Detail(id: Visit id) {
+        route: "/visits/:id"
+        body: Stack {
+          Breadcrumbs {
+            Anchor { "Home", to: Home() },
+            Anchor { plural(Visit), to: Visits.List() },
+            Text { "Detail" }
+          },
+          QueryView {
+            of: FieldApi.getVisitById(id: id),
+            single: true,
+            loading: Skeleton { count: 3 },
+            error: Alert { "Couldn't load visit" },
+            empty: Alert { "No visit matches that id.", color: "yellow" },
+            data: data => Stack {
+              Group { Heading { data.display, level: 2 }, EnumBadge { data.status } },
+              Card { Stack { fields(of: Visit, from: data) } },
+              actions(of: Visit, via: [FieldApi], id: id, from: data),
+              data.status == underway ? Anchor { "Write the report", to: VisitReports.New() } : Text { "" }
+            }
+          },
+          testid: "visits-detail"
+        }
+      }
+    }
+    area VisitReports {
+      page Detail(id: VisitReport id) {
+        route: "/visit_reports/:id"
+        body: Stack {
+          Breadcrumbs {
+            Anchor { "Home", to: Home() },
+            Anchor { plural(VisitReport), to: VisitReports.List() },
+            Text { "Detail" }
+          },
+          QueryView {
+            of: FieldApi.getVisitReportById(id: id),
+            single: true,
+            loading: Skeleton { count: 3 },
+            error: Alert { "Couldn't load visit report" },
+            empty: Alert { "No visit report matches that id.", color: "yellow" },
+            data: data => Stack {
+              Heading { "Visit report", level: 2 },
+              data.submitted ? Badge { "Signed" } : Badge { "Open" },
+              Card { Stack {
+                KeyValueRow { "Work done", Text { data.workDone } },
+                KeyValueRow { "Time on site", Text { duration(data.minutes) } }
+              } },
+              Section { Heading { "Photos", level: 3 },
+                Grid { For { each: data.photos, empty: Empty { "No photos" }, p => Image { p.url, alt: "Photo of the work" } } } },
+              data.signature != null ? FileLink { data.signature, label: "Signature" } : Text { "Not signed yet" },
+              cards(of: VisitReport, from: data),
+              actions(of: VisitReport, via: [FieldApi], id: id, from: data)
+            }
+          },
+          testid: "visit_reports-detail"
+        }
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  storage blobs { type: s3, config: { bucket: "fieldservice" } }
+  storage mailServer { type: smtp, config: { from: "no-reply@fieldservice.test" } }
+  resource peopleState { for: People, kind: state, use: primary }
+  resource catalogueState { for: Catalogue, kind: state, use: primary }
+  resource serviceState { for: Service, kind: state, use: primary, rowSecurity: on }
+  resource reportsState { for: Reports, kind: state, use: primary, rowSecurity: on }
+  resource stockLog { for: Stock, kind: eventLog, use: primary }
+  resource files { for: Reports, kind: objectStore, use: blobs }
+  resource mail { for: Service, kind: mailer, use: mailServer }
+
+  deployable api {
+    platform: node
+    contexts: [People, Catalogue, Stock, Reports, Service]
+    resources: [peopleState, catalogueState, serviceState, reportsState, stockLog, files, mail]
+    serves: FieldApi
+    auth: required
+    tenant: user.tenantId
+    port: 3000
+  }
+
+  deployable web {
+    platform: web
+    targets: api
+    ui: Web { FieldApi: api }
+    design: shadcn
+    auth: ui
+    port: 3001
+  }
+}
+
+language Service {
+  term Company { plural: Companies }
+  term Member { plural: Members }
+  term Part { plural: Parts }
+  term Van { plural: Vans }
+  term VisitReport { plural: VisitReports }
+  term Customer { plural: Customers }
+  term Site { plural: Sites }
+  term Technician { plural: Technicians }
+  term Contract { plural: Contracts }
+  term Visit { plural: Visits }
+  term Invoice { plural: Invoices }
+}
+
+migration "phone-and-hours" {
+  Customer.phone := "unknown"
+  Technician.weeklyHours := 38
+}

@@ -1,0 +1,9 @@
+{
+  "Part.field.display": "Anzeige",
+  "Part.field.kind": "Art",
+  "Part.field.name": "Name",
+  "Part.name.one": "Teil",
+  "Part.name.other": "Teile",
+  "Part.op.create": "Anlegen",
+  "Part.op.update": "Ändern"
+}

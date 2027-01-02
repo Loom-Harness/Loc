@@ -1,0 +1,14 @@
+{
+  "Company.field.display": "Anzeige",
+  "Company.field.name": "Name",
+  "Company.name.other": "Firmen",
+  "Company.op.create": "Anlegen",
+  "Company.op.update": "Ändern",
+  "Member.field.email": "E-Mail",
+  "Member.field.name": "Name",
+  "Member.field.status": "Status",
+  "Member.name.other": "Mitglieder",
+  "Member.op.create": "Anlegen",
+  "MemberErasure.op.create": "Anlegen",
+  "MemberStatus.value.active": "Aktiv"
+}

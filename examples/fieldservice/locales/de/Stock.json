@@ -1,0 +1,9 @@
+{
+  "StockLine.field.part": "Teil",
+  "StockLine.field.quantity": "Menge",
+  "Van.field.display": "Anzeige",
+  "Van.load.field.part": "Teil",
+  "Van.load.field.quantity": "Menge",
+  "Van.name.other": "Fahrzeuge",
+  "Van.op.create": "Anlegen"
+}

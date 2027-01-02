@@ -1,0 +1,17 @@
+{
+  "Part.field.display": "Display",
+  "Part.field.kind": "Kind",
+  "Part.field.name": "Name",
+  "Part.field.price": "Price",
+  "Part.field.sku": "Sku",
+  "Part.name.one": "Part",
+  "Part.name.other": "Parts",
+  "Part.op.create": "Create",
+  "Part.op.update": "Update",
+  "PartKind.value.burner": "Burner",
+  "PartKind.value.filter": "Filter",
+  "PartKind.value.other": "Other",
+  "PartKind.value.pump": "Pump",
+  "PartKind.value.sensor": "Sensor",
+  "PartKind.value.valve": "Valve"
+}
