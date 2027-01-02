@@ -16,7 +16,8 @@
   },
   "authzLadder": {
     "//": [
-      "The trail's own line gates a subtype's history."
+      "The trail's own line gates a subtype's history.",
+      "The press's reads ask its own line and the base's two levels up."
     ],
     "seed": {
       "path": "/api/vans",
@@ -30,12 +31,120 @@
         "label": "van: the history an audited base gives it",
         "method": "GET",
         "path": "/api/vans/{id}/history"
+      },
+      {
+        "label": "press: the history, below two bases",
+        "seed": {
+          "path": "/api/presses",
+          "body": {
+            "label": "LADDER-P",
+            "power": 1,
+            "force": 1
+          }
+        },
+        "method": "GET",
+        "path": "/api/presses/{id}/history"
+      },
+      {
+        "label": "press: the list read",
+        "seed": {
+          "path": "/api/presses",
+          "body": {
+            "label": "LADDER-P",
+            "power": 1,
+            "force": 1
+          }
+        },
+        "method": "GET",
+        "path": "/api/presses"
+      },
+      {
+        "label": "press: the by-id read",
+        "seed": {
+          "path": "/api/presses",
+          "body": {
+            "label": "LADDER-P",
+            "power": 1,
+            "force": 1
+          }
+        },
+        "method": "GET",
+        "path": "/api/presses/{id}"
+      },
+      {
+        "label": "the top base: the list read",
+        "seed": {
+          "path": "/api/presses",
+          "body": {
+            "label": "LADDER-P",
+            "power": 1,
+            "force": 1
+          }
+        },
+        "method": "GET",
+        "path": "/api/assets"
+      },
+      {
+        "label": "the top base: the by-id read",
+        "seed": {
+          "path": "/api/presses",
+          "body": {
+            "label": "LADDER-P",
+            "power": 1,
+            "force": 1
+          }
+        },
+        "method": "GET",
+        "path": "/api/assets/{id}"
+      },
+      {
+        "label": "the base in the middle: the list read",
+        "seed": {
+          "path": "/api/presses",
+          "body": {
+            "label": "LADDER-P",
+            "power": 1,
+            "force": 1
+          }
+        },
+        "method": "GET",
+        "path": "/api/machines"
+      },
+      {
+        "label": "the base in the middle: the by-id read",
+        "seed": {
+          "path": "/api/presses",
+          "body": {
+            "label": "LADDER-P",
+            "power": 1,
+            "force": 1
+          }
+        },
+        "method": "GET",
+        "path": "/api/machines/{id}"
       }
     ],
     "arms": {
       "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
+    }
+  },
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
     }
   }
 }

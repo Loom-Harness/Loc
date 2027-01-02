@@ -429,13 +429,19 @@
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "licence": "L-1",
-          "name": "Ada"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "licence": "L-1",
+            "name": "Ada"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 35,
@@ -1443,18 +1449,24 @@
       "method": "GET",
       "path": "/api/drivers",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "licence": "L-L",
-          "name": "LADDER-D"
-        },
-        {
-          "id": "<volatile:key>",
-          "licence": "L-L",
-          "name": "LADDER-D"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "licence": "L-L",
+            "name": "LADDER-D"
+          },
+          {
+            "id": "<volatile:key>",
+            "licence": "L-L",
+            "name": "LADDER-D"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 111,
